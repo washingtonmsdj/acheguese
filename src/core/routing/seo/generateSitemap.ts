@@ -28,6 +28,10 @@ import {
   isTerritoryVisibleInLanding,
   type TerritoryVisibilityMetadata,
 } from '@/core/routing/utils/territoryVisibility';
+import {
+  LAUNCH_COMMUNITY_MEMBER_SLUGS,
+  LAUNCH_COMMUNITY_SLUG,
+} from '@/core/routing/utils/publicTerritoryFallbacks';
 import { readdir, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -190,6 +194,37 @@ export function isTransientSitemapSourceError(error: unknown): boolean {
   );
 }
 
+/**
+ * Recorte de lancamento: o sitemap so anuncia o que ja foi integrado.
+ * Bairros fora do recorte respondem "em breve" com noindex, entao
+ * nao podem aparecer aqui. Integrar um bairro e adiciona-lo ao grupo oficial.
+ */
+function isLocationInLaunchScope(
+  location: SitemapLocation,
+  launchCityPath: string,
+): boolean {
+  const publicPath = geoPathToPublicUrl(location.geographic_path);
+  if (publicPath === launchCityPath) return true;
+  // Bairros only count inside the launch city. A bare slug match would pull in
+  // same-named places from other states (e.g. /pe/santa-cruz).
+  if (!publicPath.startsWith(`${launchCityPath}/`)) return false;
+
+  const slug = publicPath.split('/').filter(Boolean).at(-1) ?? '';
+  return LAUNCH_COMMUNITY_MEMBER_SLUGS.includes(slug);
+}
+
+function findLaunchCityGroupMember(
+  group: TerritorialGroupWithMembers,
+  launchCityPath: string,
+): TerritorialGroupWithMembers['members'][number] | undefined {
+  const launchCityPrefix = `${geoPathToPublicUrl(launchCityPath)}/`;
+
+  return group.members.find((member) => {
+    if (member.parent_id !== group.anchor_city_id) return false;
+    return geoPathToPublicUrl(member.geographic_path).startsWith(launchCityPrefix);
+  });
+}
+
 async function loadSitemapInventory(
   options: GenerateAndSaveSitemapOptions,
 ): Promise<SitemapInventory> {
@@ -200,11 +235,19 @@ async function loadSitemapInventory(
     ]);
 
     return {
-      locations: locations.filter((location) =>
-        isTerritoryVisibleInLanding(asTerritoryVisibilityMetadata(location.metadata)),
+      locations: locations.filter(
+        (location) =>
+          isTerritoryVisibleInLanding(
+            asTerritoryVisibilityMetadata(location.metadata),
+          ) && isLocationInLaunchScope(location, options.launchCityPath),
       ),
-      groups: groups.filter((group) =>
-        isTerritoryVisibleInLanding(asTerritoryVisibilityMetadata(group.metadata)),
+      groups: groups.filter(
+        (group) =>
+          isTerritoryVisibleInLanding(
+            asTerritoryVisibilityMetadata(group.metadata),
+          ) &&
+          group.slug === LAUNCH_COMMUNITY_SLUG &&
+          findLaunchCityGroupMember(group, options.launchCityPath) !== undefined,
       ),
       source: 'remote',
     };
@@ -320,13 +363,17 @@ function collectSitemapUrls(
     });
 
   groups
-    .filter((group) => group.status === 'active')
+    .filter(
+      (group) =>
+        group.status === 'active' &&
+        findLaunchCityGroupMember(group, launchCityPath) !== undefined,
+    )
     .forEach((group) => {
-      const firstMember = group.members?.[0];
-      if (firstMember?.geographic_path) {
+      const launchCityMember = findLaunchCityGroupMember(group, launchCityPath);
+      if (launchCityMember?.geographic_path) {
         const groupPath = buildGroupBaseUrl(
           group,
-          firstMember.geographic_path,
+          launchCityMember.geographic_path,
         );
         urls.push(
           ...generateTerritoryUrls(

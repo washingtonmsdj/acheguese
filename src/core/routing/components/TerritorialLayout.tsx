@@ -25,6 +25,15 @@ import {
   isEntityDetailRoute,
 } from "../utils/territoryUrls";
 import { TerritorialNotFound } from "./TerritorialNotFound";
+import { TerritoryComingSoon } from "./TerritoryComingSoon";
+import { TerritoryCityEntry } from "./TerritoryCityEntry";
+import { LAUNCH_URLS } from "../config/territory";
+import { resolveLaunchTerritoryAccess } from "../config/launchTerritoryScope";
+import {
+  LAUNCH_COMMUNITY_ARTICLE,
+  LAUNCH_COMMUNITY_MEMBER_LABELS,
+  LAUNCH_COMMUNITY_NAME,
+} from "../utils/publicTerritoryFallbacks";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { getAppModuleSlugFromPath } from "@/shared/config/moduleSlugs";
 
@@ -241,6 +250,34 @@ export function TerritorialLayout({
       <NotFoundComponent />
     ) : (
       <TerritorialNotFound message={error ?? "Não foi possível resolver este território."} />
+    );
+  }
+
+  // Recorte de lançamento. Só o Complexo e seus bairros oficiais são portal;
+  // a cidade é apenas entrada e o resto ainda não foi integrado.
+  const launchAccess = resolveLaunchTerritoryAccess(resolved);
+  const launchCommunityPath = LAUNCH_URLS.portal;
+
+  if (launchAccess === "city-entry") {
+    return (
+      <TerritoryCityEntry
+        cityName={territoryName}
+        communityName={LAUNCH_COMMUNITY_NAME}
+        communityArticle={LAUNCH_COMMUNITY_ARTICLE}
+        communityPath={launchCommunityPath}
+        memberLabels={LAUNCH_COMMUNITY_MEMBER_LABELS}
+      />
+    );
+  }
+
+  if (launchAccess === "not-integrated") {
+    return (
+      <TerritoryComingSoon
+        territoryName={territoryName}
+        communityName={LAUNCH_COMMUNITY_NAME}
+        communityArticle={LAUNCH_COMMUNITY_ARTICLE}
+        communityPath={launchCommunityPath}
+      />
     );
   }
 

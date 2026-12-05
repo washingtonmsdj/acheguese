@@ -8,14 +8,8 @@ import {
   MODULE_SLUGS,
   buildModuleTerritoryUrl,
 } from "@/core/routing/utils/territoryUrls";
-
-function slugToLabel(value: string): string {
-  return value
-    .split("-")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
+import { TERRITORY_CONFIG } from "@/core/routing/config/territory";
+import { LAUNCH_COMMUNITY_NAME } from "@/core/routing/utils/publicTerritoryFallbacks";
 
 function resolvePortalView(value: string | undefined): TerritoryPortalView | null {
   if (!value) return "home";
@@ -40,10 +34,14 @@ export default function TerritoryHomePage({
   const territoryName =
     resolved.kind === "group" ? resolved.group.name : resolved.location.name;
 
-  const parts = baseUrl.split("/").filter(Boolean);
-  const state = parts[0]?.toUpperCase() ?? "";
-  const city = parts[1] ? slugToLabel(parts[1]) : territoryName;
-  const contextLabel = [city, state].filter(Boolean).join(", ");
+  // A cidade é dado do território; o escopo do sistema é o Complexo.
+  const cityLabel = [
+    TERRITORY_CONFIG.launch.name,
+    TERRITORY_CONFIG.launch.state.toUpperCase(),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const scopeLabel = LAUNCH_COMMUNITY_NAME;
 
   const businessUrl = buildModuleTerritoryUrl(
     MODULE_SLUGS.business,
@@ -61,7 +59,8 @@ export default function TerritoryHomePage({
   return (
     <TerritoryPortalPage
       territoryName={territoryName}
-      contextLabel={contextLabel}
+      cityLabel={cityLabel}
+      scopeLabel={scopeLabel}
       memberLabels={memberLabels}
       resolvedTerritory={resolved}
       activeMemberIds={activeMemberIds}

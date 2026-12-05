@@ -26,11 +26,64 @@ describe("official Complexo boundary on public entry", () => {
   });
 
   it("never renders a partial group boundary as the Complexo perimeter", () => {
-    const source = read("src/app/components/territory-vivo/TerritoryEntryMap.tsx");
+    const source = read(
+      "src/app/components/territory-vivo/TerritoryEntryMapRuntime.tsx",
+    );
 
     expect(source).toContain("hasCompleteGroupBoundary");
     expect(source).toContain("resolved.group.members.every");
     expect(source).toContain("hasCompleteGroupBoundary ? polygons : []");
-    expect(source).toContain("Não exibimos contorno aproximado ou incompleto do Complexo.");
+    expect(source).toContain(
+      "Não exibimos contorno aproximado ou incompleto de {territoryLabel}.",
+    );
+  });
+
+  it("includes active neighborhoods in public routing without widening the launch city", () => {
+    const locations = read(
+      "src/core/location/services/LocationsReadService.ts",
+    );
+    expect(locations).toContain(
+      '.in("type", ["city", "district", "neighborhood"])',
+    );
+    expect(locations).toContain('.eq("status", "active")');
+
+    const sitemap = read("src/core/routing/seo/generateSitemap.ts");
+    expect(sitemap).toContain(
+      "if (!publicPath.startsWith(`${launchCityPath}/`)) return false;",
+    );
+    expect(sitemap).toContain(
+      "return LAUNCH_COMMUNITY_MEMBER_SLUGS.includes(slug);",
+    );
+
+    expect(sitemap).toContain(
+      "if (member.parent_id !== group.anchor_city_id) return false;",
+    );
+    expect(sitemap).toContain(
+      "geoPathToPublicUrl(member.geographic_path).startsWith(launchCityPrefix)",
+    );
+    expect(sitemap).toContain(
+      "const launchCityMember = findLaunchCityGroupMember(group, launchCityPath);",
+    );
+    expect(sitemap).not.toContain("const firstMember = group.members");
+
+    const sitemapXml = read("public/sitemap.xml");
+    const officialNeighborhoods = [
+      "chapada-do-rio-vermelho",
+      "nordeste-de-amaralina",
+      "santa-cruz",
+      "vale-das-pedrinhas",
+    ];
+    for (const slug of officialNeighborhoods) {
+      const base = `https://acheguese.com.br/ba/salvador/${slug}`;
+      expect(sitemapXml).toContain(`<loc>${base}</loc>`);
+      expect(sitemapXml).toContain(`<loc>${base}/empresas</loc>`);
+      expect(sitemapXml).toContain(`<loc>${base}/mapa</loc>`);
+    }
+    expect(sitemapXml).toContain(
+      "<loc>https://acheguese.com.br/ba/salvador/complexo-do-nordeste-de-amaralina</loc>",
+    );
+    expect(sitemapXml).not.toContain("https://acheguese.com.br/pe/");
+    expect(sitemapXml).not.toContain("https://acheguese.com.br/pr/");
+    expect(sitemapXml).not.toContain("https://acheguese.com.br/br/");
   });
 });

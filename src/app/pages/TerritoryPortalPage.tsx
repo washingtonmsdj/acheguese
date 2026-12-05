@@ -54,7 +54,10 @@ export interface TerritoryPortalUrls {
 
 export interface TerritoryPortalPageProps {
   territoryName: string;
-  contextLabel: string;
+  /** Cidade do território, exibida como dado em "Sobre o território". */
+  cityLabel: string;
+  /** Território a que o sistema pertence, raiz da navegação. */
+  scopeLabel: string;
   memberLabels: readonly string[];
   resolvedTerritory: ResolvedTerritory;
   activeMemberIds: string[];
@@ -64,7 +67,8 @@ export interface TerritoryPortalPageProps {
 
 export default function TerritoryPortalPage({
   territoryName,
-  contextLabel,
+  cityLabel,
+  scopeLabel,
   memberLabels,
   resolvedTerritory,
   activeMemberIds,
@@ -182,8 +186,8 @@ export default function TerritoryPortalPage({
   ];
 
   const heroBreadcrumbs: readonly TerritorialHeroBreadcrumb[] = [
-    { label: contextLabel, icon: Home },
-    { label: territoryName },
+    { label: scopeLabel, icon: Home },
+    ...(territoryName === scopeLabel ? [] : [{ label: territoryName }]),
     ...(activeView === "business" ? [{ label: "Empresas" }] : []),
     ...(activeView === "nearby" ? [{ label: "Perto de mim" }] : []),
     ...(activeView === "map" ? [{ label: "Mapa" }] : []),
@@ -236,7 +240,7 @@ export default function TerritoryPortalPage({
         Pular para o conteúdo
       </a>
 
-      <PublicBrandHeader urls={urls} contextLabel={contextLabel} onSearchSubmit={handleSearchSubmit} />
+      <PublicBrandHeader urls={urls} scopeLabel={scopeLabel} onSearchSubmit={handleSearchSubmit} />
 
       <main id="pt-content" tabIndex={-1}>
         <TerritorialModuleHero
@@ -309,7 +313,7 @@ export default function TerritoryPortalPage({
                 <dl>
                   <div>
                     <dt><MapPin /> Localização</dt>
-                    <dd>{contextLabel}</dd>
+                    <dd>{cityLabel}</dd>
                   </div>
                   {memberLabels.length > 0 ? (
                     <div>

@@ -139,28 +139,6 @@ const valeDasPedrinhasLocation = createOfficialComplexLocation({
   centerLongitude: -38.4803529,
 });
 
-const pitubaLocation: Location = {
-  id: "fallback-location-pituba",
-  parent_id: salvadorLocation.id,
-  type: LocationType.DISTRICT,
-  slug: "pituba",
-  name: "Pituba",
-  full_name: "Pituba, Salvador - BA",
-  geographic_path: "/br/ba/salvador/pituba",
-  status: LocationStatus.ACTIVE,
-  metadata: {
-    population: 65000,
-    business_count: 542,
-    services_count: 214,
-    classifieds_count: 1200,
-    center_latitude: -13.0042,
-    center_longitude: -38.4576,
-    [PUBLIC_FALLBACK_FLAG]: true,
-  },
-  created_at: FALLBACK_TIMESTAMP,
-  updated_at: FALLBACK_TIMESTAMP,
-};
-
 const complexoNordesteGroup: TerritorialGroupWithMembers = {
   id: "fallback-group-complexo-nordeste",
   slug: "complexo-do-nordeste-de-amaralina",
@@ -182,6 +160,24 @@ const complexoNordesteGroup: TerritorialGroupWithMembers = {
   created_at: FALLBACK_TIMESTAMP,
   updated_at: FALLBACK_TIMESTAMP,
 };
+
+/**
+ * Recorte territorial do lancamento, derivado da mesma definicao oficial do
+ * Complexo usada no fallback publico. Integrar um bairro novo e acrescenta-lo
+ * ao grupo — nao ha lista paralela a manter em sincronia.
+ */
+export const LAUNCH_CITY_SLUG = salvadorLocation.slug;
+export const LAUNCH_CITY_GEOGRAPHIC_PATH = salvadorLocation.geographic_path;
+export const LAUNCH_COMMUNITY_SLUG = complexoNordesteGroup.slug;
+export const LAUNCH_COMMUNITY_NAME = complexoNordesteGroup.name;
+export const LAUNCH_COMMUNITY_ARTICLE =
+  getPublicTerritoryGroupPresentation(complexoNordesteGroup).article;
+export const LAUNCH_COMMUNITY_MEMBER_SLUGS: readonly string[] =
+  complexoNordesteGroup.members.map((member) => member.slug);
+export const LAUNCH_COMMUNITY_MEMBER_LABELS: readonly string[] =
+  complexoNordesteGroup.members.map((member) =>
+    getPublicTerritoryLocationLabel(member),
+  );
 
 export function getPublicTerritoryLocationLabel(location: Location): string {
   return readPublicLabel(
@@ -222,16 +218,15 @@ export function resolvePublicTerritoryFallback(
     return { kind: "location", location: salvadorLocation };
   }
 
-  if (territorySlug === nordesteDeAmaralinaLocation.slug) {
-    return { kind: "location", location: nordesteDeAmaralinaLocation };
-  }
-
-  if (territorySlug === pitubaLocation.slug) {
-    return { kind: "location", location: pitubaLocation };
-  }
-
   if (territorySlug === complexoNordesteGroup.slug) {
     return { kind: "group", group: complexoNordesteGroup };
+  }
+
+  const officialMember = complexoNordesteGroup.members.find(
+    (member) => member.slug === territorySlug,
+  );
+  if (officialMember) {
+    return { kind: "location", location: officialMember };
   }
 
   return null;

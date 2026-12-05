@@ -567,13 +567,13 @@
   border-radius: 50%;
   background: hsl(var(--territory-sun));
   color: hsl(var(--territory-ink));
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-style: normal;
   font-weight: 800;
 }
 
-.ag-avatar-stack i:nth-child(2) { background: hsl(var(--territory-brand-strong)); color: hsl(var(--territory-on-image)); }
-.ag-avatar-stack i:nth-child(3) { background: hsl(var(--territory-brand) / 0.72); }
+.ag-avatar-stack i:nth-child(2) { background: hsl(var(--territory-surface)); color: hsl(var(--territory-brand)); }
+.ag-avatar-stack i:nth-child(3) { background: hsl(var(--territory-action-on-image)); color: hsl(var(--territory-ink)); }
 
 .ag-live-card > span:last-child {
   display: flex;
@@ -582,7 +582,7 @@
 }
 
 .ag-live-card strong { font-size: 0.75rem; }
-.ag-live-card small { color: hsl(var(--territory-on-image) / 0.72); font-size: 0.65rem; }
+.ag-live-card small { color: hsl(var(--territory-on-image) / 0.72); font-size: 0.6875rem; }
 
 .ag-neighborhood-rail {
   display: grid;
@@ -625,7 +625,7 @@
 
 .ag-neighborhood-rail > div a span {
   color: hsl(var(--territory-muted-strong) / 0.8);
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
 }
 
 .ag-nearby-link {

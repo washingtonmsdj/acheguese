@@ -529,6 +529,8 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
   };
 
   const toggleFilterMenu = () => setIsFilterMenuOpen((isOpen) => !isOpen);
+  // Embutida no portal territorial, a página do portal já é dona do landmark <main>.
+  const ContentElement = embedded ? "div" : "main";
 
   return (
     <div className="min-h-[100dvh] text-territory-ink">
@@ -544,30 +546,38 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         />
       ) : null}
 
-      <main className={`w-full max-w-[58rem] px-5 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-5 lg:pb-10 ${embedded ? "mx-auto" : ""}`}>
-        <header className="relative">
-          <div className="pr-0 md:pr-0">
-            <h1 className="font-heading text-[2rem] font-bold leading-[1.08] tracking-[-0.04em] text-territory-ink sm:text-4xl">
-              Busca
-            </h1>
-            <p className="mt-2 hidden text-[0.9375rem] leading-6 text-territory-muted sm:block sm:text-base">
-              Encontre empresas no seu território.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={toggleFilterMenu}
-            className="absolute right-0 top-0 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45 md:hidden"
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            Filtros
-            {activeFilter !== "all" ? (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-sun px-1 text-xs font-bold text-territory-ink">
-                1
-              </span>
-            ) : null}
-          </button>
-        </header>
+      <ContentElement
+        className={
+          embedded
+            ? "mx-auto w-[min(100%_-_1.5rem,94rem)] pb-24 pt-5 sm:w-[min(100%_-_3rem,94rem)] lg:pb-10"
+            : "w-full max-w-[58rem] px-5 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-5 lg:pb-10"
+        }
+      >
+        {!embedded ? (
+          <header className="relative">
+            <div className="pr-0 md:pr-0">
+              <h1 className="font-heading text-[2rem] font-bold leading-[1.08] tracking-[-0.04em] text-territory-ink sm:text-4xl">
+                Busca
+              </h1>
+              <p className="mt-2 hidden text-[0.9375rem] leading-6 text-territory-muted sm:block sm:text-base">
+                Encontre empresas no seu território.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleFilterMenu}
+              className="absolute right-0 top-0 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45 md:hidden"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Filtros
+              {activeFilter !== "all" ? (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-sun px-1 text-xs font-bold text-territory-ink">
+                  1
+                </span>
+              ) : null}
+            </button>
+          </header>
+        ) : null}
 
         <nav
           id="search-filter-tabs"
@@ -607,7 +617,10 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
           <button
             type="button"
             onClick={toggleFilterMenu}
-            className="hidden min-h-10 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45 md:inline-flex"
+            className={cn(
+              "min-h-10 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45",
+              embedded ? "inline-flex" : "hidden md:inline-flex",
+            )}
           >
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             Filtros
@@ -675,7 +688,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
           ) : null}
         </div>
 
-        <div className="mt-0 grid gap-4 sm:mt-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-4">
+        <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-4">
           <section className="min-w-0">
             {!query ? (
               <ExploreStart
@@ -753,7 +766,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
             Ver no mapa
           </Link>
         ) : null}
-      </main>
+      </ContentElement>
     </div>
   );
 }
@@ -830,7 +843,7 @@ function ExploreStart({
           title="Explorar por intenção"
           description="Escolha o que você precisa resolver por aqui."
         />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
           {collections.map((collection) => {
             const Icon = collection.icon;
             return (
@@ -861,7 +874,7 @@ function ExploreStart({
         </div>
       </section>
 
-      <section aria-labelledby="explore-suggestions-title">
+      <section className="mt-8" aria-labelledby="explore-suggestions-title">
         <TerritorySectionHeading
           id="explore-suggestions-title"
           title="Começar com uma busca"

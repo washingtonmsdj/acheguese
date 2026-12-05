@@ -756,9 +756,27 @@ export default function ClassificadoDetailPage({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Galeria de fotos do anúncio"
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft" && hasMultiplePhotos) {
+                event.preventDefault();
+                prevImg();
+              } else if (event.key === "ArrowRight" && hasMultiplePhotos) {
+                event.preventDefault();
+                nextImg();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setGalleryOpen(false);
+              }
+            }}
             onClick={() => setGalleryOpen(false)}
           >
             <button
+              autoFocus
+              aria-label="Fechar galeria de fotos"
               onClick={() => setGalleryOpen(false)}
               className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-10"
             >
@@ -766,7 +784,7 @@ export default function ClassificadoDetailPage({
             </button>
 
             <div
-              className="relative w-full max-w-5xl px-4"
+              className="relative w-full max-w-5xl px-3 sm:px-10"
               onClick={(e) => e.stopPropagation()}
             >
               <motion.img
@@ -775,19 +793,35 @@ export default function ClassificadoDetailPage({
                 animate={{ opacity: 1, scale: 1 }}
                 src={currentPhotoUrl}
                 alt={classificado.titulo}
-                className="w-full h-auto max-h-[85vh] object-contain rounded-lg"
+                onTouchStart={(event) => {
+                  const touch = event.changedTouches[0];
+                  if (touch) event.currentTarget.dataset.swipeStartX = String(touch.clientX);
+                }}
+                onTouchEnd={(event) => {
+                  const startX = event.currentTarget.dataset.swipeStartX;
+                  delete event.currentTarget.dataset.swipeStartX;
+                  const endX = event.changedTouches[0]?.clientX;
+                  if (!hasMultiplePhotos || startX === undefined || endX === undefined) return;
+                  const displacement = endX - Number(startX);
+                  if (Math.abs(displacement) < 48) return;
+                  if (displacement < 0) nextImg();
+                  else prevImg();
+                }}
+                className="w-full h-auto max-h-[calc(100dvh-8rem)] object-contain rounded-lg touch-pan-y"
               />
               {hasMultiplePhotos && (
                 <>
                   <button
+                    aria-label="Foto anterior"
                     onClick={prevImg}
-                    className="absolute left-6 top-1/2 -translate-y-1/2 bg-white/10 backdrop-blur-sm p-3 rounded-full hover:bg-white/20 text-white transition-colors"
+                    className="absolute left-1 sm:left-6 top-1/2 -translate-y-1/2 bg-white/10 backdrop-blur-sm p-2 sm:p-3 rounded-full hover:bg-white/20 text-white transition-colors"
                   >
                     <ChevronLeft className="h-6 w-6" />
                   </button>
                   <button
+                    aria-label="Próxima foto"
                     onClick={nextImg}
-                    className="absolute right-6 top-1/2 -translate-y-1/2 bg-white/10 backdrop-blur-sm p-3 rounded-full hover:bg-white/20 text-white transition-colors"
+                    className="absolute right-1 sm:right-6 top-1/2 -translate-y-1/2 bg-white/10 backdrop-blur-sm p-2 sm:p-3 rounded-full hover:bg-white/20 text-white transition-colors"
                   >
                     <ChevronRight className="h-6 w-6" />
                   </button>

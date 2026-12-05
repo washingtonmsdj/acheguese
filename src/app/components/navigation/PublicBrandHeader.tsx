@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown, MapPin, Menu, Search } from "lucide-react";
+import { ArrowRight, MapPin, Menu, Search } from "lucide-react";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import "@/app/pages/TerritoryPortalPage.css";
 
@@ -17,7 +17,8 @@ export function BrandMark() {
 
 interface PublicBrandHeaderProps {
   urls: { nearby: string; business: string; map: string; search: string };
-  contextLabel?: string;
+  /** Território a que o sistema pertence. Não é um seletor: não há outro escopo. */
+  scopeLabel?: string;
   accountHref?: string;
   onSearchSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }
@@ -25,7 +26,7 @@ interface PublicBrandHeaderProps {
 /** Shared public brand/navigation surface; callers supply their browsing context. */
 export function PublicBrandHeader({
   urls,
-  contextLabel,
+  scopeLabel,
   accountHref,
   onSearchSubmit,
 }: PublicBrandHeaderProps) {
@@ -54,11 +55,10 @@ export function PublicBrandHeader({
             placeholder="Buscar empresas e lugares..."
           />
         </form>
-        {contextLabel ? (
-          <Link className="pt-location" to={urls.map}>
+        {scopeLabel ? (
+          <Link className="pt-location" to={urls.map} title={`Ver ${scopeLabel} no mapa`}>
             <MapPin aria-hidden="true" />
-            {contextLabel}
-            <ChevronDown aria-hidden="true" />
+            {scopeLabel}
           </Link>
         ) : null}
         <Link className="pt-login" to={accountHref ?? AUTH_PATHS.login}>

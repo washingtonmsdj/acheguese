@@ -172,6 +172,12 @@ function targets(url: URL, value: string): boolean {
   return decodedSearch(url).includes(value);
 }
 
+// Match the actual PostgREST equality filter, not a geographic-path prefix.
+function targetsLocation(url: URL, row: { id: string; geographic_path: string }): boolean {
+  return url.searchParams.getAll("id").includes(`eq.${row.id}`) ||
+    url.searchParams.getAll("geographic_path").includes(`eq.${row.geographic_path}`);
+}
+
 async function fulfillRows(route: Route, rows: unknown[]): Promise<void> {
   const request = route.request();
   const acceptsSingle = (request.headers().accept ?? "").includes(
@@ -190,7 +196,10 @@ async function fulfillRows(route: Route, rows: unknown[]): Promise<void> {
   });
 }
 
-export async function installBusinessRouteFixtures(page: Page): Promise<void> {
+export async function installBusinessRouteFixtures(
+  page: Page,
+  options: { photos?: readonly string[] } = {},
+): Promise<void> {
   await page.route(/\/rest\/v1\/.*/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -209,7 +218,13 @@ export async function installBusinessRouteFixtures(page: Page): Promise<void> {
           status: 200,
           contentType: "application/json; charset=utf-8",
           headers: { "access-control-allow-origin": "*" },
-          body: JSON.stringify(snapshot),
+          body: JSON.stringify({
+            ...snapshot,
+            institutional: {
+              ...snapshot.institutional,
+              photos: options.photos ?? snapshot.institutional.photos,
+            },
+          }),
         });
         return;
       }
@@ -242,11 +257,11 @@ export async function installBusinessRouteFixtures(page: Page): Promise<void> {
     }
 
     if (table === "locations") {
-      if (targets(url, IDS.city) || targets(url, city.geographic_path)) {
+      if (targetsLocation(url, city)) {
         await fulfillRows(route, [city]);
         return;
       }
-      if (targets(url, IDS.district) || targets(url, geographicPath)) {
+      if (targetsLocation(url, district)) {
         await fulfillRows(route, [district]);
         return;
       }

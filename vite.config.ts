@@ -193,6 +193,8 @@ export default defineConfig(({ command, mode }) => {
     },
 
     optimizeDeps: {
+      // Pre-bundle the SPA, not standalone documentation and design previews.
+      entries: ["index.html"],
       include: [
         "react",
         "react-dom",

@@ -89,7 +89,7 @@ export function Preview() {
     <div className="light pt-page min-h-screen bg-background text-foreground">
       <PublicBrandHeader
         accountHref="/conta"
-        contextLabel="Salvador, BA"
+        scopeLabel="Salvador, BA"
         urls={{
           nearby: "/",
           business: "/central/empresas",

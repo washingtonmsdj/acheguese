@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   Accessibility,
@@ -6,6 +6,8 @@ import {
   BadgeDollarSign,
   Camera,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   CreditCard,
   ExternalLink,
@@ -35,6 +37,7 @@ import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBu
 import { LazyMiniMap } from "@/core/maps/components/LazyMiniMap";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
 import { SafeLink } from "@/shared/components/security/SafeLink";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import {
   buildFacebookUrl,
   buildInstagramUrl,
@@ -137,6 +140,20 @@ export function TerritoryBusinessDetail({
   onMessage,
 }: TerritoryBusinessDetailProps) {
   const [activeSection, setActiveSection] = useState<DetailSectionId>(readActiveSection);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photoTouchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const openPhoto = (index: number) => {
+    if (institutional.photos.length === 0) return;
+    setPhotoIndex(index);
+    setPhotoViewerOpen(true);
+  };
+  const navigatePhoto = (direction: -1 | 1) => {
+    const count = institutional.photos.length;
+    if (count < 2) return;
+    setPhotoIndex((current) => (current + direction + count) % count);
+  };
   const category = humanizeLabel(business.subcategoria || business.category || "Empresa local");
   const normalizedCategory = `${business.category || ""} ${business.subcategoria || ""}`.toLowerCase();
   const isFoodBusiness = ["aliment", "gastr", "restaurante", "lanch", "padaria"].some((term) => normalizedCategory.includes(term));
@@ -170,7 +187,7 @@ export function TerritoryBusinessDetail({
       : "Horário não informado";
   const headerLocation = [business.business_city, business.business_state]
     .filter(Boolean)
-    .join(", ") || "Salvador, BA";
+    .join(", ") || territoryName.trim() || "Localização não informada";
   const phoneHref = buildTelUrl(phone);
   const whatsappHref = buildWhatsAppUrl(whatsapp);
   const instagramHref = buildInstagramUrl(business.instagram);
@@ -367,8 +384,35 @@ export function TerritoryBusinessDetail({
 
             {institutional.photos.length > 0 ? (
               <section className="bd-card bd-photo-section" id="fotos">
-                <SectionTitle icon={Camera}>Fotos</SectionTitle>
-                <div>{institutional.photos.slice(0, 4).map((photo, index) => <img src={photo} alt={`${business.name}, foto ${index + 1}`} key={photo} />)}</div>
+                <SectionTitle
+                  icon={Camera}
+                  action={
+                    <button type="button" onClick={() => openPhoto(0)}>
+                      Ver todas as {institutional.photos.length} fotos
+                    </button>
+                  }
+                >
+                  Fotos
+                </SectionTitle>
+                <div>
+                  {institutional.photos.slice(0, 4).map((photo, index) => (
+                    <button
+                      key={`${index}-${photo}`}
+                      type="button"
+                      onClick={() => openPhoto(index)}
+                      className="group block w-full overflow-hidden rounded-lg border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      aria-label={`Ampliar foto ${index + 1} de ${institutional.photos.length}`}
+                    >
+                      <img
+                        src={photo}
+                        alt={`${business.name}, foto ${index + 1}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="transition-transform duration-200 group-hover:scale-105"
+                      />
+                    </button>
+                  ))}
+                </div>
               </section>
             ) : null}
 
@@ -479,6 +523,100 @@ export function TerritoryBusinessDetail({
           </aside>
         </div>
       </main>
+      {institutional.photos.length > 0 ? (
+        <Dialog open={photoViewerOpen} onOpenChange={setPhotoViewerOpen}>
+          <DialogContent
+            data-testid="business-photo-dialog"
+            className="w-[min(96vw,1100px)] max-w-none max-h-[96dvh] gap-3 border-0 bg-background p-3 sm:p-5"
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight") {
+                event.preventDefault();
+                navigatePhoto(1);
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                navigatePhoto(-1);
+              }
+            }}
+          >
+            <DialogTitle className="pr-12 text-base">
+              Fotos de {business.name}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Use as setas do teclado, os botões ou deslize no celular para navegar.
+            </DialogDescription>
+            <div className="relative flex min-h-0 items-center justify-center">
+              <img
+                src={institutional.photos[photoIndex] ?? institutional.photos[0]}
+                alt={`${business.name}, foto ${photoIndex + 1} de ${institutional.photos.length}`}
+                className="block h-auto max-h-[calc(96dvh-13rem)] max-w-full rounded-md object-contain touch-pan-y"
+                onTouchStart={(event) => {
+                  const touch = event.changedTouches[0];
+                  photoTouchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+                }}
+                onTouchEnd={(event) => {
+                  const startTouch = photoTouchStart.current;
+                  photoTouchStart.current = null;
+                  const endTouch = event.changedTouches[0];
+                  if (!startTouch || !endTouch) return;
+                  const deltaX = endTouch.clientX - startTouch.x;
+                  const deltaY = endTouch.clientY - startTouch.y;
+                  if (Math.abs(deltaX) < 45 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+                  navigatePhoto(deltaX < 0 ? 1 : -1);
+                }}
+                onTouchCancel={() => {
+                  photoTouchStart.current = null;
+                }}
+              />
+              {institutional.photos.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Foto anterior"
+                    data-testid="business-photo-previous"
+                    onClick={() => navigatePhoto(-1)}
+                    className="absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-2 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:left-2"
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Próxima foto"
+                    data-testid="business-photo-next"
+                    onClick={() => navigatePhoto(1)}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-2 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:right-2"
+                  >
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                </>
+              ) : null}
+            </div>
+            <p
+              className="text-center text-sm font-medium text-foreground"
+              aria-live="polite"
+              data-testid="business-photo-counter"
+            >
+              {photoIndex + 1} / {institutional.photos.length}
+            </p>
+            {institutional.photos.length > 1 ? (
+              <div className="flex max-w-full gap-2 overflow-x-auto pb-1" aria-label="Miniaturas das fotos">
+                {institutional.photos.map((photo, index) => (
+                  <button
+                    key={`${index}-${photo}`}
+                    type="button"
+                    aria-label={`Ver foto ${index + 1}`}
+                    aria-pressed={photoIndex === index}
+                    onClick={() => setPhotoIndex(index)}
+                    className="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    style={{ borderColor: photoIndex === index ? "currentColor" : "transparent" }}
+                  >
+                    <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

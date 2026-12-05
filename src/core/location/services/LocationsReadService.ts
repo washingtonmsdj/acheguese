@@ -106,7 +106,7 @@ export class LocationsReadService {
       let query = supabase
         .from("locations")
         .select(PUBLIC_ROUTING_LOCATION_SELECT)
-        .in("type", ["city", "district"])
+        .in("type", ["city", "district", "neighborhood"])
         .eq("status", "active")
         .order("geographic_path")
         .limit(COMPLETE_READ_PAGE_SIZE);

@@ -45,7 +45,7 @@ export function Preview() {
     <div className="light pt-page min-h-screen bg-background text-foreground">
       <PublicBrandHeader
         accountHref="/conta"
-        contextLabel={[saved.city, saved.state].filter(Boolean).join(", ")}
+        scopeLabel={[saved.city, saved.state].filter(Boolean).join(", ")}
         urls={{
           nearby: "/",
           business: "/central/empresas",

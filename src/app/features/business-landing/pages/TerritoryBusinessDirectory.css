@@ -51,7 +51,7 @@
   background: transparent;
   color: hsl(var(--territory-brand));
   font: inherit;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
@@ -83,7 +83,7 @@
   padding: 0.45rem 0.55rem;
   color: hsl(var(--territory-ink));
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-align: left;
   cursor: pointer;
 }
@@ -104,7 +104,7 @@
   background: hsl(var(--territory-raised));
   padding: 0.18rem 0.35rem;
   color: hsl(var(--territory-muted));
-  font-size: 0.55rem;
+  font-size: 0.6875rem;
   text-align: center;
 }
 
@@ -175,15 +175,9 @@
 
 .tbd-filter-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   margin-top: 0.6rem;
-  overflow-x: auto;
-  padding-bottom: 0.2rem;
-  scrollbar-width: none;
-}
-
-.tbd-filter-row::-webkit-scrollbar {
-  display: none;
 }
 
 .tbd-filter-row button {
@@ -198,7 +192,7 @@
   padding: 0.4rem 0.65rem;
   color: hsl(var(--territory-muted));
   font: inherit;
-  font-size: 0.59rem;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -234,7 +228,7 @@
   align-items: center;
   gap: 0.3rem;
   color: hsl(var(--territory-brand));
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -339,7 +333,7 @@
   background: hsl(var(--territory-image-overlay) / 0.88);
   padding: 0.28rem 0.48rem;
   color: hsl(var(--territory-on-image));
-  font-size: 0.5rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -358,7 +352,7 @@
   overflow: hidden;
   margin: 0;
   color: hsl(var(--territory-muted));
-  font-size: 0.54rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -400,7 +394,7 @@
   border-top: 1px solid hsl(var(--territory-border) / 0.65);
   padding-top: 0.45rem;
   color: hsl(var(--territory-muted));
-  font-size: 0.55rem;
+  font-size: 0.75rem;
 }
 
 .tbd-card-status {
@@ -507,7 +501,7 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.52rem;
+  font-size: 0.75rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -524,7 +518,7 @@
   border-radius: 0.7rem;
   background: hsl(var(--territory-raised));
   color: hsl(var(--territory-muted));
-  font-size: 0.65rem;
+  font-size: 0.75rem;
 }
 
 .tbd-map-preview > * {
@@ -540,7 +534,7 @@
 .tbd-nearby-card header p {
   margin: 0.18rem 0 0;
   color: hsl(var(--territory-muted));
-  font-size: 0.55rem;
+  font-size: 0.75rem;
 }
 
 .tbd-nearby-list {
@@ -577,13 +571,13 @@
 
 .tbd-nearby-list strong {
   margin-top: 0.25rem;
-  font-size: 0.48rem;
+  font-size: 0.75rem;
 }
 
 .tbd-nearby-list small {
   margin-top: 0.12rem;
   color: hsl(var(--territory-muted));
-  font-size: 0.42rem;
+  font-size: 0.6875rem;
 }
 
 .tbd-register-card {
@@ -600,7 +594,7 @@
 .tbd-register-card p {
   margin: 0.35rem 0 0;
   color: hsl(var(--territory-muted));
-  font-size: 0.63rem;
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
@@ -614,7 +608,7 @@
   background: hsl(var(--territory-sun));
   padding: 0.5rem 0.8rem;
   color: hsl(var(--territory-ink));
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -633,7 +627,7 @@
   background: hsl(var(--territory-raised));
   color: hsl(var(--territory-muted));
   text-align: center;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .tbd-state svg {
@@ -752,7 +746,7 @@
     border: 1px solid hsl(var(--territory-border));
     border-radius: 0.8rem;
     padding: 0.3rem 0.25rem;
-    font-size: 0.58rem;
+    font-size: 0.75rem;
     text-align: center;
   }
 
@@ -780,7 +774,7 @@
   .tbd-category-list small {
     min-width: 1.55rem;
     padding: 0.14rem 0.3rem;
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
   }
 
   .tbd-catalog {
@@ -863,7 +857,7 @@
     padding: 0.45rem 0.6rem;
     color: hsl(var(--territory-ink));
     font: inherit;
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-align: left;
   }
@@ -906,7 +900,7 @@
     padding: 0.35rem 0.5rem;
     color: hsl(var(--territory-ink));
     cursor: pointer;
-    font-size: 0.56rem;
+    font-size: 0.75rem;
     font-weight: 700;
     list-style: none;
   }
@@ -946,7 +940,7 @@
     background: transparent;
     padding: 0.45rem 0.55rem;
     color: hsl(var(--territory-ink));
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     text-align: left;
   }
 
@@ -959,15 +953,13 @@
   .tbd-filter-row {
     gap: 0.4rem;
     margin-top: 0.35rem;
-    padding-bottom: 0.1rem;
-    scroll-snap-type: x proximity;
+    flex-wrap: nowrap;
   }
 
   .tbd-filter-row button {
     min-height: 2.25rem;
     padding-inline: 0.5rem;
-    font-size: 0.56rem;
-    scroll-snap-align: start;
+    font-size: 0.75rem;
   }
 
   .tbd-filter-row > .tbd-filter-all {
@@ -998,7 +990,7 @@
   .tbd-results-heading a {
     display: flex;
     flex: 0 0 auto;
-    font-size: 0.61rem;
+    font-size: 0.75rem;
   }
 
   .tbd-grid {
@@ -1047,7 +1039,7 @@
 
   .tbd-card-kicker,
   .tbd-card-location {
-    font-size: 0.58rem;
+    font-size: 0.75rem;
   }
 
   .tbd-card-body h3 {
@@ -1074,7 +1066,7 @@
     margin-top: 0.42rem;
     border-top: 0;
     padding-top: 0;
-    font-size: 0.57rem;
+    font-size: 0.75rem;
   }
 
   .tbd-card-status {
@@ -1130,14 +1122,14 @@
 
   .tbd-register-card p {
     margin-top: 0.25rem;
-    font-size: 0.6rem;
+    font-size: 0.75rem;
   }
 
   .tbd-register-card a {
     min-height: 2.3rem;
     margin-top: 0.55rem;
     padding: 0.45rem 0.75rem;
-    font-size: 0.59rem;
+    font-size: 0.75rem;
   }
 
   .tbd-map-preview {
@@ -1183,7 +1175,7 @@
   .tbd-card-meta {
     flex-wrap: nowrap;
     gap: 0.35rem;
-    font-size: 0.54rem;
+    font-size: 0.75rem;
     letter-spacing: 0;
     white-space: nowrap;
   }
