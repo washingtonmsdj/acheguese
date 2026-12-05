@@ -21,14 +21,14 @@ export const HOME_TERRITORIES = {
     created_at: CREATED_AT,
     updated_at: CREATED_AT,
   },
-  pituba: {
+  nordeste: {
     id: "10000000-0000-4000-8000-000000000002",
     parent_id: "10000000-0000-4000-8000-000000000001",
     type: "district",
-    slug: "pituba",
-    name: "Pituba",
-    full_name: "Pituba, Salvador, Bahia",
-    geographic_path: "/br/ba/salvador/pituba",
+    slug: "nordeste-de-amaralina",
+    name: "Nordeste de Amaralina",
+    full_name: "Nordeste de Amaralina, Salvador, Bahia",
+    geographic_path: "/br/ba/salvador/nordeste-de-amaralina",
     status: "active",
     metadata: {
       is_selector_active: true,
@@ -37,7 +37,7 @@ export const HOME_TERRITORIES = {
       state_code: "BA",
       source_url:
         "https://services6.arcgis.com/GP5qdNaePRPh2SdT/arcgis/rest/services/bairros_app_dados_2010_e_2022/FeatureServer/0",
-      source_object_id: 131,
+      source_object_id: 112,
     },
     created_at: CREATED_AT,
     updated_at: CREATED_AT,
@@ -68,8 +68,8 @@ export const HOME_BUSINESS = {
   business_name: "Mercado Horizonte",
   slug: "mercado-horizonte",
   category: "comercio",
-  description: "Mercado local da Pituba",
-  location_id: HOME_TERRITORIES.pituba.id,
+  description: "Mercado local no Nordeste de Amaralina",
+  location_id: HOME_TERRITORIES.nordeste.id,
   address_id: null,
   status: "active",
   is_premium: false,
@@ -78,23 +78,23 @@ export const HOME_BUSINESS = {
   recommendations_count: 12,
   business_role: "standalone",
   metadata: {
-    neighborhood: "Pituba",
+    neighborhood: "Nordeste de Amaralina",
     city: "Salvador",
     state: "BA",
   },
-  latitude: -13.0032,
-  longitude: -38.4596,
-  geographic_path: HOME_TERRITORIES.pituba.geographic_path,
+  latitude: -13.00525,
+  longitude: -38.4737,
+  geographic_path: HOME_TERRITORIES.nordeste.geographic_path,
   created_at: CREATED_AT,
   updated_at: CREATED_AT,
   address: null,
   location: {
-    id: HOME_TERRITORIES.pituba.id,
-    name: "Pituba",
-    full_name: "Pituba, Salvador, Bahia",
-    geographic_path: HOME_TERRITORIES.pituba.geographic_path,
-    canonical_lat: -13.0032,
-    canonical_lng: -38.4596,
+    id: HOME_TERRITORIES.nordeste.id,
+    name: "Nordeste de Amaralina",
+    full_name: "Nordeste de Amaralina, Salvador, Bahia",
+    geographic_path: HOME_TERRITORIES.nordeste.geographic_path,
+    canonical_lat: -13.00525,
+    canonical_lng: -38.4737,
   },
 } as const;
 
@@ -161,8 +161,8 @@ function locationRowsForRequest(url: URL): TerritoryRow[] {
   }
 
   const orFilter = url.searchParams.get("or") ?? "";
-  if (orFilter.includes(HOME_TERRITORIES.pituba.geographic_path)) {
-    return [HOME_TERRITORIES.pituba];
+  if (orFilter.includes(HOME_TERRITORIES.nordeste.geographic_path)) {
+    return [HOME_TERRITORIES.nordeste];
   }
   if (orFilter.includes(HOME_TERRITORIES.valeria.geographic_path)) {
     return [HOME_TERRITORIES.valeria];
@@ -174,15 +174,15 @@ function locationRowsForRequest(url: URL): TerritoryRow[] {
   return [...ALL_TERRITORIES];
 }
 
-function requestTargetsPituba(url: URL): boolean {
-  return decodeURIComponent(url.search).includes(HOME_TERRITORIES.pituba.id);
+function requestTargetsNordeste(url: URL): boolean {
+  return decodeURIComponent(url.search).includes(HOME_TERRITORIES.nordeste.id);
 }
 
 function requestTargetsFixtureBusiness(url: URL): boolean {
   const query = decodeURIComponent(url.search);
   return (
     !query ||
-    query.includes(HOME_TERRITORIES.pituba.id) ||
+    query.includes(HOME_TERRITORIES.nordeste.id) ||
     query.includes(HOME_BUSINESS.profile_id) ||
     query.includes(HOME_BUSINESS.id)
   );
@@ -197,7 +197,7 @@ function fixtureRows(table: string, url: URL): unknown[] {
 
   if (table === "business_data") {
     const select = url.searchParams.get("select") ?? "";
-    if (!requestTargetsPituba(url) || !select.includes("owner_profile"))
+    if (!requestTargetsNordeste(url) || !select.includes("owner_profile"))
       return [];
     return [
       {
@@ -210,10 +210,10 @@ function fixtureRows(table: string, url: URL): unknown[] {
         is_premium: false,
         is_verified: true,
         slug: "oficina-horizonte",
-        location_id: HOME_TERRITORIES.pituba.id,
+        location_id: HOME_TERRITORIES.nordeste.id,
         status: "active",
         created_at: CREATED_AT,
-        location: { geographic_path: HOME_TERRITORIES.pituba.geographic_path },
+        location: { geographic_path: HOME_TERRITORIES.nordeste.geographic_path },
         owner_profile: {
           display_name: "Oficina Horizonte",
           name: "Oficina Horizonte",
@@ -274,7 +274,7 @@ export async function installTerritoryHomeFixtures(page: Page): Promise<void> {
     const body = url.pathname.endsWith("/reverse")
       ? {
           address: {
-            neighbourhood: "Pituba",
+            neighbourhood: "Nordeste de Amaralina",
             city: "Salvador",
             state: "Bahia",
             state_code: "BA",
@@ -298,16 +298,16 @@ export async function installTerritoryHomeFixtures(page: Page): Promise<void> {
         features: [
           {
             type: "Feature",
-            properties: { name: "Pituba" },
+            properties: { name: "Nordeste de Amaralina" },
             geometry: {
               type: "Polygon",
               coordinates: [
                 [
-                  [-38.47, -13.01],
-                  [-38.44, -13.01],
-                  [-38.44, -12.98],
-                  [-38.47, -12.98],
-                  [-38.47, -13.01],
+                  [-38.49, -13.02],
+                  [-38.46, -13.02],
+                  [-38.46, -12.99],
+                  [-38.49, -12.99],
+                  [-38.49, -13.02],
                 ],
               ],
             },

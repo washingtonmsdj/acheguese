@@ -56,8 +56,8 @@ async function enablePreciseGeolocation(
 ): Promise<void> {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({
-    latitude: -13.0001,
-    longitude: -38.4601,
+    latitude: -13.0091,
+    longitude: -38.4737,
     accuracy: 15,
   });
 }
@@ -118,26 +118,26 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
   test("Home territorial compõe somente o núcleo do MVP", async ({ page }) => {
     const health = observeBrowserHealth(page);
 
-    await gotoApp(page, "/ba/salvador/pituba");
+    await gotoApp(page, "/ba/salvador/nordeste-de-amaralina");
 
     await expect(
-      page.getByRole("heading", { name: "Pituba", exact: true }),
+      page.getByRole("heading", { name: "Nordeste de Amaralina", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const main = page.getByRole("main").first();
     const territorialShortcuts = page.getByLabel("Atalhos do território");
     await expect(
       territorialShortcuts.getByRole("link", { name: "Empresas", exact: true }),
-    ).toHaveAttribute("href", "/ba/salvador/pituba/empresas");
+    ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/empresas");
     await expect(
       territorialShortcuts.getByRole("link", { name: "Mapa", exact: true }),
-    ).toHaveAttribute("href", "/ba/salvador/pituba/mapa");
+    ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/mapa");
     await expect(
       territorialShortcuts.getByRole("link", { name: "Perto de mim", exact: true }),
-    ).toHaveAttribute("href", "/ba/salvador/pituba/perto-de-mim");
+    ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/perto-de-mim");
     await expect(
       territorialShortcuts.getByRole("link", { name: "Buscar", exact: true }),
-    ).toHaveAttribute("href", "/ba/salvador/pituba/busca");
+    ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/busca");
 
     for (const staleSurface of [
       "/comunidade",
@@ -158,7 +158,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
   test("Busca fica ativa e não expõe categorias pausadas", async ({ page }) => {
     const health = observeBrowserHealth(page);
 
-    await gotoApp(page, "/ba/salvador/pituba/busca");
+    await gotoApp(page, "/ba/salvador/nordeste-de-amaralina/busca");
 
     await expect(
       page
@@ -175,8 +175,8 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     }
 
     for (const pausedSuggestion of [
-      "comunidade pituba",
-      "pedreiro pituba",
+      "comunidade nordeste de amaralina",
+      "pedreiro nordeste de amaralina",
       "bicicleta usada",
       "eventos hoje",
       "vagas perto de mim",
@@ -195,7 +195,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
   }) => {
     const health = observeBrowserHealth(page);
 
-    await gotoApp(page, "/ba/salvador/pituba/empresas");
+    await gotoApp(page, "/ba/salvador/nordeste-de-amaralina/empresas");
 
     await expect(
       page
@@ -215,7 +215,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
       page
         .getByLabel("Atalhos do território")
         .getByRole("link", { name: "Perto de mim", exact: true }),
-    ).toHaveAttribute("href", "/ba/salvador/pituba/perto-de-mim");
+    ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/perto-de-mim");
     await expect(page.locator('a[href^="/recomendacoes"]')).toHaveCount(0);
     await expect(page.getByText("Indicar negocio", { exact: true })).toHaveCount(0);
 
@@ -228,7 +228,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
   }) => {
     const health = observeBrowserHealth(page);
 
-    await gotoApp(page, "/ba/salvador/pituba/mapa");
+    await gotoApp(page, "/ba/salvador/nordeste-de-amaralina/mapa");
 
     await expect(page.locator('[data-page="mapa-v4"]')).toBeVisible({
       timeout: 30_000,
@@ -240,7 +240,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     ).toBeVisible();
     await expect(
       relatedModules.getByRole("link", { name: "Perto de mim" }),
-    ).toHaveAttribute("href", "/ba/salvador/pituba/perto-de-mim");
+    ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/perto-de-mim");
 
     for (const paused of ["Gastronomia", "Serviços", "Classificados", "Eventos"]) {
       await expect(relatedModules.getByText(paused, { exact: true })).toHaveCount(
@@ -259,7 +259,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     await enablePreciseGeolocation(context);
     const health = observeBrowserHealth(page);
 
-    await gotoApp(page, "/ba/salvador/pituba/perto-de-mim");
+    await gotoApp(page, "/ba/salvador/nordeste-de-amaralina/perto-de-mim");
 
     const gpsButton = page.getByRole("button", { name: "Usar GPS", exact: true });
     await expect(gpsButton).toBeVisible({ timeout: 30_000 });
@@ -294,6 +294,6 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     health.assertHealthy();
 
     await openMapButton.click();
-    await expect(page).toHaveURL(/\/ba\/salvador\/pituba\/mapa$/);
+    await expect(page).toHaveURL(/\/ba\/salvador\/nordeste-de-amaralina\/mapa$/);
   });
 });
