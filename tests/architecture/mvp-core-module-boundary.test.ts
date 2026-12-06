@@ -494,10 +494,10 @@ describe("MVP core module boundary", () => {
   });
 
   it("keeps release E2E aligned with the active MVP lifecycle instead of the retired community-first contract", () => {
-    expect(publicMvpE2e).toContain("/ba/salvador/pituba/empresas");
-    expect(publicMvpE2e).toContain("/ba/salvador/pituba/mapa");
-    expect(publicMvpE2e).toContain("/ba/salvador/pituba/perto-de-mim");
-    expect(publicMvpE2e).toContain("/ba/salvador/pituba/busca");
+    expect(publicMvpE2e).toContain("/ba/salvador/nordeste-de-amaralina/empresas");
+    expect(publicMvpE2e).toContain("/ba/salvador/nordeste-de-amaralina/mapa");
+    expect(publicMvpE2e).toContain("/ba/salvador/nordeste-de-amaralina/perto-de-mim");
+    expect(publicMvpE2e).toContain("/ba/salvador/nordeste-de-amaralina/busca");
     expect(publicMvpE2e).toContain("HOME_BUSINESS");
     expect(publicMvpE2e).toContain("430 m");
 
