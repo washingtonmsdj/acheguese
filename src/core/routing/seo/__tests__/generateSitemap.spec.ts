@@ -196,7 +196,7 @@ describe("generateSitemap", () => {
     expect(locationReader).toContain(
       '"id,type,status,geographic_path,metadata"',
     );
-    expect(locationReader).toContain('.in("type", ["city", "district"])');
+    expect(locationReader).toContain('.in("type", ["city", "district", "neighborhood"])');
     expect(locationReader).toContain('.eq("status", "active")');
     expect(locationReader).toContain('.order("geographic_path")');
     expect(locationReader).toContain('.limit(COMPLETE_READ_PAGE_SIZE)');
