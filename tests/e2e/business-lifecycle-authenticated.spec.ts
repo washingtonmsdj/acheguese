@@ -67,7 +67,7 @@ async function fillBusinessTerritory(page: Page) {
   await expect(city).not.toContainText(/selecione a cidade/i);
 
   const district = page.locator("#territorial-neighborhood");
-  await chooseEnabledOption(page, district);
+  await chooseEnabledOption(page, district, [/Nordeste de Amaralina/i]);
   await expect(district).not.toContainText(/selecione (o bairro|o distrito)/i);
 
   // TerritorialSelector propagates location_id through a React effect after the
@@ -110,6 +110,7 @@ async function deactivateBusinessFixture(
     noDataMessage: "Business fixture cleanup broker returned no data",
     params: { profileId },
     serviceName: "BusinessLifecycleE2E",
+    timeoutMs: 25_000,
   });
 
   if (!result.success) {
