@@ -29,6 +29,10 @@ vi.mock("@/core/routing/seo/TerritorialSEO", () => ({
   TerritorialSEO: () => null,
 }));
 
+vi.mock("../TerritoryComingSoon", () => ({
+  TerritoryComingSoon: () => <div data-testid="territory-coming-soon" />,
+}));
+
 function ActiveMemberIdsProbe() {
   const { activeMemberIds } = useTerritorialContext();
   return <output data-testid="active-member-ids">{activeMemberIds.join("|")}</output>;
