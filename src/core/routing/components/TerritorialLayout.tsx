@@ -316,15 +316,28 @@ export function TerritorialLayout({
     );
   }
 
+  // The base portal is a cross-module overview and has no module-specific
+  // rollout key. In that case use the active members of the resolved group;
+  // an empty module-key set would otherwise disable every business query.
+  const defaultActiveGroupMemberIds =
+    resolved.kind === "group"
+      ? resolved.group.members
+          .filter((member) => member.status === "active")
+          .map((member) => member.id)
+      : [];
+  const outletActiveMemberIds =
+    resolved.kind === "group"
+      ? hasTerritorialRollout
+        ? active_member_ids ?? resolved.group.members.map((member) => member.id)
+        : defaultActiveGroupMemberIds
+      : [];
+
   const outletContext: TerritorialLayoutContext = {
     resolved,
     baseUrl,
     communityBaseUrl: buildCommunityTerritoryUrl(baseUrl),
     groupAvailability: effectiveAvailability,
-    activeMemberIds:
-      resolved.kind === "group"
-        ? (active_member_ids ?? resolved.group.members.map((member) => member.id))
-        : [],
+    activeMemberIds: outletActiveMemberIds,
   };
 
   return (
