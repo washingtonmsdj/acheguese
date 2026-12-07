@@ -29,10 +29,6 @@ vi.mock("@/core/routing/seo/TerritorialSEO", () => ({
   TerritorialSEO: () => null,
 }));
 
-vi.mock("../TerritoryComingSoon", () => ({
-  TerritoryComingSoon: () => <div data-testid="territory-coming-soon" />,
-}));
-
 function ActiveMemberIdsProbe() {
   const { activeMemberIds } = useTerritorialContext();
   return <output data-testid="active-member-ids">{activeMemberIds.join("|")}</output>;
@@ -131,19 +127,19 @@ describe("TerritorialLayout", () => {
     expect(screen.getByTestId("active-member-ids").textContent).toBe("");
   });
 
-  it("abre rota publica legitima mesmo quando o bairro nao esta no seletor", () => {
+  it("abre bairro oficial do Complexo mesmo quando nao esta no seletor", () => {
     useResolveTerritoryFromUrlMock.mockReturnValue({
       status: "resolved_location",
       error: null,
       resolved: {
         kind: "location",
         location: {
-          id: "district-1",
-          name: "Pituba",
-          slug: "pituba",
-          type: "district" as LocationType,
-          parent_id: "city-1",
-          geographic_path: "/br/ba/salvador/pituba",
+          id: "efda7873-3450-4c8a-97a1-cc4b4f3f72db",
+          name: "Nordeste de Amaralina",
+          slug: "nordeste-de-amaralina",
+          type: "neighborhood" as LocationType,
+          parent_id: "63c41c29-adce-40f5-a552-e52d176123c3",
+          geographic_path: "/br/ba/salvador/nordeste-de-amaralina",
           status: "active" as LocationStatus,
           full_name: "",
           created_at: "2024-01-01T00:00:00Z",
@@ -157,7 +153,7 @@ describe("TerritorialLayout", () => {
     });
 
     render(
-      <MemoryRouter initialEntries={["/ba/salvador/pituba/empresas"]}>
+      <MemoryRouter initialEntries={["/ba/salvador/nordeste-de-amaralina/empresas"]}>
         <Routes>
           <Route
             path="/:state/:city/:territorySlug/empresas"
@@ -201,19 +197,19 @@ describe("TerritorialLayout", () => {
     ).toBeInTheDocument();
   });
 
-  it("nao aplica bloqueio global extra na rota de comunidade", () => {
+  it("mantem a rota de comunidade para bairro oficial do Complexo", () => {
     useResolveTerritoryFromUrlMock.mockReturnValue({
       status: "resolved_location",
       error: null,
       resolved: {
         kind: "location",
         location: {
-          id: "district-1",
-          name: "Pituba",
-          slug: "pituba",
-          type: "district" as LocationType,
-          parent_id: "city-1",
-          geographic_path: "/br/ba/salvador/pituba",
+          id: "8931da2e-33c7-44dd-a406-bed44d3db1fc",
+          name: "Santa Cruz",
+          slug: "santa-cruz",
+          type: "neighborhood" as LocationType,
+          parent_id: "63c41c29-adce-40f5-a552-e52d176123c3",
+          geographic_path: "/br/ba/salvador/santa-cruz",
           status: "active" as LocationStatus,
           full_name: "",
           created_at: "2024-01-01T00:00:00Z",
@@ -227,7 +223,7 @@ describe("TerritorialLayout", () => {
     });
 
     render(
-      <MemoryRouter initialEntries={["/ba/salvador/pituba/comunidade"]}>
+      <MemoryRouter initialEntries={["/ba/salvador/santa-cruz/comunidade"]}>
         <Routes>
           <Route
             path="/:state/:city/:territorySlug/comunidade"
@@ -242,19 +238,19 @@ describe("TerritorialLayout", () => {
     expect(screen.getByText("rota comunidade renderizada")).toBeInTheDocument();
   });
 
-  it("nao bloqueia detail page publica quando apenas a landing estiver desabilitada", () => {
+  it("mantem detalhe publico de bairro oficial quando a landing esta desabilitada", () => {
     useResolveTerritoryFromUrlMock.mockReturnValue({
       status: "resolved_location",
       error: null,
       resolved: {
         kind: "location",
         location: {
-          id: "district-2",
-          name: "Rio Vermelho",
-          slug: "rio-vermelho",
-          type: "district" as LocationType,
-          parent_id: "city-1",
-          geographic_path: "/br/ba/salvador/rio-vermelho",
+          id: "c7ebd92b-6e35-448e-9b3c-49801e8f3990",
+          name: "Vale das Pedrinhas",
+          slug: "vale-das-pedrinhas",
+          type: "neighborhood" as LocationType,
+          parent_id: "63c41c29-adce-40f5-a552-e52d176123c3",
+          geographic_path: "/br/ba/salvador/vale-das-pedrinhas",
           status: "active" as LocationStatus,
           full_name: "",
           created_at: "2024-01-01T00:00:00Z",
@@ -269,7 +265,7 @@ describe("TerritorialLayout", () => {
     });
 
     render(
-      <MemoryRouter initialEntries={["/ba/salvador/rio-vermelho/empresas"]}>
+      <MemoryRouter initialEntries={["/ba/salvador/vale-das-pedrinhas/empresas"]}>
         <Routes>
           <Route
             path="/:state/:city/:territorySlug/empresas"
