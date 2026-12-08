@@ -256,7 +256,8 @@
     "20261113080000",
     "20261113090000",
     "20261113090500",
-    "20261113091000"
+    "20261113091000",
+    "20261208160000"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -264,6 +265,11 @@
       "version": "20261113080000",
       "file": "20261113080000_business_transactional_address_idempotency.sql",
       "reason": "P0 #649: atomic Address + Business persistence and durable operation receipts, integrated in main before lineage reconciliation."
+    },
+    {
+      "version": "20261208160000",
+      "file": "20261208160000_reinforce_deletion_write_guards_and_signup_function_acl.sql",
+      "reason": "Forward-only security repair: refresh pending-deletion write guards for all public tables and close the browser execution ACL gap on the signup trigger."
     }
   ]
 }
