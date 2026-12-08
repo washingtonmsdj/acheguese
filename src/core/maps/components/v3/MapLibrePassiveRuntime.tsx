@@ -13,6 +13,7 @@ import {
   MAP_DEFAULT_CENTER_LNGLAT,
   MAP_DEFAULT_ZOOM,
 } from "@/shared/config/mapDefaults";
+import { logger } from "@/shared/utils/logger";
 import type {
   MapLibreAdapterHandle,
   MapLibreAdapterProps,
@@ -39,15 +40,15 @@ function reportPassiveMapIssue(
   message: string,
   context?: unknown,
 ): void {
-  void import("@/shared/utils/logger")
-    .then(({ logger }) => {
-      if (level === "warn") {
-        logger.warn(message, context);
-        return;
-      }
-      logger.debug(message, context);
-    })
-    .catch(() => undefined);
+  try {
+    if (level === "warn") {
+      logger.warn(message, context);
+      return;
+    }
+    logger.debug(message, context);
+  } catch {
+    // Diagnósticos não podem interromper o ciclo de vida do mapa passivo.
+  }
 }
 
 /**

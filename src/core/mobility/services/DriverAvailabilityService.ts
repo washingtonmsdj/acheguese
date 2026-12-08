@@ -17,7 +17,7 @@
  */
 import { logger } from '@/shared/utils/logger';
 import { supabase as supabaseClient } from '@/integrations/supabase';
-import { getDriverOfferCapabilities } from './mobility.queries';
+import { getDriverOfferCapabilities } from './MobilityServiceDriverQueries';
 import { MobilityRpcService } from './MobilityRpcService';
 
 // No browser, sempre usa o cliente público com RLS.

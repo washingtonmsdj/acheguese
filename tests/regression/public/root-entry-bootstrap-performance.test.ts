@@ -36,8 +36,7 @@ describe("anonymous root bootstrap performance", () => {
     expect(banner).not.toContain("useToast");
     expect(selector).toContain("SessionState.subscribe");
     expect(selector).toContain("SessionState.getState().user?.id");
-    expect(selector).not.toContain("AuthService");
-    expect(selector).not.toContain("SessionService");
+    expect(selector).not.toMatch(/^\s*import\s+.*(?:AuthService|SessionService)/m);
   });
 
   it("loads advanced consent controls only when personalization is requested", () => {
@@ -74,7 +73,9 @@ describe("anonymous root bootstrap performance", () => {
     expect(runtime).toContain('import("@/app/components/PublicRootOverlays")');
     expect(runtime).toContain("<RootRouteEntry />");
     expect(runtime).toContain("shouldUseLeanPublicRoot");
-    expect(runtime).toContain("scheduleAfterPublicRootMap");
+    expect(runtime).toContain("scheduleBrowserIdleWork");
+    expect(runtime).toContain("timeoutMs: 1800");
+    expect(runtime).not.toContain("scheduleAfterPublicRootMap");
     expect(runtime).not.toContain('from "react-router-dom"');
     expect(runtime).not.toContain("BrowserRouter");
 

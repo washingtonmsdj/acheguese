@@ -10,7 +10,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, Home, RefreshCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { captureSentryException } from "@/shared/config/sentry.config";
+import { captureSentryException } from "@/shared/config/sentryClient";
 import { logger } from "@/shared/utils/logger";
 import { navigateToSafeRedirect } from "@/shared/utils/safeRedirect";
 

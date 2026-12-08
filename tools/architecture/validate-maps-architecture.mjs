@@ -9,8 +9,14 @@
  * 3. Fixtures negativos: cada violação intencional deve disparar a regra Maps esperada
  */
 
-import { execFileSync } from 'child_process';
-import { existsSync, readFileSync } from 'fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const eslintCli = resolve(repositoryRoot, 'node_modules/eslint/bin/eslint.js');
+const vitestCli = resolve(repositoryRoot, 'node_modules/vitest/vitest.mjs');
 
 const COLORS = {
   reset: '\x1b[0m',
@@ -36,13 +42,11 @@ function decodeCommandOutput(value) {
   return typeof value === 'string' ? value : value.toString('utf-8');
 }
 
-const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-
-function runCommand(command, args, description) {
+function runCommand(args, description) {
   try {
     log(`▶ ${description}...`, 'blue');
-    const output = execFileSync(command, args, {
+    const output = execFileSync(process.execPath, args, {
+      cwd: repositoryRoot,
       encoding: 'utf-8',
       stdio: 'pipe',
     });
@@ -51,7 +55,7 @@ function runCommand(command, args, description) {
   } catch (error) {
     log(`❌ ${description} - FALHA`, 'red');
     const stdout = decodeCommandOutput(error.stdout);
-    const stderr = decodeCommandOutput(error.stderr);
+    const stderr = decodeCommandOutput(error.stderr) || error.message;
     return {
       success: false,
       output: [stdout, stderr].filter(Boolean).join('\n'),
@@ -61,20 +65,21 @@ function runCommand(command, args, description) {
 
 function validateIntentionalViolation({ fixture, virtualFilename, expectedRule }) {
   const description = `Testando detecção de violação: ${fixture.split('/').pop()}`;
+  const fixturePath = resolve(repositoryRoot, fixture);
 
-  if (!existsSync(fixture)) {
+  if (!existsSync(fixturePath)) {
     log(`⚠️  Arquivo de teste não encontrado: ${fixture}`, 'yellow');
     return false;
   }
 
-  const source = readFileSync(fixture, 'utf-8');
+  const source = readFileSync(fixturePath, 'utf-8');
 
   try {
     log(`▶ ${description}...`, 'blue');
     execFileSync(
-      npxCmd,
+      process.execPath,
       [
-        'eslint',
+        eslintCli,
         '--stdin',
         '--stdin-filename',
         virtualFilename,
@@ -84,9 +89,11 @@ function validateIntentionalViolation({ fixture, virtualFilename, expectedRule }
         'json',
       ],
       {
+        cwd: repositoryRoot,
         encoding: 'utf-8',
         input: source,
-        stdio: ['pipe', 'pipe', 'pipe'],
+        timeout: 60000,
+        windowsHide: true,
       },
     );
 
@@ -141,8 +148,15 @@ function main() {
   section('1. LINT DO MÓDULO MAPS');
 
   const lintResult = runCommand(
-    npmCmd,
-    ['run', 'lint:maps'],
+    [
+      eslintCli,
+      'src/core/maps',
+      'src/integrations/maps',
+      '--ext',
+      '.ts,.tsx',
+      '--config',
+      'eslint.config.js',
+    ],
     'Validando código do módulo maps',
   );
 
@@ -160,8 +174,7 @@ function main() {
   section('2. TESTES DO MÓDULO MAPS');
 
   const testResult = runCommand(
-    npmCmd,
-    ['run', 'test:maps'],
+    [vitestCli, '--run', 'src/core/maps', '--pool=threads', '--maxWorkers=1'],
     'Executando testes do módulo maps',
   );
 

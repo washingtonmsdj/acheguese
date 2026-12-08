@@ -10,13 +10,23 @@ export function preloadMapLibreAdapterRuntime(): Promise<void> {
 }
 
 /**
- * Aquece engine + runtime React passivo + pool de workers. Mantém preloading
- * fora do módulo do componente para preservar Fast Refresh determinístico.
+ * Aquece engine, runtime React e pool de workers para o adaptador selecionado.
+ * Mantém preloading fora do módulo do componente para preservar Fast Refresh.
  */
-export function preloadPassiveMapLibreAdapterRuntime(): Promise<void> {
+function preloadAdapterRuntime(adapterRuntime: Promise<unknown>): Promise<void> {
   return Promise.all([
     loadMapLibreRuntime(),
-    import("./MapLibrePassiveRuntime"),
+    adapterRuntime,
     prewarmMapLibreWorkers(),
   ]).then(() => undefined);
+}
+
+/** Aquece o runtime passivo para mapas sem interação ou marcadores. */
+export function preloadPassiveMapLibreAdapterRuntime(): Promise<void> {
+  return preloadAdapterRuntime(import("./MapLibrePassiveRuntime"));
+}
+
+/** Aquece o runtime completo para mapas interativos ou com marcadores. */
+export function preloadFullMapLibreAdapterRuntime(): Promise<void> {
+  return preloadAdapterRuntime(import("./MapLibreAdapterRuntime"));
 }

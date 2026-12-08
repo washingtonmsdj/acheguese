@@ -5,7 +5,7 @@ import { ModuleKey, RolloutStatus } from "@/core/rollout/types";
 import {
   getDriverProfiles,
   getTopDrivers,
-} from "@/core/mobility/services/mobility.queries";
+} from "@/core/mobility/services/MobilityServiceDriverQueries";
 import { DriverModerationEventsService } from "@/core/mobility/services/runtime";
 import type { DriverModerationAction, DriverModerationEvent } from "@/core/mobility/services/runtime";
 import { AdminDriverPresenceReadService } from "@/core/admin/services/AdminDriverPresenceReadService";

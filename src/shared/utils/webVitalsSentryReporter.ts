@@ -1,4 +1,4 @@
-import { addSentryBreadcrumb } from "@/shared/config/sentry.config";
+import { addSentryBreadcrumb } from "@/shared/config/sentryClient";
 import {
   setWebVitalsReporter,
   type VitalsReport,

@@ -1,4 +1,4 @@
-import { BusinessService } from "@/core/business";
+import { BusinessService } from "@/core/business/services/BusinessService";
 import { ClassifiedLinkEligibilityService } from "@/core/classifieds/services";
 import { TouristPointLinkEligibilityService } from "@/core/guide/tourist-points";
 import { PostLinkEligibilityService } from "@/core/posts/services";

@@ -10,7 +10,7 @@ import {
   captureSentryException,
   addSentryBreadcrumb,
   captureSentryMessage,
-} from "@/shared/config/sentry.config";
+} from "@/shared/config/sentryClient";
 
 export interface ErrorContext {
   component?: string;

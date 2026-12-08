@@ -2,7 +2,7 @@ import {
   captureSentryException,
   captureSentryMessage,
   addSentryBreadcrumb,
-} from "@/shared/config/sentry.config";
+} from "@/shared/config/sentryClient";
 
 export enum LogLevel {
   DEBUG = 0,

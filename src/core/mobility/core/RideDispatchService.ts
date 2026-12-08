@@ -8,10 +8,8 @@
 
 import { logger } from "@/shared/utils/logger";
 import { RIDE_STATE, RideStateMachine, type RideState } from "./RideStateMachine";
-import {
-  getActiveRideByDriverProfile,
-  getDriverOfferCapabilities,
-} from "../services/mobility.queries";
+import { getActiveRideByDriverProfile } from "../services/mobility.queries";
+import { getDriverOfferCapabilities } from "../services/MobilityServiceDriverQueries";
 import { MobilityRpcService } from "../services/MobilityRpcService";
 import { RideOperationalContextReadService } from "../services/RideOperationalContextReadService";
 

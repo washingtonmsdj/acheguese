@@ -11,7 +11,7 @@
  */
 import { logger } from '@/shared/utils/logger';
 import { QueryClient, DefaultOptions, QueryCache, MutationCache } from '@tanstack/react-query';
-import { captureSentryMessage, addSentryBreadcrumb } from '@/shared/config/sentry.config';
+import { captureSentryMessage, addSentryBreadcrumb } from '@/shared/config/sentryClient';
 import { serializeTelemetryValue } from '@/shared/config/queryTelemetrySerialization';
 
 type AppErrorLike = {

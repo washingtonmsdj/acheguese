@@ -7,12 +7,14 @@
  * @version 1.0.0
  */
 
+import { logger } from "@/shared/utils/logger";
+
 function reportDeferredError(error: unknown): void {
-  void import("@/shared/utils/logger")
-    .then(({ logger }) => {
-      logger.error("[DeferredBatch] Error executing callback:", error);
-    })
-    .catch(() => undefined);
+  try {
+    logger.error("[DeferredBatch] Error executing callback:", error);
+  } catch {
+    // A falha ao registrar o erro não pode interromper o batch deferido.
+  }
 }
 
 /**

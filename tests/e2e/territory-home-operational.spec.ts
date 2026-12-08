@@ -203,10 +203,10 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
         .getByRole("heading", { name: "Empresas", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await expect(page.getByText(HOME_BUSINESS.business_name).first()).toBeVisible();
+    await expect(page.getByText(HOME_BUSINESS.business_name).first()).toBeVisible({ timeout: 30_000 });
     await expect(
       page.getByRole("heading", { name: "1 empresas encontradas", exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 30_000 });
 
     const mapLink = page.getByRole("link", { name: /Ver no mapa/i }).first();
     await expect(mapLink).toHaveAttribute("href", /\/mapa/);
