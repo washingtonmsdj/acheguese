@@ -5,16 +5,55 @@ import { join } from "node:path";
 const MIGRATIONS_DIR = join(process.cwd(), "supabase", "migrations");
 const BASELINE = "20260825184600_harden_driver_profiles_financial_read.sql";
 
-function migrationsFromBaseline() {
-  return readdirSync(MIGRATIONS_DIR)
-    .filter((name) => name.endsWith(".sql") && name >= BASELINE)
-    .sort()
-    .map((name) => ({
+const ALL_MIGRATION_SOURCES = readdirSync(MIGRATIONS_DIR)
+  .filter((name) => name.endsWith(".sql"))
+  .sort()
+  .map((name) => {
+    const sql = readFileSync(join(MIGRATIONS_DIR, name), "utf8");
+    return {
       name,
-      sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8"),
-    }));
-}
+      sql,
+      normalizedSql: sql.replace(/--[^\n]*/g, " ").replace(/\s+/g, " "),
+    };
+  });
 
+const PUBLIC_FUNCTION_REVOKES = [
+  ...ALL_MIGRATION_SOURCES.flatMap(({ name, normalizedSql }) =>
+    [...normalizedSql.matchAll(
+      /\brevoke\s+(?:all(?:\s+privileges)?|execute)\s+on\s+function\s+([^\s(]+)\s*\([^;]*?\)\s+from\s+public\b/gi,
+    )].map((match) => ({
+      migrationName: name,
+      functionName: (match[1] as string).replace(/\"/g, "").toLowerCase(),
+    })),
+  ),
+  ...ALL_MIGRATION_SOURCES.flatMap(({ name, normalizedSql }) => {
+    // Some reviewed migrations revoke ACLs through a bounded name array and
+    // EXECUTE format(). Recognize only that explicit PUBLIC-revoke pattern.
+    if (!normalizedSql.includes(
+      "REVOKE ALL ON FUNCTION %I.%I(%s) FROM PUBLIC",
+    )) {
+      return [];
+    }
+
+    const arrays = [
+      ...normalizedSql.matchAll(
+        /[a-z_]+_function_names\s+text\[\]\s*:=\s*ARRAY\[([^\]]*)\]/gi,
+      ),
+    ];
+
+    return arrays.flatMap((arrayMatch) =>
+      [...(arrayMatch[1] as string).matchAll(/'([a-z_][a-z0-9_]*)'/gi)].map(
+        (nameMatch) => ({
+          migrationName: name,
+          functionName: "public." + (nameMatch[1] as string).toLowerCase(),
+        }),
+      ),
+    );
+  }),
+];
+function migrationsFromBaseline() {
+  return ALL_MIGRATION_SOURCES.filter(({ name }) => name >= BASELINE);
+}
 function functionHeaders(sql: string): string[] {
   const normalized = sql.replace(/--[^\n]*/g, " ");
   const headers: string[] = [];
@@ -36,21 +75,11 @@ function escapeRegex(value: string): string {
 }
 
 function hasHistoricalPublicRevoke(currentMigration: string, fn: string): boolean {
-  const revokePublic = new RegExp(
-    "\\brevoke\\s+(?:all(?:\\s+privileges)?|execute)\\s+on\\s+function\\s+" +
-      escapeRegex(fn) +
-      "\\s*\\([^;]*?\\)\\s+from\\s+public\\b",
-    "i",
+  const normalizedName = fn.replace(/\"/g, "").toLowerCase();
+  return PUBLIC_FUNCTION_REVOKES.some(
+    ({ migrationName, functionName }) =>
+      migrationName < currentMigration && functionName === normalizedName,
   );
-
-  return readdirSync(MIGRATIONS_DIR)
-    .filter((name) => name.endsWith(".sql") && name < currentMigration)
-    .some((name) => {
-      const sql = readFileSync(join(MIGRATIONS_DIR, name), "utf8")
-        .replace(/--[^\\n]*/g, " ")
-        .replace(/\\s+/g, " ");
-      return revokePublic.test(sql);
-    });
 }
 describe("SECURITY DEFINER regression guard", () => {
   it("keeps every newly declared SECURITY DEFINER function on an explicit search_path", () => {
