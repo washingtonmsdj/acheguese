@@ -17,6 +17,49 @@ export type ResolvedLine = CartLine & {
 
 const STORAGE_PREFIX = "achegue-se:carrinho:v1:";
 export const MAX_QTY = 20;
+export const MAX_CART_LINES = 100;
+const MAX_ID_LENGTH = 200;
+const MAX_PICK_GROUPS = 20;
+const MAX_PICK_IDS = 50;
+const MAX_STORED_SCAN = 500;
+const MAX_CHANGE_CENTS = 10_000_000;
+
+function cleanId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= MAX_ID_LENGTH ? trimmed : null;
+}
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function cleanCents(value: number): number | null {
+  return Number.isFinite(value) ? Math.round(value) : null;
+}
+
+/** Picks salvos/adulterados: ids limpos, sem repetida, com teto. null = estrutura invalida. */
+export function sanitizePicks(picks: unknown): Picks | null {
+  if (!picks || typeof picks !== "object" || Array.isArray(picks)) return null;
+  const entries = Object.entries(picks as Record<string, unknown>);
+  if (entries.length > MAX_PICK_GROUPS) return null;
+  const clean: Picks = {};
+  for (const [group, ids] of entries) {
+    const cleanGroup = cleanId(group);
+    if (!cleanGroup || !Array.isArray(ids) || ids.length > MAX_PICK_IDS) return null;
+    const cleanIds: string[] = [];
+    for (const id of ids) {
+      const cleanOption = cleanId(id);
+      if (!cleanOption) return null;
+      if (!cleanIds.includes(cleanOption)) cleanIds.push(cleanOption);
+    }
+    if (cleanIds.length) {
+      const existing = clean[cleanGroup] ?? [];
+      clean[cleanGroup] = [...new Set([...existing, ...cleanIds])];
+    }
+  }
+  return clean;
+}
 
 export function findItem(menu: PlaceMenu, itemId: string): MenuItem | null {
   for (const section of menu.sections) {
@@ -44,7 +87,9 @@ export function validatePicks(item: MenuItem, picks: Picks): Record<string, stri
     if (!groups.some((g) => g.id === id)) errors[id] = "Opcao indisponivel";
   });
   groups.forEach((g) => {
-    const chosen = picks[g.id] ?? [];
+    const rawChosen = picks[g.id];
+    if (rawChosen !== undefined && !Array.isArray(rawChosen)) errors[g.id] = "Opcao invalida";
+    const chosen = Array.isArray(rawChosen) ? rawChosen : [];
     if (new Set(chosen).size !== chosen.length) errors[g.id] = "Opcao repetida";
     const n = chosen.length;
     if (n < g.min) errors[g.id] = g.min === 1 ? "Escolha uma opÃ§Ã£o" : `Escolha pelo menos ${g.min}`;
@@ -62,6 +107,13 @@ export function groupHint(g: MenuOptionGroup): string {
 export function resolveLine(menu: PlaceMenu, line: CartLine): ResolvedLine | null {
   const item = findItem(menu, line.itemId);
   if (!item) return null;
+  const qty = cleanQty(line.qty);
+  if (qty <= 0) return null;
+  // Preco vem do cardapio/motor: base negativa ou nao-finita e dado sujo,
+  // nao item gratis. Ajuste de variante pode ser negativo (mais barata),
+  // mas o unitario nunca fica abaixo de zero.
+  const baseCents = cleanCents(item.priceCents);
+  if (baseCents === null || baseCents < 0) return null;
   if (Object.keys(validatePicks(item, line.picks)).length > 0) return null;
   let extra = 0;
   const optionLabels: string[] = [];
@@ -69,42 +121,38 @@ export function resolveLine(menu: PlaceMenu, line: CartLine): ResolvedLine | nul
     for (const id of line.picks[g.id] ?? []) {
       const opt = g.options.find((o) => o.id === id);
       if (!opt) return null;
-      extra += opt.priceCents;
-      optionLabels.push(opt.priceCents > 0 ? `${opt.name} (+${formatBrlFromCents(opt.priceCents)})` : opt.name);
+      const optCents = cleanCents(opt.priceCents);
+      if (optCents === null) return null;
+      extra += optCents;
+      optionLabels.push(optCents > 0 ? `${opt.name} (+${formatBrlFromCents(optCents)})` : opt.name);
     }
   }
-  const unitCents = item.priceCents + extra;
-  return { ...line, item, optionLabels, unitCents, totalCents: unitCents * line.qty };
+  const unitCents = Math.max(0, baseCents + extra);
+  return { ...line, qty, item, optionLabels, unitCents, totalCents: unitCents * qty };
 }
 
 /** Sanitiza carrinho salvo: funde linhas iguais (mesma chave) somando ate o teto. */
 export function sanitizeStoredCart(data: unknown): CartLine[] {
   if (!Array.isArray(data)) return [];
   const merged = new Map<string, CartLine>();
-  for (const l of data) {
+  for (const l of data.slice(0, MAX_STORED_SCAN)) {
     if (!l || typeof l !== "object") continue;
     const c = l as Record<string, unknown>;
+    const itemId = cleanId(c.itemId);
     if (
-      typeof c.itemId !== "string" || !c.itemId ||
+      !itemId ||
       typeof c.qty !== "number" || !Number.isFinite(c.qty) || c.qty <= 0 ||
-      typeof c.note !== "string" ||
-      typeof c.picks !== "object" || c.picks === null || Array.isArray(c.picks)
+      typeof c.note !== "string"
     ) continue;
-    const picks: Picks = {};
-    let bad = false;
-    for (const [group, ids] of Object.entries(c.picks as Record<string, unknown>)) {
-      if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) { bad = true; break; }
-      const clean = [...new Set(ids as string[])];
-      if (clean.length) picks[group] = clean;
-    }
-    if (bad) continue;
+    const picks = sanitizePicks(c.picks);
+    if (picks === null) continue;
     const qty = Math.min(MAX_QTY, Math.floor(c.qty));
     if (qty <= 0) continue;
     const note = c.note.trim().slice(0, 140);
-    const key = lineKey(c.itemId, picks, note);
+    const key = lineKey(itemId, picks, note);
     const same = merged.get(key);
     if (same) same.qty = Math.min(MAX_QTY, same.qty + qty);
-    else merged.set(key, { key, itemId: c.itemId, picks, qty, note });
+    else if (merged.size < MAX_CART_LINES) merged.set(key, { key, itemId, picks, qty, note });
   }
   return [...merged.values()];
 }
@@ -159,13 +207,17 @@ export function useCart(placeId: number, menu: PlaceMenu | null) {
 
   const add = useCallback((itemId: string, picks: Picks, qty: number, note: string) => {
     const clean = cleanQty(qty);
-    if (clean <= 0) return;
-    const cleanNote = note.trim().slice(0, 140);
-    const key = lineKey(itemId, picks, cleanNote);
+    const cleanItemId = cleanId(itemId);
+    if (clean <= 0 || !cleanItemId) return;
+    // Opcao repetida/em branco nao pode entrar: a linha sumiria na resolucao.
+    const cleanPicks = sanitizePicks(picks) ?? {};
+    const cleanNote = cleanText(note, 140);
+    const key = lineKey(cleanItemId, cleanPicks, cleanNote);
     setStored((prev) => {
       const same = prev.find((l) => l.key === key);
       if (same) return prev.map((l) => (l.key === key ? { ...l, qty: Math.min(MAX_QTY, l.qty + clean) } : l));
-      return [...prev, { key, itemId, picks, qty: clean, note: cleanNote }];
+      if (prev.length >= MAX_CART_LINES) return prev;
+      return [...prev, { key, itemId: cleanItemId, picks: cleanPicks, qty: clean, note: cleanNote }];
     });
   }, [setStored]);
 
@@ -205,7 +257,7 @@ export function parseChangeForCents(raw: string): number | null {
   const m = /^(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?$/.exec(t);
   if (!m) return null;
   const cents = Number(m[1].replace(/\./g, "")) * 100 + Number((m[2] ?? "0").padEnd(2, "0"));
-  return cents > 0 ? cents : null;
+  return cents > 0 && cents <= MAX_CHANGE_CENTS ? cents : null;
 }
 
 /** Pagamento em dinheiro: payments vem livre do motor/perfil, nao so "Dinheiro". */
@@ -220,7 +272,7 @@ export function buildOrderText({
   placeName,
   lines,
   mode,
-  subtotalCents,
+  subtotalCents: _subtotalInformado,
   feeCents,
   feeKnown,
   customer,
@@ -233,32 +285,41 @@ export function buildOrderText({
   feeKnown: boolean;
   customer: Customer;
 }): string {
-  const out: string[] = [`OlÃ¡, ${placeName}! Quero fazer um pedido pelo Achegue-se:`, ""];
-  lines.forEach((l) => {
-    out.push(`*${l.qty}x ${l.item.name}* â€” ${formatBrlFromCents(l.totalCents)}`);
-    if (l.optionLabels.length) out.push(`   ${l.optionLabels.join(", ")}`);
-    if (l.note) out.push(`   Obs.: ${l.note}`);
+  // Subtotal sempre recalculado das linhas: valor informado velho/adulterado
+  // nao vira desconto nem acrescimo na mensagem do pedido.
+  void _subtotalInformado;
+  const safeLines = lines.filter((l) => cleanQty(l.qty) > 0 && Number.isFinite(l.totalCents));
+  const subtotal = safeLines.reduce((sum, l) => sum + Math.max(0, Math.round(l.totalCents)), 0);
+  const fee = cleanCents(feeCents);
+  const feeValida = feeKnown && fee !== null && fee >= 0;
+  const feeFinal = feeValida ? fee : 0;
+  const out: string[] = [`Olá, ${cleanText(placeName, 120)}! Quero fazer um pedido pelo Achegue-se:`, ""];
+  safeLines.forEach((l) => {
+    out.push(`*${cleanQty(l.qty)}x ${cleanText(l.item.name, 200)}* — ${formatBrlFromCents(Math.max(0, Math.round(l.totalCents)))}`);
+    if (l.optionLabels.length) out.push(`   ${l.optionLabels.map((label) => cleanText(label, 200)).join(", ")}`);
+    if (cleanText(l.note, 140)) out.push(`   Obs.: ${cleanText(l.note, 140)}`);
   });
   out.push("");
-  out.push(`Subtotal: ${formatBrlFromCents(subtotalCents)}`);
+  out.push(`Subtotal: ${formatBrlFromCents(subtotal)}`);
   if (mode === "entrega") {
-    out.push(feeKnown ? `Taxa de entrega: ${formatBrlFromCents(feeCents)}` : "Taxa de entrega: a combinar");
-    if (feeKnown) out.push(`*Total: ${formatBrlFromCents(subtotalCents + feeCents)}*`);
+    out.push(feeValida ? `Taxa de entrega: ${formatBrlFromCents(feeFinal)}` : "Taxa de entrega: a combinar");
+    if (feeValida) out.push(`*Total: ${formatBrlFromCents(subtotal + feeFinal)}*`);
   } else {
-    out.push(`*Total: ${formatBrlFromCents(subtotalCents)}*`);
+    out.push(`*Total: ${formatBrlFromCents(subtotal)}*`);
   }
   out.push("");
   out.push(mode === "entrega" ? "*Entrega*" : "*Retirada no local*");
-  out.push(`Nome: ${customer.name.trim()}`);
+  out.push(`Nome: ${cleanText(customer.name, 120)}`);
   if (mode === "entrega") {
-    out.push(`EndereÃ§o: ${customer.address.trim()}`);
-    if (customer.reference.trim()) out.push(`ReferÃªncia: ${customer.reference.trim()}`);
+    out.push(`Endereço: ${cleanText(customer.address, 300)}`);
+    if (cleanText(customer.reference, 200)) out.push(`Referência: ${cleanText(customer.reference, 200)}`);
   }
-  if (customer.payment) out.push(`Pagamento: ${customer.payment}`);
-  const changeCents = isCashPayment(customer.payment) ? parseChangeForCents(customer.changeFor) : null;
+  const payment = cleanText(customer.payment, 80);
+  if (payment) out.push(`Pagamento: ${payment}`);
+  const changeCents = isCashPayment(payment) ? parseChangeForCents(customer.changeFor) : null;
   if (changeCents !== null) out.push(`Troco para: ${formatBrlFromCents(changeCents)}`);
-  if (customer.note.trim()) out.push(`ObservaÃ§Ãµes: ${customer.note.trim()}`);
+  if (cleanText(customer.note, 500)) out.push(`Observações: ${cleanText(customer.note, 500)}`);
   out.push("");
-  out.push("PeÃ§o que confirmem o valor e o prazo. Obrigado!");
+  out.push("Peço que confirmem o valor e o prazo. Obrigado!");
   return out.join("\n");
 }

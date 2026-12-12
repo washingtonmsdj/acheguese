@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 
@@ -7,7 +7,7 @@ import { foodKind, openStatus } from "@/app/pages/nordeste/foodCatalog";
 
 import type { PlaceMenu } from "@/app/pages/nordeste/foodMenus";
 
-import { isCashPayment, parseChangeForCents, resolveLine, sanitizeStoredCart, useCart, validatePicks } from "@/app/pages/nordeste/useCart";
+import { buildOrderText, isCashPayment, MAX_CART_LINES, parseChangeForCents, resolveLine, sanitizeStoredCart, useCart, validatePicks } from "@/app/pages/nordeste/useCart";
 
 
 
@@ -143,5 +143,81 @@ describe("integridade do carrinho de gastronomia", () => {
     expect(isCashPayment("Esp\u00e9cie")).toBe(true);
     expect(isCashPayment("Pix")).toBe(false);
     expect(isCashPayment("Cart\u00e3o na entrega")).toBe(false);
+  });
+});
+
+describe("saneamento da sacola do Nordeste (onda 208)", () => {
+  const line = { key: "k", itemId: "p1", picks: {}, qty: 1, note: "" };
+
+  it("preco sujo do cardapio nao vira total negativo nem NaN", () => {
+    const menuCom = (priceCents: number, optCents = 300): PlaceMenu => ({
+      ...MENU,
+      sections: [{
+        ...MENU.sections[0],
+        items: [{
+          ...MENU.sections[0].items[0],
+          priceCents,
+          groups: [{ id: "extras", title: "Extras", min: 0, max: 2, options: [{ id: "ovo", name: "Ovo", priceCents: optCents }] }],
+        }],
+      }],
+    });
+    expect(resolveLine(menuCom(Number.NaN), line)).toBeNull();
+    expect(resolveLine(menuCom(-500), line)).toBeNull();
+    expect(resolveLine(menuCom(2000, Number.POSITIVE_INFINITY), { ...line, picks: { extras: ["ovo"] } })).toBeNull();
+    const desconto = resolveLine(menuCom(2000, -3000), { ...line, picks: { extras: ["ovo"] }, qty: 3 });
+    expect(desconto?.unitCents).toBe(0);
+    expect(desconto?.totalCents).toBe(0);
+  });
+
+  it("quantidade da linha e saneada na resolucao", () => {
+    expect(resolveLine(MENU, { ...line, qty: Number.POSITIVE_INFINITY })).toBeNull();
+    expect(resolveLine(MENU, { ...line, qty: -2 })).toBeNull();
+    expect(resolveLine(MENU, { ...line, qty: 999 })?.qty).toBe(20);
+    expect(resolveLine(MENU, { ...line, qty: 2.9 })?.qty).toBe(2);
+  });
+
+  it("carrinho salvo tem teto de linhas e ids limpos", () => {
+    const muitas = Array.from({ length: 150 }, (_, i) => ({ key: "x", itemId: "p" + i, picks: {}, qty: 1, note: "" }));
+    expect(sanitizeStoredCart(muitas)).toHaveLength(MAX_CART_LINES);
+    expect(sanitizeStoredCart([
+      { ...line, itemId: "  " },
+      { ...line, picks: { extras: [""] } },
+      { ...line, picks: { " ": ["ovo"] } },
+    ])).toHaveLength(0);
+  });
+
+  it("adicionar com opcao repetida nao some da sacola", () => {
+    window.localStorage.clear();
+    const { result } = renderHook(() => useCart(7, MENU));
+    act(() => result.current.add("p1", { extras: ["ovo", "ovo"] }, 2, " sem cebola "));
+    expect(result.current.count).toBe(2);
+    expect(result.current.lines[0].picks).toEqual({ extras: ["ovo"] });
+    act(() => result.current.add("  ", {}, 1, ""));
+    expect(result.current.count).toBe(2);
+  });
+
+  it("mensagem recalcula subtotal e taxa suja vira a combinar", () => {
+    const resolved = resolveLine(MENU, { ...line, qty: 2 });
+    if (!resolved) throw new Error("linha nao resolveu");
+    const base = {
+      placeName: "Lugar",
+      lines: [resolved],
+      mode: "entrega" as const,
+      subtotalCents: 1,
+      feeKnown: true,
+      customer: { name: "Ana", address: "Rua A", reference: "", payment: "Pix", changeFor: "", note: "" },
+    };
+    const ok = buildOrderText({ ...base, feeCents: 500 });
+    expect(ok).toMatch(/Subtotal: R\$\s40,00/);
+    expect(ok).toMatch(/\*Total: R\$\s45,00\*/);
+    for (const feeCents of [-500, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const texto = buildOrderText({ ...base, feeCents });
+      expect(texto).toContain("Taxa de entrega: a combinar");
+      expect(texto).not.toContain("*Total:");
+    }
+  });
+
+  it("troco absurdo e recusado", () => {
+    expect(parseChangeForCents("999999999999")).toBeNull();
   });
 });
