@@ -3,7 +3,10 @@ import { Navigate, useLocation } from "react-router-dom";
 
 import { AppRoutes } from "@/app/routes/AppRoutes";
 import { AUTH_PATHS, buildLoginPath } from "@/core/auth/constants/authFlow";
-import { requiresPreContextAuthentication } from "@/core/routing/config/authRequiredRuntimeRoutes";
+import {
+  isPublicRuntimeRoute,
+  requiresPreContextAuthentication,
+} from "@/core/routing/config/authRequiredRuntimeRoutes";
 import { useSessionContext } from "@/core/session/hooks/useSessionContext";
 import { SessionProvider } from "@/core/session/providers/SessionProvider";
 import { PassivePageFallback } from "@/shared/components/loading/PassivePageFallback";
@@ -46,7 +49,7 @@ function SessionAwareRuntimeBranch() {
   const { user, isLoading } = useSessionContext();
   const sessionOnlyRoute = AUTH_SESSION_ONLY_PATHS.has(location.pathname);
 
-  if (sessionOnlyRoute) {
+  if (sessionOnlyRoute || isPublicRuntimeRoute(location.pathname)) {
     return <RoutedPageContent />;
   }
 

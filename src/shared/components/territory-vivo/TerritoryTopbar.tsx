@@ -89,7 +89,7 @@ export function TerritoryTopbar({
           onChange={(event) => setQuery(event.target.value)}
           placeholder={searchLabel}
           autoComplete="off"
-          className="h-11 w-full rounded-xl border border-white/20 bg-white px-11 pr-12 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-sun focus:ring-2 focus:ring-territory-sun/40"
+          className="h-11 w-full rounded-xl border border-white/20 bg-white px-11 pr-12 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-white focus:ring-2 focus:ring-white/40"
         />
         {query ? (
           <button

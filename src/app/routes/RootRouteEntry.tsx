@@ -1,36 +1,39 @@
 /**
  * RootRouteEntry
  *
- * Entrada pública do MVP.
+ * Entrada pública do MVP: a raiz é o portal do Complexo do Nordeste
+ * (`NordesteHomePage`), que linka para Empresas, Mapa, Perto de mim e Busca.
+ * Não encaminha para domínios pausados. Em pré-lançamento, mostra a landing de espera.
  *
- * A raiz apresenta o território inicial e o núcleo público do MVP:
- * Business/Empresas como domínio ativo, com Mapa, Perto de mim e Busca como
- * capabilities horizontais. Não encaminha para domínios pausados.
+ * `TerritoryEntryPage` (entrada anterior) deixou de ser roteada; permanece no
+ * repositório até decisão explícita de remoção.
  */
 import { lazy, Suspense } from "react";
 import { PRELAUNCH_LOCKDOWN_ENABLED } from "@/app/config/releaseMode";
-import TerritoryEntryPage from "@/app/pages/TerritoryEntryPage";
 
 const LazyPreLaunchLandingPage = lazy(() =>
   import("@/app/pages/PreLaunchLandingPage"),
 );
+const LazyNordesteHomePage = lazy(() => import("@/app/pages/NordesteHomePage"));
+
+function EntryFallback() {
+  return (
+    <div
+      className="min-h-screen bg-background"
+      role="status"
+      aria-label="Carregando entrada"
+    />
+  );
+}
 
 export default function RootRouteEntry() {
-  if (PRELAUNCH_LOCKDOWN_ENABLED) {
-    return (
-      <Suspense
-        fallback={
-          <div
-            className="min-h-screen bg-background"
-            role="status"
-            aria-label="Carregando entrada"
-          />
-        }
-      >
-        <LazyPreLaunchLandingPage />
-      </Suspense>
-    );
-  }
+  const Entry = PRELAUNCH_LOCKDOWN_ENABLED
+    ? LazyPreLaunchLandingPage
+    : LazyNordesteHomePage;
 
-  return <TerritoryEntryPage />;
+  return (
+    <Suspense fallback={<EntryFallback />}>
+      <Entry />
+    </Suspense>
+  );
 }

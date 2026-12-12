@@ -77,6 +77,22 @@ describe("Contexto da Conta: estado conhecido versus falha de backend", () => {
     expect(mocks.from).not.toHaveBeenCalled();
   });
 
+  it("reuses the already loaded active profile and shared role result", async () => {
+    const getActiveProfile = vi.fn().mockResolvedValue(profile);
+    const roles = Promise.resolve(["moderator"]);
+
+    const result = await getProfileContextAggregate({
+      userId: "user-1",
+      getActiveProfile,
+      activeProfile: profile,
+      roles,
+    });
+
+    expect(getActiveProfile).not.toHaveBeenCalled();
+    expect(mocks.getUserRoles).not.toHaveBeenCalled();
+    expect(result?.permissions.canModerate).toBe(true);
+  });
+
   it("representa como basico somente uma consulta valida sem assinatura", async () => {
     const result = await contextFor();
 

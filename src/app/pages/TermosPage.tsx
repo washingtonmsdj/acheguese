@@ -238,19 +238,19 @@ export default function TermosPage() {
             <div className="flex flex-wrap gap-3">
               <Link
                 to="/privacidade"
-                className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
               >
                 Política de privacidade
               </Link>
               <Link
                 to={COMMUNITY_GUIDELINES_PATH}
-                className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
               >
                 Diretrizes da comunidade
               </Link>
               <Link
                 to="/dpo"
-                className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
               >
                 Falar com o DPO
               </Link>

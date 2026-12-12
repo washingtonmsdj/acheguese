@@ -4,6 +4,12 @@
   background: hsl(var(--territory-canvas));
   color: hsl(var(--territory-ink));
   font-family: var(--font-sans);
+  /* Superficies escuras com texto claro: token separado da tinta
+     de texto, senao o tema escuro inverte fundo e texto juntos. */
+  --ag-ink-surface: var(--territory-ink);
+  --ag-brand-surface: var(--territory-brand);
+  --ag-brand-strong-surface: var(--territory-brand-strong);
+  --ag-on-sun: var(--territory-ink);
 }
 
 .ag-home *,
@@ -58,7 +64,8 @@
 }
 
 .ag-header {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 30;
   border-bottom: 1px solid hsl(var(--territory-border));
   background: hsl(var(--territory-canvas) / 0.92);
@@ -155,13 +162,39 @@
   white-space: nowrap;
 }
 
+
+.ag-theme-toggle {
+  display: inline-flex;
+  width: 2.65rem;
+  min-height: 2.65rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid hsl(var(--territory-border));
+  border-radius: 999px;
+  background: transparent;
+  color: hsl(var(--territory-ink));
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.ag-theme-toggle:hover,
+.ag-theme-toggle:focus-visible {
+  background: hsl(var(--territory-surface-raised));
+  color: hsl(var(--territory-brand-strong));
+}
+
+.ag-theme-toggle svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
 .ag-account-link {
   display: inline-flex;
   min-height: 2.65rem;
   align-items: center;
   gap: 0.55rem;
   border-radius: 999px;
-  background: hsl(var(--territory-ink));
+  background: hsl(var(--ag-ink-surface));
   padding: 0.55rem 1rem;
   color: hsl(var(--territory-on-image)) !important;
   font-size: 0.8rem;
@@ -170,7 +203,7 @@
 
 .ag-account-link:hover,
 .ag-account-link:focus-visible {
-  background: hsl(var(--territory-brand));
+  background: hsl(var(--ag-brand-surface));
   transform: translateY(-1px);
 }
 
@@ -228,7 +261,7 @@
   width: 1.9rem;
   height: 0.28rem;
   border-radius: 999px;
-  background: hsl(var(--territory-brand-strong));
+  background: hsl(var(--ag-brand-strong-surface));
   transform: rotate(-4deg);
 }
 
@@ -421,7 +454,7 @@
   inset: 0 0 0 5%;
   overflow: hidden;
   border-radius: 9rem 1.25rem 1.25rem 1.25rem;
-  background: hsl(var(--territory-ink));
+  background: hsl(var(--ag-ink-surface));
   box-shadow: 1.5rem 1.5rem 0 -0.65rem hsl(var(--territory-sun));
 }
 
@@ -504,7 +537,7 @@
   height: 3.2rem;
   place-items: center;
   border-radius: 0.8rem;
-  background: hsl(var(--territory-brand));
+  background: hsl(var(--ag-brand-surface));
   color: hsl(var(--territory-on-image));
 }
 
@@ -540,13 +573,14 @@
 .ag-live-card {
   position: absolute;
   top: 2rem;
-  right: -1.15rem;
+  right: 0.75rem;
   z-index: 3;
+  max-width: calc(100% - 1rem);
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  border-radius: 1rem 0 0 1rem;
-  background: hsl(var(--territory-ink));
+  border-radius: 1rem;
+  background: hsl(var(--ag-ink-surface));
   padding: 0.85rem 1.15rem;
   color: hsl(var(--territory-on-image));
   box-shadow: 0 1rem 2rem -1.25rem hsl(var(--territory-ink) / 0.9);
@@ -722,10 +756,10 @@
   border: 1px solid hsl(var(--territory-ink) / 0.14);
 }
 
-.ag-module-map { background: hsl(var(--territory-brand)); color: hsl(var(--territory-on-image)); }
+.ag-module-map { background: hsl(var(--ag-brand-surface)); color: hsl(var(--territory-on-image)); }
 .ag-module-business { background: hsl(var(--territory-sun)); }
 .ag-module-nearby { background: hsl(var(--territory-surface-raised)); border: 1px solid hsl(var(--territory-border)); }
-.ag-module-search { background: hsl(var(--territory-brand-strong)); color: hsl(var(--territory-on-image)); }
+.ag-module-search { background: hsl(var(--ag-brand-strong-surface)); color: hsl(var(--territory-on-image)); }
 
 .ag-module-topline {
   display: flex;
@@ -812,7 +846,7 @@
 .ag-module-nearby .ag-module-footer a:hover,
 .ag-module-business .ag-module-footer a:focus-visible,
 .ag-module-nearby .ag-module-footer a:focus-visible {
-  background: hsl(var(--territory-ink));
+  background: hsl(var(--ag-ink-surface));
   color: hsl(var(--territory-on-image));
 }
 
@@ -825,7 +859,7 @@
   padding-block: clamp(5rem, 9vw, 8.5rem);
   background:
     linear-gradient(90deg, transparent 49.9%, hsl(var(--territory-on-image) / 0.12) 50%, transparent 50.1%),
-    hsl(var(--territory-ink));
+    hsl(var(--ag-ink-surface));
   color: hsl(var(--territory-on-image));
 }
 
@@ -973,7 +1007,7 @@
   align-items: center;
   gap: 0.65rem;
   border-radius: 999px;
-  background: hsl(var(--territory-ink));
+  background: hsl(var(--ag-ink-surface));
   padding: 0.75rem 1.2rem;
   color: hsl(var(--territory-on-image));
   font-size: 0.8rem;
@@ -982,7 +1016,7 @@
 
 .ag-manifesto-footer a:hover,
 .ag-manifesto-footer a:focus-visible {
-  background: hsl(var(--territory-brand));
+  background: hsl(var(--ag-brand-surface));
 }
 
 .ag-manifesto-footer svg {
@@ -1002,7 +1036,7 @@
 
 .ag-footer {
   background: hsl(var(--territory-canvas));
-  padding-block: 0 3rem;
+  padding-block: 0 max(3rem, calc(2rem + env(safe-area-inset-bottom)));
 }
 
 .ag-footer-grid {
@@ -1059,7 +1093,7 @@
   .ag-location-pill { display: none; }
   .ag-hero-grid { grid-template-columns: minmax(0, 0.92fr) minmax(26rem, 1.08fr); gap: 2rem; }
   .ag-hero-visual { min-height: 32rem; }
-  .ag-live-card { right: -1rem; }
+  .ag-live-card { right: 0.75rem; }
   .ag-neighborhood-rail { grid-template-columns: auto 1fr; }
   .ag-nearby-link { display: none; }
   .ag-module-footer { grid-template-columns: 1fr; align-items: start; }
@@ -1099,7 +1133,7 @@
   .ag-section-heading { grid-template-columns: 1fr; gap: 1rem; }
   .ag-module-card { min-height: 25rem; }
   .ag-how-grid { grid-template-columns: 1fr; gap: 3.5rem; }
-  .ag-how { background: hsl(var(--territory-ink)); }
+  .ag-how { background: hsl(var(--ag-ink-surface)); }
   .ag-footer-grid { grid-template-columns: 1fr 1fr; }
   .ag-footer-place { display: none; }
 }
@@ -1111,6 +1145,7 @@
   .ag-brand { gap: 0.5rem; font-size: 1.25rem; }
   .ag-brand-mark { width: 1.9rem; height: 1.9rem; }
   .ag-account-link { min-height: 2.45rem; padding-inline: 0.85rem; font-size: 0.75rem; }
+  .ag-theme-toggle { width: 2.45rem; min-height: 2.45rem; }
   .ag-account-link svg { display: none; }
   .ag-hero-grid { gap: 1.6rem; padding-block: 2.75rem 2.25rem; }
   .ag-kicker { font-size: 0.7rem; }
@@ -1121,7 +1156,7 @@
   .ag-explore-cta { width: 100%; min-height: 3.4rem; padding-inline: 1rem; }
   .ag-search-control { min-height: 3.9rem; }
   .ag-search-control button { min-width: 3.1rem; min-height: 3.05rem; padding: 0.65rem; }
-  .ag-search-control button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ag-search-control button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .ag-search-control button svg { width: 1.25rem; height: 1.25rem; }
   .ag-quick-links { row-gap: 0.7rem; }
   .ag-hero-visual { min-height: 0; }
@@ -1142,7 +1177,7 @@
     padding: 0.7rem;
   }
   .ag-map-icon { width: 2.7rem; height: 2.7rem; }
-  .ag-live-card { top: 6.1rem; right: -0.65rem; padding: 0.65rem 0.8rem; }
+  .ag-live-card { top: 6.1rem; right: 0.5rem; padding: 0.65rem 0.8rem; }
   .ag-live-card > span:last-child small { display: none; }
   .ag-avatar-stack i { width: 1.75rem; height: 1.75rem; }
   .ag-neighborhood-rail > div { grid-template-columns: 1fr; }
@@ -1228,4 +1263,69 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* Tema escuro da home (onda 71): a pagina so usava variaveis
+   territory, mas nenhum tema escuro existia â€” prefers-color-scheme
+   dark seguia claro. Override escopado em .ag-home, sem tocar o
+   resto do app; superficies escuras usam os tokens --ag-*-surface. */
+@media (prefers-color-scheme: dark) {
+  .ag-home {
+    color-scheme: dark;
+    --territory-canvas: 178 32% 8%;
+    --territory-surface: 178 24% 12%;
+    --territory-surface-raised: 178 22% 16%;
+    --territory-raised: var(--territory-surface-raised);
+    --territory-ink: 75 25% 92%;
+    --territory-muted: 156 12% 68%;
+    --territory-muted-strong: 155 14% 78%;
+    --territory-brand: 171 65% 58%;
+    --territory-brand-strong: 171 70% 68%;
+    --territory-border: 178 18% 26%;
+    --territory-focus: 179 74% 58%;
+    --ag-ink-surface: 178 38% 20%;
+    --ag-brand-surface: 178 55% 24%;
+    --ag-brand-strong-surface: 178 60% 18%;
+    --ag-on-sun: 177 25% 14%;
+  }
+  /* Texto sobre o amarelo solar continua escuro no tema escuro. */
+  .ag-skip-link,
+  .ag-search-control button,
+  .ag-explore-cta,
+  .ag-avatar-stack i,
+  .ag-steps li > span,
+  .ag-manifesto-card,
+  .ag-module-business {
+    color: hsl(var(--ag-on-sun));
+  }
+  .ag-module-footer a:hover,
+  .ag-module-footer a:focus-visible {
+    color: hsl(var(--ag-on-sun));
+  }
+}
+
+/* Forced-colors (alto contraste do Windows): sem fundo/sombra
+   proprios, o hero com letter-spacing -0.085em e line-height 0.9
+   espremia/sobrepunha as letras (barreira onda 168). */
+@media (forced-colors: active) {
+  .ag-hero::before { display: none; }
+  .ag-hero h1 {
+    letter-spacing: -0.02em;
+    line-height: 1.04;
+  }
+  .ag-hero h1 em::after { display: none; }
+  .ag-photo-frame {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .ag-live-card,
+  .ag-hero-map-card,
+  .ag-module-card,
+  .ag-manifesto-card {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .ag-avatar-stack i { border-color: CanvasText; }
+  .ag-theme-toggle { border-color: CanvasText; }
+  .ag-kicker span { background: CanvasText; }
 }

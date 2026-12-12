@@ -218,7 +218,7 @@ export function AppLayoutSidebar() {
           <AppTopbar />
           <MainContentElement
             id={childOwnsMainLandmark ? undefined : "main-content"}
-            className="flex-1 p-4 md:p-6 pb-20 md:pb-6 w-full overflow-y-auto"
+            className={`flex-1 p-4 md:p-6 w-full overflow-y-auto${hideMobileBottomNav ? "" : " pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-6"}`}
             tabIndex={childOwnsMainLandmark ? undefined : -1}
           >
             <TerritoryMismatchBanner />

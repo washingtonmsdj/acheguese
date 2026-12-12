@@ -133,7 +133,7 @@ export function AppSidebar() {
             "w-full rounded-lg transition-colors hover:bg-territory-raised",
             collapsed
               ? "flex h-10 items-center justify-center"
-              : "flex flex-col items-center justify-center gap-0 px-3 pb-3 pt-0",
+              : "flex flex-col items-center justify-center gap-0 px-3 pb-3 pt-3",
           )}
         >
           <img

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { requiresPreContextAuthentication } from "../authRequiredRuntimeRoutes";
+import {
+  isPublicRuntimeRoute,
+  requiresPreContextAuthentication,
+} from "../authRequiredRuntimeRoutes";
 
 describe("requiresPreContextAuthentication", () => {
   it.each([
@@ -30,4 +33,27 @@ describe("requiresPreContextAuthentication", () => {
   ])("does not preempt public/session-only path %s", (pathname) => {
     expect(requiresPreContextAuthentication(pathname)).toBe(false);
   });
+});
+
+describe("isPublicRuntimeRoute", () => {
+  it.each([
+    "/",
+    "/como-funciona",
+    "/sobre",
+    "/servicos",
+    "/comercio",
+    "/gastronomia",
+    "/gastronomia/pizzaria-x",
+    "/home-nordeste",
+    "/home-nordeste/comercio",
+  ])("publico sem runtime contextual %s", (pathname) => {
+    expect(isPublicRuntimeRoute(pathname)).toBe(true);
+  });
+
+  it.each(["/conta", "/central", "/empresas", "/mapa", "/login"])(
+    "fora do ramo publico %s",
+    (pathname) => {
+      expect(isPublicRuntimeRoute(pathname)).toBe(false);
+    },
+  );
 });

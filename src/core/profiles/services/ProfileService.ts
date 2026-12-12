@@ -137,10 +137,16 @@ export class ProfileService {
       throw error;
     }
   }
-  async getProfileContext(userId: string): Promise<ProfileContext | null> {
+  async getProfileContext(
+    userId: string,
+    activeProfile?: Profile,
+    roles?: Promise<string[]>,
+  ): Promise<ProfileContext | null> {
     return getProfileContextAggregate({
       userId,
       getActiveProfile: (id) => this.getActiveProfile(id),
+      ...(activeProfile ? { activeProfile } : {}),
+      ...(roles ? { roles } : {}),
     });
   }
   async getProfileById(profileId: string): Promise<Profile | null> {
@@ -292,7 +298,8 @@ export class ProfileService {
     return getPrivateWorkspaceAggregate({
       userId,
       getActiveProfile: (id) => this.getActiveProfile(id),
-      getProfileContext: (id) => this.getProfileContext(id),
+      getProfileContext: (id, activeProfile, roles) =>
+        this.getProfileContext(id, activeProfile, roles),
       getProfilesByUserId: (id) => this.getProfilesByUserId(id),
       getUserRoles: (id) => this.getUserRoles(id),
       getUserLikesCount: (profileId) => this.getUserLikesCount(profileId),

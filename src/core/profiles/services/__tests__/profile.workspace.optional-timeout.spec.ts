@@ -35,6 +35,7 @@ function createDeps(): WorkspaceDeps {
     verified: false,
     reputation: 0,
     is_active: true,
+    location_id: "location-1",
     created_at: "2026-11-13T00:00:00Z",
     updated_at: "2026-11-13T00:00:00Z",
   } satisfies Partial<ProfileRow>;
@@ -81,10 +82,18 @@ describe("private profile workspace optional reads", () => {
     try {
       mocks.getStats.mockImplementation(() => new Promise(() => undefined));
 
-      const result = getPrivateWorkspaceAggregate(createDeps());
+      const deps = createDeps();
+      const result = getPrivateWorkspaceAggregate(deps);
       await vi.advanceTimersByTimeAsync(3_000);
       const workspace = await result;
 
+      expect(deps.getProfileContext).toHaveBeenCalledWith(
+        "user-1",
+        expect.objectContaining({ id: "profile-1" }),
+        expect.any(Promise),
+      );
+      expect(deps.getUserRoles).toHaveBeenCalledTimes(1);
+      expect(deps.getTerritoryLabel).toHaveBeenCalledWith("location-1");
       expect(workspace.profile?.id).toBe("profile-1");
       expect(workspace.notifications.total).toBe(0);
       expect(workspace.notifications.unread).toBe(0);

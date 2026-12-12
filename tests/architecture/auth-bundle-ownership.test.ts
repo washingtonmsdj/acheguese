@@ -21,5 +21,7 @@ describe("auth bundle ownership", () => {
     expect(viteConfig).toContain(
       "Internal application modules must stay under Rollup's graph ownership.",
     );
+    // Manual all-Radix chunk defeats route code-splitting (toast -> 306 KB).
+    expect(viteConfig).not.toContain('return "vendor-radix"');
   });
 });

@@ -19,11 +19,14 @@ import { mapProfileContext } from "./profile.service.presenters";
 type ProfileContextDependencies = {
   userId: string;
   getActiveProfile: (userId: string) => Promise<Profile | null>;
+  activeProfile?: Profile;
+  roles?: Promise<string[]>;
 };
 
 async function calculatePermissions(
   status: ProfileStatus,
   profile: Profile,
+  rolesPromise?: Promise<string[]>,
 ): Promise<ProfilePermissions> {
   if (status.isBlocked || status.isSuspended) {
     return {
@@ -45,7 +48,7 @@ async function calculatePermissions(
     };
   }
 
-  const roles = await RoleService.getUserRoles(profile.user_id);
+  const roles = rolesPromise ? await rolesPromise : await RoleService.getUserRoles(profile.user_id);
   const canModerate = roles.some((role) =>
     ["admin", "moderator"].includes(role),
   );
@@ -83,7 +86,7 @@ export async function getProfileContextAggregate(
   const { userId } = deps;
 
   try {
-    const profile = await deps.getActiveProfile(userId);
+    const profile = deps.activeProfile ?? await deps.getActiveProfile(userId);
     if (!profile) {
       logger.warn("No active profile found for user", { userId });
       return null;
@@ -95,7 +98,7 @@ export async function getProfileContextAggregate(
     ]);
 
     const status = calculateProfileStatus(profile, hasActiveBan);
-    const permissions = await calculatePermissions(status, profile);
+    const permissions = await calculatePermissions(status, profile, deps.roles);
 
     return mapProfileContext({
       profile,

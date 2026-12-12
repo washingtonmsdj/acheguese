@@ -9,6 +9,7 @@ import {
   resolvePublicTerritoryFallback,
 } from "@/core/routing/utils/publicTerritoryFallbacks";
 import { PRIVACY_POLICY_PATH } from "@/shared/constants/legal";
+import { useTheme } from "@/shared/hooks/useTheme";
 import "./TerritoryEntryPage.css";
 
 const LAUNCH_STATE = TERRITORY_CONFIG.launch.state;
@@ -116,6 +117,19 @@ const MapIcon = () => (
   </Icon>
 );
 
+const SunIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </Icon>
+);
+
+const MoonIcon = () => (
+  <Icon>
+    <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 1 0 11 11Z" />
+  </Icon>
+);
+
 const modules = [
   {
     className: "ag-module-business",
@@ -161,6 +175,7 @@ const modules = [
 
 export default function TerritoryEntryPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     let disposed = false;
@@ -223,6 +238,16 @@ export default function TerritoryEntryPage() {
               <PinIcon />
               <span>Território: {LAUNCH_COMMUNITY_NAME}</span>
             </a>
+            <button
+              type="button"
+              className="ag-theme-toggle"
+              onClick={toggleTheme}
+              aria-pressed={theme === "dark"}
+              aria-label={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}
+              title={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}
+            >
+              {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+            </button>
             <a className="ag-account-link" href={accountHref}>
               {accountLabel}
               <ArrowIcon />

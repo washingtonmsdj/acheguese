@@ -8,6 +8,7 @@ import { lazy } from "react";
 import { Route, Routes } from "react-router-dom";
 import { PRELAUNCH_LOCKDOWN_ENABLED } from "@/app/config/releaseMode";
 import { AuthEntrySessionGate } from "@/app/routes/AuthEntrySessionGate";
+import { renderNordesteRoutes } from "@/app/routes/sections/nordesteRoutes";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 
 const RootRouteEntry = lazy(() => import("@/app/routes/RootRouteEntry"));
@@ -107,6 +108,7 @@ export function AppRoutes() {
 
       <Route path="/central/*" element={<CentralRoutes />} />
       <Route path="/admin/*" element={<AdminRoutes />} />
+      {renderNordesteRoutes()}
       <Route path="/*" element={<AppLayoutRoutes />} />
     </Routes>
   );

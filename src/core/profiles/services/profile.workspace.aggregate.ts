@@ -22,7 +22,7 @@ import { buildBusinessModuleSnapshot } from "./profile.workspace.business-module
 interface PrivateWorkspaceDependencies {
   userId: string;
   getActiveProfile: (userId: string) => Promise<Profile | null>;
-  getProfileContext: (userId: string) => Promise<ProfileContext | null>;
+  getProfileContext: (userId: string, activeProfile: Profile, roles: Promise<string[]>) => Promise<ProfileContext | null>;
   getProfilesByUserId: (userId: string) => Promise<Profile[]>;
   getUserRoles: (userId: string) => Promise<string[]>;
   getUserLikesCount: (profileId: string) => Promise<number>;
@@ -129,6 +129,7 @@ export async function getPrivateWorkspaceAggregate(
       return emptyWorkspace;
     }
 
+    const rolesPromise = deps.getUserRoles(deps.userId);
     const [
       profileContext,
       profiles,
@@ -137,9 +138,9 @@ export async function getPrivateWorkspaceAggregate(
       notificationStats,
       recentNotifications,
     ] = await Promise.all([
-      deps.getProfileContext(deps.userId),
+      deps.getProfileContext(deps.userId, activeProfile, rolesPromise),
       deps.getProfilesByUserId(deps.userId),
-      deps.getUserRoles(deps.userId),
+      rolesPromise,
       optionalWorkspaceRead(
         "resident-verification",
         async () => {
@@ -189,11 +190,15 @@ export async function getPrivateWorkspaceAggregate(
     const issuesCount = 0;
     const rides: unknown[] = [];
 
-    const businesses = mapBusinessRecords(
-      await deps.getUserBusinessesByProfiles(
+    const [businessRows, territoryLabel] = await Promise.all([
+      deps.getUserBusinessesByProfiles(
         profiles.length ? profiles.map((profile) => profile.id) : [activeProfile.id],
       ),
-    );
+      activeProfile.location_id
+        ? deps.getTerritoryLabel(activeProfile.location_id)
+        : Promise.resolve(null),
+    ]);
+    const businesses = mapBusinessRecords(businessRows);
     const businessModules = (
       await Promise.all(
         businesses.map(async (business) => {
@@ -244,12 +249,6 @@ export async function getPrivateWorkspaceAggregate(
     const permissions = deps.resolvePermissions(profileContext);
 
     const permissionMatrix = buildPermissionMatrix(permissions);
-
-    // A resolução territorial pertence ao LocationService; ausência de ID é
-    // distinta de erro do data plane e de referência territorial inválida.
-    const territoryLabel = activeProfile.location_id
-      ? await deps.getTerritoryLabel(activeProfile.location_id)
-      : null;
 
     const verificationSummary = resolveVerificationStatus(verification);
     const stats: ProfileActivityStats = {
