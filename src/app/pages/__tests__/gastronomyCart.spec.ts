@@ -7,7 +7,7 @@ import { foodKind, openStatus } from "@/app/pages/nordeste/foodCatalog";
 
 import type { PlaceMenu } from "@/app/pages/nordeste/foodMenus";
 
-import { buildOrderText, isCashPayment, MAX_CART_LINES, parseChangeForCents, resolveLine, sanitizeStoredCart, useCart, validatePicks } from "@/app/pages/nordeste/useCart";
+import { buildOrderText, isCashPayment, itemUnitCents, MAX_CART_LINES, parseChangeForCents, resolveLine, safeFeeCents, safeMinOrderCents, safePriceCents, sanitizeStoredCart, useCart, validatePicks } from "@/app/pages/nordeste/useCart";
 
 
 
@@ -219,5 +219,40 @@ describe("saneamento da sacola do Nordeste (onda 208)", () => {
 
   it("troco absurdo e recusado", () => {
     expect(parseChangeForCents("999999999999")).toBeNull();
+  });
+});
+
+describe("piso de taxa e preco na tela (onda 209)", () => {
+  it("taxa suja vira a combinar, taxa valida arredonda", () => {
+    expect(safeFeeCents(null)).toBeNull();
+    expect(safeFeeCents(undefined)).toBeNull();
+    expect(safeFeeCents(-500)).toBeNull();
+    expect(safeFeeCents(Number.NaN)).toBeNull();
+    expect(safeFeeCents(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(safeFeeCents(0)).toBe(0);
+    expect(safeFeeCents(499.6)).toBe(500);
+  });
+
+  it("minimo so vale finito e positivo", () => {
+    expect(safeMinOrderCents(undefined)).toBeNull();
+    expect(safeMinOrderCents(0)).toBeNull();
+    expect(safeMinOrderCents(-2000)).toBeNull();
+    expect(safeMinOrderCents(Number.NaN)).toBeNull();
+    expect(safeMinOrderCents(2000)).toBe(2000);
+  });
+
+  it("preco de tela e unitario da folha seguem a regra da sacola", () => {
+    const item = MENU.sections[0].items[0];
+    expect(safePriceCents(-1)).toBeNull();
+    expect(safePriceCents(Number.NaN)).toBeNull();
+    expect(safePriceCents(0)).toBe(0);
+    expect(itemUnitCents(item, {})).toBe(2000);
+    expect(itemUnitCents(item, { extras: ["ovo"] })).toBe(2300);
+    expect(itemUnitCents({ ...item, priceCents: -500 }, {})).toBeNull();
+    expect(itemUnitCents(item, { extras: ["sumiu"] })).toBeNull();
+    const desconto = { ...item, groups: [{ id: "extras", title: "Extras", min: 0, max: 2, options: [{ id: "ovo", name: "Ovo", priceCents: -3000 }] }] };
+    expect(itemUnitCents(desconto, { extras: ["ovo"] })).toBe(0);
+    const sujo = { ...item, groups: [{ id: "extras", title: "Extras", min: 0, max: 2, options: [{ id: "ovo", name: "Ovo", priceCents: Number.NaN }] }] };
+    expect(itemUnitCents(sujo, { extras: ["ovo"] })).toBeNull();
   });
 });

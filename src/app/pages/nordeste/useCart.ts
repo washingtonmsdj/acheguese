@@ -38,6 +38,47 @@ function cleanCents(value: number): number | null {
   return Number.isFinite(value) ? Math.round(value) : null;
 }
 
+/** Preco de tela: base negativa/nao-finita e dado sujo, nao item gratis. null = a confirmar. */
+export function safePriceCents(value: number): number | null {
+  const cents = cleanCents(value);
+  return cents !== null && cents >= 0 ? cents : null;
+}
+
+/** Taxa de tela: negativa/nao-finita vira "a combinar" (null), nunca desconto nem NaN. */
+export function safeFeeCents(value: number | null | undefined): number | null {
+  if (value == null) return null;
+  const cents = cleanCents(value);
+  return cents !== null && cents >= 0 ? cents : null;
+}
+
+/** Pedido minimo de tela: so vale finito e positivo; resto nao bloqueia nem exibe. */
+export function safeMinOrderCents(value: number | undefined): number | null {
+  if (value == null) return null;
+  const cents = cleanCents(value);
+  return cents !== null && cents > 0 ? cents : null;
+}
+
+/**
+ * Unitario que a tela mostra na folha do item, mesma regra da sacola
+ * (resolveLine): base invalida ou opcao nao-finita = null (nao adiciona);
+ * ajuste de variante pode ser negativo, piso zero.
+ */
+export function itemUnitCents(item: MenuItem, picks: Picks): number | null {
+  const baseCents = safePriceCents(item.priceCents);
+  if (baseCents === null) return null;
+  let extra = 0;
+  for (const g of item.groups ?? []) {
+    for (const id of picks[g.id] ?? []) {
+      const opt = g.options.find((o) => o.id === id);
+      if (!opt) return null;
+      const optCents = cleanCents(opt.priceCents);
+      if (optCents === null) return null;
+      extra += optCents;
+    }
+  }
+  return Math.max(0, baseCents + extra);
+}
+
 /** Picks salvos/adulterados: ids limpos, sem repetida, com teto. null = estrutura invalida. */
 export function sanitizePicks(picks: unknown): Picks | null {
   if (!picks || typeof picks !== "object" || Array.isArray(picks)) return null;
@@ -112,8 +153,8 @@ export function resolveLine(menu: PlaceMenu, line: CartLine): ResolvedLine | nul
   // Preco vem do cardapio/motor: base negativa ou nao-finita e dado sujo,
   // nao item gratis. Ajuste de variante pode ser negativo (mais barata),
   // mas o unitario nunca fica abaixo de zero.
-  const baseCents = cleanCents(item.priceCents);
-  if (baseCents === null || baseCents < 0) return null;
+  const baseCents = safePriceCents(item.priceCents);
+  if (baseCents === null) return null;
   if (Object.keys(validatePicks(item, line.picks)).length > 0) return null;
   let extra = 0;
   const optionLabels: string[] = [];
@@ -290,8 +331,8 @@ export function buildOrderText({
   void _subtotalInformado;
   const safeLines = lines.filter((l) => cleanQty(l.qty) > 0 && Number.isFinite(l.totalCents));
   const subtotal = safeLines.reduce((sum, l) => sum + Math.max(0, Math.round(l.totalCents)), 0);
-  const fee = cleanCents(feeCents);
-  const feeValida = feeKnown && fee !== null && fee >= 0;
+  const fee = safeFeeCents(feeCents);
+  const feeValida = feeKnown && fee !== null;
   const feeFinal = feeValida ? fee : 0;
   const out: string[] = [`Olá, ${cleanText(placeName, 120)}! Quero fazer um pedido pelo Achegue-se:`, ""];
   safeLines.forEach((l) => {
