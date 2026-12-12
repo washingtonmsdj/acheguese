@@ -139,6 +139,11 @@ export default function TerritoryPortalPage({
   const heroImage = heroSlug
     ? `/territory/heroes/${heroSlug}.jpg`
     : "/images/home/achegue-se-community-hero-v1.webp";
+  // Variante 768w gerada para todo hero de territorio em public/territory/heroes;
+  // celular baixa a leve, desktop segue no original.
+  const heroImageSrcSet = heroSlug
+    ? `/territory/heroes/${heroSlug}-768.webp 768w, /territory/heroes/${heroSlug}.jpg 1280w`
+    : "/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w";
   const activeViewLabel = {
     home: territoryName,
     map: `Mapa de ${territoryName}`,
@@ -254,6 +259,7 @@ export default function TerritoryPortalPage({
           description={heroDescription}
           breadcrumbs={heroBreadcrumbs}
           backgroundImage={heroImage}
+          backgroundImageSrcSet={heroImageSrcSet}
           navItems={moduleNavItems}
         />
 

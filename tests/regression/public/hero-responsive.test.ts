@@ -18,4 +18,18 @@ describe("responsive community hero", () => {
     expect(small).toBeLessThanOrEqual(100_000);
     expect(small).toBeLessThan(full * 0.5);
   });
+
+  it("preloads the home hero responsively and serves territory 768w variants", () => {
+    const html = read("index.html");
+    expect(html).toContain('rel="preload" as="image" href="/images/home/achegue-se-community-hero-v1-768.webp" media="(max-width: 767px)"');
+    expect(html).toContain('rel="preload" as="image" href="/images/home/achegue-se-community-hero-v1.webp" media="(min-width: 768px)"');
+    const portal = read("src/app/pages/TerritoryPortalPage.tsx");
+    expect(portal).toContain("-768.webp 768w");
+    for (const slug of ["salvador", "santa-cruz", "vale-das-pedrinhas", "chapada-do-rio-vermelho", "nordeste-de-amaralina"]) {
+      const small = fs.statSync(path.join(ROOT, `public/territory/heroes/${slug}-768.webp`)).size;
+      const full = fs.statSync(path.join(ROOT, `public/territory/heroes/${slug}.jpg`)).size;
+      expect(small).toBeLessThan(full * 0.75);
+    }
+  });
 });
+
