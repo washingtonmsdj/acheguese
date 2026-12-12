@@ -1018,6 +1018,8 @@
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .nh-chip:hover { border-color: hsl(var(--territory-brand)); }
+.nh-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.nh-chip:disabled:hover { border-color: hsl(var(--territory-line)); }
 .nh-chip[aria-pressed="true"] {
   border-color: hsl(var(--territory-brand));
   background: hsl(var(--territory-brand));
