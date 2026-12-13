@@ -106,7 +106,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: <redacted>
+          POSTGRES_PASSWORD: postgres
           POSTGRES_DB: acheguese_ci
         ports:
           - 5432:5432
