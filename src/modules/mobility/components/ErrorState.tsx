@@ -1,6 +1,7 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface ErrorStateProps {
   error: Error | null;
@@ -22,7 +23,7 @@ export function ErrorState({
       </div>
       <h3 className="text-lg font-bold text-foreground mb-2">{title}</h3>
       <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">
-        {description || error?.message || "Ocorreu um erro ao carregar os dados."}
+        {description || getFriendlyErrorMessage(error, "Ocorreu um erro ao carregar os dados.")}
       </p>
       <Button
         onClick={onRetry}

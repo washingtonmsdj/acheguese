@@ -7,6 +7,7 @@
 
 import { useState, useCallback } from 'react';
 import { GeolocationService } from '@/shared/services/GeolocationService';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface GeolocationCoordinates {
   latitude: number;
@@ -14,10 +15,6 @@ export interface GeolocationCoordinates {
   accuracy: number;
 }
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  return 'Erro ao obter localização';
-}
 
 export function useGeolocation() {
   const [coordinates, setCoordinates] = useState<GeolocationCoordinates | null>(null);
@@ -44,7 +41,7 @@ export function useGeolocation() {
       setCoordinates(coords);
       return coords;
     } catch (err: unknown) {
-      setError({ message: getErrorMessage(err) });
+      setError({ message: getFriendlyErrorMessage(err) });
       return null;
     } finally {
       setLoading(false);

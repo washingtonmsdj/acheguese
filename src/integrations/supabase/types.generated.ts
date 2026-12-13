@@ -20196,6 +20196,16 @@ export type Database = {
           unit_name: string
         }[]
       }
+      get_business_profile_provenance: {
+        Args: { p_business_id: string }
+        Returns: {
+          field_code: string
+          observed_at: string
+          source_kind: string
+          source_url: string
+          verification_state: string
+        }[]
+      }
       get_business_recommendations_count: {
         Args: { p_business_id: string }
         Returns: number
@@ -20680,7 +20690,7 @@ export type Database = {
         }[]
       }
       list_business_profile_correction_queue: {
-        Args: { p_limit?: number; p_status?: string }
+        Args: { p_limit?: number; p_offset?: number; p_status?: string }
         Returns: {
           business_id: string
           business_name: string
@@ -20692,6 +20702,31 @@ export type Database = {
           proposed_value: string
           source_url: string
           status: string
+          total_count: number
+        }[]
+      }
+      list_business_provenance_recapture_queue: {
+        Args: { p_limit?: number }
+        Returns: {
+          business_id: string
+          business_name: string
+          fact_sources: Json
+          is_verified: boolean
+          metadata: Json
+          profile_id: string
+          updated_at: string
+        }[]
+      }
+      list_business_provenance_recapture_queue: {
+        Args: { p_limit?: number }
+        Returns: {
+          business_id: string
+          business_name: string
+          fact_sources: Json
+          is_verified: boolean
+          metadata: Json
+          profile_id: string
+          updated_at: string
         }[]
       }
       list_classified_conversation_previews: {
@@ -21806,6 +21841,20 @@ export type Database = {
       publish_communication_publication: {
         Args: { actor_user_id?: string; publication_id: string }
         Returns: Json
+      }
+      record_business_provenance_capture: {
+        Args: { p_business_id: string; p_sources: Json }
+        Returns: {
+          recorded: number
+          total_sources: number
+        }[]
+      }
+      record_menu_item_provenance_capture: {
+        Args: { p_menu_item_id: string; p_sources: Json }
+        Returns: {
+          sources: Json
+          total_sources: number
+        }[]
       }
       record_consent: {
         Args: {

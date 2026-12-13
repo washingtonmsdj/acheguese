@@ -9,6 +9,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import {
   auditLog,
   errorResponse,
@@ -54,9 +55,9 @@ serve(async (req: Request) => {
   }
   const { userId } = validation.data!;
 
-  const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+  const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch({
     auth: { autoRefreshToken: false, persistSession: false },
-  });
+  }));
 
   try {
     const { data: authData, error: authGetError } = await supabaseAdmin.auth.admin.getUserById(userId);

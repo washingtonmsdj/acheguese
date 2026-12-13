@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { Button } from '@/shared/components/ui/button';
 import {
@@ -42,7 +42,7 @@ export function PriceCategoryFields({ form, categories, allowCategorySelection }
           <FormItem>
             <FormLabel>Preço (R$)</FormLabel>
             <FormControl>
-              <Input
+              <Input className="h-11"
                 type="number"
                 step="0.01"
                 placeholder="0.00"
@@ -71,7 +71,7 @@ export function PriceCategoryFields({ form, categories, allowCategorySelection }
                 onValueChange={(value) => field.onChange(value === NO_CATEGORY_VALUE ? '' : value)}
               >
                 <FormControl>
-                  <SelectTrigger>
+                  <SelectTrigger className="h-11">
                     <SelectValue placeholder="Selecione..." />
                   </SelectTrigger>
                 </FormControl>
@@ -123,6 +123,8 @@ export function ImagePreparationFields({
   onFocalPointXChange,
   onFocalPointYChange,
 }: ImagePreparationFieldsProps) {
+  const focalPointXId = useId();
+  const focalPointYId = useId();
   return (
     <div className="grid grid-cols-2 gap-4">
       {allowImage ? (
@@ -148,6 +150,7 @@ export function ImagePreparationFields({
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="h-11"
                       disabled={uploadingImage}
                       onClick={() => fileInputRef.current?.click()}
                     >
@@ -158,6 +161,7 @@ export function ImagePreparationFields({
                         type="button"
                         size="sm"
                         variant="ghost"
+                        className="h-11"
                         onClick={() => form.setValue('image_url', '', { shouldDirty: true })}
                       >
                         Remover imagem
@@ -170,7 +174,7 @@ export function ImagePreparationFields({
                         value={imageFitMode}
                         onValueChange={(value) => onImageFitModeChange(value === 'contain' ? 'contain' : 'cover')}
                       >
-                        <SelectTrigger className="h-8">
+                        <SelectTrigger className="h-11" aria-label="Ajuste da imagem">
                           <SelectValue placeholder="Ajuste da imagem" />
                         </SelectTrigger>
                         <SelectContent>
@@ -182,8 +186,9 @@ export function ImagePreparationFields({
                   </div>
                   {imageFitMode === 'cover' ? (
                     <div className="grid gap-2 rounded-md border border-dashed p-2">
-                      <label className="text-xs text-muted-foreground">Foco horizontal ({focalPointX}%)</label>
-                      <Input
+                      <label htmlFor={focalPointXId} className="text-xs text-muted-foreground">Foco horizontal ({focalPointX}%)</label>
+                      <Input className="h-11"
+                        id={focalPointXId}
                         type="range"
                         min={0}
                         max={100}
@@ -191,8 +196,9 @@ export function ImagePreparationFields({
                         value={focalPointX}
                         onChange={(event) => onFocalPointXChange(Number(event.target.value))}
                       />
-                      <label className="text-xs text-muted-foreground">Foco vertical ({focalPointY}%)</label>
-                      <Input
+                      <label htmlFor={focalPointYId} className="text-xs text-muted-foreground">Foco vertical ({focalPointY}%)</label>
+                      <Input className="h-11"
+                        id={focalPointYId}
                         type="range"
                         min={0}
                         max={100}
@@ -205,7 +211,7 @@ export function ImagePreparationFields({
                   {field.value ? (
                     <img
                       src={resolveMediaAssetSource(field.value) ?? undefined}
-                      alt="Preview da imagem do item"
+                      alt="Pré-visualização da imagem do item"
                       className={`h-24 w-24 rounded-md border ${
                         imageFitMode === 'cover' ? 'object-cover' : 'object-contain bg-muted/40 p-1'
                       }`}
@@ -232,7 +238,7 @@ export function ImagePreparationFields({
           <FormItem>
             <FormLabel>Tempo de Preparo (min)</FormLabel>
             <FormControl>
-              <Input
+              <Input className="h-11"
                 type="number"
                 placeholder="30"
                 {...field}
@@ -270,7 +276,8 @@ export function InventoryFields({ form }: BaseSectionProps) {
               <FormDescription>Ao desativar, o item fica pausado no cardápio do cliente.</FormDescription>
             </div>
             <FormControl>
-              <Switch checked={field.value} onCheckedChange={field.onChange} />
+              <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']" checked={field.value} onCheckedChange={field.onChange} />
             </FormControl>
           </FormItem>
         )}
@@ -284,7 +291,7 @@ export function InventoryFields({ form }: BaseSectionProps) {
             <FormItem>
               <FormLabel>Estoque atual</FormLabel>
               <FormControl>
-                <Input
+                <Input className="h-11"
                   type="number"
                   min="0"
                   placeholder="Ex: 12"
@@ -308,7 +315,7 @@ export function InventoryFields({ form }: BaseSectionProps) {
             <FormItem>
               <FormLabel>Alerta de estoque baixo</FormLabel>
               <FormControl>
-                <Input
+                <Input className="h-11"
                   type="number"
                   min="0"
                   placeholder="Ex: 3"
@@ -338,7 +345,7 @@ export function CaloriesField({ form }: BaseSectionProps) {
         <FormItem>
           <FormLabel>Calorias (opcional)</FormLabel>
           <FormControl>
-            <Input
+            <Input className="h-11"
               type="number"
               placeholder="Ex: 850"
               {...field}
@@ -373,7 +380,7 @@ export function PizzaVisualFields({ form }: BaseSectionProps) {
             <FormItem>
               <FormLabel>Tamanho</FormLabel>
               <FormControl>
-                <Input placeholder="Ex: Média, Grande, Família" {...field} />
+                <Input className="h-11" placeholder="Ex: Média, Grande, Família" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -386,7 +393,7 @@ export function PizzaVisualFields({ form }: BaseSectionProps) {
             <FormItem>
               <FormLabel>Fatias</FormLabel>
               <FormControl>
-                <Input
+                <Input className="h-11"
                   type="number"
                   placeholder="8"
                   value={field.value ?? ''}
@@ -407,7 +414,7 @@ export function PizzaVisualFields({ form }: BaseSectionProps) {
             <FormItem>
               <FormLabel>Diâmetro (cm)</FormLabel>
               <FormControl>
-                <Input
+                <Input className="h-11"
                   type="number"
                   placeholder="35"
                   value={field.value ?? ''}

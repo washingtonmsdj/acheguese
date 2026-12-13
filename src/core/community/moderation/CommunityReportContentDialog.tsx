@@ -10,6 +10,7 @@ import {
   communityReportService,
   type CommunityReportTargetType,
 } from "./CommunityReportService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface CommunityReportContentDialogProps {
   open: boolean;
@@ -54,7 +55,7 @@ export function CommunityReportContentDialog({
       toast.success("Denuncia enviada para moderacao");
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Erro ao enviar denuncia",
+        getFriendlyErrorMessage(error, "Erro ao enviar denuncia"),
       );
       throw error;
     }

@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { Search, SlidersHorizontal, ArrowUpDown, Package, Camera, MapPin, X } from "lucide-react";
+import { Search, SlidersHorizontal, ArrowUpDown, Package, Camera, Gift, MapPin, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import {
@@ -46,6 +46,7 @@ export interface SearchBarProps {
   readonly onPriceMaxChange: (value: string) => void;
   readonly onConditionChange: (condition: string) => void;
   readonly onHasPhotoChange: (hasPhoto: boolean) => void;
+  readonly onOnlyDonationsChange: (onlyDonations: boolean) => void;
   readonly onStateSlugChange: (stateSlug: string) => void;
   readonly onCitySlugChange: (citySlug: string) => void;
   readonly onLocationSlugChange: (locationSlug: string) => void;
@@ -64,6 +65,7 @@ export function SearchBar({
   onPriceMaxChange,
   onConditionChange,
   onHasPhotoChange,
+  onOnlyDonationsChange,
   onStateSlugChange,
   onCitySlugChange,
   onLocationSlugChange,
@@ -98,6 +100,7 @@ export function SearchBar({
     filters.priceMax ? 1 : 0,
     filters.condition !== "todos" ? 1 : 0,
     filters.hasPhoto ? 1 : 0,
+    filters.onlyDonations ? 1 : 0,
     filters.stateSlug ? 1 : 0,
     filters.citySlug ? 1 : 0,
     filters.locationSlug ? 1 : 0,
@@ -227,15 +230,31 @@ export function SearchBar({
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <button
+                    type="button"
                     onClick={() => onHasPhotoChange(!filters.hasPhoto)}
+                    aria-pressed={filters.hasPhoto}
                     className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all",
+                      "flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                       filters.hasPhoto
                         ? "bg-primary text-primary-foreground border-primary"
                         : "bg-secondary text-secondary-foreground border-border"
                     )}
                   >
-                    <Camera className="h-3 w-3" /> Com foto
+                    <Camera className="h-3.5 w-3.5" aria-hidden="true" /> Com foto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOnlyDonationsChange(!filters.onlyDonations)}
+                    aria-pressed={filters.onlyDonations}
+                    aria-label="Mostrar só doações gratuitas"
+                    className={cn(
+                      "flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                      filters.onlyDonations
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-secondary text-secondary-foreground border-border"
+                    )}
+                  >
+                    <Gift className="h-3.5 w-3.5" aria-hidden="true" /> Só doações
                   </button>
                 </div>
               </div>
@@ -245,6 +264,12 @@ export function SearchBar({
                 <label className="text-sm font-semibold text-foreground">
                   Faixa de preço (R$)
                 </label>
+                {filters.onlyDonations && (
+                  <p className="text-xs text-muted-foreground">
+                    Só doações está ativo: apenas anúncios gratuitos. Informar
+                    um preço desliga esse filtro.
+                  </p>
+                )}
                 <div className="flex items-center gap-2">
                   <Input
                     type="number"

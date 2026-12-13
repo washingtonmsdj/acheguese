@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { CommunityReportReason } from "@/core/moderation";
 import { communityReportService } from "@/core/community/moderation";
 import { communityFeedQueryKeys } from "@/core/feed";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface ReportPostInput {
   postId: string;
@@ -37,7 +38,7 @@ export function useModeration() {
       toast.success("Denúncia enviada. Nossa equipe irá revisar o conteúdo.");
     },
     onError: (error: Error) => {
-      toast.error(error.message);
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível enviar a denúncia. Tente novamente."));
     },
   });
 
@@ -61,7 +62,7 @@ export function useModeration() {
       toast.success("Denúncia enviada. Nossa equipe irá revisar o conteúdo.");
     },
     onError: (error: Error) => {
-      toast.error(error.message);
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível enviar a denúncia. Tente novamente."));
     },
   });
 

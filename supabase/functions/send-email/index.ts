@@ -10,6 +10,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { requireOperationalAccount } from '../_shared/accountOperational.ts';
+import { quietHoursRetry, shouldDeferForQuietHours } from '../_shared/quietHours.ts';
 import { validateBody, sendEmailSchema, validationErrorResponse, type SendEmailBody } from '../_shared/validation.ts';
 import {
   checkRateLimit,
@@ -141,25 +142,27 @@ serve(async (req: Request) => {
         return errorResponse(`${category} emails disabled by user`, 403);
       }
 
-      if (preferences.quiet_hours_start && preferences.quiet_hours_end) {
-        const now = new Date();
-        const currentHour = now.getHours();
-        const currentMinute = now.getMinutes();
-        const currentTime = currentHour * 60 + currentMinute;
-
-        const [startHour, startMinute] = preferences.quiet_hours_start.split(':').map(Number);
-        const [endHour, endMinute] = preferences.quiet_hours_end.split(':').map(Number);
-        const startTime = startHour * 60 + startMinute;
-        const endTime = endHour * 60 + endMinute;
-
-        const currentDay = now.getDay() || 7;
-        const isQuietDay = preferences.quiet_hours_days?.includes(currentDay);
-
-        if (isQuietDay && currentTime >= startTime && currentTime <= endTime) {
-          if (category !== 'transactional') {
-            return errorResponse('User is in quiet hours', 403);
-          }
-        }
+      const quietRetry = shouldDeferForQuietHours(category, null)
+        ? quietHoursRetry(preferences)
+        : null;
+      if (quietRetry) {
+        // Mesmo contrato do send-push: 403 + Retry-After/retry_after.
+        return new Response(
+          JSON.stringify({
+            error: 'User is in quiet hours',
+            code: 'quiet_hours',
+            retry_after: quietRetry.retryAfterSeconds,
+            retryAfter: quietRetry.retryAfterSeconds,
+            retry_at: quietRetry.retryAt,
+          }),
+          {
+            status: 403,
+            headers: {
+              ...getAllSecurityHeaders(ALLOWED_METHODS, req),
+              'Retry-After': String(quietRetry.retryAfterSeconds),
+            },
+          },
+        );
       }
     }
 

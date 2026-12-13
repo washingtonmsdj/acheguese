@@ -44,6 +44,10 @@ export interface PaginationParams {
   offset?: number;
 }
 
+/**
+ * Erro de domínio único de comentários. `status` é o mesmo nome do núcleo
+ * `getErrorDetails` (friendlyError) — sem nome paralelo.
+ */
 export class CommentError extends Error {
   code: string;
   status?: number;
@@ -53,5 +57,6 @@ export class CommentError extends Error {
     this.name = "CommentError";
     this.code = code;
     this.status = status;
+    Object.setPrototypeOf(this, CommentError.prototype);
   }
 }

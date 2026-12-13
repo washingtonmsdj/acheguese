@@ -31,6 +31,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
 import { useNavigate } from "react-router-dom";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const AdminDashboardCharts = lazy(() =>
   import("./AdminDashboardCharts").then((module) => ({
@@ -183,7 +184,7 @@ export default function AdminDashboard() {
       const premiumData = await adminStatsService.getPremiumBusinessStats(totalBusinesses);
       setPremiumStats(premiumData);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Erro desconhecido";
+      const errorMessage = getFriendlyErrorMessage(err, "Erro desconhecido");
       setError(errorMessage);
       logger.error("Erro ao carregar dados do dashboard", err as Error, {
         component: "AdminDashboard",

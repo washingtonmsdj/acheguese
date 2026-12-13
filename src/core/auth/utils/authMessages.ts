@@ -103,8 +103,63 @@ export function getAuthErrorMessage(
     return "Este e-mail já está cadastrado. Tente fazer login ou recuperar sua senha.";
   }
 
-  if (/same password/i.test(errorMessage)) {
+  if (
+    /same password/i.test(errorMessage) ||
+    /different from the old password/i.test(errorMessage)
+  ) {
     return "Escolha uma senha diferente da atual.";
+  }
+
+  if (
+    /weak[_\s-]*password/i.test(errorMessage) ||
+    /password should be at least/i.test(errorMessage) ||
+    /password is too weak/i.test(errorMessage)
+  ) {
+    return "Senha muito fraca. Use uma senha mais longa, com letras e números.";
+  }
+
+  if (
+    /token has expired/i.test(errorMessage) ||
+    /otp[_\s-]*expired/i.test(errorMessage) ||
+    /expired.*(?:token|link|code)/i.test(errorMessage)
+  ) {
+    return "O código ou link expirou. Solicite um novo e tente novamente.";
+  }
+
+  if (
+    /invalid.*(?:token|otp|code)/i.test(errorMessage) ||
+    /token.*invalid/i.test(errorMessage)
+  ) {
+    return "Código inválido. Confira o código recebido e tente novamente.";
+  }
+
+  if (/auth session missing|session.*(?:missing|not found)|refresh token.*(?:invalid|not found)/i.test(errorMessage)) {
+    return "Sua sessão expirou. Faça login novamente.";
+  }
+
+  if (/signups? (?:are )?disabled|signup.*disabled/i.test(errorMessage)) {
+    return "Novos cadastros estão temporariamente indisponíveis.";
+  }
+
+  if (/unable to validate email|email address.*invalid format/i.test(errorMessage)) {
+    return "Confira o e-mail informado e tente novamente.";
+  }
+
+  if (/captcha/i.test(errorMessage)) {
+    return "Não foi possível validar a verificação de segurança. Tente novamente.";
+  }
+
+  if (/user.*banned|banned.*user/i.test(errorMessage)) {
+    return "Esta conta está suspensa. Fale com o suporte para mais informações.";
+  }
+
+  // Technical database/provider internals never reach a toast.
+  if (
+    /duplicate key|violates .*constraint|relation .* does not exist|column .* does not exist|pgrst|postgrest|permission denied for/i.test(
+      errorMessage,
+    )
+  ) {
+    return fallback;
   }
 
   return errorMessage || fallback;

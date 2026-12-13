@@ -1,5 +1,6 @@
 import { RIDE_STATUS } from "@/core/mobility/constants";
 import { supabase } from "@/integrations/supabase";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const PAGE_SIZE = 1000;
 
@@ -51,7 +52,7 @@ async function readRideRows(profileIds: readonly string[]): Promise<RideLifecycl
       .range(from, from + PAGE_SIZE - 1);
 
     if (error) {
-      throw new Error(error.message || "Failed to load driver ride lifecycle metrics");
+      throw new Error(getFriendlyErrorMessage(error, "Não foi possível carregar as métricas do motorista. Tente novamente."));
     }
 
     const page = data ?? [];
@@ -77,7 +78,7 @@ async function readSuspensionRows(
       .range(from, from + PAGE_SIZE - 1);
 
     if (error) {
-      throw new Error(error.message || "Failed to load driver suspension history");
+      throw new Error(getFriendlyErrorMessage(error, "Não foi possível carregar o histórico de suspensão. Tente novamente."));
     }
 
     const page = data ?? [];

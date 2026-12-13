@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import type { PizzaCatalog, PizzaSize, PizzaFlavor, PizzaEdge, PizzaDough, PizzaPriceRuleType } from "../types";
 import { formatBrl } from "../../../utils/currency";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface Props {
   businessId: string;
@@ -72,7 +73,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
       const data = await PizzaAdminService.getCatalog(businessId);
       setCatalog(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao carregar Pizzaria.");
+      setError(getFriendlyErrorMessage(err, "Falha ao carregar Pizzaria."));
     }
   };
 
@@ -85,7 +86,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
       })
       .catch((err) => {
         if (mounted) {
-          setError(err instanceof Error ? err.message : "Falha ao carregar Pizzaria.");
+          setError(getFriendlyErrorMessage(err, "Falha ao carregar Pizzaria."));
         }
       });
 
@@ -211,7 +212,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
       await loadCatalog();
       closeDialog();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao salvar");
+      toast.error(getFriendlyErrorMessage(err, "Erro ao salvar"));
     } finally {
       setIsSubmitting(false);
     }
@@ -288,7 +289,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
           </div>
           <div className="flex items-center gap-2">
             <Badge>Completo</Badge>
-            <Button size="sm" variant="outline" onClick={openConfigDialog}>
+            <Button size="sm" variant="outline" className="h-11" onClick={openConfigDialog}>
               Editar
             </Button>
           </div>
@@ -315,7 +316,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             <CardTitle>Tamanhos</CardTitle>
             <CardDescription>Broto, pequena, média, grande e família com limite de sabores.</CardDescription>
           </div>
-          <Button size="sm" onClick={() => openDialog("size")}>Adicionar</Button>
+          <Button size="sm" className="h-11" onClick={() => openDialog("size")}>Adicionar</Button>
         </CardHeader>
         <CardContent className="space-y-2">
           {catalog.sizes.length ? (
@@ -323,6 +324,8 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
               <div key={size.id} className="flex items-center justify-between rounded-lg border p-3">
                 <div className="flex items-center gap-3">
                   <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                    aria-label={`${size.is_available ? "Desativar" : "Ativar"} disponibilidade de ${size.name}`}
                     checked={size.is_available}
                     onCheckedChange={() => handleToggleAvailability("size", size)}
                   />
@@ -332,7 +335,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                   <span className="text-sm text-muted-foreground">
                     até {size.max_flavors} sabor(es) · {formatBrl(size.base_price)}
                   </span>
-                  <Button variant="ghost" size="sm" onClick={() => openDialog("size", size)}>Editar</Button>
+                  <Button variant="ghost" size="sm" className="h-11" onClick={() => openDialog("size", size)}>Editar</Button>
                 </div>
               </div>
             ))
@@ -348,7 +351,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             <CardTitle>Sabores</CardTitle>
             <CardDescription>Sabores podem ser marcados como indisponiveis sem remover historico.</CardDescription>
           </div>
-          <Button size="sm" onClick={() => openDialog("flavor")}>Adicionar</Button>
+          <Button size="sm" className="h-11" onClick={() => openDialog("flavor")}>Adicionar</Button>
         </CardHeader>
         <CardContent className="space-y-2">
           {catalog.flavors.length ? (
@@ -356,6 +359,8 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
               <div key={flavor.id} className="flex items-center justify-between rounded-lg border p-3">
                 <div className="flex items-center gap-3">
                   <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                    aria-label={`${flavor.is_available ? "Desativar" : "Ativar"} disponibilidade de ${flavor.name}`}
                     checked={flavor.is_available}
                     onCheckedChange={() => handleToggleAvailability("flavor", flavor)}
                   />
@@ -365,7 +370,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                   <span className="text-sm text-muted-foreground">
                     {formatBrl(flavor.base_price)} · {flavor.is_available ? "disponível" : "indisponível"}
                   </span>
-                  <Button variant="ghost" size="sm" onClick={() => openDialog("flavor", flavor)}>Editar</Button>
+                  <Button variant="ghost" size="sm" className="h-11" onClick={() => openDialog("flavor", flavor)}>Editar</Button>
                 </div>
               </div>
             ))
@@ -382,7 +387,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
               <CardTitle>Bordas</CardTitle>
               <CardDescription>Catupiry, cheddar, chocolate e outras.</CardDescription>
             </div>
-            <Button size="sm" onClick={() => openDialog("edge")}>Adicionar</Button>
+            <Button size="sm" className="h-11" onClick={() => openDialog("edge")}>Adicionar</Button>
           </CardHeader>
           <CardContent className="space-y-2">
             {catalog.edges.length ? (
@@ -390,6 +395,8 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                 <div key={edge.id} className="flex items-center justify-between rounded-lg border p-3">
                   <div className="flex items-center gap-3">
                     <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                      aria-label={`${edge.is_available ? "Desativar" : "Ativar"} disponibilidade de ${edge.name}`}
                       checked={edge.is_available}
                       onCheckedChange={() => handleToggleAvailability("edge", edge)}
                     />
@@ -397,7 +404,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-sm text-muted-foreground">{formatBrl(edge.price)}</span>
-                    <Button variant="ghost" size="sm" onClick={() => openDialog("edge", edge)}>Editar</Button>
+                    <Button variant="ghost" size="sm" className="h-11" onClick={() => openDialog("edge", edge)}>Editar</Button>
                   </div>
                 </div>
               ))
@@ -413,7 +420,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
               <CardTitle>Massas</CardTitle>
               <CardDescription>Tradicional, fina, pan e outras massas.</CardDescription>
             </div>
-            <Button size="sm" onClick={() => openDialog("dough")}>Adicionar</Button>
+            <Button size="sm" className="h-11" onClick={() => openDialog("dough")}>Adicionar</Button>
           </CardHeader>
           <CardContent className="space-y-2">
             {catalog.doughs.length ? (
@@ -421,6 +428,8 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                 <div key={dough.id} className="flex items-center justify-between rounded-lg border p-3">
                   <div className="flex items-center gap-3">
                     <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                      aria-label={`${dough.is_available ? "Desativar" : "Ativar"} disponibilidade de ${dough.name}`}
                       checked={dough.is_available}
                       onCheckedChange={() => handleToggleAvailability("dough", dough)}
                     />
@@ -430,7 +439,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                     <span className="text-sm text-muted-foreground">
                       + {formatBrl(dough.price_adjustment)}
                     </span>
-                    <Button variant="ghost" size="sm" onClick={() => openDialog("dough", dough)}>Editar</Button>
+                    <Button variant="ghost" size="sm" className="h-11" onClick={() => openDialog("dough", dough)}>Editar</Button>
                   </div>
                 </div>
               ))
@@ -470,7 +479,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                     id="default_price_rule"
                     value={configForm.default_price_rule}
                     onChange={(e) => setConfigForm({ ...configForm, default_price_rule: e.target.value as PizzaPriceRuleType })}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    className="h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   >
                     <option value="highest_price">Maior preço (padrão)</option>
                     <option value="average_price">Média simples</option>
@@ -483,6 +492,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                   <div className="flex items-center justify-between">
                     <Label htmlFor="allow_half_half" className="text-sm">Permitir 2 sabores (meio a meio)</Label>
                     <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                       id="allow_half_half"
                       checked={configForm.allow_half_half}
                       onCheckedChange={(checked) => setConfigForm({ ...configForm, allow_half_half: checked })}
@@ -491,6 +501,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                   <div className="flex items-center justify-between">
                     <Label htmlFor="allow_three_flavors" className="text-sm">Permitir 3 sabores</Label>
                     <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                       id="allow_three_flavors"
                       checked={configForm.allow_three_flavors}
                       onCheckedChange={(checked) => setConfigForm({ ...configForm, allow_three_flavors: checked })}
@@ -499,6 +510,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                   <div className="flex items-center justify-between">
                     <Label htmlFor="allow_four_flavors" className="text-sm">Permitir 4 sabores</Label>
                     <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                       id="allow_four_flavors"
                       checked={configForm.allow_four_flavors}
                       onCheckedChange={(checked) => setConfigForm({ ...configForm, allow_four_flavors: checked })}
@@ -511,7 +523,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             {dialogType !== "config" && (
               <div className="space-y-2">
                 <Label htmlFor="name">Nome</Label>
-                <Input
+                <Input className="h-11"
                   id="name"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -523,7 +535,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             {(dialogType === "flavor" || dialogType === "edge" || dialogType === "dough") && (
               <div className="space-y-2">
                 <Label htmlFor="description">Descrição</Label>
-                <Input
+                <Input className="h-11"
                   id="description"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -535,7 +547,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             {(dialogType === "size" || dialogType === "flavor") && (
               <div className="space-y-2">
                 <Label htmlFor="base_price">Preço base (R$)</Label>
-                <Input
+                <Input className="h-11"
                   id="base_price"
                   type="number"
                   step="0.01"
@@ -550,7 +562,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
               <>
                 <div className="space-y-2">
                   <Label htmlFor="slug">Slug (identificador único)</Label>
-                  <Input
+                  <Input className="h-11"
                     id="slug"
                     value={formData.slug}
                     onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
@@ -560,7 +572,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="max_flavors">Máximo de sabores</Label>
-                    <Input
+                    <Input className="h-11"
                       id="max_flavors"
                       type="number"
                       min={1}
@@ -572,7 +584,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="slices">Número de fatias</Label>
-                    <Input
+                    <Input className="h-11"
                       id="slices"
                       type="number"
                       min={1}
@@ -585,7 +597,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="diameter_cm">Diâmetro (cm)</Label>
-                  <Input
+                  <Input className="h-11"
                     id="diameter_cm"
                     type="number"
                     min={10}
@@ -602,7 +614,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
               <>
                 <div className="space-y-2">
                   <Label htmlFor="ingredients">Ingredientes (separados por vírgula)</Label>
-                  <Input
+                  <Input className="h-11"
                     id="ingredients"
                     value={formData.ingredients}
                     onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
@@ -611,7 +623,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="allergens">Alérgenos (separados por vírgula)</Label>
-                  <Input
+                  <Input className="h-11"
                     id="allergens"
                     value={formData.allergens}
                     onChange={(e) => setFormData({ ...formData, allergens: e.target.value })}
@@ -624,7 +636,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             {dialogType === "edge" && (
               <div className="space-y-2">
                 <Label htmlFor="price">Preço (R$)</Label>
-                <Input
+                <Input className="h-11"
                   id="price"
                   type="number"
                   step="0.01"
@@ -638,7 +650,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             {dialogType === "dough" && (
               <div className="space-y-2">
                 <Label htmlFor="price_adjustment">Ajuste de preço (R$)</Label>
-                <Input
+                <Input className="h-11"
                   id="price_adjustment"
                   type="number"
                   step="0.01"
@@ -652,6 +664,7 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             {dialogType !== "config" && (
               <div className="flex items-center gap-2 pt-2">
                 <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                   id="is_available"
                   checked={formData.is_available}
                   onCheckedChange={(checked) => setFormData({ ...formData, is_available: checked })}

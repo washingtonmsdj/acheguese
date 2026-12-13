@@ -12,6 +12,11 @@ import { supabase } from "@/integrations/supabase";
 import type { Database, Json } from "@/integrations/supabase";
 import type { TerritoryFilter } from "@/core/location/types";
 import { logger } from "@/shared/utils/logger";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
+import {
+  assertValidIssueReportId,
+  assertValidIssueReportReason,
+} from "../issueReportWriteGate";
 import type {
   CommunityIssuePublic,
   CreateIssuePayload,
@@ -40,7 +45,6 @@ type CommunityIssueRow = Pick<
   | "city"
   | "address_reference"
   | "support_count"
-  | "comments_count"
   | "report_count"
   | "resolved_at"
   | "created_at"
@@ -65,7 +69,6 @@ class CommunityIssueServiceClass {
     city,
     address_reference,
     support_count,
-    comments_count,
     report_count,
     resolved_at,
     created_at,
@@ -227,11 +230,19 @@ class CommunityIssueServiceClass {
     }
 
     const result = data as unknown as Partial<IssueSupportToggleResult>;
-    if (typeof result.supported !== "boolean" || typeof result.new_count !== "number") {
+    if (
+      typeof result.supported !== "boolean" ||
+      typeof result.new_count !== "number" ||
+      !Number.isFinite(result.new_count) ||
+      result.new_count < 0
+    ) {
       throw new Error("invalid_issue_support_response");
     }
 
-    return { supported: result.supported, new_count: result.new_count };
+    return {
+      supported: result.supported,
+      new_count: sanitizePostCount(result.new_count),
+    };
   }
 
   async isSupporting(issueId: string, profileId: string): Promise<boolean> {
@@ -253,9 +264,13 @@ class CommunityIssueServiceClass {
 
   async reportIssue(payload: CreateIssueReportPayload): Promise<boolean> {
     try {
+      // Onda 23: portão de escrita — forma julgada no app antes do
+      // insert (id UUID, motivo do conjunto fechado do trigger
+      // vigente); dado sujo cai no catch e volta false sem chamar o
+      // insert. A elegibilidade segue no banco.
       const insertData: Database["public"]["Tables"]["community_issue_reports"]["Insert"] = {
-        issue_id: payload.issue_id,
-        reason: payload.reason,
+        issue_id: assertValidIssueReportId(payload.issue_id),
+        reason: assertValidIssueReportReason(payload.reason),
       };
 
       const { error } = await supabase.from("community_issue_reports").insert(insertData);
@@ -282,9 +297,8 @@ class CommunityIssueServiceClass {
       neighborhood_display: row.neighborhood_display ?? row.neighborhood ?? "",
       city: row.city ?? "",
       address_reference: row.address_reference ?? undefined,
-      support_count: row.support_count ?? 0,
-      comments_count: row.comments_count ?? 0,
-      report_count: row.report_count ?? 0,
+      support_count: sanitizePostCount(row.support_count),
+      report_count: sanitizePostCount(row.report_count),
       resolved_at: row.resolved_at ?? undefined,
       created_at: row.created_at,
       updated_at: row.updated_at,

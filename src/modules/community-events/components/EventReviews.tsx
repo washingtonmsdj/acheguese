@@ -11,6 +11,7 @@ import {
   validateEventReviewInput,
   type EventReview,
 } from '@/core/community-events/services/EventEngagementService';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type SubmitReviewInput = Pick<EventReview, 'rating' | 'comment'>;
 
@@ -95,7 +96,7 @@ export function EventReviews({
     if (validation.valid === false) {
       toast({
         title: 'Avaliacao incompleta',
-        description: validation.message,
+        description: getFriendlyErrorMessage(validation),
         variant: 'destructive',
       });
       return;
@@ -129,7 +130,7 @@ export function EventReviews({
     } catch (error) {
       toast({
         title: 'Erro ao publicar',
-        description: error instanceof Error ? error.message : 'Nao foi possivel publicar a avaliacao.',
+        description: getFriendlyErrorMessage(error, 'Nao foi possivel publicar a avaliacao.'),
         variant: 'destructive',
       });
     } finally {
@@ -158,7 +159,7 @@ export function EventReviews({
     } catch (error) {
       toast({
         title: 'Erro ao registrar',
-        description: error instanceof Error ? error.message : 'Nao foi possivel registrar utilidade.',
+        description: getFriendlyErrorMessage(error, 'Nao foi possivel registrar utilidade.'),
         variant: 'destructive',
       });
     } finally {

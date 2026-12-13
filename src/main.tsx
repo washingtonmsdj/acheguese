@@ -20,24 +20,12 @@ if (import.meta.env.DEV && "serviceWorker" in navigator) {
   }
 }
 
+// O boot enxuto da raiz publica (`/`) adia fontes, vitals e observability
+// para depois da carga critica. NENHUM canonical e injetado aqui: o
+// index.html e compartilhado por todas as rotas do SPA e um canonical
+// estatico vazaria para as paginas internas — o canonical da raiz vive no
+// Helmet da TerritoryEntryPage (onda 7).
 const isPublicRootAtBoot = window.location.pathname === "/";
-
-// `index.html` is shared by every SPA route, so a static canonical there would
-// incorrectly canonicalize internal pages to `/`. On the lean public root,
-// reuse the already-versioned Open Graph URL as the canonical source.
-if (isPublicRootAtBoot && !document.querySelector('link[rel="canonical"]')) {
-  const canonicalSource = document.querySelector<HTMLMetaElement>(
-    'meta[property="og:url"]',
-  );
-  const canonicalHref = canonicalSource?.content.trim();
-  if (canonicalHref) {
-    const canonical = document.createElement("link");
-    canonical.rel = "canonical";
-    canonical.href = canonicalHref;
-    canonical.dataset.publicRootCanonical = "true";
-    document.head.appendChild(canonical);
-  }
-}
 
 // Critical path: render the app before starting non-critical services.
 const root = createRoot(document.getElementById("root")!);

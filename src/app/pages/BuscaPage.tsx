@@ -48,6 +48,7 @@ import { usePublicBrowsingCity } from "@/core/location/hooks/usePublicBrowsingCi
 import type { TerritoryFilter } from "@/core/location/types";
 import { mapEntityProjection } from "@/core/maps";
 import type { MapMarker } from "@/core/maps/types/core";
+import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
 import { useUnifiedNotifications } from "@/core/notifications/useUnifiedNotifications";
 import { professionalPublicRoutes } from "@/core/professional/routes/professionalPublicRoutes";
 import {
@@ -996,7 +997,7 @@ function ResultsView({
   const professionals = [...results.professionals].sort((left, right) =>
     sortOrder === "name"
       ? left.name.localeCompare(right.name, "pt-BR")
-      : (right.rating ?? 0) - (left.rating ?? 0),
+      : compareNearbyRating(left.rating, right.rating),
   );
   const businesses =
     sortOrder === "name"

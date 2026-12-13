@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * RIDE DISPATCH SERVICE - Aceite de Corridas
  *
@@ -7,7 +8,8 @@
  */
 
 import { logger } from "@/shared/utils/logger";
-import { RIDE_STATE, RideStateMachine, type RideState } from "./RideStateMachine";
+import { RIDE_STATE, RideStateMachine } from "./RideStateMachine";
+import { toCanonicalRideState } from "./RideLifecycleStatus";
 import { getActiveRideByDriverProfile } from "../services/mobility.queries";
 import { getDriverOfferCapabilities } from "../services/MobilityServiceDriverQueries";
 import { MobilityRpcService } from "../services/MobilityRpcService";
@@ -66,12 +68,14 @@ export class RideDispatchService {
         return { success: false, error: "Ride not found", reason: "unknown" };
       }
 
-      const currentState = ride.status as RideState;
+      // Canonicaliza alias legado (pending/accepted/...) na fronteira de
+      // leitura; status sem significado canônico é fail-closed, nunca cast.
+      const currentState = toCanonicalRideState(ride.status);
 
-      if (!RideStateMachine.canDriverAccept(currentState)) {
+      if (!currentState || !RideStateMachine.canDriverAccept(currentState)) {
         return {
           success: false,
-          error: `Cannot accept ride in state: ${currentState}`,
+          error: `Cannot accept ride in state: ${ride.status}`,
           reason: "invalid_state",
         };
       }
@@ -97,6 +101,7 @@ export class RideDispatchService {
       if (
         capabilities.is_suspended ||
         capabilities.is_verified !== true ||
+        capabilities.license_currently_valid !== true ||
         capabilities.subscription_active !== true ||
         (rideMode === "motoboy" && capabilities.can_do_delivery !== true) ||
         (rideMode === "ride" && capabilities.can_do_rides === false)
@@ -153,7 +158,7 @@ export class RideDispatchService {
       });
       return {
         success: false,
-        error: (error as Error).message,
+        error: extractErrorMessage(error),
         reason: "unknown",
       };
     }

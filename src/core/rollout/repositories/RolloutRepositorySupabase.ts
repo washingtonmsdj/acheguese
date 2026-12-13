@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * RolloutRepositorySupabase
  *
@@ -198,7 +199,7 @@ export class RolloutRepositorySupabase implements IRolloutRepository {
     } catch (error) {
       throw new RolloutError(
         RolloutErrorCode.DATABASE_ERROR,
-        error instanceof Error ? error.message : "Rollout mutation failed",
+        extractErrorMessage(error, "Rollout mutation failed"),
       );
     }
   }
@@ -214,7 +215,7 @@ export class RolloutRepositorySupabase implements IRolloutRepository {
     } catch (error) {
       throw new RolloutError(
         RolloutErrorCode.DATABASE_ERROR,
-        error instanceof Error ? error.message : "Rollout deletion failed",
+        extractErrorMessage(error, "Rollout deletion failed"),
       );
     }
   }

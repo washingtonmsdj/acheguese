@@ -16,6 +16,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { cn } from "@/shared/utils/cn";
 import { slugifyTerritory } from "@/shared/utils/slugify";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const TURNSTILE_SITE_KEY = (
   import.meta.env.VITE_TURNSTILE_SITE_KEY ?? ""
@@ -247,9 +248,7 @@ export default function PreLaunchWaitlist() {
       setSubmitState({
         status: "error",
         message:
-          error instanceof Error
-            ? error.message
-            : "Não foi possível enviar agora. Tente novamente em instantes.",
+          getFriendlyErrorMessage(error, "Não foi possível enviar agora. Tente novamente em instantes."),
       });
     } finally {
       setSubmitting(false);

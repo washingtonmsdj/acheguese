@@ -18,6 +18,8 @@ import { Button } from '@/shared/components/ui/button';
 import { useFavorites } from '../hooks/useFavorites';
 import { eventRuntimeService } from '@/core/community-events';
 import { mapCommunityEventToEvent } from '../utils/eventAdapters';
+import { partitionFavoriteEvents } from '../utils/eventLifecycle';
+import type { Event } from '../types';
 import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { useTerritorialContextOptional } from '@/core/routing/components/TerritorialLayout';
 import { useCommunityUrls } from '@/core/routing/hooks/useCommunityUrls';
@@ -33,7 +35,7 @@ export default function EventsFavoritesPage() {
     enabled: favorites.length > 0,
     queryFn: async () => {
       const rows = await Promise.all(
-        favorites.map((eventId) => eventRuntimeService.getPublicEventById(eventId)),
+        favorites.map((eventId) => eventRuntimeService.getEventById(eventId)),
       );
       return rows.filter(Boolean).map((event) => mapCommunityEventToEvent(event!));
     },
@@ -42,6 +44,13 @@ export default function EventsFavoritesPage() {
   const favoriteEvents = useMemo(() => {
     return events.filter((event) => favorites.includes(event.id));
   }, [events, favorites]);
+
+  const { active: activeEvents, ended: endedEvents } = useMemo(
+    () => partitionFavoriteEvents(favoriteEvents),
+    [favoriteEvents],
+  );
+  // Favorito cujo evento não existe mais: continua salvo e removível, não some preso.
+  const unavailableCount = Math.max(0, favorites.length - favoriteEvents.length);
 
   const handleEventClick = (eventId: string) => {
     navigate(eventUrls.eventDetail(eventId));
@@ -79,17 +88,17 @@ export default function EventsFavoritesPage() {
         {/* Breadcrumbs */}
         <div className="border-b border-border/50 bg-background/80 backdrop-blur-sm">
           <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-            <nav className="flex items-center gap-2 text-sm text-muted-foreground">
+            <nav aria-label="Você está em" className="flex items-center gap-2 text-sm text-muted-foreground">
               <Link to="/" className="flex items-center gap-1 transition-colors hover:text-foreground">
-                <Home className="h-3.5 w-3.5" />
+                <Home aria-hidden="true" className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Início</span>
               </Link>
-              <span>/</span>
+              <span aria-hidden="true">/</span>
               <Link to={eventUrls.events} className="transition-colors hover:text-foreground">
                 Eventos
               </Link>
-              <span>/</span>
-              <span className="font-medium text-foreground">Favoritos</span>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page" className="font-medium text-foreground">Favoritos</span>
             </nav>
           </div>
         </div>
@@ -106,7 +115,7 @@ export default function EventsFavoritesPage() {
               {/* Icon */}
               <div className="mb-4 flex justify-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-purple-600 shadow-lg">
-                  <Heart className="h-8 w-8 fill-white text-white" />
+                  <Heart aria-hidden="true" className="h-8 w-8 fill-white text-white" />
                 </div>
               </div>
 
@@ -117,13 +126,13 @@ export default function EventsFavoritesPage() {
 
               {/* Subtitle */}
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                {favoriteEvents.length === 0
+                {favorites.length === 0
                   ? 'Você ainda não tem eventos favoritos'
-                  : `${favoriteEvents.length} ${favoriteEvents.length === 1 ? 'evento salvo' : 'eventos salvos'}`}
+                  : `${activeEvents.length} ${activeEvents.length === 1 ? 'evento ativo salvo' : 'eventos ativos salvos'}${endedEvents.length > 0 ? ` · ${endedEvents.length} encerrado${endedEvents.length === 1 ? '' : 's'}` : ''}`}
               </p>
 
               {/* Clear All Button */}
-              {favoriteEvents.length > 0 && (
+              {favorites.length > 0 && (
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -136,7 +145,7 @@ export default function EventsFavoritesPage() {
                     onClick={handleClearAll}
                     className="gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 aria-hidden="true" className="h-4 w-4" />
                     Limpar todos
                   </Button>
                 </motion.div>
@@ -149,54 +158,71 @@ export default function EventsFavoritesPage() {
         <section className="py-12">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             {isLoading || isLoadingEvents ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              <div role="status" aria-label="Carregando favoritos" className="flex items-center justify-center py-12">
+                <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
               </div>
-            ) : favoriteEvents.length === 0 ? (
+            ) : favorites.length === 0 ? (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="flex flex-col items-center justify-center py-12 text-center"
               >
                 <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-muted">
-                  <Heart className="h-12 w-12 text-muted-foreground" />
+                  <Heart aria-hidden="true" className="h-12 w-12 text-muted-foreground" />
                 </div>
-                <h3 className="mb-2 text-xl font-semibold text-foreground">
+                <h2 className="mb-2 text-xl font-semibold text-foreground">
                   Nenhum favorito ainda
-                </h3>
+                </h2>
                 <p className="mb-6 text-muted-foreground">
                   Comece a salvar eventos que você gosta para vê-los aqui
                 </p>
                 <Button onClick={() => navigate(eventUrls.events)} className="gap-2">
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles aria-hidden="true" className="h-4 w-4" />
                   Explorar eventos
                 </Button>
               </motion.div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {favoriteEvents.map((event, index) => (
-                  <motion.div
-                    key={event.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: index * 0.05 }}
-                    className="group relative"
-                  >
-                    <EventCard
-                      event={event}
-                      variant="default"
-                      onClick={handleEventClick}
-                    />
-                    {/* Remove Button */}
-                    <button
-                      onClick={(e) => handleRemoveFavorite(event.id, e)}
-                      className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-destructive/90 text-white opacity-0 shadow-lg backdrop-blur-sm transition-all hover:bg-destructive group-hover:opacity-100"
-                      title="Remover dos favoritos"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </motion.div>
-                ))}
+              <div className="space-y-12">
+                {[
+                  { id: 'favoritos-ativos', title: 'Próximos e acontecendo', items: activeEvents },
+                  { id: 'favoritos-encerrados', title: 'Encerrados e cancelados', items: endedEvents },
+                ]
+                  .filter((section) => section.items.length > 0)
+                  .map((section) => (
+                    <section key={section.id} aria-labelledby={section.id}>
+                      <h2 id={section.id} className="mb-4 text-xl font-semibold text-foreground">
+                        {section.title}
+                      </h2>
+                      <ul className="grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4">
+                        {section.items.map((event: Event, index: number) => (
+                          <motion.li
+                            key={event.id}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, delay: index * 0.05 }}
+                            className="group relative"
+                          >
+                            <EventCard event={event} variant="default" onClick={section.id === 'favoritos-ativos' ? handleEventClick : undefined} />
+                            <button
+                              type="button"
+                              onClick={(e) => handleRemoveFavorite(event.id, e)}
+                              aria-label={`Remover ${event.title} dos favoritos`}
+                              className="absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-destructive/90 text-white opacity-0 shadow-lg backdrop-blur-sm transition-all hover:bg-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100 group-focus-within:opacity-100"
+                            >
+                              <Trash2 aria-hidden="true" className="h-4 w-4" />
+                            </button>
+                          </motion.li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                {unavailableCount > 0 && (
+                  <p role="status" className="text-center text-sm text-muted-foreground">
+                    {unavailableCount} {unavailableCount === 1 ? 'favorito não está' : 'favoritos não estão'} mais
+                    disponível{unavailableCount === 1 ? '' : 's'} — use “Limpar todos” para removê
+                    {unavailableCount === 1 ? '-lo' : '-los'} da lista.
+                  </p>
+                )}
               </div>
             )}
           </div>

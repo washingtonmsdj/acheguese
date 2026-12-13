@@ -19,6 +19,7 @@ import {
   RegisterInitialSchema,
   type RegisterInitialInput,
 } from "@/app/features/onboarding/validation/registerInitial.schema";
+import { getFriendlyErrorMessage, extractErrorMessage } from "@/shared/utils/friendlyError";
 
 export type CadastroFormValues = RegisterInitialInput;
 
@@ -127,7 +128,7 @@ export function useCadastroForm(requestedRedirect = "/") {
           });
           toast({
             title: "Escolha outra senha",
-            description: compromise.message,
+            description: getFriendlyErrorMessage(compromise),
             variant: "destructive",
           });
           return;
@@ -168,10 +169,7 @@ export function useCadastroForm(requestedRedirect = "/") {
         navigate(AUTH_PATHS.firstAccess, { replace: true });
       } catch (error: unknown) {
         const message = getAuthErrorMessage(error, "Tente novamente.");
-        const raw =
-          error && typeof error === "object" && "message" in error
-            ? String((error as { message?: unknown }).message ?? "")
-            : "";
+        const raw = extractErrorMessage(error, "");
         const field = resolveCadastroServerErrorField(raw);
 
         // Uma falha deve ter um único owner visual. Erros que pertencem a um

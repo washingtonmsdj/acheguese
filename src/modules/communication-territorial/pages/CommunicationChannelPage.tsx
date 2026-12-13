@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { Link, useParams } from "react-router-dom";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -59,6 +60,7 @@ export default function CommunicationChannelPage() {
     <CommunicationPageShell>
       <Helmet>
         <title>{channel?.public_name ?? "Canal de Comunicacao"} | Achegue-se</title>
+        <meta name="robots" content={moduleSeoRobots('communication')} />
         <meta
           name="description"
           content={

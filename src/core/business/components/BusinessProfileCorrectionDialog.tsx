@@ -25,6 +25,7 @@ import {
 } from "@/shared/components/ui/select";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { useToast } from "@/shared/hooks/use-toast";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface BusinessProfileCorrectionDialogProps {
   businessId: string;
@@ -84,7 +85,7 @@ export function BusinessProfileCorrectionDialog({
       toast({
         title: "Nao foi possivel enviar",
         description:
-          error instanceof Error ? error.message : "Tente novamente mais tarde.",
+          getFriendlyErrorMessage(error, "Tente novamente mais tarde."),
         variant: "destructive",
       });
     } finally {

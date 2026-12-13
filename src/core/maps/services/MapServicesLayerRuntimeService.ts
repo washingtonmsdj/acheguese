@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase";
 import { PUBLIC_READ_LIMITS } from "@/shared/config/publicReadLimits";
 import { logger } from "@/shared/utils/logger";
 import type { BoundingBox } from "../types/core";
+import { normalizeNearbyRating } from "@/core/nearby/utils/nearbyRating";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -127,7 +128,7 @@ class MapServicesLayerRuntimeService {
           slug: row.slug,
           latitude: row.latitude,
           longitude: row.longitude,
-          rating: row.rating ?? 0,
+          rating: normalizeNearbyRating(row.rating),
           is_verified: Boolean(row.is_verified),
           category: row.service_category,
           subcategory: row.service_subcategory,

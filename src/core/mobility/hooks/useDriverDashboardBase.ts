@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -58,14 +59,13 @@ function getRideReferenceDate(ride: MobilityRide): Date | null {
 }
 
 function getRideAmount(ride: MobilityRide): number {
-  const value =
-    ride.final_price ??
-    ride.actual_fare ??
-    ride.price ??
-    ride.suggested_price ??
-    0;
-
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+  return (
+    parseFareMoney(ride.final_price) ??
+    parseFareMoney(ride.actual_fare) ??
+    parseFareMoney(ride.price) ??
+    parseFareMoney(ride.suggested_price) ??
+    0
+  );
 }
 
 function sumRideAmounts(

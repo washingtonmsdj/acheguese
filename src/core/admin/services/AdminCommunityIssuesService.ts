@@ -9,6 +9,7 @@ import type {
 } from "@/core/community-issues/domain/types";
 import { logger } from "@/shared/utils/logger";
 import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -92,7 +93,7 @@ interface CommunityIssue {
   city: string;
   address_reference?: string;
   support_count: number;
-  comments_count: number;
+  // comments_count aposentado (onda 9): sem mantenedor nem consumidor.
   report_count: number;
   under_review: boolean;
   removed_at?: string;
@@ -172,9 +173,8 @@ function mapIssueRow(row: CommunityIssueRow): CommunityIssue {
     neighborhood_display: row.neighborhood_display ?? "",
     city: row.city ?? "",
     address_reference: row.address_reference ?? undefined,
-    support_count: row.support_count ?? 0,
-    comments_count: row.comments_count ?? 0,
-    report_count: row.report_count ?? 0,
+    support_count: sanitizePostCount(row.support_count),
+    report_count: sanitizePostCount(row.report_count),
     under_review: row.under_review ?? false,
     removed_at: row.removed_at ?? undefined,
     removal_reason: row.removal_reason ?? undefined,

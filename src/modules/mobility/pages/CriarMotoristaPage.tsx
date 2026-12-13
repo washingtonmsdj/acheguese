@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useSessionContext } from "@/core/session";
 import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
 import { DriverRegistrationForm } from "@/modules/mobility/components/driver/DriverRegistrationForm";
+import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
 import { useDriverCreateMultiProfile } from "@/modules/mobility/hooks/useDriverCreateMultiProfile";
 
 type DriverType = "motorista" | "motoboy";
@@ -84,6 +85,7 @@ export default function CriarMotoristaPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <MobilityOperationalSeo />
       <header className="sticky top-0 z-50 border-b bg-card/80 backdrop-blur-lg">
         <div className="flex items-center justify-between px-4 py-3">
           <button

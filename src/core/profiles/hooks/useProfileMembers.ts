@@ -7,10 +7,8 @@ import { logger } from '@/shared/utils/logger';
 import { useState, useEffect, useCallback } from 'react';
 import { ProfileMembersService } from '../services/multi-profile';
 import type { ProfileMember, ProfileRole } from '../services/multi-profile/types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function useProfileMembers(profileId: string | null) {
   const [members, setMembers] = useState<ProfileMember[]>([]);
@@ -32,7 +30,7 @@ export function useProfileMembers(profileId: string | null) {
 
       if (!result.success) {
         setMembers([]);
-        setError(result.error || 'Failed to load members');
+        setError(getFriendlyErrorMessage(result.error, 'Não foi possível carregar os membros.'));
         return;
       }
 
@@ -40,7 +38,7 @@ export function useProfileMembers(profileId: string | null) {
     } catch (error: unknown) {
       logger.error('Error loading profile members:', error);
       setMembers([]);
-      setError(getErrorMessage(error, 'Failed to load members'));
+      setError(getFriendlyErrorMessage(error, 'Não foi possível carregar os membros.'));
     } finally {
       setLoading(false);
     }

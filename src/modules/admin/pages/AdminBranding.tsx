@@ -22,6 +22,7 @@ import { SITE_SETTINGS_STORAGE } from '@/core/admin/config/siteSettings.config';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSessionContext } from '@/core/session';
 import { SafeImage } from '@/shared/components/security/SafeImage';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function AdminBranding() {
   const { activeProfile } = useSessionContext();
@@ -61,7 +62,7 @@ export default function AdminBranding() {
     },
     onError: (error) => {
       toast.error('Erro ao fazer upload da logo', {
-        description: error instanceof Error ? error.message : 'Tente novamente',
+        description: getFriendlyErrorMessage(error, 'Tente novamente'),
       });
     },
   });
@@ -79,7 +80,7 @@ export default function AdminBranding() {
     },
     onError: (error) => {
       toast.error('Erro ao fazer upload do favicon', {
-        description: error instanceof Error ? error.message : 'Tente novamente',
+        description: getFriendlyErrorMessage(error, 'Tente novamente'),
       });
     },
   });
@@ -93,7 +94,7 @@ export default function AdminBranding() {
     },
     onError: (error) => {
       toast.error('Erro ao atualizar cor', {
-        description: error instanceof Error ? error.message : 'Tente novamente',
+        description: getFriendlyErrorMessage(error, 'Tente novamente'),
       });
     },
   });
@@ -109,7 +110,7 @@ export default function AdminBranding() {
     },
     onError: (error) => {
       toast.error('Erro ao restaurar configurações', {
-        description: error instanceof Error ? error.message : 'Tente novamente',
+        description: getFriendlyErrorMessage(error, 'Tente novamente'),
       });
     },
   });

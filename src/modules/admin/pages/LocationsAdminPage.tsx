@@ -24,6 +24,7 @@ import { useToast } from '@/shared/hooks/use-toast';
 import { MapPin, Plus, Edit, RefreshCw, Map as MapIcon, ChevronRight, ChevronDown } from 'lucide-react';
 import { buildGoogleMapsSearchUrl } from '@/shared/utils/contactLinks';
 import { openSafeExternalUrl } from '@/shared/utils/safeRedirect';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 interface Location {
   id: string;
   parent_id: string | null;
@@ -180,7 +181,7 @@ export default function LocationsAdminPage() {
       logger.error('Error adding location:', error);
       toast({
         title: 'Erro ao adicionar location',
-        description: error instanceof Error ? error.message : 'Não foi possível adicionar o location.',
+        description: getFriendlyErrorMessage(error, 'Não foi possível adicionar o location.'),
         variant: 'destructive',
       });
     }
@@ -228,7 +229,7 @@ export default function LocationsAdminPage() {
       logger.error('Error updating location:', error);
       toast({
         title: 'Erro ao atualizar location',
-        description: error instanceof Error ? error.message : 'Não foi possível atualizar o location.',
+        description: getFriendlyErrorMessage(error, 'Não foi possível atualizar o location.'),
         variant: 'destructive',
       });
     }
@@ -297,7 +298,7 @@ export default function LocationsAdminPage() {
       logger.error('Error refining coordinates:', error);
       toast({
         title: 'Erro ao refinar coordenadas',
-        description: error instanceof Error ? error.message : 'Não foi possível obter coordenadas precisas.',
+        description: getFriendlyErrorMessage(error, 'Não foi possível obter coordenadas precisas.'),
         variant: 'destructive',
       });
     }

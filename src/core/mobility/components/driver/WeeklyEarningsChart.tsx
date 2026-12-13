@@ -7,6 +7,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { formatBrlNoCents } from "@/shared/utils/currency";
+import { resolveFareAmount } from "@/core/mobility/services/fareMoney";
 import { logger } from "@/shared/utils/logger";
 
 interface WeeklyEarningsChartProps {
@@ -25,7 +26,7 @@ function getEarningTimestamp(earning: DriverEarningReadRow): string {
 }
 
 function getEarningAmount(earning: DriverEarningReadRow): number {
-  return earning.final_price ?? earning.actual_fare ?? 0;
+  return resolveFareAmount(earning.final_price, earning.actual_fare);
 }
 
 function getEmptyWeek(): DailyEarning[] {

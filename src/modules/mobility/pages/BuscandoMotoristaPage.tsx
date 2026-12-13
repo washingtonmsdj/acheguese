@@ -30,6 +30,7 @@ import { createMobilityMapMarkerElement } from "@/core/mobility/utils/createMobi
 import { PassengerSearchStatus } from "../components/PassengerSearchStatus";
 import { routingService } from "@/core/routing/instance";
 import { CancelRideConfirmDialog } from "../components/CancelRideConfirmDialog";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 
 const RouteMap = memo(function RouteMap({
   originLat,
@@ -258,11 +259,11 @@ function SearchPanel({
           </div>
         </div>
 
-        {suggestedPrice && (
+        {parseFareMoney(suggestedPrice) != null && (
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
             <span className="text-xs text-muted-foreground">{BUSCANDO_MOTORISTA_PAGE_LABELS.PRICE_LABEL}</span>
             <span className="text-sm font-bold text-foreground">
-              {BUSCANDO_MOTORISTA_PAGE_LABELS.PRICE_FORMAT(Number(suggestedPrice))}
+              {BUSCANDO_MOTORISTA_PAGE_LABELS.PRICE_FORMAT(parseFareMoney(suggestedPrice) as number)}
             </span>
           </div>
         )}

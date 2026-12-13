@@ -15,6 +15,7 @@ import {
   type VoteReviewInput,
 } from "@/core/business/services/gastronomy.review.queries";
 import { useSessionContext } from "@/core/session";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const QUERY_KEYS = {
   businessReviews: (businessProfileId: string) => [
@@ -118,9 +119,7 @@ export function useCreateReview() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao publicar avaliação. Tente novamente.",
+        getFriendlyErrorMessage(error, "Erro ao publicar avaliação. Tente novamente."),
       );
     },
   });
@@ -145,9 +144,7 @@ export function useUpdateReview() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao atualizar avaliação. Tente novamente.",
+        getFriendlyErrorMessage(error, "Erro ao atualizar avaliação. Tente novamente."),
       );
     },
   });
@@ -171,9 +168,7 @@ export function useDeleteReview() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao remover avaliação. Tente novamente.",
+        getFriendlyErrorMessage(error, "Erro ao remover avaliação. Tente novamente."),
       );
     },
   });
@@ -198,9 +193,7 @@ export function useAddBusinessResponse() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao publicar resposta. Tente novamente.",
+        getFriendlyErrorMessage(error, "Erro ao publicar resposta. Tente novamente."),
       );
     },
   });
@@ -220,9 +213,7 @@ export function useReportReview() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao enviar denúncia. Tente novamente.",
+        getFriendlyErrorMessage(error, "Erro ao enviar denúncia. Tente novamente."),
       );
     },
   });
@@ -253,9 +244,7 @@ export function useVoteReview() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao registrar voto. Tente novamente.",
+        getFriendlyErrorMessage(error, "Erro ao registrar voto. Tente novamente."),
       );
     },
   });

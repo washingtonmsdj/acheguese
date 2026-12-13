@@ -44,7 +44,11 @@ const serviceConfig: Record<
 
 function formatCatalogPrice(item: CatalogItem): string {
   const priceCents = item.pricing_policy?.price_cents;
-  if (typeof priceCents !== "number" || !Number.isFinite(priceCents)) {
+  if (
+    typeof priceCents !== "number" ||
+    !Number.isInteger(priceCents) ||
+    priceCents < 0
+  ) {
     return "Valor no checkout";
   }
   return `${formatBrl(priceCents / 100)}/mês`;

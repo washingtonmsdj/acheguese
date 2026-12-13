@@ -580,6 +580,53 @@ export async function getProfilesCreatedInPeriod(
   }
 }
 
+/**
+ * Timestamps de profiles criados em um período.
+ * Fonte do gráfico de atividade do dashboard admin (onda 6b):
+ * devolve os created_at da janela [startDate, endDate), paginando
+ * até esgotar — sem o teto silencioso do getRecentProfiles(10).
+ */
+export async function getProfilesCreatedAtInPeriod(
+  startDate: Date,
+  endDate: Date,
+): Promise<string[]> {
+  const pageSize = 1000;
+  const createdAt: string[] = [];
+
+  try {
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select("created_at")
+        .gte("created_at", startDate.toISOString())
+        .lt("created_at", endDate.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) {
+        throw error;
+      }
+
+      const page = (data as Array<{ created_at: string }> | null) ?? [];
+      page.forEach((row) => createdAt.push(row.created_at));
+      if (page.length < pageSize) break;
+    }
+
+    return createdAt;
+  } catch (error) {
+    trackError(error as Error, {
+      component: "profile.queries",
+      action: "getProfilesCreatedAtInPeriod",
+      metadata: {
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+      },
+    });
+    throw error;
+  }
+}
+
 export {
   getSuspendedUsers,
   resolveOwnedProfileIds,

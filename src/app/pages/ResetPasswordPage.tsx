@@ -263,6 +263,7 @@ export default function ResetPasswordPage() {
   return (
     <>
       <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
         <title>{title} | Achegue-se</title>
         <meta
           name="description"

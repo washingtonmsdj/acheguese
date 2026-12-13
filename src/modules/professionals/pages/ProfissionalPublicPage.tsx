@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -16,6 +17,9 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { TerritorySurface } from "@/shared/components/territory-vivo/TerritorySurface";
 import { TerritoryTopbar } from "@/shared/components/territory-vivo/TerritoryTopbar";
 import { MODULE_SLUGS, buildModuleTerritoryUrl } from "@/core/routing/utils/territoryUrls";
@@ -369,11 +373,72 @@ export default function ProfissionalPublicPage() {
   if (error || !profile) {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-territory-canvas px-4 text-center text-territory-ink">
+        {/* Onda SEO 18: nao-encontrado nao herda o titulo/robots da raiz. */}
+        <Helmet>
+          <title>Profissional não encontrado | Achegue-se</title>
+          <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
         <p className="mb-4 text-lg font-semibold">Profissional não encontrado.</p>
         <Link to={searchHref} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-4 text-sm font-semibold hover:border-territory-brand"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Voltar à busca</Link>
       </div>
     );
   }
+
+  // Onda SEO 18: a pagina nao tinha Helmet nenhum (herdava titulo e
+  // robots da raiz) e tinha breadcrumb visual sem o estruturado.
+  // Robots pelo mesmo gate das demais superficies standalone de
+  // servicos; BreadcrumbList so sai com robots indexavel (ondas 16/17).
+  const professionalRobots = moduleSeoRobots("services");
+  const professionalCanonicalUrl = buildPublicAbsoluteUrl(
+    professionalPublicRoutes.detail({
+      state: state ?? "",
+      city: city ?? "",
+      slug: slug ?? "",
+    }),
+  );
+  const professionalBreadcrumbSchema = generateBreadcrumbSchema([
+    { name: "Início", url: buildPublicAbsoluteUrl("/") },
+    {
+      name: "Serviços",
+      url: buildPublicAbsoluteUrl(
+        buildModuleTerritoryUrl(MODULE_SLUGS.services, searchTerritoryBase),
+      ),
+    },
+    { name: profile.professional_name, url: professionalCanonicalUrl },
+  ]);
+
+  // Onda SEO 19: schema de entidade do perfil (ProfilePage/Person),
+  // mesmo desenho do vendedor de classificados (onda 10). So campos
+  // reais do perfil publico: nome, oficio, descricao, foto e
+  // cidade/UF de atendimento. A pagina nao expoe avaliacao agregada
+  // real (a secao de recomendacoes nasce vazia), entao nenhuma nota
+  // agregada e emitida. Mesmo gate do BreadcrumbList: modulo
+  // pausado (robots sem index) nao emite rich result.
+  const professionalJobTitle =
+    profile.service_subcategory ?? profile.service_category;
+  const professionalImage = profile.avatar_url ?? profile.logo_url;
+  const professionalProfileSchema = {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    mainEntity: {
+      "@type": "Person",
+      name: profile.professional_name,
+      url: professionalCanonicalUrl,
+      ...(professionalJobTitle ? { jobTitle: professionalJobTitle } : {}),
+      ...(profile.description ? { description: profile.description } : {}),
+      ...(professionalImage ? { image: professionalImage } : {}),
+      ...(profile.city || profile.state
+        ? {
+            address: {
+              "@type": "PostalAddress",
+              ...(profile.city ? { addressLocality: profile.city } : {}),
+              ...(profile.state ? { addressRegion: profile.state } : {}),
+              addressCountry: "BR",
+            },
+          }
+        : {}),
+    },
+  };
 
   const profileTerritoryName = getTerritoryName(profile);
   const profileContextLabel = getContextLabel(profile, state);
@@ -384,6 +449,28 @@ export default function ProfissionalPublicPage() {
 
   return (
     <div className="min-h-[100dvh] bg-territory-canvas pb-24 text-territory-ink md:pb-8">
+      <Helmet>
+        <title>{`${profile.professional_name} | Achegue-se`}</title>
+        <meta name="robots" content={professionalRobots} />
+        <link rel="canonical" href={professionalCanonicalUrl} />
+        {professionalRobots.startsWith("index") ? (
+          <>
+            <script type="application/ld+json">
+              {JSON.stringify(professionalBreadcrumbSchema).replace(
+                /</g,
+                "\\u003c",
+              )}
+            </script>
+            <script type="application/ld+json">
+              {JSON.stringify(professionalProfileSchema).replace(
+                /</g,
+                "\\u003c",
+              )}
+            </script>
+          </>
+        ) : null}
+      </Helmet>
+
       <TerritoryTopbar territoryName={profileTerritoryName} contextLabel={profileContextLabel} isAuthenticated={Boolean(user)} unreadCount={unreadCount} searchHref={searchHref} searchLabel="Buscar serviços e negócios" showMobileSearch={false} flushDesktop compactMobile />
 
       <main className="w-full max-w-[60rem] px-4 pb-8 pt-1 sm:px-6 md:pt-3 lg:px-6">

@@ -4,6 +4,7 @@ import { trackError } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
 import {
   isReportReason,
+  parsePersistedReportStatus,
   type ReportReasonOption,
 } from "@/core/moderation/reportReasons";
 
@@ -30,6 +31,61 @@ export const VAGA_REPORT_REASON_OPTIONS = [
 
 export function isVagaReportReason(value: string): value is VagaReportReason {
   return isReportReason(VAGA_REPORT_REASON_OPTIONS, value);
+}
+
+/**
+ * Textos da denuncia (onda 25): description e admin_notes tem o
+ * contrato da coluna em 20260529103000 — CHECK de 3 a 1000
+ * caracteres apos o trim nas DUAS colunas. A RPC de criacao
+ * (20260714118000) repete a regra pra description, mas a de
+ * moderacao NAO valida nem status nem admin_notes: sem portao no
+ * app, texto curto/gigante e status fora do conjunto so morriam
+ * nas CHECKs da tabela, com erro cru do banco (23514) vazando pro
+ * admin/denunciante. Ausencia (undefined/null/branco) e legitima
+ * nas duas colunas — o servico ja mandava undefined nesse caso.
+ */
+export const VAGA_REPORT_TEXT_MIN_LENGTH = 3;
+export const VAGA_REPORT_TEXT_MAX_LENGTH = 1000;
+
+export function assertValidVagaReportText(
+  value: string | null | undefined,
+  campo: string,
+): void {
+  if (value === undefined || value === null) return;
+  if (typeof value !== "string") {
+    throw new Error(`${campo} e invalido.`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return;
+  if (
+    trimmed.length < VAGA_REPORT_TEXT_MIN_LENGTH ||
+    trimmed.length > VAGA_REPORT_TEXT_MAX_LENGTH
+  ) {
+    throw new Error(
+      `${campo} precisa ter entre ${VAGA_REPORT_TEXT_MIN_LENGTH} e ${VAGA_REPORT_TEXT_MAX_LENGTH} caracteres.`,
+    );
+  }
+}
+
+export function sanitizeVagaReportText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  return trimmed.slice(0, VAGA_REPORT_TEXT_MAX_LENGTH);
+}
+
+const VAGA_REPORT_MODERATION_STATUSES: readonly string[] = [
+  REPORT_STATUS.REVIEWED,
+  REPORT_STATUS.RESOLVED,
+  REPORT_STATUS.DISMISSED,
+];
+
+export function assertValidVagaReportModerationStatus(
+  value: string,
+): void {
+  if (!VAGA_REPORT_MODERATION_STATUSES.includes(value)) {
+    throw new Error("Status de moderacao da denuncia e invalido.");
+  }
 }
 
 export interface VagaReport {
@@ -77,8 +133,15 @@ function mapReport(row: VagaReportRpcRow): VagaReport {
 
   return {
     ...row,
+    description: sanitizeVagaReportText(row.description),
+    admin_notes: sanitizeVagaReportText(row.admin_notes),
     reason: row.reason,
-    status: row.status as VagaReport["status"],
+    status: parsePersistedReportStatus(row.status, [
+      REPORT_STATUS.PENDING,
+      REPORT_STATUS.REVIEWED,
+      REPORT_STATUS.RESOLVED,
+      REPORT_STATUS.DISMISSED,
+    ]),
   };
 }
 
@@ -88,6 +151,7 @@ export class VagaReportService {
       if (!isVagaReportReason(input.reason)) {
         throw new Error("Motivo de denuncia invalido.");
       }
+      assertValidVagaReportText(input.description, "A descricao da denuncia");
 
       const { data, error } = await supabase.rpc("create_vaga_report", {
         p_vaga_id: input.vagaId,
@@ -132,6 +196,9 @@ export class VagaReportService {
     adminNotes?: string,
   ): Promise<VagaReport> {
     try {
+      assertValidVagaReportModerationStatus(status);
+      assertValidVagaReportText(adminNotes, "As notas da moderacao");
+
       const { data, error } = await supabase.rpc("moderate_vaga_report", {
         p_report_id: reportId,
         p_status: status,

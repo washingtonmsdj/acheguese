@@ -12,6 +12,7 @@
 import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
 import { SocialGroupInteractionsService } from "./SocialGroupInteractionsService";
+import { resolveGroupCounts } from "@/shared/utils/postCounts";
 
 type QueryResult<T> = Promise<{ data: T; error: { code?: string; message?: string } | null }>;
 
@@ -36,9 +37,12 @@ export interface Group {
   capabilities?: Record<string, boolean> | null;
   city: string | null;
   neighborhood: string | null;
+  // Onda 11: localidade canonica devolvida pela RPC (groups.location_id).
+  location_id?: string | null;
   is_private: boolean;
   members_count: number;
-  posts_count: number;
+  // Onda 10: `posts_count` aposentado — sem coluna/fonte na linhagem
+  // (ver postCounts.ts); não carregar número que o banco não mantém.
   created_by: string;
   created_at: string;
   is_member?: boolean;
@@ -67,7 +71,34 @@ export class GroupService {
 
       if (error) throw error;
 
-      return (data as Group) || null;
+      const group =
+        (data as
+          | (Group & {
+              posts_count?: unknown;
+              profile?: { name: string; avatar_url: string | null } | null;
+            })
+          | null) ?? null;
+      if (!group) return null;
+      // Onda 10: descarta `posts_count` se uma RPC fora da linhagem o
+      // devolver — o campo foi aposentado e não volta pelo spread.
+      const {
+        posts_count: _retiredPostsCount,
+        profile,
+        ...groupWithoutPostsCount
+      } = group;
+      // Onda 11: a RPC get_community_group_by_id (20261212400000) devolve
+      // o criador em `profile`, mesmo contrato da lista; o tipo Group
+      // expoe `creator`. E groups nao tem cover_url/city/neighborhood
+      // (localidade canonica e location_id): os campos nascem null,
+      // nunca de uma coluna que a linhagem nao define.
+      return {
+        ...groupWithoutPostsCount,
+        cover_url: group.cover_url ?? null,
+        city: group.city ?? null,
+        neighborhood: group.neighborhood ?? null,
+        creator: group.creator ?? profile ?? null,
+        ...resolveGroupCounts(group),
+      };
     } catch (error) {
       trackError(error as Error, {
         component: "GroupService",

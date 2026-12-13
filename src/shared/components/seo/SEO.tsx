@@ -19,6 +19,10 @@ export interface SEOProps {
   publishedTime?: string;
   modifiedTime?: string;
   noIndex?: boolean;
+  /** Explicit robots directive; wins over noIndex when provided. */
+  robots?: string;
+  /** JSON-LD estruturado da página (Product, ProfilePage etc.). */
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
 const BRAND = "Achegue-se";
@@ -52,6 +56,8 @@ export function SEO({
   publishedTime,
   modifiedTime,
   noIndex = false,
+  robots,
+  structuredData,
 }: SEOProps) {
   const resolvedTitle = title ? `${title} | ${BRAND}` : DEFAULT_SEO.title;
   const resolvedDescription = description || DEFAULT_SEO.description;
@@ -86,7 +92,19 @@ export function SEO({
         <meta property="article:modified_time" content={modifiedTime} />
       )}
 
-      {noIndex ? <meta name="robots" content="noindex, nofollow" /> : null}
+      {robots ? (
+        <meta name="robots" content={robots} />
+      ) : noIndex ? (
+        <meta name="robots" content="noindex, nofollow" />
+      ) : null}
+      {structuredData &&
+        (Array.isArray(structuredData) ? structuredData : [structuredData]).map(
+          (entry, index) => (
+            <script key={index} type="application/ld+json">
+              {JSON.stringify(entry).replace(/</g, "\\u003c")}
+            </script>
+          ),
+        )}
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <meta httpEquiv="Content-Type" content="text/html; charset=utf-8" />
       <meta name="language" content="Portuguese" />

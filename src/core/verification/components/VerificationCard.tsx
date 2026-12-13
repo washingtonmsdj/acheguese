@@ -26,12 +26,12 @@ interface VerificationCardProps {
 
 function getStatusTone(status: VerificationReviewItem["status"]) {
   if (status === "approved")
-    return "bg-green-500/10 text-green-600 border-green-500/20";
+    return "bg-success text-success-foreground border-transparent";
   if (status === "rejected")
-    return "bg-red-500/10 text-red-600 border-red-500/20";
+    return "bg-destructive text-destructive-foreground border-transparent";
   if (status === "revoked")
     return "bg-muted text-muted-foreground border-border";
-  return "bg-blue-500/10 text-blue-600 border-blue-500/20";
+  return "bg-info text-info-foreground border-transparent";
 }
 
 function getStatusLabel(status: VerificationReviewItem["status"]) {
@@ -134,8 +134,11 @@ export function VerificationCard({
                   Responsavel: {verification.reviewed_by || "Administrador"}
                 </p>
                 {verification.review_reason ? (
-                  <p className="text-red-600">
-                    Motivo: {verification.review_reason}
+                  <p className="text-foreground">
+                    <span className="mr-1 rounded bg-destructive px-1 py-0.5 font-semibold text-destructive-foreground">
+                      Motivo
+                    </span>
+                    {verification.review_reason}
                   </p>
                 ) : null}
               </div>
@@ -147,7 +150,7 @@ export function VerificationCard({
                   size="sm"
                   onClick={() => onApprove(verification.id)}
                   disabled={isApproving || isRejecting || isRevoking}
-                  className="flex-1 bg-green-600 hover:bg-green-700"
+                  className="flex-1 bg-success text-success-foreground hover:bg-success/90"
                 >
                   <Check className="h-3.5 w-3.5 mr-1" />
                   Aprovar

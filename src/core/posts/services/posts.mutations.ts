@@ -304,13 +304,22 @@ export async function updatePost(
 
 export async function deletePost(postId: string): Promise<void> {
   try {
-    const { error } = await postsMutationDb
+    // Sem .select(), RLS filtrando a linha devolve error=null e o post
+    // continua publicado — sucesso falso. Confirmar a linha afetada.
+    const { data, error } = await postsMutationDb
       .from<PostMutationSelectRow>("posts")
       .update({ is_published: false })
-      .eq("id", postId);
+      .eq("id", postId)
+      .select("id");
 
     if (error) {
       throw new PostError(error.message, error.code || "DELETE_FAILED");
+    }
+    if (!data?.length) {
+      throw new PostError(
+        "Post nao encontrado ou sem permissao para deletar",
+        "NOT_FOUND",
+      );
     }
   } catch (error) {
     if (error instanceof PostError) throw error;
@@ -347,14 +356,23 @@ export async function deletePostByAuthor(
       );
     }
 
-    const { error } = await postsMutationDb
+    // A pré-leitura prova existência/autoria, não a escrita: sem .select(),
+    // RLS filtrando a linha devolve error=null e o post continua publicado.
+    const { data, error } = await postsMutationDb
       .from<PostMutationSelectRow>("posts")
       .update({ is_published: false })
       .eq("id", postId)
-      .eq("author_profile_id", authorProfileId);
+      .eq("author_profile_id", authorProfileId)
+      .select("id");
 
     if (error) {
       throw new PostError(error.message, error.code || "DELETE_FAILED");
+    }
+    if (!data?.length) {
+      throw new PostError(
+        "Post nao encontrado ou sem permissao para deletar",
+        "NOT_FOUND",
+      );
     }
   } catch (error) {
     if (error instanceof PostError) throw error;

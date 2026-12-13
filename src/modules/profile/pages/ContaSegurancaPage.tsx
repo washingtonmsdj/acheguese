@@ -1,3 +1,4 @@
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -124,9 +125,7 @@ function HelpRow({
 }
 
 function getAuthErrorCode(error: unknown): string | null {
-  if (!error || typeof error !== "object" || !("code" in error)) return null;
-  const code = (error as { code?: unknown }).code;
-  return typeof code === "string" ? code : null;
+  return getErrorDetails(error).code || null;
 }
 
 export default function ContaSegurancaPage() {

@@ -4,6 +4,18 @@ import { trackError } from "@/shared/utils/errorTracking";
 import type { TerritoryFilter } from "@/core/location";
 import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 import { profileService } from "@/core/profiles/services/ProfileService";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
+import {
+  assertValidGroupLocationId,
+  assertValidGroupName,
+  sanitizeGroupCategory,
+  sanitizeGroupDescription,
+  sanitizeGroupJoinPolicy,
+  sanitizeGroupMediaPolicy,
+  sanitizeGroupMemberVisibility,
+  sanitizeGroupPostingPolicy,
+  sanitizeGroupRules,
+} from "../groupCreateWriteGate";
 
 interface GroupProfileInfo {
   name: string | null;
@@ -76,10 +88,7 @@ function boundedInteger(value: number, minimum: number, maximum: number): number
 function normalizeGroup(group: GroupRow): GroupRow {
   return {
     ...group,
-    members_count:
-      typeof group.members_count === "number" && Number.isFinite(group.members_count)
-        ? group.members_count
-        : 0,
+    members_count: sanitizePostCount(group.members_count),
   };
 }
 
@@ -149,7 +158,7 @@ export class CommunityGroupsService {
       const normalized = Array.isArray(response.items)
         ? response.items.map(normalizeGroup)
         : [];
-      const totalCount = Math.max(0, Number(response.total_count ?? 0));
+      const totalCount = sanitizePostCount(Number(response.total_count ?? 0));
       const hasMore = Boolean(response.has_more);
       const nextOffset =
         hasMore && typeof response.next_offset === "number"
@@ -197,7 +206,7 @@ export class CommunityGroupsService {
         .single();
 
       if (error) throw error;
-      return data;
+      return data ? normalizeGroup(data) : null;
     } catch (error) {
       trackError(error as Error, {
         component: "CommunityGroupsService",
@@ -209,27 +218,35 @@ export class CommunityGroupsService {
 
   static async createGroup(groupData: GroupCreateInput): Promise<GroupRow | null> {
     try {
+      // Onda 23: portão de escrita — tudo é julgado pelo
+      // groupCreateWriteGate antes de qualquer ida ao banco; dado
+      // sujo cai no catch e volta null sem chamar o insert.
+      const name = assertValidGroupName(groupData.name);
+      const description = sanitizeGroupDescription(groupData.description);
+      const category = sanitizeGroupCategory(groupData.category);
+      const locationId = assertValidGroupLocationId(groupData.location_id);
+      const isPrivate = Boolean(groupData.is_private);
       const activeProfile = await profileService.getRequiredActiveProfile();
       const groupType =
-        groupData.category === "vizinhanca"
+        category === "vizinhanca"
           ? "neighborhood"
-          : groupData.category
+          : category
             ? "interest"
             : "community";
 
       const payload = {
-        name: groupData.name,
-        description: groupData.description,
-        category: groupData.category || "geral",
-        is_private: Boolean(groupData.is_private),
-        visibility: groupData.is_private ? "private" : "public",
-        join_policy:
-          groupData.join_policy || (groupData.is_private ? "approval" : "open"),
-        posting_policy: groupData.posting_policy || "members",
-        member_visibility:
-          groupData.member_visibility || "members_count_public",
-        media_policy: groupData.media_policy || "manual_download",
-        rules: groupData.rules?.join("\n") || null,
+        name,
+        description,
+        category: category || "geral",
+        is_private: isPrivate,
+        visibility: isPrivate ? "private" : "public",
+        join_policy: sanitizeGroupJoinPolicy(groupData.join_policy, isPrivate),
+        posting_policy: sanitizeGroupPostingPolicy(groupData.posting_policy),
+        member_visibility: sanitizeGroupMemberVisibility(
+          groupData.member_visibility,
+        ),
+        media_policy: sanitizeGroupMediaPolicy(groupData.media_policy),
+        rules: sanitizeGroupRules(groupData.rules),
         capabilities: {
           text: true,
           images: true,
@@ -241,7 +258,7 @@ export class CommunityGroupsService {
           share_link: true,
         } satisfies Json,
         type: groupType,
-        location_id: groupData.location_id,
+        location_id: locationId,
         created_by: activeProfile.id,
       };
 
@@ -252,7 +269,7 @@ export class CommunityGroupsService {
         .single();
 
       if (error) throw error;
-      return data;
+      return data ? normalizeGroup(data) : null;
     } catch (error) {
       trackError(error as Error, {
         component: "CommunityGroupsService",

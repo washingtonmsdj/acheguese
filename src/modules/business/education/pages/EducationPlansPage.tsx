@@ -325,7 +325,7 @@ export function EducationPlansPage() {
                       <span className="text-3xl font-bold text-territory-ink">
                         {plan.priceDisplay}
                       </span>
-                      {plan.priceCents > 0 && (
+                      {(plan.priceCents ?? 0) > 0 && (
                         <span className="text-territory-muted">/mês</span>
                       )}
                     </div>

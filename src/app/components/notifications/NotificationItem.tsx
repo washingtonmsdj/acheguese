@@ -97,12 +97,14 @@ export function NotificationItem({
                 <p className="mt-1 text-sm text-territory-muted">
                   {notification.message}
                 </p>
-                <p className="mt-2 text-xs text-territory-muted">
-                  {formatDistanceToNow(new Date(notification.created_at), {
-                    addSuffix: true,
-                    locale: ptBR,
-                  })}
-                </p>
+                {notification.created_at ? (
+                  <p className="mt-2 text-xs text-territory-muted">
+                    {formatDistanceToNow(new Date(notification.created_at), {
+                      addSuffix: true,
+                      locale: ptBR,
+                    })}
+                  </p>
+                ) : null}
               </div>
 
               <div className="flex shrink-0 items-center gap-1">

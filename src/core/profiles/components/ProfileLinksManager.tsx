@@ -15,6 +15,7 @@ import { Label } from '@/shared/components/ui/label';
 import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { useToast } from '@/shared/hooks/use-toast';
 import { Trash2, Plus, GripVertical } from 'lucide-react';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface ProfileLinksManagerProps {
   profileId: string;
@@ -66,7 +67,7 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
     } else {
       toast({
         title: 'Erro ao criar vínculo',
-        description: result.error || 'Não foi possível criar o vínculo.',
+        description: getFriendlyErrorMessage(result.error, 'Não foi possível criar o vínculo.'),
         variant: 'destructive',
       });
     }
@@ -91,7 +92,7 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
     } else {
       toast({
         title: 'Erro ao remover',
-        description: result.error || 'Não foi possível remover o vínculo.',
+        description: getFriendlyErrorMessage(result.error, 'Não foi possível remover o vínculo.'),
         variant: 'destructive',
       });
     }
@@ -108,7 +109,7 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
     } else {
       toast({
         title: 'Erro ao atualizar',
-        description: result.error || 'Não foi possível atualizar a visibilidade.',
+        description: getFriendlyErrorMessage(result.error, 'Não foi possível atualizar a visibilidade.'),
         variant: 'destructive',
       });
     }

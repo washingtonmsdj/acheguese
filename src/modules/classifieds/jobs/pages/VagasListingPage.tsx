@@ -9,6 +9,7 @@
  */
 
 import { useNavigate } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
 import { useCallback, useMemo, useRef } from "react";
 import {
@@ -136,6 +137,14 @@ export default function VagasListingPage({ resolved, activeMemberIds }: VagasLis
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
+      {/* Onda SEO 17: pagina legada NAO roteada (a lista publica canonica
+          e a VagasPublicPage). Sem Helmet, se um dia for roteada ela
+          herdaria o fallback da raiz e nasceria indexavel duplicando a
+          lista canonica — nasce noindex ate decisao expressa de SEO. */}
+      <Helmet>
+        <title>Vagas | Achegue-se</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
       {/* ── HEADER COM BUSCA ─────────────────────────────────── */}
       <VagasHeader
         searchQuery={search}

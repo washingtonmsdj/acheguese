@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { BusinessHoursService, type BusinessOperationConfig } from '@/core/business';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useOperationConfig(businessId: string) {
   const queryClient = useQueryClient();
@@ -38,7 +39,7 @@ export function useOperationConfig(businessId: string) {
       toast.success('Configuração atualizada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar configuração: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar configuração. Tente novamente."));
     },
   });
 

@@ -61,7 +61,7 @@ export interface ExclusiveOffer extends CoarseOfferRoute {
   destinationNeighborhood: string;
   estimatedDistance: number;
   estimatedDuration: number;
-  suggestedPrice: number;
+  suggestedPrice: number | null;
   paymentMethod: string;
   driverTrustRiskLevel?: TrustRiskLevel;
   driverDispatchPolicy?: TrustDispatchPolicy;
@@ -84,7 +84,7 @@ export interface OpenBoardOffer extends CoarseOfferRoute {
   packageSize?: string;
   estimatedDistance: number;
   estimatedDuration: number;
-  suggestedPrice: number;
+  suggestedPrice: number | null;
   paymentMethod: string;
   requiredVehicleType?: string;
   requiredCapacity?: string;
@@ -110,7 +110,7 @@ export interface ReservationOffer extends CoarseOfferRoute {
   createdAt: string;
   estimatedDistance: number;
   estimatedDuration: number;
-  suggestedPrice: number;
+  suggestedPrice: number | null;
   paymentMethod: string;
   driverTrustRiskLevel?: TrustRiskLevel;
   driverDispatchPolicy?: TrustDispatchPolicy;

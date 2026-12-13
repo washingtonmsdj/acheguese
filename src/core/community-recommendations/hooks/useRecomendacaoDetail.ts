@@ -3,13 +3,14 @@
  * useRecomendacaoDetail — Hook para detalhes de perguntas e respostas Q&A
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useSessionContext } from "@/core/session";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { logger } from "@/shared/utils/logger";
 import { CommunityQAService } from "@/core/community-recommendations/services/CommunityQAService";
+import { createSearchRequestGate } from "@/shared/utils/searchRequestGate";
 import type {
   CommunityQuestion,
   CommunityAnswer,
@@ -39,6 +40,15 @@ export function useRecomendacaoDetail() {
   const [selectedPro, setSelectedPro] = useState<string | null>(null);
   const [selectedBiz, setSelectedBiz] = useState<string | null>(null);
   const [showMention, setShowMention] = useState(false);
+  // Portão anti-obsoleto do autocomplete de menções (onda 12): a busca
+  // dispara a cada tecla, sem debounce — resposta lenta de um termo
+  // anterior não pode sobrescrever as sugestões do termo atual, nem
+  // repovoar a lista depois de selecionar/limpar/desmontar.
+  const mentionGateRef = useRef(createSearchRequestGate());
+
+  useEffect(() => () => {
+    mentionGateRef.current.invalidate();
+  }, []);
 
   const loadQuestion = useCallback(async () => {
     if (!id) return;
@@ -131,12 +141,20 @@ export function useRecomendacaoDetail() {
 
   const searchMentions = async (query: string) => {
     setMentionSearch(query);
-    if (query.length < 2) { setMentionResults([]); return; }
+    if (query.length < 2) {
+      mentionGateRef.current.invalidate();
+      setMentionResults([]);
+      return;
+    }
+    const token = mentionGateRef.current.begin();
     const results = await CommunityQAService.searchMentions(query);
-    setMentionResults(results);
+    if (mentionGateRef.current.isCurrent(token)) {
+      setMentionResults(results);
+    }
   };
 
   const selectMention = (result: MentionResult) => {
+    mentionGateRef.current.invalidate();
     if (result.type === "professional") {
       setSelectedPro(result.id);
       setSelectedBiz(null);

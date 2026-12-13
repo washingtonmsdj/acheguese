@@ -3,7 +3,7 @@ import type { CapabilityActionBadgeProps } from "../../sections/types";
 
 export function CapabilityActionBadge({ status }: CapabilityActionBadgeProps) {
   if (status === "allowed") {
-    return <Badge className="bg-emerald-600 hover:bg-emerald-600">visivel</Badge>;
+    return <Badge className="bg-success text-success-foreground hover:bg-success">visivel</Badge>;
   }
 
   if (status === "requiresTarget") {

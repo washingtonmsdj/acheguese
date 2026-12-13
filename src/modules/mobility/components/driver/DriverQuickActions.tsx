@@ -19,7 +19,7 @@ const actions = [
     label: "Pedidos",
     desc: "Ver mapa",
     route: mobilityRoutes.motorista.corridas,
-    color: "text-category-mobility",
+    color: "text-category-mobility-text",
     bg: "bg-category-mobility/12",
   },
   {
@@ -27,7 +27,7 @@ const actions = [
     label: "Chat",
     desc: "Mensagens",
     route: "/chat",
-    color: "text-category-discussion",
+    color: "text-category-discussion-text",
     bg: "bg-category-discussion/12",
   },
   {
@@ -59,7 +59,7 @@ const actions = [
     label: "Comércios",
     desc: "Entregas",
     route: "/empresas",
-    color: "text-category-business",
+    color: "text-category-business-text",
     bg: "bg-category-business/12",
   },
   {
@@ -67,7 +67,7 @@ const actions = [
     label: "Eventos",
     desc: "Do bairro",
     route: "/eventos",
-    color: "text-category-event",
+    color: "text-category-event-text",
     bg: "bg-category-event/12",
   },
   {

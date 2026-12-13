@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  *  BUSINESS QUERIES — Leitura de dados
  *
@@ -166,7 +167,7 @@ export async function getBusinesses(
     if (checkError) {
       logger.warn(
         " business_data table not accessible, returning empty array:",
-        (checkError as { message?: string }).message,
+        extractErrorMessage(checkError),
       );
       return [];
     }
@@ -280,7 +281,7 @@ export async function getBusinesses(
     if (error) {
       logger.warn(
         " Error fetching businesses:",
-        (error as { message?: string }).message,
+        extractErrorMessage(error),
       );
       return [];
     }
@@ -314,7 +315,7 @@ export async function getBusinesses(
 
     return businesses;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     logger.warn(" Unexpected error in getBusinesses:", message);
     return [];
   }
@@ -543,7 +544,7 @@ export async function getBusinessesList(
           : undefined,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     logger.error("Error in getBusinessesList:", message);
     throw error;
   }
@@ -664,7 +665,7 @@ export async function getBusinessById(id: string): Promise<Business> {
     return { ...business, ...contact };
   } catch (error) {
     if (error instanceof BusinessNotFoundError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     throw new Error(`Erro ao buscar empresa: ${message}`);
   }
 }
@@ -935,7 +936,7 @@ export async function getProducts(businessId: string): Promise<Product[]> {
 
     return (data || []).map(mapProductRecordToProduct);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     throw new Error(`Erro ao buscar produtos: ${message}`);
   }
 }
@@ -974,7 +975,7 @@ export async function getProductsPage(
 
   if (error) {
     throw new Error(
-      `Erro ao buscar página de produtos: ${(error as { message?: string }).message}`,
+      `Erro ao buscar página de produtos: ${extractErrorMessage(error)}`,
     );
   }
 

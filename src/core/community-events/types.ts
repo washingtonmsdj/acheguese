@@ -4,7 +4,7 @@ import type { TerritoryFilter } from "@/core/location/types";
 export type EventRow = Tables<"events">;
 export type EventParticipantTableRow = Tables<"event_participants">;
 
-export type PublicEventStatus = "upcoming" | "ongoing" | "completed" | "cancelled";
+export type PublicEventStatus = "upcoming" | "ongoing" | "completed" | "cancelled" | "unknown";
 export type PublicEventLocationType = "physical" | "online" | "hybrid";
 export type PublicEventCoordinateSource = "exact" | "geocoded" | "approximate";
 export type EventSortBy = "date" | "created_at" | "current_participants";

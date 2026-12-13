@@ -11,6 +11,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import Stripe from 'https://esm.sh/stripe@14.21.0'
 import { requireOperationalAccount } from '../_shared/accountOperational.ts'
 import { validateBody, createCheckoutSchema, validationErrorResponse, type CreateCheckoutBody } from '../_shared/validation.ts'
@@ -116,7 +117,7 @@ serve(async (req: Request) => {
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { global: { headers: { Authorization: authHeader } } }
+      withServerSupabaseFetch({ global: { headers: { Authorization: authHeader } } })
     )
 
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser()
@@ -127,8 +128,7 @@ serve(async (req: Request) => {
 
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', withServerSupabaseFetch())
 
     const accountOperationalError = await requireOperationalAccount(
       supabaseAdmin,
@@ -226,6 +226,9 @@ serve(async (req: Request) => {
 
     const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
       apiVersion: '2023-10-16',
+      // Prazo explícito por chamada ao Stripe: é o padrão do SDK (80s),
+      // declarado para nenhuma chamada upstream ficar sem prazo visível.
+      timeout: 80_000,
     })
 
     const stripePriceId = await resolveStripePriceId(stripe, pricing)

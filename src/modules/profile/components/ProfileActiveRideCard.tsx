@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { ArrowRight, Car, Clock, MapPin } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -93,9 +94,9 @@ export function ProfileActiveRideCard({ ride }: ProfileActiveRideCardProps) {
 
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm text-muted-foreground">
-            {typeof ride.final_price === "number" ? (
+            {parseFareMoney(ride.final_price) != null ? (
               <span>
-                Valor estimado: <strong className="text-foreground">{formatBrl(ride.final_price)}</strong>
+                Valor estimado: <strong className="text-foreground">{formatBrl(parseFareMoney(ride.final_price) as number)}</strong>
               </span>
             ) : (
               <span>Abra a central de mobilidade para acompanhar os detalhes.</span>

@@ -277,27 +277,33 @@ describe("BoundaryService", () => {
         official: true,
       },
     });
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({
-        features: [
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            features: [
+              {
+                properties: { OBJECTID: 112 },
+                geometry: {
+                  type: "Polygon",
+                  coordinates: [
+                    [
+                      [-38.46, -13.01],
+                      [-38.45, -13.01],
+                      [-38.45, -13],
+                      [-38.46, -13.01],
+                    ],
+                  ],
+                },
+              },
+            ],
+          }),
           {
-            properties: { OBJECTID: 112 },
-            geometry: {
-              type: "Polygon",
-              coordinates: [
-                [
-                  [-38.46, -13.01],
-                  [-38.45, -13.01],
-                  [-38.45, -13],
-                  [-38.46, -13.01],
-                ],
-              ],
-            },
+            status: 200,
+            headers: { "content-type": "application/geo+json" },
           },
-        ],
-      }),
-    }));
+        ),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const service = createService([state, city, district]);

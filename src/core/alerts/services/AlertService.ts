@@ -248,13 +248,22 @@ class AlertService {
   async resolveAlert(alertId: string): Promise<void> {
     try {
       const payload: AlertUpdate = { status: ALERT_STATUS.RESOLVED };
-      const { error } = await this.db
+      // Sem .select(), RLS filtrando a linha devolve error=null e o alerta
+      // continua aberto — sucesso falso. Confirmar a linha afetada.
+      const { data, error } = await this.db
         .from<AlertRow>("alerts")
         .update(payload)
-        .eq("id", alertId);
+        .eq("id", alertId)
+        .select("id");
 
       if (error) {
         throw new AlertError(error.message, error.code || "RESOLVE_FAILED");
+      }
+      if (!data?.length) {
+        throw new AlertError(
+          "Alert not found or you do not have permission to resolve it",
+          "RESOLVE_NOT_FOUND",
+        );
       }
     } catch (error) {
       if (error instanceof AlertError) throw error;

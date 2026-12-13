@@ -27,6 +27,7 @@ import {
   type AdminUser,
   type AdminUserProfile,
 } from "@/core/admin/services/AdminUserService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const PAGE_SIZE = 20;
 
@@ -109,7 +110,7 @@ export default function AdminUsuarios() {
     onError: (e: unknown) =>
       toast({
         title: "Erro ao suspender",
-        description: e instanceof Error ? e.message : "Falha ao suspender usuário",
+        description: getFriendlyErrorMessage(e, "Falha ao suspender usuário"),
         variant: "destructive",
       }),
   });
@@ -126,7 +127,7 @@ export default function AdminUsuarios() {
     onError: (e: unknown) =>
       toast({
         title: "Erro",
-        description: e instanceof Error ? e.message : "Falha ao remover suspensão",
+        description: getFriendlyErrorMessage(e, "Falha ao remover suspensão"),
         variant: "destructive",
       }),
   });
@@ -143,7 +144,7 @@ export default function AdminUsuarios() {
     onError: (e: unknown) =>
       toast({
         title: "Erro",
-        description: e instanceof Error ? e.message : "Falha ao verificar perfil",
+        description: getFriendlyErrorMessage(e, "Falha ao verificar perfil"),
         variant: "destructive",
       }),
   });

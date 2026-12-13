@@ -9,6 +9,7 @@ import { trackError } from "@/shared/utils/errorTracking";
 import type { Comment, CommentWithReplies } from "../types";
 import type { AdminSupabaseClient } from "@/core/admin/types/adminDatabase.types";
 import { createProfileSummary } from "@/core/profiles/views/ProfileSummary";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 const TABLE = "comments";
 const LIKES_TABLE = "comment_likes";
@@ -54,7 +55,7 @@ function toComment(row: CommentReadRow): CommentWithReplies {
     author_profile_id: row.author_profile_id,
     content: row.content,
     parent_id: row.parent_id,
-    likes_count: Math.max(0, row.likes_count ?? 0),
+    likes_count: sanitizePostCount(row.likes_count),
     is_liked: Boolean(row.viewer_likes?.length),
     created_at: row.created_at,
     updated_at: row.updated_at,

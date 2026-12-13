@@ -51,7 +51,8 @@ export class AuthError extends Error {
   constructor(
     message: string,
     public code: string,
-    public statusCode: number = 400,
+    /** Mesmo nome do núcleo `getErrorDetails` (friendlyError): `status`. */
+    public status: number = 400,
   ) {
     super(message);
     this.name = "AuthError";

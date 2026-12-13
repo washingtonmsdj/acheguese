@@ -10,6 +10,7 @@ import { useSessionContext } from "@/core/session";
 import { mediaService } from "@/core/media/services/MediaService";
 import { toast } from "sonner";
 import type { UpdateBusinessInput } from "@/core/business/types";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface UseBusinessEditOptions {
   onSuccess?: (receipt: BusinessUpdateReceipt) => void;
@@ -70,9 +71,9 @@ export function useBusinessEdit(
 
     onError: (error: Error) => {
       if (error instanceof BusinessBrokerOutcomeUnknownError) {
-        toast.warning(error.message);
+        toast.warning(getFriendlyErrorMessage(error));
       } else {
-        toast.error(error.message || "Erro ao atualizar empresa");
+        toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar empresa"));
       }
       options.onError?.(error);
     },
@@ -115,7 +116,7 @@ export function useBusinessEditImageUpload(ownerProfileId: string) {
   return useMutation({
     mutationFn: uploadImage,
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao fazer upload da imagem");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao fazer upload da imagem"));
     },
   });
 }

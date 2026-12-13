@@ -14,10 +14,8 @@ import type {
   FamilyRelationshipType,
 } from "@/core/family/types";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Erro inesperado";
-}
 
 export function useFamilyConnections() {
   const [children, setChildren] = useState<FamilyConnection[]>([]);
@@ -41,7 +39,7 @@ export function useFamilyConnections() {
       setParents(parentsData);
       setPendingInvites(invitesData);
     } catch (loadError) {
-      setError(getErrorMessage(loadError));
+      setError(getFriendlyErrorMessage(loadError));
     } finally {
       setLoading(false);
     }
@@ -58,7 +56,7 @@ export function useFamilyConnections() {
         await loadConnections();
         return { success: true };
       } catch (sendError) {
-        return { success: false, error: getErrorMessage(sendError) };
+        return { success: false, error: getFriendlyErrorMessage(sendError) };
       }
     },
     [loadConnections],
@@ -71,7 +69,7 @@ export function useFamilyConnections() {
         await loadConnections();
         return { success: true };
       } catch (acceptError) {
-        return { success: false, error: getErrorMessage(acceptError) };
+        return { success: false, error: getFriendlyErrorMessage(acceptError) };
       }
     },
     [loadConnections],
@@ -84,7 +82,7 @@ export function useFamilyConnections() {
         await loadConnections();
         return { success: true };
       } catch (rejectError) {
-        return { success: false, error: getErrorMessage(rejectError) };
+        return { success: false, error: getFriendlyErrorMessage(rejectError) };
       }
     },
     [loadConnections],
@@ -97,7 +95,7 @@ export function useFamilyConnections() {
         await loadConnections();
         return { success: true };
       } catch (removeError) {
-        return { success: false, error: getErrorMessage(removeError) };
+        return { success: false, error: getFriendlyErrorMessage(removeError) };
       }
     },
     [loadConnections],
@@ -129,7 +127,7 @@ export function useChildrenLocations() {
       const data = await familyService.getChildrenLocations();
       setLocations(data);
     } catch (loadError) {
-      setError(getErrorMessage(loadError));
+      setError(getFriendlyErrorMessage(loadError));
     } finally {
       setLoading(false);
     }
@@ -194,7 +192,7 @@ export function useLocationSharing() {
         setSettings(data);
         return { success: true };
       } catch (updateError) {
-        return { success: false, error: getErrorMessage(updateError) };
+        return { success: false, error: getFriendlyErrorMessage(updateError) };
       } finally {
         setUpdating(false);
       }
@@ -210,7 +208,7 @@ export function useLocationSharing() {
         await familyService.updateMyLocation(location);
         return { success: true };
       } catch (updateError) {
-        return { success: false, error: getErrorMessage(updateError) };
+        return { success: false, error: getFriendlyErrorMessage(updateError) };
       }
     },
     [],
@@ -238,7 +236,7 @@ export function useGeofences() {
       const data = await familyService.getMyGeofences();
       setGeofences(data);
     } catch (loadError) {
-      setError(getErrorMessage(loadError));
+      setError(getFriendlyErrorMessage(loadError));
     } finally {
       setLoading(false);
     }
@@ -255,7 +253,7 @@ export function useGeofences() {
         await loadGeofences();
         return { success: true };
       } catch (createError) {
-        return { success: false, error: getErrorMessage(createError) };
+        return { success: false, error: getFriendlyErrorMessage(createError) };
       }
     },
     [loadGeofences],
@@ -268,7 +266,7 @@ export function useGeofences() {
         await loadGeofences();
         return { success: true };
       } catch (updateError) {
-        return { success: false, error: getErrorMessage(updateError) };
+        return { success: false, error: getFriendlyErrorMessage(updateError) };
       }
     },
     [loadGeofences],
@@ -281,7 +279,7 @@ export function useGeofences() {
         await loadGeofences();
         return { success: true };
       } catch (deleteError) {
-        return { success: false, error: getErrorMessage(deleteError) };
+        return { success: false, error: getFriendlyErrorMessage(deleteError) };
       }
     },
     [loadGeofences],

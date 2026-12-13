@@ -200,7 +200,7 @@ export function applyAdFilters<T extends {
     photos: string[];
     category: string;
     condition: string;
-    price: number;
+    price: number | null;
     created_at: string;
   }>(
   ads: T[],
@@ -216,7 +216,7 @@ export function applyAdFilters<T extends {
     }
     if (filters.priceRange) {
       const [min, max] = filters.priceRange;
-      if (ad.price < min || ad.price > max) return false;
+      if (ad.price === null || ad.price < min || ad.price > max) return false;
     }
     return true;
   });
@@ -229,10 +229,10 @@ export function applyAdFilters<T extends {
       );
       break;
     case 'price_asc':
-      filtered = filtered.sort((a, b) => a.price - b.price);
+      filtered = filtered.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
       break;
     case 'price_desc':
-      filtered = filtered.sort((a, b) => b.price - a.price);
+      filtered = filtered.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
       break;
     case 'relevant':
       // Relevância: combina recência e preço (anúncios mais recentes e mais caros primeiro)
@@ -240,7 +240,7 @@ export function applyAdFilters<T extends {
         const dateA = new Date(a.created_at).getTime();
         const dateB = new Date(b.created_at).getTime();
         const recencyScore = (dateB - dateA) / (1000 * 60 * 60 * 24); // dias
-        const priceScore = (b.price - a.price) / 1000; // normalizado
+        const priceScore = ((b.price ?? 0) - (a.price ?? 0)) / 1000; // normalizado
         return (recencyScore * 0.6 + priceScore * 0.4);
       });
       break;

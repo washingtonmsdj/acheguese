@@ -317,13 +317,26 @@ export class QueryBuilder<T> {
 
   async delete(table: string, id: string): Promise<void> {
     try {
-      const { error } = await this.clientRef
+      // Sem .select(), RLS filtrando a linha devolve error=null e o registro
+      // continua existindo — sucesso falso (mesma regra do update acima).
+      const { data, error } = await this.clientRef
         .from<T>(table)
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
 
       if (error) {
         throw DatabaseError.fromSupabaseError(error, 'delete', table);
+      }
+
+      if (!data?.length) {
+        throw new DatabaseError({
+          code: DatabaseErrorCode.NOT_FOUND,
+          message: `Record not found in ${table}`,
+          table,
+          operation: 'delete',
+          context: { id },
+        });
       }
     } catch (error) {
       if (error instanceof DatabaseError) throw error;

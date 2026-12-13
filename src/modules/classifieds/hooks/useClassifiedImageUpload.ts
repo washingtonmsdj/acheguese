@@ -8,6 +8,7 @@ import { useState, useCallback } from "react";
 import { useSessionContext } from "@/core/session";
 import { ClassifiedImageService, UploadedImage, UploadProgress } from "@/core/classifieds/services/ClassifiedImageService";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 interface UploadState {
   uploading: boolean;
   progress: Record<string, UploadProgress>;
@@ -80,7 +81,7 @@ export function useClassifiedImageUpload() {
         return uploaded;
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : "Erro ao fazer upload";
+          getFriendlyErrorMessage(error, "Erro ao fazer upload");
         
         setState((prev) => ({
           ...prev,
@@ -150,7 +151,7 @@ export function useClassifiedImageUpload() {
         return uploaded;
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : "Erro ao fazer upload";
+          getFriendlyErrorMessage(error, "Erro ao fazer upload");
 
         setState((prev) => ({
           ...prev,

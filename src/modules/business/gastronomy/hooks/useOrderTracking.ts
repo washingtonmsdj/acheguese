@@ -1,5 +1,9 @@
 /**
  * useOrderTracking - Hook para rastreamento de pedidos via delivery SSOT.
+ *
+ * Fronteira G134: este hook so conhece o snapshot minimo do vinculo
+ * pedido<->entrega (OrderDeliveryTrackingSnapshot, projecao explicita
+ * do OrderDeliveryLinkReadService) — nunca a linha completa da corrida.
  */
 
 import { useEffect, useMemo, useRef } from "react";
@@ -9,10 +13,10 @@ import {
   OrderDeliveryLinkService,
   type OrderDeliveryTrackingSnapshot,
 } from "@/core/mobility/delivery/services/OrderDeliveryLinkService";
+import { isOrderTrackingRealtimeMatch } from "@/core/mobility/delivery/services/orderDeliveryTrackingView";
 import { isOpenRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
-import type { RideRequest } from "@/core/mobility/types/types";
 
-export type OrderTrackingRide = OrderDeliveryTrackingSnapshot | RideRequest;
+export type OrderTrackingRide = OrderDeliveryTrackingSnapshot;
 
 export interface UseOrderTrackingResult {
   rideRequest: OrderTrackingRide | null;
@@ -39,7 +43,7 @@ export function useOrderTracking(
     refetch,
   } = useQuery({
     queryKey,
-    queryFn: () => OrderDeliveryLinkService.getRideRequestByOrderId(orderId),
+    queryFn: () => OrderDeliveryLinkService.getTrackingSnapshotByOrderId(orderId),
     enabled: Boolean(orderId) && enabled,
     staleTime: 10000,
     refetchInterval: (query) => {
@@ -53,27 +57,11 @@ export function useOrderTracking(
     if (!orderId || !enabled) return;
 
     const channel = GastronomyOrderRealtimeService.subscribeOrderTracking(orderId, (payload) => {
-      const newSourceId =
-        payload.new && typeof payload.new === "object" && "source_id" in payload.new
-          ? String(payload.new.source_id ?? "")
-          : "";
-      const oldSourceId =
-        payload.old && typeof payload.old === "object" && "source_id" in payload.old
-          ? String(payload.old.source_id ?? "")
-          : "";
-      const newSourceType =
-        payload.new && typeof payload.new === "object" && "source_type" in payload.new
-          ? String(payload.new.source_type ?? "")
-          : "";
-      const oldSourceType =
-        payload.old && typeof payload.old === "object" && "source_type" in payload.old
-          ? String(payload.old.source_type ?? "")
-          : "";
-
-      const isGastronomyContext =
-        newSourceType === "gastronomy" || oldSourceType === "gastronomy";
-
-      if ((newSourceId === orderId || oldSourceId === orderId) && isGastronomyContext) {
+      // O vinculo pedido<->entrega aceita gastronomy e business
+      // (orderDeliveryLinkSource); o match fail-closed vive no puro
+      // compartilhado — antes so "gastronomy" invalidava e o tracking
+      // do pedido da empresa nunca reagia ao realtime.
+      if (isOrderTrackingRealtimeMatch(payload, orderId)) {
         if (!invalidateTimerRef.current) {
           invalidateTimerRef.current = setTimeout(() => {
             invalidateTimerRef.current = null;

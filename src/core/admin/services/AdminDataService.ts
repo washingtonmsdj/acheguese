@@ -12,6 +12,7 @@ import { RoleService } from "@/core/authorization/services/RoleService";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { logger } from "@/shared/utils/logger";
 import { adminRolesService } from "./AdminRolesService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export class AdminDataService {
   /** Buscar detalhes completos de um usuario (admin only). */
@@ -34,7 +35,7 @@ export class AdminDataService {
     } catch (error: unknown) {
       logger.error("Error fetching user details:", error);
       throw new Error(
-        `Erro ao buscar detalhes do usuario: ${error instanceof Error ? error.message : String(error)}`,
+        `Erro ao buscar detalhes do usuario: ${getFriendlyErrorMessage(error, "Não foi possível concluir agora. Tente novamente.")}`,
       );
     }
   }
@@ -59,7 +60,7 @@ export class AdminDataService {
     } catch (error: unknown) {
       logger.error("Error updating user role:", error);
       throw new Error(
-        `Erro ao atualizar role: ${error instanceof Error ? error.message : String(error)}`,
+        `Erro ao atualizar role: ${getFriendlyErrorMessage(error, "Não foi possível concluir agora. Tente novamente.")}`,
       );
     }
   }
@@ -80,7 +81,7 @@ export class AdminDataService {
     } catch (error: unknown) {
       logger.error("Error fetching all users:", error);
       throw new Error(
-        `Erro ao buscar usuarios: ${error instanceof Error ? error.message : String(error)}`,
+        `Erro ao buscar usuarios: ${getFriendlyErrorMessage(error, "Não foi possível concluir agora. Tente novamente.")}`,
       );
     }
   }

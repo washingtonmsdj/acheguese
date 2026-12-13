@@ -24,6 +24,8 @@ function toPresentationStatus(status: PublicEvent["status"]): Event["status"] {
       return "finalizado";
     case "cancelled":
       return "cancelado";
+    case "unknown":
+      return "rascunho";
     case "upcoming":
     default:
       return "publicado";

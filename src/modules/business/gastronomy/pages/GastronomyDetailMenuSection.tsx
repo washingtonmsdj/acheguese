@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Grid2X2, List as ListIcon, Search, UtensilsCrossed } from "lucide-react";
 
 import { Input } from "@/shared/components/ui/input";
@@ -6,9 +7,15 @@ import { cn } from "@/shared/utils/cn";
 import { MenuItemCard } from "../components";
 import type { MenuItemWithRelations } from "../types";
 import type { GastronomyDetailMenuView } from "./useGastronomyDetailMenu";
+import {
+  MENU_SCROLLSPY_ACTIVATION_OFFSET,
+  MENU_SECTION_SCROLL_MARGIN_CLASS,
+  menuCategorySectionId,
+  pickScrollspyActiveId,
+} from "./scrollspy";
 
 const selectClass =
-  "h-10 w-full min-w-0 rounded-lg border border-territory-border bg-territory-surface px-3 text-sm text-territory-ink outline-none focus-visible:ring-2 focus-visible:ring-territory-brand sm:w-auto";
+  "h-11 w-full min-w-0 rounded-lg border border-territory-border bg-territory-surface px-3 text-sm text-territory-ink outline-none focus-visible:ring-2 focus-visible:ring-territory-brand sm:w-auto";
 
 export function GastronomyDetailMenuSection({
   view,
@@ -19,20 +26,72 @@ export function GastronomyDetailMenuSection({
   onSelectItem: (item: MenuItemWithRelations) => void;
   hasMenu: boolean;
 }) {
+  const onActiveSectionRef = useRef(view.setActiveCategory);
+  onActiveSectionRef.current = view.setActiveCategory;
+  const activeCategoryRef = useRef(view.activeCategory);
+  activeCategoryRef.current = view.activeCategory;
+
+  // Scrollspy: ao rolar a página, a categoria ativa acompanha a seção que
+  // está sob as barras fixas. Listener passivo com rAF — sem custo por frame.
+  useEffect(() => {
+    if (view.menuSections.length <= 1) return;
+
+    let frame = 0;
+    const updateActiveFromScroll = () => {
+      frame = 0;
+      const elements = document.querySelectorAll<HTMLElement>(
+        "[data-menu-section]",
+      );
+      if (elements.length === 0) return;
+      const positions = Array.from(elements, (element) => ({
+        id: element.dataset.menuSection ?? "",
+        top: element.getBoundingClientRect().top,
+      })).filter((position) => position.id);
+      const nextId = pickScrollspyActiveId(
+        positions,
+        MENU_SCROLLSPY_ACTIVATION_OFFSET,
+      );
+      if (nextId && nextId !== activeCategoryRef.current) {
+        onActiveSectionRef.current(nextId);
+      }
+    };
+    const scheduleUpdate = () => {
+      if (frame === 0) {
+        frame = window.requestAnimationFrame(updateActiveFromScroll);
+      }
+    };
+
+    updateActiveFromScroll();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    return () => {
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, [view.menuSections]);
+
+  const visibleSections = view.menuSections.filter(
+    (section) => section.items.length > 0,
+  );
+
   return (
-    <section id="cardapio" className="space-y-4 text-territory-ink">
+    <section
+      id="cardapio"
+      className={cn("space-y-4 text-territory-ink", MENU_SECTION_SCROLL_MARGIN_CLASS)}
+    >
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-territory-brand">
             Cardápio
           </p>
           <h2 className="mt-1 font-heading text-xl font-bold sm:text-2xl">
-            {view.activeCategoryData?.name ?? "Cardápio"}
+            Cardápio
           </h2>
         </div>
         <span className="shrink-0 text-sm text-territory-muted">
-          {view.filteredItems.length}{" "}
-          {view.filteredItems.length === 1 ? "item" : "itens"}
+          {view.totalFilteredCount}{" "}
+          {view.totalFilteredCount === 1 ? "item" : "itens"}
         </span>
       </div>
 
@@ -106,7 +165,7 @@ export function GastronomyDetailMenuSection({
                 aria-pressed={view.viewMode === "list"}
                 onClick={() => view.setViewMode("list")}
                 className={cn(
-                  "inline-flex h-8 w-8 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
+                  "inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
                   view.viewMode === "list"
                     ? "bg-territory-brand text-territory-on-image"
                     : "text-territory-muted hover:bg-territory-raised hover:text-territory-ink",
@@ -120,7 +179,7 @@ export function GastronomyDetailMenuSection({
                 aria-pressed={view.viewMode === "grid"}
                 onClick={() => view.setViewMode("grid")}
                 className={cn(
-                  "inline-flex h-8 w-8 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
+                  "inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
                   view.viewMode === "grid"
                     ? "bg-territory-brand text-territory-on-image"
                     : "text-territory-muted hover:bg-territory-raised hover:text-territory-ink",
@@ -138,28 +197,49 @@ export function GastronomyDetailMenuSection({
           <button
             type="button"
             onClick={view.clearFilters}
-            className="mt-3 text-sm font-semibold text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
+            className="mt-3 inline-flex min-h-[44px] items-center text-sm font-semibold text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
           >
             Limpar filtros
           </button>
         ) : null}
       </div>
 
-      {view.filteredItems.length > 0 ? (
-        <div
-          className={
-            view.viewMode === "grid"
-              ? "grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
-              : "space-y-4"
-          }
-        >
-          {view.filteredItems.map((item) => (
-            <MenuItemCard
-              key={item.id}
-              item={item}
-              onSelect={onSelectItem}
-              layout={view.viewMode}
-            />
+      {visibleSections.length > 0 ? (
+        <div className="space-y-8">
+          {visibleSections.map((section) => (
+            <section
+              key={section.category.id}
+              id={menuCategorySectionId(section.category.id)}
+              data-menu-section={section.category.id}
+              aria-label={section.category.name}
+              className={cn("space-y-3", MENU_SECTION_SCROLL_MARGIN_CLASS)}
+            >
+              <div className="flex items-end justify-between gap-4">
+                <h3 className="font-heading text-lg font-bold">
+                  {section.category.name}
+                </h3>
+                <span className="shrink-0 text-sm text-territory-muted">
+                  {section.items.length}{" "}
+                  {section.items.length === 1 ? "item" : "itens"}
+                </span>
+              </div>
+              <div
+                className={
+                  view.viewMode === "grid"
+                    ? "grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+                    : "space-y-4"
+                }
+              >
+                {section.items.map((item) => (
+                  <MenuItemCard
+                    key={item.id}
+                    item={item}
+                    onSelect={onSelectItem}
+                    layout={view.viewMode}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       ) : (
@@ -169,7 +249,7 @@ export function GastronomyDetailMenuSection({
             {view.query || view.priceFilter !== "all"
               ? "Nenhum item corresponde aos filtros selecionados."
               : hasMenu
-                ? "Nenhum item disponível nesta categoria."
+                ? "Nenhum item disponível neste cardápio."
                 : "Este estabelecimento ainda não publicou um cardápio operacional."}
           </p>
         </div>

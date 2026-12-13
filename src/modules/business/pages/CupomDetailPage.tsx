@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { BusinessService } from "@/core/business/services/BusinessService";
 import type { CouponRecord } from "@/core/business/services/business.admin";
+import { resolveCouponAvailability } from "@/core/business/services/couponDiscount";
 export default function CupomDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -38,10 +39,14 @@ export default function CupomDetailPage() {
         Math.ceil((new Date(cupom.validade).getTime() - Date.now()) / 86400000),
       )
     : null;
-  const maxUsos = cupom.max_usos ?? 100;
+  // max_usos NULL = sem limite (nunca inventar 100 usos): sem
+  // restante numerico e sem barra de progresso (SSOT couponDiscount,
+  // pagamentos onda 24).
+  const disponibilidade = resolveCouponAvailability(cupom.usos, cupom.max_usos);
+  const maxUsos = cupom.max_usos;
   const usos = cupom.usos ?? 0;
-  const usosRestantes = maxUsos - usos;
-  const porcentagemUso = (usos / maxUsos) * 100;
+  const usosRestantes = disponibilidade.remaining;
+  const porcentagemUso = disponibilidade.percentUsed;
 
   const copiarCodigo = () => {
     navigator.clipboard.writeText(cupom.codigo);
@@ -124,24 +129,28 @@ export default function CupomDetailPage() {
             <div>
               <p className="text-[11px] text-muted-foreground">Disponíveis</p>
               <p className="text-xs font-semibold">
-                {usosRestantes} de {maxUsos}
+                {usosRestantes === null
+                  ? "usos ilimitados"
+                  : `${usosRestantes} de ${maxUsos}`}
               </p>
             </div>
           </div>
         </div>
 
-        <div>
-          <div className="flex justify-between text-xs text-muted-foreground mb-1">
-            <span>{usos} usados</span>
-            <span>{maxUsos} total</span>
+        {porcentagemUso !== null && (
+          <div>
+            <div className="flex justify-between text-xs text-muted-foreground mb-1">
+              <span>{usos} usados</span>
+              <span>{maxUsos} total</span>
+            </div>
+            <div className="h-2 bg-secondary rounded-full overflow-hidden">
+              <div
+                className="h-full bg-primary rounded-full transition-all"
+                style={{ width: `${porcentagemUso}%` }}
+              />
+            </div>
           </div>
-          <div className="h-2 bg-secondary rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary rounded-full transition-all"
-              style={{ width: `${porcentagemUso}%` }}
-            />
-          </div>
-        </div>
+        )}
 
         {cupom.neighborhood && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

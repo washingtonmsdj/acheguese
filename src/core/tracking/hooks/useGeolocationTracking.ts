@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * useGeolocationTracking - Hook para rastreio GPS do dispositivo.
  *
@@ -53,7 +54,7 @@ function getTrackingErrorMessage(error: unknown, fallback: string): string {
   const code = getGeolocationErrorCode(error) ?? (error as { code?: unknown } | null)?.code;
   if (code === 'POSITION_UNAVAILABLE' || code === 2) return 'Localização indisponível';
   if (code === 3) return 'Timeout ao obter localização';
-  return error instanceof Error && error.message ? error.message : fallback;
+  return getFriendlyErrorMessage(error, fallback);
 }
 
 export function useGeolocationTracking(

@@ -73,6 +73,13 @@ export interface BusinessInput {
   logo_url?: string;
   banner_url?: string;
   status?: "active" | "inactive" | "pending" | "suspended";
+  /**
+   * Fontes da captação no nascimento (só criação): gravadas via
+   * record_business_provenance_capture logo após o broker criar. Sem fonte
+   * explícita, os links oficiais declarados viram fonte do dono; sem link,
+   * nasce sem fonte e entra na fila de recaptura.
+   */
+  provenance_sources?: import("../dataProvenance").DataSource[];
 }
 
 export type CreateBusinessInput = BusinessInput;

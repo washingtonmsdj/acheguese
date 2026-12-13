@@ -26,6 +26,7 @@ export const businessManagementRoutes = {
   linkPremium: (businessId: string) => `/central/empresas/${businessId}/link-premium`,
   analytics: (businessId: string) => `/central/empresas/${businessId}/analytics`,
   configuracoes: (businessId: string) => `/central/empresas/${cleanRouteSegment(businessId, "business id")}/configuracoes`,
+  pedidos: (businessId: string) => `/central/empresas/${cleanRouteSegment(businessId, "business id")}/pedidos`,
   gastronomySetup: (businessId: string) => `/central/empresas/${businessId}/gastronomia/setup`,
   gastronomyCardapio: (businessId: string) => `/central/empresas/${businessId}/gastronomia/cardapio`,
   gastronomyHorarios: (businessId: string) => `/central/empresas/${businessId}/gastronomia/horarios`,
@@ -60,6 +61,7 @@ export function getBusinessManagementSectionLabel(pathname: string) {
   if (/\/anuncios$/.test(pathname)) return "Anuncios";
   if (/\/link-premium$/.test(pathname)) return "Link premium";
   if (/\/analytics$/.test(pathname)) return "Desempenho";
+  if (/\/pedidos$/.test(pathname)) return "Pedidos da empresa";
   if (/\/configuracoes$/.test(pathname)) return "Configurações";
   return "Visão geral";
 }

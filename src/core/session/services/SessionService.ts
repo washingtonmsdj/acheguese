@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { logger } from '@/shared/utils/logger';
 import { supabase } from "@/integrations/supabase";
 import type { AuthChangeEvent, Session } from "@/integrations/supabase";
@@ -396,7 +397,7 @@ export class SessionService {
         // Em dev (StrictMode/múltiplos listeners), o GoTrue pode disputar o lock
         // e lançar AbortError "Lock broken by another request with the 'steal' option."
         // Tratamos como condição transitória para evitar unhandled rejection.
-        const message = error instanceof Error ? error.message : String(error);
+        const message = extractErrorMessage(error);
         if (message.includes("Lock broken by another request")) {
           SessionService.debug("[SessionService] getCurrentSession lock contention recovered");
           return SessionService.currentSession ?? null;
@@ -516,7 +517,7 @@ export class SessionService {
       await SessionService.loadFromSession(session);
     } catch (error) {
       logger.warn("SessionService profile refresh deferred after successful switch", {
-        error: error instanceof Error ? error.message : String(error),
+        error: extractErrorMessage(error),
         profileId,
       });
     }

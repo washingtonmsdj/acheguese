@@ -15,6 +15,7 @@ import { logger } from "@/shared/utils/logger";
 import { locationContextStore } from "@/core/location/stores/LocationContextStore";
 import { mediaService } from "@/core/media/services/MediaService";
 import type { CreateBusinessInput } from "@/core/business/types";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface BusinessCreateResult extends BusinessCreationReceipt {
   mediaSetupIncomplete?: boolean;
@@ -146,9 +147,9 @@ export function useBusinessCreateMultiProfile(
 
     onError: (error: Error) => {
       if (error instanceof BusinessBrokerOutcomeUnknownError) {
-        toast.warning(error.message);
+        toast.warning(getFriendlyErrorMessage(error));
       } else {
-        toast.error(error.message || "Erro ao criar empresa");
+        toast.error(getFriendlyErrorMessage(error, "Erro ao criar empresa"));
       }
       options.onError?.(error);
     },

@@ -10,6 +10,7 @@ import { OrderService, type Order, type OrderStatus, type OrderType } from '@/mo
 import { GastronomyOrderRealtimeService } from '@/modules/business/gastronomy/services/GastronomyOrderRealtimeService';
 import { toast } from 'sonner';
 import { useSessionContext } from '@/core/session';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface UseOrdersFilters {
   status?: OrderStatus;
@@ -84,7 +85,7 @@ export function useOrders(businessId: string, filters?: UseOrdersFilters) {
       toast.success('Pedido criado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao criar pedido: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao criar pedido. Tente novamente."));
     },
   });
 
@@ -119,7 +120,7 @@ export function useOrders(businessId: string, filters?: UseOrdersFilters) {
       toast.success('Status atualizado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar status: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar status. Tente novamente."));
     },
   });
 
@@ -138,7 +139,7 @@ export function useOrders(businessId: string, filters?: UseOrdersFilters) {
       toast.success('Pedido cancelado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao cancelar pedido: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao cancelar pedido. Tente novamente."));
     },
   });
 

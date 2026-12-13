@@ -496,7 +496,7 @@ export default function AchadoPerdidoDetailPage() {
           </div>
 
           <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
-            <p className="flex items-start gap-2 text-xs text-blue-500 leading-relaxed">
+            <p className="flex items-start gap-2 text-xs text-blue-700 dark:text-blue-300 leading-relaxed">
               <Lightbulb
                 className="h-3.5 w-3.5 mt-0.5 shrink-0"
                 aria-hidden="true"

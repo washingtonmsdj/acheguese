@@ -28,6 +28,7 @@ import {
 } from '../sections';
 import { AdminTerritoryLayout } from './AdminTerritoryLayout';
 import type { TerritoryNode, FilterState } from '../sections/types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function AdminTerritoryManagement() {
   // ============================================
@@ -140,7 +141,7 @@ export default function AdminTerritoryManagement() {
       <div className="flex flex-col items-center justify-center py-20 gap-4">
         <div className="text-destructive text-center">
           <p className="text-lg font-semibold mb-2">Erro ao carregar territórios</p>
-          <p className="text-sm text-muted-foreground">{error.message || 'Erro desconhecido'}</p>
+          <p className="text-sm text-muted-foreground">{getFriendlyErrorMessage(error, 'Erro desconhecido')}</p>
         </div>
         <Button onClick={() => window.location.reload()}>
           Tentar Novamente

@@ -61,6 +61,61 @@ function isNotificationFrequency(value: string): value is NotificationFrequency 
   return NOTIFICATION_FREQUENCIES.some((frequency) => frequency === value);
 }
 
+type PatchPreferencesArgs =
+  Database["public"]["Functions"]["patch_current_notification_preferences"]["Args"];
+
+// Espelha o parser do módulo compartilhado de quiet hours das Edge Functions:
+// H:MM ou HH:MM, segundos opcionais, hora 0-23 e minuto/segundo 0-59.
+const QUIET_HOURS_TIME_PATTERN = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+export function isQuietHoursTime(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const match = QUIET_HOURS_TIME_PATTERN.exec(value.trim());
+  if (!match) return false;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const second = match[3] === undefined ? 0 : Number(match[3]);
+  return hour <= 23 && minute <= 59 && second <= 59;
+}
+
+// Portão de escrita (onda 9): o contrato já existe no banco (migration
+// 20260714121000) — frequência no conjunto fechado, dias com cardinalidade
+// 1-7 dentro de [1,7] e horários como TIME. Sem este juiz, valor fora do
+// contrato atravessava o app e morria no erro codificado cru da RPC.
+export function assertNotificationPreferencesWrite(
+  args: PatchPreferencesArgs,
+): void {
+  if (args.p_frequency != null && !isNotificationFrequency(args.p_frequency)) {
+    throw new Error("Frequência de notificação inválida");
+  }
+
+  if (args.p_quiet_hours_days != null) {
+    const days = args.p_quiet_hours_days;
+    const valid =
+      Array.isArray(days) &&
+      days.length >= 1 &&
+      days.length <= 7 &&
+      days.every((day) => Number.isInteger(day) && day >= 1 && day <= 7);
+    if (!valid) {
+      throw new Error("Dias do horário de silêncio inválidos");
+    }
+  }
+
+  if (
+    args.p_quiet_hours_start != null &&
+    !isQuietHoursTime(args.p_quiet_hours_start)
+  ) {
+    throw new Error("Horário de silêncio inválido: use o formato HH:MM");
+  }
+
+  if (
+    args.p_quiet_hours_end != null &&
+    !isQuietHoursTime(args.p_quiet_hours_end)
+  ) {
+    throw new Error("Horário de silêncio inválido: use o formato HH:MM");
+  }
+}
+
 function toPreferences(row: NotificationPreferencesRow): NotificationPreferences {
   if (!isNotificationFrequency(row.frequency)) {
     throw new Error("Invalid notification preference frequency from database");
@@ -153,8 +208,9 @@ class NotificationPreferencesServiceClass {
   }
 
   private async patch(
-    args: Database["public"]["Functions"]["patch_current_notification_preferences"]["Args"],
+    args: PatchPreferencesArgs,
   ): Promise<NotificationPreferences> {
+    assertNotificationPreferencesWrite(args);
     const { data, error } = await supabase.rpc(
       "patch_current_notification_preferences",
       args,

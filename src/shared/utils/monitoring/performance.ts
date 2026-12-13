@@ -37,6 +37,18 @@ class PerformanceMonitor {
   private metrics: PerformanceMetric[] = [];
   private maxMetrics = 1000;
   private enabled = import.meta.env.DEV;
+  // Acumulados cumulativos da sessao (admin onda 7): as medias e o
+  // total de interacoes NAO podem ser derivados de `metrics`, que e
+  // uma janela retida com teto (maxMetrics, eviccao FIFO). Derivar
+  // dela fazia a media exibida ser a da janela, nao a da sessao.
+  // A classificacao segue a mesma regra do relatorio (prefixo do nome).
+  private cumulative = {
+    renderSum: 0,
+    renderCount: 0,
+    networkSum: 0,
+    networkCount: 0,
+    interactionCount: 0,
+  };
 
   /**
    * Marca o início de uma operação
@@ -63,9 +75,20 @@ class PerformanceMonitor {
    * Adiciona uma métrica
    */
   private addMetric(metric: PerformanceMetric): void {
+    if (metric.name.startsWith("render:")) {
+      this.cumulative.renderSum += metric.value;
+      this.cumulative.renderCount++;
+    } else if (metric.name.startsWith("network:")) {
+      this.cumulative.networkSum += metric.value;
+      this.cumulative.networkCount++;
+    } else if (metric.name.startsWith("interaction:")) {
+      this.cumulative.interactionCount++;
+    }
+
     this.metrics.push(metric);
 
-    // Limita o número de métricas armazenadas
+    // Limita o número de métricas armazenadas (janela retida, usada
+    // so como amostra: export e slowestOperations)
     if (this.metrics.length > this.maxMetrics) {
       this.metrics.shift();
     }
@@ -125,26 +148,14 @@ class PerformanceMonitor {
    * Gera relatório de performance
    */
   getReport(): PerformanceReport {
-    const renderMetrics = this.metrics.filter((m) =>
-      m.name.startsWith("render:"),
-    );
-    const networkMetrics = this.metrics.filter((m) =>
-      m.name.startsWith("network:"),
-    );
-    const interactionMetrics = this.metrics.filter((m) =>
-      m.name.startsWith("interaction:"),
-    );
-
     const avgRenderTime =
-      renderMetrics.length > 0
-        ? renderMetrics.reduce((sum, m) => sum + m.value, 0) /
-          renderMetrics.length
+      this.cumulative.renderCount > 0
+        ? this.cumulative.renderSum / this.cumulative.renderCount
         : 0;
 
     const avgNetworkTime =
-      networkMetrics.length > 0
-        ? networkMetrics.reduce((sum, m) => sum + m.value, 0) /
-          networkMetrics.length
+      this.cumulative.networkCount > 0
+        ? this.cumulative.networkSum / this.cumulative.networkCount
         : 0;
 
     const slowestOperations = [...this.metrics]
@@ -156,7 +167,7 @@ class PerformanceMonitor {
       summary: {
         avgRenderTime,
         avgNetworkTime,
-        totalInteractions: interactionMetrics.length,
+        totalInteractions: this.cumulative.interactionCount,
         slowestOperations,
       },
     };
@@ -167,6 +178,13 @@ class PerformanceMonitor {
    */
   clear(): void {
     this.metrics = [];
+    this.cumulative = {
+      renderSum: 0,
+      renderCount: 0,
+      networkSum: 0,
+      networkCount: 0,
+      interactionCount: 0,
+    };
   }
 
   /**

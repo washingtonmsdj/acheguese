@@ -80,7 +80,7 @@ export function CategoryList({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-medium">Categorias</h3>
-        <Button onClick={onCreate} size="sm" disabled={!canCreate}>
+        <Button onClick={onCreate} size="sm" className="h-11" disabled={!canCreate}>
           <Plus className="w-4 h-4 mr-2" />
           Nova Categoria
         </Button>
@@ -126,6 +126,8 @@ export function CategoryList({
                   <Button
                     variant="ghost"
                     size="sm"
+                    className="h-11 w-11"
+                    aria-label={`Editar categoria ${category.name}`}
                     onClick={() => onEdit(category)}
                   >
                     <Pencil className="w-4 h-4" />
@@ -133,6 +135,8 @@ export function CategoryList({
                   <Button
                     variant="ghost"
                     size="sm"
+                    className="h-11 w-11"
+                    aria-label={`Excluir categoria ${category.name}`}
                     onClick={() => onDelete(category.id)}
                   >
                     <Trash2 className="w-4 h-4" />

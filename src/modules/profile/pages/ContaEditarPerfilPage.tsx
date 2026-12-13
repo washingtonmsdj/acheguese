@@ -42,6 +42,7 @@ import type {
   ProfessionalData,
   DriverData,
 } from "@/core/profiles/services/multi-profile/types";
+import { getFriendlyErrorMessage, getErrorDetails } from "@/shared/utils/friendlyError";
 
 function Field({
   id,
@@ -590,11 +591,8 @@ export default function ContaEditarPerfilPage() {
       toast.success("Perfil atualizado");
       navigate("/conta");
     } catch (err: unknown) {
-      const errMessage = err instanceof Error ? err.message : "Erro ao salvar";
-      const errCode =
-        err && typeof err === "object" && "code" in err
-          ? String((err as { code?: unknown }).code ?? "")
-          : undefined;
+      const errMessage = getFriendlyErrorMessage(err, "Erro ao salvar");
+      const errCode = getErrorDetails(err).code || undefined;
       if (hasUsernameChange) {
         logError(originalUsername, username, errMessage, errCode);
       }

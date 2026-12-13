@@ -220,6 +220,7 @@ export default function MenuManagementPage() {
         <Button
           variant="ghost"
           size="sm"
+          className="h-11"
           onClick={() => navigate(businessManagementRoutes.gastronomia(businessId!))}
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
@@ -240,7 +241,7 @@ export default function MenuManagementPage() {
           variant="ghost"
           size="sm"
           onClick={() => navigate(businessManagementRoutes.gastronomia(businessId!))}
-          className="mb-4"
+          className="mb-4 h-11"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
           Voltar ao Dashboard
@@ -280,16 +281,17 @@ export default function MenuManagementPage() {
                 <div className="relative col-span-3 min-w-0 sm:col-span-1 sm:basis-full lg:basis-auto">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
+                    aria-label="Buscar itens"
                     placeholder="Buscar itens..."
+                    className="h-11 pl-10"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-10"
                   />
                 </div>
 
                 {canUseCategories && (
                   <Select value={filterCategory} onValueChange={setFilterCategory}>
-                    <SelectTrigger className="w-full sm:w-[200px]">
+                    <SelectTrigger className="h-11 w-full sm:w-[200px]" aria-label="Filtrar por categoria">
                       <SelectValue placeholder="Categoria" />
                     </SelectTrigger>
                     <SelectContent>
@@ -304,7 +306,7 @@ export default function MenuManagementPage() {
                 )}
 
                 <Select value={filterStatus} onValueChange={(value: 'all' | 'available' | 'paused' | 'soldOut') => setFilterStatus(value)}>
-                  <SelectTrigger className="w-full sm:w-[180px]">
+                  <SelectTrigger className="h-11 w-full sm:w-[180px]" aria-label="Filtrar por status">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -321,7 +323,7 @@ export default function MenuManagementPage() {
                     aria-label="Visualizar em lista"
                     aria-pressed={viewMode === 'list'}
                     onClick={() => setViewMode('list')}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'list' ? 'bg-territory-brand text-white' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'list' ? 'bg-territory-brand text-white' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
                   >
                     <List className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -330,7 +332,7 @@ export default function MenuManagementPage() {
                     aria-label="Visualizar em grade"
                     aria-pressed={viewMode === 'grid'}
                     onClick={() => setViewMode('grid')}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'grid' ? 'bg-territory-brand text-white' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'grid' ? 'bg-territory-brand text-white' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
                   >
                     <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -409,6 +411,7 @@ export default function MenuManagementPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="h-11"
                         aria-label="Página anterior"
                         disabled={currentPage === 1}
                         onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
@@ -423,6 +426,7 @@ export default function MenuManagementPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="h-11"
                         aria-label="Próxima página"
                         disabled={!hasNextPage}
                         onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}

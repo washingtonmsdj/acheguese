@@ -15,6 +15,7 @@ import {
 import { GastronomyCheckoutService } from "../services/GastronomyCheckoutService";
 import type { GastronomyBusiness } from "../types/gastronomy";
 import type { Cart } from "../types/menu";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface DeliveryAddress {
   id: string;
@@ -200,7 +201,7 @@ export function useGastronomyCheckout() {
     createdOrder: mutation.data ?? null,
     isSubmitting: mutation.isPending,
     errorMessage:
-      mutation.error instanceof Error ? mutation.error.message : null,
+      mutation.error ? getFriendlyErrorMessage(mutation.error, "Falha ao concluir o pedido. Tente novamente.") : null,
     hasActiveProfile: !!activeProfile?.id,
   };
 }

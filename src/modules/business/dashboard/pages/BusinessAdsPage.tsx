@@ -23,6 +23,7 @@ import {
 import type { AdPlacementKey } from "@/core/business/promotions";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface AdsFormState {
   title: string;
@@ -173,7 +174,7 @@ export default function BusinessAdsPage() {
       });
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Nao foi possivel solicitar anuncio.");
+      toast.error(getFriendlyErrorMessage(error, "Nao foi possivel solicitar anuncio."));
     },
   });
 
@@ -394,9 +395,7 @@ export default function BusinessAdsPage() {
           )}
           {campaignsQuery.error && (
             <p className="text-sm text-destructive">
-              {campaignsQuery.error instanceof Error
-                ? campaignsQuery.error.message
-                : "Nao foi possivel carregar campanhas."}
+              {getFriendlyErrorMessage(campaignsQuery.error, "Não foi possível carregar campanhas.")}
             </p>
           )}
           {!campaignsQuery.isLoading && !campaignsQuery.data?.length && (

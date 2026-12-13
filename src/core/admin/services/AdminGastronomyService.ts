@@ -7,6 +7,7 @@
  *   leitura consolidada aqui para fronteira de governanca do vertical.
  */
 
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
@@ -57,12 +58,6 @@ type PizzaIdRow =
   | Tables<"pizza_edges">
   | Tables<"pizza_doughs">;
 type BusinessDataRow = Tables<"business_data">;
-type CouponSummaryRow = {
-  id: string;
-  business_id: string;
-  is_active: boolean;
-  validade: string | null;
-};
 type PromotionSummaryRow = {
   id: string;
   business_id: string;
@@ -252,8 +247,8 @@ class AdminGastronomyServiceClass {
       const totalItems = itemsResult.data?.length || 0;
 
       const prices = (itemsResult.data || [])
-        .map((item: { base_price: number | null }) => item.base_price || 0)
-        .filter((price) => price > 0);
+        .map((item: { base_price: number | null }) => parseFareMoney(item.base_price))
+        .filter((price): price is number => price !== null && price > 0);
 
       return {
         totalMenus,
@@ -349,12 +344,16 @@ class AdminGastronomyServiceClass {
 
   async toggleActive(profileId: string, isActive: boolean): Promise<boolean> {
     try {
-      const { error } = await this.db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await this.db
         .from<GastronomyProfileRow>("gastronomy_profiles")
         .update({ status: isActive ? "active" : "inactive" })
-        .eq("id", profileId);
+        .eq("id", profileId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Perfil de gastronomia nao encontrado ou sem permissao para alterar.");
       return true;
     } catch (error) {
       logger.error("AdminGastronomyService.toggleActive", error);
@@ -364,12 +363,15 @@ class AdminGastronomyServiceClass {
 
   async deleteProfile(profileId: string): Promise<boolean> {
     try {
-      const { error } = await this.db
+      const { data, error } = await this.db
         .from("gastronomy_profiles")
         .delete()
-        .eq("id", profileId);
+        .eq("id", profileId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Perfil de gastronomia nao encontrado ou sem permissao para excluir.");
       return true;
     } catch (error) {
       logger.error("AdminGastronomyService.deleteProfile", error);
@@ -566,12 +568,15 @@ class AdminGastronomyServiceClass {
 
   async toggleMenuItem(itemId: string, isAvailable: boolean): Promise<boolean> {
     try {
-      const { error } = await this.db
+      const { data, error } = await this.db
         .from("menu_items")
         .update({ is_available: isAvailable })
-        .eq("id", itemId);
+        .eq("id", itemId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Item de cardapio nao encontrado ou sem permissao para alterar.");
       return true;
     } catch (error) {
       logger.error("AdminGastronomyService.toggleMenuItem", error);
@@ -581,12 +586,15 @@ class AdminGastronomyServiceClass {
 
   async toggleMenu(menuId: string, isActive: boolean): Promise<boolean> {
     try {
-      const { error } = await this.db
+      const { data, error } = await this.db
         .from("menus")
         .update({ is_active: isActive })
-        .eq("id", menuId);
+        .eq("id", menuId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Cardapio nao encontrado ou sem permissao para alterar.");
       return true;
     } catch (error) {
       logger.error("AdminGastronomyService.toggleMenu", error);
@@ -690,14 +698,16 @@ class AdminGastronomyServiceClass {
         };
       }
 
-      const [promotionsRes, couponsRes, menuPromotionsRes] = await Promise.all([
+      // coupons nao entra neste resumo: a tabela nao tem nenhuma coluna de
+      // vinculo com empresa (so business_name em texto), entao atribuir
+      // cupons a empresas gastronomicas exigiria inventar esquema. A consulta
+      // anterior filtrava por business_id inexistente, sempre falhava e os
+      // totais ja eram 0 na pratica — agora sao 0 explicitos, sem consulta
+      // quebrada.
+      const [promotionsRes, menuPromotionsRes] = await Promise.all([
         this.db
           .from<PromotionSummaryRow>("promotions")
           .select("id, business_id, is_active, expires_at")
-          .in("business_id", businessIds),
-        this.db
-          .from<CouponSummaryRow>("coupons")
-          .select("id, business_id, is_active, validade")
           .in("business_id", businessIds),
         this.db
           .from<Pick<MenuPromotionRow, "id" | "business_id" | "is_active">>("menu_promotions")
@@ -707,7 +717,7 @@ class AdminGastronomyServiceClass {
 
       const nowIso = new Date().toISOString();
       const promotions = promotionsRes.data || [];
-      const coupons = couponsRes.data || [];
+      const coupons: never[] = [];
       const menuPromotions = menuPromotionsRes.data || [];
 
       const promotionsActive = promotions.filter(
@@ -715,9 +725,7 @@ class AdminGastronomyServiceClass {
           promotion.is_active && (!promotion.expires_at || promotion.expires_at > nowIso),
       ).length;
 
-      const couponsActive = coupons.filter(
-        (coupon) => coupon.is_active && (!coupon.validade || coupon.validade > nowIso),
-      ).length;
+      const couponsActive = 0;
 
       const menuPromotionsActive = menuPromotions.filter((promotion) => promotion.is_active).length;
 

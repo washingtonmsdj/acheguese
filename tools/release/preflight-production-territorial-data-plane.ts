@@ -1,3 +1,5 @@
+import { readResponseJsonBounded } from "../_shared/bounded-response.mjs";
+
 const TERRITORIAL_TABLES = ["locations", "territorial_groups"] as const;
 
 type TerritorialTable = (typeof TERRITORIAL_TABLES)[number];
@@ -61,6 +63,9 @@ async function probeTable({
         Accept: "application/json",
         apikey: publishableKey,
       },
+      // apikey no header: o timeout já existia; o redirect passa a ser
+      // recusado (onda 19) — um 3xx levaria a chave pra outro host.
+      redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
@@ -79,8 +84,14 @@ async function probeTable({
 
   let payload: unknown;
   try {
-    payload = await response.json();
-  } catch {
+    // Teto de 1 MB durante a leitura (onda 18): a sondagem pede limit=1,
+    // então a resposta legítima é mínima; corpo maior é fora do
+    // contrato e o erro de teto sobe com a própria mensagem.
+    payload = await readResponseJsonBounded(response, 1024 * 1024);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("exceeds the")) {
+      throw error;
+    }
     throw new Error(
       `[territorial-data-plane] round=${round} table=${table} returned invalid JSON`,
     );

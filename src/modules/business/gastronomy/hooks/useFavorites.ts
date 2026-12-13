@@ -8,6 +8,7 @@ import {
 import { businessFavoriteKeys } from '@/core/favorites/businessFavoriteKeys';
 import { useSessionContext } from '@/core/session';
 import { isValidUUID } from '@/shared/utils/validation';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const gastronomyFavoriteKeys = {
   details: (
@@ -101,9 +102,7 @@ export function useSetFavorite() {
         queryClient.setQueryData(context.statusKey, context.previousValue);
       }
       toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Erro ao atualizar favoritos. Tente novamente.',
+        getFriendlyErrorMessage(error, 'Erro ao atualizar favoritos. Tente novamente.'),
       );
     },
   });
@@ -127,9 +126,7 @@ export function useUpdateFavoritePreferences() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Erro ao atualizar preferencias. Tente novamente.',
+        getFriendlyErrorMessage(error, 'Erro ao atualizar preferencias. Tente novamente.'),
       );
     },
   });

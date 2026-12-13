@@ -6,15 +6,18 @@ import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/core/session";
 import { communityIssueService } from "../services/CommunityIssueService";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 export function useIssueSupport(issueId: string, initialSupportCount: number) {
   const { activeProfile } = useSessionContext();
   const queryClient = useQueryClient();
   const [isSupporting, setIsSupporting] = useState(false);
-  const [supportCount, setSupportCount] = useState(initialSupportCount);
+  const [supportCount, setSupportCount] = useState(() =>
+    sanitizePostCount(initialSupportCount),
+  );
 
   useEffect(() => {
-    setSupportCount(initialSupportCount);
+    setSupportCount(sanitizePostCount(initialSupportCount));
   }, [initialSupportCount]);
 
   useEffect(() => {

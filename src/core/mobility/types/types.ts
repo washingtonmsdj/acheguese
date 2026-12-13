@@ -51,6 +51,7 @@ export interface RideRequest {
   passenger_profile_id: string;
   driver_profile_id?: string;
   source_id?: string | null;
+  source_type?: "passenger" | "business" | "gastronomy" | "service" | null;
   ride_mode?: "ride" | "motoboy" | null;
   type?: "ride" | "delivery" | "viagem" | "entrega" | null;
   origin?: string | null;
@@ -61,10 +62,11 @@ export interface RideRequest {
   dropoff_address?: string | null;
   origin_address: string;
   destination_address: string;
-  origin_lat: number;
-  origin_lng: number;
-  destination_lat: number;
-  destination_lng: number;
+  // null = coordenada ausente/inválida no banco; nunca 0,0 inventado.
+  origin_lat: number | null;
+  origin_lng: number | null;
+  destination_lat: number | null;
+  destination_lng: number | null;
   status: RideRequestStatus;
   estimated_price?: number;
   suggested_price?: number;
@@ -96,17 +98,19 @@ export interface RideRequest {
     neighborhood?: string | null;
     pontos?: number | null;
   } | null;
-  share_token?: string | null;
-  share_expires_at?: string | null;
-  share_is_active?: boolean | null;
+  // Compartilhamento público NÃO mora na corrida: vive em ride_shares
+  // (SafetyRideShareService). Carimbos "a caminho/chegou" não têm coluna;
+  // os reais são driver_assigned_at/accepted_at/started_at/
+  // passenger_on_board_at. Não reintroduzir campo sem fonte (onda12).
   driver_assigned_at?: string | null;
-  driver_on_the_way_at?: string | null;
-  driver_arrived_at?: string | null;
   passenger_on_board_at?: string | null;
   payment_method: string;
   departure_time?: string | null;
   observation?: string | null;
-  payment_status: "pending" | "paid" | "failed";
+  // null = desconhecido: não existe fonte de verdade de pagamento da
+  // corrida (sem coluna em ride_requests, sem tabela/RPC de pagamento de
+  // corrida; payment_method é só o método). Nunca inventar "pending".
+  payment_status: "pending" | "paid" | "failed" | null;
   accepted_at?: string | null;
   started_at?: string | null;
   completed_at?: string | null;

@@ -8,6 +8,7 @@
  */
 
 import { supabase } from "@/integrations/supabase";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
 import { PAGINATION } from "@/shared/constants";
@@ -335,8 +336,10 @@ export async function getPostStats(postId: string): Promise<PostStats> {
     }
 
     return {
-      likes_count: (post as PostStatRow | null)?.likes_count || 0,
-      comments_count: (post as PostStatRow | null)?.comments_count || 0,
+      likes_count: sanitizePostCount((post as PostStatRow | null)?.likes_count),
+      comments_count: sanitizePostCount(
+        (post as PostStatRow | null)?.comments_count,
+      ),
     };
   } catch (error) {
     if (error instanceof PostError) throw error;
@@ -434,7 +437,7 @@ export async function getPostsLikesReceivedByAuthor(
     }
 
     return ((data as PostStatRow[] | null) ?? []).reduce(
-      (sum, post) => sum + (post.likes_count || 0),
+      (sum, post) => sum + sanitizePostCount(post.likes_count),
       0,
     );
   } catch (error) {
@@ -514,58 +517,11 @@ export async function getRecentPosts(
 }
 
 /**
- * Busca posts por categoria (usado para admin de alertas)
- * Suporta múltiplas categorias e tipos de post
+ * (Removido na onda-comunidade15: a antiga busca de posts por categoria
+ * filtrava pelas colunas category/tipo_post, que nunca existiram em posts —
+ * a classificacao real e type/content_intent/display_format — e nao tinha
+ * nenhum consumidor alem do re-export da facade, removido junto.)
  */
-export async function getPostsByCategory(params: {
-  categories?: string[];
-  tipoPost?: string[];
-  limit?: number;
-}): Promise<Post[]> {
-  try {
-    const { categories, tipoPost, limit = 1000 } = params;
-
-    let query = postsQueryDb
-      .from<Post>("posts")
-      .select(
-        `
-        *,
-        author_profile:profiles!author_profile_id(id, name, avatar_url),
-        location:locations(id, name, type, parent_id)
-      `,
-      )
-      .order("created_at", { ascending: false })
-      .limit(limit);
-
-    // Filtrar por categoria se fornecido
-    if (categories && categories.length > 0) {
-      query = query.in("category", categories);
-    }
-
-    // Filtrar por tipo_post se fornecido
-    if (tipoPost && tipoPost.length > 0) {
-      query = query.in("tipo_post", tipoPost);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      throw new PostError(error.message, error.code);
-    }
-
-    return (data as Post[] | null) ?? [];
-  } catch (error) {
-    if (error instanceof PostError) throw error;
-
-    logger.error("[posts.queries] Error fetching posts by category:", error);
-    trackError(error as Error, {
-      component: "posts.queries",
-      action: "getPostsByCategory",
-    });
-    throw new PostError("Erro ao buscar posts por categoria", "FETCH_ERROR");
-  }
-}
-
 // ============================================================================
 // 🔍 AUXILIARY QUERIES - Informações auxiliares
 // ============================================================================
@@ -583,7 +539,7 @@ export async function getPostBasicInfo(
   try {
     const { data: post, error } = await postsQueryDb
       .from<PostBasicInfoRow>("posts")
-      .select("author_profile_id, title, content")
+      .select("author_profile_id, content")
       .eq("id", postId)
       .single();
 
@@ -658,7 +614,9 @@ export async function getTopPosts(
         (post.content || "").substring(0, 100) +
         ((post.content || "").length > 100 ? "..." : ""),
       author_name: post.author?.name || "Usuário",
-      engagement: (post.likes_count || 0) + (post.comments_count || 0),
+      engagement:
+        sanitizePostCount(post.likes_count) +
+        sanitizePostCount(post.comments_count),
     }));
   } catch (error) {
     if (error instanceof PostError) throw error;

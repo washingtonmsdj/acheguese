@@ -29,7 +29,10 @@ test.describe('public onboarding routes', () => {
     });
     await expectRouteReady(page, {
       expectedUrlPart: '/cadastro/confirmacao',
-      readyPattern: /Confirme seu email|Procure o email do Achegue-se/i,
+      // Cópia real da CadastroConfirmacaoPage: com e-mail pendente o H1 é
+      // "Só falta confirmar seu e-mail."; sem e-mail neste navegador, o
+      // estado honesto é "Vamos localizar sua inscrição.".
+      readyPattern: /Só falta confirmar seu e-mail|Vamos localizar sua inscrição/i,
       mainSelector: 'main#main-content',
     });
     await expect.poll(() => hasMainLandmark(page, 'main#main-content'), { timeout: 30_000 }).toBe(true);
@@ -43,7 +46,7 @@ test.describe('public onboarding routes', () => {
     });
     await expectRouteReady(page, {
       expectedUrlPart: '/cadastro/confirmacao',
-      readyPattern: /Confirme seu email|Procure o email do Achegue-se/i,
+      readyPattern: /Só falta confirmar seu e-mail|Vamos localizar sua inscrição/i,
       mainSelector: 'main#main-content',
     });
 

@@ -61,6 +61,13 @@ import {
   getMapMarkerCategory,
   getMapMarkerCategoryLabel,
 } from '../utils/mapMarkerPresentation';
+import {
+  compareMapMarkerRating,
+  getMapMarkerRating,
+  getMapMarkerReviewCount,
+  matchesMapMarkerSearch,
+  normalizeMapMarkerScore,
+} from '../utils/mapMarkerSearch';
 
 export interface MapaPageV4Props {
   resolved?: ResolvedTerritory | null;
@@ -176,12 +183,8 @@ function MapResultItem({
   selected: boolean;
   onSelect: (marker: MapMarker) => void;
 }) {
-  const ratingValue = marker.metadata?.rating;
-  const rating = typeof ratingValue === 'number' && ratingValue > 0 ? ratingValue : null;
-  const reviewCountValue = marker.metadata?.review_count;
-  const reviewCount = typeof reviewCountValue === 'number' && reviewCountValue > 0
-    ? reviewCountValue
-    : null;
+  const rating = getMapMarkerRating(marker.metadata);
+  const reviewCount = getMapMarkerReviewCount(marker.metadata);
   const isVerified = marker.metadata?.is_verified === true;
 
   return (
@@ -789,31 +792,29 @@ export default function MapaPageV4({
     [allMarkers],
   );
   const ratingFilterAvailable = React.useMemo(
-    () => allMarkers.some((marker) => typeof marker.metadata?.rating === 'number' && Number(marker.metadata.rating) > 0),
+    () => allMarkers.some((marker) => getMapMarkerRating(marker.metadata) !== null),
     [allMarkers],
   );
 
   const filteredMarkers = React.useMemo(() => {
-    const normalizedQuery = mapQuery.trim().toLocaleLowerCase('pt-BR');
     const filtered = allMarkers.filter((marker) => {
       const category = getMapMarkerCategory(marker);
       if (activeCategory !== 'all' && category !== activeCategory) return false;
       if (verifiedOnly && marker.metadata?.is_verified !== true) return false;
-      if (ratedOnly && !(typeof marker.metadata?.rating === 'number' && marker.metadata.rating > 0)) return false;
-      if (!normalizedQuery) return true;
+      if (ratedOnly && getMapMarkerRating(marker.metadata) === null) return false;
 
-      return [marker.title, marker.subtitle ?? '', category ?? '']
-        .some((value) => value.toLocaleLowerCase('pt-BR').includes(normalizedQuery));
+      return matchesMapMarkerSearch(
+        [marker.title, marker.subtitle, category],
+        mapQuery,
+      );
     });
 
     return filtered.sort((left, right) => {
       if (sortMode === 'alphabetical') return left.title.localeCompare(right.title, 'pt-BR');
       if (sortMode === 'rating') {
-        const leftRating = typeof left.metadata?.rating === 'number' ? left.metadata.rating : -1;
-        const rightRating = typeof right.metadata?.rating === 'number' ? right.metadata.rating : -1;
-        return rightRating - leftRating || left.title.localeCompare(right.title, 'pt-BR');
+        return compareMapMarkerRating(left, right) || left.title.localeCompare(right.title, 'pt-BR');
       }
-      return (right.score ?? 0) - (left.score ?? 0) || left.title.localeCompare(right.title, 'pt-BR');
+      return normalizeMapMarkerScore(right.score) - normalizeMapMarkerScore(left.score) || left.title.localeCompare(right.title, 'pt-BR');
     });
   }, [activeCategory, allMarkers, mapQuery, ratedOnly, sortMode, verifiedOnly]);
 

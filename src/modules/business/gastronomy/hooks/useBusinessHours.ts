@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { BusinessHoursService, type BusinessHours } from '@/core/business';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useBusinessHours(businessId: string) {
   const queryClient = useQueryClient();
@@ -43,7 +44,7 @@ export function useBusinessHours(businessId: string) {
       toast.success('Horário atualizado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar horário: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar horário. Tente novamente."));
     },
   });
 
@@ -67,7 +68,7 @@ export function useBusinessHours(businessId: string) {
       toast.success('Horários atualizados com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar horários: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar horários. Tente novamente."));
     },
   });
 

@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * Hooks para Location - SSOT
  * Usa LocationService para persistencia e GeolocationService para device GPS.
@@ -96,7 +97,7 @@ export function useLocationTracking(profileId: string | undefined) {
       },
       (error) => {
         logger.warn("[useLocationTracking] Localização indisponível", {
-          message: error instanceof Error ? error.message : String(error),
+          message: extractErrorMessage(error),
         });
       },
       {

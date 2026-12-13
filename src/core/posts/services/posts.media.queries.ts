@@ -54,6 +54,58 @@ export async function getPostsCreatedInPeriod(
   }
 }
 
+/**
+ * Timestamps de posts publicados criados em um período.
+ * Fonte do gráfico de atividade do dashboard admin (onda 6b): a
+ * variante de contagem acima não basta pra distribuir por dia, e o
+ * getRecentPosts(10) subcontava o período em silêncio. Devolve os
+ * created_at da janela [startDate, endDate), pagina até esgotar —
+ * sem teto silencioso. Mantém o filtro de publicados do
+ * getRecentPosts (a população que a série sempre exibiu). Erro
+ * propaga: zerar a série em silêncio é o defeito que a onda corrige.
+ */
+export async function getPostsCreatedAtInPeriod(
+  startDate: Date,
+  endDate: Date,
+): Promise<string[]> {
+  const pageSize = 1000;
+  const createdAt: string[] = [];
+
+  try {
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await supabase
+        .from("posts")
+        .select("created_at")
+        .eq("is_published", true)
+        .gte("created_at", startDate.toISOString())
+        .lt("created_at", endDate.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) {
+        throw error;
+      }
+
+      const page = (data as Array<{ created_at: string }> | null) ?? [];
+      page.forEach((row) => createdAt.push(row.created_at));
+      if (page.length < pageSize) break;
+    }
+
+    return createdAt;
+  } catch (error) {
+    trackError(error as Error, {
+      component: "posts.queries",
+      action: "getPostsCreatedAtInPeriod",
+      metadata: {
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+      },
+    });
+    throw error;
+  }
+}
+
 export async function getPostsWithImages(options: {
   locationId?: string | null;
   locationIds?: string[];

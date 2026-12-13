@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * ViaCepProvider - Provider de geocoding usando ViaCEP API
  * 
@@ -21,8 +22,20 @@ import type {
   PostalCodeLookupResult
 } from '../types';
 import { GeocodingError } from '../types';
+import { fetchJsonBounded } from '@/shared/utils/boundedJsonFetch';
 
 const VIACEP_BASE_URL = 'https://viacep.com.br/ws';
+
+interface ViaCepResponse {
+  erro?: boolean;
+  cep?: string;
+  logradouro?: string;
+  complemento?: string;
+  bairro?: string;
+  localidade?: string;
+  uf?: string;
+  ibge?: string;
+}
 
 export class ViaCepProvider extends BaseGeocodingProvider {
   readonly id = 'viacep';
@@ -105,10 +118,13 @@ export class ViaCepProvider extends BaseGeocodingProvider {
     
     try {
       const response = await this.withTimeout(
-        fetch(`${VIACEP_BASE_URL}/${cleanedCep}/json/`)
+        fetchJsonBounded<ViaCepResponse>(
+          `${VIACEP_BASE_URL}/${cleanedCep}/json/`,
+          { timeoutMs: this.config.timeoutMs }
+        )
       );
 
-      if (!response.ok) {
+      if (!response.ok || !response.data) {
         this.log('warn', 'ViaCEP request failed', {
           status: response.status,
           postalCode: cleanedCep,
@@ -116,7 +132,7 @@ export class ViaCepProvider extends BaseGeocodingProvider {
         return null;
       }
 
-      const data = await response.json();
+      const data = response.data;
 
       if (data.erro) {
         this.log('info', 'CEP not found', { postalCode: cleanedCep });
@@ -147,7 +163,7 @@ export class ViaCepProvider extends BaseGeocodingProvider {
       return result;
     } catch (error) {
       this.log('error', 'Postal code lookup failed', {
-        error: error instanceof Error ? error.message : String(error),
+        error: extractErrorMessage(error),
         postalCode: request.postalCode,
       });
 
@@ -158,7 +174,7 @@ export class ViaCepProvider extends BaseGeocodingProvider {
       throw new GeocodingError(
         'Falha ao consultar CEP. Verifique sua conexão.',
         'NETWORK_ERROR',
-        { originalError: error instanceof Error ? error.message : String(error) }
+        { originalError: extractErrorMessage(error) }
       );
     }
   }

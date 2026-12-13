@@ -44,6 +44,7 @@ import {
   TouristPointFormSchema,
   type TouristPointFormInput,
 } from '../schemas/touristPoint.schema';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function AdminTouristPointFormPage() {
   const { id } = useParams<{ id?: string }>();
@@ -150,7 +151,7 @@ export default function AdminTouristPointFormPage() {
     } catch (err: unknown) {
       toast({
         title: 'Erro',
-        description: err instanceof Error ? err.message : 'Erro desconhecido',
+        description: getFriendlyErrorMessage(err, 'Erro desconhecido'),
         variant: 'destructive',
       });
     }

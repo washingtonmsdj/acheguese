@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 import type {
   AdCampaignBillingStatus,
@@ -62,8 +63,8 @@ export interface AdminAdCampaignSummary {
   priority: number;
   starts_at: string;
   ends_at: string | null;
-  budget_total: number;
-  budget_spent: number;
+  budget_total: number | null;
+  budget_spent: number | null;
   impressions: number;
   clicks: number;
   territory_ref_id: string;
@@ -85,6 +86,7 @@ export interface AdminAdCampaignStats {
   paidOrAuthorized: number;
   plannedBudget: number;
   spentBudget: number;
+  invalidBudgetRows: number;
 }
 
 export interface AdminAdCampaignListResult {
@@ -158,21 +160,20 @@ type AdminAdCampaignRow = Omit<
 
 const adsAdminDb = supabase as unknown as AdCampaignAdminDbClient;
 
-function toNumber(value: number | string | null | undefined): number {
-  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-  if (typeof value === "string") {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-  return 0;
+// Orcamento de campanha fail-closed (SSOT parseFareMoney): negativo,
+// NaN, texto nao numerico ou >2 casas do banco viram ausencia (null),
+// nunca R$ 0 inventado nem numero cru somado nas estatisticas.
+// Ausencia real (null no banco) segue null, sem contar como invalido.
+function isInvalidBudget(value: number | string | null | undefined): boolean {
+  return value !== null && value !== undefined && parseFareMoney(value) === null;
 }
 
 function mapCampaign(row: AdminAdCampaignRow): AdminAdCampaignSummary {
   return {
     ...row,
     priority: row.priority ?? 0,
-    budget_total: toNumber(row.budget_total),
-    budget_spent: toNumber(row.budget_spent),
+    budget_total: parseFareMoney(row.budget_total),
+    budget_spent: parseFareMoney(row.budget_spent),
     impressions: row.impressions ?? 0,
     clicks: row.clicks ?? 0,
   };
@@ -220,8 +221,11 @@ export class AdCampaignAdminService {
         paidOrAuthorized:
           stats.paidOrAuthorized +
           (row.billing_status === "authorized" || row.billing_status === "paid" ? 1 : 0),
-        plannedBudget: stats.plannedBudget + toNumber(row.budget_total),
-        spentBudget: stats.spentBudget + toNumber(row.budget_spent),
+        plannedBudget: stats.plannedBudget + (parseFareMoney(row.budget_total) ?? 0),
+        spentBudget: stats.spentBudget + (parseFareMoney(row.budget_spent) ?? 0),
+        invalidBudgetRows:
+          stats.invalidBudgetRows +
+          (isInvalidBudget(row.budget_total) || isInvalidBudget(row.budget_spent) ? 1 : 0),
       }),
       {
         total: 0,
@@ -233,6 +237,7 @@ export class AdCampaignAdminService {
         paidOrAuthorized: 0,
         plannedBudget: 0,
         spentBudget: 0,
+        invalidBudgetRows: 0,
       },
     );
   }

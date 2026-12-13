@@ -131,7 +131,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Set-Content -Path ".gate-status/mvp-architecture.success" -Value "success" -Encoding ASCII
 
+      # Ephemeral windows-latest: cache the browser like the Ubuntu jobs.
+      # Same key shape; runner.os keeps Windows/Linux caches apart, and the
+      # browser directory is the Windows Playwright location. No deps step:
+      # Windows needs no apt system libraries.
+      - name: Cache Playwright browsers (shared across jobs)
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
       - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         shell: powershell
         run: npx playwright install chromium
 

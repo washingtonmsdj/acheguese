@@ -76,7 +76,7 @@ export function MenuItemCard({ item, onSelect, layout = "list" }: Props) {
                   {item.name}
                 </h4>
                 {item.is_featured && (
-                  <Badge className="shrink-0 border-amber-500/20 bg-amber-500/10 text-amber-700">
+                  <Badge className="shrink-0 border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400">
                     Destaque
                   </Badge>
                 )}
@@ -143,6 +143,7 @@ export function MenuItemCard({ item, onSelect, layout = "list" }: Props) {
               </p>
               <Button
                 size="sm"
+                className="h-11"
                 disabled={!item.is_available}
                 onClick={(event) => {
                   event.stopPropagation();

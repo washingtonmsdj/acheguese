@@ -7,6 +7,7 @@ import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import type { DriverData, ServiceResponse } from './types';
 import { sanitizeDriverSelfServiceUpdate } from '@/core/mobility/services/driverDataSelfService';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const DRIVER_DATA_PROFILE_EDITOR_SELECT = [
   'profile_id',
@@ -27,8 +28,6 @@ const DRIVER_DATA_PROFILE_EDITOR_SELECT = [
   'updated_at',
 ].join(',');
 
-const errorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback;
 
 interface QueryError {
   message?: string | null;
@@ -122,7 +121,7 @@ export class DriverService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to update driver data'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível atualizar os dados de motorista.'),
       };
     }
   }

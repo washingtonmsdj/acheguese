@@ -1,12 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSessionContext } from '@/core/session';
 import { logger } from '@/shared/utils/logger';
 import { EventEngagementService } from '@/core/community-events/services/EventEngagementService';
+import {
+  addFavoriteId,
+  normalizeFavoriteIds,
+  removeFavoriteId,
+  restoreClearedFavorites,
+  restoreFavoriteId,
+} from '../utils/favoriteIds';
 
 export function useFavorites() {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { activeProfile } = useSessionContext();
+  const profileIdRef = useRef<string | undefined>(activeProfile?.id);
+  profileIdRef.current = activeProfile?.id;
+  const favoritesRef = useRef<string[]>(favorites);
+  favoritesRef.current = favorites;
 
   useEffect(() => {
     let mounted = true;
@@ -19,10 +30,17 @@ export function useFavorites() {
       }
 
       setIsLoading(true);
-      const favoriteEventIds = await EventEngagementService.getFavoriteEventIds();
-      if (mounted) {
-        setFavorites(favoriteEventIds);
-        setIsLoading(false);
+      try {
+        const favoriteEventIds = await EventEngagementService.getFavoriteEventIds();
+        if (mounted) {
+          setFavorites(normalizeFavoriteIds(favoriteEventIds));
+        }
+      } catch (error) {
+        // Falha de carga não trava a tela em loading nem inventa favorito.
+        logger.error('useFavorites.loadFavorites', error);
+        if (mounted) setFavorites([]);
+      } finally {
+        if (mounted) setIsLoading(false);
       }
     }
 
@@ -36,51 +54,62 @@ export function useFavorites() {
   const isFavorited = useCallback((eventId: string) => favorites.includes(eventId), [favorites]);
 
   const addFavorite = useCallback(async (eventId: string) => {
-    if (!activeProfile?.id || favorites.includes(eventId)) return;
+    const profileId = activeProfile?.id;
+    // Ref, não closure: clique duplo rápido não duplica nem chama 2x.
+    if (!profileId || favoritesRef.current.includes(eventId)) return;
 
-    setFavorites((prev) => [...prev, eventId]);
+    setFavorites((prev) => addFavoriteId(prev, eventId));
     try {
       await EventEngagementService.addFavorite(eventId);
     } catch (error) {
-      setFavorites((prev) => prev.filter((id) => id !== eventId));
+      if (profileIdRef.current === profileId) {
+        setFavorites((prev) => removeFavoriteId(prev, eventId));
+      }
       logger.error('useFavorites.addFavorite', error);
     }
-  }, [activeProfile?.id, favorites]);
+  }, [activeProfile?.id]);
 
   const removeFavorite = useCallback(async (eventId: string) => {
-    if (!activeProfile?.id) return;
+    const profileId = activeProfile?.id;
+    if (!profileId) return;
 
-    const previousFavorites = favorites;
-    setFavorites((prev) => prev.filter((id) => id !== eventId));
+    const previousIndex = favoritesRef.current.indexOf(eventId);
+    setFavorites((prev) => removeFavoriteId(prev, eventId));
     try {
       await EventEngagementService.removeFavorite(eventId);
     } catch (error) {
-      setFavorites(previousFavorites);
+      // Rollback cirúrgico: recoloca só este id, sem desfazer mudança paralela.
+      if (profileIdRef.current === profileId && previousIndex >= 0) {
+        setFavorites((prev) => restoreFavoriteId(prev, eventId, previousIndex));
+      }
       logger.error('useFavorites.removeFavorite', error);
     }
-  }, [activeProfile?.id, favorites]);
+  }, [activeProfile?.id]);
 
   const toggleFavorite = useCallback(async (eventId: string) => {
-    if (favorites.includes(eventId)) {
+    if (favoritesRef.current.includes(eventId)) {
       await removeFavorite(eventId);
       return;
     }
 
     await addFavorite(eventId);
-  }, [addFavorite, favorites, removeFavorite]);
+  }, [addFavorite, removeFavorite]);
 
   const clearFavorites = useCallback(async () => {
-    if (!activeProfile?.id) return;
+    const profileId = activeProfile?.id;
+    if (!profileId) return;
 
-    const previousFavorites = favorites;
+    const previousFavorites = favoritesRef.current;
     setFavorites([]);
     try {
       await EventEngagementService.clearFavorites();
     } catch (error) {
-      setFavorites(previousFavorites);
+      if (profileIdRef.current === profileId) {
+        setFavorites((prev) => restoreClearedFavorites(prev, previousFavorites));
+      }
       logger.error('useFavorites.clearFavorites', error);
     }
-  }, [activeProfile?.id, favorites]);
+  }, [activeProfile?.id]);
 
   return {
     favorites,

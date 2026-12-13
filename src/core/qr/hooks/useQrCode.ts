@@ -16,6 +16,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { QrCodeService } from '../QrCodeService';
 import type { QrEntityType, QrStyleVariant, QrDestinationVariant } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 // ══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -117,7 +118,7 @@ export function useQrCode(params: UseQrCodeParams) {
       queryClient.invalidateQueries({ queryKey: ['qr-code', entityType, entityId] });
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao criar QR Code: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao criar QR Code. Tente novamente."));
     },
   });
   
@@ -134,7 +135,7 @@ export function useQrCode(params: UseQrCodeParams) {
       queryClient.invalidateQueries({ queryKey: ['qr-code', entityType, entityId] });
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao regenerar token: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao regenerar o QR Code. Tente novamente."));
     },
   });
   
@@ -153,7 +154,7 @@ export function useQrCode(params: UseQrCodeParams) {
       queryClient.invalidateQueries({ queryKey: ['qr-code', entityType, entityId] });
     },
     onError: (error: Error) => {
-      toast.error(`Erro: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro no QR Code. Tente novamente."));
     },
   });
   
@@ -196,7 +197,11 @@ export function useQrCode(params: UseQrCodeParams) {
     refetch,
     
     // Error
-    error: qrCodeResult?.error || (error instanceof Error ? error.message : null),
+    error: qrCodeResult?.error
+      ? getFriendlyErrorMessage(qrCodeResult.error, "Erro ao carregar o QR Code. Tente novamente.")
+      : error
+        ? getFriendlyErrorMessage(error, "Erro ao carregar o QR Code. Tente novamente.")
+        : null,
   };
 }
 

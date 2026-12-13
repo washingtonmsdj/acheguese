@@ -20,6 +20,7 @@ import {
 } from "@/core/professional/services";
 import { useSessionContext } from "@/core/session";
 import { PROFESSIONAL_LEAD_INTAKE_CLIENT_CONTRACT } from "@/core/professional/contracts/ProfessionalLeadIntakeContract";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
 
@@ -152,7 +153,7 @@ export function ProfessionalLeadRequestDialog({
       setTurnstileError(result.error ?? "Falha na verificação anti-spam.");
       toast({
         title: "Não foi possível enviar",
-        description: result.error,
+        description: getFriendlyErrorMessage(result.error),
         variant: "destructive",
       });
       return;

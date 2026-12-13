@@ -159,7 +159,7 @@ export function UpgradePromptInline({
         </div>
       </div>
       <Link to={businessManagementRoutes.planos(businessId)}>
-        <Button size="sm" variant="outline">
+        <Button size="sm" variant="outline" className="h-11">
           Fazer Upgrade
         </Button>
       </Link>

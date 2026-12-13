@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MenuService, type MenuCategory } from '@/core/business/services/MenuService';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useMenuCategories(menuId: string) {
   const queryClient = useQueryClient();
@@ -41,7 +42,7 @@ export function useMenuCategories(menuId: string) {
       toast.success('Categoria criada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao criar categoria: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao criar categoria. Tente novamente."));
     },
   });
 
@@ -66,7 +67,7 @@ export function useMenuCategories(menuId: string) {
       toast.success('Categoria atualizada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar categoria: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar categoria. Tente novamente."));
     },
   });
 
@@ -82,7 +83,7 @@ export function useMenuCategories(menuId: string) {
       toast.success('Categoria deletada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao deletar categoria: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao deletar categoria. Tente novamente."));
     },
   });
 
@@ -98,7 +99,7 @@ export function useMenuCategories(menuId: string) {
       toast.success('Categorias reordenadas com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao reordenar categorias: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao reordenar categorias. Tente novamente."));
     },
   });
 

@@ -113,6 +113,7 @@ export default function ComunidadePage({
       : null;
   const requestedTab =
     (searchParams.get("tab") as CommunityDiscoveryTab | null) ?? null;
+  const requestedSearch = searchParams.get("q") ?? "";
   const requestedSection = searchParams.get("section");
   const requestedViewValue = searchParams.get("view");
   const requestedView = isCommunityOverviewView(requestedViewValue)
@@ -164,6 +165,24 @@ export default function ComunidadePage({
         }
         return next;
       });
+    },
+    [setSearchParams],
+  );
+
+  const handleFeedSearchChange = useCallback(
+    (value: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (!value.trim()) {
+            next.delete("q");
+          } else {
+            next.set("q", value);
+          }
+          return next;
+        },
+        { replace: true },
+      );
     },
     [setSearchParams],
   );
@@ -519,6 +538,8 @@ export default function ComunidadePage({
             canCreatePost={false}
             activeView={activeView}
             onViewChange={setView}
+            initialSearchText={requestedSearch}
+            onSearchTextChange={handleFeedSearchChange}
           />
           {communityModals}
         </div>
@@ -602,6 +623,8 @@ export default function ComunidadePage({
             onOpenCreatePost={handleOpenCreatePostWithAccess}
             activeView={activeView}
             onViewChange={setView}
+            initialSearchText={requestedSearch}
+            onSearchTextChange={handleFeedSearchChange}
           >
             {isCommunitySocialView(activeView) ? (
               activeView === "groups" ? (
@@ -653,6 +676,8 @@ export default function ComunidadePage({
                     territoryFilter={communityTerritoryFilter}
                     initialHeaderFilter={feedHeaderFilter}
                     onHeaderFilterChange={handleFeedHeaderFilterChange}
+                    initialSearchText={requestedSearch}
+                    onSearchTextChange={handleFeedSearchChange}
                     canReact={communityAccess.can.react}
                     canComment={communityAccess.can.comment}
                     canSave={communityAccess.can.save}

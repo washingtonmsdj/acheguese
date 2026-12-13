@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { logger } from "@/shared/utils/logger";
 import { RIDE_STATE, type RideState } from "./RideStateMachine";
 import { MobilityRpcService } from "../services/MobilityRpcService";
@@ -86,7 +87,7 @@ export async function createDeliveryOperation(
     return { success: true, rideId: ride.id, newState: RIDE_STATE.SEARCHING_DRIVER };
   } catch (error) {
     logger.error("RideOperationalService.createDelivery", error as Error);
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: extractErrorMessage(error) };
   }
 }
 
@@ -116,7 +117,7 @@ export async function confirmPickupOperation(
     );
   } catch (error) {
     logger.error("RideOperationalService.confirmPickup", error as Error, { rideId });
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: extractErrorMessage(error) };
   }
 }
 
@@ -140,7 +141,7 @@ export async function startDeliveryOperation(
     return await transitionTo(rideId, RIDE_STATE.IN_DELIVERY, driverProfileId, "Delivery started");
   } catch (error) {
     logger.error("RideOperationalService.startDelivery", error as Error, { rideId });
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: extractErrorMessage(error) };
   }
 }
 
@@ -227,7 +228,7 @@ export async function confirmDeliveryOperation(
     };
   } catch (error) {
     logger.error("RideOperationalService.confirmDelivery", error as Error, { rideId });
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: extractErrorMessage(error) };
   }
 }
 
@@ -276,7 +277,7 @@ export async function failDeliveryOperation(
     );
   } catch (error) {
     logger.error("RideOperationalService.failDelivery", error as Error, { rideId });
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: extractErrorMessage(error) };
   }
 }
 
@@ -325,6 +326,6 @@ export async function updateFailedDeliveryResolutionOperation(
     };
   } catch (error) {
     logger.error("RideOperationalService.updateFailedDeliveryResolution", error as Error, { rideId });
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: extractErrorMessage(error) };
   }
 }

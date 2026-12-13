@@ -22,6 +22,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useClassificadosPage } from "@/modules/classifieds/hooks/useClassificadosPage";
+import { useClassifiedUrls } from "@/modules/classifieds/hooks/useClassifiedUrls";
+import { SEO } from "@/shared/components/seo/SEO";
+import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { CLASSIFIED_CATEGORIES, CLASSIFIED_CATEGORY_LABELS } from "@/core/taxonomy/categories";
 import { ClassificadosLayout } from "./ClassificadosLayout";
 import {
@@ -139,6 +144,24 @@ export default function ClassificadosPage({
     return name;
   }, [resolved]);
 
+  // Onda SEO 19: a lista de classificados nao emitia SEO nenhum —
+  // herdava titulo/robots/canonical do fallback da raiz e nao tinha
+  // BreadcrumbList (o detalhe e o vendedor ganharam nas ondas 9/10/16).
+  // Robots pelo gate do modulo (moduleSeoRobots) e canonical pela URL
+  // real da lista (useClassifiedUrls); a trilha estruturada so sai
+  // com o modulo indexavel, mesmo padrao das listas das ondas 16/17.
+  const classifiedUrls = useClassifiedUrls(resolved);
+  const classifiedsRobots = moduleSeoRobots("classifieds");
+  const classifiedsBreadcrumbSchema = classifiedsRobots.startsWith("index")
+    ? generateBreadcrumbSchema([
+        { name: "Início", url: buildPublicAbsoluteUrl("/") },
+        {
+          name: "Classificados",
+          url: buildPublicAbsoluteUrl(classifiedUrls.list),
+        },
+      ])
+    : undefined;
+
   // Coleção factual: anúncios ativos ordenados pela data de publicação.
   const recentAds = useMemo(() => {
     return [...classificados]
@@ -165,6 +188,13 @@ export default function ClassificadosPage({
 
   return (
     <ClassificadosLayout>
+      <SEO
+        title={`Classificados em ${territoryName}`}
+        description={`Compre e venda em ${territoryName}: imóveis, veículos, eletrônicos, móveis, serviços e vagas no Achegue-se.`}
+        url={classifiedUrls.list}
+        robots={classifiedsRobots}
+        structuredData={classifiedsBreadcrumbSchema}
+      />
       {/* Categorias de Destaque (Topo) */}
       <ClassifiedsCategoriesSection
         territoryName={territoryName}

@@ -9,6 +9,7 @@
 
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -173,26 +174,112 @@ async function listRegistrations(
   };
 }
 
+export interface AdminCommunityInterestExportResult {
+  items: CommunityInterestRegistration[];
+  total: number;
+  truncated: boolean;
+}
+
+// Admin onda 10b: o export era o ultimo caminho da tela com teto
+// silencioso — uma unica consulta com limit(5000) e a tela
+// declarando sucesso com o CSV incompleto alem do teto, sem
+// total nem flag pra quem chamava saber. O export agora pagina
+// ate esgotar o conjunto filtrado (mesmo desenho exaustivo da
+// onda 9), com ordem estavel (created_at desc + desempate por
+// id) e devolve o total exato do filtro: a tela declara o
+// numero real exportado. O teto absoluto de seguranca continua
+// existindo, mas volta como `truncated: true` explicito —
+// nunca em silencio. Erro em qualquer pagina e falha honesta
+// (rejeita): ou exporta tudo ou nao exporta nada, sem export
+// parcial disfarcado de completo.
+const EXPORT_PAGE_SIZE = 1000;
+const EXPORT_SAFETY_LIMIT = 100_000;
+
 async function exportAll(
   filters: AdminCommunityInterestFilters,
-  hardLimit = 5000,
-): Promise<CommunityInterestRegistration[]> {
-  let query = db
-    .from<CommunityInterestRegistration>("community_interest_registrations")
-    .select("*");
-  query = applyFilters(query, filters);
-  query = query.order("created_at", { ascending: false }).limit(hardLimit);
+  safetyLimit = EXPORT_SAFETY_LIMIT,
+): Promise<AdminCommunityInterestExportResult> {
+  const cap =
+    Number.isFinite(safetyLimit) && safetyLimit > 0
+      ? Math.floor(safetyLimit)
+      : EXPORT_SAFETY_LIMIT;
 
-  const { data, error } = await query;
-  if (error) {
-    logger.error(
-      "AdminCommunityInterestService.exportAll falhou",
-      new Error(error.message ?? "unknown"),
-      { component: "AdminCommunityInterestService" },
-    );
-    return [];
+  const items: CommunityInterestRegistration[] = [];
+  let total: number | null = null;
+  let exhausted = false;
+  let from = 0;
+
+  for (;;) {
+    let query = db
+      .from<CommunityInterestRegistration>("community_interest_registrations")
+      .select("*", { count: "exact" });
+    query = applyFilters(query, filters);
+    query = query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + EXPORT_PAGE_SIZE - 1);
+
+    const { data, error, count } = await query;
+    if (error) {
+      logger.error(
+        "AdminCommunityInterestService.exportAll falhou",
+        new Error(error.message ?? "unknown"),
+        { component: "AdminCommunityInterestService" },
+      );
+      throw new Error(error.message ?? "unknown");
+    }
+
+    if (total === null) total = count ?? null;
+    const page = data ?? [];
+    items.push(...page);
+    if (page.length < EXPORT_PAGE_SIZE) {
+      exhausted = true;
+      break;
+    }
+    if (items.length >= cap) break;
+    from += EXPORT_PAGE_SIZE;
   }
-  return data ?? [];
+
+  if (items.length > cap) items.length = cap;
+  const resolvedTotal = total ?? items.length;
+  const truncated = total !== null ? items.length < total : !exhausted;
+
+  return { items, total: resolvedTotal, truncated };
+}
+
+// Admin onda 9: numeros derivados (comunidades distintas,
+// contagens do breakdown) nunca nascem de uma janela com teto —
+// a amostra limit(1000) do getStats e a janela limit(2000) do
+// breakdown subcontavam em silencio alem do teto, enquanto os
+// demais numeros vinham de count exato. A leitura derivada
+// pagina com ordem estavel por id ate esgotar o conjunto
+// filtrado (mesmo desenho das fontes por periodo da onda 6b).
+const AGGREGATE_PAGE_SIZE = 1000;
+
+async function fetchAllMatchingRows<TRow>(
+  columns: string,
+  filters: AdminCommunityInterestFilters,
+): Promise<TRow[] | null> {
+  const rows: TRow[] = [];
+  let from = 0;
+
+  for (;;) {
+    let query = db
+      .from<TRow>("community_interest_registrations")
+      .select(columns);
+    query = applyFilters(query, filters);
+    query = query
+      .order("id", { ascending: true })
+      .range(from, from + AGGREGATE_PAGE_SIZE - 1);
+
+    const { data, error } = await query;
+    if (error) return null;
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < AGGREGATE_PAGE_SIZE) return rows;
+    from += AGGREGATE_PAGE_SIZE;
+  }
 }
 
 async function getStats(
@@ -218,12 +305,10 @@ async function getStats(
     countWith({ fromDate: d30.slice(0, 10) }),
     countWith({ wantsUpdates: true }),
     (async () => {
-      let query = db
-        .from<CommunityInterestRegistration>("community_interest_registrations")
-        .select("community_slug");
-      query = applyFilters(query, filters).limit(1000);
-      const { data } = await query;
-      return data ?? [];
+      const rows = await fetchAllMatchingRows<{
+        community_slug: string | null;
+      }>("community_slug", filters);
+      return rows ?? [];
     })(),
   ]);
 
@@ -240,12 +325,11 @@ async function getCommunityBreakdown(
   filters: AdminCommunityInterestFilters = {},
   limit = 20,
 ): Promise<CommunityBreakdownRow[]> {
-  let query = db
-    .from<CommunityInterestRegistration>("community_interest_registrations")
-    .select("community_slug, territory_path");
-  query = applyFilters(query, filters).limit(2000);
-  const { data, error } = await query;
-  if (error || !data) return [];
+  const data = await fetchAllMatchingRows<{
+    community_slug: string | null;
+    territory_path: string | null;
+  }>("community_slug, territory_path", filters);
+  if (!data) return [];
 
   const map = new Map<string, CommunityBreakdownRow>();
   for (const row of data) {
@@ -285,15 +369,19 @@ async function updateRegistration(
   const query = db
     .from<CommunityInterestRegistration>("community_interest_registrations")
     .update(payload)
-    .eq("id", id);
-  const { error } = await query;
+    .eq("id", id)
+    .select("id");
+  const { data: rows, error } = await query;
+  if (!error && !rows?.length) {
+    return { ok: false, error: "Registro nao encontrado ou sem permissao" };
+  }
   if (error) {
     logger.error(
       "AdminCommunityInterestService.update falhou",
       new Error(error.message ?? "unknown"),
       { component: "AdminCommunityInterestService", registrationId: id },
     );
-    return { ok: false, error: error.message ?? "unknown" };
+    return { ok: false, error: getFriendlyErrorMessage(error, "Não foi possível concluir agora. Tente novamente.") };
   }
   return { ok: true };
 }

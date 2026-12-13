@@ -123,7 +123,7 @@ export function DriverOfferCard() {
               </p>
             </div>
             <span className="text-sm font-semibold text-foreground">
-              {formatBrl(handoff.suggestedPrice)}
+              {handoff.suggestedPrice != null ? formatBrl(handoff.suggestedPrice) : "Sem valor"}
             </span>
           </div>
 

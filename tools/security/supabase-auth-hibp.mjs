@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readResponseTextBounded } from '../_shared/bounded-response.mjs';
 
 const API_BASE_URL = 'https://api.supabase.com/v1';
 const DEFAULT_TOKEN_ENV_NAMES = [
@@ -129,8 +130,11 @@ function resolveAccessToken(tokenEnv) {
 }
 
 async function requestAuthConfig(projectRef, token, init = {}) {
+  // Token de management no header: redirect recusado e timeout.
   const response = await fetch(`${API_BASE_URL}/projects/${projectRef}/config/auth`, {
     ...init,
+    redirect: 'error',
+    signal: AbortSignal.timeout(30_000),
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
@@ -139,7 +143,17 @@ async function requestAuthConfig(projectRef, token, init = {}) {
     },
   });
 
-  const text = await response.text();
+  // Teto de 1 MB durante a leitura (onda 18): antes o text() lia o
+  // corpo inteiro e o tamanho só era conferido depois.
+  let text;
+  try {
+    text = await readResponseTextBounded(response, 1024 * 1024);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('exceeds the')) {
+      throw new Error('Management API response exceeds size limit');
+    }
+    throw error;
+  }
   let body;
   if (text) {
     try {

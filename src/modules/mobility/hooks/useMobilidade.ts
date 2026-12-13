@@ -18,6 +18,7 @@ import { logger } from "@/shared/utils/logger";
 import { formatBrl } from "@/shared/utils/currency";
 import { useRideRealtime } from "./useRideRealtime";
 import { MOBILITY_QUERY_KEYS, TIMEOUTS } from "@/core/mobility/constants";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface CreateRideRequestData {
   origin: string;
@@ -192,7 +193,7 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
       });
 
       if (!result.success) {
-        toast.error(result.error || "Erro ao criar corrida");
+        toast.error(getFriendlyErrorMessage(result.error, "Erro ao criar corrida"));
         throw new Error(result.error || "Failed to create ride");
       }
 
@@ -240,7 +241,7 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
         reason,
       });
       if (!result.success) {
-        toast.error(result.error || "Erro ao cancelar corrida");
+        toast.error(getFriendlyErrorMessage(result.error, "Erro ao cancelar corrida"));
         return false;
       }
       setActiveRide(null);
@@ -314,7 +315,7 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
         toast.success("Problema reportado com sucesso.");
         return { success: true };
       }
-      toast.error(result.error || "Erro ao reportar problema");
+      toast.error(getFriendlyErrorMessage(result.error, "Erro ao reportar problema"));
       return { success: false };
     } catch (error) {
       logger.error("useMobilidade.reportRideProblem", error as Error, { rideId });

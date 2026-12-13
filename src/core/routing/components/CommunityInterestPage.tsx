@@ -25,6 +25,7 @@ import {
   buildLocationBaseUrl,
 } from "@/core/routing/utils/territoryUrls";
 import { TerritorialNotFound } from "./TerritorialNotFound";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
 const TURNSTILE_REQUIRED =
@@ -356,9 +357,7 @@ export function CommunityInterestPage() {
       toast({
         title: "Não foi possível registrar",
         description:
-          submitError instanceof Error
-            ? submitError.message
-            : "Tente novamente em alguns instantes.",
+          getFriendlyErrorMessage(submitError, "Tente novamente em alguns instantes."),
         variant: "destructive",
       });
     } finally {

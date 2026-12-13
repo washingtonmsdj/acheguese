@@ -56,6 +56,7 @@ import {
 import { CheckoutDeliveryAddressFields } from "../checkout/CheckoutSections";
 import type { GastronomyBusiness } from "../types/gastronomy";
 import type { Cart, CartItem } from "../types/menu";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type FulfillmentMode = GastronomyFulfillmentMode;
 type DeliveryOption = "store" | "platform";
@@ -212,7 +213,11 @@ function Stepper({ stage }: { stage: CheckoutStage }) {
   return (
     <div className="grid grid-cols-3 items-start gap-2 text-center text-[0.625rem] text-territory-muted sm:max-w-sm sm:text-xs">
       {steps.map((label, index) => (
-        <div key={label} className="relative">
+        <div
+          key={label}
+          className="relative"
+          aria-current={index === activeStep ? "step" : undefined}
+        >
           {index < steps.length - 1 ? (
             <span
               className={cn(
@@ -225,6 +230,7 @@ function Stepper({ stage }: { stage: CheckoutStage }) {
             />
           ) : null}
           <span
+            aria-hidden="true"
             className={cn(
               "relative z-10 mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[0.6875rem] font-bold",
               index < activeStep && "bg-territory-brand text-white",
@@ -246,6 +252,12 @@ function Stepper({ stage }: { stage: CheckoutStage }) {
             )}
           >
             {label}
+            {index < activeStep ? (
+              <span className="sr-only"> (etapa concluída)</span>
+            ) : null}
+            {index === activeStep ? (
+              <span className="sr-only"> (etapa atual)</span>
+            ) : null}
           </span>
         </div>
       ))}
@@ -950,6 +962,7 @@ function MobileReviewStage({
       </button>
       {notesExpanded ? (
         <Textarea
+          aria-label="Observações do pedido (opcional)"
           value={notes}
           onChange={(event) => onNotesChange(event.target.value)}
           maxLength={280}
@@ -1379,6 +1392,7 @@ function PaymentSection({
   onChange: (method: string) => void;
   compact?: boolean;
 }) {
+  const [paymentHelpExpanded, setPaymentHelpExpanded] = useState(false);
   return (
     <section
       className={cn(
@@ -1433,11 +1447,26 @@ function PaymentSection({
       ) : null}
       <button
         type="button"
+        aria-expanded={paymentHelpExpanded}
+        onClick={() => setPaymentHelpExpanded((current) => !current)}
         className="mt-3 flex min-h-9 w-full items-center justify-between border-t border-territory-border pt-3 text-left text-xs font-semibold text-territory-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
       >
         Como funciona o pagamento{" "}
-        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 transition-transform",
+            paymentHelpExpanded && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
       </button>
+      {paymentHelpExpanded ? (
+        <p className="mt-2 text-[0.6875rem] leading-4 text-territory-muted sm:text-xs">
+          O pagamento é feito direto com a loja, sem cobrança online nesta
+          etapa. A loja confirma a forma de pagamento ao receber o pedido;
+          pagando em dinheiro, você pode informar o valor para troco.
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -2098,7 +2127,7 @@ export default function GastronomyCheckoutSurface({
       navigate(businessManagementRoutes.gastronomyPedidoPublico(order.id));
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Falha ao concluir o pedido.";
+        getFriendlyErrorMessage(error, "Falha ao concluir o pedido.");
       const normalizedMessage = message
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
@@ -2333,7 +2362,7 @@ export default function GastronomyCheckoutSurface({
                   </h2>
                   <span className="text-[0.6875rem] text-territory-muted">{notes.length}/280</span>
                 </div>
-                <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={280} rows={3} placeholder="Algo que a loja precisa saber?" className="mt-3 min-h-20 resize-none rounded-lg border-territory-border bg-territory-surface text-sm placeholder:text-territory-muted" />
+                <Textarea aria-label="Observações do pedido (opcional)" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={280} rows={3} placeholder="Algo que a loja precisa saber?" className="mt-3 min-h-20 resize-none rounded-lg border-territory-border bg-territory-surface text-sm placeholder:text-territory-muted" />
               </section>
             </div>
             <OrderSummary

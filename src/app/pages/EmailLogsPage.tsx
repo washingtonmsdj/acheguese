@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/shared/components/ui/card";
 import { ptBR } from "@/shared/utils/dateLocale";
+import { formatRetryDuration } from "@/core/notifications/utils/pushRetryAfter";
 
 const surfaceClass =
   "border-territory-border bg-territory-surface text-territory-ink shadow-sm";
@@ -89,7 +90,8 @@ function getCategoryBadge(category: string) {
 
 export default function EmailLogsPage() {
   const { user } = useAuth();
-  const { emailLogs, isLoadingLogs, refetchLogs } = useEmail(user?.id);
+  const { emailLogs, isLoadingLogs, refetchLogs, retryCountdownSeconds, isRetryCoolingDown } =
+    useEmail(user?.id);
 
   const sentCount = emailLogs.filter((log) => log.status === "sent").length;
   const failedCount = emailLogs.filter((log) => log.status === "failed").length;
@@ -133,6 +135,20 @@ export default function EmailLogsPage() {
           Atualizar
         </Button>
       </header>
+
+      {isRetryCoolingDown ? (
+        <div
+          role="status"
+          className="mb-6 flex items-center gap-3 rounded-2xl border border-territory-warning/30 bg-territory-warning/10 p-4 text-sm text-territory-ink"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0 text-territory-warning" aria-hidden="true" />
+          <p>
+            Envio de e-mail em espera (limite ou horário silencioso). Aguarde{" "}
+            <strong>{formatRetryDuration(retryCountdownSeconds)}</strong> para
+            tentar de novo — a espera continua mesmo se recarregar a página.
+          </p>
+        </div>
+      ) : null}
 
       <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Resumo dos e-mails">
         {stats.map((stat) => (

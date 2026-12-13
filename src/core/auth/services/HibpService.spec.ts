@@ -61,6 +61,32 @@ describe("HibpService", () => {
     });
   });
 
+  it("fetches the range through the bounded text fetch (no credentials, no redirects)", async () => {
+    fetchMock.mockResolvedValue(
+      new Response("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1", { status: 200 }),
+    );
+
+    await HibpService.checkPassword("SenhaUnica@2026");
+
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      credentials: "omit",
+      redirect: "error",
+    });
+  });
+
+  it("rejects an oversized range body instead of loading it into memory", async () => {
+    fetchMock.mockResolvedValue(
+      new Response("x", {
+        status: 200,
+        headers: { "content-length": String(600 * 1024) },
+      }),
+    );
+
+    await expect(HibpService.checkPassword("SenhaSegura@2026")).rejects.toMatchObject(
+      { code: "too_large" },
+    );
+  });
+
   it("rejects provider failures so the caller can apply the documented availability policy", async () => {
     fetchMock.mockResolvedValue(new Response("unavailable", { status: 503 }));
 

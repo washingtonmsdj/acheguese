@@ -30,6 +30,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { cn } from "@/shared/utils/cn";
 import { formatBrl } from "@/shared/utils/currency";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const SYSTEM_HEALTH = {
   healthy: {
@@ -110,7 +111,7 @@ export default function AdminRealtimeDashboard() {
         <AlertTriangle className="h-12 w-12 text-destructive" aria-hidden="true" />
         <div className="text-center">
           <h3 className="text-lg font-semibold text-foreground">Erro ao carregar métricas</h3>
-          <p className="text-muted-foreground">{error.message}</p>
+          <p className="text-muted-foreground">{getFriendlyErrorMessage(error, "Não foi possível carregar agora. Tente novamente.")}</p>
         </div>
         <Button onClick={refetch} variant="outline">
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />

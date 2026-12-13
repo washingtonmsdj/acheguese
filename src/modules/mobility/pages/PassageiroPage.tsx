@@ -36,6 +36,7 @@ import { CreateDeliveryModal } from "../components/CreateDeliveryModal";
 import { CreateRideModal } from "../components/CreateRideModal";
 import { EmergencyButton } from "../components/EmergencyButton";
 import { ErrorBoundary } from "@/shared/components/errors/ErrorBoundary";
+import { MobilityOperationalSeo } from "../components/MobilityOperationalSeo";
 import { ErrorState } from "../components/ErrorState";
 import { RideHistoryUnified } from "../components/RideHistoryUnified";
 import { CancelRideDialog } from "../components/driver/CancelRideDialog";
@@ -129,6 +130,7 @@ export default function PassageiroPage() {
   if (error) {
     return (
       <ErrorBoundary onReset={() => window.location.reload()}>
+        <MobilityOperationalSeo />
         <div className="bg-background">
           <div className="sticky top-0 z-50 border-b bg-card/95 backdrop-blur-xl border-border">
             <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
@@ -187,6 +189,7 @@ export default function PassageiroPage() {
 
   return (
     <ErrorBoundary onReset={() => window.location.reload()}>
+      <MobilityOperationalSeo />
       <div className="bg-background">
         <div className="sticky top-0 z-50 bg-card/80 backdrop-blur-2xl border-b border-border">
           <div className="max-w-lg mx-auto h-14 px-4 flex items-center justify-between">

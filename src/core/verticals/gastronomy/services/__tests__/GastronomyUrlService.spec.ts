@@ -6,14 +6,14 @@ describe('GastronomyUrlService', () => {
   it('centraliza home, listagem territorial e detalhe publico transacional', () => {
     expect(GastronomyUrlService.getHomeUrl()).toBe('/gastronomia');
     expect(GastronomyUrlService.getTerritoryUrl('/br/ba/salvador/pituba')).toBe(
-      '/gastronomia/ba/salvador/pituba',
+      '/ba/salvador/pituba/gastronomia',
     );
     expect(
       GastronomyUrlService.getPublicDetailUrlFromTerritory(
         '/br/ba/salvador/rio-vermelho',
         'cafe-central',
       ),
-    ).toBe('/gastronomia/ba/salvador/rio-vermelho/cafe-central');
+    ).toBe('/ba/salvador/rio-vermelho/gastronomia/cafe-central');
   });
 
   it('usa a URL publica de empresa como detalhe canonico de restaurante', () => {
@@ -41,6 +41,6 @@ describe('GastronomyUrlService', () => {
         '/br/ba/salvador/pituba',
         'cafe/extra',
       ),
-    ).toThrow('segmento unico');
+    ).toThrow('unico segmento');
   });
 });

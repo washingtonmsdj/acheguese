@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * useAddressInput Hook
  *
@@ -181,7 +182,7 @@ export function useAddressInput(options: UseAddressInputOptions = {}): UseAddres
       }
     } catch (error) {
       logger.info('useAddressInput.captureGPS unavailable', {
-        message: error instanceof Error ? error.message : String(error),
+        message: extractErrorMessage(error),
       });
       setIsValid(false);
     } finally {

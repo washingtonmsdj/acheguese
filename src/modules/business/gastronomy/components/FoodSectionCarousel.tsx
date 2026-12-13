@@ -71,7 +71,7 @@ export function FoodSectionCarousel({
           <button
             type="button"
             onClick={() => scroll('left')}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
             aria-label="Anterior"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -79,7 +79,7 @@ export function FoodSectionCarousel({
           <button
             type="button"
             onClick={() => scroll('right')}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
             aria-label="Próximo"
           >
             <ChevronRight className="h-4 w-4" />

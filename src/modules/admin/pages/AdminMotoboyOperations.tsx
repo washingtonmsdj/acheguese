@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   AdminPageHeader,
   AdminSectionCard,
@@ -496,8 +497,8 @@ export default function AdminMotoboyOperations() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {delivery.suggested_price != null
-                        ? `R$ ${delivery.suggested_price.toFixed(2)}`
+                      {parseFareMoney(delivery.suggested_price) != null
+                        ? `R$ ${(parseFareMoney(delivery.suggested_price) as number).toFixed(2)}`
                         : "—"}
                     </TableCell>
                     <TableCell>{slaBadge(sla, delivery.status) ?? <span className="text-xs text-muted-foreground">{sla}min</span>}</TableCell>

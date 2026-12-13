@@ -1,5 +1,6 @@
 import type { UnifiedPost } from "@/shared/types/posts";
 import { getRecordValue } from "@/shared/utils/recordLookup";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 export type TerritorialFeedChannel =
   | "todos"
@@ -113,8 +114,8 @@ function scoreForYou(post: UnifiedPost, signal?: FeedUserSignal): number {
 
   let score = 0;
   score += Math.max(0, 40 - hoursSince);
-  score += (post.likes_count ?? 0) * 1.5;
-  score += (post.comments_count ?? 0) * 2;
+  score += sanitizePostCount(post.likes_count) * 1.5;
+  score += sanitizePostCount(post.comments_count) * 2;
 
   if (signal?.location_id && post.location_id && signal.location_id === post.location_id) {
     score += 30;

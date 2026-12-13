@@ -6,6 +6,7 @@ import { trackError } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
 import type { Poll, PollOption } from "../types";
 import { PostError } from "../types";
+import { sanitizeVoteCount } from "@/shared/utils/pollMath";
 
 function toError(value: unknown): Error {
   return value instanceof Error ? value : new Error(String(value));
@@ -46,8 +47,10 @@ function parsePollOption(value: Json): PollOption {
     id: requiredString(option, "id"),
     poll_id: requiredString(option, "poll_id"),
     text: requiredString(option, "text"),
-    position: requiredNumber(option, "position"),
-    votes: requiredNumber(option, "votes"),
+    // Contadores saneados: NaN/Infinity/negativo/fracionário não passam
+    // (requiredNumber só garante o tipo; o valor cru era fail-open).
+    position: sanitizeVoteCount(requiredNumber(option, "position")),
+    votes: sanitizeVoteCount(requiredNumber(option, "votes")),
     created_at: requiredString(option, "created_at"),
   };
 }
@@ -67,7 +70,7 @@ export function parsePollDto(value: Json): Poll {
     post_id: requiredString(poll, "post_id"),
     question: requiredString(poll, "question"),
     options: optionsValue.map(parsePollOption),
-    total_votes: requiredNumber(poll, "total_votes"),
+    total_votes: sanitizeVoteCount(requiredNumber(poll, "total_votes")),
     expires_at:
       typeof expiresAt === "string" ? expiresAt : requiredString(poll, "created_at"),
     created_at: requiredString(poll, "created_at"),

@@ -14,7 +14,7 @@ export function IssueBadge({ issue }: IssueBadgeProps) {
   }
 
   if (issue === "public_unverified") {
-    return <Badge className="bg-orange-500 hover:bg-orange-500">{issueLabel(issue)}</Badge>;
+    return <Badge className="bg-warning text-warning-foreground hover:bg-warning">{issueLabel(issue)}</Badge>;
   }
 
   return <Badge variant="secondary">{issueLabel(issue)}</Badge>;

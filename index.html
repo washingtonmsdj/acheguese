@@ -8,6 +8,11 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/icon-192x192.png" />
     <link rel="manifest" href="/manifest.json" />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <link rel="dns-prefetch" href="//tiles.openfreemap.org" />
+    <link rel="preload" as="image" type="image/webp" fetchpriority="high"
+      imagesrcset="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w"
+      imagesizes="(max-width: 768px) 100vw, 50vw" />
 
     <meta
       data-public-font-stylesheet
@@ -20,8 +25,14 @@
       />
     </noscript>
 
+    <!-- Fallback de marca p/ crawler sem JS. Sem canonical/og:url estáticos:
+         index.html serve toda rota SPA e a identidade da raiz vazaria.
+         data-rh="true" = react-helmet-async adota a tag e substitui/remove
+         conforme a página emite a sua (sem duplicar og/description).
+         author/google-site-verification/twitter:site ficam fora do Helmet. -->
     <title>Achegue-se | Seu lugar, mais perto.</title>
     <meta
+      data-rh="true"
       name="description"
       content="Descubra empresas locais, explore o mapa, veja o que está perto e busque no seu território. Achegue-se: seu lugar, mais perto."
     />
@@ -31,24 +42,26 @@
       content="BNVlQYH3xXWXcPpp4ADSJsI4ufNhLbetluSD5bbtMq4"
     />
 
-    <meta property="og:title" content="Achegue-se | Seu lugar, mais perto." />
+    <meta data-rh="true" property="og:title" content="Achegue-se | Seu lugar, mais perto." />
     <meta
+      data-rh="true"
       property="og:description"
       content="Descubra empresas locais, explore o mapa, veja o que está perto e busque no seu território. Achegue-se: seu lugar, mais perto."
     />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://acheguese.com.br/og-image.png" />
-    <meta property="og:url" content="https://acheguese.com.br/" />
-    <meta property="og:locale" content="pt_BR" />
+    <meta data-rh="true" property="og:type" content="website" />
+    <meta data-rh="true" property="og:image" content="https://acheguese.com.br/og-image.png" />
+    <meta data-rh="true" property="og:locale" content="pt_BR" />
 
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta data-rh="true" name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@AchegueSe" />
-    <meta name="twitter:title" content="Achegue-se | Seu lugar, mais perto." />
+    <meta data-rh="true" name="twitter:title" content="Achegue-se | Seu lugar, mais perto." />
     <meta
+      data-rh="true"
       name="twitter:description"
       content="Descubra empresas locais, explore o mapa, veja o que está perto e busque no seu território. Achegue-se: seu lugar, mais perto."
     />
     <meta
+      data-rh="true"
       name="twitter:image"
       content="https://acheguese.com.br/og-image.png"
     />

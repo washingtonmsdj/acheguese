@@ -55,6 +55,61 @@ export interface BusinessProfileCorrectionQueueItem {
   created_at: string;
 }
 
+/**
+ * Paginacao da fila de qualidade de dados (admin ondas 7-8). A RPC
+ * list_business_profile_correction_queue limitava a resposta a 50
+ * linhas e nao devolvia total (migration 20260906091527); a onda 7
+ * expôs o teto e a pagina avisava o truncamento. A onda 8 amplia a RPC
+ * (migration 20261212540000) com p_offset e total_count exato do
+ * filtro: 50 segue sendo o tamanho maximo de pagina, e o total real
+ * vem do banco -- nenhum total e derivado do tamanho da pagina.
+ */
+export const BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT = 50;
+export const BUSINESS_PROFILE_CORRECTION_QUEUE_MAX_OFFSET = 10000;
+
+export interface BusinessProfileCorrectionQueuePage {
+  items: BusinessProfileCorrectionQueueItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  totalPages: number;
+}
+
+export function normalizeBusinessProfileCorrectionQueuePagination(
+  limit: number = BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT,
+  offset = 0,
+): { limit: number; offset: number } {
+  const safeLimit = Number.isFinite(limit)
+    ? Math.min(
+        Math.max(Math.floor(limit), 1),
+        BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT,
+      )
+    : BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT;
+  const safeOffset = Number.isFinite(offset)
+    ? Math.min(
+        Math.max(Math.floor(offset), 0),
+        BUSINESS_PROFILE_CORRECTION_QUEUE_MAX_OFFSET,
+      )
+    : 0;
+  return { limit: safeLimit, offset: safeOffset };
+}
+
+interface BusinessProfileCorrectionQueueRpcRow
+  extends Omit<BusinessProfileCorrectionQueueItem, "id"> {
+  id: string | null;
+  total_count?: number | string | null;
+}
+
+function sanitizeQueueTotal(
+  rawTotal: number | string | null | undefined,
+  fallback: number,
+): number {
+  const parsed = typeof rawTotal === "string" ? Number(rawTotal) : rawTotal;
+  return typeof parsed === "number" && Number.isFinite(parsed) && parsed >= 0
+    ? Math.floor(parsed)
+    : fallback;
+}
+
 function correctionErrorMessage(message: string): string {
   if (message.includes("managed_profile_should_be_edited_directly")) {
     return "Quem administra este perfil deve corrigir o dado diretamente pela Central.";
@@ -104,11 +159,20 @@ export const BusinessProfileCorrectionService = {
 
   async listQueue(
     status: BusinessProfileCorrectionStatus | null = "pending",
-    limit = 50,
-  ): Promise<BusinessProfileCorrectionQueueItem[]> {
+    limit: number = BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT,
+    offset = 0,
+  ): Promise<BusinessProfileCorrectionQueuePage> {
+    const pagination = normalizeBusinessProfileCorrectionQueuePagination(
+      limit,
+      offset,
+    );
     const { data, error } = await supabase.rpc(
       "list_business_profile_correction_queue",
-      { p_status: status, p_limit: limit },
+      {
+        p_status: status,
+        p_limit: pagination.limit,
+        p_offset: pagination.offset,
+      },
     );
 
     if (error) {
@@ -116,7 +180,21 @@ export const BusinessProfileCorrectionService = {
       throw new Error(correctionErrorMessage(error.message));
     }
 
-    return (data ?? []) as unknown as BusinessProfileCorrectionQueueItem[];
+    const rows = (data ?? []) as unknown as BusinessProfileCorrectionQueueRpcRow[];
+    // A RPC devolve total_count em toda linha; numa pagina alem do fim
+    // ela devolve uma unica linha sentinela (id nulo) so com o total.
+    const items = rows
+      .filter((row) => row.id !== null)
+      .map(({ total_count: _totalCount, ...item }) => item) as unknown as BusinessProfileCorrectionQueueItem[];
+    const total = sanitizeQueueTotal(rows[0]?.total_count, items.length);
+
+    return {
+      items,
+      total,
+      limit: pagination.limit,
+      offset: pagination.offset,
+      totalPages: Math.max(1, Math.ceil(total / pagination.limit)),
+    };
   },
 
   async resolve(input: {

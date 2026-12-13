@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -73,6 +74,7 @@ function renderProtectedRoute(
   });
 
   return render(
+    <HelmetProvider>
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -92,7 +94,8 @@ function renderProtectedRoute(
           <Route path="/login" element={<LoginProbe />} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
+    </HelmetProvider>,
   );
 }
 
@@ -150,6 +153,18 @@ describe("ProtectedRoute", () => {
 
     expect(await screen.findByText("private content")).toBeInTheDocument();
     expect(mockedGetDeletionStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks protected content noindex, nofollow in the document head", async () => {
+    mockAuthenticatedSession();
+
+    renderProtectedRoute();
+
+    expect(await screen.findByText("private content")).toBeInTheDocument();
+    await waitFor(() => {
+      const robots = document.head.querySelector('meta[name="robots"]');
+      expect(robots?.getAttribute("content")).toBe("noindex, nofollow");
+    });
   });
 
   it("renders its nested outlet after a clean deletion status check", async () => {

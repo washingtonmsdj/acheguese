@@ -17,6 +17,7 @@ import type {
 } from "../order/types";
 import type { DeliveryOccurrence } from "../incidents/types";
 import { OrderDeliverySSOTService } from "../services/OrderDeliverySSOTService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface UseOrderDeliveryOptions {
   orderId?: string;
@@ -94,7 +95,7 @@ export function useOrderDelivery(options: UseOrderDeliveryOptions = {}) {
     queryFn: async () => {
       if (!orderId) return [];
       const result = await OrderDeliverySSOTService.listDeliveryOccurrences(orderId);
-      if (!result.success) throw new Error(result.error || "Erro ao buscar ocorrencias.");
+      if (!result.success) throw new Error(result.error || "Erro ao buscar ocorrências.");
       return result.data || [];
     },
     enabled: !!orderId,
@@ -134,7 +135,7 @@ export function useOrderDelivery(options: UseOrderDeliveryOptions = {}) {
       const result = await config.execute(actorProfileId);
 
       if (!result.success) {
-        toast.error(result.error || config.errorMessage);
+        toast.error(getFriendlyErrorMessage(result.error, config.errorMessage));
         return result;
       }
 
@@ -330,9 +331,9 @@ export function useOrderDelivery(options: UseOrderDeliveryOptions = {}) {
             ...payload,
           }),
         targetOrderId,
-        successMessage: "Ocorrencia registrada.",
+        successMessage: "Ocorrência registrada.",
         successVariant: "warning",
-        errorMessage: "Falha ao registrar ocorrencia.",
+        errorMessage: "Falha ao registrar ocorrência.",
       }),
     [executeMutation],
   );
@@ -352,8 +353,8 @@ export function useOrderDelivery(options: UseOrderDeliveryOptions = {}) {
             actor_profile_id: actorProfileId,
           }),
         targetOrderId,
-        successMessage: "Ocorrencia resolvida.",
-        errorMessage: "Falha ao resolver ocorrencia.",
+        successMessage: "Ocorrência resolvida.",
+        errorMessage: "Falha ao resolver ocorrência.",
       }),
     [executeMutation],
   );

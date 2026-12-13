@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { REPORT_STATUS } from "@/shared/types/constants";
 import { CLASSIFIED_STATUS } from "@/core/classifieds/constants/statuses";
+import { toClassifiedUpdate } from "@/core/classifieds/services/classifieds.write-model";
+import type { UpdateClassifiedInput } from "@/core/classifieds/services/types";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { buildSafeILikePattern } from "@/shared/utils/sqlSanitization";
 
@@ -148,6 +150,40 @@ class AdminClassifiedsServiceClass {
     }
 
     return count || 0;
+  }
+
+  /**
+   * Timestamps de classificados criados no período.
+   * Fonte do gráfico de atividade do dashboard admin (onda 6b):
+   * devolve os created_at da janela [startDate, endDate),
+   * paginando até esgotar — sem o teto silencioso do
+   * getRecentClassifieds(10).
+   */
+  async getClassifiedsCreatedAtInPeriod(startDate: Date, endDate: Date): Promise<string[]> {
+    const pageSize = 1000;
+    const createdAt: string[] = [];
+
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await supabase
+        .from("classifieds")
+        .select("created_at")
+        .gte("created_at", startDate.toISOString())
+        .lt("created_at", endDate.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) {
+        logger.error("Error fetching classified timestamps in period:", error);
+        throw error;
+      }
+
+      const page = (data as Array<{ created_at: string }> | null) ?? [];
+      page.forEach((row) => createdAt.push(row.created_at));
+      if (page.length < pageSize) break;
+    }
+
+    return createdAt;
   }
 
   async getRecentClassifieds(limit = 10): Promise<AdminClassifiedData[]> {
@@ -509,27 +545,50 @@ class AdminClassifiedsServiceClass {
 
   /**
    * Atualiza um classificado
-   * SSOT: Delega para ClassifiedsService.mutations.updateClassified
+   * SSOT: o payload de escrita nasce do write-model de classificados
+   * (`toClassifiedUpdate`) — somente os campos do contrato sao
+   * gravaveis por aqui. Status muda pelos metodos especificos
+   * (approve/reject/toggleActive); campos fora do contrato
+   * (seller_id, slug, id, created_at...) nunca sao escritos.
    */
   async updateClassified(
     id: string,
     updates: Partial<AdminClassifiedData>,
   ): Promise<AdminClassifiedData | null> {
     try {
-      // Para admin, precisamos do seller_id para atualizar
-      // Busca o classificado primeiro para obter seller_id
       const existing = await this.getClassifiedById(id);
-      
+
       if (!existing) {
         throw new Error("Classified not found");
       }
 
-      // Remove status from updates if present (use specific methods for status changes)
-      const { status, ...safeUpdates } = updates;
+      // Monta o input somente com os campos do contrato do
+      // write-model. `condition` e `photos` chegam como `unknown`
+      // pelo indice aberto de AdminClassifiedData: fora da forma do
+      // contrato (string / lista de strings), sao descartados em
+      // vez de gravados crus. Ids anulaveis no tipo do admin so
+      // sao repassados como string — o contrato do write-model nao
+      // expressa limpeza de vinculo com null.
+      const input: UpdateClassifiedInput = {};
+      if (updates.title !== undefined) input.title = updates.title;
+      if (updates.description !== undefined)
+        input.description = updates.description;
+      if (updates.price !== undefined) input.price = updates.price;
+      if (updates.category !== undefined) input.category = updates.category;
+      if (typeof updates.condition === "string")
+        input.condition = updates.condition;
+      if (Array.isArray(updates.photos))
+        input.photos = updates.photos as string[];
+      if (typeof updates.location_id === "string")
+        input.location_id = updates.location_id;
+      if (typeof updates.category_id === "string")
+        input.category_id = updates.category_id;
+      if (typeof updates.subcategory_id === "string")
+        input.subcategory_id = updates.subcategory_id;
 
       const { data, error } = await supabase
         .from("classifieds")
-        .update(safeUpdates)
+        .update(toClassifiedUpdate(input))
         .eq("id", id)
         .select("*")
         .single();
@@ -538,7 +597,7 @@ class AdminClassifiedsServiceClass {
         logger.error("Error updating classified:", error);
         throw error;
       }
-      
+
       return data as AdminClassifiedData;
     } catch (error) {
       logger.error("Error in updateClassified:", error);
@@ -558,15 +617,19 @@ class AdminClassifiedsServiceClass {
         throw new Error("Classified not found");
       }
 
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await supabase
         .from("classifieds")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) {
         logger.error("Error deleting classified:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Classificado nao encontrado ou sem permissao para excluir.");
 
       return true;
     } catch (error) {
@@ -580,15 +643,19 @@ class AdminClassifiedsServiceClass {
    */
   async approveClassified(id: string): Promise<boolean> {
     try {
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await supabase
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.ACTIVE })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) {
         logger.error("Error approving classified:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Classificado nao encontrado ou sem permissao para aprovar.");
 
       return true;
     } catch (error) {
@@ -602,15 +669,19 @@ class AdminClassifiedsServiceClass {
    */
   async rejectClassified(id: string): Promise<boolean> {
     try {
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await supabase
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.REJECTED })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) {
         logger.error("Error rejecting classified:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Classificado nao encontrado ou sem permissao para rejeitar.");
 
       return true;
     } catch (error) {
@@ -631,15 +702,19 @@ class AdminClassifiedsServiceClass {
         throw new Error("Classified not found");
       }
 
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await supabase
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.SOLD })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) {
         logger.error("Error marking classified as sold:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Classificado nao encontrado ou sem permissao para marcar como vendido.");
 
       return true;
     } catch (error) {
@@ -660,15 +735,19 @@ class AdminClassifiedsServiceClass {
         throw new Error("Classified not found");
       }
 
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await supabase
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.ACTIVE })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) {
         logger.error("Error reactivating classified:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Classificado nao encontrado ou sem permissao para reativar.");
 
       return true;
     } catch (error) {
@@ -683,15 +762,19 @@ class AdminClassifiedsServiceClass {
   async toggleActive(id: string, isActive: boolean): Promise<boolean> {
     try {
       const status = isActive ? CLASSIFIED_STATUS.ACTIVE : CLASSIFIED_STATUS.INACTIVE;
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await supabase
         .from("classifieds")
         .update({ status })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) {
         logger.error("Error toggling classified active status:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Classificado nao encontrado ou sem permissao para alterar.");
 
       return true;
     } catch (error) {

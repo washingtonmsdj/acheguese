@@ -1,5 +1,6 @@
 import { AdminDriverPresenceReadService } from "@/core/admin/services/AdminDriverPresenceReadService";
 import { QUERYABLE_OPEN_RIDE_STATUSES } from "@/core/mobility/core/RideLifecycleStatus";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
@@ -242,16 +243,25 @@ export class MobilityAdminQueryService {
     }
   }
 
-  static async getRideStats(): Promise<{ status: string; final_price?: number }[]> {
+  static async getRideStats(): Promise<
+    { status: string; final_price: number | null; actual_fare: number | null }[]
+  > {
     try {
+      // actual_fare (legado) fora do snapshot de tipos gerado; explicito
+      // como em AdminMobilityAnalyticsReadService. Sem ele, corrida
+      // legada concluida somava 0 no completed_value do admin.
+      type RideStatsRow = Pick<RideRequestRow, "status" | "final_price"> & {
+        actual_fare: number | null;
+      };
       const { data, error } = await mobilityDb
-        .from<Pick<RideRequestRow, "status" | "final_price">>("ride_requests")
-        .select("status, final_price");
+        .from<RideStatsRow>("ride_requests")
+        .select("status, final_price, actual_fare");
 
       if (error) throw error;
       return (data ?? []).map((ride) => ({
         status: ride.status,
-        final_price: ride.final_price ?? undefined,
+        final_price: parseFareMoney(ride.final_price),
+        actual_fare: parseFareMoney(ride.actual_fare),
       }));
     } catch (error) {
       logger.error("MobilityAdminQueryService.getRideStats", error as Error);

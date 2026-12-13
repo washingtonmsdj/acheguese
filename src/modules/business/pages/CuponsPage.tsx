@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { BusinessService } from "@/core/business/services/BusinessService";
 import type { CouponRecord } from "@/core/business/services/business.admin";
+import { resolveCouponAvailability } from "@/core/business/services/couponDiscount";
 import { ALERT_STATUS } from "@/shared/types/constants";
 const tipoIcons: Record<string, string> = {
   porcentagem: "%",
@@ -86,7 +87,13 @@ export default function CuponsPage() {
                   ),
                 )
               : null;
-            const usosRestantes = (cupom.max_usos ?? 100) - (cupom.usos ?? 0);
+            // max_usos NULL = sem limite (nunca inventar 100 usos);
+            // restante nunca negativo (SSOT couponDiscount, onda 24).
+            const disponibilidade = resolveCouponAvailability(
+              cupom.usos,
+              cupom.max_usos,
+            );
+            const usosRestantes = disponibilidade.remaining;
 
             return (
               <motion.div
@@ -130,7 +137,11 @@ export default function CuponsPage() {
                             restantes
                           </span>
                         )}
-                        <span>{usosRestantes} disponiveis</span>
+                        <span>
+                          {usosRestantes === null
+                            ? "usos ilimitados"
+                            : `${usosRestantes} disponiveis`}
+                        </span>
                       </div>
                       <Button
                         size="sm"

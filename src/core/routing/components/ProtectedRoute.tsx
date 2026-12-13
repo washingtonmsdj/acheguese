@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Helmet } from "react-helmet-async";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
@@ -9,6 +10,24 @@ import { useSessionContext } from "@/core/session";
 export interface ProtectedRouteProps {
   children?: ReactNode;
   loadingLabel?: string;
+}
+
+/**
+ * Everything behind this gate is a private, logged-in surface (account,
+ * messages, notifications, business signup, Central). It must never be
+ * indexed: pages that only set a <title> in their own Helmet — or none —
+ * inherit this robots rule from the gate itself, so a new protected page
+ * is noindex by construction instead of by per-page discipline.
+ */
+function ProtectedContent({ children }: { children?: ReactNode }) {
+  return (
+    <>
+      <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
+      {children ? <>{children}</> : <Outlet />}
+    </>
+  );
 }
 
 const PRIVACY_ACCOUNT_PATH = "/conta/privacidade";
@@ -97,7 +116,7 @@ export function ProtectedRoute({
   }
 
   if (isPrivacySurface) {
-    return children ? <>{children}</> : <Outlet />;
+    return <ProtectedContent>{children}</ProtectedContent>;
   }
 
   if (deletionStatusQuery.isPending || deletionStatusQuery.isFetching) {
@@ -134,7 +153,7 @@ export function ProtectedRoute({
     );
   }
 
-  return children ? <>{children}</> : <Outlet />;
+  return <ProtectedContent>{children}</ProtectedContent>;
 }
 
 export default ProtectedRoute;

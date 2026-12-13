@@ -27,6 +27,7 @@ import { mapCommunityEventToEvent } from '../utils/eventAdapters';
 import { useSessionContext } from '@/core/session/hooks/useSessionContext';
 import { useToast } from '@/shared/hooks/use-toast';
 import { eventPublicRoutes } from '@/core/community-events/routes/eventPublicRoutes';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const STEPS = [
   { id: 1, title: 'Informacoes Basicas', icon: FileText },
@@ -138,7 +139,7 @@ export default function EventsOrganizerForm() {
     } catch (error) {
       toast({
         title: 'Erro ao salvar evento',
-        description: error instanceof Error ? error.message : 'Nao foi possivel salvar o evento.',
+        description: getFriendlyErrorMessage(error, 'Nao foi possivel salvar o evento.'),
         variant: 'destructive',
       });
       return null;

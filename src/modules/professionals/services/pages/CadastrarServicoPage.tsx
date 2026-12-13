@@ -31,10 +31,8 @@ import {
 import { useServiceAreaOptions } from "@/modules/professionals/services/hooks/useServiceAreaOptions";
 import { serviceAreasService } from "@/core/service-areas";
 import type { ProfessionalCategory } from "@/core/professional/types";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Tente novamente";
-}
 
 export default function CadastrarServicoPage() {
   const navigate = useNavigate();
@@ -256,7 +254,7 @@ export default function CadastrarServicoPage() {
       logger.error("Error creating professional:", err);
       toast({
         title: "Erro ao cadastrar",
-        description: getErrorMessage(err),
+        description: getFriendlyErrorMessage(err),
         variant: "destructive",
       });
     } finally {

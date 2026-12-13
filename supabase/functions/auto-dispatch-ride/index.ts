@@ -3,6 +3,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import {
   getAllSecurityHeaders,
   isOriginAllowed,
@@ -112,7 +113,7 @@ serve(async (req: Request) => {
 
     console.log(`[AutoDispatch] Starting for ride: ${rideId}`);
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch());
 
     // Buscar dados da corrida
     const { data: ride, error: rideError } = await supabase

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ShoppingBag, Store, Truck } from "lucide-react";
 
 import { ScrollArea, ScrollBar } from "@/shared/components/ui/scroll-area";
@@ -118,25 +118,53 @@ export function CategoryNav({
   onSelect,
   itemCounts,
 }: CategoryNavProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  // Categoria sem item leva a uma seção vazia: fora do trilho.
+  const visibleCategories = categories.filter(
+    (category) => (itemCounts[category.id] ?? 0) > 0,
+  );
+
+  // O chip ativo precisa estar visível no trilho horizontal: ao trocar a
+  // categoria ativa (toque ou atualização do cardápio), rola o trilho até ele.
+  useEffect(() => {
+    if (!activeCategory) return;
+    const button = buttonRefs.current.get(activeCategory);
+    if (!button) return;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    button.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [activeCategory, visibleCategories.length]);
+
+  if (visibleCategories.length === 0) return null;
 
   return (
     <div className="sticky top-[73px] z-20 border-b border-territory-border bg-territory-surface/95 backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <ScrollArea className="w-full">
-          <div ref={scrollRef} className="flex gap-2 py-3">
-            {categories.map((category) => {
+          <div className="flex gap-2 py-3">
+            {visibleCategories.map((category) => {
               const count = itemCounts[category.id] ?? 0;
               const isActive = activeCategory === category.id;
 
               return (
                 <button
                   key={category.id}
+                  ref={(element) => {
+                    if (element) buttonRefs.current.set(category.id, element);
+                    else buttonRefs.current.delete(category.id);
+                  }}
                   type="button"
                   onClick={() => onSelect(category.id)}
-                  aria-pressed={isActive}
+                  aria-current={isActive ? "true" : undefined}
                   className={cn(
-                    "relative whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
+                    "relative inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
                     isActive
                       ? "border-territory-brand bg-territory-brand text-territory-on-image shadow-sm"
                       : "border-territory-border bg-territory-raised text-territory-muted hover:border-territory-brand/35 hover:text-territory-ink",

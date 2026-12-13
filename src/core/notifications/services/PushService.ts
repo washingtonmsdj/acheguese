@@ -7,9 +7,15 @@
 
 import { logger } from '@/shared/utils/logger';
 import {
+  readSupabaseFunctionHttpErrorBody,
   resolveSupabaseFunctionErrorMessage,
   supabase,
 } from '@/integrations/supabase';
+import {
+  parseRetryAfterSeconds,
+  quietHoursRetryMessage,
+  retryAfterMessage,
+} from '../utils/pushRetryAfter';
 
 export interface PushSubscription {
   endpoint: string;
@@ -48,7 +54,12 @@ export interface StoredPushSubscription {
   last_used_at: string | null;
 }
 
-type OperationResult = { success: boolean; error?: string };
+type OperationResult = {
+  success: boolean;
+  error?: string;
+  /** Segundos até poder tentar de novo quando a Edge Function limita (429). */
+  retryAfterSeconds?: number;
+};
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -63,6 +74,40 @@ function errorMessage(error: unknown): string {
 
 async function edgeErrorMessage(error: unknown, fallback: string): Promise<string> {
   return (await resolveSupabaseFunctionErrorMessage(error)) ?? fallback;
+}
+
+/**
+ * Erro de Edge Function sem descartar o retryAfter do rate limit:
+ * o tempo volta no resultado e a mensagem diz quanto esperar.
+ */
+async function edgeErrorResult(
+  error: unknown,
+  fallback: string,
+): Promise<OperationResult> {
+  const payload = await readSupabaseFunctionHttpErrorBody(error);
+  const retryAfterSeconds = parseRetryAfterSeconds(payload);
+  if (retryAfterSeconds !== null) {
+    const isQuietHours =
+      isRecord(payload) && payload.code === 'quiet_hours';
+    return {
+      success: false,
+      error: isQuietHours
+        ? quietHoursRetryMessage(retryAfterSeconds)
+        : retryAfterMessage(retryAfterSeconds),
+      retryAfterSeconds,
+    };
+  }
+  // Corpo já lido uma vez: reaproveitar, sem reler a Response.
+  const payloadMessage =
+    isRecord(payload) &&
+    typeof (payload.error ?? payload.message) === 'string' &&
+    String(payload.error ?? payload.message).trim()
+      ? String(payload.error ?? payload.message).trim()
+      : null;
+  return {
+    success: false,
+    error: payloadMessage ?? (await edgeErrorMessage(error, fallback)),
+  };
 }
 
 function isSuccessfulCommand(data: unknown): boolean {
@@ -129,12 +174,12 @@ export class PushService {
       );
 
       if (configError) {
-        const message = await edgeErrorMessage(
+        const result = await edgeErrorResult(
           configError,
           'Failed to get push configuration',
         );
-        logger.error('Error getting push config:', { message });
-        return { success: false, error: message };
+        logger.error('Error getting push config:', { message: result.error });
+        return result;
       }
 
       if (
@@ -182,9 +227,9 @@ export class PushService {
 
       if (error) {
         await rollbackBrowserSubscription();
-        const message = await edgeErrorMessage(error, 'Failed to store push subscription');
-        logger.error('Error storing push subscription:', { message });
-        return { success: false, error: message };
+        const result = await edgeErrorResult(error, 'Failed to store push subscription');
+        logger.error('Error storing push subscription:', { message: result.error });
+        return result;
       }
 
       if (
@@ -220,9 +265,9 @@ export class PushService {
       });
 
       if (error) {
-        const message = await edgeErrorMessage(error, 'Failed to remove push subscription');
-        logger.error('Error removing push subscription:', { message });
-        return { success: false, error: message };
+        const result = await edgeErrorResult(error, 'Failed to remove push subscription');
+        logger.error('Error removing push subscription:', { message: result.error });
+        return result;
       }
 
       if (!isSuccessfulCommand(data)) {
@@ -285,9 +330,9 @@ export class PushService {
       });
 
       if (error) {
-        const message = await edgeErrorMessage(error, 'Failed to send push notification');
-        logger.error('Error sending push notification:', { message });
-        return { success: false, error: message };
+        const result = await edgeErrorResult(error, 'Failed to send push notification');
+        logger.error('Error sending push notification:', { message: result.error });
+        return result;
       }
 
       if (!isRecord(data) || data.success !== true) {

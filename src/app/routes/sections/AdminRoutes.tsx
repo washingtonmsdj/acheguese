@@ -135,6 +135,11 @@ export function AdminRoutes() {
           />,
         )}
         {adminRoute("locations", <Route path="locations" element={<P.LocationsAdminPage />} />)}
+        {/* Onda SEO 17: sem catch-all, /admin/<rota-inexistente> abria o
+            AdminLayout com o miolo vazio (sem 404). A Central ja tinha o
+            catch-all dela; paridade aqui — e o NotFound nasce sob o gate
+            noindex do AdminLayout (onda 16). */}
+        <Route path="*" element={<P.NotFound />} />
       </Route>
     </Routes>
   );

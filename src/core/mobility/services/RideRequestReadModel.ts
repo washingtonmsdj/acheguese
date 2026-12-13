@@ -13,6 +13,7 @@ export const RIDE_REQUEST_READ_SELECT = [
   "passenger_profile_id",
   "driver_profile_id",
   "source_id",
+  "source_type",
   "ride_mode",
   "origin",
   "destination",

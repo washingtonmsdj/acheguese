@@ -46,8 +46,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Same cache key/path as ssot-tests.yml (onda 4): one shared browser
+      # cache across every ephemeral Ubuntu job, keyed by the lockfile so a
+      # Playwright bump misses exactly and reinstalls.
+      - name: Cache Playwright browsers (shared across jobs)
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
       - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system deps (browser cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Run visual regression (${{ matrix.label }})
         env:

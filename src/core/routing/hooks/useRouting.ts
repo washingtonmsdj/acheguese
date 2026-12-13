@@ -17,6 +17,7 @@ import type {
 } from '../types';
 import type { Coordinates } from '@/core/maps/types';
 import { routingService } from '../instance';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 interface UseRoutingState {
   loading: boolean;
   error: string | null;
@@ -68,7 +69,7 @@ export function useRouting(): UseRoutingResult {
         return response;
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : 'Erro ao calcular rota';
+          getFriendlyErrorMessage(error, 'Erro ao calcular rota');
         setState({ loading: false, error: errorMessage });
         return null;
       }
@@ -86,7 +87,7 @@ export function useRouting(): UseRoutingResult {
         return response;
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : 'Erro ao calcular ETA';
+          getFriendlyErrorMessage(error, 'Erro ao calcular ETA');
         setState({ loading: false, error: errorMessage });
         return null;
       }
@@ -112,7 +113,7 @@ export function useRouting(): UseRoutingResult {
         return response;
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : 'Erro ao calcular ETA';
+          getFriendlyErrorMessage(error, 'Erro ao calcular ETA');
         setState({ loading: false, error: errorMessage });
         return null;
       }

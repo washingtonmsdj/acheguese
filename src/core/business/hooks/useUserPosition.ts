@@ -12,6 +12,7 @@ import {
   GeolocationService,
   isGeolocationPermissionDeniedError,
 } from '@/shared/services/GeolocationService';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface UserPosition {
   latitude: number;
@@ -58,7 +59,7 @@ export function useUserPosition(): UseUserPositionResult {
       });
       if (result.source === 'gps') setHasPermission(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erro ao obter localização');
+      setError(getFriendlyErrorMessage(err, 'Erro ao obter localização'));
       if (isGeolocationPermissionDeniedError(err)) setHasPermission(false);
     } finally {
       setLoading(false);

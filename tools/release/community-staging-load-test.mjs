@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { discardResponseBodyBounded } from "../_shared/bounded-response.mjs";
+import { boundedFetchInit } from "../_shared/bounded-fetch.mjs";
 
 const CONFIRMATION = "STAGING_ONLY_CONFIRMED";
 const DEFAULT_DURATION_SECONDS = 15;
@@ -52,15 +54,28 @@ function boundedInteger(name, fallback, minimum, maximum) {
 async function executeRequest(target, apiKey) {
   const startedAt = performance.now();
   try {
-    const response = await fetch(target, {
-      headers: {
-        Accept: "application/json",
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
-      },
-      method: "GET",
-    });
-    await response.arrayBuffer();
+    // apikey no header: timeout de 30s por requisição e redirect
+    // recusado via política única das ferramentas (onda 19) — uma
+    // requisição pendurada travaria a medição e um 3xx levaria a
+    // chave pra outro host e distorceria o teste.
+    const response = await fetch(
+      target,
+      boundedFetchInit(
+        {
+          headers: {
+            Accept: "application/json",
+            apikey: apiKey,
+            Authorization: `Bearer ${apiKey}`,
+          },
+          method: "GET",
+        },
+        30_000,
+      ),
+    );
+    // Drena por stream contando bytes, sem guardar o corpo (onda 18):
+    // antes o arrayBuffer() materializava a resposta inteira por
+    // requisição do teste de carga. Teto de 16 MB por resposta.
+    await discardResponseBodyBounded(response, 16 * 1024 * 1024);
     return {
       durationMs: performance.now() - startedAt,
       ok: response.ok,

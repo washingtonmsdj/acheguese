@@ -31,7 +31,7 @@ export interface VendedorPerfil extends VendedorWithAds {
     category_slug?: string | null;
     subcategory_slug?: string | null;
     title: string;
-    price: number;
+    price: number | null;
     photos: string[];
     category: string;
     condition: string;

@@ -47,6 +47,7 @@ import {
 import { useSessionContext } from '@/core/session';
 import { TerritorialSelector } from '@/core/location/components/TerritorialSelector';
 import { BRAZILIAN_STATES } from '@/core/location/data/brazilianStates';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type FormPayload = Partial<CreateTouristPointInput> & Record<string, unknown>;
 type LocationSelection = {
@@ -102,7 +103,7 @@ export default function AdminPontosTuristicos() {
       toast({ title: 'Sucesso!', description: 'Ponto turístico criado.' });
     },
     onError: (err: unknown) =>
-      toast({ title: 'Erro', description: err instanceof Error ? err.message : 'Erro ao criar', variant: 'destructive' }),
+      toast({ title: 'Erro', description: getFriendlyErrorMessage(err, 'Erro ao criar'), variant: 'destructive' }),
   });
 
   // Update
@@ -117,7 +118,7 @@ export default function AdminPontosTuristicos() {
       toast({ title: 'Sucesso!', description: 'Ponto turístico atualizado.' });
     },
     onError: (err: unknown) =>
-      toast({ title: 'Erro', description: err instanceof Error ? err.message : 'Erro ao atualizar', variant: 'destructive' }),
+      toast({ title: 'Erro', description: getFriendlyErrorMessage(err, 'Erro ao atualizar'), variant: 'destructive' }),
   });
 
   // Delete

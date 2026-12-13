@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+﻿import { extractErrorMessage, getErrorDetails, getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { mediaService } from "@/core/media/services/MediaService";
 import { useIdentitySaveLogger } from "@/core/public-identity/hooks/useIdentitySaveLogger";
@@ -36,25 +37,6 @@ import {
   EditarServicoSaveBar,
   EditarServicoTabNavigation,
 } from "./EditarServicoPageSections";
-
-function getErrorDetails(error: unknown): { message: string; code?: string } {
-  if (error instanceof Error) {
-    return { message: error.message };
-  }
-
-  if (typeof error === "object" && error !== null) {
-    const candidate = error as { message?: unknown; code?: unknown };
-    return {
-      message:
-        typeof candidate.message === "string"
-          ? candidate.message
-          : "Erro ao salvar",
-      code: typeof candidate.code === "string" ? candidate.code : undefined,
-    };
-  }
-
-  return { message: "Erro ao salvar" };
-}
 
 export default function EditarServicoPage() {
   const { id } = useParams<{ id: string }>();
@@ -318,7 +300,12 @@ export default function EditarServicoPage() {
       const details = getErrorDetails(err);
 
       if (!professionalUpdated && hasSlugChange) {
-        logError(originalSlug, slug, details.message, details.code);
+        logError(
+          originalSlug,
+          slug,
+          extractErrorMessage(err, "Erro ao salvar"),
+          details.code || undefined,
+        );
       }
 
       if (professionalUpdated) {
@@ -331,7 +318,7 @@ export default function EditarServicoPage() {
       } else {
         toast({
           title: "Erro ao atualizar",
-          description: details.message,
+          description: getFriendlyErrorMessage(err, "Erro ao salvar"),
           variant: "destructive",
         });
       }

@@ -11,6 +11,7 @@ import { Switch } from '@/shared/components/ui/switch';
 import { Label } from '@/shared/components/ui/label';
 import { Button } from '@/shared/components/ui/button';
 import { useToast } from '@/shared/hooks/use-toast';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface PrivacySettingsProps {
   profile: Profile;
@@ -26,9 +27,6 @@ interface PrivacySettingsState {
   show_professional_links: boolean;
 }
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 function getInitialSettings(profile: Profile): PrivacySettingsState {
   return {
@@ -59,12 +57,12 @@ export function PrivacySettings({ profile, onUpdate }: PrivacySettingsProps) {
         });
         onUpdate?.(result.data);
       } else {
-        throw new Error(result.error || 'Failed to update settings');
+        throw new Error(result.error || 'Não foi possível salvar as configurações.');
       }
     } catch (error: unknown) {
       toast({
         title: 'Erro ao salvar',
-        description: getErrorMessage(error, 'Não foi possível salvar as configurações.'),
+        description: getFriendlyErrorMessage(error, 'Não foi possível salvar as configurações.'),
         variant: 'destructive',
       });
     } finally {

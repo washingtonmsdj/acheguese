@@ -1,5 +1,6 @@
 import { CATEGORY_ICONS, type TouristPoint, type TouristPointCategory } from '@/core/guide/tourist-points/types';
 import type { LucideIcon } from 'lucide-react';
+import { normalizeNearbyRating } from '@/core/nearby/utils/nearbyRating';
 
 export interface TouristPointCategoryShortcut {
   id: string;
@@ -82,7 +83,7 @@ export function toTouristPointDisplay(point: TouristPoint): TouristPointDisplay 
   return {
     ...point,
     category: resolveCategory((point as TouristPoint & { category?: unknown }).category),
-    rating: Number((point as TouristPoint & { rating?: number }).rating ?? 0),
+    rating: normalizeNearbyRating((point as TouristPoint & { rating?: number }).rating),
     review_count: Number((point as TouristPoint & { total_reviews?: number }).total_reviews ?? 0),
     is_free: priceType === 'free' || priceType === 'gratuito',
     is_accessible: Boolean((point as TouristPoint & { accessibility?: boolean }).accessibility),

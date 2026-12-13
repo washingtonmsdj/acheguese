@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 import type { Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
@@ -175,7 +176,7 @@ export class SafetyEmergencyContactsService {
       logger.error("[SafetyService] Error creating emergency contact:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao criar contato",
+        error: extractErrorMessage(error, "Erro ao criar contato"),
       };
     }
   }
@@ -218,7 +219,7 @@ export class SafetyEmergencyContactsService {
       logger.error("[SafetyService] Error updating emergency contact:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao atualizar contato",
+        error: extractErrorMessage(error, "Erro ao atualizar contato"),
       };
     }
   }
@@ -239,7 +240,7 @@ export class SafetyEmergencyContactsService {
       logger.error("[SafetyService] Error deleting emergency contact:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao deletar contato",
+        error: extractErrorMessage(error, "Erro ao deletar contato"),
       };
     }
   }

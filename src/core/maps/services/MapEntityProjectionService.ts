@@ -22,6 +22,7 @@ import { LAUNCH_URLS } from '@/core/routing/config/territory';
 import { ProfessionalUrlService } from '@/core/professional/services/ProfessionalUrlService';
 import type { MapMarker, MapEntityType, MapEntityStatus, Coordinates } from '../types';
 import { isValidCoordinates } from '../types';
+import { normalizeNearbyRating } from '@/core/nearby/utils/nearbyRating';
 // ============================================
 // INPUT TYPES (Entidades do domínio)
 // ============================================
@@ -300,13 +301,18 @@ export class MapEntityProjectionService {
       score += 50;
     }
 
-    // Rating/avaliação
-    if (entity.rating && typeof entity.rating === 'number') {
-      score += entity.rating * 10;
-    }
+    // Rating/avaliação: inválido (99, NaN, infinito, negativo) vale 0,
+    // nunca premia relevância acima de premium/verificado (onda 6).
+    score += normalizeNearbyRating(
+      typeof entity.rating === 'number' ? entity.rating : undefined,
+    ) * 10;
 
-    // Número de reviews
-    if (entity.review_count && typeof entity.review_count === 'number') {
+    // Número de reviews: só inteiro positivo, com teto; negativo/NaN vale 0.
+    if (
+      typeof entity.review_count === 'number' &&
+      Number.isInteger(entity.review_count) &&
+      entity.review_count > 0
+    ) {
       score += Math.min(entity.review_count, 50);
     }
 
@@ -336,8 +342,19 @@ export class MapEntityProjectionService {
     if (entity.whatsapp !== undefined) metadata.whatsapp = entity.whatsapp;
     if (entity.email !== undefined) metadata.email = entity.email;
     if (entity.website !== undefined) metadata.website = entity.website;
-    if (entity.rating !== undefined) metadata.rating = entity.rating;
-    if (entity.review_count !== undefined) metadata.review_count = entity.review_count;
+    if (entity.rating !== undefined) {
+      metadata.rating = normalizeNearbyRating(
+        typeof entity.rating === 'number' ? entity.rating : undefined,
+      );
+    }
+    if (entity.review_count !== undefined) {
+      metadata.review_count =
+        typeof entity.review_count === 'number' &&
+        Number.isInteger(entity.review_count) &&
+        entity.review_count > 0
+          ? entity.review_count
+          : 0;
+    }
     if (entity.is_verified !== undefined) metadata.is_verified = entity.is_verified;
     if (entity.is_premium !== undefined) metadata.is_premium = entity.is_premium;
     if (entity.created_at !== undefined) metadata.created_at = entity.created_at;

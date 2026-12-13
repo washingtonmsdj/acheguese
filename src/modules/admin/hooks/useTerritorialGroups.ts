@@ -10,6 +10,7 @@ import {
   TerritorialGroupService,
 } from '@/core/territorial';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const service = new TerritorialGroupService();
 
@@ -44,7 +45,7 @@ export function useTerritorialGroups() {
     },
     onError: (error: unknown) => {
       const message =
-        error instanceof Error ? error.message : 'Erro ao alterar status do grupo';
+        getFriendlyErrorMessage(error, 'Erro ao alterar status do grupo');
       toast.error(message);
     },
   });

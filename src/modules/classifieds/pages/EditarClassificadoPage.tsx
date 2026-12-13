@@ -11,6 +11,7 @@ import { Label } from "@/shared/components/ui/label";
 import { useSessionContext } from "@/core/session";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { classifiedUrlService, getClassifiedById, updateClassified } from "@/core/classifieds/services";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function EditarClassificadoPage() {
   const { id } = useParams<{ id: string }>();
@@ -55,7 +56,7 @@ export default function EditarClassificadoPage() {
       return updateClassified(id, activeProfile.id, {
         title: title.trim(),
         description: description.trim(),
-        price: Number(price),
+        price: price.trim() === "" ? null : Number(price),
         category: category.trim(),
         condition: condition.trim(),
         status,
@@ -66,7 +67,7 @@ export default function EditarClassificadoPage() {
       navigate(classifiedUrlService.buildPublicUrl(updatedClassified) ?? appUrls.classifieds.list);
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Falha ao atualizar classificado");
+      toast.error(getFriendlyErrorMessage(err, "Falha ao atualizar classificado"));
     },
   });
 
@@ -120,7 +121,7 @@ export default function EditarClassificadoPage() {
     !description.trim() ||
     !category.trim() ||
     !condition.trim() ||
-    Number(price) <= 0;
+    (price.trim() !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0));
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 space-y-4">

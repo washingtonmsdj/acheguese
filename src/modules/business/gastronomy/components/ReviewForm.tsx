@@ -43,6 +43,7 @@ export function ReviewForm({
 }: ReviewFormProps) {
   const { activeProfile } = useSessionContext();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const starRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [rating, setRating] = useState(initialRating);
   const [hoveredRating, setHoveredRating] = useState(0);
@@ -110,13 +111,49 @@ export function ReviewForm({
 
   const activeRating = hoveredRating || rating;
 
+  // Radiogroup (onda 20): só a estrela selecionada — ou a 1ª, sem
+  // seleção — é tabulável; as setas movem foco e seleção juntas.
+  const tabbableValue = rating > 0 ? rating : 1;
+
+  const handleStarKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    starValue: number,
+  ) => {
+    const current = rating > 0 ? rating : starValue;
+    let next: number | null = null;
+
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        next = Math.min(5, current + 1);
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        next = Math.max(1, current - 1);
+        break;
+      case "Home":
+        next = 1;
+        break;
+      case "End":
+        next = 5;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    setRating(next);
+    setHoveredRating(0);
+    starRefs.current[next - 1]?.focus();
+  };
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Rating */}
       <div className="space-y-2">
         <Label>Sua avaliação *</Label>
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1" role="radiogroup" aria-label="Sua avaliação">
             {Array.from({ length: 5 }).map((_, index) => {
               const starValue = index + 1;
               const isActive = starValue <= activeRating;
@@ -125,11 +162,18 @@ export function ReviewForm({
                 <button
                   key={starValue}
                   type="button"
+                  role="radio"
+                  aria-checked={starValue === rating}
+                  tabIndex={starValue === tabbableValue ? 0 : -1}
+                  ref={(element) => {
+                    starRefs.current[starValue - 1] = element;
+                  }}
                   onClick={() => setRating(starValue)}
+                  onKeyDown={(event) => handleStarKeyDown(event, starValue)}
                   onMouseEnter={() => setHoveredRating(starValue)}
                   onMouseLeave={() => setHoveredRating(0)}
-                  className="transition-transform hover:scale-110"
-                  aria-label={`${starValue} estrelas`}
+                  className="flex h-11 w-11 items-center justify-center rounded-full transition-transform hover:scale-110"
+                  aria-label={starValue === 1 ? "1 estrela" : `${starValue} estrelas`}
                 >
                   <Star
                     className={`h-8 w-8 ${
@@ -173,7 +217,7 @@ export function ReviewForm({
         {photos.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {photos.map((photo, index) => (
-              <div key={photo} className="group relative">
+              <div key={photo} className="relative">
                 <img
                   src={resolveMediaAssetSource(photo) ?? undefined}
                   alt={`Foto ${index + 1}`}
@@ -182,7 +226,7 @@ export function ReviewForm({
                 <button
                   type="button"
                   onClick={() => removePhoto(index)}
-                  className="absolute -right-2 -top-2 rounded-full bg-destructive p-1 text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute -right-2 -top-2 rounded-full bg-destructive p-1 text-destructive-foreground after:absolute after:-inset-3 after:rounded-full after:content-['']"
                   aria-label={`Remover foto ${index + 1}`}
                 >
                   <X className="h-3 w-3" />
@@ -207,6 +251,7 @@ export function ReviewForm({
               type="button"
               variant="outline"
               size="sm"
+              className="h-11"
               disabled={isUploadingPhotos}
               onClick={() => fileInputRef.current?.click()}
             >

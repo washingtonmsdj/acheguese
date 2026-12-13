@@ -8,6 +8,7 @@ import type { TerritoryFilter } from "@/core/location/types";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { postService } from "@/core/posts/services";
 import type { CommunityPostView } from "@/core/posts/views/CommunityPostView";
+import { resolvePostCounts } from "@/shared/utils/postCounts";
 
 interface CommunityPostRecord {
   id: string;
@@ -86,9 +87,7 @@ export function usePostById(
         location_id: post.location_id,
         location: post.location,
         created_at: post.created_at,
-        likes_count: post.likes_count,
-        comments_count: post.comments_count,
-        confirmations_count: post.confirmations_count || 0,
+        ...resolvePostCounts(post),
         is_verified: authorProfile?.verified || false,
         is_liked: interactions.isLiked,
         is_saved: interactions.isSaved,

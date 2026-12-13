@@ -97,7 +97,7 @@ export function createDriverRegistrationFormValues(
   return {
     name: defaults.name?.trim() ?? "",
     licenseNumber: "",
-    licenseCategory: "B",
+    licenseCategory: defaults.vehicleType === "motorcycle" ? "A" : "B",
     licenseExpiry: "",
     licenseState: defaults.state?.trim()?.toUpperCase() ?? "",
     vehicleType: defaults.vehicleType ?? "car",
@@ -145,19 +145,26 @@ export function validateDriverRegistrationInput(input: DriverRegistrationInput):
     throw new Error("Número da CNH é obrigatório");
   }
 
+  if (!/^\d{11}$/.test(input.licenseNumber)) {
+    throw new Error("Número da CNH deve ter 11 dígitos");
+  }
+
   if (!input.licenseCategory) {
     throw new Error("Categoria da CNH é obrigatória");
   }
 
-  if (!input.licenseExpiry) {
-    throw new Error("Validade da CNH é obrigatória");
+  if (!DRIVER_LICENSE_CATEGORIES.includes(input.licenseCategory)) {
+    throw new Error("Categoria da CNH inválida");
   }
 
-  const expiryDate = new Date(`${input.licenseExpiry}T00:00:00`);
-  if (Number.isNaN(expiryDate.getTime())) {
+  const expiryState = resolveDriverLicenseExpiryState(input.licenseExpiry);
+  if (expiryState === "missing") {
+    throw new Error("Validade da CNH é obrigatória");
+  }
+  if (expiryState === "invalid") {
     throw new Error("Validade da CNH inválida");
   }
-  if (expiryDate < new Date(new Date().toDateString())) {
+  if (expiryState === "expired") {
     throw new Error("A CNH informada está vencida");
   }
 
@@ -173,12 +180,20 @@ export function validateDriverRegistrationInput(input: DriverRegistrationInput):
     throw new Error("Placa do veículo é obrigatória");
   }
 
+  if (!isValidVehiclePlate(input.vehiclePlate)) {
+    throw new Error("Placa do veículo inválida");
+  }
+
   if (!input.vehicleModel) {
     throw new Error("Modelo do veículo é obrigatório");
   }
 
   if (!input.vehicleYear || Number.isNaN(input.vehicleYear)) {
     throw new Error("Ano do veículo é obrigatório");
+  }
+
+  if (!Number.isInteger(input.vehicleYear)) {
+    throw new Error("Ano do veículo inválido");
   }
 
   if (
@@ -190,6 +205,92 @@ export function validateDriverRegistrationInput(input: DriverRegistrationInput):
 
   if (!input.vehicleColor) {
     throw new Error("Cor do veículo é obrigatória");
+  }
+
+  if (!DRIVER_VEHICLE_TYPES.includes(input.vehicleType)) {
+    throw new Error("Tipo de veículo inválido");
+  }
+
+  if (!isLicenseCategoryAllowedForVehicle(input.licenseCategory, input.vehicleType)) {
+    throw new Error(
+      input.vehicleType === "motorcycle"
+        ? "Para moto, a CNH precisa ser categoria A ou AB"
+        : "A categoria da CNH não permite conduzir este veículo",
+    );
+  }
+}
+
+export type DriverLicenseExpiryState =
+  | "valid"
+  | "expired"
+  | "missing"
+  | "invalid";
+
+/**
+ * Estado da validade da CNH a partir do valor gravado (data ISO
+ * `YYYY-MM-DD`, mesmo contrato do validador do servidor da onda 2:
+ * vencida somente quando a data é anterior a hoje — o dia do
+ * vencimento ainda é válido). SSOT da regra: o cadastro usa na
+ * escrita e os portões operacionais usam na leitura, porque a
+ * aprovação é um retrato no tempo e a CNH continua vencendo depois
+ * dela. Ausente ou ilegível é fail-closed (nunca "válida").
+ */
+export function resolveDriverLicenseExpiryState(
+  licenseExpiry: string | null | undefined,
+  now: Date = new Date(),
+): DriverLicenseExpiryState {
+  if (licenseExpiry === null || licenseExpiry === undefined) {
+    return "missing";
+  }
+  const value = licenseExpiry.trim();
+  if (!value) return "missing";
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return "invalid";
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const expiryDate = new Date(year, month - 1, day);
+  if (
+    expiryDate.getFullYear() !== year ||
+    expiryDate.getMonth() !== month - 1 ||
+    expiryDate.getDate() !== day
+  ) {
+    return "invalid";
+  }
+
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return expiryDate < today ? "expired" : "valid";
+}
+
+export function isDriverLicenseCurrentlyValid(
+  licenseExpiry: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return resolveDriverLicenseExpiryState(licenseExpiry, now) === "valid";
+}
+
+export function isValidVehiclePlate(value: string): boolean {
+  const compact = value.toUpperCase().replace(/-/g, "");
+  // Placa antiga (ABC1234) ou Mercosul (ABC1D23).
+  return /^[A-Z]{3}\d{4}$/.test(compact) || /^[A-Z]{3}\d[A-Z]\d{2}$/.test(compact);
+}
+
+export function isLicenseCategoryAllowedForVehicle(
+  category: DriverLicenseCategory,
+  vehicleType: DriverVehicleType,
+): boolean {
+  switch (vehicleType) {
+    case "motorcycle":
+      return category === "A" || category === "AB";
+    case "car":
+    case "van":
+      return category !== "A";
+    case "truck":
+      return category === "C" || category === "D" || category === "E";
+    default:
+      return false;
   }
 }
 

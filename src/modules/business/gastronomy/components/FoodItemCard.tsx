@@ -14,6 +14,7 @@ import {
   Flame,
   ChevronRight,
   UtensilsCrossed,
+  BadgeCheck,
 } from 'lucide-react';
 import type { PublicGastronomyFoodItem } from '../types';
 import { formatBrl } from '../utils/currency';
@@ -108,6 +109,15 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
             {item.is_promotion && item.original_price && (
               <div className="rounded-full bg-destructive/90 px-2 py-0.5 text-[10px] font-semibold text-destructive-foreground backdrop-blur-sm">
                 -{Math.round((1 - item.price / item.original_price) * 100)}% OFF
+              </div>
+            )}
+            {item.provenance_verdict === 'verificado' && (
+              <div
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-semibold text-white"
+                aria-label="Preço confirmado com fonte verificada"
+              >
+                <BadgeCheck className="h-3 w-3" aria-hidden="true" />
+                Preço confirmado
               </div>
             )}
           </div>

@@ -14,6 +14,7 @@ import { useHighlightsAdmin } from '@/core/territorial/highlights/useHighlightsA
 import { useTerritoryOptions } from '@/core/territorial/highlights/useTerritoryOptions';
 import { HighlightForm } from '@/modules/admin/pages/HighlightForm';
 import type { TerritorialHighlight, HighlightQuery } from '@/core/territorial/highlights/types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -284,7 +285,7 @@ export default function AdminHighlights() {
             }
           }}
           isSaving={create.isPending || update.isPending}
-          error={create.error?.message ?? update.error?.message ?? null}
+          error={create.error ? getFriendlyErrorMessage(create.error) : update.error ? getFriendlyErrorMessage(update.error) : null}
         />
       )}
       <ConfirmDialog />

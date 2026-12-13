@@ -4,6 +4,8 @@ import {
   type MunicipalNeighborhoodSource,
 } from "./municipal-neighborhood-sources";
 import { createServiceRoleClient, loadSupabaseScriptEnv } from "../supabase/supabase-client";
+import { readResponseJsonBounded } from "../_shared/bounded-response.mjs";
+import { boundedFetchInit } from "../_shared/bounded-fetch.mjs";
 
 loadSupabaseScriptEnv();
 
@@ -144,13 +146,26 @@ async function fetchArcGisFeatures(source: MunicipalNeighborhoodSource): Promise
       f: "json",
     });
     const url = `${source.serviceUrl}/query?${params.toString()}`;
-    const response = await fetch(url);
+    // Timeout de 120s por página e redirect recusado via política
+    // única das ferramentas (onda 19): a página ArcGIS traz geometria
+    // (teto de 32 MB da onda 18), então o prazo é folgado — mas
+    // finito; antes uma página pendurada travava a sincronização.
+    const response = await fetch(
+      url,
+      boundedFetchInit(undefined, 120_000),
+    );
 
     if (!response.ok) {
       throw new Error(`Falha ao buscar ${source.key}: HTTP ${response.status}`);
     }
 
-    const payload = (await response.json()) as ArcGisQueryResponse;
+    // Teto de 32 MB durante a leitura (onda 18): a página ArcGIS traz
+    // geometria (anéis) e é grande por natureza, mas finita por página;
+    // corpo maior é fora do contrato e não vai inteiro pra memória.
+    const payload = (await readResponseJsonBounded(
+      response,
+      32 * 1024 * 1024,
+    )) as ArcGisQueryResponse;
     if (payload.error) {
       throw new Error(
         `ArcGIS retornou erro para ${source.key}: ${payload.error.message ?? "erro sem mensagem"}`,

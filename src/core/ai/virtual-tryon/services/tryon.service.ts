@@ -111,16 +111,19 @@ class TryOnService {
   }
 
   async selectImage(id: string, url: string): Promise<void> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from(this.TABLE)
       .update({ selected_url: url })
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
     if (error) throw error;
+    if (!data?.length) throw new Error('Geração não encontrada ou sem permissão.');
   }
 
   async remove(id: string): Promise<void> {
-    const { error } = await supabase.from(this.TABLE).delete().eq('id', id);
+    const { data, error } = await supabase.from(this.TABLE).delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!data?.length) throw new Error('Geração não encontrada ou sem permissão.');
   }
 
   /** Inicia processamento assíncrono no broker e exige ACK correlacionado. */

@@ -265,15 +265,17 @@ export class CityService {
     updates: Partial<CityMetadata>
   ): Promise<void> {
     try {
-      const { error } = await cityMetadataWriteDb
+      const { data, error } = await cityMetadataWriteDb
         .from('city_metadata')
         .update(updates)
-        .eq('id', cityId);
+        .eq('id', cityId)
+        .select('id');
 
       if (error) {
         logger.error('Error updating city metadata:', error);
         throw error;
       }
+      if (!data?.length) throw new Error('Cidade não encontrada ou sem permissão.');
 
       logger.info('City metadata updated', { cityId, updates });
     } catch (err) {

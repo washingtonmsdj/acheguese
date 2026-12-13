@@ -269,6 +269,10 @@ jobs:
           & npm run test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # No actions/cache here on purpose: this is a persistent self-hosted
+      # runner, so the browser already survives on disk between runs and
+      # `playwright install` is a no-op check. Restoring a cloud cache over
+      # it would add download/extract time and could clobber the local copy.
       - name: Install Playwright Chromium
         run: npx playwright install chromium
 

@@ -28,6 +28,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 function optionalNumber(value: string): number | undefined {
   const trimmed = value.trim();
@@ -139,7 +140,7 @@ export default function AdminTerritoryContent() {
       });
       toast.success("Conteúdo salvo com sucesso.");
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Erro ao salvar");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao salvar"));
     }
   };
 
@@ -154,7 +155,7 @@ export default function AdminTerritoryContent() {
       toast.success("Conteúdo regenerado com IA.");
     } catch (error: unknown) {
       toast.error(
-        error instanceof Error ? error.message : "Erro ao gerar conteúdo",
+        getFriendlyErrorMessage(error, "Erro ao gerar conteúdo"),
       );
     }
   };

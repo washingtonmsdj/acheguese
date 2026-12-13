@@ -151,13 +151,14 @@ export class NeighborhoodBoundaryService {
 
   static async delete(locationId: string): Promise<boolean> {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("neighborhood_boundaries")
         .delete()
-        .eq("location_id", locationId);
+        .eq("location_id", locationId)
+        .select("location_id");
 
       if (error) throw error;
-      return true;
+      return !!data?.length;
     } catch (error) {
       logger.error("[NeighborhoodBoundaryService] Error deleting boundary:", error);
       return false;

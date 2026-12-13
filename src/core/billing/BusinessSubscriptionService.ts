@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase";
 import { BillingService } from "./services/BillingService";
 import { PlanTier, type BusinessSubscription, type SubscriptionStatus } from "./types";
 import { BILLING_SUBSCRIPTION_STATUS } from "./constants/subscription-status";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface ServiceResult<T> {
   data: T | null;
@@ -159,7 +160,7 @@ export class BusinessSubscriptionService {
       };
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Erro ao buscar assinatura";
+        getFriendlyErrorMessage(error, "Erro ao buscar assinatura");
       logger.error("[BusinessSubscriptionService] Erro ao buscar assinatura:", error);
       return { data: null, error: message };
     }
@@ -191,7 +192,7 @@ export class BusinessSubscriptionService {
       return { data: null, error: null };
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Erro ao iniciar alteracao de plano";
+        getFriendlyErrorMessage(error, "Erro ao iniciar alteracao de plano");
       logger.error("[BusinessSubscriptionService] Erro ao iniciar alteracao de plano:", error);
       return { data: null, error: message };
     }

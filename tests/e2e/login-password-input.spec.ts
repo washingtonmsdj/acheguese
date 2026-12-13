@@ -1,11 +1,23 @@
 /**
  * E2E — /login PasswordInput
  *
- * Valida que o campo de senha na página de login:
- *  - Não exibe a checklist de requisitos (showRequirements={false}).
- *  - Exibe apenas a barra de força quando o usuário digita.
- *  - Reage dinamicamente ao valor digitado, aumentando o nível da barra.
+ * Contrato real do produto (onda E2E 6 — divergência spec×produto
+ * resolvida com prova): no concept de auth, o medidor de força é
+ * opt-in do `PasswordInput` (`showStrength`) e **nenhuma tela o liga**:
+ * o LoginPage nem passa a prop, e o CadastroPage passa
+ * `showStrength={false}` explicitamente, usando texto de dica no lugar.
+ * A spec antiga exigia a barra com "Fraca"/"Forte" ao digitar — um
+ * recurso que o produto desligou por desenho (a spec unitária do
+ * componente trava que o medidor só renderiza quando ligado).
+ *
+ * Valida então que o campo de senha na página de login:
+ *  - Não exibe a checklist de requisitos.
+ *  - Não exibe medidor/rótulo de força ao digitar (desenho atual).
  *  - Permite alternar visibilidade (mostrar/ocultar) via botão toggle.
+ *
+ * Se o produto decidir ligar o medidor no login, o caminho é
+ * `showStrength` + `strengthValue={password}` + `showRequirements={false}`
+ * no LoginPage — e esta spec volta a exigir "Fraca"/"Forte".
  */
 
 import { expect, test, type Page } from "@playwright/test";
@@ -18,7 +30,7 @@ async function gotoLogin(page: Page) {
 }
 
 test.describe("/login — PasswordInput", () => {
-  test("não renderiza checklist de requisitos, apenas a barra de força", async ({ page }) => {
+  test("não renderiza checklist de requisitos ao digitar", async ({ page }) => {
     await gotoLogin(page);
     const passwordInput = page.locator("#login-password");
 
@@ -39,20 +51,20 @@ test.describe("/login — PasswordInput", () => {
     await expect(passwordWrapper.locator("ul li")).toHaveCount(0);
   });
 
-  test("mostra a barra de força e reage à qualidade da senha", async ({ page }) => {
+  test("não exibe medidor nem rótulo de força ao digitar (desenho do concept)", async ({ page }) => {
     await gotoLogin(page);
     const passwordInput = page.locator("#login-password");
     const wrapper = passwordInput.locator(
       "xpath=ancestor::div[contains(@class,'space-y-2')][1]",
     );
 
-    // Senha fraca: rótulo "Fraca" visível.
+    // Nem senha fraca nem forte fazem aparecer rótulo de força:
+    // o medidor é opt-in e o login não o liga (ver cabeçalho).
     await passwordInput.fill("abc");
-    await expect(wrapper.getByText(/Fraca/i)).toBeVisible();
+    await expect(wrapper.getByText(/Fraca|Razoável|Boa|Forte/i)).toHaveCount(0);
 
-    // Senha forte: rótulo evolui para "Forte" e ainda sem checklist.
     await passwordInput.fill(PASSWORD_STRONG);
-    await expect(wrapper.getByText(/Forte/i)).toBeVisible();
+    await expect(wrapper.getByText(/Fraca|Razoável|Boa|Forte/i)).toHaveCount(0);
     await expect(wrapper.locator("ul li")).toHaveCount(0);
   });
 

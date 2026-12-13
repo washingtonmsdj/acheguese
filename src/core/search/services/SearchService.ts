@@ -60,6 +60,31 @@ function historyStorageKey(scope: SearchHistoryScope): string {
     : `search_history:${scope}`;
 }
 
+/** Chave de dedupe do histórico: caixa, acento e espaço não duplicam termo. */
+function historyDedupeKey(term: string): string {
+  return term
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function dedupeSearchHistory(terms: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const deduped: string[] = [];
+  for (const term of terms) {
+    const display = term.trim().replace(/\s+/g, " ");
+    if (display.length < 2) continue;
+    const key = historyDedupeKey(display);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(display);
+    if (deduped.length >= 10) break;
+  }
+  return deduped;
+}
+
 const SEARCH_SUGGESTIONS_BY_BUCKET = {
   communities: ["comunidade pituba"],
   businesses: ["restaurantes", "salao de beleza", "pet shop", "farmacia"],
@@ -326,10 +351,12 @@ export class SearchService {
     scope: SearchHistoryScope = "global",
   ): void {
     try {
-      const normalized = query.trim();
+      const normalized = query.trim().replace(/\s+/g, " ");
       if (normalized.length < 2) return;
-      const history = this.getSearchHistory(scope);
-      const updated = [normalized, ...history.filter((item) => item !== normalized)].slice(0, 10);
+      const updated = dedupeSearchHistory([
+        normalized,
+        ...this.getSearchHistory(scope),
+      ]);
       localStorage.setItem(historyStorageKey(scope), JSON.stringify(updated));
     } catch (error) {
       logger.warn("Failed to save search history:", error);
@@ -342,7 +369,9 @@ export class SearchService {
       if (!stored) return [];
       const parsed: unknown = JSON.parse(stored);
       return Array.isArray(parsed)
-        ? parsed.filter((item): item is string => typeof item === "string").slice(0, 10)
+        ? dedupeSearchHistory(
+            parsed.filter((item): item is string => typeof item === "string"),
+          )
         : [];
     } catch {
       return [];

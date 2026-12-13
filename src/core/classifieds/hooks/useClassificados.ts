@@ -11,6 +11,12 @@ import {
 } from "@/core/location/hooks/useTerritoryFilter";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 import type { ClassifiedData } from "../services/types";
+import {
+  matchesClassifiedDonation,
+  matchesClassifiedPrice,
+  matchesClassifiedSearch,
+  normalizeClassifiedPriceRange,
+} from "../services/classifieds.filters";
 import type { TerritoryFilter } from "@/core/location/types";
 export interface ClassificadoWithVendedor {
   id: string;
@@ -18,7 +24,7 @@ export interface ClassificadoWithVendedor {
   slug: string;
   titulo: string;
   descricao: string;
-  preco: number;
+  preco: number | null;
   categoria: string;
   subcategoria?: string | null;
   condition?: string; // novo | seminovo | usado
@@ -54,6 +60,7 @@ interface UseClassificadosOptions {
     sortOrder?: string;
     priceMin?: number;
     priceMax?: number;
+    onlyDonations?: boolean;
   };
   /** Território resolvido pela rota — passar quando dentro de TerritorialLayout */
   routeResolved?: ResolvedTerritory | null;
@@ -94,21 +101,25 @@ export function useClassificados(options: UseClassificadosOptions = {}) {
         }
 
         if (filters?.search) {
-          const s = filters.search.toLowerCase();
           filtered = filtered.filter((item) =>
-            item.title.toLowerCase().includes(s) ||
-            item.category?.toLowerCase().includes(s) ||
-            item.territory.name.toLowerCase().includes(s) ||
-            item.seller_name?.toLowerCase().includes(s)
+            matchesClassifiedSearch(item, filters.search!),
           );
         }
 
-        if (filters?.priceMin) {
-          filtered = filtered.filter((item) => item.price >= filters.priceMin!);
+        if (filters?.onlyDonations) {
+          filtered = filtered.filter((item) =>
+            matchesClassifiedDonation(item.price, true),
+          );
         }
 
-        if (filters?.priceMax) {
-          filtered = filtered.filter((item) => item.price <= filters.priceMax!);
+        const priceRange = normalizeClassifiedPriceRange(
+          filters?.priceMin,
+          filters?.priceMax,
+        );
+        if (priceRange.priceMin !== undefined || priceRange.priceMax !== undefined) {
+          filtered = filtered.filter((item) =>
+            matchesClassifiedPrice(item.price, priceRange),
+          );
         }
 
         mapped = mapToClassificadoList(filtered as ClassifiedData[]);

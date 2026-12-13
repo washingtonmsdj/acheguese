@@ -14,6 +14,7 @@ import { cn } from "@/shared/utils/cn";
 import { logger } from "@/shared/utils/logger";
 import { resolveMediaAssetSources } from "@/core/media";
 import { SafeImage } from "@/shared/components/security/SafeImage";
+import { fetchImageDownload } from "./imageDownload";
 /**
  * Galeria de imagens profissional com lightbox
  *
@@ -79,16 +80,19 @@ export function ImageGallery({
   const handleDownload = async () => {
     const currentImage = images.at(currentIndex) ?? images[0];
     try {
-      const response = await fetch(currentImage);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
+      const download = await fetchImageDownload(currentImage);
+      if (!download) {
+        logger.error("Download de imagem recusado pela validação:", currentImage);
+        return;
+      }
+      const url = window.URL.createObjectURL(download.blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `image-${currentIndex + 1}.jpg`;
+      a.download = `image-${currentIndex + 1}.${download.extension}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (error) {
       logger.error("Error baixar image:", error);
     }

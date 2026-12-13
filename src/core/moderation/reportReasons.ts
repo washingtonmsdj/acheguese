@@ -31,3 +31,18 @@ export function reportReasonOptionsFromLabels<TReason extends string>(
     label: labels[id],
   }));
 }
+
+/**
+ * Status de denuncia persistido fora do enum aceito e erro explicito:
+ * cast cru deixava legado/drift entrar no tipo e a moderacao tratava
+ * estado desconhecido como se fosse um dos validos.
+ */
+export function parsePersistedReportStatus<TStatus extends string>(
+  value: string,
+  allowed: readonly TStatus[],
+): TStatus {
+  if ((allowed as readonly string[]).includes(value)) {
+    return value as TStatus;
+  }
+  throw new Error("Status de denuncia persistido e invalido.");
+}

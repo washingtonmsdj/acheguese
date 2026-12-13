@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { SSOTValidators } from "@/shared/types/constants";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 interface SSOTViolation {
   table: string;
   column: string;
@@ -104,7 +105,7 @@ export function useSSOTMonitoring() {
           lastCheck: new Date().toISOString(),
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Erro desconhecido");
+        setError(getFriendlyErrorMessage(err, "Erro desconhecido"));
       } finally {
         setLoading(false);
       }

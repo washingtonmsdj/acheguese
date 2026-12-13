@@ -68,6 +68,11 @@ export default function CommunicationAgentDashboard() {
     <>
       <Helmet>
         <title>Dashboard | Gestao de Comunicacao Territorial | Achegue-se</title>
+        {/* Onda SEO 21: dashboard de gestao do agente e superficie
+            operacional logada (rascunhos, equipe, agenda, analytics dos
+            proprios canais) — robots FIXO noindex, nofollow, nao o gate
+            do modulo: na ativacao da comunicacao ele viraria indexavel. */}
+        <meta name="robots" content="noindex, nofollow" />
         <meta name="description" content="Dashboard completo para gestao de canais de comunicacao territorial" />
       </Helmet>
 

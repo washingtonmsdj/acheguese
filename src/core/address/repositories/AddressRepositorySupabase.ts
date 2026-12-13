@@ -63,13 +63,19 @@ export class AddressRepositorySupabase implements IAddressRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const { error } = await supabase
+    // Sem .select(), RLS filtrando a linha devolve error=null e nada e
+    // apagado — sucesso falso. Confirmar a linha afetada.
+    const { data, error } = await supabase
       .from(this.tableName)
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
 
     if (error) {
       throw new Error(`Failed to delete address: ${error.message}`);
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error('Failed to delete address: address not found or no permission');
     }
   }
 

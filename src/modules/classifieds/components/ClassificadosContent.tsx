@@ -20,6 +20,7 @@ interface ClassificadosContentProps {
   onSortChange: (sort: string) => void;
   onPriceMinChange: (priceMin: string) => void;
   onPriceMaxChange: (priceMax: string) => void;
+  onOnlyDonationsChange: (onlyDonations: boolean) => void;
   onClearFilters: () => void;
 
   // Actions
@@ -38,6 +39,7 @@ export function ClassificadosContent({
   onSortChange,
   onPriceMinChange,
   onPriceMaxChange,
+  onOnlyDonationsChange,
   onClearFilters,
   onClassificadoClick,
   onLoadMore,
@@ -52,11 +54,13 @@ export function ClassificadosContent({
           sort={filters.sort}
           priceMin={filters.priceMin}
           priceMax={filters.priceMax}
+          onlyDonations={filters.onlyDonations}
           onCategoryChange={onCategoryChange}
           onSearchChange={onSearchChange}
           onSortChange={onSortChange}
           onPriceMinChange={onPriceMinChange}
           onPriceMaxChange={onPriceMaxChange}
+          onOnlyDonationsChange={onOnlyDonationsChange}
           onClearFilters={onClearFilters}
         />
       </div>

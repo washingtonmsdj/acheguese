@@ -75,8 +75,7 @@ export function BusinessSectionCarousel({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-8 gap-1 rounded-full px-2.5 text-[11px] sm:text-xs"
+              className="h-11 min-h-[44px] gap-1 rounded-full px-3 text-[11px] sm:text-xs"
               onClick={handlePrevious}
               disabled={pageIndex === 0}
               aria-label="Ver restaurantes anteriores"
@@ -90,8 +89,7 @@ export function BusinessSectionCarousel({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-8 gap-1 rounded-full px-2.5 text-[11px] sm:text-xs"
+              className="h-11 min-h-[44px] gap-1 rounded-full px-3 text-[11px] sm:text-xs"
               onClick={handleNext}
               disabled={pageIndex >= totalPages - 1}
               aria-label="Ver proximos restaurantes"

@@ -28,7 +28,15 @@ describe('gastronomy premium detail accessibility audit', () => {
     );
     expect(detailHeroSource).toContain('aria-label="Compartilhar estabelecimento"');
 
-    expect(premiumDetailSource).toContain('aria-label={`Filtrar por ${category.name}`}');
+    // Onda 19: o chip do trilho premium navega (rola até a seção), não
+    // filtra — o nome acessível é o texto visível ("Nome (N)") e a
+    // categoria atual é anunciada com aria-current, não aria-pressed.
+    expect(premiumDetailSource).toContain(
+      'aria-current={activeCategory === category.id ? "true" : undefined}',
+    );
+    expect(premiumDetailSource).not.toContain(
+      'aria-label={`Filtrar por ${category.name}`}',
+    );
     expect(premiumDetailSource).toContain('aria-label={`Abrir detalhes de ${item.name}`}');
     expect(premiumDetailSource).toContain('aria-label={`Diminuir quantidade de ${item.name}`}');
     expect(premiumDetailSource).toContain('aria-label={`Aumentar quantidade de ${item.name}`}');

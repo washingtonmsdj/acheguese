@@ -22,6 +22,7 @@ export {
   getTotalProfilesCount,
   getRecentProfiles,
   getProfilesCreatedInPeriod,
+  getProfilesCreatedAtInPeriod,
   isUsernameAvailable,
   getSimilarUsernames,
   getUsernameHistory,

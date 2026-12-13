@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
+import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BookOpen,
@@ -333,6 +335,32 @@ export function EducationDetailPage() {
           }
         />
         <link rel="canonical" href={canonicalUrl} />
+        <meta name="robots" content={moduleSeoRobots('education')} />
+        <meta property="og:title" content={`${institutionName} - Educação em ${cityLabel} | Acheguese`} />
+        <meta
+          property="og:description"
+          content={
+            sanitizePublicEducationText(profile.summary) ||
+            `Conheça ${institutionName}, instituição educacional em ${districtLabel}, ${cityLabel}.`
+          }
+        />
+        <meta property="og:url" content={canonicalUrl} />
+        <meta property="og:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={`${institutionName} - Educação em ${cityLabel} | Acheguese`} />
+        <meta name="twitter:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
+        {moduleSeoRobots('education').startsWith('index') && (
+          <script type="application/ld+json">
+            {JSON.stringify(
+              generateBreadcrumbSchema([
+                { name: 'Início', url: buildPublicAbsoluteUrl('/') },
+                { name: 'Educação', url: buildPublicAbsoluteUrl(showcasePath) },
+                { name: institutionName, url: canonicalUrl },
+              ]),
+            ).replace(/</g, '\\u003c')}
+          </script>
+        )}
       </Helmet>
 
       <section className="relative">

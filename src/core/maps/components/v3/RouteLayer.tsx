@@ -11,6 +11,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { routingService } from '@/core/routing';
 import type { RouteRequest, TransportProfile } from '@/core/routing/types';
 import type { Coordinates } from '@/core/maps/types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 interface RouteLayerProps {
   /** ID do mapa MapLibre */
   mapId: string;
@@ -137,7 +138,7 @@ export function RouteLayer({
         
         onRouteCalculated?.(route);
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Erro ao calcular rota';
+        const errorMessage = getFriendlyErrorMessage(err, 'Erro ao calcular rota');
         setError(errorMessage);
         onError?.(err instanceof Error ? err : new Error(errorMessage));
         logger.error('[RouteLayer] Erro:', err);

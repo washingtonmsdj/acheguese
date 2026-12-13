@@ -12,7 +12,11 @@ type QueryPayload<TRow> = {
 type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   select(columns: string): TableClient<TRow>;
   in(column: string, values: readonly unknown[]): TableClient<TRow>;
+  order(column: string, options: { ascending: boolean }): TableClient<TRow>;
+  range(from: number, to: number): TableClient<TRow>;
 };
+
+const REALTIME_DRIVER_PAGE_SIZE = 1000;
 
 type RealtimeDriverDbClient = {
   from<TRow = Record<string, unknown>>(table: string): TableClient<TRow>;
@@ -64,16 +68,38 @@ function normalizeIdentity(
  * Global/all-time metrics need only rating + verification. Identity, avatar and
  * vehicle data are loaded only for profile IDs that are currently online.
  * Presence itself remains exclusively owned by driver_availability.
+ *
+ * The metric read is exhausted page by page (stable order by profile_id):
+ * a single PostgREST request silently caps at 1000 rows, which would turn
+ * driver totals and the verification rate into numbers about an arbitrary
+ * subset. An error on any page aborts the read — no partial set is ever
+ * returned as if it were the whole set.
+ *
+ * The online directory read is exhausted the same way: the ID set comes
+ * from presence, and past 1000 simultaneously online drivers a single
+ * `.in(...)` request would silently drop the excess from the realtime
+ * panel — the drivers who most need an identity on screen.
  */
 export class AdminMobilityRealtimeDriverReadService {
   static async listMetricRows(): Promise<AdminMobilityRealtimeDriverMetricRow[]> {
     try {
-      const { data, error } = await realtimeDriverDb
-        .from<AdminMobilityRealtimeDriverMetricRow>("driver_data")
-        .select("rating, is_verified");
+      const rows: AdminMobilityRealtimeDriverMetricRow[] = [];
 
-      if (error) throw error;
-      return data ?? [];
+      for (let from = 0; ; from += REALTIME_DRIVER_PAGE_SIZE) {
+        const { data, error } = await realtimeDriverDb
+          .from<AdminMobilityRealtimeDriverMetricRow>("driver_data")
+          .select("rating, is_verified")
+          .order("profile_id", { ascending: true })
+          .range(from, from + REALTIME_DRIVER_PAGE_SIZE - 1);
+
+        if (error) throw error;
+
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < REALTIME_DRIVER_PAGE_SIZE) break;
+      }
+
+      return rows;
     } catch (error) {
       logger.error("AdminMobilityRealtimeDriverReadService.listMetricRows", error as Error);
       throw error;
@@ -86,16 +112,26 @@ export class AdminMobilityRealtimeDriverReadService {
     if (profileIds.length === 0) return [];
 
     try {
-      const { data, error } = await realtimeDriverDb
-        .from<DriverOnlineDirectoryDbRow>("driver_data")
-        .select(
-          "profile_id, rating, total_rides, vehicle_model, vehicle_plate, profiles!inner(name, display_name, avatar_url)",
-        )
-        .in("profile_id", profileIds);
+      const rows: DriverOnlineDirectoryDbRow[] = [];
 
-      if (error) throw error;
+      for (let from = 0; ; from += REALTIME_DRIVER_PAGE_SIZE) {
+        const { data, error } = await realtimeDriverDb
+          .from<DriverOnlineDirectoryDbRow>("driver_data")
+          .select(
+            "profile_id, rating, total_rides, vehicle_model, vehicle_plate, profiles!inner(name, display_name, avatar_url)",
+          )
+          .in("profile_id", profileIds)
+          .order("profile_id", { ascending: true })
+          .range(from, from + REALTIME_DRIVER_PAGE_SIZE - 1);
 
-      return (data ?? []).map((row) => {
+        if (error) throw error;
+
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < REALTIME_DRIVER_PAGE_SIZE) break;
+      }
+
+      return rows.map((row) => {
         const profile = normalizeIdentity(row.profiles);
         return {
           profile_id: row.profile_id,

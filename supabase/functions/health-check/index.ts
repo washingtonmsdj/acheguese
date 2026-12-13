@@ -8,6 +8,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import { getAllSecurityHeaders, rateLimitMiddleware, requireHttpMethod } from "../_shared/security.ts";
 import { requireAdmin } from "../_shared/adminAuth.ts";
 
@@ -61,7 +62,7 @@ serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, withServerSupabaseFetch());
 
     // 1. Check Database
     const dbStart = Date.now();

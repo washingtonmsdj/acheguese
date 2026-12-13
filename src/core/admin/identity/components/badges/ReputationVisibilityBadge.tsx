@@ -9,7 +9,7 @@ import type { ReputationVisibilityBadgeProps } from "../../sections/types";
 
 export function ReputationVisibilityBadge({ source }: ReputationVisibilityBadgeProps) {
   if (source.visibility === "public") {
-    return <Badge className="bg-emerald-600 hover:bg-emerald-600">Publico</Badge>;
+    return <Badge className="bg-success text-success-foreground hover:bg-success">Publico</Badge>;
   }
 
   if (source.visibility === "private") {

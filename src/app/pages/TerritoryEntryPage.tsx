@@ -9,6 +9,7 @@ import {
   resolvePublicTerritoryFallback,
 } from "@/core/routing/utils/publicTerritoryFallbacks";
 import { PRIVACY_POLICY_PATH } from "@/shared/constants/legal";
+import { SEO } from "@/shared/components/seo/SEO";
 import "./TerritoryEntryPage.css";
 
 const LAUNCH_STATE = TERRITORY_CONFIG.launch.state;
@@ -197,6 +198,7 @@ export default function TerritoryEntryPage() {
 
   return (
     <div className="ag-home">
+      <SEO url="/" />
       <a href="#conteudo" className="ag-skip-link">
         Pular para o conteúdo principal
       </a>
@@ -261,9 +263,13 @@ export default function TerritoryEntryPage() {
               <div className="ag-photo-frame">
                 <img
                   src="/images/home/achegue-se-community-hero-v1.webp"
+                  srcSet="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w"
+                  sizes="(max-width: 768px) 100vw, 50vw"
                   alt="Moradores conversando em uma praça de bairro em Salvador"
                   width="1536"
                   height="1024"
+                  fetchPriority="high"
+                  decoding="async"
                 />
                 <div className="ag-photo-shade" aria-hidden="true" />
                 <p className="ag-photo-caption">

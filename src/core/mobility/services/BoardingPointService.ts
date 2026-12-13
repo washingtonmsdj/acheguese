@@ -20,7 +20,6 @@ interface PickupLocationJoin {
   name?: string;
   full_name?: string;
   type?: string;
-  geographic_path?: string;
 }
 
 interface RecentPickupLocationRow {
@@ -41,6 +40,10 @@ function classifyLocationType(locationName: string, locationType?: string): Boar
   return "outro";
 }
 
+// Projecao exata do consumo da agregacao (travada em directReadProjections.spec):
+// de ride_requests so pickup_location_id; do join de locations so id
+// (fallback do locationId), name, full_name (endereco) e type (classificacao).
+// A coluna de caminho geografico da location nao tem nenhum leitor e nao e baixada.
 async function listRecentPickupLocations(): Promise<RecentPickupLocationRow[]> {
   const { data, error } = await supabase
     .from("ride_requests")
@@ -50,8 +53,7 @@ async function listRecentPickupLocations(): Promise<RecentPickupLocationRow[]> {
         id,
         name,
         full_name,
-        type,
-        geographic_path
+        type
       )
     `)
     .not("pickup_location_id", "is", null)

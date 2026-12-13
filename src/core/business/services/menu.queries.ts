@@ -17,6 +17,7 @@ import {
 } from './gastronomy.queries';
 import { resolveGastronomyBusinessId } from './resolveGastronomyBusinessId';
 import { resolveMediaAssetSource } from '@/core/media';
+import { menuItemProvenanceVerdict } from '../dataProvenance';
 import type { GastronomyBusinessFilters } from '../types';
 import type {
   Menu,
@@ -146,6 +147,7 @@ function mapToPublicFoodItem(params: {
     is_gluten_free: item.is_gluten_free,
     orders_count:
       typeof metadata.orders_count === 'number' ? metadata.orders_count : 0,
+    provenance_verdict: menuItemProvenanceVerdict(item.metadata),
   };
 }
 
@@ -443,11 +445,22 @@ export async function getFeaturedMenuItems(businessId: string): Promise<MenuItem
 
     const menuIds = menus.map((m) => m.id);
 
+    // menu_items nao tem menu_id: o vinculo e via categoria
+    // (menu_items.category_id -> menu_categories.menu_id), mesmo padrao de
+    // getPublicMenusWithItems.
+    const { data: categories } = await menuQueriesDb
+      .from<{ id: string }>('menu_categories')
+      .select('id')
+      .in('menu_id', menuIds);
+
+    const categoryIds = (categories || []).map((category) => category.id);
+    if (!categoryIds.length) return [];
+
     //  Buscar itens em destaque
     const { data, error } = await menuQueriesDb
       .from<MenuItemRow>('menu_items')
       .select('*')
-      .in('menu_id', menuIds)
+      .in('category_id', categoryIds)
       .eq('is_available', true)
       .eq('is_featured', true)
       .order('display_order', { ascending: true })
@@ -787,16 +800,25 @@ export async function getPublicFoodItems(params: {
     } else if (featuredOnly) {
       items = await getFeaturedMenuItems(businessId);
     } else {
-      //  Buscar todos os itens do negocio
+      //  Buscar todos os itens do negocio (via categorias dos menus:
+      //  menu_items nao tem menu_id, o vinculo e category_id)
       const menus = await getMenusByBusiness(businessId);
       const menuIds = menus.map((m) => m.id);
-      
+
       if (!menuIds.length) return [];
+
+      const { data: categories } = await menuQueriesDb
+        .from<{ id: string }>('menu_categories')
+        .select('id')
+        .in('menu_id', menuIds);
+
+      const categoryIds = (categories || []).map((category) => category.id);
+      if (!categoryIds.length) return [];
 
       const { data } = await menuQueriesDb
         .from<MenuItemRow>('menu_items')
         .select('*')
-        .in('menu_id', menuIds)
+        .in('category_id', categoryIds)
         .eq('is_available', true)
         .order('display_order', { ascending: true });
 
@@ -895,6 +917,13 @@ export async function getMenuUsageStats(businessId: string): Promise<{
 
     const now = new Date().toISOString();
 
+    // Itens contam pelas categorias dos menus (menu_items nao tem menu_id).
+    const { data: quotaCategories } = await menuQueriesDb
+      .from<{ id: string }>('menu_categories')
+      .select('id')
+      .in('menu_id', menuIds);
+    const quotaCategoryIds = (quotaCategories || []).map((category) => category.id);
+
     const [
       menuItemsCountResult,
       imagesCountResult,
@@ -903,12 +932,12 @@ export async function getMenuUsageStats(businessId: string): Promise<{
       menuQueriesDb
         .from<{ id: string }>('menu_items')
         .select('*', { count: 'exact', head: true })
-        .in('menu_id', menuIds)
+        .in('category_id', quotaCategoryIds)
         .eq('is_available', true),
       menuQueriesDb
         .from<{ id: string }>('menu_items')
         .select('*', { count: 'exact', head: true })
-        .in('menu_id', menuIds)
+        .in('category_id', quotaCategoryIds)
         .eq('is_available', true)
         .not('image_url', 'is', null),
       menuQueriesDb

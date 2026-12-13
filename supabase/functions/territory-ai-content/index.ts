@@ -14,6 +14,7 @@ import {
   readJsonBody,
   requireHttpMethod,
 } from "../_shared/security.ts";
+import { callAiGateway } from "../_ai/gateway.ts";
 
 const ALLOWED_METHODS = "POST, OPTIONS";
 const FUNCTION_NAME = "territory-ai-content";
@@ -364,9 +365,6 @@ async function generateContent(
   supabaseAdmin: AdminClient,
   territorySlug: string,
 ) {
-  const apiKey = Deno.env.get("LOVABLE_API_KEY")?.trim() ?? "";
-  if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
-
   const context = await resolveTerritoryContext(supabaseAdmin, territorySlug);
   const membersText = context.members.length
     ? `O território é formado pelos bairros/localidades: ${context.members.join(", ")}.`
@@ -400,44 +398,41 @@ Retorne JSON puro, sem markdown, exatamente com esta estrutura:
 
 Não invente precisão quando não houver base suficiente. Omita dados incertos e não inclua dados pessoais.`;
 
-  const aiResponse = await fetch(
-    "https://ai.gateway.lovable.dev/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          {
-            role: "system",
-            content:
-              "Responda em JSON puro. Priorize informação urbana factual e não inclua dados pessoais.",
-          },
-          { role: "user", content: prompt },
-        ],
-      }),
+  // Gateway compartilhado (SSOT de URL/credencial/retry/erro), mantendo os
+  // limites mais apertados desta função: 60 s e teto de 1 MB.
+  const result = await callAiGateway({
+    feature: "territory-ai-content",
+    capability: "structured",
+    body: {
+      model: "google/gemini-2.5-flash",
+      messages: [
+        {
+          role: "system",
+          content:
+            "Responda em JSON puro. Priorize informação urbana factual e não inclua dados pessoais.",
+        },
+        { role: "user", content: prompt },
+      ],
     },
-  );
+    timeoutMs: 60_000,
+    maxResponseBytes: 1024 * 1024,
+  });
 
-  if (!aiResponse.ok) {
-    if (aiResponse.status === 429) {
+  if (!result.ok) {
+    if (result.status === 429) {
       throw new RequestValidationError("AI rate limit exceeded");
     }
-    if (aiResponse.status === 402) {
+    if (result.status === 402) {
       throw new RequestValidationError("AI workspace requires funds");
     }
 
-    console.error(
-      "[territory-ai-content] AI gateway error",
-      aiResponse.status,
-    );
+    console.error("[territory-ai-content] AI gateway error", result.status);
     throw new Error("AI gateway error");
   }
 
-  const aiData = await aiResponse.json();
+  const aiData = result.data as
+    | { choices?: Array<{ message?: { content?: unknown } }> }
+    | null;
   const rawContent = aiData?.choices?.[0]?.message?.content;
   if (typeof rawContent !== "string") {
     throw new Error("AI response missing content");

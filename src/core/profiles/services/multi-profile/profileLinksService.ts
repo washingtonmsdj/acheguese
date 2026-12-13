@@ -6,10 +6,9 @@
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import type { ProfileLink, LinkType, ServiceResponse } from './types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type PublicProfileLinkRecord = Record<string, unknown>;
-const errorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback;
 
 export class ProfileLinksService {
   /**
@@ -81,7 +80,7 @@ export class ProfileLinksService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to create link'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível criar o vínculo.'),
       };
     }
   }
@@ -110,7 +109,7 @@ export class ProfileLinksService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to update link'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível atualizar o vínculo.'),
       };
     }
   }
@@ -120,18 +119,24 @@ export class ProfileLinksService {
    */
   static async deleteLink(linkId: string): Promise<ServiceResponse<void>> {
     try {
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada e
+      // apagado — sucesso falso. Confirmar a linha afetada.
+      const { data, error } = await supabase
         .from('profile_links')
         .delete()
-        .eq('id', linkId);
+        .eq('id', linkId)
+        .select('id');
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0) {
+        return { success: false, error: 'Link nao encontrado ou sem permissao para excluir' };
+      }
 
       return { success: true };
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to delete link'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível remover o vínculo.'),
       };
     }
   }
@@ -146,17 +151,25 @@ export class ProfileLinksService {
           .from('profile_links')
           .update({ display_order: link.display_order })
           .eq('id', link.id)
+          // Sem .select(), link filtrado pelo RLS nao muda e ninguem sabe.
+          .select('id')
       );
 
       const results = await Promise.all(updates);
       const failed = results.find((result) => result.error);
       if (failed?.error) throw failed.error;
+      const notApplied = results.some(
+        (result) => !Array.isArray(result.data) || result.data.length === 0,
+      );
+      if (notApplied) {
+        return { success: false, error: 'Algum link nao foi reordenado (nao encontrado ou sem permissao)' };
+      }
 
       return { success: true };
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to reorder links'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível reordenar os vínculos.'),
       };
     }
   }

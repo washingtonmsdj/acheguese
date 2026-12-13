@@ -95,6 +95,35 @@ describe("Delivery module SSOT", () => {
     ).toThrow(/ativo/i);
   });
 
+  it("pedido nao nasce pago, estornado ou em payout", () => {
+    for (const status of [
+      FINANCIAL_STATUS.PAID,
+      FINANCIAL_STATUS.REFUNDED,
+      FINANCIAL_STATUS.PARTIALLY_REFUNDED,
+      FINANCIAL_STATUS.PAYOUT_PENDING,
+      FINANCIAL_STATUS.PAYOUT_SENT,
+      FINANCIAL_STATUS.PAYOUT_FAILED,
+    ]) {
+      expect(() =>
+        PaymentContextService.resolveInitialFinancialStatus(
+          PAYMENT_MODE.DIRECT_TO_MERCHANT,
+          status,
+        ),
+      ).toThrow(/inicial invalido/i);
+    }
+    expect(
+      PaymentContextService.resolveInitialFinancialStatus(
+        PAYMENT_MODE.DIRECT_TO_MERCHANT,
+        FINANCIAL_STATUS.PENDING_PAYMENT,
+      ),
+    ).toBe(FINANCIAL_STATUS.PENDING_PAYMENT);
+    expect(
+      PaymentContextService.resolveInitialFinancialStatus(
+        PAYMENT_MODE.DIRECT_TO_MERCHANT,
+      ),
+    ).toBe(FINANCIAL_STATUS.NOT_APPLICABLE);
+  });
+
   it("calcula breakdown financeiro desacoplado", () => {
     const breakdown = SettlementContextService.calculateFinancialBreakdown({
       items_total: 120,
@@ -123,6 +152,27 @@ describe("Delivery module SSOT", () => {
         courier_amount: 5,
       }),
     ).toThrow(/merchant_net_amount/i);
+  });
+
+  it("rejeita merchant_net_amount explicito inconsistente ou acima do total", () => {
+    expect(() =>
+      SettlementContextService.calculateFinancialBreakdown({
+        items_total: 120, delivery_fee: 10, discount_total: 5,
+        platform_fee_amount: 8, courier_amount: 12, merchant_net_amount: 999,
+      }),
+    ).toThrow(/merchant_net_amount/i);
+    expect(() =>
+      SettlementContextService.calculateFinancialBreakdown({
+        items_total: 120, delivery_fee: 10, discount_total: 5,
+        platform_fee_amount: 8, courier_amount: 12, merchant_net_amount: 100,
+      }),
+    ).toThrow(/inconsistente/i);
+    expect(
+      SettlementContextService.calculateFinancialBreakdown({
+        items_total: 120, delivery_fee: 10, discount_total: 5,
+        platform_fee_amount: 8, courier_amount: 12, merchant_net_amount: 105,
+      }).merchant_net_amount,
+    ).toBe(105);
   });
 
   it("prepara settlement_context para modo futuro sem ativar execucao", () => {

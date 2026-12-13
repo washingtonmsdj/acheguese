@@ -22,6 +22,10 @@ import { VendedorContactBar } from "../components/profile/VendedorContactBar";
 import { classifiedUrlService } from "@/core/classifieds/services";
 import { formatBrlNoCents } from "@/shared/utils/currency";
 import { SafeImage } from "@/shared/components/security/SafeImage";
+import { SEO } from "@/shared/components/seo/SEO";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
+import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
 
 interface VendedorPerfilPageProps {
   internalMessagingEnabled?: boolean;
@@ -49,6 +53,7 @@ export default function VendedorPerfilPage({
   if (isLoading) {
     return (
       <div className="container max-w-4xl mx-auto px-4 py-6 space-y-6">
+        <SEO title="Vendedor" noIndex />
         <Skeleton className="h-8 w-32" />
         <div className="flex gap-4">
           <Skeleton className="h-20 w-20 rounded-full" />
@@ -68,6 +73,7 @@ export default function VendedorPerfilPage({
   if (!vendedor) {
     return (
       <div className="container max-w-4xl mx-auto px-4 py-20 text-center">
+        <SEO title="Vendedor não encontrado" noIndex />
         <Package className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
         <h2 className="text-xl font-bold mb-2">Vendedor não encontrado</h2>
         <p className="text-muted-foreground mb-6">Este perfil não existe ou foi removido.</p>
@@ -83,8 +89,57 @@ export default function VendedorPerfilPage({
     year: "numeric",
   });
 
+  const sellerUrl = classifiedUrlService.buildSellerUrl(vendedor.id);
+  const sellerDescription =
+    vendedor.bio?.slice(0, 160) ||
+    `${vendedor.active_ads_count} anúncio(s) de ${vendedor.name}${vendedor.territory_name ? ` em ${vendedor.territory_name}` : ""} no Achegue-se.`;
+
   return (
     <div className="container max-w-4xl mx-auto px-4 py-6 space-y-6">
+      <SEO
+        title={`${vendedor.name} — vendedor`}
+        description={sellerDescription}
+        image={vendedor.avatar_url || undefined}
+        url={sellerUrl}
+        type="profile"
+        noIndex={!isProductModuleEnabled("classifieds")}
+        structuredData={[
+          {
+          "@context": "https://schema.org",
+          "@type": "ProfilePage",
+          mainEntity: {
+            "@type": "Person",
+            name: vendedor.name,
+            ...(vendedor.avatar_url ? { image: vendedor.avatar_url } : {}),
+            ...(vendedor.bio ? { description: vendedor.bio } : {}),
+            ...(vendedor.total_reviews > 0 && vendedor.avg_rating > 0
+              ? {
+                  aggregateRating: {
+                    "@type": "AggregateRating",
+                    ratingValue: Math.min(5, Math.max(1, vendedor.avg_rating)),
+                    reviewCount: vendedor.total_reviews,
+                    bestRating: 5,
+                    worstRating: 1,
+                  },
+                }
+              : {}),
+          },
+          },
+          // Onda SEO 16: BreadcrumbList standalone — só com o módulo
+          // ativo (mesmo gate do noIndex acima).
+          ...(isProductModuleEnabled("classifieds")
+            ? [
+                generateBreadcrumbSchema([
+                  { name: "Início", url: buildPublicAbsoluteUrl("/") },
+                  {
+                    name: vendedor.name,
+                    url: buildPublicAbsoluteUrl(sellerUrl),
+                  },
+                ]),
+              ]
+            : []),
+        ]}
+      />
       {/* Back button */}
       <button
         onClick={() => navigate(-1)}

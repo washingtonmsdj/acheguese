@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 
 import { requireOperationalAccount } from "../_shared/accountOperational.ts";
 import {
@@ -59,9 +60,9 @@ serve(async (req) => {
 
   const supabaseUrl = getRequiredEnv("SUPABASE_URL");
   const serviceRoleKey = getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY");
-  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, withServerSupabaseFetch({
     auth: { autoRefreshToken: false, persistSession: false },
-  });
+  }));
 
   const token = extractBearerToken(req);
   if (!token) {

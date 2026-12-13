@@ -14,6 +14,7 @@ import {
   invokeSupabaseBroker,
   invokeSupabaseBrokerCommand,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
+import { sanitizeCouponCount } from "@/core/business/services/couponDiscount";
 
 
 export interface CouponRecord {
@@ -32,23 +33,46 @@ export interface CouponRecord {
   is_active: boolean;
 }
 
+const BUSINESS_CLAIMS_PAGE_SIZE = 1000;
+
 /**
  * Buscar reivindicações de empresas
+ *
+ * Leitura exaustiva (admin onda 20): pagina com `.range()` ate
+ * esgotar o conjunto filtrado, com desempate por `id`. Sem isto,
+ * a consulta unica era cortada pelo PostgREST em 1.000 linhas e
+ * as reivindicacoes alem da janela sumiam da tela de moderacao
+ * em silencio. Erro em qualquer pagina preserva a postura
+ * historica do metodo: registra e devolve [] — nenhuma lista
+ * parcial disfarcada de completa.
  */
 export async function getBusinessClaims(filter?: string): Promise<unknown[]> {
   try {
-    let query = supabase
-      .from("business_claims")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const rows: unknown[] = [];
+    let from = 0;
 
-    if (filter && filter !== "todos") {
-      query = query.eq("status", filter);
+    for (;;) {
+      let query = supabase
+        .from("business_claims")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+
+      if (filter && filter !== "todos") {
+        query = query.eq("status", filter);
+      }
+
+      const { data, error } = await query.range(
+        from,
+        from + BUSINESS_CLAIMS_PAGE_SIZE - 1,
+      );
+      if (error) throw error;
+
+      const page = data ?? [];
+      rows.push(...page);
+      if (page.length < BUSINESS_CLAIMS_PAGE_SIZE) return rows;
+      from += BUSINESS_CLAIMS_PAGE_SIZE;
     }
-
-    const { data, error } = await query;
-    if (error) throw error;
-    return data || [];
   } catch (error) {
     logger.error("Error fetching business claims:", error);
     return [];
@@ -188,6 +212,53 @@ export async function getBusinessesCreatedInPeriod(
       method: "getBusinessesCreatedInPeriod",
     });
     return 0;
+  }
+}
+
+/**
+ * Timestamps de empresas criadas em período.
+ * Fonte do gráfico de atividade do dashboard admin (onda 6b):
+ * devolve os created_at da janela [startDate, endDate), paginando
+ * até esgotar — sem o teto silencioso do getRecentBusinesses(10).
+ * Erro propaga (a variante de contagem acima devolve 0; zerar a
+ * série do gráfico em silêncio é o defeito que a onda corrige).
+ */
+export async function getBusinessesCreatedAtInPeriod(
+  startDate: Date,
+  endDate: Date,
+): Promise<string[]> {
+  const pageSize = 1000;
+  const createdAt: string[] = [];
+
+  try {
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await supabase
+        .from("business_data")
+        .select("created_at")
+        .gte("created_at", startDate.toISOString())
+        .lt("created_at", endDate.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) {
+        throw error;
+      }
+
+      const page = (data as Array<{ created_at: string }> | null) ?? [];
+      page.forEach((row) => createdAt.push(row.created_at));
+      if (page.length < pageSize) break;
+    }
+
+    return createdAt;
+  } catch (error) {
+    logger.error("Error getting business timestamps in period", error as Error, {
+      service: "BusinessAdmin",
+      method: "getBusinessesCreatedAtInPeriod",
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+    });
+    throw error;
   }
 }
 
@@ -389,6 +460,18 @@ export async function revokeBusinessInstitutionScope(
   }
 }
 
+// Leitura publica fail-closed (SSOT couponDiscount, pagamentos
+// onda 24): contagem presente-mas-invalida nunca chega crua na
+// pagina — usos invalido vira 0 e max_usos invalido vira null
+// (sem limite, nunca um numero inventado).
+function sanitizeCouponRecord(row: CouponRecord): CouponRecord {
+  return {
+    ...row,
+    usos: sanitizeCouponCount(row.usos) ?? 0,
+    max_usos: sanitizeCouponCount(row.max_usos),
+  };
+}
+
 /**
  * Cupons ativos
  */
@@ -404,7 +487,9 @@ export async function getActiveCoupons(): Promise<CouponRecord[]> {
       logger.error("Error fetching coupons:", error);
       return [];
     }
-    return data ?? [];
+    return (data ?? []).map((row) =>
+      sanitizeCouponRecord(row as CouponRecord),
+    );
   } catch (error) {
     logger.error("Error in getActiveCoupons:", error);
     return [];
@@ -426,7 +511,7 @@ export async function getCouponById(id: string): Promise<CouponRecord | null> {
       logger.error("Error fetching coupon:", error);
       return null;
     }
-    return data;
+    return data ? sanitizeCouponRecord(data as CouponRecord) : null;
   } catch (error) {
     logger.error("Error in getCouponById:", error);
     return null;

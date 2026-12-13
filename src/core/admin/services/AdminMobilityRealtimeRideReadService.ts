@@ -2,6 +2,7 @@ import { QUERYABLE_OPEN_RIDE_STATUSES } from "@/core/mobility/core/RideLifecycle
 import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -73,7 +74,12 @@ export class AdminMobilityRealtimeRideReadService {
         );
 
       if (error) throw error;
-      return data ?? [];
+      // Fare inválido vira ausência na fronteira (SSOT fareMoney).
+      return (data ?? []).map((row) => ({
+        ...row,
+        final_price: parseFareMoney(row.final_price),
+        actual_fare: parseFareMoney(row.actual_fare),
+      }));
     } catch (error) {
       logger.error("AdminMobilityRealtimeRideReadService.listMetricRows", error as Error);
       throw error;
@@ -90,7 +96,11 @@ export class AdminMobilityRealtimeRideReadService {
         .in("status", QUERYABLE_OPEN_RIDE_STATUSES);
 
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []).map((row) => ({
+        ...row,
+        final_price: parseFareMoney(row.final_price),
+        suggested_price: parseFareMoney(row.suggested_price),
+      }));
     } catch (error) {
       logger.error("AdminMobilityRealtimeRideReadService.listOpenRideRows", error as Error);
       throw error;

@@ -360,7 +360,8 @@ export const SORT_OPTIONS: { value: VagaSortOption; label: string }[] = [
 
 /** Formata salário para exibição */
 export function formatSalary(vaga: Vaga): string {
-  if (vaga.salarioTexto) return vaga.salarioTexto;
+  // Texto em branco nao e salario: cai pra faixa numerica / "A combinar".
+  if (vaga.salarioTexto && vaga.salarioTexto.trim().length > 0) return vaga.salarioTexto;
   
   const formatValue = formatBrlFromCentsNoCents;
 

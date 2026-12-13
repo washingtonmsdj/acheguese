@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { Helmet } from "react-helmet-async";
+import { SEO } from "@/shared/components/seo/SEO";
 import {
   AlertTriangle,
   CheckCircle,
@@ -221,9 +221,7 @@ export default function DPOContactPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Contato com o DPO</title>
-      </Helmet>
+      <SEO title="Contato com o encarregado de dados" description="Canal oficial para pedidos de titular, denúncias e temas de tratamento de dados." url="/dpo" />
 
       <PublicInfoPageShell
         eyebrow="Privacidade e LGPD"

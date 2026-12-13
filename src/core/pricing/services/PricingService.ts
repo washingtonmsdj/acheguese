@@ -6,6 +6,7 @@
  * as server-owned quotes. This service must not calculate customer fares.
  */
 import { invokeNullableSupabaseBroker } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import type { Json, Tables, TablesInsert } from "@/integrations/supabase";
 import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
@@ -88,6 +89,68 @@ function providerError(error: unknown): {
     code: value?.code || "",
     hint: value?.hint || "",
   };
+}
+
+/**
+ * Dinheiro de regra de pricing fail-closed (onda 19): antes, mapToRule
+ * fazia Number(...) cru — negativo/NaN/>2 casas do banco viravam regra
+ * "válida" — e createRule/updateRule gravavam o parseFloat do diálogo
+ * admin sem validar. Campo monetário inválido nunca vira número:
+ * na leitura rejeita a regra; na escrita barra antes do banco.
+ */
+function requiredRuleMoney(value: unknown, field: string): number {
+  const parsed = parseFareMoney(value);
+  if (parsed === null) {
+    throw PricingError.validation(
+      `Persisted pricing rule has invalid ${field}.`,
+    );
+  }
+  return parsed;
+}
+
+function assertWritableRuleMoney(
+  values: Partial<PricingRule>,
+  requireCoreFields: boolean,
+): void {
+  const coreFields = [
+    "baseFare",
+    "pricePerKm",
+    "pricePerMinute",
+    "minimumFare",
+  ] as const;
+  for (const field of coreFields) {
+    if (values[field] === undefined) {
+      if (requireCoreFields) {
+        throw PricingError.validation(`Pricing rule requires ${field}.`);
+      }
+      continue;
+    }
+    if (parseFareMoney(values[field]) === null) {
+      throw PricingError.validation(`Invalid ${field} for pricing rule.`);
+    }
+  }
+  if (
+    values.maximumFare !== undefined &&
+    values.maximumFare !== null &&
+    parseFareMoney(values.maximumFare) === null
+  ) {
+    throw PricingError.validation("Invalid maximumFare for pricing rule.");
+  }
+  const minimum = parseFareMoney(values.minimumFare);
+  const maximum = parseFareMoney(values.maximumFare);
+  if (minimum !== null && maximum !== null && maximum < minimum) {
+    throw PricingError.validation(
+      "maximumFare must not be lower than minimumFare.",
+    );
+  }
+  for (const fee of values.additionalFees ?? []) {
+    if (
+      parseFareMoney(fee.amount) === null ||
+      (fee.type !== "fixed" && fee.type !== "percentage")
+    ) {
+      throw PricingError.validation("Invalid additional fee for pricing rule.");
+    }
+  }
 }
 
 function assertNoClientPeakSchedule(
@@ -203,6 +266,7 @@ export class PricingService {
     performedBy: string,
   ): Promise<void> {
     assertNoClientPeakSchedule(updates.peakHourMultipliers);
+    assertWritableRuleMoney(updates, false);
     if (updates.additionalFees !== undefined) {
       throw PricingError.validation(
         "Additional fee replacement is not supported by updateRule.",
@@ -300,6 +364,7 @@ export class PricingService {
     performedBy: string,
   ): Promise<string> {
     assertNoClientPeakSchedule(rule.peakHourMultipliers);
+    assertWritableRuleMoney(rule, true);
 
     try {
       let ruleId: string;
@@ -416,35 +481,58 @@ export class PricingService {
   ): PricingRule {
     const peakHourMultipliers: NonNullable<PricingRule["peakHourMultipliers"]> = {};
     for (const multiplier of multipliers) {
+      const value = Number(multiplier.multiplier);
+      if (!Number.isFinite(value) || value <= 0) continue;
       if (multiplier.period_type === "morning") {
-        peakHourMultipliers.morning = Number(multiplier.multiplier);
+        peakHourMultipliers.morning = value;
       } else if (multiplier.period_type === "afternoon") {
-        peakHourMultipliers.afternoon = Number(multiplier.multiplier);
+        peakHourMultipliers.afternoon = value;
       } else if (multiplier.period_type === "night") {
-        peakHourMultipliers.night = Number(multiplier.multiplier);
+        peakHourMultipliers.night = value;
       }
     }
 
-    const additionalFees: AdditionalFee[] = fees.map((fee) => ({
-      id: String(fee.id ?? ""),
-      label: String(fee.label ?? ""),
-      amount: Number(fee.amount),
-      type: String(fee.fee_type ?? "fixed") as "fixed" | "percentage",
-      reason: String(fee.reason ?? ""),
-    }));
+    const additionalFees: AdditionalFee[] = [];
+    for (const fee of fees) {
+      const amount = parseFareMoney(fee.amount);
+      if (
+        amount === null ||
+        (fee.fee_type !== "fixed" && fee.fee_type !== "percentage")
+      ) {
+        continue;
+      }
+      additionalFees.push({
+        id: String(fee.id ?? ""),
+        label: String(fee.label ?? ""),
+        amount,
+        type: fee.fee_type,
+        reason: String(fee.reason ?? ""),
+      });
+    }
+
+    const minimumFare = requiredRuleMoney(data.minimum_fare, "minimum_fare");
+    const maximumFare =
+      data.maximum_fare === null || data.maximum_fare === undefined
+        ? undefined
+        : requiredRuleMoney(data.maximum_fare, "maximum_fare");
+    if (maximumFare !== undefined && maximumFare < minimumFare) {
+      throw PricingError.validation(
+        "Persisted pricing rule has maximum_fare lower than minimum_fare.",
+      );
+    }
 
     return {
       id: String(data.id ?? ""),
       mode: String(data.mode ?? "ride") as PricingMode,
       name: String(data.name ?? ""),
-      baseFare: Number(data.base_fare),
-      pricePerKm: Number(data.price_per_km),
-      pricePerMinute: Number(data.price_per_minute),
-      minimumFare: Number(data.minimum_fare),
-      maximumFare:
-        data.maximum_fare === null || data.maximum_fare === undefined
-          ? undefined
-          : Number(data.maximum_fare),
+      baseFare: requiredRuleMoney(data.base_fare, "base_fare"),
+      pricePerKm: requiredRuleMoney(data.price_per_km, "price_per_km"),
+      pricePerMinute: requiredRuleMoney(
+        data.price_per_minute,
+        "price_per_minute",
+      ),
+      minimumFare,
+      maximumFare,
       peakHourMultipliers:
         Object.keys(peakHourMultipliers).length > 0
           ? peakHourMultipliers

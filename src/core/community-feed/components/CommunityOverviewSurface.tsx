@@ -15,6 +15,7 @@ import {
   Megaphone,
   Newspaper,
   MessageCircle,
+  Search,
   Share2,
   Store,
   Tag,
@@ -63,6 +64,9 @@ import {
   COMMUNITY_FEED_SORT_FILTERS,
   type CommunityFeedSortType,
 } from "@/core/community-feed/utils/communityFeedTab";
+import { filterPostsBySearchText } from "@/core/community-feed/utils/communityFeedSearch";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
+import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
 import {
   LandingFeaturedService,
   type FeaturedBusiness,
@@ -109,6 +113,8 @@ export interface CommunityOverviewSurfaceProps {
   activeView?: CommunityOverviewView;
   onViewChange?: (view: CommunityOverviewView) => void;
   activeSection?: CommunityOverviewSection;
+  initialSearchText?: string;
+  onSearchTextChange?: (searchText: string) => void;
   children?: React.ReactNode;
 }
 
@@ -192,24 +198,15 @@ function EventPreviewItem({ event }: { event: PublicEvent }) {
 }
 
 function getGroupMembersCount(group: GroupRow): number {
-  if (
-    typeof group.members_count === "number" &&
-    Number.isFinite(group.members_count)
-  ) {
-    return group.members_count;
-  }
-
   if (typeof group.members_count === "string") {
-    const parsed = Number(group.members_count);
-    return Number.isFinite(parsed) ? parsed : 0;
+    return sanitizePostCount(Number(group.members_count));
   }
 
   if (Array.isArray(group.members_count) && group.members_count[0]) {
-    const count = group.members_count[0].count;
-    return Number.isFinite(count) ? count : 0;
+    return sanitizePostCount(group.members_count[0].count);
   }
 
-  return 0;
+  return sanitizePostCount(group.members_count);
 }
 
 function GroupPreviewItem({ group, href }: { group: GroupRow; href: string }) {
@@ -292,7 +289,10 @@ function getPublicPostSummary(post: DiscussionPreviewPost): string | null {
 }
 
 function getPostEngagement(post: DiscussionPreviewPost): number {
-  return (post.comments_count ?? 0) * 2 + (post.likes_count ?? 0);
+  return (
+    sanitizePostCount(post.comments_count) * 2 +
+    sanitizePostCount(post.likes_count)
+  );
 }
 
 function DiscussionPreviewItem({ post }: { post: DiscussionPreviewPost }) {
@@ -312,7 +312,7 @@ function DiscussionPreviewItem({ post }: { post: DiscussionPreviewPost }) {
             {getPublicPostPreview(post.content, 76)}
           </span>
           <span className="mt-0.5 flex items-center gap-2 text-xs text-territory-muted">
-            <span>{post.comments_count ?? 0} respostas</span>
+            <span>{sanitizePostCount(post.comments_count)} respostas</span>
             <span aria-hidden="true">-</span>
             <span>{formatPublicPostDate(post.created_at)}</span>
           </span>
@@ -887,6 +887,8 @@ export function CommunityOverviewSurface({
   activeView,
   onViewChange,
   activeSection,
+  initialSearchText = "",
+  onSearchTextChange,
   children,
 }: CommunityOverviewSurfaceProps) {
   const routeLocation = useLocation();
@@ -909,6 +911,20 @@ export function CommunityOverviewSurface({
   const [feedContextTab, setFeedContextTab] =
     useState<CommunityFeedContextTab>("feed");
   const [postSort, setPostSort] = useState<CommunityFeedSortType>("popular");
+  const [feedSearchText, setFeedSearchText] = useState(initialSearchText);
+
+  useEffect(() => {
+    setFeedSearchText(initialSearchText);
+  }, [initialSearchText]);
+
+  const handleFeedSearchTextChange = useCallback(
+    (value: string) => {
+      setFeedSearchText(value);
+      onSearchTextChange?.(value);
+    },
+    [onSearchTextChange],
+  );
+  const isFeedSearching = feedSearchText.trim().length > 0;
   const [mobileSectionsExpanded, setMobileSectionsExpanded] = useState(false);
   const [internalView, setInternalView] =
     useState<CommunityOverviewView>("feed");
@@ -1110,7 +1126,10 @@ export function CommunityOverviewSurface({
   });
 
   const previewGroups = groupsPage?.items ?? [];
-  const displayPosts: DiscussionPreviewPost[] = visiblePosts;
+  const displayPosts: DiscussionPreviewPost[] = useMemo(
+    () => filterPostsBySearchText(visiblePosts, feedSearchText),
+    [feedSearchText, visiblePosts],
+  );
   const displayBusinesses = businesses;
   const displayServices = services;
   const displayClassifieds = classifieds;
@@ -1149,7 +1168,8 @@ export function CommunityOverviewSurface({
     if (postSort === "most_commented") {
       return posts.sort(
         (left, right) =>
-          (right.comments_count ?? 0) - (left.comments_count ?? 0) ||
+          sanitizePostCount(right.comments_count) -
+            sanitizePostCount(left.comments_count) ||
           newestFirst(left, right),
       );
     }
@@ -1398,6 +1418,9 @@ export function CommunityOverviewSurface({
   const focusShortcutLinks = focusShortcutCandidates.filter(
     (item) => !item.surface || isLaunchSurfaceEnabled(item.surface),
   );
+  const primaryModuleLinks = moduleLinks.slice(0, 3);
+  const secondaryModuleLinks = moduleLinks.slice(3);
+  const hasSecondaryModuleLinks = secondaryModuleLinks.length > 0;
 
   return (
     <div
@@ -1552,8 +1575,13 @@ export function CommunityOverviewSurface({
         </section>
 
         <div className="sm:hidden" data-community-mobile-primary-nav="true">
-          <div className="grid grid-cols-4 gap-1.5">
-            {moduleLinks.slice(0, 3).map((item) => (
+          <div
+            className={cn(
+              "grid gap-1.5",
+              hasSecondaryModuleLinks ? "grid-cols-4" : "grid-cols-3",
+            )}
+          >
+            {primaryModuleLinks.map((item) => (
               <ModuleNavLink
                 key={item.key}
                 item={item}
@@ -1567,10 +1595,11 @@ export function CommunityOverviewSurface({
                 )}
               />
             ))}
-            <button
-              type="button"
-              data-community-sections-trigger="true"
-              onClick={() => setMobileSectionsExpanded((current) => !current)}
+            {hasSecondaryModuleLinks ? (
+              <button
+                type="button"
+                data-community-sections-trigger="true"
+                onClick={() => setMobileSectionsExpanded((current) => !current)}
               className={cn(
                 "inline-flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-territory-border bg-territory-surface px-1 text-[0.625rem] font-semibold leading-none text-territory-muted transition-colors hover:text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-focus min-[360px]:text-[0.6875rem] min-[480px]:min-h-11 min-[480px]:flex-row min-[480px]:gap-1.5 min-[480px]:px-2",
                 (mobileSectionsExpanded || isEmbeddedModule) &&
@@ -1579,18 +1608,22 @@ export function CommunityOverviewSurface({
               aria-expanded={mobileSectionsExpanded}
               aria-controls={mobileSectionsId}
             >
-              <LayoutGrid className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Seções</span>
-            </button>
+                <LayoutGrid
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Seções</span>
+              </button>
+            ) : null}
           </div>
-          {mobileSectionsExpanded ? (
+          {hasSecondaryModuleLinks && mobileSectionsExpanded ? (
             <nav
               id={mobileSectionsId}
               data-community-sections-menu="true"
               className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-territory-border bg-territory-raised p-2 shadow-territory-highlight"
               aria-label="Outras seções da comunidade"
             >
-              {moduleLinks.slice(3).map((item) => (
+              {secondaryModuleLinks.map((item) => (
                 <ModuleNavLink
                   key={item.key}
                   item={item}
@@ -1717,6 +1750,40 @@ export function CommunityOverviewSurface({
                     {feedContextTab === "feed" ? (
                       <>
                         <SurfacePanel className="p-2.5">
+                          <div className="mb-3 flex min-w-0 items-center gap-2">
+                            <div className="relative min-w-0 flex-1">
+                              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-territory-muted" />
+                              <input
+                                type="search"
+                                value={feedSearchText}
+                                onChange={(event) =>
+                                  handleFeedSearchTextChange(event.target.value)
+                                }
+                                placeholder={
+                                  COMMUNITY_FEED_COPY.searchPlaceholder
+                                }
+                                aria-label={COMMUNITY_FEED_COPY.searchAriaLabel}
+                                className="min-h-11 w-full min-w-0 rounded-full border border-territory-border bg-territory-raised py-2 pl-9 pr-3 text-sm text-territory-ink outline-none transition-colors placeholder:text-territory-muted focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40"
+                              />
+                            </div>
+                            {isFeedSearching ? (
+                              <button
+                                type="button"
+                                onClick={() => handleFeedSearchTextChange("")}
+                                aria-label={
+                                  COMMUNITY_FEED_COPY.clearSearchAriaLabel
+                                }
+                                className="flex min-h-11 shrink-0 items-center rounded-full border border-territory-border bg-territory-raised px-3 text-xs font-semibold text-territory-muted transition-colors hover:text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                              >
+                                {COMMUNITY_FEED_COPY.clearSearchLabel}
+                              </button>
+                            ) : null}
+                          </div>
+                          <p role="status" aria-live="polite" className="sr-only">
+                            {isFeedSearching
+                              ? `${displayPosts.length} publicações encontradas para "${feedSearchText.trim()}"`
+                              : ""}
+                          </p>
                           <CommunityPostSortControls
                             value={postSort}
                             onChange={setPostSort}
@@ -1738,8 +1805,9 @@ export function CommunityOverviewSurface({
                             </p>
                           ) : displayPosts.length === 0 ? (
                             <p className="rounded-xl border border-dashed border-territory-border bg-territory-raised px-3 py-8 text-center text-sm text-territory-muted">
-                              Nenhuma publicação pública encontrada neste
-                              território.
+                              {isFeedSearching
+                                ? `Nenhuma publicação encontrada para "${feedSearchText.trim()}" nas publicações já carregadas deste território.`
+                                : "Nenhuma publicação pública encontrada neste território."}
                             </p>
                           ) : (
                             <div className="space-y-3">
@@ -1820,7 +1888,7 @@ export function CommunityOverviewSurface({
                                         className="inline-flex items-center gap-1.5 hover:text-territory-ink"
                                       >
                                         <MessageCircle className="h-3.5 w-3.5" />
-                                        {post.comments_count ?? 0}
+                                        {sanitizePostCount(post.comments_count)}
                                       </button>
                                       <button
                                         type="button"
@@ -1828,7 +1896,7 @@ export function CommunityOverviewSurface({
                                         className="inline-flex items-center gap-1.5 hover:text-territory-ink"
                                       >
                                         <Heart className="h-3.5 w-3.5" />
-                                        {post.likes_count ?? 0}
+                                        {sanitizePostCount(post.likes_count)}
                                       </button>
                                       <button
                                         type="button"

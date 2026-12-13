@@ -7,7 +7,11 @@
 import { supabase } from "@/integrations/supabase";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { trackError } from "@/shared/utils/errorTracking";
+import { CommentError } from "../types";
 import type { Comment, CreateCommentData, UpdateCommentData } from "../types";
+
+export { CommentError };
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const TABLE = "comments";
 const LIKES_TABLE = "comment_likes";
@@ -36,21 +40,6 @@ interface CommentsDbClient {
 }
 
 const commentsDb = supabase as unknown as CommentsDbClient;
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Erro desconhecido";
-}
-
-export class CommentError extends Error {
-  constructor(
-    message: string,
-    public code: string,
-    public statusCode?: number,
-  ) {
-    super(message);
-    this.name = "CommentError";
-  }
-}
 
 /**
  * Cria um novo comentário
@@ -149,12 +138,14 @@ export async function updateComment(
  */
 export async function deleteComment(commentId: string): Promise<boolean> {
   try {
-    const { error } = await commentsDb
+    const { data, error } = await commentsDb
       .from(TABLE)
       .delete()
-      .eq("id", commentId);
+      .eq("id", commentId)
+      .select("id");
 
     if (error) throw error;
+    if (!data?.length) return false;
     return true;
   } catch (error) {
     trackError(error as Error, {
@@ -191,7 +182,7 @@ export async function likeComment(
       action: "likeComment",
       metadata: { commentId },
     });
-    return { success: false, error: getErrorMessage(error) };
+    return { success: false, error: getFriendlyErrorMessage(error) };
   }
 }
 
@@ -204,6 +195,7 @@ export async function unlikeComment(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const activeProfile = await profileService.getRequiredActiveProfile();
+    // 0 linhas aqui é sucesso idempotente (já não curtia) — sem confirmação de propósito.
     const { error } = await commentsDb
       .from(LIKES_TABLE)
       .delete()
@@ -218,6 +210,6 @@ export async function unlikeComment(
       action: "unlikeComment",
       metadata: { commentId },
     });
-    return { success: false, error: getErrorMessage(error) };
+    return { success: false, error: getFriendlyErrorMessage(error) };
   }
 }

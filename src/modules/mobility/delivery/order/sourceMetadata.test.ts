@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   asDeliveryOrderSourceMetadata,
   buildDeliveryPricingSnapshot,
+  parseDeliveryPricingSnapshot,
 } from "./sourceMetadata";
 
 describe("sourceMetadata SSOT", () => {
@@ -56,3 +57,46 @@ describe("sourceMetadata SSOT", () => {
   });
 });
 
+describe("delivery_pricing fail-closed (pagamentos/mappers onda10)", () => {
+  const pricing = {
+    items_subtotal: 100, fee_charged_to_customer: 12.5, order_total: 112.5,
+    courier_cost: 8, margin: 4.5, currency: "BRL",
+  };
+  it("snapshot valido passa; margem negativa que fecha passa", () => {
+    expect(parseDeliveryPricingSnapshot(pricing)?.margin).toBe(4.5);
+    expect(parseDeliveryPricingSnapshot({ ...pricing, courier_cost: 20, margin: -7.5 })?.margin).toBe(-7.5);
+  });
+  it("dinheiro negativo/>2 casas/margem divergente = null, nunca exibido", () => {
+    expect(parseDeliveryPricingSnapshot({ ...pricing, fee_charged_to_customer: -1 })).toBeNull();
+    expect(parseDeliveryPricingSnapshot({ ...pricing, order_total: 112.505 })).toBeNull();
+    expect(parseDeliveryPricingSnapshot({ ...pricing, courier_cost: -8, margin: 20.5 })).toBeNull();
+    expect(parseDeliveryPricingSnapshot({ ...pricing, margin: 99 })).toBeNull();
+    expect(parseDeliveryPricingSnapshot({ ...pricing, currency: "USD" })).toBeNull();
+    expect(parseDeliveryPricingSnapshot("lixo")).toBeNull();
+  });
+  it("metadata: campo de dinheiro corrompido cai para null, resto preserva", () => {
+    const parsed = asDeliveryOrderSourceMetadata("gastronomy", {
+      customer_name: "Ana",
+      delivery_fee_customer: -5,
+      delivery_order_total: 112.5,
+      delivery_pricing: { ...pricing, margin: 99 },
+    });
+    expect(parsed.customer_name).toBe("Ana");
+    expect(parsed.delivery_fee_customer).toBeNull();
+    expect(parsed.delivery_order_total).toBe(112.5);
+    expect(parsed.delivery_pricing).toBeNull();
+  });
+  it("builder rejeita dinheiro negativo e margem divergente", () => {
+    expect(() => buildDeliveryPricingSnapshot({
+      itemsSubtotal: 100, feeChargedToCustomer: -1, orderTotal: 99,
+    })).toThrow(/fee_charged_to_customer/);
+    expect(() => buildDeliveryPricingSnapshot({
+      itemsSubtotal: 100, feeChargedToCustomer: 10, orderTotal: 110,
+      courierCost: -5, margin: 15,
+    })).toThrow(/courier_cost/);
+    expect(() => buildDeliveryPricingSnapshot({
+      itemsSubtotal: 100, feeChargedToCustomer: 10, orderTotal: 110,
+      courierCost: 8, margin: 99,
+    })).toThrow(/margin/);
+  });
+});

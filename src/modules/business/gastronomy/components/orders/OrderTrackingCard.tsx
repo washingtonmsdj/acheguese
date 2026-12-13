@@ -74,7 +74,7 @@ export function OrderTrackingCard({ order, className }: OrderTrackingCardProps) 
             {!isActive && hasTracking && <Badge variant="outline">Acompanhamento</Badge>}
             <Button
               variant="ghost"
-              size="icon"
+              size="icon" className="h-11 w-11"
               onClick={() => refetch()}
               disabled={isLoading}
               aria-label="Atualizar rastreamento"

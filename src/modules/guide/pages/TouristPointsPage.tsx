@@ -20,6 +20,7 @@ import { CanonicalHero } from '@/shared/components/hero/CanonicalHero';
 import { useTerritorialContext } from '@/core/routing/components/TerritorialLayout';
 import { useModuleTerritoryFilter } from '@/core/location';
 import { useTouristPoints } from '../hooks/useTouristPoints';
+import { compareNearbyRating } from '@/core/nearby/utils/nearbyRating';
 import { buildTouristPointDetailUrl, useTouristPointPublicUrls } from '@/core/guide/tourist-points/routes/useTouristPointPublicUrls';
 import { TouristPointDiscoveryCard } from '../components/TouristPointDiscoveryCard';
 import { TouristPointCategoryCards } from '../components/TouristPointCategoryCards';
@@ -159,7 +160,7 @@ export default function TouristPointsPage() {
     // Sort
     switch (sortBy) {
       case 'rating':
-        items.sort((a, b) => b.rating - a.rating);
+        items.sort((a, b) => compareNearbyRating(a.rating, b.rating));
         break;
       case 'newest':
         items.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -172,7 +173,7 @@ export default function TouristPointsPage() {
         items.sort((a, b) => {
           if (a.is_featured && !b.is_featured) return -1;
           if (!a.is_featured && b.is_featured) return 1;
-          return b.rating - a.rating;
+          return compareNearbyRating(a.rating, b.rating);
         });
     }
 
@@ -183,7 +184,7 @@ export default function TouristPointsPage() {
   const featuredPoints = useMemo(() => filteredPoints.filter((point) => point.is_featured), [filteredPoints]);
   const freePoints = useMemo(() => filteredPoints.filter((point) => point.is_free), [filteredPoints]);
   const topRated = useMemo(
-    () => [...filteredPoints].sort((a, b) => b.rating - a.rating).slice(0, 6),
+    () => [...filteredPoints].sort((a, b) => compareNearbyRating(a.rating, b.rating)).slice(0, 6),
     [filteredPoints],
   );
 

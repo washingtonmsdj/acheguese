@@ -5,6 +5,11 @@ import { PostsFacade } from "@/core/posts/services"; // ✅ SSOT v2.0
 import { Poll, PollOption } from "@/shared/types/poll";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { communityFeedQueryKeys } from "@/core/feed";
+import {
+  resolvePollExpiry,
+  resolvePollResults,
+  sanitizeVoteCount,
+} from "@/shared/utils/pollMath";
 /**
  * Hook para gerenciar votação em enquetes
  *
@@ -32,16 +37,19 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Calcular porcentagens iniciais se não existirem
+  // Percentuais sempre derivados dos votos saneados (nunca do valor cru):
+  // NaN/negativo/fracionário viram 0 e o total efetivo é max(total, soma).
+  const initialResults = resolvePollResults(
+    initialPoll.options,
+    initialPoll.total_votes,
+  );
   const initialPollWithPercentages = {
     ...initialPoll,
-    options: initialPoll.options.map((opt) => ({
-      ...opt,
-      percentage:
-        opt.percentage ??
-        (initialPoll.total_votes > 0
-          ? Math.round((opt.votes / initialPoll.total_votes) * 100)
-          : 0),
+    total_votes: initialResults.totalVotes,
+    options: initialResults.options.map(({ option, votes, percentage }) => ({
+      ...option,
+      votes,
+      percentage,
     })),
   };
 
@@ -50,23 +58,6 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
     isVoting: false,
     hasVoted: initialPoll.user_voted,
   });
-
-  /**
-   * Calcula as porcentagens atualizadas após um voto
-   */
-  const calculatePercentages = (
-    options: PollOption[],
-    totalVotes: number,
-  ): PollOption[] => {
-    if (totalVotes === 0) {
-      return options.map((opt) => ({ ...opt, percentage: 0 }));
-    }
-
-    return options.map((opt) => ({
-      ...opt,
-      percentage: Math.round((opt.votes / totalVotes) * 100),
-    }));
-  };
 
   /**
    * Mutation para registrar voto (apenas uma vez)
@@ -92,10 +83,10 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
         options: result.options.map((opt) => ({
           id: opt.id,
           text: opt.text,
-          votes: opt.votes || 0,
+          votes: sanitizeVoteCount(opt.votes),
           percentage: 0,
         })),
-        total_votes: result.total_votes,
+        total_votes: sanitizeVoteCount(result.total_votes),
         optionId,
       };
     },
@@ -103,22 +94,27 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
       // Salvar state anterior para rollback
       const previousState = { ...state };
 
-      // Otimistic update
+      // Otimistic update (votos saneados antes de somar o voto novo)
       const updatedOptions = state.poll.options.map((opt) =>
-        opt.id === optionId ? { ...opt, votes: opt.votes + 1 } : opt,
+        opt.id === optionId
+          ? { ...opt, votes: sanitizeVoteCount(opt.votes) + 1 }
+          : { ...opt, votes: sanitizeVoteCount(opt.votes) },
       );
 
-      const newTotalVotes = state.poll.total_votes + 1;
-      const optionsWithPercentages = calculatePercentages(
+      const results = resolvePollResults(
         updatedOptions,
-        newTotalVotes,
+        sanitizeVoteCount(state.poll.total_votes) + 1,
       );
 
       setState({
         poll: {
           ...state.poll,
-          options: optionsWithPercentages,
-          total_votes: newTotalVotes,
+          options: results.options.map(({ option, votes, percentage }) => ({
+            ...option,
+            votes,
+            percentage,
+          })),
+          total_votes: results.totalVotes,
           user_voted: true,
           user_vote_option_id: optionId,
         },
@@ -129,23 +125,19 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
       return { previousState };
     },
     onSuccess: (data) => {
-      // Atualizar com dados reais do servidor
-      const optionsWithPercentages = calculatePercentages(
-        data.options.map((opt) => ({
-          id: opt.id,
-          text: opt.text,
-          votes: opt.votes || 0,
-          percentage: 0,
-        })),
-        data.total_votes,
-      );
+      // Atualizar com dados reais do servidor, saneados na mesma barreira
+      const results = resolvePollResults(data.options, data.total_votes);
 
       setState((prev) => ({
         ...prev,
         poll: {
           ...prev.poll,
-          options: optionsWithPercentages,
-          total_votes: data.total_votes,
+          options: results.options.map(({ option, votes, percentage }) => ({
+            ...option,
+            votes,
+            percentage,
+          })),
+          total_votes: results.totalVotes,
           user_voted: true,
           user_vote_option_id: data.optionId, // Manter opção votada
         },
@@ -168,7 +160,7 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
       }
 
       toast({
-        title: "Error votar",
+        title: "Erro ao votar",
         description:
           error.message ||
           "Não foi possível registrar seu voto. Tente novamente.",
@@ -180,6 +172,8 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
   /**
    * Registra voto em uma opção (apenas uma vez)
    */
+  const expiry = resolvePollExpiry(state.poll.expires_at, state.poll.ends_at);
+
   const vote = async (optionId: string) => {
     // Prevenir voto duplo ou votação durante processamento
     if (state.hasVoted || state.isVoting) {
@@ -191,28 +185,40 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
       return;
     }
 
+    // Fail-closed: enquete encerrada (ou com data inválida) não aceita voto,
+    // mesmo se algum consumidor chamar vote() fora do PollCard.
+    if (expiry.expired) {
+      toast({
+        title: "Enquete encerrada",
+        description: "O prazo de votação desta enquete já terminou.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     voteMutation.mutate(optionId);
   };
 
   /**
    * Verifica se a enquete está encerrada
    */
-  const isExpired = () => {
-    const endDate = new Date(state.poll.expires_at || state.poll.ends_at);
-    return endDate < new Date();
-  };
+  const isExpired = () => expiry.expired;
 
   /**
    * Calcula tempo restante em formato legível
    */
   const getTimeRemaining = (): string => {
-    const endDate = new Date(state.poll.expires_at || state.poll.ends_at);
-    const now = new Date();
-
-    // Validar se a date é válida
-    if (isNaN(endDate.getTime())) {
-      return "Data inválida";
+    if (!expiry.hasDeadline) {
+      return "Sem prazo definido";
     }
+
+    // Data declarada inválida: fail-closed, enquete tratada como encerrada
+    if (!expiry.endDate) {
+      return "Encerrada";
+    }
+
+    const endDate = expiry.endDate;
+    const now = new Date();
 
     const diffMs = endDate.getTime() - now.getTime();
 

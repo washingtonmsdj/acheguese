@@ -1,5 +1,8 @@
 import { Helmet } from "react-helmet-async";
 
+import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+
 import type { PublicGastronomySnapshot } from "@/core/business/types/publicSnapshots";
 
 type GastronomyDetailSeoProps = {
@@ -30,15 +33,25 @@ export function GastronomyDetailSeo({
     snapshot?.seo.description ??
     `${business.description ?? ""} - cardapio, precos e pedidos online.`;
   const canonicalHref = canonicalPathOverride
-    ? `${window.location.origin}${canonicalPathOverride}`
+    ? buildPublicAbsoluteUrl(canonicalPathOverride)
     : gastronomyCanonicalUrl?.startsWith("/")
-      ? `${window.location.origin}${gastronomyCanonicalUrl}`
-      : window.location.href;
-  const robotsContent = communityScoped
-    ? "noindex, follow"
-    : snapshot?.seo.shouldNoIndex
-    ? "noindex, nofollow"
-    : (snapshot?.seo.robots ?? "index, follow, max-image-preview:large");
+      ? buildPublicAbsoluteUrl(gastronomyCanonicalUrl)
+      : gastronomyCanonicalUrl?.startsWith("http")
+        ? gastronomyCanonicalUrl
+        : buildPublicAbsoluteUrl(window.location.pathname);
+  // Modulo gastronomia pausado nao sai indexavel pelo snapshot: mesmo
+  // gate do sitemap/territorialSeoPolicy, libera sozinho ao ativar.
+  const robotsContent = moduleSeoRobots(
+    "gastronomy",
+    communityScoped,
+    snapshot?.seo.shouldNoIndex
+      ? "noindex, nofollow"
+      : (snapshot?.seo.robots ?? "index, follow, max-image-preview:large"),
+  );
+  // Onda SEO 17: JSON-LD so sai em pagina indexavel — mesmo gate das
+  // demais entidades (ondas 11/16). Com o modulo pausado ou a entidade
+  // em noindex, Restaurant/Menu/BreadcrumbList contradiziam o robots.
+  const seoIndexable = robotsContent.startsWith("index");
 
   const imageCandidates = [
     business.banner_url,
@@ -50,6 +63,11 @@ export function GastronomyDetailSeo({
     (value): value is string =>
       typeof value === "string" && value.trim().length > 0,
   );
+  const ogImage = imageCandidates[0]
+    ? imageCandidates[0].startsWith("http")
+      ? imageCandidates[0]
+      : buildPublicAbsoluteUrl(imageCandidates[0])
+    : buildPublicAbsoluteUrl("/og-image.png");
   const cuisineValues = [
     profile.cuisine_type,
     ...(profile.cuisine_subtypes ?? []),
@@ -75,12 +93,18 @@ export function GastronomyDetailSeo({
             name: item.name,
             description: item.description,
             image: item.image_url,
-            offers: {
-              "@type": "Offer",
-              priceCurrency: "BRL",
-              price: item.base_price,
-              availability: "https://schema.org/InStock",
-            },
+            ...(typeof item.base_price === "number" &&
+            Number.isFinite(item.base_price) &&
+            item.base_price >= 0
+              ? {
+                  offers: {
+                    "@type": "Offer",
+                    priceCurrency: "BRL",
+                    price: item.base_price,
+                    availability: "https://schema.org/InStock",
+                  },
+                }
+              : {}),
           })),
       })) ?? [];
   const restaurantSchema = {
@@ -123,15 +147,22 @@ export function GastronomyDetailSeo({
             longitude: business.address.longitude,
           }
         : undefined,
-    aggregateRating:
-      snapshot?.institutional.reviewCount &&
-      snapshot.institutional.reviewCount > 0
+    aggregateRating: (() => {
+      const ratingValue =
+        snapshot?.institutional.rating || business.rating || 0;
+      return snapshot?.institutional.reviewCount &&
+        snapshot.institutional.reviewCount > 0 &&
+        ratingValue >= 1 &&
+        ratingValue <= 5
         ? {
             "@type": "AggregateRating",
-            ratingValue: snapshot.institutional.rating || business.rating || 0,
+            ratingValue,
             reviewCount: snapshot.institutional.reviewCount,
+            bestRating: 5,
+            worstRating: 1,
           }
-        : undefined,
+        : undefined;
+    })(),
     hasMenu:
       menuSections.length > 0
         ? {
@@ -159,7 +190,7 @@ export function GastronomyDetailSeo({
       {
         "@type": "ListItem",
         position: 1,
-        name: "Inicio",
+        name: "Início",
         item: window.location.origin,
       },
       {
@@ -183,15 +214,32 @@ export function GastronomyDetailSeo({
       <meta name="description" content={seoDescription} />
       <meta name="robots" content={robotsContent} />
       <link rel="canonical" href={canonicalHref} />
-      <script type="application/ld+json">
-        {JSON.stringify(restaurantSchema)}
-      </script>
-      {menuSchema ? (
-        <script type="application/ld+json">{JSON.stringify(menuSchema)}</script>
+      <meta property="og:type" content="restaurant.restaurant" />
+      <meta property="og:title" content={seoTitle} />
+      <meta property="og:description" content={seoDescription} />
+      <meta property="og:url" content={canonicalHref} />
+      <meta property="og:image" content={ogImage} />
+      <meta property="og:site_name" content="Achegue-se" />
+      <meta property="og:locale" content="pt_BR" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={seoTitle} />
+      <meta name="twitter:description" content={seoDescription} />
+      <meta name="twitter:image" content={ogImage} />
+      {seoIndexable ? (
+        <script type="application/ld+json">
+          {JSON.stringify(restaurantSchema).replace(/</g, "\\u003c")}
+        </script>
       ) : null}
-      <script type="application/ld+json">
-        {JSON.stringify(breadcrumbsSchema)}
-      </script>
+      {seoIndexable && menuSchema ? (
+        <script type="application/ld+json">
+          {JSON.stringify(menuSchema).replace(/</g, "\\u003c")}
+        </script>
+      ) : null}
+      {seoIndexable ? (
+        <script type="application/ld+json">
+          {JSON.stringify(breadcrumbsSchema).replace(/</g, "\\u003c")}
+        </script>
+      ) : null}
     </Helmet>
   );
 }

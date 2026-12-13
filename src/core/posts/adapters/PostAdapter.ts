@@ -6,6 +6,10 @@ import type {
   PostUrgency,
 } from "@/shared/constants/statusConfig";
 import type { CivicProblemType } from "@/shared/constants/civicProblemTypes";
+import {
+  resolvePostCounts,
+  sanitizePostCount,
+} from "@/shared/utils/postCounts";
 
 // ─── Interfaces de entrada ────────────────────────────────────────────────────
 
@@ -124,7 +128,7 @@ export class PostAdapter {
       image_url: report.image_url,
       likes_count: 0,
       comments_count: 0,
-      upvotes: report.upvotes,
+      upvotes: sanitizePostCount(report.upvotes),
       status: report.status as CivicPostStatus,
       urgency: report.urgency as PostUrgency,
       created_at: report.created_at,
@@ -142,9 +146,7 @@ export class PostAdapter {
       is_verified_resident: post.is_verified_resident,
       content: post.content,
       images: post.images,
-      likes_count: post.likes_count,
-      comments_count: post.comments_count,
-      confirmations_count: post.confirmations_count,
+      ...resolvePostCounts(post),
       is_liked: post.is_liked,
       is_saved: post.is_saved,
       has_user_confirmed: post.has_user_confirmed,
@@ -167,8 +169,8 @@ export class PostAdapter {
       is_verified_resident: post.author?.type === VERIFICATION_STATUS.VERIFIED,
       content: post.content,
       image_url: post.image_url,
-      likes_count: post.likes_count,
-      comments_count: post.comments_count,
+      likes_count: resolvePostCounts(post).likes_count,
+      comments_count: resolvePostCounts(post).comments_count,
       is_liked: post.liked,
       is_saved: post.saved,
       created_at: post.created_at,
@@ -199,8 +201,8 @@ export class PostAdapter {
       location: post.location,     // ✅ objeto do JOIN com locations
       location_id: post.location_id, // ✅ para cálculo de proximidade
       reach: post.reach,            // ✅ metadado de escopo intencional
-      likes_count: post.likes_count || 0,
-      comments_count: post.comments_count || 0,
+      likes_count: resolvePostCounts(post).likes_count,
+      comments_count: resolvePostCounts(post).comments_count,
       is_liked: post.is_liked,
       is_saved: post.is_saved,
       created_at: post.created_at,

@@ -1,6 +1,6 @@
 import React from "react";
 
-import { useState, useMemo, useCallback, memo } from "react";
+import { useMemo, useCallback, memo } from "react";
 import {
   Card,
   CardContent,
@@ -90,7 +90,11 @@ const UnifiedPostCardComponent = ({
     likesCount: post.likes_count,
   });
 
-  const [upvotesCount, setUpvotesCount] = useState(post.upvotes || 0);
+  // Sem contador local de upvotes: o apoio do post cívico é o engajamento
+  // real do post (state de usePostInteractions — likesCount/isLiked vindos
+  // do banco e do toggle persistido). O contador local antigo somava +1 a
+  // cada clique, sem toggle, sem estado do usuário e sem persistir nada
+  // (onda 7).
 
   // Memoizar tipo efetivo do post
   const effectiveType = useMemo((): PostType => {
@@ -178,10 +182,16 @@ const UnifiedPostCardComponent = ({
   }, [likePost, onLike, post.id]);
 
   const handleUpvote = useCallback(() => {
-    const newCount = upvotesCount + 1;
-    setUpvotesCount(newCount);
-    onUpvote?.(post.id);
-  }, [upvotesCount, onUpvote, post.id]);
+    if (import.meta.env.DEV) {
+      logger.info("[UnifiedPostCard] Upvote action", { postId: post.id });
+    }
+    if (onUpvote) {
+      onUpvote(post.id);
+      return;
+    }
+
+    likePost();
+  }, [likePost, onUpvote, post.id]);
 
   const handleSave = useCallback(() => {
     if (import.meta.env.DEV) {
@@ -321,7 +331,7 @@ const UnifiedPostCardComponent = ({
           isSaved={state.isSaved}
           isProcessing={isProcessing}
           likesCount={state.likesCount}
-          upvotesCount={upvotesCount}
+          upvotesCount={state.likesCount}
           commentsCount={post.comments_count}
           showMessageButton={!!showMessageButton}
           onLike={handleLike}

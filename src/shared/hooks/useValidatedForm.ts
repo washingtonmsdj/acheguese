@@ -1,3 +1,4 @@
+import { extractErrorMessage, getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * HOOK PROFISSIONAL PARA FORMULÁRIOS VALIDADOS
  *
@@ -85,9 +86,9 @@ export function useValidatedForm<TSchema extends z.ZodType<unknown>>({
       logger.error("Form validation errors:", errors);
 
       // Mostrar primeiro erro encontrado
-      const firstError = Object.values(errors)[0] as { message?: unknown } | undefined;
-      if (typeof firstError?.message === "string" && firstError.message.trim()) {
-        toast.error(firstError.message);
+      const firstMessage = extractErrorMessage(Object.values(errors)[0], "");
+      if (firstMessage.trim()) {
+        toast.error(firstMessage);
       } else {
         toast.error("Por favor, corrija os erros no formulário");
       }
@@ -164,7 +165,7 @@ export function useAsyncValidator<T>(validator: (value: T) => Promise<void>) {
         return { success: true };
       } catch (err) {
         const errorMessage =
-          err instanceof Error ? err.message : "Erro de validação";
+          getFriendlyErrorMessage(err, "Erro de validação");
         setError(errorMessage);
         return { success: false, error: errorMessage };
       } finally {

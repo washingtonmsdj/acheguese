@@ -22,6 +22,7 @@ import { PassengerTrustBadge } from "@/shared/components/badges/PassengerTrustBa
 import { RideChatDialog } from "../RideChatDialog";
 import { cn } from "@/shared/utils/cn";
 import { formatBrl } from "@/shared/utils/currency";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import type { MobilityRide } from "@/core/mobility/types/ride";
 import { getDriverRideActionAvailability } from "@/core/mobility/core/DriverRideActionPolicy";
@@ -311,7 +312,7 @@ export function DriverRidesList({
               <div className="flex items-center gap-1">
                 <DollarSign className="h-3.5 w-3.5 text-success" />
                 <span className="text-success font-bold text-sm">
-                  {formatBrl((ride.final_price ?? ride.suggested_price) != null ? (ride.final_price ?? ride.suggested_price) : 0)}
+                  {formatBrl(parseFareMoney(ride.final_price) ?? parseFareMoney(ride.actual_fare) ?? parseFareMoney(ride.suggested_price) ?? 0)}
                 </span>
               </div>
               {ride.payment_method && (

@@ -9,6 +9,7 @@ import { buildFailedDeliveryMetadata } from "@/core/mobility/utils/failedDeliver
 import { RIDE_MODE, RIDE_STATUS } from "@/core/mobility/constants";
 import type { DeliveryProof } from "@/core/mobility/delivery/proof-of-delivery/types";
 import { useDriverDashboardBase } from "./useDriverDashboardBase";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 /**
  * Driver dashboard hook with passenger-ride and motoboy operations.
@@ -133,7 +134,7 @@ export function useMotoristaPage() {
         return;
       }
       toast.error("Nao foi possivel iniciar o deslocamento para coleta", {
-        description: result.error,
+        description: getFriendlyErrorMessage(result.error),
       });
     } finally {
       setDeliveryActionsLoading(false);
@@ -155,7 +156,7 @@ export function useMotoristaPage() {
         return;
       }
       toast.error("Nao foi possivel confirmar a coleta", {
-        description: result.error,
+        description: getFriendlyErrorMessage(result.error),
       });
     } finally {
       setDeliveryActionsLoading(false);
@@ -177,7 +178,7 @@ export function useMotoristaPage() {
         return;
       }
       toast.error("Nao foi possivel iniciar a entrega", {
-        description: result.error,
+        description: getFriendlyErrorMessage(result.error),
       });
     } finally {
       setDeliveryActionsLoading(false);
@@ -211,7 +212,7 @@ export function useMotoristaPage() {
           verificationFailure
             ? "Entrega nao confirmada: verificacao de seguranca pendente"
             : "Nao foi possivel confirmar a entrega",
-          { description: result.error },
+          { description: getFriendlyErrorMessage(result.error) },
         );
         return false;
       }
@@ -248,7 +249,7 @@ export function useMotoristaPage() {
         return;
       }
       toast.error("Nao foi possivel registrar a falha", {
-        description: result.error,
+        description: getFriendlyErrorMessage(result.error),
       });
     } finally {
       setDeliveryActionsLoading(false);

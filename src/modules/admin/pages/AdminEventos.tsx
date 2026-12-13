@@ -34,6 +34,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { toast } from "@/shared/components/ui/use-toast";
 import { useConfirmActionDialog } from "@/shared/hooks/useConfirmActionDialog";
 import { cn } from "@/shared/utils/cn";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const CATEGORY_OPTIONS = ["show", "feira", "festa", "esportivo", "educação", "promoção"] as const;
 const STATUS_OPTIONS = ["upcoming", "ongoing", "completed", "cancelled"] as const;
@@ -84,9 +85,7 @@ export default function AdminEventos() {
       toast({
         title: "Erro ao cancelar evento",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao cancelar evento",
+          getFriendlyErrorMessage(mutationError, "Falha ao cancelar evento"),
         variant: "destructive",
       });
     },
@@ -102,9 +101,7 @@ export default function AdminEventos() {
       toast({
         title: "Erro ao atualizar evento",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao atualizar evento",
+          getFriendlyErrorMessage(mutationError, "Falha ao atualizar evento"),
         variant: "destructive",
       });
     },
@@ -121,9 +118,7 @@ export default function AdminEventos() {
       toast({
         title: "Erro ao excluir evento",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao excluir evento",
+          getFriendlyErrorMessage(mutationError, "Falha ao excluir evento"),
         variant: "destructive",
       });
     },

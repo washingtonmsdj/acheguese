@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import { requireAuthenticatedUser } from "../_shared/businessAuth.ts";
 import {
   getAllSecurityHeaders,
@@ -8,6 +9,11 @@ import {
   readJsonBody,
   requireHttpMethod,
 } from "../_shared/security.ts";
+import {
+  fetchWithoutRedirect,
+  readResponseJsonWithLimit,
+  requirePublicHttpsBaseUrl,
+} from "../_shared/url_validation.ts";
 
 const ALLOWED_METHODS = "POST, OPTIONS";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")?.trim() ?? "";
@@ -21,9 +27,9 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error("Supabase server credentials are not configured");
 }
 
-const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch({
   auth: { persistSession: false, autoRefreshToken: false },
-});
+}));
 
 type RequestBody = {
   action?: string;
@@ -99,23 +105,15 @@ function commercialRoutingBaseUrl(): string {
   const raw = Deno.env.get("MOBILITY_ROUTING_BASE_URL")?.trim() ?? "";
   if (!raw) throw new Error("Commercial routing is not configured");
 
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error("Commercial routing URL is invalid");
-  }
-
-  if (parsed.protocol !== "https:") {
-    throw new Error("Commercial routing must use HTTPS");
-  }
-
-  const hostname = parsed.hostname.toLowerCase();
+  // Fail-closed igual ao Nominatim: hostname público HTTPS, sem credencial,
+  // porta fora da padrão ou host interno/IP literal via env.
+  const baseUrl = requirePublicHttpsBaseUrl(raw, "MOBILITY_ROUTING_BASE_URL");
+  const hostname = new URL(baseUrl).hostname.toLowerCase();
   if (hostname === "router.project-osrm.org" || hostname === "demo.project-osrm.org") {
     throw new Error("Public OSRM demo cannot authorize commercial mobility quotes");
   }
 
-  return raw.replace(/\/+$/, "");
+  return baseUrl;
 }
 
 async function requireOwnedProfile(userId: string, profileId: string): Promise<void> {
@@ -235,7 +233,7 @@ async function calculateAuthoritativeRoute(
   const timeout = setTimeout(() => controller.abort(), ROUTING_TIMEOUT_MS);
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchWithoutRedirect(url, {
       signal: controller.signal,
       headers: { "User-Agent": "Achegue-se-Mobility-Pricing/1.0" },
     });
@@ -243,7 +241,12 @@ async function calculateAuthoritativeRoute(
       throw new Error(`Commercial routing returned HTTP ${response.status}`);
     }
 
-    const payload = (await response.json()) as OsrmResponse;
+    // Corpo do upstream de rotas lido com teto (overview=false é pequeno;
+    // upstream comprometido não pode despejar corpo gigante na function).
+    const payload = await readResponseJsonWithLimit<OsrmResponse>(
+      response,
+      1_048_576,
+    );
     const routeResult = payload.code === "Ok" && Array.isArray(payload.routes)
       ? payload.routes[0]
       : undefined;

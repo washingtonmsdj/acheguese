@@ -42,6 +42,8 @@ async function sha1(text: string): Promise<string> {
   return hex;
 }
 
+import { fetchTextBounded } from "@/shared/utils/boundedJsonFetch";
+
 export interface HibpCheckResult {
   isPwned: boolean;
   count: number;
@@ -50,6 +52,9 @@ export interface HibpCheckResult {
 export class HibpService {
   private static readonly API_URL = "https://api.pwnedpasswords.com/range/";
   private static readonly REQUEST_TIMEOUT_MS = 4_000;
+  // Resposta range com padding fica muito abaixo disso; teto impede um
+  // provedor comprometido de despejar corpo gigante na memória.
+  private static readonly MAX_RESPONSE_BYTES = 512 * 1024;
 
   /**
    * Verifica se a senha aparece em vazamentos conhecidos.
@@ -66,24 +71,21 @@ export class HibpService {
     let hash = await sha1(password);
     const prefix = hash.slice(0, 5);
     const suffix = hash.slice(5);
-    const controller = new AbortController();
-    const timeout = globalThis.setTimeout(
-      () => controller.abort(),
-      this.REQUEST_TIMEOUT_MS,
-    );
 
     try {
-      const response = await fetch(`${this.API_URL}${prefix}`, {
+      // Fetch limitado: sem credenciais, sem seguir redirect (um 30x não
+      // leva a chamada pra outra origem), timeout e teto de corpo.
+      const response = await fetchTextBounded(`${this.API_URL}${prefix}`, {
         headers: { "Add-Padding": "true" },
-        signal: controller.signal,
+        timeoutMs: this.REQUEST_TIMEOUT_MS,
+        maxBytes: this.MAX_RESPONSE_BYTES,
       });
 
-      if (!response.ok) {
+      if (!response.ok || response.text === null) {
         throw new Error(`HIBP API error: ${response.status}`);
       }
 
-      const text = await response.text();
-      const lines = text.split(/\r?\n/);
+      const lines = response.text.split(/\r?\n/);
 
       for (const line of lines) {
         const [hashSuffix, countStr] = line.split(":");
@@ -96,7 +98,6 @@ export class HibpService {
 
       return { isPwned: false, count: 0 };
     } finally {
-      globalThis.clearTimeout(timeout);
       // Descarta a referência ao hash completo (best-effort).
       hash = "";
     }

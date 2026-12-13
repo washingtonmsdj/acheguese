@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { isDriverOwnedOpenRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
 import { supabase } from "@/integrations/supabase";
 import type { Database } from "@/integrations/supabase";
@@ -98,7 +99,7 @@ export class SafetyRideShareService {
       return {
         success: false,
         error:
-          error instanceof Error ? error.message : "Erro ao criar compartilhamento",
+          extractErrorMessage(error, "Erro ao criar compartilhamento"),
       };
     }
   }
@@ -171,7 +172,7 @@ export class SafetyRideShareService {
       return {
         success: false,
         error:
-          error instanceof Error ? error.message : "Erro ao revogar compartilhamento",
+          extractErrorMessage(error, "Erro ao revogar compartilhamento"),
       };
     }
   }

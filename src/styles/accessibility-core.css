@@ -75,13 +75,13 @@
   --territory-muted-strong: 0 0% 10%;
   --territory-brand: 0 0% 0%;
   --territory-brand-strong: 0 0% 0%;
-  --territory-warm: 35 100% 30%;
+  --territory-warm: 35 100% 28%; /* 4.93:1 sobre a seleção HC (48 100% 75%); a 30% ficava 4.44:1 */
   --territory-sun: 48 100% 50%;
   --territory-border: 0 0% 20%;
   --territory-focus: 220 100% 35%;
   --territory-error: 0 100% 35%;
-  --territory-success: 140 100% 25%;
-  --territory-warning: 35 100% 30%;
+  --territory-success: 140 100% 22%; /* 5.02:1 sobre a seleção HC; a 25% ficava 4.11:1 */
+  --territory-warning: 35 100% 28%; /* idem --territory-warm */
   --territory-info: 210 100% 35%;
   --territory-selection: 48 100% 75%;
   --territory-disabled: 0 0% 80%;

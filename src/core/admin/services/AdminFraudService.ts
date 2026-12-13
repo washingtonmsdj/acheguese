@@ -142,11 +142,16 @@ export class AdminFraudService {
       reviewed_at: new Date().toISOString(),
     };
 
-    const { error } = await db
+    // Sem .select(), RLS filtrando a linha devolve error=null e nada muda —
+    // alerta de fraude pareceria revisado sem ter sido.
+    const { data, error } = await db
       .from<FraudAlert>("fraud_alerts")
       .update(patch)
-      .eq("id", alertId);
+      .eq("id", alertId)
+      .select("id");
 
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0)
+      throw new Error("Alerta de fraude nao encontrado ou sem permissao para revisar.");
   }
 }

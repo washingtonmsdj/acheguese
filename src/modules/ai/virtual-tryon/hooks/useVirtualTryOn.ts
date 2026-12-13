@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SessionService } from '@/core/session/services/SessionService';
 import { tryOnService } from '../services/tryon.service';
 import type { CreateTryOnInput, TryOnGeneration } from '../domain/types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface UseVirtualTryOnState {
   generation: TryOnGeneration | null;
@@ -36,7 +37,7 @@ export function useVirtualTryOn() {
     } catch (e) {
       setState((s) => ({
         ...s,
-        error: e instanceof Error ? e.message : 'Erro ao carregar histórico do Try-On',
+        error: getFriendlyErrorMessage(e, 'Erro ao carregar histórico do Try-On'),
       }));
     }
   }, []);
@@ -95,7 +96,7 @@ export function useVirtualTryOn() {
       await tryOnService.enqueueGeneration(created.id);
       startPollingGeneration(created.id);
     } catch (e) {
-      setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : 'Erro inesperado' }));
+      setState((s) => ({ ...s, loading: false, error: getFriendlyErrorMessage(e, 'Erro inesperado') }));
     }
   }, [refreshHistory, startPollingGeneration, stopPolling]);
 
@@ -105,7 +106,7 @@ export function useVirtualTryOn() {
       await tryOnService.selectImage(state.generation.id, url);
       setState((s) => s.generation ? { ...s, generation: { ...s.generation, selected_url: url } } : s);
     } catch (e) {
-      setState((s) => ({ ...s, error: e instanceof Error ? e.message : 'Erro ao selecionar imagem' }));
+      setState((s) => ({ ...s, error: getFriendlyErrorMessage(e, 'Erro ao selecionar imagem') }));
     }
   }, [state.generation]);
 
@@ -116,7 +117,7 @@ export function useVirtualTryOn() {
       await tryOnService.enqueueGeneration(state.generation.id);
       startPollingGeneration(state.generation.id);
     } catch (e) {
-      setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : 'Erro ao regenerar' }));
+      setState((s) => ({ ...s, loading: false, error: getFriendlyErrorMessage(e, 'Erro ao regenerar') }));
     }
   }, [startPollingGeneration, state.generation]);
 

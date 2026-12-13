@@ -17,11 +17,16 @@ import type {
   OrderActorRole,
   OrderTimelineEvent,
 } from "../audit-timeline/types";
-import { DELIVERY_MODE } from "../delivery/types";
+import { DELIVERY_MODE, type DeliveryMode } from "../delivery/types";
+import { roundMoney } from "../order/money";
 import {
+  DELIVERY_OCCURRENCE_SEVERITY,
+  DELIVERY_OCCURRENCE_STATUS,
+  DELIVERY_OCCURRENCE_TYPE,
   type DeliveryOccurrence,
   type DeliveryOccurrenceSeverity,
 } from "../incidents/types";
+import { ORDER_SOURCE_TYPE } from "../order/types";
 import type {
   AttachDeliveryProofInput,
   CreateOrderInput,
@@ -42,6 +47,7 @@ import {
   FINANCIAL_STATUS,
   PAYMENT_MODE,
   type FinancialStatus,
+  type PaymentMode,
 } from "../payment-context/types";
 import type { DeliveryProof } from "../proof-of-delivery/types";
 import { LOGISTICS_STATUS, type LogisticsStatus } from "../logistics/types";
@@ -81,41 +87,150 @@ function asProof(value: unknown): DeliveryProof | null {
   return value as DeliveryProof;
 }
 
-function parseFinancialBreakdown(
+// Fail-closed na leitura: DECIMAL corrompido/legado (constraints NOT
+// VALID) nao vira R$ 0/NaN silencioso no mapper. Null, texto nao
+// numerico, negativo, >2 casas ou breakdown divergente = erro
+// explicito (callers ja convertem para success:false).
+function moneyValue(value: unknown, field: string): number {
+  const amount =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(`Pedido corrompido: ${field} invalido.`);
+  }
+  const rounded = roundMoney(amount, field);
+  if (Math.abs(rounded - amount) > 1e-9) {
+    throw new Error(`Pedido corrompido: ${field} com mais de 2 casas.`);
+  }
+  return rounded;
+}
+
+function nullableMoneyValue(value: unknown, field: string): number | null {
+  return value === null || value === undefined
+    ? null
+    : moneyValue(value, field);
+}
+
+export function parseFinancialBreakdown(
   row: Record<string, unknown>,
 ): OrderFinancialBreakdown {
-  return {
-    items_total: Number(row.items_total ?? 0),
-    delivery_fee: Number(row.delivery_fee ?? 0),
-    discount_total: Number(row.discount_total ?? 0),
-    order_total: Number(row.order_total ?? 0),
-    platform_fee_amount:
-      row.platform_fee_amount === null || row.platform_fee_amount === undefined
-        ? null
-        : Number(row.platform_fee_amount),
-    merchant_net_amount:
-      row.merchant_net_amount === null || row.merchant_net_amount === undefined
-        ? null
-        : Number(row.merchant_net_amount),
-    courier_amount:
-      row.courier_amount === null || row.courier_amount === undefined
-        ? null
-        : Number(row.courier_amount),
+  const breakdown: OrderFinancialBreakdown = {
+    items_total: moneyValue(row.items_total, "items_total"),
+    delivery_fee: moneyValue(row.delivery_fee, "delivery_fee"),
+    discount_total: moneyValue(row.discount_total, "discount_total"),
+    order_total: moneyValue(row.order_total, "order_total"),
+    platform_fee_amount: nullableMoneyValue(
+      row.platform_fee_amount,
+      "platform_fee_amount",
+    ),
+    merchant_net_amount: nullableMoneyValue(
+      row.merchant_net_amount,
+      "merchant_net_amount",
+    ),
+    courier_amount: nullableMoneyValue(row.courier_amount, "courier_amount"),
   };
+  const expectedTotal = roundMoney(
+    breakdown.items_total + breakdown.delivery_fee - breakdown.discount_total,
+    "order_total",
+  );
+  if (breakdown.order_total !== expectedTotal) {
+    throw new Error(
+      "Pedido corrompido: order_total divergente de items_total + delivery_fee - discount_total.",
+    );
+  }
+  for (const field of [
+    "platform_fee_amount",
+    "merchant_net_amount",
+    "courier_amount",
+  ] as const) {
+    const amount = breakdown[field];
+    if (amount !== null && amount > breakdown.order_total) {
+      throw new Error(`Pedido corrompido: ${field} supera order_total.`);
+    }
+  }
+  if (
+    breakdown.platform_fee_amount !== null &&
+    breakdown.merchant_net_amount !== null &&
+    breakdown.courier_amount !== null &&
+    breakdown.merchant_net_amount !==
+      roundMoney(
+        breakdown.order_total -
+          breakdown.platform_fee_amount -
+          breakdown.courier_amount,
+        "merchant_net_amount",
+      )
+  ) {
+    throw new Error(
+      "Pedido corrompido: merchant_net_amount divergente do split.",
+    );
+  }
+  return breakdown;
+}
+
+const PAYMENT_MODE_VALUES = new Set<string>(Object.values(PAYMENT_MODE));
+const DELIVERY_MODE_VALUES = new Set<string>(Object.values(DELIVERY_MODE));
+const SOURCE_TYPE_VALUES = new Set<string>(Object.values(ORDER_SOURCE_TYPE));
+
+export function assertPaymentMode(value: unknown): PaymentMode {
+  if (typeof value !== "string" || !PAYMENT_MODE_VALUES.has(value)) {
+    throw new Error("Pedido corrompido: payment_mode desconhecido.");
+  }
+  return value as PaymentMode;
+}
+
+export function assertDeliveryMode(value: unknown): DeliveryMode {
+  if (typeof value !== "string" || !DELIVERY_MODE_VALUES.has(value)) {
+    throw new Error("Pedido corrompido: delivery_mode desconhecido.");
+  }
+  return value as DeliveryMode;
 }
 
 function asSourceContext(row: Record<string, unknown>): OrderSourceContext {
   return {
     source_type:
-      (row.source_type as OrderSourceContext["source_type"]) ?? "manual",
+      row.source_type === null || row.source_type === undefined
+        ? ORDER_SOURCE_TYPE.MANUAL
+        : typeof row.source_type === "string" &&
+            SOURCE_TYPE_VALUES.has(row.source_type)
+          ? (row.source_type as OrderSourceContext["source_type"])
+          : (() => {
+              throw new Error("Pedido corrompido: source_type desconhecido.");
+            })(),
     source_id: (row.source_id as string | null) ?? null,
     source_reference: (row.source_reference as string | null) ?? null,
     source_metadata: asRecord(row.source_metadata),
   };
 }
 
-function asOrderItem(row: Record<string, unknown>): OrderItemRecord {
+export function parseOrderItem(
+  row: Record<string, unknown>,
+): OrderItemRecord {
   const itemSnapshot = asRecord(row.item_snapshot);
+  const quantity =
+    typeof row.quantity === "string" && row.quantity.trim() !== ""
+      ? Number(row.quantity)
+      : row.quantity;
+  if (
+    typeof quantity !== "number" ||
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 1_000
+  ) {
+    throw new Error("Pedido corrompido: item quantity invalida.");
+  }
+  const unitPrice = moneyValue(row.unit_price, "item unit_price");
+  const addonsTotal = moneyValue(row.addons_total, "item addons_total");
+  const lineTotal = moneyValue(row.line_total, "item line_total");
+  if (
+    lineTotal !== roundMoney(quantity * unitPrice + addonsTotal, "line_total")
+  ) {
+    throw new Error(
+      "Pedido corrompido: item line_total divergente de quantity * unit_price + addons_total.",
+    );
+  }
 
   return {
     id: String(row.id),
@@ -123,10 +238,10 @@ function asOrderItem(row: Record<string, unknown>): OrderItemRecord {
     source_item_id: (row.source_item_id as string | null) ?? null,
     sku: (row.sku as string | null) ?? null,
     name: String(row.name),
-    quantity: Number(row.quantity ?? 0),
-    unit_price: Number(row.unit_price ?? 0),
-    addons_total: Number(row.addons_total ?? 0),
-    line_total: Number(row.line_total ?? 0),
+    quantity,
+    unit_price: unitPrice,
+    addons_total: addonsTotal,
+    line_total: lineTotal,
     notes: (row.notes as string | null) ?? null,
     item_snapshot: {
       ...itemSnapshot,
@@ -140,13 +255,53 @@ function asOrderItem(row: Record<string, unknown>): OrderItemRecord {
   };
 }
 
-function asOrderRecord(
+const LOGISTICS_VALUES = new Set<string>(Object.values(LOGISTICS_STATUS));
+const FINANCIAL_VALUES = new Set<string>(Object.values(FINANCIAL_STATUS));
+
+/** Fail-closed: pedido com status desconhecido nunca fica acionável/pago. */
+export function normalizeLogisticsStatus(value: unknown): LogisticsStatus {
+  return typeof value === "string" && LOGISTICS_VALUES.has(value)
+    ? (value as LogisticsStatus)
+    : LOGISTICS_STATUS.FAILED;
+}
+export function normalizeFinancialStatus(value: unknown): FinancialStatus {
+  return typeof value === "string" && FINANCIAL_VALUES.has(value)
+    ? (value as FinancialStatus)
+    : FINANCIAL_STATUS.PENDING_PAYMENT;
+}
+function nullableLogistics(value: unknown): LogisticsStatus | null {
+  return typeof value === "string" && LOGISTICS_VALUES.has(value)
+    ? (value as LogisticsStatus) : null;
+}
+function nullableFinancial(value: unknown): FinancialStatus | null {
+  return typeof value === "string" && FINANCIAL_VALUES.has(value)
+    ? (value as FinancialStatus) : null;
+}
+function occurrenceField<T extends string>(value: unknown, values: Record<string, T>, fallback: T): T {
+  return typeof value === "string" && Object.values(values).includes(value as T)
+    ? (value as T) : fallback;
+}
+
+export function parseOrderRecord(
   row: Record<string, unknown>,
   items: OrderItemRecord[] = [],
 ): OrderRecord {
-  const paymentMode = row.payment_mode as OrderRecord["payment_mode"];
-  const deliveryMode = row.delivery_mode as OrderRecord["delivery_mode"];
+  const paymentMode = assertPaymentMode(row.payment_mode);
+  const deliveryMode = assertDeliveryMode(row.delivery_mode);
   const breakdown = parseFinancialBreakdown(row);
+  // Fail-closed (onda 10): com itens hidratados, items_total tem que
+  // fechar com a soma dos line_total (legado pre-constraint NOT VALID).
+  if (items.length > 0) {
+    const itemsSum = roundMoney(
+      items.reduce((sum, item) => sum + item.line_total, 0),
+      "items_total",
+    );
+    if (itemsSum !== breakdown.items_total) {
+      throw new Error(
+        "Pedido corrompido: items_total divergente da soma dos line_total dos itens.",
+      );
+    }
+  }
   const settlementContext = SettlementContextService.buildSettlementContext({
     payment_mode: paymentMode,
     delivery_mode: deliveryMode,
@@ -161,8 +316,8 @@ function asOrderRecord(
     source_context: asSourceContext(row),
     payment_mode: paymentMode,
     delivery_mode: deliveryMode,
-    logistics_status: row.logistics_status as OrderRecord["logistics_status"],
-    financial_status: row.financial_status as OrderRecord["financial_status"],
+    logistics_status: normalizeLogisticsStatus(row.logistics_status),
+    financial_status: normalizeFinancialStatus(row.financial_status),
     financial_breakdown: breakdown,
     settlement_context: settlementContext,
     items,
@@ -190,13 +345,13 @@ function asTimelineEvent(row: Record<string, unknown>): OrderTimelineEvent {
     order_id: String(row.order_id),
     event_type: String(row.event_type),
     from_logistics_status:
-      (row.from_logistics_status as LogisticsStatus | null) ?? null,
+      nullableLogistics(row.from_logistics_status),
     to_logistics_status:
-      (row.to_logistics_status as LogisticsStatus | null) ?? null,
+      nullableLogistics(row.to_logistics_status),
     from_financial_status:
-      (row.from_financial_status as FinancialStatus | null) ?? null,
+      nullableFinancial(row.from_financial_status),
     to_financial_status:
-      (row.to_financial_status as FinancialStatus | null) ?? null,
+      nullableFinancial(row.to_financial_status),
     actor_profile_id: (row.actor_profile_id as string | null) ?? null,
     actor_role: (row.actor_role as OrderActorRole) ?? "system",
     reason: (row.reason as string | null) ?? null,
@@ -209,10 +364,10 @@ function asOccurrence(row: Record<string, unknown>): DeliveryOccurrence {
   return {
     id: String(row.id),
     order_id: String(row.order_id),
-    occurrence_type:
-      row.occurrence_type as DeliveryOccurrence["occurrence_type"],
-    severity: row.severity as DeliveryOccurrence["severity"],
-    status: row.status as DeliveryOccurrence["status"],
+    occurrence_type: occurrenceField(row.occurrence_type, DELIVERY_OCCURRENCE_TYPE, DELIVERY_OCCURRENCE_TYPE.OTHER),
+    severity: occurrenceField(row.severity, DELIVERY_OCCURRENCE_SEVERITY, DELIVERY_OCCURRENCE_SEVERITY.HIGH),
+    // Fail-closed: ocorrência desconhecida fica aberta, exigindo atenção.
+    status: occurrenceField(row.status, DELIVERY_OCCURRENCE_STATUS, DELIVERY_OCCURRENCE_STATUS.OPEN),
     description: String(row.description),
     reported_by_profile_id:
       (row.reported_by_profile_id as string | null) ?? null,
@@ -331,7 +486,7 @@ export class OrderDeliverySSOTService {
 
     if (error) throw error;
 
-    return (data ?? []).map((row: Record<string, unknown>) => asOrderItem(row));
+    return (data ?? []).map((row: Record<string, unknown>) => parseOrderItem(row));
   }
 
   private static async getOrderItemsByOrderIds(
@@ -350,7 +505,7 @@ export class OrderDeliverySSOTService {
     if (error) throw error;
 
     (data ?? []).forEach((row: Record<string, unknown>) => {
-      const item = asOrderItem(row);
+      const item = parseOrderItem(row);
       const list = itemsByOrderId.get(item.order_id) ?? [];
       list.push(item);
       itemsByOrderId.set(item.order_id, list);
@@ -364,7 +519,7 @@ export class OrderDeliverySSOTService {
   ): Promise<OrderRecord> {
     const orderId = String(row.id);
     const items = await this.getOrderItems(orderId);
-    return asOrderRecord(row, items);
+    return parseOrderRecord(row, items);
   }
 
   private static async invokeOrderRpc(
@@ -506,7 +661,7 @@ export class OrderDeliverySSOTService {
       const orderIds = rows.map((row) => String(row.id));
       const itemsByOrderId = await this.getOrderItemsByOrderIds(orderIds);
       const orders = rows.map((row) =>
-        asOrderRecord(row, itemsByOrderId.get(String(row.id)) ?? []),
+        parseOrderRecord(row, itemsByOrderId.get(String(row.id)) ?? []),
       );
 
       return { success: true, data: orders };

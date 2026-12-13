@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * BannerService - SSOT para banners e anúncios
  * 
@@ -205,7 +206,7 @@ export class BannerService {
       return data;
     } catch (error: unknown) {
       logger.error('Error creating banner:', error);
-      throw new Error(`Erro ao criar banner: ${error instanceof Error ? error.message : 'erro desconhecido'}`);
+      throw new Error(`Erro ao criar banner: ${extractErrorMessage(error, 'erro desconhecido')}`);
     }
   }
 
@@ -228,7 +229,7 @@ export class BannerService {
       return data;
     } catch (error: unknown) {
       logger.error('Error updating banner:', error);
-      throw new Error(`Erro ao atualizar banner: ${error instanceof Error ? error.message : 'erro desconhecido'}`);
+      throw new Error(`Erro ao atualizar banner: ${extractErrorMessage(error, 'erro desconhecido')}`);
     }
   }
 
@@ -237,15 +238,17 @@ export class BannerService {
    */
   static async toggleBannerStatus(id: string, is_active: boolean): Promise<void> {
     try {
-      const { error } = await supabaseTyped
+      const { data, error } = await supabaseTyped
         .from<Banner>('banners')
         .update({ is_active })
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
 
       if (error) throw error;
+      if (!data?.length) throw new Error('Banner não encontrado ou sem permissão.');
     } catch (error: unknown) {
       logger.error('Error toggling banner status:', error);
-      throw new Error(`Erro ao alterar status: ${error instanceof Error ? error.message : 'erro desconhecido'}`);
+      throw new Error(`Erro ao alterar status: ${extractErrorMessage(error, 'erro desconhecido')}`);
     }
   }
 
@@ -254,15 +257,17 @@ export class BannerService {
    */
   static async deleteBanner(id: string): Promise<void> {
     try {
-      const { error } = await supabaseTyped
+      const { data, error } = await supabaseTyped
         .from<Banner>('banners')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
 
       if (error) throw error;
+      if (!data?.length) throw new Error('Banner não encontrado ou sem permissão.');
     } catch (error: unknown) {
       logger.error('Error deleting banner:', error);
-      throw new Error(`Erro ao deletar banner: ${error instanceof Error ? error.message : 'erro desconhecido'}`);
+      throw new Error(`Erro ao deletar banner: ${extractErrorMessage(error, 'erro desconhecido')}`);
     }
   }
 
@@ -359,7 +364,7 @@ export class BannerService {
       return upload.reference;
     } catch (error: unknown) {
       logger.error('Error uploading banner image:', error);
-      throw new Error(`Erro ao fazer upload: ${error instanceof Error ? error.message : 'erro desconhecido'}`);
+      throw new Error(`Erro ao fazer upload: ${extractErrorMessage(error, 'erro desconhecido')}`);
     }
   }
 }

@@ -90,10 +90,10 @@ export function ItemCard({
               </div>
 
               <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                <Button variant="ghost" size="sm" aria-label={`Editar ${item.name}`} onClick={() => onEdit(item)} className={isGrid ? 'h-9 w-9 p-0' : undefined}>
+                <Button variant="ghost" size="sm" aria-label={`Editar ${item.name}`} onClick={() => onEdit(item)} className="h-11 w-11 p-0">
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </Button>
-                <Button variant="ghost" size="sm" aria-label={`Excluir ${item.name}`} onClick={() => onDelete(item.id)} className={isGrid ? 'h-9 w-9 p-0' : undefined}>
+                <Button variant="ghost" size="sm" aria-label={`Excluir ${item.name}`} onClick={() => onDelete(item.id)} className="h-11 w-11 p-0">
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
@@ -132,6 +132,7 @@ export function ItemCard({
             <div className={isGrid ? 'mt-auto flex items-center justify-between gap-2 border-t pt-2 sm:mt-3 sm:gap-3 sm:pt-3' : 'mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3'}>
               <div className="flex items-center gap-2">
                 <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                   aria-label={`${item.is_available ? 'Desativar' : 'Ativar'} disponibilidade de ${item.name}`}
                   checked={item.is_available}
                   onCheckedChange={(checked) => onToggleAvailability(item.id, checked)}
@@ -141,7 +142,7 @@ export function ItemCard({
                 </span>
               </div>
               {!isSoldOut && (
-                <Button type="button" variant="outline" size="sm" aria-label={`Marcar ${item.name} como esgotado`} onClick={() => onMarkSoldOut(item.id)} className={isGrid ? 'h-9 w-9 p-0 lg:h-9 lg:w-auto lg:px-3' : undefined}>
+                <Button type="button" variant="outline" size="sm" aria-label={`Marcar ${item.name} como esgotado`} onClick={() => onMarkSoldOut(item.id)} className={isGrid ? 'h-11 w-11 p-0 lg:h-11 lg:w-auto lg:px-3' : 'h-11'}>
                   <PackageX className="h-4 w-4 lg:mr-2" aria-hidden="true" />
                   <span className={isGrid ? 'hidden lg:inline' : undefined}>Marcar esgotado</span>
                 </Button>

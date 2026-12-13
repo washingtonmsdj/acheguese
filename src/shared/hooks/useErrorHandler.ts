@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { toast } from "sonner";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 interface ErrorState {
   error: Error | null;
   isError: boolean;
@@ -23,7 +24,7 @@ export function useErrorHandler() {
     });
 
     if (showToast) {
-      toast.error(errorObj.message || "Ocorreu um erro inesperado");
+      toast.error(getFriendlyErrorMessage(errorObj, "Ocorreu um erro inesperado"));
     }
   }, []);
 

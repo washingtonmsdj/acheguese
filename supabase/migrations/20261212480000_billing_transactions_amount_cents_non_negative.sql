@@ -1,0 +1,71 @@
+-- CHECK de nao-negatividade do valor do ledger de billing
+-- (billing_transactions.amount_cents) -- onda 31 da lane de
+-- pagamentos.
+--
+-- Causa raiz: as ondas 19/20 fecharam as colunas inteiras de
+-- centavos achadas por nome (price_cents/setup_fee_cents de
+-- billing/catalogo/assinaturas) e as ondas 23-30 fecharam as
+-- numeric/decimal. A varredura desta onda cobriu TODAS as
+-- definicoes de coluna inteira (INTEGER/BIGINT/SMALLINT) da
+-- linhagem inteira cruzadas com CHECK de >= 0 -- so existem
+-- tres nomes de coluna inteira de dinheiro na linhagem
+-- (amount_cents, price_cents, setup_fee_cents) e so uma
+-- coluna real ficou sem protecao:
+--
+--   public.billing_transactions  amount_cents INTEGER
+--                              nullable (20260418160000), o
+--                              valor em centavos de cada
+--                              lancamento do ledger de
+--                              billing. A tabela nasceu com
+--                              CHECK de conjunto fechado em
+--                              transaction_type/status, mas
+--                              NENHUMA no valor: negativo
+--                              sempre passou na escrita
+--                              direta no banco. (Inteiro nao
+--                              tem NaN -- aqui o buraco e so
+--                              o sinal.)
+--
+-- A onda 30 excluiu esta coluna de proposito com o motivo de
+-- que ela "registra o valor que o provedor declarou no
+-- webhook" e recusar negativo quebraria a ingestao de
+-- eventos legitimos (ex.: estorno). A re-auditoria desta
+-- onda prova que o motivo nao se aplica a ESTA coluna:
+--
+--   * O payload bruto do provedor fica na tabela de eventos
+--     de webhook (JSONB), que esta migration nao toca.
+--   * O unico escritor vivo do ledger e a funcao
+--     log_billing_transaction, chamada so pela Edge
+--     Function billing-webhook com valores calculados pelo
+--     app: unit_amount do preco da assinatura (>= 0 por
+--     construcao), invoice.amount_paid e invoice.amount_due
+--     (sempre >= 0 na semantica do provedor) e NULL no
+--     cancelamento. Nenhum caminho grava negativo.
+--   * Nao existe handler de estorno no billing-webhook
+--     (o tipo 'refund' do conjunto fechado nao tem escritor
+--     vivo), e o sinal nao carrega semantica em nenhum
+--     leitor: tipo/status dizem o que o lancamento e;
+--     BillingService.getUserTransactions devolve a linha
+--     crua pra tela -- um negativo hoje apareceria como
+--     cobranca negativa sem significado.
+--
+-- Um amount_cents negativo neste ledger so pode ser bug ou
+-- corrupcao, e a CHECK o recusa na fronteira. NULL segue
+-- valido (cancelamento nao tem valor; ausencia nunca vira
+-- valor inventado).
+--
+-- A tabela nasceu da linhagem de migrations: sem guarda de
+-- ausencia e nenhuma criacao de tabela inventada.
+--
+-- NOT VALID: vale para toda escrita nova sem travar o deploy
+-- se houver linha historica suja; o saneamento do legado
+-- segue o ciclo das ondas 8/21/23-30 -- auditoria
+-- somente-leitura
+-- (tools/supabase/audit-billing-transactions-money-constraints.sql),
+-- correcao das linhas apontadas e VALIDATE CONSTRAINT na
+-- migration 20261212490000, que falha fechado se o historico
+-- ainda estiver sujo. Nenhuma correcao de saneamento roda
+-- aqui: valor historico e decisao de dados do admin.
+
+ALTER TABLE public.billing_transactions
+  ADD CONSTRAINT billing_transactions_amount_cents_non_negative
+    CHECK (amount_cents IS NULL OR amount_cents >= 0) NOT VALID;

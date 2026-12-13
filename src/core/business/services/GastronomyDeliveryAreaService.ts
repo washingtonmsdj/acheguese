@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * DeliveryAreaService - canonical delivery-area service.
  *
@@ -100,7 +101,7 @@ export const DeliveryAreaService = {
 
       return { data: data as DeliveryArea[], error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -123,7 +124,7 @@ export const DeliveryAreaService = {
 
       return { data: data as DeliveryArea, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -172,7 +173,7 @@ export const DeliveryAreaService = {
 
       return { data: data as DeliveryArea, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -199,7 +200,7 @@ export const DeliveryAreaService = {
 
       return { data: data as DeliveryArea, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -209,19 +210,21 @@ export const DeliveryAreaService = {
    */
   async deleteArea(areaId: string): Promise<ServiceResult<boolean>> {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('delivery_areas')
         .delete()
-        .eq('id', areaId);
+        .eq('id', areaId)
+        .select('id');
 
       if (error) {
         logger.error('[DeliveryAreaService] deleteArea error', error);
         return { data: null, error: error.message };
       }
+      if (!data?.length) return { data: null, error: 'Area de entrega nao encontrada ou sem permissao.' };
 
       return { data: true, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -241,10 +244,11 @@ export const DeliveryAreaService = {
           .update({ display_order: index })
           .eq('id', id)
           .eq('business_id', businessId)
+          .select('id')
       );
 
       const results = await Promise.all(updates);
-      const hasError = results.some((r) => r.error);
+      const hasError = results.some((r) => r.error || !r.data?.length);
 
       if (hasError) {
         logger.error('[DeliveryAreaService] reorderAreas error');
@@ -253,7 +257,7 @@ export const DeliveryAreaService = {
 
       return { data: true, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -280,7 +284,7 @@ export const DeliveryAreaService = {
 
       return { data: data as DeliveryNeighborhood[], error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -321,7 +325,7 @@ export const DeliveryAreaService = {
 
       return { data: data as DeliveryNeighborhood, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -348,7 +352,7 @@ export const DeliveryAreaService = {
 
       return { data: data as DeliveryNeighborhood, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -358,19 +362,21 @@ export const DeliveryAreaService = {
    */
   async deleteNeighborhood(neighborhoodId: string): Promise<ServiceResult<boolean>> {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('delivery_neighborhoods')
         .delete()
-        .eq('id', neighborhoodId);
+        .eq('id', neighborhoodId)
+        .select('id');
 
       if (error) {
         logger.error('[DeliveryAreaService] deleteNeighborhood error', error);
         return { data: null, error: error.message };
       }
+      if (!data?.length) return { data: null, error: 'Bairro nao encontrado ou sem permissao.' };
 
       return { data: true, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -405,7 +411,7 @@ export const DeliveryAreaService = {
 
       return { data: true, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -447,7 +453,7 @@ export const DeliveryAreaService = {
 
       return { data: result as DeliveryEligibility, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -471,7 +477,7 @@ export const DeliveryAreaService = {
 
       return { data: result as DeliveryAreaSummary, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },

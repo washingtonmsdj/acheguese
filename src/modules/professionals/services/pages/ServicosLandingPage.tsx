@@ -13,6 +13,10 @@
 import { useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { motion } from "framer-motion";
 import {
   Search, Wrench, Star, MapPin, ChevronRight, ArrowRight,
@@ -390,10 +394,46 @@ export default function ServicosLandingPage({
       {!resolved && (
         <Helmet>
           <title>Serviços locais | Achegue-se</title>
+          <meta name="robots" content={moduleSeoRobots('services')} />
           <meta
             name="description"
             content="Encontre profissionais e serviços locais no Achegue-se. Busque prestadores avaliados pela comunidade, acompanhe orçamentos e navegue por território."
           />
+          {/* Onda SEO 14: JSON-LD Service do catálogo — só com o módulo
+              ativo no registry (mesmo gate do JobPosting/TouristAttraction).
+              serviceType vem das categorias reais do SSOT, sem nota/preço
+              inventados. */}
+          {isProductModuleEnabled("services") && (
+            <script type="application/ld+json">
+              {JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "Service",
+                name: "Serviços locais | Achegue-se",
+                serviceType: SERVICE_CATEGORY_OPTIONS.filter(
+                  (category) => category.id !== "todos",
+                ).map((category) => category.name),
+                provider: { "@type": "Organization", name: "Achegue-se" },
+                areaServed: moduleTerritory.displayLabel,
+              }).replace(/</g, "\\u003c")}
+            </script>
+          )}
+          {/* Onda SEO 18: BreadcrumbList da vitrine standalone — a
+              pagina ja emitia o JSON-LD Service atras do gate e nao
+              tinha a trilha estruturada (padrao das listas das ondas
+              16/17). So sai com robots indexavel. */}
+          {moduleSeoRobots('services').startsWith('index') ? (
+            <script type="application/ld+json">
+              {JSON.stringify(
+                generateBreadcrumbSchema([
+                  { name: 'Início', url: buildPublicAbsoluteUrl('/') },
+                  {
+                    name: 'Serviços',
+                    url: buildPublicAbsoluteUrl(appUrls.services.list),
+                  },
+                ]),
+              ).replace(/</g, "\\u003c")}
+            </script>
+          ) : null}
         </Helmet>
       )}
 

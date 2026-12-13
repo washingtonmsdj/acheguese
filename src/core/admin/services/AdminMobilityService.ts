@@ -15,6 +15,7 @@ import {
   isOpenRideStatus,
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { RIDE_STATE } from "@/core/mobility/core/RideStateMachine";
+import { sumFareAmounts } from "@/core/mobility/services/fareMoney";
 import { getMobilityStats as getMobilityRecordCounts } from "@/core/mobility/services/MobilityServiceDriverQueries";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { logger } from "@/shared/utils/logger";
@@ -138,10 +139,7 @@ class AdminMobilityServiceClass {
         cancelled_rides: rides.filter((ride) => isCancelledRideStatus(ride.status)).length,
         failed_rides: rides.filter((ride) => ride.status === RIDE_STATE.FAILED).length,
         expired_rides: rides.filter((ride) => ride.status === RIDE_STATE.EXPIRED).length,
-        completed_value: completedRides.reduce(
-          (sum, ride) => sum + (ride.final_price ?? 0),
-          0,
-        ),
+        completed_value: sumFareAmounts(completedRides),
       };
     } catch (error) {
       logger.error("Error in getRideStats:", error);

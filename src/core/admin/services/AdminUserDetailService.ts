@@ -1,3 +1,4 @@
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
@@ -58,13 +59,47 @@ type RideReportRow = {
 
 const MISSING_TABLE_ERROR_CODES = new Set(["42P01", "PGRST116", "PGRST205"]);
 
+const REPORTS_PAGE_SIZE = 1000;
+
+type ReportRowsQuery = PromiseLike<{
+  data: RideReportRow[] | null;
+  error: unknown;
+}> & {
+  range(from: number, to: number): ReportRowsQuery;
+};
+
+// Onda 19: pagina com `.range()` ate esgotar cada consulta de
+// denuncias — sem o teto silencioso de 1000 linhas por consulta
+// do PostgREST. Erro em qualquer pagina devolve data null +
+// error, a postura que o chamador ja tratava (lista vazia) —
+// nada de lista parcial disfarcada de completa.
+async function fetchAllRideReportRows(
+  buildQuery: () => ReportRowsQuery,
+): Promise<{ data: RideReportRow[] | null; error: unknown }> {
+  const rows: RideReportRow[] = [];
+  let from = 0;
+
+  for (;;) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + REPORTS_PAGE_SIZE - 1,
+    );
+    if (error) return { data: null, error };
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < REPORTS_PAGE_SIZE) return { data: rows, error: null };
+    from += REPORTS_PAGE_SIZE;
+  }
+}
+
 function isMissingTableError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
 
-  const candidate = error as { code?: string; message?: string; details?: string };
-  if (candidate.code && MISSING_TABLE_ERROR_CODES.has(candidate.code)) return true;
+  const { code, message, details } = getErrorDetails(error);
+  if (code && MISSING_TABLE_ERROR_CODES.has(code)) return true;
 
-  const text = `${candidate.message ?? ""} ${candidate.details ?? ""}`.toLowerCase();
+  const text = `${message} ${details}`.toLowerCase();
   return text.includes("does not exist") || text.includes("relation");
 }
 
@@ -207,23 +242,35 @@ export class AdminUserDetailService {
 
     const [reportsMadeResult, reportsReceivedAsPassengerResult, reportsReceivedAsDriverResult] =
       await Promise.all([
-        supabase
-          .from("ride_reports")
-          .select(selectReportFields)
-          .eq("reporter_profile_id", userId)
-          .order("reported_at", { ascending: false }),
-        supabase
-          .from("ride_reports")
-          .select(`${selectReportFields}, ride_requests!inner(passenger_profile_id)`)
-          .eq("ride_requests.passenger_profile_id", userId)
-          .neq("reporter_profile_id", userId)
-          .order("reported_at", { ascending: false }),
-        supabase
-          .from("ride_reports")
-          .select(`${selectReportFields}, ride_requests!inner(driver_profile_id)`)
-          .eq("ride_requests.driver_profile_id", userId)
-          .neq("reporter_profile_id", userId)
-          .order("reported_at", { ascending: false }),
+        fetchAllRideReportRows(
+          () =>
+            supabase
+              .from("ride_reports")
+              .select(selectReportFields)
+              .eq("reporter_profile_id", userId)
+              .order("reported_at", { ascending: false })
+              .order("id", { ascending: false }) as unknown as ReportRowsQuery,
+        ),
+        fetchAllRideReportRows(
+          () =>
+            supabase
+              .from("ride_reports")
+              .select(`${selectReportFields}, ride_requests!inner(passenger_profile_id)`)
+              .eq("ride_requests.passenger_profile_id", userId)
+              .neq("reporter_profile_id", userId)
+              .order("reported_at", { ascending: false })
+              .order("id", { ascending: false }) as unknown as ReportRowsQuery,
+        ),
+        fetchAllRideReportRows(
+          () =>
+            supabase
+              .from("ride_reports")
+              .select(`${selectReportFields}, ride_requests!inner(driver_profile_id)`)
+              .eq("ride_requests.driver_profile_id", userId)
+              .neq("reporter_profile_id", userId)
+              .order("reported_at", { ascending: false })
+              .order("id", { ascending: false }) as unknown as ReportRowsQuery,
+        ),
       ]);
 
     const reportErrors = [

@@ -6,7 +6,8 @@ const source = readFileSync("supabase/functions/nominatim-proxy/index.ts", "utf8
 describe("nominatim proxy runtime security contract", () => {
   it("keeps the upstream HTTPS-only and deploy-safe without mandatory public env vars", () => {
     expect(source).toContain("https://nominatim.openstreetmap.org");
-    expect(source).toContain("parsedUrl.protocol !== 'https:'");
+    expect(source).toContain("requirePublicHttpsBaseUrl(");
+    expect(source).toContain("fetchWithoutRedirect(nominatimUrl");
     expect(source).toContain("envOrDefault('NOMINATIM_BASE_URL'");
     expect(source).not.toContain("getRequiredEnv('NOMINATIM_BASE_URL')");
   });

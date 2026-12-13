@@ -19,9 +19,12 @@ import { NearbyMiniMap } from "../components";
 import { NearbyBusinessCta } from "../components/NearbyBusinessCta";
 import { NearbyQuickRoutes } from "../components/NearbyQuickRoutes";
 import {
+  compareNearbyDistance,
   formatNearbyDistance,
   formatNearbyTerritoryDistance,
 } from "../utils/nearbyDistance";
+import { matchesNearbySearch } from "../utils/nearbySearch";
+import { compareNearbyRating } from "../utils/nearbyRating";
 import { useNearbyBusinesses } from "../hooks/useNearbyBusinesses";
 import type { NearbyBusiness } from "../domain/types";
 import type { NearbyProviderId } from "../providers/registry";
@@ -163,12 +166,11 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
   const spatialLocationIds = territorialContext && resolved?.kind === "group" ? territorialContext.activeMemberIds : undefined;
   const { businesses, isLoading: businessesLoading, isError } = useNearbyBusinesses({ enabled: providerIds.includes("business") && isGoodForProximity, radiusKm, center: spatialCenter, locationId: spatialLocationId, locationIds: spatialLocationIds, limit: NEARBY_QUERY_LIMIT });
   const filteredBusinesses = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
-    const matches = businesses.filter((business) => (activeCategory === "all" || business.category === activeCategory) && (!normalizedQuery || `${business.name} ${business.category} ${business.neighborhood || ""}`.toLocaleLowerCase("pt-BR").includes(normalizedQuery)));
+    const matches = businesses.filter((business) => (activeCategory === "all" || business.category === activeCategory) && matchesNearbySearch(`${business.name} ${business.category} ${business.neighborhood || ""}`, query));
     return [...matches].sort((left, right) => {
       if (sortMode === "name") return left.name.localeCompare(right.name, "pt-BR");
-      if (sortMode === "rating") return right.rating - left.rating;
-      return left.distanceMeters - right.distanceMeters;
+      if (sortMode === "rating") return compareNearbyRating(left.rating, right.rating);
+      return compareNearbyDistance(left.distanceMeters, right.distanceMeters);
     });
   }, [activeCategory, businesses, query, sortMode]);
   const visibleBusinesses = filteredBusinesses.slice(0, NEARBY_VISIBLE_RESULTS_LIMIT);

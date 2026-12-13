@@ -1,14 +1,112 @@
-import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
-import { openPublicRoute } from "./support/publicRouteAssertions";
+import { expect, test, type Page } from "@playwright/test";
 
-const COMMUNITY_ROUTE = "/comunidade/ba/salvador/pituba";
+import {
+  expectNotFoundPublicRoute,
+  openPublicRoute,
+} from "./support/publicRouteAssertions";
+
+// Rota canonica territorial (territorialRoutePatterns): a forma legada
+// "/comunidade/ba/..." nao existe mais no router ativo.
+const COMMUNITY_ROUTE = "/ba/salvador/pituba/comunidade/feed";
+
+/**
+ * O feed so existe no router quando o modulo community sai de "paused"
+ * (productModuleRegistry + communityLaunchScope.spec). Sem este gate a
+ * spec esperava posts numa rota 404 e falhava sempre, parecendo defeito
+ * de renderizacao. Pausado: prova fail-closed. Ativo: a resiliencia roda
+ * sozinha, sem flag manual esquecivel.
+ */
+function isCommunityModuleActive(): boolean {
+  const registry = readFileSync(
+    resolve(process.cwd(), "src/app/config/productModuleRegistry.ts"),
+    "utf8",
+  );
+  const match = registry.match(/community:\s*\{\s*status:\s*"(\w+)"/);
+  return match?.[1] === "active";
+}
+
+const COMMUNITY_ACTIVE = isCommunityModuleActive();
 const PROFILE_ID = "2f10a5d2-2fd8-4a52-909c-4f8a5f6d1337";
 const ASSET_ID = "3410a5d2-2fd8-4a52-909c-4f8a5f6d1337";
 const LOCATION_ID = "88a96045-ddb0-4f49-a25a-f7b61fe980c1";
 const PAGE_SIZE = 12;
 const PAGE_SIZE_WITH_SENTINEL = PAGE_SIZE + 1;
 const FULL_PAGES = 8;
+
+const CITY_ID = "88a96045-ddb0-4f49-a25a-f7b61fe980c2";
+const LOCATION_ROWS = [
+  {
+    id: CITY_ID,
+    parent_id: null,
+    type: "city",
+    slug: "salvador",
+    name: "Salvador",
+    full_name: "Salvador, Bahia",
+    geographic_path: "/br/ba/salvador",
+    status: "active",
+    metadata: { state_code: "BA" },
+  },
+  {
+    id: LOCATION_ID,
+    parent_id: CITY_ID,
+    type: "district",
+    slug: "pituba",
+    name: "Pituba",
+    full_name: "Pituba, Salvador, Bahia",
+    geographic_path: "/br/ba/salvador/pituba",
+    status: "active",
+    metadata: { state_code: "BA" },
+  },
+];
+
+/**
+ * Fixture deterministica pro CI (VITE_SUPABASE_URL=ci-fixtures.invalid):
+ * sem isto a resolucao de territorio/localizacao batia no backend
+ * invalido, expandFeedLocationIds devolvia [] e o feed nunca buscava
+ * posts. Registrada ANTES das rotas especificas de posts/storage, que
+ * tem precedencia no Playwright (ultima registrada vence).
+ */
+async function installCommunityFeedFixtures(page: Page): Promise<void> {
+  await page.route(/\/auth\/v1\/.*/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ user: null }),
+    });
+  });
+
+  await page.route(/\/rest\/v1\/([^?]+)/, async (route) => {
+    const url = new URL(route.request().url());
+    const table = url.pathname.split("/rest/v1/")[1]?.split("/")[0] ?? "";
+    let rows: unknown[] = [];
+    if (table === "locations") {
+      const query = decodeURIComponent(url.search);
+      if (query.includes("pituba") || query.includes(LOCATION_ID)) {
+        rows = [LOCATION_ROWS[1]];
+      } else if (query.includes("salvador") || query.includes(CITY_ID)) {
+        rows = [LOCATION_ROWS[0]];
+      } else {
+        rows = LOCATION_ROWS;
+      }
+    }
+    const acceptsSingle = (route.request().headers().accept ?? "").includes(
+      "application/vnd.pgrst.object+json",
+    );
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json; charset=utf-8",
+      headers: {
+        "access-control-allow-origin": "*",
+        "content-range":
+          rows.length > 0 ? `0-${rows.length - 1}/${rows.length}` : "*/0",
+      },
+      body: JSON.stringify(acceptsSingle ? (rows[0] ?? null) : rows),
+    });
+  });
+}
 
 function makePost(pageIndex: number, itemIndex: number) {
   const sequence = pageIndex * PAGE_SIZE + itemIndex;
@@ -57,10 +155,27 @@ function makePost(pageIndex: number, itemIndex: number) {
 }
 
 test.describe("community feed resilience", () => {
+  test("keeps the canonical feed route fail-closed while community is paused", async ({
+    page,
+  }) => {
+    test.skip(
+      COMMUNITY_ACTIVE,
+      "Comunidade ativa: vale o teste de resiliencia do feed.",
+    );
+    test.setTimeout(180_000);
+    await expectNotFoundPublicRoute(page, COMMUNITY_ROUTE);
+    await expect(page.locator("[data-feed-post-id]")).toHaveCount(0);
+  });
+
   test("keeps text inert, media canonical and long mobile feeds responsive", async ({
     page,
   }) => {
+    test.skip(
+      !COMMUNITY_ACTIVE,
+      "Modulo community paused no productModuleRegistry: feed fora do router ativo (fail-closed provado no teste acima). Ativar o modulo liga este teste no CI sem flag manual.",
+    );
     test.setTimeout(180_000);
+    await installCommunityFeedFixtures(page);
     await page.setViewportSize({ width: 390, height: 844 });
 
     let feedRequestCount = 0;

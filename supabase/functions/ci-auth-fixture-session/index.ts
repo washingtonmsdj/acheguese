@@ -12,6 +12,7 @@ import {
 import {
   auditLog,
   extractBearerToken,
+  getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
   jsonResponse,
@@ -25,6 +26,10 @@ const GITHUB_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_OIDC_AUDIENCE = "acheguese-supabase-ci-auth";
 const GITHUB_OIDC_JWKS = createRemoteJWKSet(
   new URL("https://token.actions.githubusercontent.com/.well-known/jwks"),
+  // Prazo da busca do JWKS declarado (onda 24): 5s é o padrão da jose,
+  // mas padrão de biblioteca não é contrato visível — chamada upstream
+  // sem prazo declarado é a classe que as ondas 20–24 fecham.
+  { timeoutDuration: 5_000 },
 );
 const EXPECTED_REPOSITORY = "washingtonmsdj/acheguese";
 const EXPECTED_REPOSITORY_ID = "1211499732";
@@ -249,7 +254,10 @@ async function verifyGithubOidc(
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204 });
+    return new Response(null, {
+      status: 204,
+      headers: getAllSecurityHeaders(ALLOWED_METHODS, req),
+    });
   }
 
   const methodError = requireHttpMethod(req, ["POST"], ALLOWED_METHODS);

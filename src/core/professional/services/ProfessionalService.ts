@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * ProfessionalService - servico canonico de profissionais.
  *
@@ -205,7 +206,7 @@ export class ProfessionalService {
       );
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Erro desconhecido";
+        extractErrorMessage(error, "Erro desconhecido");
       throw new Error(`Erro ao enviar avaliacao: ${message}`);
     }
   }

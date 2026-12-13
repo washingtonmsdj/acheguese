@@ -75,7 +75,7 @@ export function ReviewCard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <Avatar className="h-10 w-10">
-            <AvatarImage src={review.reviewer_avatar || undefined} />
+            <AvatarImage src={review.reviewer_avatar || undefined} alt="" />
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
 
@@ -85,7 +85,7 @@ export function ReviewCard({
               {review.is_verified && (
                 <Badge
                   variant="outline"
-                  className="gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
+                  className="gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                 >
                   <BadgeCheck className="h-3 w-3" />
                   Verificado
@@ -103,7 +103,7 @@ export function ReviewCard({
         {(canEdit || canReport) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+              <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Ações da avaliação">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -136,6 +136,7 @@ export function ReviewCard({
           {needsTruncation && (
             <button
               type="button"
+              aria-expanded={showFullComment}
               onClick={() => setShowFullComment(!showFullComment)}
               className="mt-1 text-sm font-medium text-primary hover:underline"
             >
@@ -184,7 +185,9 @@ export function ReviewCard({
               <Button
                 variant={userVote === true ? 'default' : 'ghost'}
                 size="sm"
-                className="h-7 gap-1 px-2"
+                className="h-11 gap-1 px-2"
+                aria-label="Marcar avaliação como útil"
+                aria-pressed={userVote === true}
                 onClick={() => onVote(true)}
               >
                 <ThumbsUp className="h-3.5 w-3.5" />
@@ -193,7 +196,9 @@ export function ReviewCard({
               <Button
                 variant={userVote === false ? 'default' : 'ghost'}
                 size="sm"
-                className="h-7 gap-1 px-2"
+                className="h-11 gap-1 px-2"
+                aria-label="Marcar avaliação como não útil"
+                aria-pressed={userVote === false}
                 onClick={() => onVote(false)}
               >
                 <ThumbsDown className="h-3.5 w-3.5" />

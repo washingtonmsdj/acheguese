@@ -16,7 +16,9 @@ export class GeospatialRepositorySupabase implements IGeospatialRepository {
       .rpc('resolve_point_to_location', {
         lat: latitude,
         lng: longitude,
-        location_type,
+        // Onda 12: o argumento da RPC chama target_location_type (contrato
+        // do banco); passar location_type falhava no PostgREST por nome.
+        target_location_type: location_type,
       })
       .maybeSingle();
 
@@ -31,7 +33,8 @@ export class GeospatialRepositorySupabase implements IGeospatialRepository {
       .rpc('resolve_point_to_location_with_fallback', {
         lat: latitude,
         lng: longitude,
-        location_type,
+        // Onda 12: idem resolve_point_to_location — target_location_type.
+        target_location_type: location_type,
       })
       .maybeSingle();
 
@@ -51,14 +54,16 @@ export class GeospatialRepositorySupabase implements IGeospatialRepository {
   }
 
   async setLocationBoundary(locationId: string, boundary: BoundaryGeoJSON): Promise<void> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('locations')
       .update({
         boundary: boundary as unknown,
       })
-      .eq('id', locationId);
+      .eq('id', locationId)
+      .select('id');
 
     if (error) throw error;
+    if (!data?.length) throw new Error('Localização não encontrada ou sem permissão.');
   }
 
   async getLocationBoundary(locationId: string): Promise<BoundaryGeoJSON | null> {

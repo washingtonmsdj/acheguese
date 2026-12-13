@@ -1,4 +1,4 @@
-import { Helmet } from "react-helmet-async";
+import { SEO } from "@/shared/components/seo/SEO";
 import {
   AlertTriangle,
   FileText,
@@ -85,9 +85,7 @@ export default function TermosPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Termos de uso</title>
-      </Helmet>
+      <SEO title="Termos de uso" description="Termos de uso e diretrizes da comunidade do Achegue-se." url="/termos" />
 
       <PublicInfoPageShell
         eyebrow="Base legal da plataforma"

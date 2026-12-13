@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { TerritoryPolygon as MapTerritoryPolygon } from "@/core/maps/hooks/useTerritoryPolygon";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
+import type { ProvenanceVerdict } from "@/core/business/dataProvenance";
 
 export interface Business {
   readonly id: string;
@@ -32,6 +33,8 @@ export interface Business {
   readonly logoUrl?: string | null;
   readonly is_premium?: boolean;
   readonly is_verified?: boolean;
+  /** Veredito da proveniência que sustenta (ou derruba) o selo. */
+  readonly provenance_verdict?: ProvenanceVerdict;
   readonly isFeatured?: boolean;
   readonly geographic_path?: string | null;
   readonly horario_funcionamento?: Record<

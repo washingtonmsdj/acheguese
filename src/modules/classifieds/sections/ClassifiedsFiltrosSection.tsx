@@ -17,6 +17,7 @@ export function ClassifiedsFiltrosSection({
   onPriceMaxChange,
   onConditionChange,
   onHasPhotoChange,
+  onOnlyDonationsChange,
   onStateSlugChange,
   onCitySlugChange,
   onLocationSlugChange,
@@ -34,6 +35,7 @@ export function ClassifiedsFiltrosSection({
         onPriceMaxChange={onPriceMaxChange}
         onConditionChange={onConditionChange}
         onHasPhotoChange={onHasPhotoChange}
+        onOnlyDonationsChange={onOnlyDonationsChange}
         onStateSlugChange={onStateSlugChange}
         onCitySlugChange={onCitySlugChange}
         onLocationSlugChange={onLocationSlugChange}

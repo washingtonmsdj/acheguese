@@ -48,19 +48,19 @@ const typeConfig: Record<
 > = {
   mercado: {
     icon: <ShoppingCart className="h-4 w-4" aria-hidden="true" />,
-    color: "text-category-business",
+    color: "text-category-business-text",
     bg: "bg-category-business/12",
     label: "Mercado",
   },
   praca: {
     icon: <Trees className="h-4 w-4" aria-hidden="true" />,
-    color: "text-category-civic",
+    color: "text-category-civic-text",
     bg: "bg-category-civic/12",
     label: "Praça",
   },
   padaria: {
     icon: <Coffee className="h-4 w-4" aria-hidden="true" />,
-    color: "text-category-gastronomy",
+    color: "text-category-gastronomy-text",
     bg: "bg-category-gastronomy/12",
     label: "Padaria",
   },
@@ -72,13 +72,13 @@ const typeConfig: Record<
   },
   igreja: {
     icon: <Church className="h-4 w-4" aria-hidden="true" />,
-    color: "text-category-discussion",
+    color: "text-category-discussion-text",
     bg: "bg-category-discussion/12",
     label: "Igreja",
   },
   cafe: {
     icon: <Coffee className="h-4 w-4" aria-hidden="true" />,
-    color: "text-category-gastronomy",
+    color: "text-category-gastronomy-text",
     bg: "bg-category-gastronomy/12",
     label: "Café",
   },

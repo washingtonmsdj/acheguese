@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import { AddressService } from "@/core/address/services/AddressService";
 import { geocodingService } from "@/core/maps/services/MapGeocodingAdapter";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import type { CreateDeliveryData } from "../hooks/useDelivery";
 import { useDelivery } from "../hooks/useDelivery";
 import { useLocationContext } from "@/core/location";
@@ -450,7 +451,7 @@ export function CreateDeliveryModal({
       }
     } catch (error) {
       logger.error("CreateDeliveryModal.handleSubmit", error);
-      toast.error(error instanceof Error ? error.message : "Erro ao solicitar entrega.");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao solicitar entrega. Tente novamente."));
     } finally {
       setSubmitting(false);
     }

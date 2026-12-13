@@ -33,6 +33,7 @@ import {
 import { Badge } from "@/shared/components/ui/badge";
 import { toast } from "@/shared/components/ui/use-toast";
 import { useConfirmActionDialog } from "@/shared/hooks/useConfirmActionDialog";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function AdminCupons() {
   const { canModerate, isChecking } = useAdminGuard();
@@ -66,9 +67,7 @@ export default function AdminCupons() {
       toast({
         title: "Erro ao atualizar status",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao atualizar status",
+          getFriendlyErrorMessage(mutationError, "Falha ao atualizar status"),
         variant: "destructive",
       });
     },
@@ -85,9 +84,7 @@ export default function AdminCupons() {
       toast({
         title: "Erro ao excluir cupom",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao excluir cupom",
+          getFriendlyErrorMessage(mutationError, "Falha ao excluir cupom"),
         variant: "destructive",
       });
     },

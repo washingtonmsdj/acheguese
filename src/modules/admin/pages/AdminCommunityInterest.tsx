@@ -281,14 +281,21 @@ export default function AdminCommunityInterest() {
   const handleExport = async () => {
     try {
       setIsExporting(true);
-      const rows = await adminCommunityInterestService.exportAll(filters, 5000);
+      const { items: rows, total, truncated } =
+        await adminCommunityInterestService.exportAll(filters);
       if (rows.length === 0) {
         toast.info("Nenhum registro para exportar com os filtros atuais.");
         return;
       }
       const stamp = new Date().toISOString().slice(0, 10);
       downloadCsv(`interesse-comunidade-${stamp}.csv`, toCsv(rows));
-      toast.success(`Exportados ${rows.length} registros`);
+      if (truncated) {
+        toast.warning(
+          `Exportados ${rows.length} de ${total} registros — exportação parcial (limite de segurança atingido)`,
+        );
+      } else {
+        toast.success(`Exportados ${rows.length} registros`);
+      }
     } catch {
       toast.error("Falha ao gerar CSV de exportação");
     } finally {

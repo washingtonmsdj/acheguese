@@ -90,11 +90,13 @@ export class CommunityMembershipRepository {
   }
 
   static async deleteOwnMembership(membershipId: string): Promise<boolean> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("community_memberships" as never)
       .delete()
-      .eq("id", membershipId);
+      .eq("id", membershipId)
+      .select("id");
 
+    if (!error && !(data as unknown[] | null)?.length) return false;
     if (error) {
       logger.error("CommunityMembershipRepository.deleteOwnMembership", error);
       return false;

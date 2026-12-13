@@ -8,14 +8,9 @@ const PUBLIC_ROBOTS =
 describe("resolveSeoPolicy", () => {
   it("keeps territory-first public entity pages self-canonical and indexable", () => {
     const businessPath = "/ba/salvador/pituba/empresas/padaria-x";
-    const gastronomyPath = "/ba/salvador/pituba/gastronomia/pizzaria-x";
 
     expect(resolveSeoPolicy(businessPath)).toEqual({
       canonicalPath: businessPath,
-      robots: PUBLIC_ROBOTS,
-    });
-    expect(resolveSeoPolicy(gastronomyPath)).toEqual({
-      canonicalPath: gastronomyPath,
       robots: PUBLIC_ROBOTS,
     });
   });
@@ -30,6 +25,31 @@ describe("resolveSeoPolicy", () => {
       expect(resolveSeoPolicy(path)).toEqual({
         canonicalPath: path,
         robots: PUBLIC_ROBOTS,
+      });
+    }
+  });
+
+  it("keeps paused product modules noindex, same gate as the sitemap", () => {
+    // gastronomia/mobilidade/comunidade/vagas/eventos/classificados/
+    // educacao/servicos/pontos-turisticos seguem paused no registry:
+    // banner dentro do layout territorial nao pode sair indexavel.
+    // Ao ativar no registry, a mesma rota volta a index sem editar SEO.
+    for (const path of [
+      "/ba/salvador/pituba/gastronomia",
+      "/ba/salvador/pituba/gastronomia/pizzaria-x",
+      "/ba/salvador/pituba/mobilidade",
+      "/ba/salvador/pituba/vagas",
+      "/ba/salvador/pituba/eventos",
+      "/ba/salvador/pituba/classificados",
+      "/ba/salvador/pituba/educacao",
+      "/ba/salvador/pituba/servicos",
+      "/ba/salvador/pituba/pontos-turisticos",
+      "/ba/salvador/pituba/alertas",
+      "/ba/salvador/pituba/achados-perdidos",
+    ]) {
+      expect(resolveSeoPolicy(path)).toEqual({
+        canonicalPath: path,
+        robots: "noindex, follow",
       });
     }
   });

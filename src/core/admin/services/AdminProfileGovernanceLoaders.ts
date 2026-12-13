@@ -1,3 +1,4 @@
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 import { buildCapabilityPreviewMatrix } from "@/core/authorization/services/capabilityPreviewPolicy";
 import type { AppRole } from "@/core/authorization/types";
@@ -326,13 +327,7 @@ export async function loadFamilySummary(userId: string): Promise<AdminProfileFam
       notes: hasAnyFamilyRecord ? [] : ["sem vinculos familiares registrados no agregado atual"],
     };
   } catch (error) {
-    const code =
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      typeof (error as { code?: unknown }).code === "string"
-        ? (error as { code: string }).code
-        : null;
+    const code = getErrorDetails(error).code || null;
 
     if (code === "42P01" || code === "PGRST205") {
       logger.warn("AdminProfileGovernanceService.loadFamilySummary.untracked", {

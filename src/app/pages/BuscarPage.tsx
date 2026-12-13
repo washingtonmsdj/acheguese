@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
+import { SEO } from "@/shared/components/seo/SEO";
 import { getActiveAISearchIntentTypes } from "@/app/config/aiSearchIntentScope";
 import { AISearchBox, AISearchResults, useAISearch } from "@/core/ai";
 import { useModuleTerritoryFilter } from "@/core/location/hooks/useModuleTerritoryFilter";
@@ -10,6 +11,7 @@ import {
 } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 
 export default function BuscarPage() {
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { state, city } = useParams<{ state?: string; city?: string }>();
   const territoryResolution = useResolveTerritoryFromUrl();
@@ -124,6 +126,11 @@ export default function BuscarPage() {
 
   return (
     <main className="min-h-[calc(100vh-4rem)] bg-territory-canvas px-4 py-10 text-territory-ink">
+      <SEO
+        title="Procurar no bairro"
+        description="Escreva do seu jeito: pizza, mercado, farmácia, oficina ou empresa no seu bairro."
+        url={location.pathname}
+      />
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         <header className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">

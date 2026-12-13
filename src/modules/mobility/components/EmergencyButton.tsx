@@ -23,6 +23,7 @@ import {
 import { GeolocationService } from "@/shared/services/GeolocationService";
 import { cn } from "@/shared/utils/cn";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type EmergencyRide = RideRequest & {
   driver?: {
@@ -96,7 +97,7 @@ export function EmergencyButton({
 
       if (!result.success) {
         logger.error("Erro ao salvar alerta:", result.error);
-        toast.error(result.error || "Erro ao enviar alerta");
+        toast.error(getFriendlyErrorMessage(result.error, "Erro ao enviar alerta"));
         return;
       }
 

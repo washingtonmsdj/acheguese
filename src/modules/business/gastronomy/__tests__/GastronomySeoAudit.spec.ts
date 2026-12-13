@@ -26,7 +26,18 @@ describe("gastronomy SEO and indexation audit", () => {
     expect(source).toContain("menuSchema");
     expect(source).toContain("const canonicalHref = canonicalPathOverride");
     expect(source).toContain('communityScoped = false');
-    expect(source).toContain('? "noindex, follow"');
+    // Onda SEO 18: robots nao e mais o ternario inline '? "noindex,
+    // follow"' — passa pelo gate moduleSeoRobots (modulo pausado =
+    // noindex; shouldNoIndex da entidade vence com nofollow) e o
+    // JSON-LD so sai com robots indexavel (onda 17).
+    expect(source).toContain("moduleSeoRobots(");
+    expect(source).toContain('"gastronomy",');
+    expect(source).toContain("snapshot?.seo.shouldNoIndex");
+    expect(source).toContain('"noindex, nofollow"');
+    expect(source).toContain(
+      'const seoIndexable = robotsContent.startsWith("index");',
+    );
+    expect(source).not.toContain('? "noindex, follow"');
     expect(source).toContain("item: canonicalHref");
     expect(source).toContain("application/ld+json");
     expect(source).not.toContain("item: window.location.href");
@@ -35,6 +46,11 @@ describe("gastronomy SEO and indexation audit", () => {
   it("keeps checkout and order surfaces out of search indexing", () => {
     const checkoutSource = readProjectFile(
       "src/modules/business/gastronomy/pages/GastronomyCheckoutPage.tsx",
+    );
+    // Onda SEO 18: GastronomyCheckoutPage virou wrapper — o Helmet de
+    // noindex mora na superficie real (GastronomyCheckoutSurface).
+    const checkoutSurfaceSource = readProjectFile(
+      "src/modules/business/gastronomy/pages/GastronomyCheckoutSurface.tsx",
     );
     const favoritesSource = readProjectFile(
       "src/modules/business/gastronomy/pages/MyFavoritesPage.tsx",
@@ -49,7 +65,8 @@ describe("gastronomy SEO and indexation audit", () => {
       "src/modules/business/gastronomy/pages/OrderDetailsPage.tsx",
     );
 
-    expect(checkoutSource).toContain("noindex, nofollow");
+    expect(checkoutSource).toContain("GastronomyCheckoutSurface");
+    expect(checkoutSurfaceSource).toContain("noindex, nofollow");
     expect(favoritesSource).toContain("noindex, nofollow");
     expect(centralLayoutSource).toContain("noindex, nofollow");
     expect(ordersSource).toContain("noindex, nofollow");

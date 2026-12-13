@@ -11,7 +11,7 @@ export function StatusBadge({ profile }: StatusBadgeProps) {
   return (
     <div className="flex flex-wrap gap-2">
       {profile.isPublic ? (
-        <Badge className="bg-sky-600 hover:bg-sky-600">Publico</Badge>
+        <Badge className="bg-info text-info-foreground hover:bg-info">Publico</Badge>
       ) : (
         <Badge variant="outline">Privado</Badge>
       )}
@@ -19,7 +19,7 @@ export function StatusBadge({ profile }: StatusBadgeProps) {
         <Badge variant="destructive">Suspenso</Badge>
       ) : profile.isActive ? (
         profile.isVerified ? (
-          <Badge className="bg-emerald-600 hover:bg-emerald-600">Verificado</Badge>
+          <Badge className="bg-success text-success-foreground hover:bg-success">Verificado</Badge>
         ) : (
           <Badge variant="outline">Ativo</Badge>
         )

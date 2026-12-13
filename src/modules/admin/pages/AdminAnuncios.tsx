@@ -36,6 +36,7 @@ import {
 import { AdminPagination, AdminStatsCard } from "@/core/admin/components";
 import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
 import { formatBrl } from "@/shared/utils/currency";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const REVIEW_LABELS: Record<AdCampaignReviewStatus, string> = {
   draft: "Rascunho",
@@ -162,7 +163,7 @@ export default function AdminAnuncios() {
       toast.success("Anuncio atualizado.");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Nao foi possivel atualizar anuncio.");
+      toast.error(getFriendlyErrorMessage(error, "Nao foi possivel atualizar anuncio."));
     },
   });
 

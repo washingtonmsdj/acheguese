@@ -90,7 +90,7 @@ export function CategoryForm({
                 <FormItem>
                   <FormLabel>Nome</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ex: Entradas, Pratos Principais" {...field} />
+                    <Input className="h-11" placeholder="Ex: Entradas, Pratos Principais" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -130,6 +130,7 @@ export function CategoryForm({
                   </div>
                   <FormControl>
                     <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                       checked={field.value}
                       onCheckedChange={field.onChange}
                     />

@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 
 type RideRequestRow = Tables<"ride_requests">;
 
@@ -25,6 +26,8 @@ export type AdminMotoboyStatsRow = Pick<
   RideRequestRow,
   "status" | "created_at" | "driver_profile_id"
 >;
+
+const STATS_PAGE_SIZE = 1000;
 
 const DELIVERY_SELECT = [
   "id",
@@ -71,7 +74,12 @@ export class AdminMotoboyReadService {
 
       const { data, error } = await query;
       if (error) throw error;
-      return (data as unknown as AdminMotoboyDelivery[] | null) ?? [];
+      return ((data as unknown as AdminMotoboyDelivery[] | null) ?? []).map(
+        (row) => ({
+          ...row,
+          suggested_price: parseFareMoney(row.suggested_price),
+        }),
+      );
     } catch (error) {
       logger.error("AdminMotoboyReadService.listDeliveries", error as Error, {
         status: filters.status ?? null,
@@ -83,13 +91,26 @@ export class AdminMotoboyReadService {
 
   static async listStatsRows(): Promise<AdminMotoboyStatsRow[]> {
     try {
-      const { data, error } = await supabase
-        .from("ride_requests")
-        .select("status, created_at, driver_profile_id")
-        .eq("ride_mode", "motoboy");
+      // Pagina ate esgotar: uma consulta unica e cortada pelo
+      // PostgREST em 1000 linhas e os cartoes de estatistica da
+      // tela sao derivados destas linhas — janela parcial viraria
+      // numero errado em silencio (familia das ondas admin 18/19).
+      const rows: AdminMotoboyStatsRow[] = [];
+      for (let from = 0; ; from += STATS_PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from("ride_requests")
+          .select("status, created_at, driver_profile_id")
+          .eq("ride_mode", "motoboy")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + STATS_PAGE_SIZE - 1);
 
-      if (error) throw error;
-      return (data as AdminMotoboyStatsRow[] | null) ?? [];
+        if (error) throw error;
+        const page = (data as AdminMotoboyStatsRow[] | null) ?? [];
+        rows.push(...page);
+        if (page.length < STATS_PAGE_SIZE) break;
+      }
+      return rows;
     } catch (error) {
       logger.error("AdminMotoboyReadService.listStatsRows", error as Error);
       throw error;

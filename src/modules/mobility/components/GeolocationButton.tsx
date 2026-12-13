@@ -8,6 +8,7 @@ import {
 } from "@/modules/mobility/hooks/useGeolocation";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface GeolocationButtonProps {
   onLocationCaptured: (coords: GeolocationCoordinates) => void;
@@ -139,7 +140,7 @@ export function GeolocationButton({
               aria-hidden="true"
             />
             <p className="text-[0.65rem] leading-relaxed text-destructive">
-              {error.message}
+              {getFriendlyErrorMessage(error)}
             </p>
           </div>
         </div>
@@ -149,7 +150,7 @@ export function GeolocationButton({
         <div className="rounded-lg border border-category-mobility/20 bg-category-mobility/10 p-2.5">
           <div className="flex items-start gap-2">
             <MapPin
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-category-mobility"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-category-mobility-text"
               aria-hidden="true"
             />
             <p className="text-[0.65rem] leading-relaxed text-muted-foreground">

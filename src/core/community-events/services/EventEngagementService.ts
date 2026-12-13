@@ -3,6 +3,7 @@ import { ProfileSavedEntityService } from "@/core/engagement/services/ProfileSav
 import { EVENT_REVIEW_STATUS } from "@/core/community-events/config/eventOperationalPolicy";
 import { eventMutationService } from "@/core/community-events/services/EventMutationService";
 import { logger } from "@/shared/utils/logger";
+import { toValidDateString } from "@/core/community-events/mappers";
 
 export const EVENT_REVIEW_LIMITS = {
   minRating: 1,
@@ -40,6 +41,7 @@ type EventReviewRow = {
   comment: string;
   helpful_count: number | null;
   created_at: string;
+  status?: string | null;
   profiles?:
     | {
         display_name?: string | null;
@@ -64,6 +66,7 @@ const EVENT_REVIEW_SELECT = [
   "comment",
   "helpful_count",
   "created_at",
+  "status",
   "profiles(display_name,name,avatar_url,verified)",
 ].join(",");
 
@@ -89,19 +92,33 @@ export function validateEventReviewInput(input: Pick<SubmitEventReviewInput, "ra
   return { valid: true, comment };
 }
 
-function mapReview(row: EventReviewRow): EventReview {
+/**
+ * Review fail-closed: status presente e diferente de ativo (oculta/removida/
+ * desconhecida) não entra na lista pública — devolve null.
+ */
+export function mapEventReview(row: EventReviewRow): EventReview | null {
+  if (row.status != null && row.status.trim().toLowerCase() !== EVENT_REVIEW_STATUS.active) {
+    return null;
+  }
   const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+  const rating = typeof row.rating === "number" && Number.isFinite(row.rating)
+    ? Math.min(EVENT_REVIEW_LIMITS.maxRating, Math.max(EVENT_REVIEW_LIMITS.minRating, Math.round(row.rating)))
+    : EVENT_REVIEW_LIMITS.minRating;
+  const helpful = typeof row.helpful_count === "number" && Number.isFinite(row.helpful_count)
+    ? Math.max(0, Math.floor(row.helpful_count))
+    : 0;
+  const name = profile?.display_name?.trim() || profile?.name?.trim() || "Participante";
   return {
     id: row.id,
     eventId: row.event_id,
     reviewerProfileId: row.reviewer_profile_id,
-    userName: profile?.display_name || profile?.name || "Participante",
-    userAvatar: profile?.avatar_url ?? null,
-    rating: row.rating,
-    comment: row.comment,
-    date: row.created_at,
-    helpful: row.helpful_count ?? 0,
-    verified: Boolean(profile?.verified),
+    userName: name,
+    userAvatar: profile?.avatar_url?.trim() || null,
+    rating,
+    comment: typeof row.comment === "string" ? row.comment.trim() : "",
+    date: toValidDateString(row.created_at) ?? "",
+    helpful,
+    verified: profile?.verified === true,
   };
 }
 
@@ -116,7 +133,9 @@ export class EventEngagementService {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return ((data ?? []) as unknown as EventReviewRow[]).map(mapReview);
+      return ((data ?? []) as unknown as EventReviewRow[])
+        .map(mapEventReview)
+        .filter((review): review is EventReview => review !== null);
     } catch (error) {
       logger.error("EventEngagementService.getReviews", error);
       return [];
@@ -144,7 +163,9 @@ export class EventEngagementService {
       throw new Error("Nao foi possivel publicar a avaliacao.");
     }
 
-    return mapReview(data as unknown as EventReviewRow);
+    const review = mapEventReview(data as unknown as EventReviewRow);
+    if (!review) throw new Error("Nao foi possivel publicar a avaliacao.");
+    return review;
   }
 
   static async markReviewHelpful(reviewId: string, profileId: string): Promise<void> {

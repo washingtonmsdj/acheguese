@@ -17,6 +17,7 @@ import { usePush } from "@/core/notifications/hooks/usePush";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { ptBR } from "@/shared/utils/dateLocale";
+import { formatRetryDuration } from "@/core/notifications/utils/pushRetryAfter";
 
 export function PushNotificationSettings() {
   const { user } = useAuth();
@@ -33,6 +34,8 @@ export function PushNotificationSettings() {
     isUnsubscribing,
     unsubscribingSubscriptionId,
     isSendingTest,
+    retryCountdownSeconds,
+    isRetryCoolingDown,
     subscriptionsError,
     subscribe,
     unsubscribe,
@@ -108,11 +111,15 @@ export function PushNotificationSettings() {
               type="button"
               size="sm"
               onClick={subscribe}
-              disabled={isSubscribing}
+              disabled={isSubscribing || isRetryCoolingDown}
               className="min-h-9 shrink-0 bg-territory-brand text-white hover:bg-territory-brand-strong"
             >
               {isSubscribing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              {isSubscribing ? "Ativando..." : "Ativar"}
+              {isSubscribing
+                ? "Ativando..."
+                : isRetryCoolingDown
+                  ? `Aguarde ${formatRetryDuration(retryCountdownSeconds)}`
+                  : "Ativar"}
             </Button>
           ) : null}
         </div>
@@ -147,6 +154,16 @@ export function PushNotificationSettings() {
         </Alert>
       ) : null}
 
+      {isRetryCoolingDown ? (
+        <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs leading-5" role="status" aria-live="polite">
+            Aguarde {formatRetryDuration(retryCountdownSeconds)} para tentar
+            de novo.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <details className="group rounded-xl border border-territory-border bg-territory-surface">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-semibold text-territory-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand [&::-webkit-details-marker]:hidden">
           <span className="flex-1">Gerenciar dispositivos e testes</span>
@@ -159,12 +176,16 @@ export function PushNotificationSettings() {
               variant="outline"
               size="sm"
               onClick={sendTest}
-              disabled={isSendingTest}
+              disabled={isSendingTest || isRetryCoolingDown}
               className="min-h-10 w-full"
               aria-label="Enviar notificação de teste para os dispositivos registrados nesta conta"
             >
               <Send className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {isSendingTest ? "Enviando..." : "Enviar teste"}
+              {isSendingTest
+                ? "Enviando..."
+                : isRetryCoolingDown
+                  ? `Aguarde ${formatRetryDuration(retryCountdownSeconds)}`
+                  : "Enviar teste"}
             </Button>
           ) : null}
 
@@ -204,14 +225,16 @@ export function PushNotificationSettings() {
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-0.5 text-xs text-territory-muted">
-                          Ativado {formatDistanceToNow(new Date(sub.created_at), { addSuffix: true, locale: ptBR })}
-                        </p>
+                        {sub.created_at && !Number.isNaN(Date.parse(sub.created_at)) ? (
+                          <p className="mt-0.5 text-xs text-territory-muted">
+                            Ativado {formatDistanceToNow(new Date(sub.created_at), { addSuffix: true, locale: ptBR })}
+                          </p>
+                        ) : null}
                       </div>
                       <Button
                         type="button"
                         onClick={() => unsubscribe(sub.id, sub.endpoint)}
-                        disabled={isUnsubscribing}
+                        disabled={isUnsubscribing || isRetryCoolingDown}
                         variant="ghost"
                         size="icon"
                         className="h-10 w-10 shrink-0 text-territory-muted hover:text-destructive"

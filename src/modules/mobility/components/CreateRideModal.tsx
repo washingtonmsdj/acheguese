@@ -35,6 +35,7 @@ import { geocodingService } from "@/core/maps/services/MapGeocodingAdapter";
 import type { CreateRideRequestData } from "@/modules/mobility/hooks/useMobilidade";
 import { GEOLOCATION_RUNTIME } from "@/shared/config/geolocation";
 import { GeolocationService } from "@/shared/services/GeolocationService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type RideRequestType = CreateRideRequestData["type"];
 
@@ -335,9 +336,7 @@ export function CreateRideModal({
     } catch (error) {
       logger.error("CreateRideModal.handleSubmit", error as Error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Erro ao criar corrida. Tente novamente.",
+        getFriendlyErrorMessage(error, "Erro ao criar corrida. Tente novamente."),
       );
     } finally {
       setSubmitting(false);

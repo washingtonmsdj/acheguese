@@ -156,6 +156,7 @@ export default function VagasPublicPage({ resolved, activeMemberIds }: VagasPubl
       <VagasPublicLayout
         pageTitle={pageTitle}
         pageDescription={pageDescription}
+        pageUrl={moduleBasePath}
       >
         <VagasHeroSection
           cityName={cityName}

@@ -6,6 +6,7 @@ import { ConfirmActionDialog } from "@/shared/components/ConfirmActionDialog";
 import { useSessionContext } from "@/core/session";
 import { useEmergencyContacts } from "@/core/safety";
 import { logger } from "@/shared/utils/logger";
+import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
 
 export default function EmergencyContactsPage() {
   const { activeProfile } = useSessionContext();
@@ -102,6 +103,7 @@ export default function EmergencyContactsPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
+        <MobilityOperationalSeo />
         <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
       </div>
     );
@@ -109,6 +111,7 @@ export default function EmergencyContactsPage() {
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6">
+      <MobilityOperationalSeo />
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>

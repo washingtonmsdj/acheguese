@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DeliveryAreaService, type DeliveryArea } from '@/core/business/services/GastronomyDeliveryAreaService';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useDeliveryAreas(businessId: string) {
   const queryClient = useQueryClient();
@@ -44,7 +45,7 @@ export function useDeliveryAreas(businessId: string) {
       toast.success('Área de entrega criada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao criar área: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao criar área. Tente novamente."));
     },
   });
 
@@ -64,7 +65,7 @@ export function useDeliveryAreas(businessId: string) {
       toast.success('Área atualizada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar área: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar área. Tente novamente."));
     },
   });
 
@@ -81,7 +82,7 @@ export function useDeliveryAreas(businessId: string) {
       toast.success('Área deletada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao deletar área: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao deletar área. Tente novamente."));
     },
   });
 
@@ -97,7 +98,7 @@ export function useDeliveryAreas(businessId: string) {
       toast.success('Áreas reordenadas com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao reordenar áreas: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao reordenar áreas. Tente novamente."));
     },
   });
 

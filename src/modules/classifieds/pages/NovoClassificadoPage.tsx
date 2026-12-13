@@ -15,10 +15,12 @@ import { toast } from "sonner";
 import { useSessionContext } from "@/core/session";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { createClassified } from "@/core/classifieds/services";
+import { resolveClassifiedPrice } from "@/core/classifieds/services/classifieds.filters";
 import { useClassifiedsLocation } from "@/modules/classifieds/hooks/useClassifiedsLocation";
 import { useClassifiedImageUpload } from "@/modules/classifieds/hooks/useClassifiedImageUpload";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import { CLASSIFIED_FORM_LIMITS } from "@/modules/classifieds/constants/form-limits";
+import { CLASSIFIED_UPLOAD_LIMITS } from "@/core/classifieds/constants/upload-limits";
 import { PriceStep } from "@/modules/classifieds/components/create/PriceStep";
 import { CategoryFieldsStep } from "@/modules/classifieds/components/create/CategoryFieldsStep";
 import { ContactStep } from "@/modules/classifieds/components/create/ContactStep";
@@ -80,7 +82,17 @@ export default function NovoClassificadoPage() {
 
   const handleAddPhotos = useCallback(
     async (files: FileList | File[]) => {
-      const fileArray = Array.from(files).slice(0, CLASSIFIED_FORM_LIMITS.MAX_PHOTOS - photos.length);
+      const selected = Array.from(files).slice(0, CLASSIFIED_FORM_LIMITS.MAX_PHOTOS - photos.length);
+      // Teto antes da leitura: o preview le cada arquivo inteiro em
+      // memoria, entao o limite de upload vale ja na selecao.
+      const fileArray = selected.filter(
+        (file) => file.size <= CLASSIFIED_UPLOAD_LIMITS.MAX_FILE_SIZE_BYTES,
+      );
+      if (fileArray.length < selected.length) {
+        toast.error(
+          `Foto muito grande. Maximo: ${CLASSIFIED_UPLOAD_LIMITS.MAX_FILE_SIZE_BYTES / 1024 / 1024}MB`,
+        );
+      }
       if (fileArray.length === 0) return;
 
       // Adicionar previews locais imediatamente
@@ -138,7 +150,8 @@ export default function NovoClassificadoPage() {
         case "price":
           if (priceType === "fixo" || priceType === "negociavel") {
             if (!price) newErrors.price = "Informe o valor";
-            else if (parseFloat(price) <= 0) newErrors.price = "Valor deve ser maior que 0";
+            else if (resolveClassifiedPrice(priceType, price) === null)
+              newErrors.price = "Valor deve ser maior que 0";
           }
           break;
         case "location":
@@ -239,8 +252,12 @@ export default function NovoClassificadoPage() {
       }
 
       // 2. Criar anúncio
-      const finalPrice =
-        priceType === "gratis" ? 0 : priceType === "sob_consulta" ? 0 : parseFloat(price);
+      const finalPrice = resolveClassifiedPrice(priceType, price);
+      if ((priceType === "fixo" || priceType === "negociavel") && finalPrice === null) {
+        toast.error("Informe um valor válido");
+        setCurrentStep("price");
+        return;
+      }
 
       await createClassified(activeProfile.id, {
         title: titulo.trim(),

@@ -141,6 +141,7 @@ export default function OfflineSettingsPage() {
   return (
     <>
       <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
         <title>Modo offline</title>
       </Helmet>
 

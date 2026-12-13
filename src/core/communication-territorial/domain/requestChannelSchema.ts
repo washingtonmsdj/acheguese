@@ -55,7 +55,7 @@ export const requestCommunicationChannelSchema = z.object({
     .string()
     .trim()
     .email("Email invalido")
-    .max(255, "Email muito longo")
+    .max(254, "Email muito longo")
     .toLowerCase(),
   contact_phone: z.preprocess(
     trimToUndefined,

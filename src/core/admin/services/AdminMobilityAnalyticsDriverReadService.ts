@@ -12,7 +12,11 @@ type QueryPayload<TRow> = {
 type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   select(columns: string): TableClient<TRow>;
   in(column: string, values: readonly string[]): TableClient<TRow>;
+  order(column: string, options: { ascending: boolean }): TableClient<TRow>;
+  range(from: number, to: number): TableClient<TRow>;
 };
+
+const ANALYTICS_DRIVER_PAGE_SIZE = 1000;
 
 type AnalyticsDriverDbClient = {
   from<TRow = Record<string, unknown>>(table: string): TableClient<TRow>;
@@ -69,17 +73,33 @@ function normalizeIdentity(
  * fetched separately and only for driver ids that can actually appear in the
  * selected-window ranking. Operational presence remains owned exclusively by
  * driver_availability and never enters this service.
+ *
+ * Both reads are exhausted page by page (stable order by profile_id): a
+ * single PostgREST request silently caps at 1000 rows, which would turn
+ * driver totals, the verification rate and the ranking directory into
+ * numbers about an arbitrary subset. An error on any page aborts the
+ * read — no partial set is ever returned as if it were the whole set.
  */
 export class AdminMobilityAnalyticsDriverReadService {
   static async listMetricRows(): Promise<AdminMobilityAnalyticsDriverMetricRow[]> {
     try {
-      const { data, error } = await analyticsDriverDb
-        .from<AnalyticsDriverMetricDbRow>("driver_data")
-        .select("profile_id, is_verified");
+      const rows: AnalyticsDriverMetricDbRow[] = [];
 
-      if (error) throw error;
+      for (let from = 0; ; from += ANALYTICS_DRIVER_PAGE_SIZE) {
+        const { data, error } = await analyticsDriverDb
+          .from<AnalyticsDriverMetricDbRow>("driver_data")
+          .select("profile_id, is_verified")
+          .order("profile_id", { ascending: true })
+          .range(from, from + ANALYTICS_DRIVER_PAGE_SIZE - 1);
 
-      return (data ?? []).map((row) => ({
+        if (error) throw error;
+
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < ANALYTICS_DRIVER_PAGE_SIZE) break;
+      }
+
+      return rows.map((row) => ({
         id: row.profile_id,
         is_verified: row.is_verified ?? false,
       }));
@@ -99,14 +119,24 @@ export class AdminMobilityAnalyticsDriverReadService {
     if (uniqueProfileIds.length === 0) return [];
 
     try {
-      const { data, error } = await analyticsDriverDb
-        .from<AnalyticsDriverDirectoryDbRow>("driver_data")
-        .select("profile_id, profiles!inner(name, display_name, avatar_url)")
-        .in("profile_id", uniqueProfileIds);
+      const rows: AnalyticsDriverDirectoryDbRow[] = [];
 
-      if (error) throw error;
+      for (let from = 0; ; from += ANALYTICS_DRIVER_PAGE_SIZE) {
+        const { data, error } = await analyticsDriverDb
+          .from<AnalyticsDriverDirectoryDbRow>("driver_data")
+          .select("profile_id, profiles!inner(name, display_name, avatar_url)")
+          .in("profile_id", uniqueProfileIds)
+          .order("profile_id", { ascending: true })
+          .range(from, from + ANALYTICS_DRIVER_PAGE_SIZE - 1);
 
-      return (data ?? []).map((row) => {
+        if (error) throw error;
+
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < ANALYTICS_DRIVER_PAGE_SIZE) break;
+      }
+
+      return rows.map((row) => {
         const profile = normalizeIdentity(row.profiles);
         const name = profile?.display_name ?? profile?.name ?? "Motorista";
         return {

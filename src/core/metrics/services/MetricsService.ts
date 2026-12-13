@@ -5,6 +5,7 @@
  */
 
 import { BusinessService } from "@/core/business/services/BusinessService";
+import { QUERYABLE_OPEN_RIDE_STATUSES } from "@/core/mobility/core/RideLifecycleStatus";
 import { postService } from "@/core/posts/services/PostService";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { ReviewsService } from "@/core/reviews/services/ReviewsService";
@@ -31,6 +32,7 @@ interface QueryBuilder<TRow> extends PromiseLike<QueryResult<TRow[]>> {
     options?: { count?: "exact"; head?: boolean },
   ) => QueryBuilder<TRow>;
   eq: (column: string, value: unknown) => QueryBuilder<TRow>;
+  in: (column: string, values: readonly unknown[]) => QueryBuilder<TRow>;
   gte: (column: string, value: string | number) => QueryBuilder<TRow>;
   lte: (column: string, value: string | number) => QueryBuilder<TRow>;
   order: (column: string, options?: { ascending?: boolean }) => QueryBuilder<TRow>;
@@ -80,11 +82,13 @@ export class MetricsService {
         metricsDb
           .from("user_sessions")
           .select("id", { count: "exact", head: true })
-          .eq("active", true),
+          .eq("is_active", true),
+        // Nao existe tabela rides nem status 'active': corridas ativas sao as
+        // de ride_requests com status no conjunto aberto canonico.
         metricsDb
-          .from("rides")
+          .from("ride_requests")
           .select("id", { count: "exact", head: true })
-          .eq("status", "active"),
+          .in("status", QUERYABLE_OPEN_RIDE_STATUSES),
         postService.getTotalPostsCount(),
         BusinessService.getTotalBusinessesCount(),
       ]);

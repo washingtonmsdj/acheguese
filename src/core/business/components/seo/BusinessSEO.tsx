@@ -47,6 +47,20 @@ function parseBusinessTerritoryFromUrl(url: string): { state?: string; city?: st
     const moduleIndex = parts.indexOf("empresas");
     if (moduleIndex === -1) return {};
 
+    // URL canonica do app e territory-first:
+    // /:state/:city/:territorio/empresas/:slug (ou, sem territorio,
+    // /:state/:city/empresas/:slug) — estado e cidade vem ANTES do
+    // segmento do modulo. Ler os segmentos seguintes ao modulo lia o
+    // slug como "estado" e deixava a cidade vazia, matando o ramo da
+    // listagem da cidade no breadcrumb (fallback generico).
+    if (moduleIndex >= 2) {
+      return {
+        state: parts[0],
+        city: parts[1],
+      };
+    }
+
+    // Forma legada module-first: /empresas/:state/:city/...
     return {
       state: parts[moduleIndex + 1],
       city: parts[moduleIndex + 2],
@@ -59,19 +73,19 @@ function parseBusinessTerritoryFromUrl(url: string): { state?: string; city?: st
 function getSchemaDayName(day: string): string | null {
   switch (day) {
     case "segunda":
-      return "Monday";
+      return "Mo";
     case "terca":
-      return "Tuesday";
+      return "Tu";
     case "quarta":
-      return "Wednesday";
+      return "We";
     case "quinta":
-      return "Thursday";
+      return "Th";
     case "sexta":
-      return "Friday";
+      return "Fr";
     case "sabado":
-      return "Saturday";
+      return "Sa";
     case "domingo":
-      return "Sunday";
+      return "Su";
     default:
       return null;
   }
@@ -115,7 +129,7 @@ export default function BusinessSEO({
     ? isAbsoluteUrl(image)
       ? image
       : buildPublicAbsoluteUrl(image)
-    : "https://images.unsplash.com/photo-1556740749-887f6717d7e4?w=1200";
+    : buildPublicAbsoluteUrl("/og-image.png");
 
   const formatOpeningHours = () => {
     if (!openingHours) return undefined;
@@ -126,7 +140,12 @@ export default function BusinessSEO({
       if ("closed" in schedule && schedule.closed) return;
       if ("open" in schedule && "close" in schedule) {
         const schemaDay = getSchemaDayName(day);
-        if (schemaDay) {
+        const validTime = /^([01]\d|2[0-3]):[0-5]\d$/;
+        if (
+          schemaDay &&
+          validTime.test(schedule.open) &&
+          validTime.test(schedule.close)
+        ) {
           hours.push(`${schemaDay} ${schedule.open}-${schedule.close}`);
         }
       }
@@ -142,7 +161,8 @@ export default function BusinessSEO({
     description: fullDescription,
     image: imageUrl,
     url: absoluteUrl,
-    ...(category && { "@id": absoluteUrl, category }),
+    "@id": absoluteUrl,
+    ...(category && { category }),
     ...(address && {
       address: {
         "@type": "PostalAddress",
@@ -154,21 +174,29 @@ export default function BusinessSEO({
     }),
     ...(phone && { telephone: phone }),
     ...(email && { email }),
-    ...(website && { sameAs: [website] }),
-    ...(latitude && longitude && {
-      geo: {
-        "@type": "GeoCoordinates",
-        latitude,
-        longitude,
-      },
-    }),
+    ...(website && isAbsoluteUrl(website) && { sameAs: [website] }),
+    ...(typeof latitude === "number" &&
+      typeof longitude === "number" &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      Math.abs(latitude) <= 90 &&
+      Math.abs(longitude) <= 180 && {
+        geo: {
+          "@type": "GeoCoordinates",
+          latitude,
+          longitude,
+        },
+      }),
     ...(priceRange && { priceRange }),
     ...(formatOpeningHours() && { openingHours: formatOpeningHours() }),
     ...(paymentMethods && paymentMethods.length > 0 && {
       paymentAccepted: paymentMethods.join(", "),
     }),
     ...(rating &&
-      reviewCount && {
+      rating >= 1 &&
+      rating <= 5 &&
+      reviewCount &&
+      reviewCount > 0 && {
         aggregateRating: {
           "@type": "AggregateRating",
           ratingValue: rating,
@@ -216,15 +244,13 @@ export default function BusinessSEO({
       <meta property="og:title" content={title} />
       <meta property="og:description" content={fullDescription} />
       <meta property="og:image" content={imageUrl} />
-      <meta property="og:image:width" content="1200" />
-      <meta property="og:image:height" content="630" />
       <meta property="og:image:alt" content={`Foto de ${name}`} />
       <meta property="og:site_name" content="Achegue-se" />
       <meta property="og:locale" content="pt_BR" />
       {phone && <meta property="business:contact_data:phone_number" content={phone} />}
       {address && <meta property="business:contact_data:street_address" content={address} />}
-      {latitude && <meta property="place:location:latitude" content={latitude.toString()} />}
-      {longitude && <meta property="place:location:longitude" content={longitude.toString()} />}
+      {typeof latitude === "number" && Number.isFinite(latitude) && Math.abs(latitude) <= 90 && <meta property="place:location:latitude" content={latitude.toString()} />}
+      {typeof longitude === "number" && Number.isFinite(longitude) && Math.abs(longitude) <= 180 && <meta property="place:location:longitude" content={longitude.toString()} />}
 
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:url" content={absoluteUrl} />
@@ -233,11 +259,16 @@ export default function BusinessSEO({
       <meta name="twitter:image" content={imageUrl} />
       <meta name="twitter:image:alt" content={`Foto de ${name}`} />
 
-      <meta property="og:image:type" content="image/jpeg" />
+      {/\.(png|jpe?g|webp|gif)(\?|$)/i.test(imageUrl) && (
+        <meta
+          property="og:image:type"
+          content={`image/${imageUrl.match(/\.(png|jpe?g|webp|gif)(\?|$)/i)?.[1].toLowerCase().replace("jpg", "jpeg")}`}
+        />
+      )}
       <link rel="canonical" href={absoluteUrl} />
 
-      <script type="application/ld+json">{JSON.stringify(businessSchema)}</script>
-      <script type="application/ld+json">{JSON.stringify(breadcrumbSchema)}</script>
+      <script type="application/ld+json">{JSON.stringify(businessSchema).replace(/</g, "\\u003c")}</script>
+      <script type="application/ld+json">{JSON.stringify(breadcrumbSchema).replace(/</g, "\\u003c")}</script>
     </Helmet>
   );
 }

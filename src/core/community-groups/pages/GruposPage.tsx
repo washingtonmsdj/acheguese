@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useGrupos, type GroupSort } from "@/core/community-groups/hooks/useGrupos";
 import { useHomeCommunityHref } from "@/core/routing/hooks/useHomeCommunityHref";
-import { Hash, Loader2, Lock, MessageSquare, Sparkles, Users } from "lucide-react";
+import { Hash, Loader2, Lock, Sparkles, Users } from "lucide-react";
 import { CommunityPortalGate, useCommunityAccess } from "@/core/community-experience/access";
 import { useTerritorialContext } from "@/core/routing/components/TerritorialLayout";
 import {
@@ -16,6 +16,7 @@ import { GruposList } from "@/shared/components/grupos/GruposList";
 import { CreateGroupDialog } from "@/shared/components/grupos/CreateGroupDialog";
 import { GROUP_CATEGORIES } from "@/shared/constants/groupTaxonomy";
 import { useInfiniteScroll } from "@/shared/hooks/useInfiniteScroll";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 const SORT_OPTIONS: Array<{ id: GroupSort; label: string }> = [
   { id: "recentes", label: "Recentes" },
@@ -81,7 +82,6 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
   });
   const myGroupsCount = groups.filter((group) => group.is_member).length;
   const openGroupsCount = groups.filter((group) => !group.is_private).length;
-  const postsCount = groups.reduce((sum, group) => sum + (group.posts_count ?? 0), 0);
   const visibleGroups = useMemo(
     () => categoryFilter === "todos"
       ? groups
@@ -186,11 +186,10 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
               </div>
             </div>
 
-            <div className="grid min-w-0 grid-cols-3 gap-1.5 sm:gap-2 lg:w-[380px]">
+            <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:gap-2 lg:w-[380px]">
               {[
                 { label: "grupos", value: totalCount, icon: Hash },
                 { label: "meus", value: myGroupsCount, icon: Users },
-                { label: "posts", value: postsCount, icon: MessageSquare },
               ].map(({ label, value, icon: Icon }) => (
                 <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-black/25 p-2.5 sm:p-3">
                   <Icon className="mb-1.5 h-3.5 w-3.5 text-teal-200 sm:mb-2 sm:h-4 sm:w-4" />
@@ -291,8 +290,7 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
             <GruposList
               groups={visibleGroups.map((group) => ({
                 ...group,
-                members_count: group.members_count ?? 0,
-                posts_count: group.posts_count ?? 0,
+                members_count: sanitizePostCount(group.members_count),
               }))}
               isLoading={isLoading}
               tab={tab}

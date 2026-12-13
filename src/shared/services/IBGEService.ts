@@ -10,6 +10,7 @@
  */
 
 import { logger } from "@/shared/utils/logger";
+import { fetchJsonBounded } from "@/shared/utils/boundedJsonFetch";
 
 // ============================================================================
 // TYPES
@@ -129,13 +130,15 @@ export class IBGEService {
         return cached;
       }
 
-      const response = await fetch(`${this.BASE_URL}/estados?orderBy=nome`);
-      
-      if (!response.ok) {
+      const response = await fetchJsonBounded<Estado[]>(
+        `${this.BASE_URL}/estados?orderBy=nome`
+      );
+
+      if (!response.ok || !response.data) {
         throw new Error(`IBGE API error: ${response.status}`);
       }
 
-      const estados: Estado[] = await response.json();
+      const estados: Estado[] = response.data;
       
       // Salvar no cache
       cache.setEstados(estados);
@@ -160,6 +163,14 @@ export class IBGEService {
    * Buscar municípios de um estado
    */
   static async getMunicipiosPorEstado(uf: string): Promise<Municipio[]> {
+    // UF vai interpolada na URL do fetch: só 2 letras, sem path traversal.
+    if (!/^[A-Za-z]{2}$/.test(uf)) {
+      logger.error("UF inválida para consulta ao IBGE", new Error("invalid_uf"), {
+        action: "getMunicipiosPorEstado",
+        uf,
+      });
+      return [];
+    }
     try {
       // Verificar cache
       const cached = cache.getMunicipios(uf);
@@ -167,15 +178,15 @@ export class IBGEService {
         return cached;
       }
 
-      const response = await fetch(
+      const response = await fetchJsonBounded<Municipio[]>(
         `${this.BASE_URL}/estados/${uf}/municipios?orderBy=nome`
       );
-      
-      if (!response.ok) {
+
+      if (!response.ok || !response.data) {
         throw new Error(`IBGE API error: ${response.status}`);
       }
 
-      const municipios: Municipio[] = await response.json();
+      const municipios: Municipio[] = response.data;
       
       // Salvar no cache
       cache.setMunicipios(uf, municipios);
@@ -200,6 +211,15 @@ export class IBGEService {
    * Buscar distritos de um município
    */
   static async getDistritosPorMunicipio(municipioId: number): Promise<Distrito[]> {
+    // Id vai interpolado na URL do fetch: só inteiro positivo.
+    if (!Number.isInteger(municipioId) || municipioId <= 0) {
+      logger.error(
+        "Id de município inválido para consulta ao IBGE",
+        new Error("invalid_municipio_id"),
+        { action: "getDistritosPorMunicipio", municipioId },
+      );
+      return [];
+    }
     try {
       // Verificar cache
       const cached = cache.getDistritos(municipioId);
@@ -207,15 +227,15 @@ export class IBGEService {
         return cached;
       }
 
-      const response = await fetch(
+      const response = await fetchJsonBounded<Distrito[]>(
         `${this.BASE_URL}/municipios/${municipioId}/distritos?orderBy=nome`
       );
-      
-      if (!response.ok) {
+
+      if (!response.ok || !response.data) {
         throw new Error(`IBGE API error: ${response.status}`);
       }
 
-      const distritos: Distrito[] = await response.json();
+      const distritos: Distrito[] = response.data;
       
       // Salvar no cache
       cache.setDistritos(municipioId, distritos);

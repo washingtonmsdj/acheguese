@@ -1,3 +1,4 @@
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/core/session";
@@ -135,7 +136,7 @@ export function usePostInteractions(
       setState(previousState);
 
       // Mensagem de erro específica
-      if ((error as { code?: string })?.code === "23503") {
+      if (getErrorDetails(error).code === "23503") {
         toast.error("Este post não está mais disponível");
         // Limpar cache para remove post órfão
         queryClient.invalidateQueries({ queryKey: communityFeedQueryKeys.root });

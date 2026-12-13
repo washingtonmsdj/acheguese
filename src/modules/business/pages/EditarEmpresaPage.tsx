@@ -1,3 +1,4 @@
+import { extractErrorMessage, getErrorDetails } from "@/shared/utils/friendlyError";
 /**
  * EDITAR EMPRESA PAGE - SSOT completo
  */
@@ -301,8 +302,8 @@ export default function EditarEmpresaPage() {
       }
     } catch (error) {
       if (hasSlugChange) {
-        const errorCode = error && typeof error === 'object' && 'code' in error ? (error as { code?: string }).code : undefined;
-        logError(originalSlug, slug, (error as Error).message || "Erro ao salvar", errorCode);
+        const errorCode = getErrorDetails(error).code || undefined;
+        logError(originalSlug, slug, extractErrorMessage(error) || "Erro ao salvar", errorCode);
       }
       throw error;
     }

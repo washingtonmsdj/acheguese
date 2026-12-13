@@ -29,12 +29,16 @@ export interface CivicProblemConfig {
   color: string;
 }
 
+// Cores calibradas pro card de post (fundo escuro fixo #10191d): o selo
+// usa a tinta de 12,5% da própria cor e precisa de WCAG AA (4.5:1).
+// Vermelho/azul -500, esmeralda -600 e cinza -500 ficavam em 3.26–4.24:1;
+// os equivalentes -400 ficam em 5.44–7.32:1 (onda de acessibilidade 5).
 export const CIVIC_PROBLEM_TYPES: Record<CivicProblemType, CivicProblemConfig> =
   {
     buraco: {
       label: "Buraco na Rua",
       icon: AlertTriangle,
-      color: "#EF4444",
+      color: "#F87171",
     },
     iluminacao: {
       label: "Iluminação Pública",
@@ -49,12 +53,12 @@ export const CIVIC_PROBLEM_TYPES: Record<CivicProblemType, CivicProblemConfig> =
     arvore: {
       label: "Poda de Árvore",
       icon: TreePine,
-      color: "#059669",
+      color: "#34D399",
     },
     esgoto: {
       label: "Esgoto/Vazamento",
       icon: Droplets,
-      color: "#3B82F6",
+      color: "#60A5FA",
     },
     calcada: {
       label: "Calçada Danificada",
@@ -64,6 +68,6 @@ export const CIVIC_PROBLEM_TYPES: Record<CivicProblemType, CivicProblemConfig> =
     outro: {
       label: "Outro",
       icon: AlertCircle,
-      color: "#6B7280",
+      color: "#9CA3AF",
     },
   } as const;

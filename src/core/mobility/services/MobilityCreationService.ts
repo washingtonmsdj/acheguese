@@ -3,6 +3,23 @@ import type {
   CreateDeliveryInput,
   CreateRideInput,
 } from "../core/RideOperationalTypes";
+import {
+  MOBILITY_CREATION_DELIVERY_NOTES_MAX_LENGTH,
+  MOBILITY_CREATION_DESTINATION_MAX_LENGTH,
+  MOBILITY_CREATION_OBSERVATION_MAX_LENGTH,
+  MOBILITY_CREATION_ORIGIN_MAX_LENGTH,
+  MOBILITY_CREATION_PACKAGE_DESCRIPTION_MAX_LENGTH,
+  MOBILITY_CREATION_PAYMENT_METHOD_MAX_LENGTH,
+  MOBILITY_CREATION_RECIPIENT_PHONE_MAX_LENGTH,
+  assertValidDeliverySourceType,
+  assertValidMobilityQuoteId,
+  requireCreationRecipientName,
+  resolveCreationAvailableSeats,
+  resolveCreationPackageSize,
+  sanitizeCreationDepartureTime,
+  sanitizeCreationOptionalText,
+  sanitizeCreationOptionalUuid,
+} from "./mobilityCreationInput";
 
 const FUNCTION_NAME = "mobility-create-rpc";
 const SERVICE_NAME = "MobilityCreationService";
@@ -32,43 +49,94 @@ export class MobilityCreationService {
   }
 
   static async createRide(input: CreateRideInput): Promise<MobilityCreationReceipt> {
-    if (!input.priceQuoteId?.trim()) {
-      throw new Error("Server-owned mobility quote is required");
-    }
+    // Portao da escrita (onda47): todos os valores livres sao julgados
+    // no app, espelhando o contrato do broker — sujeira recusa em PT
+    // antes de qualquer chamada, nunca no erro em ingles do broker.
+    const quoteId = assertValidMobilityQuoteId(input.priceQuoteId);
 
     return this.invoke("createRide", {
-      quoteId: input.priceQuoteId,
-      origin: input.origin ?? null,
-      destination: input.destination ?? null,
-      availableSeats: input.availableSeats ?? 1,
-      observation: input.observation ?? null,
-      paymentMethod: input.paymentMethod ?? null,
-      departureTime: input.departureTime ?? null,
+      quoteId,
+      origin: sanitizeCreationOptionalText(
+        input.origin,
+        "Origem da corrida",
+        MOBILITY_CREATION_ORIGIN_MAX_LENGTH,
+      ),
+      destination: sanitizeCreationOptionalText(
+        input.destination,
+        "Destino da corrida",
+        MOBILITY_CREATION_DESTINATION_MAX_LENGTH,
+      ),
+      availableSeats: resolveCreationAvailableSeats(input.availableSeats),
+      observation: sanitizeCreationOptionalText(
+        input.observation,
+        "Observação",
+        MOBILITY_CREATION_OBSERVATION_MAX_LENGTH,
+      ),
+      paymentMethod: sanitizeCreationOptionalText(
+        input.paymentMethod,
+        "Forma de pagamento",
+        MOBILITY_CREATION_PAYMENT_METHOD_MAX_LENGTH,
+      ),
+      departureTime: sanitizeCreationDepartureTime(input.departureTime),
     });
   }
 
   static async createDelivery(
     input: CreateDeliveryInput,
   ): Promise<MobilityCreationReceipt> {
-    if (!input.priceQuoteId?.trim()) {
-      throw new Error("Server-owned mobility quote is required");
-    }
+    const quoteId = assertValidMobilityQuoteId(input.priceQuoteId);
+    const sourceId = sanitizeCreationOptionalUuid(
+      input.sourceId,
+      "Identificador da origem",
+    );
+    const authorizationSourceId = sanitizeCreationOptionalUuid(
+      input.authorizationSourceId ?? input.sourceId,
+      "Identificador de autorização",
+    );
 
     return this.invoke("createDelivery", {
-      quoteId: input.priceQuoteId,
-      origin: input.origin ?? null,
-      destination: input.destination ?? null,
-      sourceType: input.sourceType,
-      sourceId: input.sourceId ?? null,
-      authorizationSourceId: input.authorizationSourceId ?? input.sourceId ?? null,
-      recipientName: input.recipientName,
-      recipientPhone: input.recipientPhone ?? null,
-      deliveryNotes: input.deliveryNotes ?? null,
-      packageDescription: input.packageDescription ?? null,
-      packageSize: input.packageSize ?? "small",
-      observation: input.observation ?? null,
-      paymentMethod: input.paymentMethod ?? null,
-      departureTime: input.departureTime ?? null,
+      quoteId,
+      origin: sanitizeCreationOptionalText(
+        input.origin,
+        "Origem da entrega",
+        MOBILITY_CREATION_ORIGIN_MAX_LENGTH,
+      ),
+      destination: sanitizeCreationOptionalText(
+        input.destination,
+        "Destino da entrega",
+        MOBILITY_CREATION_DESTINATION_MAX_LENGTH,
+      ),
+      sourceType: assertValidDeliverySourceType(input.sourceType),
+      sourceId,
+      authorizationSourceId,
+      recipientName: requireCreationRecipientName(input.recipientName),
+      recipientPhone: sanitizeCreationOptionalText(
+        input.recipientPhone,
+        "Telefone de quem recebe",
+        MOBILITY_CREATION_RECIPIENT_PHONE_MAX_LENGTH,
+      ),
+      deliveryNotes: sanitizeCreationOptionalText(
+        input.deliveryNotes,
+        "Instruções da entrega",
+        MOBILITY_CREATION_DELIVERY_NOTES_MAX_LENGTH,
+      ),
+      packageDescription: sanitizeCreationOptionalText(
+        input.packageDescription,
+        "Descrição do pacote",
+        MOBILITY_CREATION_PACKAGE_DESCRIPTION_MAX_LENGTH,
+      ),
+      packageSize: resolveCreationPackageSize(input.packageSize),
+      observation: sanitizeCreationOptionalText(
+        input.observation,
+        "Observação",
+        MOBILITY_CREATION_OBSERVATION_MAX_LENGTH,
+      ),
+      paymentMethod: sanitizeCreationOptionalText(
+        input.paymentMethod,
+        "Forma de pagamento",
+        MOBILITY_CREATION_PAYMENT_METHOD_MAX_LENGTH,
+      ),
+      departureTime: sanitizeCreationDepartureTime(input.departureTime),
     });
   }
 }

@@ -55,7 +55,27 @@ describe("G81 receiver-confirmed failed-delivery custody handoff", () => {
     expect(requestFunction).toContain("'resolution_plan', 'handoff_to_another_driver'");
     expect(requestFunction).toContain("'handoff_request_expires_at', v_expires_at");
     expect(requestFunction).not.toContain("SET status = 'in_delivery'");
-    expect(requestFunction).not.toContain("driver_profile_id = p_target_driver_profile_id");
+
+    // Veredito pelo enunciado do UPDATE (onda 22): a negativa crua
+    // `not.toContain("driver_profile_id = p_target_driver_profile_id")`
+    // era falso positivo — essa string aparece na função como COMPARAÇÃO
+    // de guarda (`WHERE active.driver_profile_id = p_target_driver_profile_id`,
+    // checagem de corrida ativa do alvo), não como atribuição. E a
+    // cláusula SET grava legitimamente a chave jsonb
+    // 'handoff_requested_driver_profile_id' (o registro da seleção
+    // administrativa) dentro de failed_delivery_metadata. O que a trava
+    // quer provar é que o UPDATE não ATRIBUI as colunas driver_profile_id
+    // nem status da corrida: julga a atribuição no início de cada item
+    // da cláusula SET do UPDATE, pelo próprio bloco.
+    const updateStart = requestFunction.indexOf("UPDATE public.ride_requests request");
+    expect(updateStart).toBeGreaterThan(-1);
+    const setClause = requestFunction.slice(
+      requestFunction.indexOf("SET ", updateStart),
+      requestFunction.indexOf("WHERE request.id = p_ride_id", updateStart),
+    );
+    expect(setClause).toContain("SET failed_delivery_metadata");
+    expect(setClause).not.toMatch(/(?:SET\s+|,)\s*driver_profile_id\s*=/);
+    expect(setClause).not.toMatch(/(?:SET\s+|,)\s*status\s*=/);
   });
 
   it("discovers receivers around the fresh current custodian without leaking coordinates", () => {
@@ -204,7 +224,11 @@ describe("G81 receiver-confirmed failed-delivery custody handoff", () => {
   it("surfaces the receiver confirmation in the existing driver offer card", () => {
     expect(offerCard).toContain("FailedDeliveryHandoffService.listPending");
     expect(offerCard).toContain("FailedDeliveryHandoffService.accept");
-    expect(offerCard).toContain("Aceitar transferencia");
-    expect(offerCard).toContain("Localizacao aproximada antes do aceite");
+    // Onda 22: a trava exigia as formas SEM acento, mas o cartão exibe o
+    // português correto ("Aceitar transferência", "Localização aproximada
+    // antes do aceite") — defeito da trava, mesma classe do G143 (texto
+    // acentuado do painel é a fonte da verdade).
+    expect(offerCard).toContain("Aceitar transferência");
+    expect(offerCard).toContain("Localização aproximada antes do aceite");
   });
 });

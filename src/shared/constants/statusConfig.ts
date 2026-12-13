@@ -22,6 +22,10 @@ export interface StatusConfig {
   color: string;
 }
 
+// Cores calibradas pro card de post (fundo escuro fixo #10191d): o selo
+// usa a tinta de 12,5% da própria cor e precisa de WCAG AA (4.5:1) —
+// azul/vermelho -500 e cinza -500 ficavam em 3.26–4.24:1; os equivalentes
+// -400 ficam em 5.44–5.74:1 (onda de acessibilidade 5).
 export const STATUS_CONFIG: Record<CivicPostStatus, StatusConfig> = {
   pending: {
     label: "Pendente",
@@ -29,7 +33,7 @@ export const STATUS_CONFIG: Record<CivicPostStatus, StatusConfig> = {
   },
   in_progress: {
     label: "Em Andamento",
-    color: "#3B82F6",
+    color: "#60A5FA",
   },
   resolved: {
     label: "Resolvido",
@@ -37,14 +41,14 @@ export const STATUS_CONFIG: Record<CivicPostStatus, StatusConfig> = {
   },
   rejected: {
     label: "Rejeitado",
-    color: "#EF4444",
+    color: "#F87171",
   },
 } as const;
 
 export const URGENCY_CONFIG: Record<PostUrgency, StatusConfig> = {
   low: {
     label: "Baixa",
-    color: "#6B7280",
+    color: "#9CA3AF",
   },
   medium: {
     label: "Média",
@@ -56,6 +60,6 @@ export const URGENCY_CONFIG: Record<PostUrgency, StatusConfig> = {
   },
   critical: {
     label: "Crítica",
-    color: "#EF4444",
+    color: "#F87171",
   },
 } as const;

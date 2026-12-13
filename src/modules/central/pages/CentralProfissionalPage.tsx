@@ -18,6 +18,7 @@ import {
   LeadPipeline,
 } from "./CentralProfissionalPageSections";
 import { centralRoutes } from "@/modules/central/routes/centralRoutes";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function CentralProfissionalPage() {
   const navigate = useNavigate();
@@ -93,7 +94,7 @@ export default function CentralProfissionalPage() {
     onError: (error) => {
       toast({
         title: "Nao foi possivel atualizar",
-        description: error instanceof Error ? error.message : "Erro desconhecido",
+        description: getFriendlyErrorMessage(error, "Erro desconhecido"),
         variant: "destructive",
       });
     },
@@ -120,7 +121,7 @@ export default function CentralProfissionalPage() {
     onError: (error) => {
       toast({
         title: "Nao foi possivel responder",
-        description: error instanceof Error ? error.message : "Erro desconhecido",
+        description: getFriendlyErrorMessage(error, "Erro desconhecido"),
         variant: "destructive",
       });
     },
@@ -147,7 +148,7 @@ export default function CentralProfissionalPage() {
     onError: (error) => {
       toast({
         title: "Nao foi possivel enviar a proposta",
-        description: error instanceof Error ? error.message : "Erro desconhecido",
+        description: getFriendlyErrorMessage(error, "Erro desconhecido"),
         variant: "destructive",
       });
     },
@@ -180,7 +181,7 @@ export default function CentralProfissionalPage() {
     onError: (error) => {
       toast({
         title: "Nao foi possivel atualizar o atendimento",
-        description: error instanceof Error ? error.message : "Erro desconhecido",
+        description: getFriendlyErrorMessage(error, "Erro desconhecido"),
         variant: "destructive",
       });
     },

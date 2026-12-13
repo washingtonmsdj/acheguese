@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { ProfessionalService } from "@/core/professional";
 import { ProfessionalUrlService } from "@/core/professional/services/ProfessionalUrlService";
 import { logger } from "@/shared/utils/logger";
@@ -25,7 +26,7 @@ async function professionalUrl(professional: Professional): Promise<string | und
   } catch (error) {
     logger.warn("[AI] Professional URL unavailable for search result", {
       professionalId: professional.profile_id,
-      error: error instanceof Error ? error.message : String(error),
+      error: extractErrorMessage(error),
     });
     return undefined;
   }
@@ -45,7 +46,7 @@ export class SearchServicesActionHandler implements IActionHandler {
       });
     } catch (error) {
       logger.warn("[AI] Service search failed; returning empty controlled state", {
-        error: error instanceof Error ? error.message : String(error),
+        error: extractErrorMessage(error),
       });
       return [];
     }

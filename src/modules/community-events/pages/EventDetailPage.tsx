@@ -24,6 +24,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
+import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { motion } from 'framer-motion';
 import { 
   MapPin, 
@@ -63,6 +65,7 @@ import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { EventEngagementService } from '@/core/community-events/services/EventEngagementService';
 import { useTerritorialContextOptional } from '@/core/routing/components/TerritorialLayout';
 import { useCommunityUrls } from '@/core/routing/hooks/useCommunityUrls';
+import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
 
 // ============================================================================
 // MAIN COMPONENT
@@ -360,6 +363,13 @@ export default function EventDetailPage() {
       });
   };
 
+  // Onda SEO 16: robots numa const só — meta e gate do BreadcrumbList
+  // standalone leem o mesmo veredito (pausado/finalizado = sem rich result).
+  const eventSeoRobots = moduleSeoRobots(
+    'events',
+    event.status === 'finalizado' || event.status === 'cancelado',
+  );
+
   return (
     <>
       {/* SEO */}
@@ -367,18 +377,100 @@ export default function EventDetailPage() {
         <title>{event.meta_title || event.title}</title>
         <meta name="description" content={event.meta_description || event.short_description} />
         <meta name="keywords" content={event.meta_keywords?.join(', ')} />
-        
+        <link rel="canonical" href={buildPublicAbsoluteUrl(eventUrls.eventDetail(event.id))} />
+        <meta name="robots" content={eventSeoRobots} />
+
         {/* Open Graph */}
         <meta property="og:title" content={event.title} />
         <meta property="og:description" content={event.short_description} />
-        <meta property="og:image" content={event.cover_image_url} />
+        <meta property="og:image" content={event.cover_image_url || buildPublicAbsoluteUrl('/og-image.png')} />
+        <meta property="og:url" content={buildPublicAbsoluteUrl(eventUrls.eventDetail(event.id))} />
         <meta property="og:type" content="event" />
-        
+
         {/* Twitter Card */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={event.title} />
         <meta name="twitter:description" content={event.short_description} />
-        <meta name="twitter:image" content={event.cover_image_url} />
+        <meta name="twitter:image" content={event.cover_image_url || buildPublicAbsoluteUrl('/og-image.png')} />
+        {eventSeoRobots.startsWith('index') && (
+          <script type="application/ld+json">
+            {JSON.stringify(
+              generateBreadcrumbSchema([
+                { name: 'Início', url: buildPublicAbsoluteUrl('/') },
+                { name: 'Eventos', url: buildPublicAbsoluteUrl(eventUrls.events) },
+                {
+                  name: event.title,
+                  url: buildPublicAbsoluteUrl(eventUrls.eventDetail(event.id)),
+                },
+              ]),
+            ).replace(/</g, '\\u003c')}
+          </script>
+        )}
+        <script type="application/ld+json">
+          {JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Event',
+            name: event.title,
+            description: event.short_description || event.description,
+            startDate: event.start_date,
+            ...(event.end_date && event.end_date >= event.start_date
+              ? { endDate: event.end_date }
+              : {}),
+            eventStatus:
+              event.status === 'cancelado'
+                ? 'https://schema.org/EventCancelled'
+                : 'https://schema.org/EventScheduled',
+            eventAttendanceMode:
+              event.location.type === 'online'
+                ? 'https://schema.org/OnlineEventAttendanceMode'
+                : event.location.type === 'hybrid'
+                  ? 'https://schema.org/MixedEventAttendanceMode'
+                  : 'https://schema.org/OfflineEventAttendanceMode',
+            location:
+              event.location.type === 'online'
+                ? {
+                    '@type': 'VirtualLocation',
+                    ...(event.location.online_url
+                      ? { url: event.location.online_url }
+                      : {}),
+                  }
+                : {
+                    '@type': 'Place',
+                    ...(event.location.venue_name
+                      ? { name: event.location.venue_name }
+                      : {}),
+                    address: {
+                      '@type': 'PostalAddress',
+                      ...(event.location.address
+                        ? { streetAddress: event.location.address }
+                        : {}),
+                      ...(event.location.city
+                        ? { addressLocality: event.location.city }
+                        : {}),
+                      ...(event.location.state
+                        ? { addressRegion: event.location.state }
+                        : {}),
+                      addressCountry: 'BR',
+                    },
+                  },
+            image: event.cover_image_url || buildPublicAbsoluteUrl('/og-image.png'),
+            url: buildPublicAbsoluteUrl(eventUrls.eventDetail(event.id)),
+            organizer: { '@type': 'Person', name: event.organizer.name },
+            ...(event.is_free
+              ? {
+                  offers: {
+                    '@type': 'Offer',
+                    price: 0,
+                    priceCurrency: 'BRL',
+                    availability:
+                      event.status === 'cancelado' || event.status === 'finalizado'
+                        ? 'https://schema.org/OutOfStock'
+                        : 'https://schema.org/InStock',
+                  },
+                }
+              : {}),
+          }).replace(/</g, '\\u003c')}
+        </script>
       </Helmet>
 
       {/* Page Container */}

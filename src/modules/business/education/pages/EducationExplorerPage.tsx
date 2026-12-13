@@ -19,6 +19,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -227,6 +228,18 @@ export function EducationExplorerPage() {
           content={`Explore escolas, cursos, professores e instituições educacionais em ${territoryLabel} com filtros avançados e contato direto.`}
         />
         <link rel="canonical" href={buildPublicAbsoluteUrl(canonicalPath)} />
+        <meta name="robots" content={moduleSeoRobots('education')} />
+        <meta property="og:title" content={`Educação em ${territoryLabel} - Vitrine V3 | Acheguese`} />
+        <meta
+          property="og:description"
+          content={`Explore escolas, cursos, professores e instituições educacionais em ${territoryLabel} com filtros avançados e contato direto.`}
+        />
+        <meta property="og:url" content={buildPublicAbsoluteUrl(canonicalPath)} />
+        <meta property="og:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={`Educação em ${territoryLabel} - Vitrine V3 | Acheguese`} />
+        <meta name="twitter:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
       </Helmet>
 
       <section className="relative overflow-hidden border-b border-territory-border bg-gradient-to-br from-territory-surface via-territory-raised/50 to-territory-surface">

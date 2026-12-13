@@ -27,6 +27,7 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { useConfirmActionDialog } from "@/shared/hooks/useConfirmActionDialog";
 import { SafeImage, SafeLink } from "@/shared/components/security";
 import { logger } from "@/shared/utils/logger";
+import { MEDIA_PRESET_CLIENT_CONFIG } from "@/core/media/config/mediaPresets";
 import { useSessionContext } from "@/core/session";
 import {
   BannerService,
@@ -196,6 +197,17 @@ export default function BannersPage() {
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (file) {
+      // Teto antes da leitura: o preview le o arquivo inteiro em memoria,
+      // entao o limite do preset vale ja na selecao, nao so no upload.
+      const maxBytes = MEDIA_PRESET_CLIENT_CONFIG.site_banner.maxSourceBytes;
+      if (file.size > maxBytes) {
+        toast({
+          title: "Imagem muito grande",
+          description: `Maximo: ${maxBytes / 1024 / 1024}MB`,
+          variant: "destructive",
+        });
+        return;
+      }
       setImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {

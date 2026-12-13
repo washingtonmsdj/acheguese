@@ -84,4 +84,18 @@ describe("GastronomyOrderOriginAdapter", () => {
 
     expect(order.initial_financial_status).toBe(FINANCIAL_STATUS.NOT_APPLICABLE);
   });
+
+  it("rejects an order born already paid", () => {
+    expect(() =>
+      GastronomyOrderOriginAdapter.toCreateOrderInput({
+        customer_profile_id: "customer-1",
+        actor_profile_id: "customer-1",
+        business: baseBusiness,
+        cart: baseCart,
+        fulfillment_mode: "takeout",
+        payment_method: "pix",
+        initial_financial_status: FINANCIAL_STATUS.PAID,
+      }),
+    ).toThrow(/inicial invalido/i);
+  });
 });

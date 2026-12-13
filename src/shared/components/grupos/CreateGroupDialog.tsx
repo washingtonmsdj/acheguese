@@ -71,7 +71,7 @@ const CAPABILITIES = [
     icon: BarChart3,
     title: "Enquetes",
     description: "Base pronta para votações do grupo.",
-    iconClassName: "text-category-poll",
+    iconClassName: "text-category-poll-text",
   },
 ] as const;
 

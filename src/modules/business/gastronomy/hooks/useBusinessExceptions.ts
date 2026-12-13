@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { BusinessHoursService, type BusinessHoursException } from '@/core/business';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useBusinessExceptions(businessId: string) {
   const queryClient = useQueryClient();
@@ -42,7 +43,7 @@ export function useBusinessExceptions(businessId: string) {
       toast.success('Exceção salva com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao salvar exceção: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao salvar exceção. Tente novamente."));
     },
   });
 
@@ -59,7 +60,7 @@ export function useBusinessExceptions(businessId: string) {
       toast.success('Exceção deletada com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao deletar exceção: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao deletar exceção. Tente novamente."));
     },
   });
 

@@ -7,6 +7,63 @@ export type ProfileRow = Pick<
   "id" | "name" | "avatar_url"
 >;
 
+/**
+ * Nota e comentario da avaliacao (onda 29): a nota tem o contrato
+ * gravado na coluna — `rating INTEGER NOT NULL CHECK (rating
+ * BETWEEN 1 AND 5)` desde a criacao da tabela (20260412000000) — e
+ * a RPC vigente (private.upsert_professional_profile_review,
+ * 20260718181000) repete a faixa com erro codificado 22023
+ * ('review_rating_out_of_range') e limita o comentario a 1000
+ * caracteres apos o trim ('review_comment_too_long'), tratando
+ * branco como ausencia (NULLIF(trim(COALESCE(p_comment, '')), '')).
+ * O servico mandava os dois crus: nota 0/6/fracionaria/NaN/ausente
+ * e comentario gigante so morriam no banco, com o erro codificado
+ * em ingles ou o erro cru de constraint (23514/23502) vazando pro
+ * autor — nunca a mensagem em PT do portao. Ausencia de comentario
+ * e legitima (a coluna e nullable e a RPC a converte em NULL).
+ * Nenhum numero novo: 1/5 sao a CHECK da propria tabela e 1000 e
+ * o teto da RPC vigente.
+ */
+export const REVIEW_RATING_MIN = 1;
+export const REVIEW_RATING_MAX = 5;
+export const REVIEW_COMMENT_MAX_LENGTH = 1000;
+
+export function assertValidReviewRating(value: unknown): void {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    throw new Error("A nota da avaliacao e invalida.");
+  }
+  if (
+    !Number.isInteger(value) ||
+    value < REVIEW_RATING_MIN ||
+    value > REVIEW_RATING_MAX
+  ) {
+    throw new Error(
+      `A nota da avaliacao precisa ser um numero inteiro entre ${REVIEW_RATING_MIN} e ${REVIEW_RATING_MAX}.`,
+    );
+  }
+}
+
+export function assertValidReviewComment(
+  value: string | null | undefined,
+): void {
+  if (value === undefined || value === null) return;
+  if (typeof value !== "string") {
+    throw new Error("O comentario da avaliacao e invalido.");
+  }
+  if (value.trim().length > REVIEW_COMMENT_MAX_LENGTH) {
+    throw new Error(
+      `O comentario da avaliacao precisa ter no maximo ${REVIEW_COMMENT_MAX_LENGTH} caracteres.`,
+    );
+  }
+}
+
+export function sanitizeReviewComment(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  return trimmed.slice(0, REVIEW_COMMENT_MAX_LENGTH);
+}
+
 export function normalizeReviewProfile(
   profile: ProfileRow | null,
 ): ReviewProfileRef | null {
@@ -24,7 +81,7 @@ export function normalizeReviewRow(row: ReviewRow): Review {
     reviewed_profile_id: row.reviewed_profile_id,
     reviewer_profile_id: row.reviewer_profile_id,
     rating: row.rating,
-    comment: row.comment,
+    comment: sanitizeReviewComment(row.comment),
     review_type: row.review_type as ReviewType,
     status: row.status,
     photos: row.photos ?? [],

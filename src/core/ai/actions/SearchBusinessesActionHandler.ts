@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { BusinessService } from "@/core/business/services/BusinessService";
 import { BusinessUrlService } from "@/core/business/services/BusinessUrlService";
 import type { Business } from "@/core/business/types/Business";
@@ -30,7 +31,7 @@ async function businessUrlFromContext(input: {
   } catch (error) {
     logger.warn("[AI] Business URL unavailable for search result", {
       businessId: input.id,
-      error: error instanceof Error ? error.message : String(error),
+      error: extractErrorMessage(error),
     });
     return undefined;
   }
@@ -157,7 +158,7 @@ export class SearchBusinessesActionHandler implements IActionHandler {
       );
     } catch (error) {
       logger.warn("[AI] Spatial business search failed; falling back to BusinessService", {
-        error: error instanceof Error ? error.message : String(error),
+        error: extractErrorMessage(error),
       });
       return [];
     }

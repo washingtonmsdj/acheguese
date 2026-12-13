@@ -11,8 +11,10 @@ import { profileService } from "@/core/profiles/services/ProfileService";
 import type { RideRequest } from "@/core/mobility/types/types";
 import {
   DRIVER_OWNED_OPEN_RIDE_STATUSES,
+  QUERYABLE_CLOSED_RIDE_STATUSES,
   QUERYABLE_OPEN_RIDE_STATUSES,
 } from "@/core/mobility/core/RideLifecycleStatus";
+import { RIDE_MODE, type SourceType } from "../constants";
 import { MobilityDispatchConfigService } from "./MobilityDispatchConfigService";
 import { DriverRideHistoryReadService } from "./DriverRideHistoryReadService";
 import {
@@ -20,6 +22,7 @@ import {
   toRideRequestReadModel,
   type RideRequestReadRow,
 } from "./RideRequestReadModel";
+import { toRideDeliveryGuardContext } from "./RideRequestContractMapper";
 
 export {
   getMobilityConversations,
@@ -125,6 +128,52 @@ export async function getRideById(id: string): Promise<RideRequest | null> {
     return data ? toRideRequestReadModel(data) : null;
   } catch (error) {
     logger.error("MobilityQueries.getRideById", error as Error);
+    return null;
+  }
+}
+
+export type RideDeliveryGuardContext = Pick<
+  RideRequest,
+  "ride_mode" | "source_type" | "source_id"
+>;
+
+interface RideDeliveryGuardDbRow {
+  ride_mode: string | null;
+  source_type: string | null;
+  source_id: string | null;
+}
+
+/**
+ * Contexto minimo do portao das acoes de entrega (onda entregas-13):
+ * modo/origem da corrida, e so.
+ *
+ * O guardDeliveryAction (onda 6) chamava getRideById — o read model
+ * completo de 28 colunas (enderecos, coordenadas, precos, carimbos)
+ * — apenas para o puro resolveDeliveryActionBlock comparar
+ * ride_mode, source_type e source_id antes de cada uma das 5
+ * mutacoes. Nenhuma leitura estreita existente servia:
+ * getRideBasicInfo nao traz modo/origem, e getRideDispatchContextById
+ * nao traz source_id (e lanca no erro, enquanto o portao precisa de
+ * null = "nao consegui conferir, bloqueia"). Aqui: 3 colunas, os
+ * normalizadores fail-closed do contrato (toRideDeliveryGuardContext)
+ * e erro vira log + null — a mesma semantica do getRideById. Quem
+ * precisa do modelo completo (realtime do useDelivery, telas) segue
+ * no getRideById.
+ */
+export async function getRideDeliveryGuardContext(
+  rideId: string,
+): Promise<RideDeliveryGuardContext | null> {
+  try {
+    const { data, error } = await supabaseClient
+      .from<RideDeliveryGuardDbRow>("ride_requests")
+      .select("ride_mode, source_type, source_id")
+      .eq("id", rideId)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data ? toRideDeliveryGuardContext(data) : null;
+  } catch (error) {
+    logger.error("MobilityQueries.getRideDeliveryGuardContext", error as Error);
     return null;
   }
 }
@@ -259,6 +308,52 @@ export async function getRideDispatchContextById(
   };
 }
 
+/**
+ * Buscar entregas do usuario ja recortadas por origem no servidor
+ * (onda entregas-12, projecao minima da lista de entregas).
+ *
+ * O useDelivery/useMotoboy so trabalha com entregas (ride_mode =
+ * motoboy) de UMA origem declarada. Antes esta consulta era o
+ * getUserRides: o navegador recebia TODAS as corridas do usuario
+ * (passageiro e entregas de qualquer origem, com o read model
+ * completo) so para o hook filtrar no cliente. O recorte por modo e
+ * origem agora acontece na consulta; o filtro fail-closed do hook
+ * (isDeliveryRideOfSource) segue como defesa sobre o que volta.
+ */
+export async function getUserDeliveries(
+  userId: string,
+  sourceType: SourceType,
+  sourceId?: string,
+): Promise<RideRequest[]> {
+  try {
+    const activeProfile = await profileService.getActiveProfile(userId);
+    if (!activeProfile?.id) return [];
+
+    let query = supabaseClient
+      .from<RideRequestReadRow>("ride_requests")
+      .select(RIDE_REQUEST_READ_SELECT)
+      .or(
+        `passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`,
+      )
+      .eq("ride_mode", RIDE_MODE.MOTOBOY)
+      .eq("source_type", sourceType);
+
+    if (sourceId) {
+      query = query.eq("source_id", sourceId);
+    }
+
+    const { data, error } = await query.order("created_at", {
+      ascending: false,
+    });
+
+    if (error) throw error;
+    return (data || []).map(toRideRequestReadModel);
+  } catch (error) {
+    logger.error("MobilityQueries.getUserDeliveries", error as Error);
+    return [];
+  }
+}
+
 /** Buscar corridas do usuario (passageiro ou motorista) pelo perfil ativo. */
 export async function getUserRides(userId: string): Promise<RideRequest[]> {
   try {
@@ -275,6 +370,44 @@ export async function getUserRides(userId: string): Promise<RideRequest[]> {
     return (data || []).map(toRideRequestReadModel);
   } catch (error) {
     logger.error("MobilityQueries.getUserRides", error as Error);
+    return [];
+  }
+}
+
+/**
+ * Buscar o historico do usuario ja recortado no servidor
+ * (onda entregas-17, mesma otica da onda 12).
+ *
+ * Os dois consumidores de historico (useRideHistory e
+ * RideHistoryUnified) chamavam getUserRides e descartavam no cliente
+ * 100% das corridas abertas com isClosedRideStatus. O recorte agora
+ * acontece na consulta, com a lista SSOT de status encerrados
+ * consultaveis (canonicos terminais + o legado `cancelled`) — a mesma
+ * lista que o isClosedRideStatus confere depois da normalizacao,
+ * entao o conjunto que volta e exatamente o que o filtro do cliente
+ * aprovaria. A projecao segue o read model completo: cartoes,
+ * filtros (preco/data/modo) e estatisticas do historico leem
+ * enderecos, precos, datas e cancelamento. O filtro fail-closed dos
+ * hooks segue como defesa sobre o que volta. Quem precisa de abertas
+ * + encerradas na mesma lista (useMobilidade/paginas) segue no
+ * getUserRides.
+ */
+export async function getUserRideHistory(userId: string): Promise<RideRequest[]> {
+  try {
+    const activeProfile = await profileService.getActiveProfile(userId);
+    if (!activeProfile?.id) return [];
+
+    const { data, error } = await supabaseClient
+      .from<RideRequestReadRow>("ride_requests")
+      .select(RIDE_REQUEST_READ_SELECT)
+      .or(`passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`)
+      .in("status", QUERYABLE_CLOSED_RIDE_STATUSES)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+    return (data || []).map(toRideRequestReadModel);
+  } catch (error) {
+    logger.error("MobilityQueries.getUserRideHistory", error as Error);
     return [];
   }
 }
@@ -337,8 +470,10 @@ export async function getDriverStatsDetailed(driverProfileId: string): Promise<u
   try {
     const { data, error } = await supabaseClient
       .from("driver_data")
+      // driver_data nao tem is_suspended: suspensao e do perfil (profiles),
+      // lida via isProfileSuspended no MobilityServiceDriverQueries.
       .select(
-        "profile_id, rating, total_rides, total_rides_completed, total_rides_cancelled, acceptance_rate, cancellation_rate, is_suspended, is_verified, subscription_active, can_do_delivery, can_do_rides, created_at, updated_at",
+        "profile_id, rating, total_rides, total_rides_completed, total_rides_cancelled, acceptance_rate, cancellation_rate, is_verified, subscription_active, can_do_delivery, can_do_rides, created_at, updated_at",
       )
       .eq("profile_id", driverProfileId)
       .maybeSingle();

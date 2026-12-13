@@ -67,6 +67,12 @@ async function listRecentCompletedRideSessions(
  * duration is intentionally ride duration, not "online time": the product does
  * not persist presence sessions today, so inventing an online-session timeline
  * from ride rows would be semantically incorrect.
+ *
+ * The ride_requests projection is exactly the two consumed fields
+ * (started_at, completed_at) — total/count/average and the today/week/month
+ * buckets all derive from them over the whole sample, so neither the columns
+ * nor the rows can be narrowed without changing the stats. Locked by
+ * directReadProjections.spec.
  */
 export class DriverActivityStatsService {
   static async getStats(driverProfileId: string): Promise<DriverActivityStats | null> {

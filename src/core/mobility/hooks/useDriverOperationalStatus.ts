@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { DriverAvailabilityService } from "@/core/mobility/services/DriverAvailabilityService";
 import { GEOLOCATION_RUNTIME } from "@/shared/config/geolocation";
 import { GeolocationService } from "@/shared/services/GeolocationService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface UseDriverOperationalStatusOptions {
   driverProfileId: string | null;
@@ -84,11 +85,11 @@ export function useDriverOperationalStatus({
         toast.success("Motorista online e disponível");
       } catch (error) {
         await refreshCanonicalStatus();
-        setGpsError((error as Error).message);
+        setGpsError(getFriendlyErrorMessage(error, "Não foi possível obter sua localização."));
         toast.warning("Motorista online, mas aguardando GPS para liberar corridas");
       }
     } catch (error) {
-      toast.error((error as Error).message || "Falha ao atualizar o status do motorista");
+      toast.error(getFriendlyErrorMessage(error, "Falha ao atualizar o status do motorista"));
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -135,8 +136,8 @@ export function useDriverOperationalStatus({
       setGpsError(null);
       toast.success("Disponibilidade ativada");
     } catch (error) {
-      setGpsError((error as Error).message);
-      toast.error((error as Error).message || "Falha ao atualizar disponibilidade");
+      setGpsError(getFriendlyErrorMessage(error, "Não foi possível obter sua localização."));
+      toast.error(getFriendlyErrorMessage(error, "Falha ao atualizar disponibilidade"));
     } finally {
       setIsUpdatingStatus(false);
     }

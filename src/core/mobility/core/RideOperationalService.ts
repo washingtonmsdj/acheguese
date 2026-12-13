@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * RIDE OPERATIONAL SERVICE - Orquestrador do Motor Operacional
  *
@@ -13,6 +14,7 @@ import { logger } from "@/shared/utils/logger";
 import { RIDE_STATE, RideStateMachine, type RideState } from "./RideStateMachine";
 import { RideDispatchService } from "./RideDispatchService";
 import { MobilityRpcService } from "../services/MobilityRpcService";
+import { sanitizeTransitionReason } from "../services/rideTransitionInput";
 import { MobilityCreationService } from "../services/MobilityCreationService";
 import { RideOperationalContextReadService } from "../services/RideOperationalContextReadService";
 import type { FailedDeliveryMetadata, FailedDeliveryResolutionUpdate } from "../types/FailedDeliveryMetadata";
@@ -66,7 +68,7 @@ export class RideOperationalService {
       return { success: true, rideId: ride.id, newState: RIDE_STATE.SEARCHING_DRIVER };
     } catch (error) {
       logger.error("RideOperationalService.createRide", error as Error);
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 
@@ -109,6 +111,11 @@ export class RideOperationalService {
       }
 
       const fromState = ride.status as RideState;
+
+      // O motivo é julgado uma única vez aqui (onda48): o mesmo valor
+      // provado vai pra transição no broker e pra sincronização com o
+      // pedido — texto sem prova não viaja pra nenhuma das duas pontas.
+      const provenReason = sanitizeTransitionReason(reason);
 
       if (toState === RIDE_STATE.PASSENGER_BOARDED) {
         const verificationResult =
@@ -164,7 +171,7 @@ export class RideOperationalService {
             expectedFromState: fromState,
             command: deliveryCommand.type,
             actorProfileId: actor,
-            reason,
+            reason: provenReason,
             failedDeliveryMetadata:
               deliveryCommand.type === "fail_delivery"
                 ? deliveryCommand.metadata
@@ -175,7 +182,7 @@ export class RideOperationalService {
             expectedFromState: fromState,
             toState,
             actorProfileId: actor,
-            reason,
+            reason: provenReason,
           });
 
       if (!transition.updated) {
@@ -191,7 +198,7 @@ export class RideOperationalService {
         rideId,
         rideStatus: toState,
         actorProfileId: actor,
-        reason,
+        reason: provenReason,
       });
 
       return {
@@ -205,7 +212,7 @@ export class RideOperationalService {
       const providerError =
         error && typeof error === "object" ? (error as ProviderErrorShape) : undefined;
       const errorDetails = {
-        message: (error as Error).message,
+        message: extractErrorMessage(error),
         name: (error as Error).name,
         stack: (error as Error).stack,
         code: providerError?.code,
@@ -221,7 +228,7 @@ export class RideOperationalService {
 
       return {
         success: false,
-        error: (error as Error).message || "Unknown error during transition",
+        error: extractErrorMessage(error) || "Unknown error during transition",
       };
     }
   }
@@ -337,7 +344,7 @@ export class RideOperationalService {
       logger.error("RideOperationalService.cancelRide", error as Error, input);
       return {
         success: false,
-        error: (error as Error).message,
+        error: extractErrorMessage(error),
       };
     }
   }
@@ -383,7 +390,7 @@ export class RideOperationalService {
       logger.error("RideOperationalService.completeRide", error as Error, { rideId });
       return {
         success: false,
-        error: (error as Error).message,
+        error: extractErrorMessage(error),
       };
     }
   }

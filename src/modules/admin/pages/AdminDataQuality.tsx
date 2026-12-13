@@ -1,13 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, RefreshCw, SearchCheck, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { AdminPagination } from "@/core/admin/components";
 import {
   BUSINESS_PROFILE_CORRECTION_FIELDS,
+  BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT,
   BusinessProfileCorrectionService,
   type BusinessProfileCorrectionQueueItem,
   type BusinessProfileCorrectionStatus,
 } from "@/core/business/services/BusinessProfileCorrectionService";
+import { BusinessProvenanceService } from "@/core/business/services/BusinessProvenanceService";
+import type { MenuReadinessEntry, ProvenanceMethod, ProvenanceVerdict, RecaptureQueueEntry } from "@/core/business/dataProvenance";
 import { SafeLink } from "@/shared/components/security/SafeLink";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -19,12 +23,20 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { useToast } from "@/shared/hooks/use-toast";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const STATUS_LABELS: Record<BusinessProfileCorrectionStatus, string> = {
   pending: "Pendentes",
   under_review: "Em analise",
   applied: "Aplicadas",
   rejected: "Rejeitadas",
+};
+
+const VERDICT_LABELS: Record<ProvenanceVerdict, string> = {
+  verificado: "Verificado",
+  "fonte-unica": "Fonte unica",
+  desatualizado: "Desatualizado",
+  "sem-fonte": "Sem fonte",
 };
 
 function fieldLabel(item: BusinessProfileCorrectionQueueItem): string {
@@ -35,16 +47,362 @@ function fieldLabel(item: BusinessProfileCorrectionQueueItem): string {
   );
 }
 
+
+// Sem "dono-confirmou": confirmacao do dono so o dono do perfil declara
+// (gate na RPC); admin registra o que ele mesmo capturou.
+const CAPTURE_METHODS: { value: ProvenanceMethod; label: string }[] = [
+  { value: "site-oficial", label: "Site oficial" },
+  { value: "instagram-oficial", label: "Instagram oficial" },
+  { value: "google-maps", label: "Google Maps" },
+  { value: "visita-presencial", label: "Visita presencial" },
+  { value: "telefone", label: "Telefone" },
+  { value: "outro", label: "Outro" },
+];
+
+/** Registrar fonte da recaptura sem sair da fila; sucesso recarrega a fila. */
+function RecaptureSourceForm({ entry }: { entry: RecaptureQueueEntry }) {
+  const queryClient = useQueryClient();
+  const [url, setUrl] = useState("");
+  const [method, setMethod] = useState<ProvenanceMethod>("site-oficial");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const record = useMutation({
+    mutationFn: () =>
+      BusinessProvenanceService.recordCaptureSources(entry.id, [
+        { url: url.trim(), method, captured_at: new Date().toISOString() },
+      ]),
+    onSuccess: (result) => {
+      setUrl("");
+      setFeedback(
+        result.verdict === "verificado"
+          ? "Fonte registrada: empresa verificada, sai da fila."
+          : `Fonte registrada (${result.totalSources} no total); ainda falta fechar a verificacao.`,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "business-provenance-recapture"],
+      });
+    },
+    onError: (error) =>
+      setFeedback(
+        error instanceof Error ? error.message : "Nao foi possivel registrar a fonte.",
+      ),
+  });
+
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setFeedback(null);
+        record.mutate();
+      }}
+    >
+      <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs font-medium">
+        URL da fonte (https)
+        <input
+          type="url"
+          required
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder="https://..."
+          className="min-h-11 rounded-md border bg-background px-3 text-sm"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs font-medium">
+        Metodo
+        <select
+          value={method}
+          onChange={(event) => setMethod(event.target.value as ProvenanceMethod)}
+          className="min-h-11 rounded-md border bg-background px-3 text-sm"
+        >
+          {CAPTURE_METHODS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button type="submit" className="min-h-11" disabled={record.isPending}>
+        {record.isPending ? "Registrando..." : "Registrar fonte"}
+      </Button>
+      {feedback ? (
+        <p role="status" className="w-full text-sm text-muted-foreground">
+          {feedback}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+function RecaptureQueueSection() {
+  const queue = useQuery({
+    queryKey: ["admin", "business-provenance-recapture"],
+    queryFn: () => BusinessProvenanceService.listRecaptureQueue(100),
+  });
+
+  return (
+    <section className="space-y-3" aria-label="Fila de recaptura de proveniencia">
+      <div>
+        <h2 className="text-lg font-semibold">Fila de recaptura</h2>
+        <p className="text-sm text-muted-foreground">
+          Empresas com selo ou evidencia registrada que ainda nao fecham como
+          verificadas (dono confirmou ou 2 fontes independentes recentes),
+          da mais urgente pra menos.
+        </p>
+      </div>
+
+      {queue.isLoading ? (
+        <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+          Carregando fila de recaptura...
+        </p>
+      ) : queue.isError ? (
+        <div className="rounded-lg border bg-card p-6">
+          <p className="text-sm text-destructive">
+            {queue.error instanceof Error
+              ? queue.error.message
+              : "Nao foi possivel carregar a fila de recaptura."}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3"
+            onClick={() => void queue.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : (queue.data ?? []).length === 0 ? (
+        <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+          Nenhuma empresa aguardando recaptura.
+        </p>
+      ) : (
+        (queue.data ?? []).map((entry) => (
+          <article
+            key={entry.id}
+            className="rounded-lg border bg-card p-4 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-semibold">
+                {entry.name ?? `Empresa ${entry.id.slice(0, 8)}`}
+              </h3>
+              <Badge variant={entry.priority === 0 ? "destructive" : "secondary"}>
+                {VERDICT_LABELS[entry.verdict]}
+              </Badge>
+              {entry.legacy ? <Badge variant="outline">Selo legado</Badge> : null}
+              <Badge variant="outline">Prioridade {entry.priority}</Badge>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">{entry.reason}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Business {entry.id.slice(0, 8)}
+              {entry.sourceAgeDays !== null
+                ? ` · fonte mais recente ha ${entry.sourceAgeDays} dias`
+                : " · sem fonte registrada"}
+            </p>
+            <RecaptureSourceForm entry={entry} />
+          </article>
+        ))
+      )}
+    </section>
+  );
+}
+
+
+/** Registrar fonte no item sem sair do gate; sucesso recarrega o gate. */
+function MenuItemSourceForm({ entry }: { entry: MenuReadinessEntry }) {
+  const queryClient = useQueryClient();
+  const [itemId, setItemId] = useState(entry.candidateItems[0]?.id ?? "");
+  const [url, setUrl] = useState("");
+  const [method, setMethod] = useState<ProvenanceMethod>("site-oficial");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const record = useMutation({
+    mutationFn: () =>
+      BusinessProvenanceService.recordMenuItemCaptureSources(itemId, [
+        { url: url.trim(), method, captured_at: new Date().toISOString() },
+      ]),
+    onSuccess: (result) => {
+      setUrl("");
+      setFeedback(
+        result.verdict === "verificado"
+          ? "Fonte registrada: preco do item confirmado, cardapio real fecha o gate."
+          : `Fonte registrada (${result.totalSources} no item); ainda falta a segunda fonte independente ou o dono.`,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "menu-readiness"],
+      });
+    },
+    onError: (error) =>
+      setFeedback(
+        error instanceof Error ? error.message : "Nao foi possivel registrar a fonte.",
+      ),
+  });
+
+  if (entry.candidateItems.length === 0) return null;
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setFeedback(null);
+        record.mutate();
+      }}
+    >
+      <label className="flex min-w-48 flex-col gap-1 text-xs font-medium">
+        Item (mais perto de fechar primeiro)
+        <select
+          value={itemId}
+          onChange={(event) => setItemId(event.target.value)}
+          className="min-h-11 rounded-md border bg-background px-3 text-sm"
+        >
+          {entry.candidateItems.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name ?? `Item ${item.id.slice(0, 8)}`} — {VERDICT_LABELS[item.verdict]}
+              {item.sourceCount > 0 ? ` (${item.sourceCount} fonte${item.sourceCount > 1 ? "s" : ""})` : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs font-medium">
+        URL da fonte do preco (https)
+        <input
+          type="url"
+          required
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder="https://..."
+          className="min-h-11 rounded-md border bg-background px-3 text-sm"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs font-medium">
+        Metodo
+        <select
+          value={method}
+          onChange={(event) => setMethod(event.target.value as ProvenanceMethod)}
+          className="min-h-11 rounded-md border bg-background px-3 text-sm"
+        >
+          {CAPTURE_METHODS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button type="submit" className="min-h-11" disabled={record.isPending || !itemId}>
+        {record.isPending ? "Registrando..." : "Registrar fonte no item"}
+      </Button>
+      {feedback ? (
+        <p role="status" className="w-full text-sm text-muted-foreground">
+          {feedback}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+/** Gate do primeiro cardapio real por restaurante: cacar quem fecha primeiro. */
+function MenuReadinessSection() {
+  const readiness = useQuery({
+    queryKey: ["admin", "menu-readiness"],
+    queryFn: () => BusinessProvenanceService.listMenuReadiness(100),
+  });
+  const entries = readiness.data ?? [];
+  const readyCount = entries.filter((entry) => entry.ready).length;
+
+  return (
+    <section className="space-y-3" aria-label="Gate do primeiro cardapio real">
+      <div>
+        <h2 className="text-lg font-semibold">Primeiro cardapio real</h2>
+        <p className="text-sm text-muted-foreground">
+          Restaurante pronto = pelo menos 1 item disponivel com preco
+          confirmado (dono confirmou ou 2 fontes independentes recentes).
+          Demo e item sem fonte nao contam.
+          {entries.length > 0
+            ? ` ${readyCount} de ${entries.length} com cardapio ativo ja fecham o gate.`
+            : ""}
+        </p>
+      </div>
+
+      {readiness.isLoading ? (
+        <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+          Carregando gate de cardapio...
+        </p>
+      ) : readiness.isError ? (
+        <div className="rounded-lg border bg-card p-6">
+          <p className="text-sm text-destructive">
+            {readiness.error instanceof Error
+              ? readiness.error.message
+              : "Nao foi possivel carregar o gate de cardapio."}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3"
+            onClick={() => void readiness.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : entries.length === 0 ? (
+        <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+          Nenhum restaurante com cardapio ativo ainda — o primeiro cardapio
+          real nasce de captura com fonte.
+        </p>
+      ) : (
+        entries.map((entry) => (
+          <article
+            key={entry.businessId}
+            className="rounded-lg border bg-card p-4 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-semibold">
+                {entry.businessName ?? `Empresa ${entry.businessId.slice(0, 8)}`}
+              </h3>
+              <Badge variant={entry.ready ? "default" : "secondary"}>
+                {entry.ready ? "Cardapio real pronto" : "Ainda nao fecha"}
+              </Badge>
+              <Badge variant="outline">
+                {entry.verifiedItems}/{entry.availableItems} itens com preco confirmado
+              </Badge>
+            </div>
+            {entry.blockers.map((blocker) => (
+              <p key={blocker} className="mt-2 text-sm text-muted-foreground">
+                {blocker}
+              </p>
+            ))}
+            <MenuItemSourceForm entry={entry} />
+          </article>
+        ))
+      )}
+    </section>
+  );
+}
+
 export default function AdminDataQuality() {
   const [status, setStatus] =
     useState<BusinessProfileCorrectionStatus>("pending");
+  const [page, setPage] = useState(1);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const query = useQuery({
-    queryKey: ["admin", "business-profile-corrections", status],
-    queryFn: () => BusinessProfileCorrectionService.listQueue(status, 50),
+    queryKey: ["admin", "business-profile-corrections", status, page],
+    queryFn: () =>
+      BusinessProfileCorrectionService.listQueue(
+        status,
+        BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT,
+        (page - 1) * BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT,
+      ),
   });
+
+  const items = query.data?.items ?? [];
+  const total = query.data?.total ?? 0;
+  const totalPages = query.data?.totalPages ?? 1;
+
+  // Se uma acao esvaziar a ultima pagina, o total novo nao tem mais a
+  // pagina atual: volta pra ultima pagina que existe.
+  useEffect(() => {
+    if (query.data && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, query.data, totalPages]);
 
   const action = useMutation({
     mutationFn: async (input: {
@@ -84,7 +442,7 @@ export default function AdminDataQuality() {
       toast({
         title: "Falha ao processar correcao",
         description:
-          error instanceof Error ? error.message : "Tente novamente.",
+          getFriendlyErrorMessage(error, "Tente novamente."),
         variant: "destructive",
       });
     },
@@ -108,9 +466,10 @@ export default function AdminDataQuality() {
         <div className="flex gap-2">
           <Select
             value={status}
-            onValueChange={(value) =>
-              setStatus(value as BusinessProfileCorrectionStatus)
-            }
+            onValueChange={(value) => {
+              setStatus(value as BusinessProfileCorrectionStatus);
+              setPage(1);
+            }}
           >
             <SelectTrigger className="w-40">
               <SelectValue />
@@ -157,13 +516,13 @@ export default function AdminDataQuality() {
             Tentar novamente
           </Button>
         </div>
-      ) : (query.data ?? []).length === 0 ? (
+      ) : total === 0 ? (
         <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
           Nenhuma correcao neste estado.
         </p>
       ) : (
         <div className="space-y-3">
-          {(query.data ?? []).map((item) => {
+          {items.map((item) => {
             const canAutoApply =
               BusinessProfileCorrectionService.canAutoApply(item.field_code);
             const open =
@@ -276,8 +635,19 @@ export default function AdminDataQuality() {
               </article>
             );
           })}
+          <AdminPagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={total}
+            itemsPerPage={BUSINESS_PROFILE_CORRECTION_QUEUE_LIMIT}
+            onPageChange={setPage}
+          />
         </div>
       )}
+
+      <MenuReadinessSection />
+
+      <RecaptureQueueSection />
     </div>
   );
 }

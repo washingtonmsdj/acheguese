@@ -18,10 +18,8 @@ import {
   MultiProfileContext,
   type MultiProfileContextValue,
 } from './multiProfileContext.shared';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 function readStoredActiveProfileId(): string | null {
   if (typeof window === 'undefined') return null;
@@ -142,7 +140,7 @@ export function MultiProfileProvider({ children }: { children: ReactNode }) {
         if (loadedUserIdRef.current === userId) {
           loadedUserIdRef.current = null;
         }
-        setError(getErrorMessage(error, 'Failed to load profiles'));
+        setError(getFriendlyErrorMessage(error, 'Não foi possível carregar os perfis.'));
       }
     } finally {
       if (
@@ -174,7 +172,7 @@ export function MultiProfileProvider({ children }: { children: ReactNode }) {
     );
 
     if (!profile) {
-      if (mountedRef.current) setError('Profile not found');
+      if (mountedRef.current) setError('Perfil não encontrado.');
       return false;
     }
 
@@ -204,7 +202,7 @@ export function MultiProfileProvider({ children }: { children: ReactNode }) {
       }
 
       logger.error('Error switching runtime profile:', error);
-      setError(getErrorMessage(error, 'Failed to switch profile'));
+      setError(getFriendlyErrorMessage(error, 'Não foi possível trocar de perfil.'));
       return false;
     }
   }, [allProfiles, sessionUser?.id]);

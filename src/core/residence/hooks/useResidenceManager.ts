@@ -408,6 +408,10 @@ export function useResidenceManager() {
     const query = street.trim();
     if (!streetTouched || query.length < 4 || !selectedCityName || !selectedStateName) {
       setStreetSuggestions([]);
+      // Onda 12: sem busca válida o status volta a idle — antes, apagar
+      // a rua com uma busca em voo deixava "Buscando ruas..." preso,
+      // porque o cleanup cancelava a resposta que encerraria o loading.
+      setStreetLookupStatus("idle");
       return;
     }
 

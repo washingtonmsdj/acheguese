@@ -133,7 +133,14 @@ async function validateEnvironment() {
     logResult(result);
   } else {
     try {
-      const response = await fetch(baseUrl, { method: "HEAD" });
+      // Timeout de 10s (onda 19): servidor local que aceita a conexão
+      // e nunca responde pendurava a validação. Redirect segue o padrão
+      // do node-fetch de propósito: alvo é o dev server local, sem
+      // nenhuma credencial no header — exceção declarada na trava.
+      const response = await fetch(baseUrl, {
+        method: "HEAD",
+        signal: AbortSignal.timeout(10_000),
+      });
       const result: ValidationResult = response.ok
         ? { name: "Dev Server", status: "PASS", message: `Respondendo em ${baseUrl}` }
         : { name: "Dev Server", status: "WARN", message: `Status ${response.status} em ${baseUrl}` };

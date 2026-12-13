@@ -1,4 +1,4 @@
-import { Helmet } from "react-helmet-async";
+import { SEO } from "@/shared/components/seo/SEO";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 
@@ -128,13 +128,11 @@ const possibilities = [
 export default function ComoFuncionaPage() {
   return (
     <div className="ag-guide">
-      <Helmet>
-        <title>Como funciona | Achegue-se</title>
-        <meta
-          name="description"
-          content={`Entenda como o Achegue-se conecta pessoas, lugares e oportunidades do ${COMMUNITY_NAME}.`}
-        />
-      </Helmet>
+      <SEO
+        title="Como funciona"
+        description={`Entenda como o Achegue-se conecta pessoas, lugares e oportunidades do ${COMMUNITY_NAME}.`}
+        url="/como-funciona"
+      />
 
       <header className="ag-guide-header">
         <div className="ag-guide-container ag-guide-header-inner">
@@ -169,6 +167,8 @@ export default function ComoFuncionaPage() {
               <figure className="ag-guide-photo">
                 <img
                   src="/images/home/achegue-se-community-hero-v1.webp"
+                  srcSet="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w"
+                  sizes="(max-width: 768px) 100vw, 50vw"
                   alt={`Moradores conversando no ${COMMUNITY_NAME}`}
                   width="1536"
                   height="1024"

@@ -15,7 +15,7 @@ import { useGroupSurfaceAvailability } from "@/core/territorial/hooks/useGroupSu
 import type { GroupModuleAvailability } from "@/core/territorial/types";
 import { ModuleKey } from "@/core/rollout/types";
 import { lastTerritoryStore } from "../stores/LastTerritoryStore";
-import { TerritorialSEO } from "../seo/TerritorialSEO";
+import { TerritorialFallbackSEO, TerritorialSEO } from "../seo/TerritorialSEO";
 import { useResolveTerritoryFromUrl } from "../hooks/useResolveTerritoryFromUrl";
 import type { ResolvedTerritory } from "../hooks/useResolveTerritoryFromUrl";
 import {
@@ -260,13 +260,19 @@ export function TerritorialLayout({
 
   if (launchAccess === "city-entry") {
     return (
-      <TerritoryCityEntry
-        cityName={territoryName}
-        communityName={LAUNCH_COMMUNITY_NAME}
-        communityArticle={LAUNCH_COMMUNITY_ARTICLE}
-        communityPath={launchCommunityPath}
-        memberLabels={LAUNCH_COMMUNITY_MEMBER_LABELS}
-      />
+      <>
+        {/* A entrada da cidade e indexavel (esta no sitemap) e emite so o
+            titulo; o canonical e o robots vem da policy SSOT, como nas
+            demais superficies territoriais. */}
+        <TerritorialFallbackSEO pathname={pathname} />
+        <TerritoryCityEntry
+          cityName={territoryName}
+          communityName={LAUNCH_COMMUNITY_NAME}
+          communityArticle={LAUNCH_COMMUNITY_ARTICLE}
+          communityPath={launchCommunityPath}
+          memberLabels={LAUNCH_COMMUNITY_MEMBER_LABELS}
+        />
+      </>
     );
   }
 

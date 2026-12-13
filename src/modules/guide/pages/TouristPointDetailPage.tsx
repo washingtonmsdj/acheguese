@@ -17,6 +17,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { isProductModuleEnabled } from '@/app/config/lifecycleRegistry';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { toast } from 'sonner';
 import {
   ArrowLeft,
@@ -32,6 +34,8 @@ import {
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import { getRecordValue } from '@/shared/utils/recordLookup';
+import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
+import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { useTerritorialContext } from '@/core/routing/components/TerritorialLayout';
 import { useModuleTerritoryFilter } from '@/core/location';
 import { useTouristPoint } from '../hooks/useTouristPoint';
@@ -45,8 +49,74 @@ import { TouristPointMapSection } from '../components/TouristPointMapSection';
 import { RelatedPointsBlock } from '../components/RelatedPointsBlock';
 import { CommunityPhotosGallery } from '../components/CommunityPhotosGallery';
 import { CATEGORY_LABELS, CATEGORY_ICONS, type TouristPointCategory } from '../types/categories';
-import { PRICE_TYPE_LABELS } from '@/core/guide/tourist-points/types';
+import { PRICE_TYPE_LABELS, type TouristPoint } from '@/core/guide/tourist-points/types';
 import { toTouristPointDisplay } from '../types/presentation';
+
+// Onda SEO 14: JSON-LD TouristAttraction — só com o módulo ativo no
+// registry e o ponto publicado (mesmo gate do JobPosting da onda 11).
+// Coordenada fora do planeta, nota fora de 1–5 ou sem avaliações não
+// viram dado estruturado inventado.
+function buildTouristAttractionSchema(
+  point: TouristPoint,
+  canonicalUrl: string,
+  coverUrl?: string,
+): Record<string, unknown> | undefined {
+  if (!isProductModuleEnabled('touristPoints')) return undefined;
+  if (point.status && point.status !== 'published') return undefined;
+
+  const latitude =
+    typeof point.latitude === 'number' && Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90
+      ? point.latitude
+      : undefined;
+  const longitude =
+    typeof point.longitude === 'number' && Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180
+      ? point.longitude
+      : undefined;
+  const rating = point.rating;
+  const reviewCount = point.total_reviews;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'TouristAttraction',
+    name: point.name || point.title,
+    ...(point.description || point.short_description
+      ? { description: point.description || point.short_description }
+      : {}),
+    url: canonicalUrl,
+    ...(coverUrl ? { image: coverUrl } : {}),
+    ...(point.address_text || point.city
+      ? {
+          address: {
+            '@type': 'PostalAddress',
+            ...(point.address_text
+              ? { streetAddress: point.address_text }
+              : point.address?.street
+                ? { streetAddress: point.address.street }
+                : {}),
+            ...(point.city ? { addressLocality: point.city } : {}),
+            ...(point.state ? { addressRegion: point.state } : {}),
+            addressCountry: 'BR',
+          },
+        }
+      : {}),
+    ...(latitude !== undefined && longitude !== undefined
+      ? { geo: { '@type': 'GeoCoordinates', latitude, longitude } }
+      : {}),
+    ...(typeof rating === 'number' && rating >= 1 && rating <= 5 && reviewCount > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: rating,
+            reviewCount,
+          },
+        }
+      : {}),
+    ...(point.price_type === 'free' ? { isAccessibleForFree: true } : {}),
+    ...(point.website || point.official_url
+      ? { sameAs: [point.website || point.official_url] }
+      : {}),
+  };
+}
 
 function getCategoryLabel(category?: TouristPointCategory | null): string | null {
   if (!category) return null;
@@ -216,6 +286,28 @@ export default function TouristPointDetailPage() {
   const displayModel = toTouristPointDisplay(displayPoint);
   const relatedPoints = relatedPointsRaw.map(toTouristPointDisplay);
   const coverMedia = displayPoint.media?.find((m) => m.is_cover) ?? displayPoint.media?.at(0);
+  const touristAttractionSchema = buildTouristAttractionSchema(
+    displayPoint,
+    buildTouristPointDetailUrl(displayPoint.location, displayPoint.slug),
+    coverMedia?.url,
+  );
+  // Onda SEO 16: BreadcrumbList standalone — só junto do
+  // TouristAttraction (módulo ativo + ponto publicado, gate da onda 14).
+  const touristBreadcrumbSchema = touristAttractionSchema
+    ? generateBreadcrumbSchema([
+        { name: 'Início', url: buildPublicAbsoluteUrl('/') },
+        {
+          name: 'Pontos turísticos',
+          url: buildPublicAbsoluteUrl(backUrl),
+        },
+        {
+          name: displayPoint.title,
+          url: buildPublicAbsoluteUrl(
+            buildTouristPointDetailUrl(displayPoint.location, displayPoint.slug),
+          ),
+        },
+      ])
+    : null;
 
   const category = displayModel.category as TouristPointCategory | undefined;
   const catLabel = getCategoryLabel(category);
@@ -235,9 +327,20 @@ export default function TouristPointDetailPage() {
     <>
       <Helmet>
         <title>{displayPoint.title} — Pontos Turísticos — {territoryName}</title>
+        <meta name="robots" content={moduleSeoRobots('touristPoints')} />
         <meta name="description" content={displayPoint.summary} />
         <link rel="canonical" href={buildTouristPointDetailUrl(displayPoint.location, displayPoint.slug)} />
         {coverMedia && <meta property="og:image" content={coverMedia.url} />}
+        {touristAttractionSchema && (
+          <script type="application/ld+json">
+            {JSON.stringify(touristAttractionSchema).replace(/</g, "\\u003c")}
+          </script>
+        )}
+        {touristBreadcrumbSchema && (
+          <script type="application/ld+json">
+            {JSON.stringify(touristBreadcrumbSchema).replace(/</g, "\\u003c")}
+          </script>
+        )}
       </Helmet>
 
       <div className="min-h-screen bg-background">

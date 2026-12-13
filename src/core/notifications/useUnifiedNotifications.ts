@@ -15,6 +15,7 @@ import {
   type NotificationRealtimeChange,
 } from "./services/NotificationService";
 import type { NotificationFilters } from "./types";
+import { normalizeNotificationListLimit } from "./utils/notificationListLimit";
 
 interface UseUnifiedNotificationsOptions {
   filters?: NotificationFilters;
@@ -100,7 +101,7 @@ export function useUnifiedNotifications(
     () => JSON.parse(filtersSignature) as NotificationFilters,
     [filtersSignature],
   );
-  const listLimit = Math.min(Math.max(stableFilters.limit ?? 30, 1), 100);
+  const listLimit = normalizeNotificationListLimit(stableFilters.limit);
   activeUserIdRef.current = user?.id;
 
   const updateNotifications = useCallback(

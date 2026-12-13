@@ -10,6 +10,7 @@
 import { supabase } from "@/integrations/supabase";
 import type { Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 import { CommunityRpcService } from "@/core/community/services/CommunityRpcService";
 import type {
   AlertCategory,
@@ -367,8 +368,8 @@ class CommunityAlertServiceClass {
       is_happening_now: status === "ativo",
       still_risky: status === "ativo",
       expires_at: expiresAt,
-      report_count: row.report_count ?? 0,
-      edit_count: row.edit_count ?? 0,
+      report_count: sanitizePostCount(row.report_count),
+      edit_count: sanitizePostCount(row.edit_count),
       created_at: createdAt,
       updated_at: updatedAt,
       ended_at: endedAt,

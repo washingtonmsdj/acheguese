@@ -258,37 +258,59 @@ class AdminStatsService {
   /**
    * 📈 OBTER DADOS DE ATIVIDADE POR DIA
    * Gera dados agregados por período — uma única passagem, sem query por dia.
+   *
+   * Onda 6b: a fonte é a janela inteira de cada domínio
+   * (get*CreatedAtInPeriod), não os 10 recentes — a versão anterior
+   * somava no máximo 10 por série no período inteiro, excluía o dia
+   * atual dos baldes e agrupava pela data UTC. Agora são exatamente
+   * `days` baldes de dia local, terminando hoje (inclusive).
    */
   async getActivity(days = 30): Promise<ActivityData[]> {
     try {
-      const [posts, profiles, businesses, events, classifieds] = await Promise.all([
-        postService.getRecentPosts(10),
-        profileService.getRecentProfiles(10),
-        BusinessService.getRecentBusinesses(10),
-        adminEventsRuntimeService.getRecentEvents(10),
-        adminClassifiedsService.getRecentClassifieds(10),
-      ]);
+      // Janela [primeiro dia 00:00 local, amanhã 00:00 local)
+      const end = new Date();
+      end.setHours(0, 0, 0, 0);
+      end.setDate(end.getDate() + 1);
+      const start = new Date(end);
+      start.setDate(start.getDate() - days);
 
-      // Monta um mapa date → contagens
+      const [postDates, profileDates, businessDates, eventDates, classifiedDates] =
+        await Promise.all([
+          postService.getPostsCreatedAtInPeriod(start, end),
+          profileService.getProfilesCreatedAtInPeriod(start, end),
+          BusinessService.getBusinessesCreatedAtInPeriod(start, end),
+          adminEventsRuntimeService.getEventsCreatedAtInPeriod(start, end),
+          adminClassifiedsService.getClassifiedsCreatedAtInPeriod(start, end),
+        ]);
+
+      // Chave do balde = dia local (YYYY-MM-DD), nunca o split UTC.
+      const localDayKey = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+      // Monta um mapa date → contagens, inicializando todos os dias com zero
       const map = new Map<string, ActivityData>();
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - days);
-
-      // Inicializa todos os dias com zero
       for (let i = 0; i < days; i++) {
-        const d = new Date(startDate);
+        const d = new Date(start);
         d.setDate(d.getDate() + i);
-        const key = d.toISOString().split("T")[0];
+        const key = localDayKey(d);
         map.set(key, { date: key, posts: 0, users: 0, businesses: 0, eventos: 0, classificados: 0 });
       }
 
-      const dateKey = (iso: string) => iso?.split("T")[0] ?? "";
+      const bump = (
+        dates: string[],
+        field: "posts" | "users" | "businesses" | "eventos" | "classificados",
+      ) => {
+        dates.forEach((iso) => {
+          const entry = map.get(localDayKey(new Date(iso)));
+          if (entry) entry[field]++;
+        });
+      };
 
-      (posts as Array<{ created_at: string }>).forEach((p) => { const e = map.get(dateKey(p.created_at)); if (e) e.posts++; });
-      (profiles as Array<{ created_at: string }>).forEach((p) => { const e = map.get(dateKey(p.created_at)); if (e) e.users++; });
-      (businesses as Array<{ created_at: string }>).forEach((b) => { const e = map.get(dateKey(b.created_at)); if (e) e.businesses++; });
-      (events as Array<{ created_at: string }>).forEach((ev) => { const e = map.get(dateKey(ev.created_at)); if (e) e.eventos++; });
-      (classifieds as Array<{ created_at: string }>).forEach((c) => { const e = map.get(dateKey(c.created_at)); if (e) e.classificados++; });
+      bump(postDates, "posts");
+      bump(profileDates, "users");
+      bump(businessDates, "businesses");
+      bump(eventDates, "eventos");
+      bump(classifiedDates, "classificados");
 
       return Array.from(map.values());
     } catch (error) {

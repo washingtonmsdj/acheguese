@@ -135,6 +135,7 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
                   Fechado
                 </Label>
                 <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                   id={`closed-${day.day_of_week}`}
                   checked={day.is_closed}
                   onCheckedChange={(checked) =>
@@ -150,7 +151,7 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
                   <Label htmlFor={`opens-${day.day_of_week}`} className="text-sm">
                     Abre às
                   </Label>
-                  <Input
+                  <Input className="h-11"
                     id={`opens-${day.day_of_week}`}
                     type="time"
                     value={day.opens_at}
@@ -163,7 +164,7 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
                   <Label htmlFor={`closes-${day.day_of_week}`} className="text-sm">
                     Fecha às
                   </Label>
-                  <Input
+                  <Input className="h-11"
                     id={`closes-${day.day_of_week}`}
                     type="time"
                     value={day.closes_at}
@@ -179,7 +180,7 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
               variant="ghost"
               size="sm"
               onClick={() => handleCopyToAll(day.day_of_week)}
-              className="text-xs"
+              className="h-11 text-xs"
             >
               Copiar para todos os dias
             </Button>

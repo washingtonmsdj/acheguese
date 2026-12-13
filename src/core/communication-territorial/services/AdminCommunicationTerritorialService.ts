@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import {
   insertLooseRow,
   selectLooseRows,
@@ -24,7 +25,7 @@ type AdminCommunicationAction = "approveRequest" | "rejectRequest";
 
 function dbError(error: unknown, fallback: string): Error {
   if (error && typeof error === "object" && "message" in error) {
-    return new Error(String((error as { message?: unknown }).message ?? fallback));
+    return new Error(extractErrorMessage(error, fallback));
   }
   return new Error(fallback);
 }

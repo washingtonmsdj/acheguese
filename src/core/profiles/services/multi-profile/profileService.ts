@@ -35,12 +35,10 @@ import type {
   ProfessionalData,
   DriverData,
 } from './types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type PublicProfileRecord = Record<string, unknown>;
 
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export class MultiProfileService {
   private static getEditablePersonalHandle(
@@ -171,7 +169,7 @@ export class MultiProfileService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to save profile extension'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível salvar o perfil.'),
       };
     }
   }
@@ -317,7 +315,7 @@ export class MultiProfileService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to update profile'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível atualizar o perfil.'),
       };
     }
   }
@@ -334,7 +332,7 @@ export class MultiProfileService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to update handle'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível atualizar o nome de usuário.'),
       };
     }
   }
@@ -407,7 +405,7 @@ export class MultiProfileService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to load profile editor'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível carregar o editor de perfil.'),
       };
     }
   }
@@ -431,7 +429,7 @@ export class MultiProfileService {
       if (!baseResult.success || !baseResult.data) {
         return {
           success: false,
-          error: baseResult.error || 'Failed to update profile',
+          error: getFriendlyErrorMessage(baseResult.error, 'Não foi possível atualizar o perfil.'),
         };
       }
 
@@ -480,7 +478,7 @@ export class MultiProfileService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to save profile editor'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível salvar o perfil.'),
       };
     }
   }
@@ -494,7 +492,7 @@ export class MultiProfileService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to delete profile'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível excluir o perfil.'),
       };
     }
   }
@@ -511,7 +509,7 @@ export class MultiProfileService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to transfer ownership'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível transferir a propriedade.'),
       };
     }
   }

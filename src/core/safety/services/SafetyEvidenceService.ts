@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase as generatedSupabase, type Json } from '@/integrations/supabase';
 import { MEDIA_STORAGE_BUCKETS } from '@/core/media/config/storageBuckets';
 import { mediaService } from '@/core/media/services/MediaService';
@@ -162,7 +163,7 @@ class SafetyEvidenceService {
       logger.error('[SafetyEvidenceService] Error uploading evidence', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Erro ao fazer upload da evidência',
+        error: extractErrorMessage(error, 'Erro ao fazer upload da evidência'),
       };
     }
   }

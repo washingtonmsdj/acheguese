@@ -9,6 +9,16 @@ import { supabase } from "@/integrations/supabase";
 import { buildSupabaseFunctionUrl } from "@/shared/config/publicSupabase";
 import { PrivacyRpcService } from "./PrivacyRpcService";
 
+// Onda 22: a exportação LGPD chama a função própria direto, fora do
+// fetch global do cliente (prazo da onda 21). O TAMANHO segue sem teto
+// (exceção declarada da onda 17: exportação legítima pode ser grande),
+// mas o TEMPO não: sem prazo, uma conexão que nunca responde prendia a
+// promessa pra sempre — e, com ela, a vaga de exportação em voo, que só
+// libera quando a promessa resolve. Prazo generoso de propósito (5 min,
+// bem acima dos 120s do cliente): desliga a espera infinita sem cortar
+// exportação legítima em link lento; ajuste é nesta constante.
+export const PRIVACY_EXPORT_TIMEOUT_MS = 300_000;
+
 export interface UserConsentRecord {
   id: string;
   consent_type: string;
@@ -271,6 +281,7 @@ export class PrivacySettingsService {
     const operation = (async () => {
       const response = await fetch(buildSupabaseFunctionUrl("user-export-data"), {
         method: "POST",
+        signal: AbortSignal.timeout(PRIVACY_EXPORT_TIMEOUT_MS),
         headers: {
           Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",

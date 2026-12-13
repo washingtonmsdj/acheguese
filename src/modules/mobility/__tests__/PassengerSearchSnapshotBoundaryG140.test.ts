@@ -13,6 +13,9 @@ describe("G140 passenger search snapshot boundary", () => {
   const runtime = readProjectFile(
     "src/core/mobility/services/MobilityRuntimeService.ts",
   );
+  const facade = readProjectFile(
+    "src/core/mobility/services/MobilityService.ts",
+  );
   const snapshot = readProjectFile(
     "src/core/mobility/services/RideSearchSnapshotReadModel.ts",
   );
@@ -29,12 +32,21 @@ describe("G140 passenger search snapshot boundary", () => {
     expect(method).not.toContain('select("*")');
   });
 
-  it("keeps the runtime compatibility method as delegation only", () => {
-    const start = runtime.indexOf("async getRideWithAddresses(");
-    const method = runtime.slice(start, runtime.indexOf("\n  }", start) + 4);
-    expect(method).toContain("return readRideSearchSnapshot(rideId)");
-    expect(method).not.toContain(".from<");
-    expect(method).not.toContain(".select(");
+  it("keeps the compatibility surface as delegation only on the facade", () => {
+    // Onda 22: a versão anterior desta trava exigia um método de
+    // compatibilidade `getRideWithAddresses` no MobilityRuntimeService
+    // delegando pra `readRideSearchSnapshot` — essa superfície nunca
+    // existiu: o runtime é o serviço de escrita/operação do motorista,
+    // `readRideSearchSnapshot` não existe no código e nenhum consumidor
+    // chama o runtime pra essa leitura (a página importa direto do dono
+    // canônico). A delegação real é a da facade, por atribuição pura.
+    // A trava passa a julgar a superfície que existe — e a proibir que
+    // nasça um segundo dono da leitura no runtime.
+    expect(facade).toContain(
+      "static getRideWithAddresses = MobilityQueries.getRideWithAddresses;",
+    );
+    expect(runtime).not.toContain("getRideWithAddresses");
+    expect(runtime).not.toContain("RIDE_SEARCH_SNAPSHOT_SELECT");
   });
 
   it("limits the snapshot to route presentation, lifecycle and offered price", () => {

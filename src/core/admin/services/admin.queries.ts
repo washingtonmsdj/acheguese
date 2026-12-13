@@ -20,6 +20,10 @@ import {
   QUERYABLE_CLOSED_RIDE_STATUSES,
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { RIDE_STATE } from "@/core/mobility/core/RideStateMachine";
+import {
+  parseFareMoney,
+  resolveFareAmount,
+} from "@/core/mobility/services/fareMoney";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { logger } from "@/shared/utils/logger";
 import type {
@@ -112,7 +116,8 @@ function toActiveRide(raw: RawRecord, namesByProfileId: Map<string, string>): Ac
     origin: getString(raw.origin) || "Origem não informada",
     destination: getString(raw.destination) || "Destino não informado",
     created_at: getString(raw.created_at),
-    current_price: getNumeric(raw.final_price, getNumeric(raw.suggested_price, 0)),
+    current_price:
+      parseFareMoney(raw.final_price) ?? parseFareMoney(raw.suggested_price) ?? 0,
   };
 }
 
@@ -270,8 +275,7 @@ export async function getRealtimeMetrics(): Promise<{
           return Number.isFinite(completedAt) && completedAt >= startDate.getTime();
         })
         .reduce(
-          (sum, ride) =>
-            sum + getNumeric(ride.final_price, getNumeric(ride.actual_fare, 0)),
+          (sum, ride) => sum + resolveFareAmount(ride.final_price, ride.actual_fare),
           0,
         );
 

@@ -1,5 +1,6 @@
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface EducationAdminReadErrorProps {
   title: string;
@@ -7,13 +8,6 @@ interface EducationAdminReadErrorProps {
   onRetry?: () => void | Promise<void>;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-
-  return "A leitura dos dados falhou. Nenhum estado vazio artificial foi exibido.";
-}
 
 export function EducationAdminReadError({
   title,
@@ -28,7 +22,7 @@ export function EducationAdminReadError({
           <h1 className="font-heading font-semibold">{title}</h1>
         </div>
         <p className="mb-4 text-sm text-territory-muted">
-          {errorMessage(error)}
+          {getFriendlyErrorMessage(error, "A leitura dos dados falhou. Nenhum estado vazio artificial foi exibido.")}
         </p>
         {onRetry ? (
           <Button

@@ -14,6 +14,16 @@ import type {
   GroupMember,
   GroupMessage,
 } from "@/core/social/types";
+import {
+  assertValidGroupMemberRole,
+  assertValidGroupMessageContent,
+  assertValidGroupMessageType,
+  assertValidGroupReportReason,
+  assertValidGroupReportStatus,
+  assertValidInteractionId,
+  sanitizeGroupMessageMedia,
+  sanitizeGroupReportDetails,
+} from "@/core/social/groupMessageWriteGate";
 
 type QueryResult<T> = Promise<{ data: T; error: { code?: string; message?: string } | null }>;
 
@@ -143,6 +153,7 @@ export class SocialGroupInteractionsService {
     groupId: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      assertValidInteractionId(groupId, "Grupo");
       const activeProfile =
         await profileService.getRequiredActiveProfile();
 
@@ -180,6 +191,7 @@ export class SocialGroupInteractionsService {
     groupId: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      assertValidInteractionId(groupId, "Grupo");
       const activeProfile =
         await profileService.getRequiredActiveProfile();
 
@@ -209,9 +221,12 @@ export class SocialGroupInteractionsService {
     role: "admin" | "moderator" | "member",
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      assertValidInteractionId(groupId, "Grupo");
+      assertValidInteractionId(memberProfileId, "Membro");
+      const judgedRole = assertValidGroupMemberRole(role);
       const { error } = await this.db
         .from<GroupMemberRow>("group_members_new")
-        .update({ role })
+        .update({ role: judgedRole })
         .eq("group_id", groupId)
         .eq("member_profile_id", memberProfileId);
 
@@ -298,22 +313,30 @@ export class SocialGroupInteractionsService {
     data: CreateGroupMessageData,
   ): Promise<{ success: boolean; message?: GroupMessage; error?: string }> {
     try {
+      // Portão de escrita (onda 22): grupo, conteúdo, tipo e o par de
+      // mídia julgados pelos puros de groupMessageWriteGate antes de
+      // qualquer ida ao banco — "system" não nasce no cliente, imagem/
+      // áudio sem o par exigido pelo trigger não gravam.
+      assertValidInteractionId(data.groupId, "Grupo");
+      const judgedContent = assertValidGroupMessageContent(data.content);
+      const judgedType = assertValidGroupMessageType(data.messageType);
+      const judgedMedia = sanitizeGroupMessageMedia(data, judgedType);
       const activeProfile =
         await profileService.getRequiredActiveProfile();
 
       const payload: Partial<Database["public"]["Tables"]["group_messages_new"]["Insert"]> = {
         group_id: data.groupId,
         sender_profile_id: activeProfile.id,
-        content: data.content,
+        content: judgedContent,
       };
 
-      if (data.messageType && data.messageType !== "text") payload.message_type = data.messageType;
-      if (data.mediaUrl) payload.media_url = data.mediaUrl;
-      if (data.mediaMimeType) payload.media_mime_type = data.mediaMimeType;
-      if (typeof data.audioDurationSeconds === "number") {
-        payload.audio_duration_seconds = data.audioDurationSeconds;
+      if (judgedType && judgedType !== "text") payload.message_type = judgedType;
+      if (judgedMedia.mediaUrl) payload.media_url = judgedMedia.mediaUrl;
+      if (judgedMedia.mediaMimeType) payload.media_mime_type = judgedMedia.mediaMimeType;
+      if (typeof judgedMedia.audioDurationSeconds === "number") {
+        payload.audio_duration_seconds = judgedMedia.audioDurationSeconds;
       }
-      if (data.metadata) payload.metadata = data.metadata as Json;
+      if (judgedMedia.metadata) payload.metadata = judgedMedia.metadata as Json;
 
       const { data: message, error } = await this.db
         .from<GroupMessage>("group_messages_new")
@@ -448,6 +471,7 @@ export class SocialGroupInteractionsService {
     messageId: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      assertValidInteractionId(messageId, "Mensagem");
       const { error } = await this.db
         .from<GroupMessageRow>("group_messages_new")
         .delete()
@@ -472,13 +496,12 @@ export class SocialGroupInteractionsService {
     content: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      if (!content.trim()) {
-        return { success: false, error: "Mensagem vazia" };
-      }
+      assertValidInteractionId(messageId, "Mensagem");
+      const judgedContent = assertValidGroupMessageContent(content);
 
       const { error } = await this.db
         .from<GroupMessageRow>("group_messages_new")
-        .update({ content: content.trim() })
+        .update({ content: judgedContent })
         .eq("id", messageId);
       if (error) throw error;
       return { success: true };
@@ -498,9 +521,9 @@ export class SocialGroupInteractionsService {
     details?: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      if (!reason || reason.trim().length < 3) {
-        return { success: false, error: "Motivo da denuncia muito curto" };
-      }
+      assertValidInteractionId(messageId, "Mensagem");
+      const judgedReason = assertValidGroupReportReason(reason);
+      const judgedDetails = sanitizeGroupReportDetails(details);
       const activeProfile =
         await profileService.getRequiredActiveProfile();
       const { data: messageRow, error: messageError } = await this.db
@@ -518,8 +541,8 @@ export class SocialGroupInteractionsService {
         group_id: messageRow.group_id,
         message_id: messageId,
         reporter_profile_id: activeProfile.id,
-        reason: reason.trim(),
-        details: details?.trim() || null,
+        reason: judgedReason,
+        details: judgedDetails,
       };
 
       const { error } = await this.db
@@ -619,9 +642,11 @@ export class SocialGroupInteractionsService {
     status: "reviewing" | "resolved" | "dismissed",
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      assertValidInteractionId(reportId, "Denuncia");
+      const judgedStatus = assertValidGroupReportStatus(status);
       const { error } = await this.db
         .from<GroupMessageReportRow>("group_message_reports")
-        .update({ status })
+        .update({ status: judgedStatus })
         .eq("id", reportId);
       if (error) throw error;
       return { success: true };

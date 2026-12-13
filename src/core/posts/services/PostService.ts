@@ -15,7 +15,6 @@ export {
   searchPublicPosts,
   getPostsByProfile,
   getPostsByType,
-  getPostsByCategory,
   getPostStats,
   getPostsCountByAuthor,
   getPostsCountByAuthorToday,

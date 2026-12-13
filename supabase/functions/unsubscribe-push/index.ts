@@ -8,6 +8,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import { requireOperationalAccount } from '../_shared/accountOperational.ts';
 import {
   errorResponse,
@@ -44,11 +45,11 @@ serve(async (req: Request) => {
       return errorResponse('Missing authorization header', 401);
     }
 
-    const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, withServerSupabaseFetch({
       global: { headers: { Authorization: authHeader } },
       auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    }));
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch());
 
     const token = authHeader.replace('Bearer ', '');
     const { data: { user }, error: authError } = await authClient.auth.getUser(token);

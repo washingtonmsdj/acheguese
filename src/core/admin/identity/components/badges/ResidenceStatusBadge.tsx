@@ -13,11 +13,11 @@ export function ResidenceStatusBadge({ residence }: ResidenceStatusBadgeProps) {
   }
 
   if (residence.status === "verified") {
-    return <Badge className="bg-emerald-600 hover:bg-emerald-600">Verificada</Badge>;
+    return <Badge className="bg-success text-success-foreground hover:bg-success">Verificada</Badge>;
   }
 
   if (residence.status === "pending_verification") {
-    return <Badge className="bg-orange-500 hover:bg-orange-500">Verificacao pendente</Badge>;
+    return <Badge className="bg-warning text-warning-foreground hover:bg-warning">Verificacao pendente</Badge>;
   }
 
   return <Badge variant="secondary">Nao verificada</Badge>;

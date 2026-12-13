@@ -19,6 +19,7 @@ import * as P from "../activeCentralLazyImports";
 export function CentralRoutes() {
   const businessEnabled = isProductModuleEnabled("business");
   const billingEnabled = isProductModuleEnabled("billing");
+  const mobilityEnabled = isProductModuleEnabled("mobility");
   const activeBusinessVerticalKeys = getActiveBusinessVerticalKeys();
   const navigationModeIds = getActiveTerritoryNavigationModeIds();
   const businessMessagingAvailable =
@@ -106,6 +107,12 @@ export function CentralRoutes() {
                     path="configuracoes"
                     element={<P.BusinessSettingsPage />}
                   />
+                  {mobilityEnabled ? (
+                    <Route
+                      path="pedidos"
+                      element={<P.BusinessOrdersScreen />}
+                    />
+                  ) : null}
                 </Route>
               </Route>
             </>

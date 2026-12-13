@@ -8,9 +8,15 @@
 
 import { logger } from '@/shared/utils/logger';
 import {
+  readSupabaseFunctionHttpErrorBody,
   resolveSupabaseFunctionErrorMessage,
   supabase,
 } from '@/integrations/supabase';
+import {
+  parseRetryAfterSeconds,
+  quietHoursRetryMessage,
+  retryAfterMessage,
+} from '../utils/pushRetryAfter';
 import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
 import { ACCOUNT_PATHS } from '@/core/routing/config/account';
 
@@ -44,6 +50,26 @@ export interface EmailLog {
 export interface EmailDeliveryReceipt {
   success: true;
   emailId: string;
+}
+
+/**
+ * Falha de envio com o tempo de espera preservado: rate limit (429) e
+ * horário silencioso (403 quiet_hours) devolvem retry_after/retry_at e a
+ * UI pode contar regressivamente em vez de mostrar erro genérico em inglês.
+ */
+export class EmailDeliveryError extends Error {
+  readonly retryAfterSeconds: number | null;
+  readonly code: string | null;
+
+  constructor(
+    message: string,
+    options: { retryAfterSeconds?: number | null; code?: string | null } = {},
+  ) {
+    super(message);
+    this.name = 'EmailDeliveryError';
+    this.retryAfterSeconds = options.retryAfterSeconds ?? null;
+    this.code = options.code ?? null;
+  }
 }
 
 /*
@@ -163,11 +189,25 @@ export class EmailService {
     });
 
     if (error) {
+      const payload = await readSupabaseFunctionHttpErrorBody(error);
+      const retryAfterSeconds = parseRetryAfterSeconds(payload);
+      const code =
+        isRecord(payload) && typeof payload.code === 'string'
+          ? payload.code
+          : null;
+      if (retryAfterSeconds !== null) {
+        const message =
+          code === 'quiet_hours'
+            ? quietHoursRetryMessage(retryAfterSeconds)
+            : retryAfterMessage(retryAfterSeconds);
+        logger.error('Error sending email:', { message, code });
+        throw new EmailDeliveryError(message, { retryAfterSeconds, code });
+      }
       const message =
         (await resolveSupabaseFunctionErrorMessage(error)) ??
         'Nao foi possivel enviar o email.';
       logger.error('Error sending email:', { message });
-      throw new Error(message);
+      throw new EmailDeliveryError(message, { code });
     }
 
     if (

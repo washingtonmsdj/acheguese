@@ -19,6 +19,7 @@ import {
 } from "@/shared/components/ui/alert-dialog";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import "./BusinessLocationPage.css";
 import type { BusinessManagementIdentityData } from "../components/BusinessManagementIdentity";
 
@@ -50,7 +51,7 @@ export default function BusinessLocationPage() {
       address={address}
       changed={changed}
       isSaving={edit.isLoading}
-      error={edit.error?.message}
+      error={edit.error ? getFriendlyErrorMessage(edit.error, "Erro ao salvar localização.") : undefined}
       onChange={setDraft}
       onDiscard={() => setDraft(null)}
       onSave={async () => {

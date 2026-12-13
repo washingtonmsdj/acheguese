@@ -216,7 +216,8 @@ export class FamilyService {
       throw new Error("Invite not found");
     }
 
-    const { error } = await db
+    // Sem .select(), RLS filtrando a linha devolve error=null e o convite nao muda — sucesso falso.
+    const { data, error } = await db
       .from(FAMILY_TABLES.connections)
       .update({
         child_id: user.id,
@@ -224,9 +225,11 @@ export class FamilyService {
         status: FAMILY_CONNECTION_STATUS.ACTIVE,
         responded_at: new Date().toISOString(),
       })
-      .eq("id", connectionId);
+      .eq("id", connectionId)
+      .select("id");
 
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) throw new Error("Convite nao encontrado ou sem permissao para aceitar.");
   }
 
   static async rejectFamilyInvite(connectionId: string): Promise<void> {
@@ -235,7 +238,7 @@ export class FamilyService {
       throw new Error("Invite not found");
     }
 
-    const { error } = await db
+    const { data, error } = await db
       .from(FAMILY_TABLES.connections)
       .update({
         child_id: user.id,
@@ -243,18 +246,22 @@ export class FamilyService {
         status: FAMILY_CONNECTION_STATUS.REJECTED,
         responded_at: new Date().toISOString(),
       })
-      .eq("id", connectionId);
+      .eq("id", connectionId)
+      .select("id");
 
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) throw new Error("Convite nao encontrado ou sem permissao para recusar.");
   }
 
   static async removeFamilyConnection(connectionId: string): Promise<void> {
-    const { error } = await db
+    const { data, error } = await db
       .from(FAMILY_TABLES.connections)
       .delete()
-      .eq("id", connectionId);
+      .eq("id", connectionId)
+      .select("id");
 
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) throw new Error("Conexao nao encontrada ou sem permissao para remover.");
   }
 
   static async getChildrenLocations(): Promise<FamilyLocationData[]> {
@@ -360,17 +367,20 @@ export class FamilyService {
     id: string,
     updates: Partial<FamilyGeofence>,
   ): Promise<void> {
-    const { error } = await db
+    const { data, error } = await db
       .from(FAMILY_TABLES.geofences)
       .update(mapGeofenceWritePayload(updates))
-      .eq("id", id);
+      .eq("id", id)
+      .select("id");
 
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) throw new Error("Area nao encontrada ou sem permissao para alterar.");
   }
 
   static async deleteGeofence(id: string): Promise<void> {
-    const { error } = await db.from(FAMILY_TABLES.geofences).delete().eq("id", id);
+    const { data, error } = await db.from(FAMILY_TABLES.geofences).delete().eq("id", id).select("id");
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) throw new Error("Area nao encontrada ou sem permissao para excluir.");
   }
 
   static async getMyAlerts(): Promise<FamilyLocationAlert[]> {
@@ -396,17 +406,20 @@ export class FamilyService {
   static async markAlertAsRead(alertId: string): Promise<void> {
     const user = await requireAuthenticatedUser();
 
-    const { error } = await db
+    const { data, error } = await db
       .from(FAMILY_TABLES.alerts)
       .update({ read: true, read_at: new Date().toISOString() })
       .eq("id", alertId)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .select("id");
 
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) throw new Error("Alerta nao encontrado ou sem permissao para marcar como lido.");
   }
 
   static async markAllAlertsAsRead(): Promise<void> {
     const user = await requireAuthenticatedUser();
+    // Em massa: 0 linhas = nenhum alerta nao lido, sucesso legitimo — nao confirma linha.
 
     const { error } = await db
       .from(FAMILY_TABLES.alerts)

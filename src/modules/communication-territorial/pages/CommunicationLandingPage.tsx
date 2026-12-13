@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { TERRITORY_CONFIG } from "@/core/routing/config/territory";
 import { HeroSection } from "../sections/HeroSection";
@@ -20,6 +21,7 @@ export default function CommunicationLandingPage() {
     <>
       <Helmet>
         <title>Comunicacao Territorial | Achegue-se</title>
+        <meta name="robots" content={moduleSeoRobots('communication')} />
         <meta
           name="description"
           content="Hub de comunicacao territorial: descubra portais locais, radios comunitarias, coletivos e agentes de midia do seu territorio."

@@ -30,6 +30,11 @@ interface UserSession {
 
 class AnalyticsService {
   private events: AnalyticsEvent[] = [];
+  // Contadores cumulativos da sessao (admin onda 7): os totais NAO
+  // podem ser derivados de `events`, que e uma amostra retida com
+  // teto (maxEvents, eviccao FIFO). Derivar deles fazia totalEvents
+  // congelar no teto e eventsByCategory somar menos que o total real.
+  private eventsByCategoryTotal: Record<string, number> = {};
   private session: UserSession;
   private enabled = true;
   private maxEvents = 500;
@@ -104,8 +109,11 @@ class AnalyticsService {
 
     this.events.push(event);
     this.session.events++;
+    this.eventsByCategoryTotal[category] =
+      (this.eventsByCategoryTotal[category] || 0) + 1;
 
-    // Limita eventos armazenados
+    // Limita eventos armazenados (amostra retida; os totais acima
+    // sao cumulativos e nao dependem dela)
     if (this.events.length > this.maxEvents) {
       this.events.shift();
     }
@@ -178,19 +186,14 @@ class AnalyticsService {
    */
   getSessionStats() {
     const duration = Date.now() - this.session.startTime;
-    const eventsByCategory = this.events.reduce(
-      (acc, event) => {
-        acc[event.category] = (acc[event.category] || 0) + 1;
-        return acc;
-      },
-      {} as Record<string, number>,
-    );
 
     return {
       session: this.session,
       duration,
-      eventsByCategory,
-      totalEvents: this.events.length,
+      // Copia dos contadores cumulativos: soma sempre totalEvents,
+      // mesmo depois que a amostra retida comecou a descartar eventos.
+      eventsByCategory: { ...this.eventsByCategoryTotal },
+      totalEvents: this.session.events,
     };
   }
 
@@ -214,6 +217,7 @@ class AnalyticsService {
    */
   clear(): void {
     this.events = [];
+    this.eventsByCategoryTotal = {};
     this.session = this.createSession();
   }
 

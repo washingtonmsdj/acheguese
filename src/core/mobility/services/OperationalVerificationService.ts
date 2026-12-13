@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * GATE 7: OPERATIONAL VERIFICATION SERVICE
  *
@@ -67,6 +68,37 @@ type VerificationStatusRpcResult = {
   updated_at: string;
 };
 
+/**
+ * Attempt counts are security state, and the RPC payloads are only typed
+ * declarations over the wire JSON: `typeof NaN === 'number'`, so a raw
+ * typeof check let NaN, fractions, negatives and over-max values flow
+ * into the summary that locks the PIN UI. A remaining count is only
+ * proven when it is a finite integer inside [0, MAX_ATTEMPTS]; anything
+ * else is absence (undefined), never a fabricated number.
+ */
+export function normalizeVerificationAttemptsRemaining(
+  value: unknown,
+): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  if (!Number.isInteger(value) || value < 0 || value > CONFIG.MAX_ATTEMPTS) {
+    return undefined;
+  }
+  return value;
+}
+
+/**
+ * Used attempts feed `MAX_ATTEMPTS - used` in the summary. An unproven
+ * used count must fail closed: assuming the maximum keeps the summary at
+ * 0 remaining instead of advertising attempts that may not exist.
+ */
+export function normalizeVerificationAttemptsUsed(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return CONFIG.MAX_ATTEMPTS;
+  }
+  if (!Number.isInteger(value) || value < 0) return CONFIG.MAX_ATTEMPTS;
+  return value;
+}
+
 function verificationErrorForCode(code: string): string {
   switch (code) {
     case 'verification_not_found':
@@ -91,6 +123,7 @@ function toOperationalVerification(
 ): OperationalVerification {
   return {
     ...data,
+    verification_attempts: normalizeVerificationAttemptsUsed(data.verification_attempts),
     // The status RPC deliberately never exposes the persisted hash.
     pin_hash: null,
   } as OperationalVerification;
@@ -147,7 +180,7 @@ export class OperationalVerificationService {
       logger.error('Error issuing requester PIN:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to issue operational PIN',
+        error: extractErrorMessage(error, 'Failed to issue operational PIN'),
       };
     }
   }
@@ -176,10 +209,7 @@ export class OperationalVerificationService {
       }
 
       const code = typeof data.code === 'string' ? data.code : 'invalid_pin';
-      const attemptsRemaining =
-        typeof data.attempts_remaining === 'number'
-          ? data.attempts_remaining
-          : undefined;
+      const attemptsRemaining = normalizeVerificationAttemptsRemaining(data.attempts_remaining);
 
       if (data.verified === true) {
         return {
@@ -209,7 +239,7 @@ export class OperationalVerificationService {
       logger.error('Error verifying PIN:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to verify PIN',
+        error: extractErrorMessage(error, 'Failed to verify PIN'),
       };
     }
   }

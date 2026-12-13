@@ -43,11 +43,15 @@ export interface PostTypeConfig {
   action: string;
 }
 
+// Cores calibradas pro card de post (fundo escuro fixo #10191d): o texto
+// fica sobre a tinta de 20% da própria cor e precisa de WCAG AA (4.5:1).
+// Os tons -500 de azul/violeta/vermelho/rosa ficavam em 3.39–4.04:1;
+// os equivalentes -400 ficam em 4.72–4.96:1 (onda de acessibilidade 5).
 export const POST_TYPE_CONFIG: Record<PostType, PostTypeConfig> = {
   discussao: {
     badge: "Discussão",
-    color: "#3B82F6",
-    bgColor: "rgba(59, 130, 246, 0.2)",
+    color: "#60A5FA",
+    bgColor: "rgba(96, 165, 250, 0.2)",
     icon: MessageCircle,
     category: "Social",
     action: "Comentar",
@@ -62,8 +66,8 @@ export const POST_TYPE_CONFIG: Record<PostType, PostTypeConfig> = {
   },
   enquete: {
     badge: "Enquete",
-    color: "#8B5CF6",
-    bgColor: "rgba(139, 92, 246, 0.2)",
+    color: "#A78BFA",
+    bgColor: "rgba(167, 139, 250, 0.2)",
     icon: Users,
     category: "Social",
     action: "Escolher opção",
@@ -86,8 +90,8 @@ export const POST_TYPE_CONFIG: Record<PostType, PostTypeConfig> = {
   },
   alerta: {
     badge: "Alerta",
-    color: "#EF4444",
-    bgColor: "rgba(239, 68, 68, 0.2)",
+    color: "#F87171",
+    bgColor: "rgba(248, 113, 113, 0.2)",
     icon: AlertTriangle,
     category: "Utilidade",
     action: "Confirmar alerta",
@@ -110,8 +114,8 @@ export const POST_TYPE_CONFIG: Record<PostType, PostTypeConfig> = {
   },
   evento: {
     badge: "Evento",
-    color: "#EC4899",
-    bgColor: "rgba(236, 72, 153, 0.2)",
+    color: "#F472B6",
+    bgColor: "rgba(244, 114, 182, 0.2)",
     icon: Calendar,
     category: "Social",
     action: "Confirmar presença",
@@ -126,8 +130,8 @@ export const POST_TYPE_CONFIG: Record<PostType, PostTypeConfig> = {
   },
   post: {
     badge: "Post",
-    color: "#3B82F6",
-    bgColor: "rgba(59, 130, 246, 0.2)",
+    color: "#60A5FA",
+    bgColor: "rgba(96, 165, 250, 0.2)",
     icon: MessageCircle,
     category: "Social",
     action: "Comentar",

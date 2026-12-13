@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { HibpService } from "@/core/auth/services/HibpService";
 import { logger } from "@/shared/utils/logger";
 
@@ -30,7 +31,7 @@ export async function checkPasswordCompromise(
     };
   } catch (error) {
     logger.warn("HIBP password check unavailable", {
-      error: error instanceof Error ? error.message : String(error),
+      error: extractErrorMessage(error),
     });
 
     return { blocked: false, count: 0, unavailable: true };

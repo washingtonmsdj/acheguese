@@ -22,6 +22,7 @@ import { useRideRequestForm } from '@/modules/mobility/hooks/useRideRequestForm'
 import type { CreateRideRequestData } from '@/modules/mobility/hooks/useMobilidade';
 import { AddressService } from '@/core/address/services/AddressService';
 import type { GeolocationCoordinates } from '@/modules/mobility/hooks/useGeolocation';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface RideRequestFormProps {
   onSubmit: (data: CreateRideRequestData) => void | Promise<void>;
@@ -133,7 +134,7 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
       } catch (err: unknown) {
         logger.error('RideRequestForm.handleSubmit', err);
         toast.error(
-          err instanceof Error ? err.message : 'Erro ao criar corrida. Tente novamente.',
+          getFriendlyErrorMessage(err, 'Erro ao criar corrida. Tente novamente.'),
         );
       } finally {
         actions.setSubmitting(false);

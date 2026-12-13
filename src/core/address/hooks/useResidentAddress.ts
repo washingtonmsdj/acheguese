@@ -22,6 +22,7 @@ import type {
   RegisterResidentAddressInput,
   RegisterResidentAddressResult,
 } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface ResidentAddressFormState {
   postalCode: string;
@@ -104,7 +105,7 @@ export function useResidentAddress(userId: string | undefined) {
           : 'CEP encontrado, mas o território ainda não está cadastrado no SSOT.',
       );
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'Erro ao consultar CEP');
+      toast.error(getFriendlyErrorMessage(error, 'Erro ao consultar CEP'));
       setForm((prev) => ({ ...prev, cepLoading: false }));
     }
   }, []);
@@ -134,7 +135,7 @@ export function useResidentAddress(userId: string | undefined) {
       setForm(INITIAL_STATE);
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Erro ao cadastrar endereço');
+      toast.error(getFriendlyErrorMessage(error, 'Erro ao cadastrar endereço'));
     },
   });
 

@@ -104,7 +104,7 @@ export function GastronomyShareDialog({
               level="M"
               includeMargin
             />
-            <Button variant="outline" size="sm" onClick={downloadQRCode}>
+            <Button variant="outline" size="sm" className="h-11" onClick={downloadQRCode}>
               <Download className="mr-2 h-4 w-4" />
               Baixar QR Code
             </Button>
@@ -112,8 +112,8 @@ export function GastronomyShareDialog({
 
           {/* Link */}
           <div className="flex gap-2">
-            <Input value={businessUrl} readOnly className="text-xs" />
-            <Button variant="outline" size="icon" onClick={copyLink}>
+            <Input value={businessUrl} readOnly aria-label="Link para compartilhar" className="h-11 text-xs" />
+            <Button variant="outline" size="icon" className="h-11 w-11" aria-label="Copiar link" onClick={copyLink}>
               <Copy className="h-4 w-4" />
             </Button>
           </div>

@@ -25,6 +25,8 @@ function getEqualFractions(count: number): number[] {
   return Array.from({ length: count }, () => Number((1 / count).toFixed(4)));
 }
 
+const BUILDER_ERROR_ID = "pizza-builder-errors";
+
 export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEdgeId = null }: Props) {
   const [sizeId, setSizeId] = useState(catalog.sizes[0]?.id ?? "");
   const [flavorIds, setFlavorIds] = useState<string[]>([]);
@@ -93,6 +95,7 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
       }),
     [catalog.flavors, dough, edge, flavorSelection, size],
   );
+  const hasErrors = validation.errors.length > 0;
 
   const price = useMemo(() => {
     if (!size || !validation.is_valid) return null;
@@ -183,6 +186,8 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
                 key={entry.id}
                 type="button"
                 variant={sizeId === entry.id ? "default" : "outline"}
+                aria-invalid={hasErrors}
+                aria-describedby={hasErrors ? BUILDER_ERROR_ID : undefined}
                 onClick={() => {
                   setSizeId(entry.id);
                   setFlavorIds((current) => current.slice(0, entry.max_flavors));
@@ -197,6 +202,8 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
         <section className="space-y-2">
           <h3 className="font-medium">Sabores</h3>
           <Input
+            aria-label="Buscar sabor"
+            className="h-11"
             value={flavorSearch}
             onChange={(event) => setFlavorSearch(event.target.value)}
             placeholder="Buscar sabor..."
@@ -211,6 +218,8 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
               <button
                 key={flavor.id}
                 type="button"
+                aria-invalid={hasErrors}
+                aria-describedby={hasErrors ? BUILDER_ERROR_ID : undefined}
                 onClick={() => toggleFlavor(flavor.id)}
                 className={`rounded-lg border p-3 text-left ${
                   flavorIds.includes(flavor.id) ? "border-primary bg-primary/5" : "border-border"
@@ -242,7 +251,13 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
         <section className="space-y-2">
           <h3 className="font-medium">Borda</h3>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant={!edgeId ? "default" : "outline"} onClick={() => setEdgeId(null)}>
+            <Button
+              type="button"
+              variant={!edgeId ? "default" : "outline"}
+              aria-invalid={hasErrors}
+              aria-describedby={hasErrors ? BUILDER_ERROR_ID : undefined}
+              onClick={() => setEdgeId(null)}
+            >
               Sem borda
             </Button>
             {catalog.edges.filter((entry) => entry.is_available).map((entry) => (
@@ -250,6 +265,8 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
                 key={entry.id}
                 type="button"
                 variant={edgeId === entry.id ? "default" : "outline"}
+                aria-invalid={hasErrors}
+                aria-describedby={hasErrors ? BUILDER_ERROR_ID : undefined}
                 onClick={() => setEdgeId(entry.id)}
               >
                 {entry.name} +{formatBrl(entry.price)}
@@ -266,6 +283,8 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
                 key={entry.id}
                 type="button"
                 variant={doughId === entry.id ? "default" : "outline"}
+                aria-invalid={hasErrors}
+                aria-describedby={hasErrors ? BUILDER_ERROR_ID : undefined}
                 onClick={() => setDoughId(entry.id)}
               >
                 {entry.name} +{formatBrl(entry.price_adjustment)}
@@ -274,8 +293,12 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
           </div>
         </section>
 
-        {validation.errors.length > 0 && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        {hasErrors && (
+          <div
+            id={BUILDER_ERROR_ID}
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
             {validation.errors.join(" ")}
           </div>
         )}
@@ -288,6 +311,7 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
                 type="button"
                 variant="outline"
                 size="sm"
+                className="h-11 w-11"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 disabled={quantity <= 1}
               >
@@ -298,6 +322,7 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
                 type="button"
                 variant="outline"
                 size="sm"
+                className="h-11 w-11"
                 onClick={() => setQuantity((q) => Math.min(10, q + 1))}
                 disabled={quantity >= 10}
               >
@@ -310,7 +335,13 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
           </span>
         </div>
 
-        <Button type="button" className="w-full" disabled={!validation.is_valid} onClick={handleAdd}>
+        <Button
+          type="button"
+          className="w-full"
+          disabled={!validation.is_valid}
+          aria-describedby={hasErrors ? BUILDER_ERROR_ID : undefined}
+          onClick={handleAdd}
+        >
           Adicionar {quantity > 1 ? `${quantity} pizzas` : "pizza"} ao carrinho
         </Button>
       </CardContent>

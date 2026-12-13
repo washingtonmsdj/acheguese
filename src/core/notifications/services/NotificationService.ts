@@ -4,6 +4,7 @@ import { SessionService } from "@/core/session/services/SessionService";
 import { realtimeService } from "@/core/realtime";
 import type { Notification, NotificationFilters } from "../types";
 import { normalizeNotification } from "../utils/normalizeNotification";
+import { normalizeNotificationListLimit } from "../utils/notificationListLimit";
 
 export type { Notification, NotificationFilters } from "../types";
 
@@ -26,7 +27,7 @@ export class NotificationService {
       throw new Error("User not authenticated");
     }
 
-    const limit = Math.min(Math.max(filters.limit ?? 30, 1), 100);
+    const limit = normalizeNotificationListLimit(filters.limit);
     let query = supabase
       .from("notifications")
       .select("*")

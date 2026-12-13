@@ -78,8 +78,7 @@ export function BusinessSections(props: BusinessSectionsProps) {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-              className="h-8 rounded-full px-3 text-xs"
+                className="h-11 min-h-[44px] rounded-full px-4 text-xs"
               onClick={onActivateLocation}
               disabled={isLocatingUser}
             >

@@ -29,7 +29,11 @@ describe("G143 boarding point recurrence semantics", () => {
 
   it("labels counts as recent-sample occurrences", () => {
     expect(panel).toContain("listRecentFrequentPoints(20)");
-    expect(panel).toContain("ocorrencias na amostra recente");
+    // Fonte da verdade do rótulo é o texto visível do painel, em PT-BR
+    // correto: "ocorrências" leva acento. A forma sem acento não pode
+    // aparecer no painel (nem voltar a ser esperada aqui).
+    expect(panel).toContain("ocorrências na amostra recente");
+    expect(panel).not.toContain("ocorrencias na amostra recente");
     expect(panel).not.toContain("corridas neste ponto");
   });
 });

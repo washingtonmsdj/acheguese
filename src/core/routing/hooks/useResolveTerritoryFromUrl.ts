@@ -26,6 +26,7 @@ import type { ResolvedTerritory } from "../types/territoryResolution";
 import { parsePublicTerritoryPath } from "../utils/publicTerritoryPath";
 import { resolvePublicTerritoryFallback } from "../utils/publicTerritoryFallbacks";
 import { isTerritoryPubliclyNavigable } from "../utils/territoryVisibility";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export const TERRITORY_RESOLVE_STATUS = {
   IDLE: "idle",
@@ -298,9 +299,7 @@ export function useResolveTerritoryFromUrl(): TerritoryResolveResult {
           status: TERRITORY_RESOLVE_STATUS.ERROR,
           resolved: null,
           error:
-            error instanceof Error
-              ? error.message
-              : "Erro desconhecido ao resolver território",
+            getFriendlyErrorMessage(error, "Erro desconhecido ao resolver território"),
         });
       }
     }

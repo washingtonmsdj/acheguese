@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { ProfessionalLeadService } from "@/core/professional/services";
 import { useSessionContext } from "@/core/session";
+import { OperationalSeo } from "@/shared/components/seo/OperationalSeo";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -170,6 +171,8 @@ export default function ProfessionalLeadTrackingPage() {
 
   if (!user) {
     return (
+      <>
+      <OperationalSeo title="Acompanhar orcamento" />
       <main
         id="main-content"
         tabIndex={-1}
@@ -189,11 +192,14 @@ export default function ProfessionalLeadTrackingPage() {
           </CardContent>
         </Card>
       </main>
+      </>
     );
   }
 
   if (leadQuery.isLoading) {
     return (
+      <>
+      <OperationalSeo title="Acompanhar orcamento" />
       <main
         id="main-content"
         tabIndex={-1}
@@ -203,11 +209,14 @@ export default function ProfessionalLeadTrackingPage() {
         <Skeleton className="h-64 rounded-[24px]" />
         <Skeleton className="h-64 rounded-[24px]" />
       </main>
+      </>
     );
   }
 
   if (leadQuery.error || !leadQuery.data) {
     return (
+      <>
+      <OperationalSeo title="Acompanhar orcamento" />
       <main
         id="main-content"
         tabIndex={-1}
@@ -230,6 +239,7 @@ export default function ProfessionalLeadTrackingPage() {
           </CardContent>
         </Card>
       </main>
+      </>
     );
   }
 
@@ -239,6 +249,8 @@ export default function ProfessionalLeadTrackingPage() {
   const engagement = engagementQuery.data;
 
   return (
+    <>
+    <OperationalSeo title="Acompanhar orcamento" />
     <main
       id="main-content"
       tabIndex={-1}
@@ -503,5 +515,6 @@ export default function ProfessionalLeadTrackingPage() {
         </div>
       </div>
     </main>
+    </>
   );
 }

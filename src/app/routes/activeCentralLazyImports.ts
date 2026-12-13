@@ -55,5 +55,10 @@ export const BusinessDetailsPage = lazy(() =>
 export const BusinessSettingsPage = lazy(() =>
   import("@/modules/business/dashboard/pages/BusinessSettingsPage"),
 );
+// Mobility surface: only rendered when the mobility module is active
+// (route gate in CentralRoutes); the lazy loader alone mounts nothing.
+export const BusinessOrdersScreen = lazy(() =>
+  import("@/modules/mobility/pages/BusinessOrdersScreen"),
+);
 
 export const NotFound = lazy(() => import("@/app/pages/NotFound"));

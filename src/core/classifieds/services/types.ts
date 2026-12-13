@@ -15,7 +15,7 @@ export interface ClassifiedData {
   id: string;
   title: string;
   description: string;
-  price: number;
+  price: number | null;
   category: string;
   condition: string;
   photos: string[];
@@ -43,7 +43,7 @@ export interface ClassifiedData {
 export interface CreateClassifiedInput {
   title: string;
   description: string;
-  price: number;
+  price: number | null;
   category: string;
   condition: string;
   photos: string[];

@@ -25,6 +25,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
+import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
 import { formatBrlNoCents } from "@/shared/utils/currency";
 
 function formatNumber(value: unknown, digits = 0): string {
@@ -88,6 +89,7 @@ export default function DriverProfilePage() {
   if (loading) {
     return (
       <div className="bg-background">
+        <MobilityOperationalSeo />
         <div className="mx-auto max-w-4xl px-4 py-6">
           <Skeleton className="mb-6 h-8 w-48" />
           <Skeleton className="mb-4 h-64 w-full" />
@@ -100,6 +102,7 @@ export default function DriverProfilePage() {
   if (error || !profile) {
     return (
       <div className="bg-background">
+        <MobilityOperationalSeo />
         <div className="mx-auto max-w-4xl px-4 py-6">
           <Button
             variant="ghost"
@@ -150,6 +153,7 @@ export default function DriverProfilePage() {
 
   return (
     <div className="bg-background">
+      <MobilityOperationalSeo />
       <div className="mx-auto max-w-4xl px-4 py-6">
         <div className="mb-6 flex items-center justify-between">
           <Button

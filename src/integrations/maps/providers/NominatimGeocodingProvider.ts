@@ -6,6 +6,7 @@
  * @module integrations/maps/providers
  */
 import { logger } from '@/shared/utils/logger';
+import { fetchJsonBounded } from '@/shared/utils/boundedJsonFetch';
 import { PUBLIC_SUPABASE_CONFIG, buildSupabaseFunctionUrl } from '@/shared/config/publicSupabase';
 import type {
   GeocodingProvider,
@@ -74,15 +75,16 @@ export class NominatimGeocodingProvider implements GeocodingProvider {
         params.set('bounded', '1');
       }
 
-      const response = await fetch(`${this.baseUrl}?${params.toString()}`, {
-        headers: this.getAuthHeaders(),
-      });
+      const response = await fetchJsonBounded<NominatimResult[]>(
+        `${this.baseUrl}?${params.toString()}`,
+        { headers: this.getAuthHeaders() as Record<string, string> },
+      );
 
-      if (!response.ok) {
-        throw new Error(`Nominatim error: ${response.statusText}`);
+      if (!response.ok || !response.data) {
+        throw new Error(`Nominatim error: ${response.status}`);
       }
 
-      const results: NominatimResult[] = await response.json();
+      const results: NominatimResult[] = response.data;
       return results.map((r) => this.cacheResult(this.mapToGeocodeResult(r)));
     } catch (error) {
       logger.error('[NominatimGeocoding] Geocode error:', error);
@@ -102,15 +104,16 @@ export class NominatimGeocodingProvider implements GeocodingProvider {
         addressdetails: '1',
       });
 
-      const response = await fetch(`${this.baseUrl}?${params.toString()}`, {
-        headers: this.getAuthHeaders(),
-      });
+      const response = await fetchJsonBounded<NominatimResult>(
+        `${this.baseUrl}?${params.toString()}`,
+        { headers: this.getAuthHeaders() as Record<string, string> },
+      );
 
-      if (!response.ok) {
-        throw new Error(`Nominatim error: ${response.statusText}`);
+      if (!response.ok || !response.data) {
+        throw new Error(`Nominatim error: ${response.status}`);
       }
 
-      const result: NominatimResult = await response.json();
+      const result: NominatimResult = response.data;
       return [this.cacheResult(this.mapToGeocodeResult(result))];
     } catch (error) {
       logger.error('[NominatimGeocoding] Reverse geocode error:', error);

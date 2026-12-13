@@ -1,4 +1,4 @@
-import { Helmet } from "react-helmet-async";
+import { SEO } from "@/shared/components/seo/SEO";
 import { Activity, AlertCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -9,9 +9,7 @@ import { PLATFORM_BRAND } from "@/shared/config/brand";
 export default function StatusPage() {
   return (
     <>
-      <Helmet>
-        <title>Status da plataforma</title>
-      </Helmet>
+      <SEO title="Status da plataforma" description="Informações públicas de disponibilidade do Achegue-se." url="/status" />
 
       <div className="min-h-screen bg-territory-canvas px-4 py-10 sm:px-6">
         <main className="mx-auto w-full max-w-3xl space-y-6">

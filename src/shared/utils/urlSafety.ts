@@ -61,8 +61,18 @@ function hasControlCharacters(input: string): boolean {
   return false;
 }
 
+const ENCODED_PATH_SEPARATOR_REGEX = /%(?:25)*(?:2f|5c)/i;
+
 function isSafeRelativeUrl(input: string): boolean {
-  return (input.startsWith('/') && !input.startsWith('//')) || input.startsWith('#');
+  if (input.startsWith('#')) return true;
+  if (!input.startsWith('/') || input.startsWith('//')) return false;
+
+  // O parser de URL do navegador trata "\" como "/" em esquemas especiais:
+  // "/\evil.example.com" resolve para https://evil.example.com/ (open redirect
+  // disfarçado de link interno). Separador codificado (%2f/%5c, inclusive
+  // duplo %252f) também é recusado, alinhado ao safeRedirect.
+  const pathname = input.split(/[?#]/, 1)[0] ?? input;
+  return !pathname.includes('\\') && !ENCODED_PATH_SEPARATOR_REGEX.test(pathname);
 }
 
 function hasExplicitProtocol(input: string): boolean {
@@ -165,6 +175,13 @@ export function resolveSafeImageUrl(rawUrl: string, options: UrlSafetyOptions = 
 
   if (isSafeRelativeUrl(input)) {
     return isSafeImagePath(input) ? input : null;
+  }
+
+  // Caminho que parece interno mas é inseguro (ex.: "/\evil.example.com/x.png")
+  // não pode ser reinterpretado como imagem externa pelo parser de URL.
+  if (input.startsWith('/') || input.startsWith('\\')) {
+    logger.warn('[urlSafety] Caminho de imagem inseguro bloqueado', { context });
+    return null;
   }
 
   if (input.toLowerCase().startsWith('data:')) {

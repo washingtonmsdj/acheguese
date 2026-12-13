@@ -6,6 +6,7 @@ import {
   type UpdateResidenceData,
 } from "../services/ResidenceService";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useUserResidences(userId: string) {
   return useQuery({
@@ -28,7 +29,7 @@ export function useCreateResidence() {
       toast.success("Residência criada com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao criar residência");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao criar residência"));
     },
   });
 }
@@ -46,7 +47,7 @@ export function useUpdateResidence() {
       toast.success("Residência atualizada com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao atualizar residência");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar residência"));
     },
   });
 }
@@ -61,7 +62,7 @@ export function useDeleteResidence() {
       toast.success("Residência removida com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao remover residência");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao remover residência"));
     },
   });
 }
@@ -84,7 +85,7 @@ export function useSetPrimaryResidence() {
       toast.success("Residência principal definida com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao definir residência principal");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao definir residência principal"));
     },
   });
 }

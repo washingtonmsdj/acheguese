@@ -10,6 +10,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import {
   auditLog,
   getAllSecurityHeaders,
@@ -122,12 +123,12 @@ serve(async (req: Request) => {
     const supabaseAnonKey = getRequiredEnv("SUPABASE_ANON_KEY");
     const supabaseServiceKey = getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY");
 
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, withServerSupabaseFetch({
       auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const authClient = createClient(supabaseUrl, supabaseAnonKey, {
+    }));
+    const authClient = createClient(supabaseUrl, supabaseAnonKey, withServerSupabaseFetch({
       auth: { autoRefreshToken: false, persistSession: false },
-    });
+    }));
 
     const { data: email, error: emailLookupError } =
       await supabaseAdmin.rpc("get_email_by_username", { p_username: username });

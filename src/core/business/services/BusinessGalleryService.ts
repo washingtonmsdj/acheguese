@@ -54,12 +54,17 @@ async function remove(businessDataId: string, photoId: string): Promise<void> {
     .eq("id", photoId)
     .maybeSingle();
   if (readError) throw readError;
-  const { error } = await supabase
+  // Sem .select(), RLS filtrando a linha devolve error=null e a foto fica — sucesso falso.
+  const { data: deleted, error } = await supabase
     .from("business_gallery")
     .delete()
     .eq("business_id", businessDataId)
-    .eq("id", photoId);
+    .eq("id", photoId)
+    .select("id");
   if (error) throw error;
+  if (!Array.isArray(deleted) || deleted.length === 0) {
+    throw new Error("Foto nao encontrada ou sem permissao para excluir.");
+  }
 
   if (removedPhoto?.is_featured) {
     const { data: nextPhoto, error: nextError } = await supabase
@@ -75,12 +80,17 @@ async function remove(businessDataId: string, photoId: string): Promise<void> {
 }
 
 async function setFeatured(businessDataId: string, photoId: string): Promise<void> {
-  const { error: featureError } = await supabase
+  const { data: featured, error: featureError } = await supabase
     .from("business_gallery")
     .update({ is_featured: true })
     .eq("business_id", businessDataId)
-    .eq("id", photoId);
+    .eq("id", photoId)
+    .select("id");
   if (featureError) throw featureError;
+  if (!Array.isArray(featured) || featured.length === 0) {
+    throw new Error("Foto nao encontrada ou sem permissao para destacar.");
+  }
+  // Desmarcar as outras: 0 linhas e legitimo (foto unica), nao confirma.
 
   const { error } = await supabase
     .from("business_gallery")
@@ -92,12 +102,16 @@ async function setFeatured(businessDataId: string, photoId: string): Promise<voi
 
 async function reorder(businessDataId: string, orderedIds: string[]): Promise<void> {
   const results = await Promise.allSettled(orderedIds.map(async (photoId, displayOrder) => {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("business_gallery")
       .update({ display_order: displayOrder })
       .eq("business_id", businessDataId)
-      .eq("id", photoId);
+      .eq("id", photoId)
+      .select("id");
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error("Foto nao encontrada ou sem permissao para reordenar.");
+    }
   }));
   const failure = results.find((result) => result.status === "rejected");
   if (failure?.status === "rejected") throw failure.reason;

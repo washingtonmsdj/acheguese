@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Car, PlayCircle, RotateCcw, Route, ShieldAlert } from "lucide-react";
 
@@ -132,7 +133,7 @@ export function DriverRidesLayout() {
                           ) : null}
                         </div>
                         <Badge variant="outline">
-                          {typeof ride.suggested_price === "number" ? formatBrl(ride.suggested_price) : "Sem valor"}
+                          {parseFareMoney(ride.suggested_price) != null ? formatBrl(parseFareMoney(ride.suggested_price) as number) : "Sem valor"}
                         </Badge>
                       </div>
                       <Button className="w-full" disabled={!shell.isDriverOnline || shell.actionsLoading} onClick={() => shell.acceptRide(ride.id)}>

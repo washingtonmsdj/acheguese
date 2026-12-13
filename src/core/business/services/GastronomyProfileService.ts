@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * GastronomyProfileService - canonical service for the Gastronomy vertical.
  *
@@ -21,6 +22,7 @@ import type {
 } from '../types';
 import { sanitizeString } from '@/shared/utils/sanitization';
 import { resolveGastronomyBusinessId } from './resolveGastronomyBusinessId';
+import { validateGastronomyProfileNumbers } from './gastronomyProfileNumbers';
 
 // Result types
 
@@ -143,7 +145,7 @@ export const GastronomyProfileService = {
       //  Pode ativar se nao existe perfil ainda
       return { data: data === null, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -167,7 +169,7 @@ export const GastronomyProfileService = {
 
       return { data: data as GastronomyProfile | null, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -180,6 +182,11 @@ export const GastronomyProfileService = {
     input: CreateGastronomyProfileInput,
   ): Promise<ServiceResult<GastronomyProfile>> {
     try {
+      const numbersError = validateGastronomyProfileNumbers(input);
+      if (numbersError) {
+        return { data: null, error: numbersError };
+      }
+
       const resolvedBusinessId = await resolveGastronomyBusinessId(input.business_id);
       const { data: existing } = await supabase
         .from('gastronomy_profiles')
@@ -237,7 +244,7 @@ export const GastronomyProfileService = {
 
       return { data: data as GastronomyProfile, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -250,6 +257,11 @@ export const GastronomyProfileService = {
     input: UpdateGastronomyProfileInput,
   ): Promise<ServiceResult<GastronomyProfile>> {
     try {
+      const numbersError = validateGastronomyProfileNumbers(input);
+      if (numbersError) {
+        return { data: null, error: numbersError };
+      }
+
       const resolvedBusinessId = await resolveGastronomyBusinessId(businessId);
       const sanitized: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
@@ -306,7 +318,7 @@ export const GastronomyProfileService = {
 
       return { data: data as GastronomyProfile, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },

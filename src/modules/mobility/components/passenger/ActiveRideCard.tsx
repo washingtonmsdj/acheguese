@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { ChevronDown, ChevronUp, XCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -79,7 +80,7 @@ export function ActiveRideCard({
 
       <RideInfo
         departureTime={ride.departure_time}
-        price={ride.final_price ?? ride.suggested_price}
+        price={parseFareMoney(ride.final_price) ?? parseFareMoney(ride.suggested_price)}
         paymentMethod={ride.payment_method}
         observation={ride.observation}
       />

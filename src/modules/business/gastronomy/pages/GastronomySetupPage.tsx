@@ -225,10 +225,12 @@ export default function GastronomySetupPage({
     <div className="max-w-2xl mx-auto px-4 py-8">
       <div className="flex items-center gap-3 mb-6">
         <button
+          type="button"
+          aria-label="Voltar"
           onClick={() =>
             navigate(businessManagementRoutes.overview(businessId!))
           }
-          className="text-muted-foreground hover:text-foreground transition-colors"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -266,12 +268,21 @@ export default function GastronomySetupPage({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>Culinaria principal *</Label>
+              <Label htmlFor="gastronomy-setup-cuisine">Culinaria principal *</Label>
               <Select
                 value={form.watch("cuisine_type")}
                 onValueChange={(value) => form.setValue("cuisine_type", value)}
               >
-                <SelectTrigger>
+                <SelectTrigger
+                  id="gastronomy-setup-cuisine"
+                  className="h-11"
+                  aria-invalid={!!form.formState.errors.cuisine_type}
+                  aria-describedby={
+                    form.formState.errors.cuisine_type
+                      ? "gastronomy-setup-cuisine-error"
+                      : undefined
+                  }
+                >
                   <SelectValue placeholder="Selecione o tipo de culinaria" />
                 </SelectTrigger>
                 <SelectContent>
@@ -283,21 +294,25 @@ export default function GastronomySetupPage({
                 </SelectContent>
               </Select>
               {form.formState.errors.cuisine_type && (
-                <p className="text-xs text-destructive">
+                <p
+                  id="gastronomy-setup-cuisine-error"
+                  role="alert"
+                  className="text-xs text-destructive"
+                >
                   {form.formState.errors.cuisine_type.message}
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label>Faixa de preco *</Label>
+              <Label htmlFor="gastronomy-setup-price-range">Faixa de preco *</Label>
               <Select
                 value={form.watch("price_range")}
                 onValueChange={(value) =>
                   form.setValue("price_range", value as PriceRange)
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger id="gastronomy-setup-price-range" className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -340,10 +355,12 @@ export default function GastronomySetupPage({
             ).map(({ field, label, desc }) => (
               <div key={field} className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium">{label}</p>
+                  <Label htmlFor={`gastronomy-setup-${field}`}>{label}</Label>
                   <p className="text-xs text-muted-foreground">{desc}</p>
                 </div>
                 <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                  id={`gastronomy-setup-${field}`}
                   checked={form.watch(field)}
                   onCheckedChange={(checked) => form.setValue(field, checked)}
                 />
@@ -368,8 +385,10 @@ export default function GastronomySetupPage({
               ] as const
             ).map(({ field, label }) => (
               <div key={field} className="flex items-center justify-between">
-                <p className="text-sm font-medium">{label}</p>
+                <Label htmlFor={`gastronomy-setup-${field}`}>{label}</Label>
                 <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                  id={`gastronomy-setup-${field}`}
                   checked={form.watch(field)}
                   onCheckedChange={(checked) => form.setValue(field, checked)}
                 />
@@ -414,10 +433,18 @@ export default function GastronomySetupPage({
               ] as const
             ).map(({ field, label }) => (
               <div key={field} className="flex items-center justify-between">
-                <p className="text-sm font-medium">{label}</p>
+                <Label htmlFor={`gastronomy-setup-${field}`}>{label}</Label>
                 <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                  id={`gastronomy-setup-${field}`}
                   checked={form.watch(field)}
                   onCheckedChange={(checked) => form.setValue(field, checked)}
+                  aria-invalid={!!form.formState.errors.accepts_payment_pix}
+                  aria-describedby={
+                    form.formState.errors.accepts_payment_pix
+                      ? "gastronomy-setup-payment-error"
+                      : undefined
+                  }
                 />
               </div>
             ))}
@@ -425,7 +452,11 @@ export default function GastronomySetupPage({
               Se sua empresa nao usa gateway/link, deixe essa opcao desmarcada.
             </p>
             {form.formState.errors.accepts_payment_pix?.message && (
-              <p className="text-xs text-destructive">
+              <p
+                id="gastronomy-setup-payment-error"
+                role="alert"
+                className="text-xs text-destructive"
+              >
                 {form.formState.errors.accepts_payment_pix.message}
               </p>
             )}

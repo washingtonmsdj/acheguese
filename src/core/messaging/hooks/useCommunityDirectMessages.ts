@@ -8,6 +8,7 @@ import {
   type CommunityDirectThreadPreview,
 } from "@/core/messaging";
 import { useSessionContext } from "@/core/session";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface PostContext {
   id: string;
@@ -43,7 +44,7 @@ export function useCommunityDirectMessages(communityId?: string) {
       setConversations(page.items);
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Erro ao buscar conversas",
+        getFriendlyErrorMessage(caught, "Erro ao buscar conversas"),
       );
     } finally {
       setIsLoading(false);
@@ -70,7 +71,7 @@ export function useCommunityDirectMessages(communityId?: string) {
         );
       } catch (caught) {
         setError(
-          caught instanceof Error ? caught.message : "Erro ao buscar mensagens",
+          getFriendlyErrorMessage(caught, "Erro ao buscar mensagens"),
         );
       } finally {
         setIsLoading(false);
@@ -101,9 +102,7 @@ export function useCommunityDirectMessages(communityId?: string) {
       setMessageCursor(page.nextCursor);
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Erro ao buscar mensagens anteriores",
+        getFriendlyErrorMessage(caught, "Erro ao buscar mensagens anteriores"),
       );
     } finally {
       setIsLoadingOlder(false);
@@ -126,7 +125,7 @@ export function useCommunityDirectMessages(communityId?: string) {
         });
       } catch (caught) {
         setError(
-          caught instanceof Error ? caught.message : "Erro ao criar conversa",
+          getFriendlyErrorMessage(caught, "Erro ao criar conversa"),
         );
         return null;
       }
@@ -151,7 +150,7 @@ export function useCommunityDirectMessages(communityId?: string) {
         return true;
       } catch (caught) {
         setError(
-          caught instanceof Error ? caught.message : "Erro ao enviar mensagem",
+          getFriendlyErrorMessage(caught, "Erro ao enviar mensagem"),
         );
         return false;
       }
@@ -176,9 +175,7 @@ export function useCommunityDirectMessages(communityId?: string) {
         return true;
       } catch (caught) {
         setError(
-          caught instanceof Error
-            ? caught.message
-            : "Erro ao denunciar conversa",
+          getFriendlyErrorMessage(caught, "Erro ao denunciar conversa"),
         );
         return false;
       }
@@ -199,9 +196,7 @@ export function useCommunityDirectMessages(communityId?: string) {
         return true;
       } catch (caught) {
         setError(
-          caught instanceof Error
-            ? caught.message
-            : "Erro ao bloquear conversa",
+          getFriendlyErrorMessage(caught, "Erro ao bloquear conversa"),
         );
         return false;
       }

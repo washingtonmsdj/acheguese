@@ -1,4 +1,4 @@
-import { Helmet } from "react-helmet-async";
+import { SEO } from "@/shared/components/seo/SEO";
 import { Building2, MapPin, Search, Target } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -38,9 +38,7 @@ export default function AboutPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Sobre o Achegue-se</title>
-      </Helmet>
+      <SEO title="Sobre" description="Plataforma territorial para descoberta e economia local." url="/sobre" />
 
       <PublicInfoPageShell
         eyebrow="Marca e produto"

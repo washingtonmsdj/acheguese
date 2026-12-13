@@ -14,7 +14,7 @@ interface RideOffer {
   rideId: string;
   pickupAddress: string;
   dropoffAddress: string;
-  suggestedPrice: number;
+  suggestedPrice: number | null;
   distance: number;
   offeredAt: string;
   expiresAt: string;

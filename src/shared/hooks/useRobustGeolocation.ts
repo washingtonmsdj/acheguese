@@ -6,6 +6,7 @@ import {
   type GeolocationCoords as SharedGeolocationCoords,
 } from "@/shared/services/GeolocationService";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export type GeolocationCoords = SharedGeolocationCoords;
 
@@ -83,7 +84,7 @@ export function useRobustGeolocation(options: UseRobustGeolocationOptions = {}) 
         }));
         onSuccessRef.current?.(result.coords);
       } catch (error: unknown) {
-        const msg = error instanceof Error ? error.message : "Nao foi possivel obter localizacao.";
+        const msg = getFriendlyErrorMessage(error, "Nao foi possivel obter localizacao.");
         const permissionDenied = isGeolocationPermissionDeniedError(error);
 
         if (permissionDenied) {
@@ -121,7 +122,7 @@ export function useRobustGeolocation(options: UseRobustGeolocationOptions = {}) 
         onSuccessRef.current?.(coords);
       },
       (error) => {
-        const msg = error instanceof Error ? error.message : "Falha ao acompanhar localizacao.";
+        const msg = getFriendlyErrorMessage(error, "Falha ao acompanhar localizacao.");
         const permissionDenied = isGeolocationPermissionDeniedError(error);
 
         if (permissionDenied) {

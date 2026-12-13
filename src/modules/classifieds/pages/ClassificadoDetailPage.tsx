@@ -60,6 +60,10 @@ import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "@/shared/utils/dateLocale";
 import { classifiedMessagingService, messagingRoutes } from "@/core/messaging";
 import { useVisibleProfileContact } from "@/core/profiles";
+import { SEO } from "@/shared/components/seo/SEO";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
+import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
 
 interface ClassificadoDetailPageProps {
   classifiedId?: string;
@@ -354,6 +358,7 @@ export default function ClassificadoDetailPage({
   if (error || !classificado) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
+        <SEO title="Anúncio não encontrado" noIndex />
         <div className="text-center max-w-md px-4">
           <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
           <h2 className="text-2xl font-bold text-foreground mb-2">
@@ -381,6 +386,63 @@ export default function ClassificadoDetailPage({
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO
+        title={classificado.titulo}
+        description={classificado.descricao?.slice(0, 160)}
+        image={photos[0]}
+        url={classifiedUrlService.buildPublicUrl(classificado) ?? undefined}
+        noIndex={
+          !isProductModuleEnabled("classifieds") ||
+          classificado.status !== CLASSIFIED_STATUS.ACTIVE
+        }
+        structuredData={[
+          {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: classificado.titulo,
+          ...(classificado.descricao ? { description: classificado.descricao } : {}),
+          ...(photos.length > 0 ? { image: photos } : {}),
+          category: categoryLabel,
+          ...(classificado.preco != null &&
+          Number.isFinite(classificado.preco) &&
+          classificado.preco >= 0
+            ? {
+                offers: {
+                  "@type": "Offer",
+                  price: classificado.preco,
+                  priceCurrency: "BRL",
+                  availability:
+                    classificado.status === CLASSIFIED_STATUS.ACTIVE
+                      ? "https://schema.org/InStock"
+                      : "https://schema.org/OutOfStock",
+                  ...(classificado.condition === "novo"
+                    ? { itemCondition: "https://schema.org/NewCondition" }
+                    : classificado.condition
+                      ? { itemCondition: "https://schema.org/UsedCondition" }
+                      : {}),
+                },
+              }
+            : {}),
+          },
+          // Onda SEO 16: BreadcrumbList standalone — só indexável
+          // (módulo ativo + anúncio ativo), mesmo gate do noIndex acima.
+          ...(isProductModuleEnabled("classifieds") &&
+          classificado.status === CLASSIFIED_STATUS.ACTIVE &&
+          classifiedUrlService.buildPublicUrl(classificado)
+            ? [
+                generateBreadcrumbSchema([
+                  { name: "Início", url: buildPublicAbsoluteUrl("/") },
+                  {
+                    name: classificado.titulo,
+                    url: buildPublicAbsoluteUrl(
+                      classifiedUrlService.buildPublicUrl(classificado)!,
+                    ),
+                  },
+                ]),
+              ]
+            : []),
+        ]}
+      />
       {/* -- Sticky Header ------------------------------- */}
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-sm border-b border-border">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">

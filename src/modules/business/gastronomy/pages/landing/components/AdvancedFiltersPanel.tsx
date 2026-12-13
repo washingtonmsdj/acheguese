@@ -35,16 +35,22 @@ export function AdvancedFiltersPanel({ priceRange, onPriceChange }: AdvancedFilt
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5">
-          <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <label
+            htmlFor="advanced-filters-price-range"
+            className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+          >
             Faixa de preço
           </label>
           <Select value={priceRange ?? 'todos'} onValueChange={onPriceChange}>
-            <SelectTrigger className="bg-secondary/50">
+            <SelectTrigger
+              id="advanced-filters-price-range"
+              className="h-11 min-h-[44px] bg-secondary/50"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PRICE_RANGE_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
+                <SelectItem key={opt.value} value={opt.value} className="min-h-[44px]">
                   {opt.label}
                 </SelectItem>
               ))}

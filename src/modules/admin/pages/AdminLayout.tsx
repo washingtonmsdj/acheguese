@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Menu, Shield, X } from "lucide-react";
@@ -87,8 +88,19 @@ export default function AdminLayout({
     void checkAdmin();
   }, [adminBypassEnabled, sessionLoading, user?.id]);
 
+  // Onda SEO 16: gate do admin — nenhuma superfície /admin é indexável,
+  // mesmo desenho da Central (CentralLayout) e da conta (ProtectedRoute):
+  // o noindex vive no layout dono das rotas, não em cada página.
+  const adminNoIndex = (
+    <Helmet>
+      <meta name="robots" content="noindex, nofollow" />
+    </Helmet>
+  );
+
   if (!adminBypassEnabled && (sessionLoading || checking)) {
     return (
+      <>
+        {adminNoIndex}
       <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
         <div
           className="h-12 w-12 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none"
@@ -96,6 +108,7 @@ export default function AdminLayout({
           aria-label="Verificando acesso administrativo"
         />
       </div>
+      </>
     );
   }
 
@@ -105,6 +118,8 @@ export default function AdminLayout({
 
   if (!adminBypassEnabled && !isAdmin) {
     return (
+      <>
+        {adminNoIndex}
       <div className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
         <div className="space-y-4 text-center">
           <div className="mx-auto w-fit rounded-full bg-destructive/10 p-5">
@@ -122,6 +137,7 @@ export default function AdminLayout({
           </Button>
         </div>
       </div>
+      </>
     );
   }
 
@@ -202,6 +218,8 @@ export default function AdminLayout({
   );
 
   return (
+    <>
+      {adminNoIndex}
     <div className="flex min-h-screen bg-background text-foreground">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border bg-card md:flex">
         {sidebarContent}
@@ -249,5 +267,6 @@ export default function AdminLayout({
         </div>
       </main>
     </div>
+    </>
   );
 }

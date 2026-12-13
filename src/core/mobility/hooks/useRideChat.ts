@@ -11,11 +11,8 @@ import {
   type ChatMessage,
   type RideChat,
 } from "@/core/mobility/services/ChatService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
-}
 
 function mergeMessages(
   current: ChatMessage[],
@@ -81,7 +78,7 @@ export function useRideChat({
       } catch (err: unknown) {
         if (!active) return;
         logger.error("useRideChat.load", err);
-        setError(getErrorMessage(err, "Erro ao carregar chat"));
+        setError(getFriendlyErrorMessage(err, "Erro ao carregar chat"));
       } finally {
         if (active) setLoading(false);
       }
@@ -110,7 +107,7 @@ export function useRideChat({
         setMessages((current) => mergeMessages(current, data));
       } catch (err: unknown) {
         logger.error("useRideChat.sendMessage", err);
-        setError(getErrorMessage(err, "Erro ao enviar mensagem"));
+        setError(getFriendlyErrorMessage(err, "Erro ao enviar mensagem"));
         throw err;
       } finally {
         setSending(false);

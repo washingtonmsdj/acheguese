@@ -6,6 +6,7 @@ import {
   type ClassifiedStatusValue,
 } from "../constants/statuses";
 import type { ClassifiedData, ClassifiedTerritory } from "./types";
+import { CLASSIFIED_PHOTOS_MAX_COUNT } from "./classifieds.write-model";
 
 type ClassifiedRow = Database["public"]["Tables"]["classifieds"]["Row"];
 type LocationRow = Database["public"]["Tables"]["locations"]["Row"];
@@ -90,10 +91,20 @@ export function mapClassifiedReadModel(row: ClassifiedReadRow): ClassifiedData {
     id: row.id,
     title: row.title,
     description: row.description ?? "",
-    price: row.price ?? 0,
+    price:
+      row.price !== null && Number.isFinite(row.price) && row.price >= 0
+        ? row.price
+        : null,
     category: row.category ?? "",
     condition: row.condition ?? "",
-    photos: ensureStringArray(row.photos),
+    // Leitura fala o mesmo contrato da escrita (onda 31): alem de
+    // descartar nao-strings, a lista exibida respeita o teto de
+    // fotos declarado pelo modulo — linha legada com mais fotos
+    // mostra as primeiras dentro do teto, nunca a lista crua.
+    photos: ensureStringArray(row.photos).slice(
+      0,
+      CLASSIFIED_PHOTOS_MAX_COUNT,
+    ),
     seller_id: row.seller_id,
     seller_name: row.seller?.name ?? undefined,
     seller_avatar: row.seller?.avatar_url ?? undefined,

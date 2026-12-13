@@ -1,5 +1,11 @@
 import { supabase } from "@/integrations/supabase";
 import type { Tables, TablesInsert } from "@/integrations/supabase";
+import {
+  hasInvalidCouponData,
+  isCouponDiscountValid,
+  isInvalidCouponCount,
+  sanitizeCouponCount,
+} from "@/core/business/services/couponDiscount";
 import { logger } from "@/shared/utils/logger";
 import { buildSafeILikePattern } from "@/shared/utils/sqlSanitization";
 
@@ -62,6 +68,7 @@ export interface CouponsStats {
   active: number;
   expired: number;
   totalUsage: number;
+  invalidRows: number;
 }
 
 export interface CouponsListResult {
@@ -74,12 +81,55 @@ export interface CouponsListResult {
 type CouponRow = Tables<"coupons">;
 type CouponInsert = TablesInsert<"coupons">;
 
+// Leitura fail-closed (SSOT couponDiscount, pagamentos onda 24):
+// contagem presente-mas-invalida (negativa, fracionaria, NaN) nunca
+// chega crua na tela/estatistica — usos invalido vira 0 e max_usos
+// invalido vira null (sem limite exibido, nunca um numero inventado).
+// O desconto e texto de exibicao e segue como esta gravado; quem
+// decide validade e isCouponDiscountValid (stats contam a linha em
+// invalidRows e a escrita recusa gravar desconto invalido).
 function mapCoupon(row: CouponRow): CouponData {
   return {
     ...row,
     tipo_desconto: row.tipo,
-    usos_count: row.usos,
+    usos: sanitizeCouponCount(row.usos) ?? 0,
+    usos_count: sanitizeCouponCount(row.usos) ?? 0,
+    max_usos: sanitizeCouponCount(row.max_usos),
   };
+}
+
+function parseCouponValidity(validade: string | null | undefined): number | null {
+  if (!validade) return null;
+  const time = Date.parse(validade);
+  return Number.isNaN(time) ? null : time;
+}
+
+// Escrita fail-closed: desconto invalido pro tipo (percentual fora
+// de 1-100, valor que nao parseia como dinheiro, texto vazio),
+// contagem negativa/fracionaria ou validade que nao e data recusam
+// a gravacao inteira antes de tocar o banco — nunca grava cru nem
+// descarta o campo em silencio.
+function assertValidCouponWrite(data: Partial<CouponData>): void {
+  const tipo = data.tipo ?? data.tipo_desconto;
+  if (
+    data.desconto !== undefined &&
+    !isCouponDiscountValid(data.desconto, tipo)
+  ) {
+    throw new Error("Desconto invalido para o tipo de cupom.");
+  }
+  if (isInvalidCouponCount(data.max_usos)) {
+    throw new Error("Limite de usos invalido.");
+  }
+  if (isInvalidCouponCount(data.usos) || isInvalidCouponCount(data.usos_count)) {
+    throw new Error("Contagem de usos invalida.");
+  }
+  if (
+    data.validade !== undefined &&
+    data.validade !== null &&
+    parseCouponValidity(data.validade) === null
+  ) {
+    throw new Error("Validade invalida.");
+  }
 }
 
 function toCouponWrite(data: Partial<CouponData>): Partial<CouponInsert> {
@@ -112,13 +162,23 @@ class AdminCouponsServiceClass {
 
       if (error) throw error;
 
-      const now = new Date().toISOString();
+      const now = Date.now();
       const rows = data || [];
       return {
         total: rows.length,
-        active: rows.filter((coupon) => coupon.is_active && (!coupon.validade || coupon.validade > now)).length,
-        expired: rows.filter((coupon) => !coupon.is_active || Boolean(coupon.validade && coupon.validade <= now)).length,
-        totalUsage: rows.reduce((sum, coupon) => sum + (coupon.usos || 0), 0),
+        active: rows.filter((coupon) => {
+          const validity = parseCouponValidity(coupon.validade);
+          return coupon.is_active && (validity === null || validity > now);
+        }).length,
+        expired: rows.filter((coupon) => {
+          const validity = parseCouponValidity(coupon.validade);
+          return !coupon.is_active || (validity !== null && validity <= now);
+        }).length,
+        totalUsage: rows.reduce(
+          (sum, coupon) => sum + (sanitizeCouponCount(coupon.usos) ?? 0),
+          0,
+        ),
+        invalidRows: rows.filter((coupon) => hasInvalidCouponData(coupon)).length,
       };
     } catch (error) {
       logger.error("Error in AdminCouponsService.getStats", error);
@@ -188,6 +248,10 @@ class AdminCouponsServiceClass {
 
   async createCoupon(data: Partial<CouponData>): Promise<CouponData> {
     try {
+      assertValidCouponWrite({
+        ...data,
+        desconto: data.desconto ?? "",
+      });
       const payload: CouponInsert = {
         codigo: data.codigo ?? "",
         titulo: data.titulo ?? "",
@@ -213,6 +277,7 @@ class AdminCouponsServiceClass {
 
   async updateCoupon(id: string, updates: Partial<CouponData>): Promise<CouponData | null> {
     try {
+      assertValidCouponWrite(updates);
       const payload = toCouponWrite(updates);
       const { data, error } = await db
         .from<CouponRow>("coupons")

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { Newspaper } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -49,6 +50,7 @@ export default function CommunityCommunicationTabPage({ resolved }: CommunityCom
     <div className="min-h-full bg-[#081114] px-4 py-6 text-white md:px-8">
       <Helmet>
         <title>Comunicacao em {territoryName} | Achegue-se</title>
+        <meta name="robots" content={moduleSeoRobots('communityCommunication')} />
         <meta
           name="description"
           content={`Publicacoes de portais, radios, coletivos e canais comunitarios em ${territoryName}.`}

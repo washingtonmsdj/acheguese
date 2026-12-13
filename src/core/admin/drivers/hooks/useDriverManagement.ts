@@ -20,6 +20,7 @@ import {
   AdminDriverModerationService,
   type DriverModerationRow,
 } from "@/core/admin/services/AdminDriverModerationService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type AdminDriverRow = {
   profile_id: string;
@@ -53,22 +54,6 @@ function isAdminDriverRow(value: unknown): value is AdminDriverRow {
   );
 }
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  if (
-    error &&
-    typeof error === "object" &&
-    "message" in error &&
-    typeof (error as { message?: unknown }).message === "string"
-  ) {
-    return (error as { message: string }).message;
-  }
-
-  return fallback;
-}
 
 export function useDriverManagement(canModerate: boolean, isChecking: boolean) {
   const { toast } = useToast();
@@ -185,7 +170,7 @@ export function useDriverManagement(canModerate: boolean, isChecking: boolean) {
     } catch (error) {
       toast({
         title: "Erro",
-        description: getErrorMessage(error, "Nao foi possivel aprovar o motorista."),
+        description: getFriendlyErrorMessage(error, "Nao foi possivel aprovar o motorista."),
         variant: "destructive",
       });
     } finally {
@@ -219,7 +204,7 @@ export function useDriverManagement(canModerate: boolean, isChecking: boolean) {
     } catch (error) {
       toast({
         title: "Erro",
-        description: getErrorMessage(error, "Nao foi possivel rejeitar o cadastro."),
+        description: getFriendlyErrorMessage(error, "Nao foi possivel rejeitar o cadastro."),
         variant: "destructive",
       });
     } finally {

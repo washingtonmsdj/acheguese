@@ -3,6 +3,7 @@ import {
   getSupabaseConfig,
   loadSupabaseScriptEnv,
 } from "../supabase/supabase-client.mjs";
+import { boundedFetchInit } from "../_shared/bounded-fetch.mjs";
 
 const envFiles = [
   ".env.local",
@@ -29,17 +30,26 @@ if (!config.url || !config.anonKey) {
 }
 
 const rpcUrl = `${config.url}/rest/v1/rpc/list_classified_conversation_previews`;
-const anonymousResponse = await fetch(rpcUrl, {
-  method: "POST",
-  headers: {
-    apikey: config.anonKey,
-    "content-type": "application/json",
-  },
-  body: JSON.stringify({
-    p_profile_id: "11111111-1111-4111-8111-111111111111",
-    p_limit: 1,
-  }),
-});
+// apikey no header: timeout de 30s e redirect recusado via política
+// única das ferramentas (onda 19) — antes a sonda pendurava num
+// servidor que não responde e um 3xx levaria a chave pra outro host.
+const anonymousResponse = await fetch(
+  rpcUrl,
+  boundedFetchInit(
+    {
+      method: "POST",
+      headers: {
+        apikey: config.anonKey,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        p_profile_id: "11111111-1111-4111-8111-111111111111",
+        p_limit: 1,
+      }),
+    },
+    30_000,
+  ),
+);
 
 if (anonymousResponse.status !== 401) {
   throw new Error(

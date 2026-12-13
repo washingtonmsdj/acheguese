@@ -14,6 +14,7 @@ import {
   type DriverOfferBrokerRow,
 } from './MobilityRpcService';
 import { getDriverOfferCapabilities } from './mobility.queries';
+import { parseFareMoney } from './fareMoney';
 import type {
   TrustDispatchPolicy,
   TrustPolicyDecision,
@@ -210,7 +211,7 @@ export class MobilityOfferService {
         destinationNeighborhood,
         estimatedDistance,
         estimatedDuration,
-        suggestedPrice: ride.suggested_price,
+        suggestedPrice: parseFareMoney(ride.suggested_price),
         paymentMethod: ride.payment_method,
         ...this.getTrustOfferMetadata(trustGate.decision),
         ...this.getPassengerTrustOfferMetadata(passengerTrustDecision),
@@ -332,7 +333,7 @@ export class MobilityOfferService {
           packageSize: ride.package_size ?? undefined,
           estimatedDistance,
           estimatedDuration,
-          suggestedPrice: ride.suggested_price,
+          suggestedPrice: parseFareMoney(ride.suggested_price),
           paymentMethod: ride.payment_method,
           priority: trustAdjustedPriority,
           trustAdjustedPriority,
@@ -416,7 +417,7 @@ export class MobilityOfferService {
           locationPrecision: 'coarse_2dp',
           estimatedDistance,
           estimatedDuration: this.estimateDuration(estimatedDistance),
-          suggestedPrice: ride.suggested_price,
+          suggestedPrice: parseFareMoney(ride.suggested_price),
           paymentMethod: ride.payment_method,
           ...this.getTrustOfferMetadata(trustGate.decision),
           ...this.getPassengerTrustOfferMetadata(passengerTrustDecision),

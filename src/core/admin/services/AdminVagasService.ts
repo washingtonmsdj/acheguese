@@ -3,6 +3,32 @@ import type { Tables, TablesUpdate } from "@/integrations/supabase";
 import { VagaPublicationDistributionService } from "@/core/work-opportunities/services/VagaPublicationDistributionService";
 import { logger } from "@/shared/utils/logger";
 import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
+import {
+  sanitizeSalarioTexto,
+  sanitizeSalaryRange,
+} from "@/core/classifieds/jobs/services/vagaSalary";
+import {
+  assertValidVagaStatus,
+  normalizeVagaContrato,
+  normalizeVagaHighlightType,
+  normalizeVagaModalidade,
+  normalizeVagaNivel,
+  normalizeVagaStatus,
+  normalizeVagaUrgencia,
+} from "@/core/classifieds/jobs/services/vagaEnums";
+import {
+  sanitizeExpiresAt,
+  sanitizeRequiredVagaDate,
+  sanitizeStringList,
+  sanitizeVagaDate,
+  sanitizeVagaContactEmail,
+  sanitizeVagaContactPhone,
+  sanitizeVagaHttpUrl,
+  sanitizeVagaRequiredText,
+  VAGA_DESCRICAO_MAX_LENGTH,
+  VAGA_EMPRESA_NOME_MAX_LENGTH,
+  VAGA_TITULO_MAX_LENGTH,
+} from "@/core/classifieds/jobs/services/vagaQuantityExpiry";
 
 export type VagaStatus =
   | "draft"
@@ -116,39 +142,12 @@ type AdminVagasDbClient = {
 
 const db = supabase as unknown as AdminVagasDbClient;
 
-const VAGA_STATUSES = [
-  "draft",
-  "pending_review",
-  "published",
-  "paused",
-  "closed",
-  "expired",
-  "rejected",
-  "removed",
-] as const;
-
-const VAGA_CONTRATOS = [
-  "CLT",
-  "PJ",
-  "estagio",
-  "temporario",
-  "freelancer",
-  "aprendiz",
-] as const;
-
-const VAGA_MODALIDADES = ["presencial", "hibrido", "remoto"] as const;
-const VAGA_NIVEIS = [
-  "junior",
-  "pleno",
-  "senior",
-  "especialista",
-  "gerente",
-  "diretor",
-  "estagio",
-  "auxiliar",
-] as const;
-const VAGA_URGENCIAS = ["normal", "urgente", "extrema"] as const;
-const VAGA_HIGHLIGHT_TYPES = ["none", "premium", "sponsored", "featured"] as const;
+// Conjuntos canonicos de contrato/modalidade/nivel vivem em
+// vagaEnums (onda 22) — VAGA_CONTRATOS/VAGA_MODALIDADES/VAGA_NIVEIS
+// locais foram aposentados pra nao divergir do mapper publico.
+// Idem status/urgencia/highlight_type (onda 23) — VAGA_STATUSES/
+// VAGA_URGENCIAS/VAGA_HIGHLIGHT_TYPES locais aposentados; o admin
+// usa os mesmos normalizadores do mapper publico.
 
 type VagaRow = Tables<"vagas"> & {
   empresa_nome?: string | null;
@@ -191,6 +190,35 @@ const vagaSelect = `
   )
 `;
 
+// Pagina de esgotamento das leituras agregadas (onda 18). Uma
+// consulta sem range ao PostgREST devolve no maximo 1000 linhas:
+// qualquer numero derivado de uma consulta unica e, na verdade,
+// o numero de uma janela silenciosa. O desenho e o das ondas
+// 9/10b/11: paginar com ordem estavel ate esgotar o conjunto.
+// Erro em qualquer pagina devolve null e cada metodo preserva
+// sua postura (getStats lanca; getVagasExpirando devolve []).
+const AGGREGATE_PAGE_SIZE = 1000;
+
+async function fetchAllVagaRows<TRow>(
+  buildQuery: () => TableClient<TRow>,
+): Promise<TRow[] | null> {
+  const rows: TRow[] = [];
+  let from = 0;
+
+  for (;;) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + AGGREGATE_PAGE_SIZE - 1,
+    );
+    if (error) return null;
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < AGGREGATE_PAGE_SIZE) return rows;
+    from += AGGREGATE_PAGE_SIZE;
+  }
+}
+
 function isOneOf<TValue extends string>(
   value: string | null | undefined,
   options: readonly TValue[],
@@ -198,28 +226,36 @@ function isOneOf<TValue extends string>(
   return typeof value === "string" && (options as readonly string[]).includes(value);
 }
 
+// Ciclo de vida/destaque (onda 23): canonizacao unica de
+// vagaEnums — o admin tinha conjuntos e normalizadores proprios
+// pros tres; agora usa os mesmos do mapper publico, com os
+// mesmos fallbacks ('draft'/'normal'/'none').
 function normalizeStatus(value: string | null | undefined): VagaStatus {
-  return isOneOf(value, VAGA_STATUSES) ? value : "draft";
+  return normalizeVagaStatus(value) ?? "draft";
 }
 
+// Classificacao (onda 22): canonizacao unica de vagaEnums — o
+// admin ja so aceitava o canonico, mas com implementacao propria;
+// agora admin e mapper publico usam os mesmos normalizadores
+// (alias legado vira canonico nos dois, fallback identico).
 function normalizeContrato(value: string | null | undefined): VagaContrato {
-  return isOneOf(value, VAGA_CONTRATOS) ? value : "CLT";
+  return normalizeVagaContrato(value) ?? "CLT";
 }
 
 function normalizeModalidade(value: string | null | undefined): VagaModalidade {
-  return isOneOf(value, VAGA_MODALIDADES) ? value : "presencial";
+  return normalizeVagaModalidade(value) ?? "presencial";
 }
 
 function normalizeNivel(value: string | null | undefined): VagaNivel {
-  return isOneOf(value, VAGA_NIVEIS) ? value : "junior";
+  return normalizeVagaNivel(value) ?? "junior";
 }
 
 function normalizeUrgencia(value: string | null | undefined): VagaUrgencia {
-  return isOneOf(value, VAGA_URGENCIAS) ? value : "normal";
+  return normalizeVagaUrgencia(value) ?? "normal";
 }
 
 function normalizeHighlightType(value: string | null | undefined): VagaHighlightType {
-  return isOneOf(value, VAGA_HIGHLIGHT_TYPES) ? value : "none";
+  return normalizeVagaHighlightType(value) ?? "none";
 }
 
 function normalizeLocation(
@@ -237,44 +273,48 @@ function normalizeLocation(
 function mapRowToAdminVaga(row: VagaRow): AdminVaga {
   return {
     id: row.id,
-    titulo: row.titulo,
-    empresa: row.empresa_nome ?? row.empresa ?? "Empresa nao informada",
-    descricao: row.descricao,
+    titulo: sanitizeVagaRequiredText(row.titulo, VAGA_TITULO_MAX_LENGTH),
+    empresa: sanitizeVagaRequiredText(row.empresa_nome ?? row.empresa, VAGA_EMPRESA_NOME_MAX_LENGTH) || "Empresa nao informada",
+    descricao: sanitizeVagaRequiredText(row.descricao, VAGA_DESCRICAO_MAX_LENGTH),
     locationId: row.location_id,
     location: normalizeLocation(row.location),
     contrato: normalizeContrato(row.contrato),
     modalidade: normalizeModalidade(row.modalidade),
     nivel: normalizeNivel(row.nivel),
-    tags: row.tags ?? [],
-    salarioTexto: row.salario_texto ?? undefined,
-    salarioMin: row.salario_min ?? undefined,
-    salarioMax: row.salario_max ?? undefined,
-    beneficios: row.beneficios ?? [],
-    contatoEmail: row.application_email ?? row.contato_email ?? undefined,
-    contatoWhatsapp: row.application_whatsapp ?? row.contato_whatsapp ?? undefined,
-    contatoUrl: row.application_url ?? row.contato_url ?? undefined,
+    tags: sanitizeStringList(row.tags),
+    salarioTexto: sanitizeSalarioTexto(row.salario_texto),
+    ...sanitizeSalaryRange(row.salario_min, row.salario_max),
+    beneficios: sanitizeStringList(row.beneficios),
+    contatoEmail: sanitizeVagaContactEmail(row.application_email) ?? sanitizeVagaContactEmail(row.contato_email),
+    contatoWhatsapp: sanitizeVagaContactPhone(row.application_whatsapp) ?? sanitizeVagaContactPhone(row.contato_whatsapp),
+    contatoUrl: sanitizeVagaHttpUrl(row.application_url) ?? sanitizeVagaHttpUrl(row.contato_url),
     status: normalizeStatus(row.status),
     urgencia: normalizeUrgencia(row.urgencia),
     highlightType: normalizeHighlightType(row.highlight_type ?? (row.destaque ? "premium" : "none")),
-    createdAt: new Date(row.created_at),
-    updatedAt: new Date(row.updated_at),
-    publishedAt: row.published_at ? new Date(row.published_at) : undefined,
-    expiresAt: row.expires_at ? new Date(row.expires_at) : undefined,
+    createdAt: sanitizeRequiredVagaDate(row.created_at, row.updated_at, row.published_at),
+    updatedAt: sanitizeRequiredVagaDate(row.updated_at, row.created_at),
+    publishedAt: sanitizeVagaDate(row.published_at),
+    expiresAt: sanitizeExpiresAt(row.expires_at),
   };
 }
 
 export class AdminVagasService {
   static async getStats(): Promise<VagaStats> {
     try {
-      const { data, error } = await db
-        .from<Pick<VagaRow, "status" | "urgencia" | "highlight_type" | "contrato" | "modalidade" | "nivel">>(
-          "vagas",
-        )
-        .select("status, urgencia, highlight_type, contrato, modalidade, nivel");
+      const rows = await fetchAllVagaRows<
+        Pick<VagaRow, "status" | "urgencia" | "highlight_type" | "contrato" | "modalidade" | "nivel">
+      >(() =>
+        db
+          .from<Pick<VagaRow, "status" | "urgencia" | "highlight_type" | "contrato" | "modalidade" | "nivel">>(
+            "vagas",
+          )
+          .select("status, urgencia, highlight_type, contrato, modalidade, nivel")
+          .order("id", { ascending: true }),
+      );
 
-      if (error) throw error;
-
-      const rows = data ?? [];
+      if (!rows) {
+        throw new Error("AdminVagasService.getStats: falha ao ler as vagas");
+      }
       const stats: VagaStats = {
         total: rows.length,
         draft: 0,
@@ -410,6 +450,10 @@ export class AdminVagasService {
 
   static async updateStatus(vagaId: string, status: VagaStatus): Promise<boolean> {
     try {
+      // Portao de escrita (onda 23): status fora do ENUM vigente
+      // nao grava — a recusa cai no catch e vira false logado,
+      // nunca o erro cru do banco pra tela.
+      assertValidVagaStatus(status);
       const updatePayload: Partial<VagaUpdateRow> = {
         status,
         updated_at: new Date().toISOString(),
@@ -423,12 +467,17 @@ export class AdminVagasService {
         updatePayload.closed_at = new Date().toISOString();
       }
 
-      const { error } = await db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda —
+      // sucesso falso, e ainda distribuiria vaga nao publicada.
+      const { data, error } = await db
         .from<VagaRow>("vagas")
         .update(updatePayload)
-        .eq("id", vagaId);
+        .eq("id", vagaId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Vaga nao encontrada ou sem permissao para alterar o status.");
 
       if (status === "published") {
         await this.distributePublishedVaga(vagaId);
@@ -472,12 +521,15 @@ export class AdminVagasService {
         updated_at: new Date().toISOString(),
       };
 
-      const { error } = await db
+      const { data, error } = await db
         .from<VagaRow>("vagas")
         .update(patch)
-        .eq("id", vagaId);
+        .eq("id", vagaId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Vaga nao encontrada ou sem permissao para renovar a vaga.");
 
       await this.distributePublishedVaga(vagaId);
       return true;
@@ -498,12 +550,15 @@ export class AdminVagasService {
         updated_at: new Date().toISOString(),
       };
 
-      const { error } = await db
+      const { data, error } = await db
         .from<VagaRow>("vagas")
         .update(patch)
-        .eq("id", vagaId);
+        .eq("id", vagaId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Vaga nao encontrada ou sem permissao para alterar o destaque de a vaga.");
       return true;
     } catch (error) {
       logger.error("AdminVagasService.toggleDestaque", error as Error, { vagaId, destaque });
@@ -518,12 +573,15 @@ export class AdminVagasService {
         updated_at: new Date().toISOString(),
       };
 
-      const { error } = await db
+      const { data, error } = await db
         .from<VagaRow>("vagas")
         .update(patch)
-        .eq("id", vagaId);
+        .eq("id", vagaId)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Vaga nao encontrada ou sem permissao para alterar a urgencia de a vaga.");
       return true;
     } catch (error) {
       logger.error("AdminVagasService.toggleUrgencia", error as Error, { vagaId, urgente });
@@ -541,15 +599,18 @@ export class AdminVagasService {
       const endDate = new Date();
       endDate.setDate(endDate.getDate() + days);
 
-      const { data, error } = await db.from<VagaRow>("vagas").select(vagaSelect)
-        .eq("status", "published")
-        .not("expires_at", "is", null)
-        .gte("expires_at", now.toISOString())
-        .lte("expires_at", endDate.toISOString())
-        .order("expires_at", { ascending: true });
+      const rows = await fetchAllVagaRows<VagaRow>(() =>
+        db.from<VagaRow>("vagas").select(vagaSelect)
+          .eq("status", "published")
+          .not("expires_at", "is", null)
+          .gte("expires_at", now.toISOString())
+          .lte("expires_at", endDate.toISOString())
+          .order("expires_at", { ascending: true })
+          .order("id", { ascending: true }),
+      );
 
-      if (error) throw error;
-      return (data ?? []).map(mapRowToAdminVaga);
+      if (!rows) return [];
+      return rows.map(mapRowToAdminVaga);
     } catch (error) {
       logger.error("AdminVagasService.getVagasExpirando", error as Error, { days });
       return [];

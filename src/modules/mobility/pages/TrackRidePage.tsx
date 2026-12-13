@@ -27,6 +27,7 @@ import {
 import { RIDE_STATE } from "@/core/mobility/core/RideStateMachine";
 import { getRideStatusLabel } from "@/core/mobility/services/mobility.helpers";
 import { useSharedRideData } from "@/core/safety/hooks/useRideShare";
+import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
 import { incrementRideViewCount } from "@/core/mobility/services/mobility.mutations";
 
 function getPublicStatusLabel(status: string): string {
@@ -82,6 +83,7 @@ export default function TrackRidePage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
+        <MobilityOperationalSeo />
         <div className="text-center space-y-4 p-8">
           <div className="relative">
             <div className="w-20 h-20 border-4 border-primary/20 border-t-primary rounded-full animate-spin mx-auto" />
@@ -103,6 +105,7 @@ export default function TrackRidePage() {
   if (queryError || !data) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <MobilityOperationalSeo />
         <div className="max-w-md w-full text-center space-y-4">
           <div className="w-20 h-20 rounded-full bg-red-500/20 border-4 border-red-500/40 flex items-center justify-center mx-auto">
             <AlertTriangle className="h-10 w-10 text-red-400" />
@@ -122,6 +125,7 @@ export default function TrackRidePage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <MobilityOperationalSeo />
       <div className="bg-card border-b border-border">
         <div className="max-w-2xl mx-auto px-4 py-6">
           <div className="flex items-center justify-between">

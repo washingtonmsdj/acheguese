@@ -105,16 +105,18 @@ export async function updateClassified(
  */
 export async function deleteClassified(id: string, userId: string): Promise<boolean> {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("classifieds")
-      .update({ status: CLASSIFIED_STATUS.INACTIVE }) //  Atualiza status ao invs de is_active (que computed)
+      .update({ status: CLASSIFIED_STATUS.INACTIVE })
       .eq("id", id)
-      .eq("seller_id", userId); //  S o vendedor pode deletar
+      .eq("seller_id", userId)
+      .select("id");
 
     if (error) {
       logger.error("Error deleting classified:", error);
       throw error;
     }
+    if (!data?.length) throw new Error("Classificado não encontrado ou sem permissão.");
 
     return true;
   } catch (error) {

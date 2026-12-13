@@ -11,6 +11,7 @@ import {
   formatNotificationType,
   getPriorityBadge,
 } from "./AdminNotifications.helpers";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface AdminNotificationDetailDialogProps {
   notification: AdminNotificationRecord | null;
@@ -63,7 +64,7 @@ export function AdminNotificationDetailDialog({
                 Mensagem
               </p>
               <p className="whitespace-pre-wrap text-sm leading-6">
-                {notification.message || "Sem mensagem"}
+                {getFriendlyErrorMessage(notification, "Sem mensagem")}
               </p>
             </div>
 

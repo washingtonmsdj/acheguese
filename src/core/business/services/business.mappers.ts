@@ -253,6 +253,7 @@ export function mapBusinessDataToBusiness(
     total_products: data.total_products || 0,
     is_premium: data.is_premium || false,
     is_verified: data.is_verified || false,
+    metadata: data.metadata ?? undefined,
     can_post_vagas: data.can_post_vagas ?? true,
     slug: data.slug || undefined,
     formas_pagamento: paymentMethods,

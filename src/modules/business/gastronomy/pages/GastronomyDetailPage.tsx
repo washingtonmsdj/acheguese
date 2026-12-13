@@ -25,6 +25,7 @@ import { GastronomyDetailHeroSection } from "./GastronomyDetailHeroSection";
 import { GastronomyDetailMenuSection } from "./GastronomyDetailMenuSection";
 import { CategoryNav, ServiceBar } from "./GastronomyDetailNavigation";
 import { GastronomyDetailSeo } from "./GastronomyDetailSeo";
+import { menuCategorySectionId } from "./scrollspy";
 import { useGastronomyDetailMenu } from "./useGastronomyDetailMenu";
 
 interface GastronomyDetailPageProps {
@@ -161,6 +162,30 @@ function GastronomyDetailLivePage({
 
   const menuView = useGastronomyDetailMenu(menu);
 
+  // Chip de categoria: marca ativa e rola até a seção dela no cardápio
+  // empilhado (scrollspy mantém a ativa sincronizada na rolagem manual).
+  const handleSelectCategory = (categoryId: string) => {
+    menuView.setActiveCategory(categoryId);
+    // A primeira entrada é a pseudo-categoria "Todas": rola pro topo do
+    // cardápio. As demais rolam pra seção da própria categoria.
+    const targetId =
+      categoryId === menuView.categoriesWithAll[0]?.id
+        ? "cardapio"
+        : menuCategorySectionId(categoryId);
+    const target =
+      document.getElementById(targetId) ??
+      document.getElementById("cardapio");
+    if (!target) return;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
   const handleNavigate = () => {
     const lat = business?.address?.latitude;
     const lng = business?.address?.longitude;
@@ -242,7 +267,7 @@ function GastronomyDetailLivePage({
           <CategoryNav
             categories={menuView.categoriesWithAll}
             activeCategory={menuView.activeCategory}
-            onSelect={menuView.setActiveCategory}
+            onSelect={handleSelectCategory}
             itemCounts={menuView.itemCounts}
           />
         ) : null}

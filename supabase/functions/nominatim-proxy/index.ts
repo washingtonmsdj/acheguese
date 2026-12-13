@@ -25,9 +25,11 @@ import {
 } from '../_shared/security.ts';
 import { withCache, CACHE_TTL, generateCacheKey } from '../_shared/cache.ts';
 import {
+  fetchWithoutRedirect,
   isCommaSeparatedCountryCodes,
   isCountryCode,
-  trimTrailingSlashes,
+  readResponseTextWithLimit,
+  requirePublicHttpsBaseUrl,
 } from '../_shared/url_validation.ts';
 
 const ALLOWED_METHODS = 'GET, OPTIONS';
@@ -60,20 +62,12 @@ const NOMINATIM_ACCEPT_LANGUAGE = envOrDefault(
 );
 
 function getNominatimBaseUrl(): string {
-  const configuredUrl = envOrDefault('NOMINATIM_BASE_URL', DEFAULTS.baseUrl);
-  const parsedUrl = new URL(configuredUrl);
-
-  if (parsedUrl.protocol !== 'https:') {
-    throw new Error('NOMINATIM_BASE_URL must use https');
-  }
-
-  // Credentials and fragments are never meaningful for the upstream base and
-  // make configuration mistakes materially riskier.
-  if (parsedUrl.username || parsedUrl.password || parsedUrl.hash) {
-    throw new Error('NOMINATIM_BASE_URL must not contain credentials or fragments');
-  }
-
-  return trimTrailingSlashes(parsedUrl.toString());
+  // Fail-closed: só hostname público HTTPS, sem credencial/porta fora da
+  // padrão/host interno — env errada não vira SSRF para dentro da rede.
+  return requirePublicHttpsBaseUrl(
+    envOrDefault('NOMINATIM_BASE_URL', DEFAULTS.baseUrl),
+    'NOMINATIM_BASE_URL',
+  );
 }
 
 function readBooleanParam(value: string | null, fallback: string): string {
@@ -268,18 +262,28 @@ Deno.serve(async (req: Request) => {
     const data = await withCache(
       cacheKey,
       async () => {
-        const response = await fetch(nominatimUrl, {
-          headers: {
-            'User-Agent': NOMINATIM_USER_AGENT,
-            'Accept-Language': NOMINATIM_ACCEPT_LANGUAGE,
-          },
-        });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5_000);
+        let response: Response;
+        try {
+          response = await fetchWithoutRedirect(nominatimUrl, {
+            signal: controller.signal,
+            headers: {
+              'User-Agent': NOMINATIM_USER_AGENT,
+              'Accept-Language': NOMINATIM_ACCEPT_LANGUAGE,
+            },
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
 
         if (!response.ok) {
           throw new Error(`Nominatim upstream returned ${response.status}`);
         }
 
-        const rawBody = await response.text();
+        // Teto aplicado DURANTE a leitura (stream): o check antigo só
+        // contava caracteres depois de o corpo inteiro já estar em memória.
+        const rawBody = await readResponseTextWithLimit(response, 1_000_000);
         let parsedData: unknown;
         try {
           parsedData = JSON.parse(rawBody);

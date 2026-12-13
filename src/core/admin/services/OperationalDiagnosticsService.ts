@@ -1,3 +1,4 @@
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 
 export type TableHealthState = "ok" | "missing" | "error" | "not_provisioned";
@@ -38,12 +39,10 @@ function isMissingTable(error: unknown): boolean {
     return false;
   }
 
-  const candidate = error as { code?: string; message?: string; details?: string };
-  if (candidate.code && TABLE_NOT_FOUND_CODES.has(candidate.code)) {
-    return true;
-  }
+  const { code, message, details } = getErrorDetails(error);
+  if (code && TABLE_NOT_FOUND_CODES.has(code)) return true;
 
-  const haystack = `${candidate.message ?? ""} ${candidate.details ?? ""}`.toLowerCase();
+  const haystack = `${message} ${details}`.toLowerCase();
   return (
     haystack.includes("does not exist") ||
     haystack.includes("relation") ||

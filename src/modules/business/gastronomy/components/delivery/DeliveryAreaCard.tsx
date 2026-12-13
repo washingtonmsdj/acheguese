@@ -62,14 +62,16 @@ export function DeliveryAreaCard({
               <div className="flex items-center gap-2">
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon" className="h-11 w-11"
+                  aria-label={`Editar área ${area.name}`}
                   onClick={() => onEdit(area)}
                 >
                   <Edit className="w-4 h-4" />
                 </Button>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon" className="h-11 w-11"
+                  aria-label={`Excluir área ${area.name}`}
                   onClick={() => onDelete(area.id)}
                 >
                   <Trash2 className="w-4 h-4 text-destructive" />
@@ -112,6 +114,8 @@ export function DeliveryAreaCard({
             <Button
               variant="ghost"
               size="sm"
+              className="h-11"
+              aria-expanded={isExpanded}
               onClick={() => setIsExpanded(!isExpanded)}
             >
               {isExpanded ? (

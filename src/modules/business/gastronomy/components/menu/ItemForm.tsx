@@ -50,6 +50,7 @@ import {
   FeaturedField,
   MenuItemTextMetadataFields,
 } from './ItemFormMetadataFields';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function ItemForm({
   open,
@@ -115,7 +116,7 @@ export function ItemForm({
       form.setValue('image_url', upload.reference, { shouldDirty: true, shouldValidate: true });
       toast.success('Imagem enviada com sucesso.');
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao enviar imagem.';
+      const message = getFriendlyErrorMessage(error, 'Erro ao enviar imagem.');
       toast.error(message);
     } finally {
       setUploadingImage(false);
@@ -142,7 +143,7 @@ export function ItemForm({
                 <FormItem>
                   <FormLabel>Nome</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ex: Pizza Margherita" {...field} />
+                    <Input className="h-11" placeholder="Ex: Pizza Margherita" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

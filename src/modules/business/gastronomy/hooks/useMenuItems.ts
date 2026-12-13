@@ -12,6 +12,7 @@ import {
   type MenuItemsListOptions,
 } from '@/core/business/services/MenuService';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useMenuItems(
   menuId: string,
@@ -72,7 +73,7 @@ export function useMenuItems(
       toast.success('Item criado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao criar item: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao criar item. Tente novamente."));
     },
   });
 
@@ -93,7 +94,7 @@ export function useMenuItems(
       toast.success('Item atualizado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar item: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar item. Tente novamente."));
     },
   });
 
@@ -109,7 +110,7 @@ export function useMenuItems(
       toast.success('Item deletado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao deletar item: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao deletar item. Tente novamente."));
     },
   });
 
@@ -125,7 +126,7 @@ export function useMenuItems(
       toast.success(variables.isAvailable ? 'Item disponibilizado!' : 'Item pausado!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao alterar disponibilidade: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao alterar disponibilidade. Tente novamente."));
     },
   });
 

@@ -22,6 +22,7 @@ import { useSessionContext } from "@/core/session/hooks/useSessionContext";
 import { logger } from "@/shared/utils/logger";
 import { toast } from "sonner";
 import type { PricingRule } from "@/core/pricing/types";
+import { getFriendlyErrorMessage, getErrorDetails } from "@/shared/utils/friendlyError";
 
 interface PricingRuleDialogProps {
   open: boolean;
@@ -94,7 +95,7 @@ export function PricingRuleDialog({
 
       onSuccess();
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      const errorMessage = getFriendlyErrorMessage(err, "Não foi possível concluir agora. Tente novamente.");
       logger.error("Error saving pricing rule:", errorMessage);
 
       if (err instanceof PricingError && err.isConflict()) {
@@ -105,7 +106,7 @@ export function PricingRuleDialog({
         typeof err === "object" &&
         err !== null &&
         "code" in err &&
-        (err as { code?: string }).code === "23514"
+        getErrorDetails(err).code === "23514"
       ) {
         toast.error("Ja existe uma regra ativa para esta modalidade");
       } else {

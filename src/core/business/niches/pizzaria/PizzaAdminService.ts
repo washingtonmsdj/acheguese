@@ -118,11 +118,24 @@ async function upsertTable<T>(
   };
   const inputId = typeof input.id === "string" ? input.id : null;
 
-  const query = inputId
-    ? pizzaDb.from<T>(table).update(payload).eq("id", inputId).select().single()
-    : pizzaDb.from<T>(table).insert(payload).select().single();
+  if (inputId) {
+    // Filtrar tambem por business_id: sem isso, um id de outro negocio seria
+    // atualizado (e o payload ainda trocaria o dono da linha). Com o filtro,
+    // linha de outro negocio/inexistente/RLS volta vazia e vira erro claro,
+    // nao sucesso falso nem PGRST116 cru do .single().
+    const { data, error } = await pizzaDb
+      .from<T>(table)
+      .update(payload)
+      .eq("id", inputId)
+      .eq("business_id", resolvedBusinessId)
+      .select()
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("Item nao encontrado ou sem permissao para alterar.");
+    return data as T;
+  }
 
-  const { data, error } = await query;
+  const { data, error } = await pizzaDb.from<T>(table).insert(payload).select().single();
   if (error) throw error;
   return data as T;
 }
@@ -279,13 +292,17 @@ export class PizzaAdminService {
     await requireOwnership(businessId, userId);
     const resolvedBusinessId = await resolveGastronomyBusinessId(businessId);
 
-    const { error } = await supabase
+    // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+    const { data, error } = await supabase
       .from(table)
       .update({ is_available: isAvailable, updated_at: new Date().toISOString() })
       .eq("id", id)
-      .eq("business_id", resolvedBusinessId);
+      .eq("business_id", resolvedBusinessId)
+      .select("id");
 
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0)
+      throw new Error("Item nao encontrado ou sem permissao para alterar a disponibilidade.");
   }
 }
 

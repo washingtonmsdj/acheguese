@@ -18,6 +18,10 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Badge } from "@/shared/components/ui/badge";
 import { useTerritoryLabels } from "@/core/location";
+import { SEO } from "@/shared/components/seo/SEO";
+import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
 import { MobilidadeHeader } from "@/modules/mobility/components";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
@@ -118,8 +122,31 @@ export default function MobilidadeLandingPage({ resolved }: MobilidadeLandingPag
     return territoryLabels.name || "sua regiao";
   }, [territoryLabels]);
 
+  // Onda SEO 19: a landing de mobilidade nao emitia SEO nenhum —
+  // herdava titulo/robots/canonical do fallback da raiz e nao tinha
+  // BreadcrumbList. Robots pelo gate do modulo (moduleSeoRobots) e
+  // canonical pela home real do modulo (useMobilityUrls); a trilha
+  // estruturada so sai com o modulo indexavel (ondas 16/17).
+  const mobilityRobots = moduleSeoRobots("mobility");
+  const mobilityBreadcrumbSchema = mobilityRobots.startsWith("index")
+    ? generateBreadcrumbSchema([
+        { name: "Início", url: buildPublicAbsoluteUrl("/") },
+        {
+          name: "Mobilidade",
+          url: buildPublicAbsoluteUrl(mobilityUrls.home),
+        },
+      ])
+    : undefined;
+
   return (
     <div className="w-full min-h-full bg-background overflow-y-auto">
+      <SEO
+        title={`Mobilidade em ${territoryName}`}
+        description="Caronas e entregas entre vizinhos. Rapido, local e sem taxa de aplicativo."
+        url={mobilityUrls.home}
+        robots={mobilityRobots}
+        structuredData={mobilityBreadcrumbSchema}
+      />
       <MobilidadeHeader searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
       <CanonicalHero

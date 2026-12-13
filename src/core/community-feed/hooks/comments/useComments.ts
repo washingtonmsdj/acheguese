@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CommentService } from "@/core/comments/services";
 import type { CommentWithReplies } from "@/core/comments/types";
 import { logger } from "@/shared/utils/logger";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 export interface CommunityComment {
   id: string;
@@ -29,7 +30,7 @@ function mapComment(raw: CommentWithReplies): CommunityComment {
     content: raw.content,
     parent_id: raw.parent_id ?? null,
     created_at: raw.created_at,
-    likes_count: raw.likes_count,
+    likes_count: sanitizePostCount(raw.likes_count),
     is_liked: Boolean(raw.is_liked),
     replies: raw.replies.map(mapComment),
   };

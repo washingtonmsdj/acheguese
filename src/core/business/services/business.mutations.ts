@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * BUSINESS MUTATIONS - lifecycle owner de empresas.
  *
@@ -38,6 +39,14 @@ import { EntityContactService } from "@/core/contact";
 import { SessionService } from "@/core/session/services/SessionService";
 import { ProfileRpcService } from "@/core/profiles/services/ProfileRpcService";
 import { BusinessBrokerOutcomeUnknownError } from "./BusinessBrokerOutcomeUnknownError";
+import {
+  birthProvenanceSources,
+  buildProvenanceCapturePayload,
+  provenanceVerdict,
+  type DataSource,
+  type ProvenanceVerdict,
+} from "../dataProvenance";
+import { BusinessProvenanceService } from "./BusinessProvenanceService";
 import type {
   CreateBusinessInput,
   CreateProductInput,
@@ -371,6 +380,70 @@ function buildContactChannels(
 export interface BusinessCreationReceipt {
   profile_id: string;
   business_data_id: string | null;
+  /**
+   * Fonte de nascimento: `gravada` com veredito, `pendente` quando a
+   * empresa criou mas a gravação da fonte falhou (recaptura resolve, sem
+   * fingir), `sem-fonte` quando não havia link nem fonte explícita.
+   */
+  provenance: {
+    status: "gravada" | "pendente" | "sem-fonte";
+    verdict: ProvenanceVerdict;
+    recorded: number;
+  };
+}
+
+/**
+ * Fontes do nascimento: explícitas da captação + links oficiais que o dono
+ * declarou no cadastro. Explícita inválida recusa ANTES do broker — cadastro
+ * não nasce com fonte quebrada silenciosa.
+ */
+function resolveBirthSources(input: CreateBusinessInput): DataSource[] {
+  const explicit = input.provenance_sources ?? [];
+  const payload = buildProvenanceCapturePayload(explicit);
+  if (explicit.length > 0 && payload.length === 0) {
+    throw new Error(
+      "Fonte de captacao invalida: confira URL https, metodo e data de captura.",
+    );
+  }
+  const birth = birthProvenanceSources({
+    website: input.website,
+    instagram: input.instagram,
+    facebook: input.facebook,
+  });
+  const merged = buildProvenanceCapturePayload([...payload, ...birth]);
+  return merged.map(({ source_kind: _kind, ...source }) => source);
+}
+
+async function recordBirthProvenance(
+  profileId: string,
+  sources: DataSource[],
+): Promise<BusinessCreationReceipt["provenance"]> {
+  if (sources.length === 0) {
+    return { status: "sem-fonte", verdict: "sem-fonte", recorded: 0 };
+  }
+  try {
+    const result = await BusinessProvenanceService.recordCaptureSources(
+      profileId,
+      sources,
+    );
+    return {
+      status: "gravada",
+      verdict: result.verdict,
+      recorded: result.recorded,
+    };
+  } catch (error) {
+    // Empresa já criada: não desfaz nem finge fonte gravada. Fica pendente
+    // e a fila de recaptura cobra a fonte.
+    logger.error("[business.mutations] birth provenance pending", {
+      profileId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      status: "pendente",
+      verdict: provenanceVerdict({ sources }),
+      recorded: 0,
+    };
+  }
 }
 
 interface BusinessOperationReceipt {
@@ -406,7 +479,7 @@ async function reconcileBusinessOperation(
       lastError = error;
       logger.warn("[business.mutations] operation reconciliation read failed", {
         operationId,
-        message: error instanceof Error ? error.message : String(error),
+        message: extractErrorMessage(error),
       });
     }
   }
@@ -415,7 +488,7 @@ async function reconcileBusinessOperation(
     logger.error("[business.mutations] operation reconciliation exhausted", {
       operationId,
       message:
-        lastError instanceof Error ? lastError.message : String(lastError),
+        extractErrorMessage(lastError),
     });
   }
 
@@ -427,6 +500,7 @@ export async function createBusiness(
 ): Promise<BusinessCreationReceipt> {
   let operationId: string | undefined;
   let brokerDispatched = false;
+  let birthSources: DataSource[] = [];
 
   try {
     const user = await SessionService.getCurrentUser();
@@ -439,6 +513,10 @@ export async function createBusiness(
       input,
       false,
     ) as CreateBusinessInput;
+    birthSources = resolveBirthSources({
+      ...validatedInput,
+      provenance_sources: input.provenance_sources,
+    });
 
     let slug = validatedInput.slug;
     if (slug) {
@@ -512,6 +590,10 @@ export async function createBusiness(
     return {
       profile_id: result.data.profile_id,
       business_data_id: result.data.business_data_id ?? null,
+      provenance: await recordBirthProvenance(
+        result.data.profile_id,
+        birthSources,
+      ),
     };
   } catch (error) {
     if (brokerDispatched && operationId) {
@@ -520,6 +602,10 @@ export async function createBusiness(
         return {
           profile_id: reconciled.data.profile_id,
           business_data_id: reconciled.data.business_data_id ?? null,
+          provenance: await recordBirthProvenance(
+            reconciled.data.profile_id,
+            birthSources,
+          ),
         };
       }
       if (reconciled && !reconciled.success) {
@@ -531,12 +617,12 @@ export async function createBusiness(
       logger.error("[business.mutations] broker outcome unconfirmed", {
         operation: "create",
         operationId,
-        message: error instanceof Error ? error.message : String(error),
+        message: extractErrorMessage(error),
       });
       throw new BusinessBrokerOutcomeUnknownError("create", operationId);
     }
 
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     throw new Error(`Erro ao criar empresa: ${message}`);
   }
 }
@@ -686,12 +772,12 @@ export async function updateBusiness(
       logger.error("[business.mutations] broker outcome unconfirmed", {
         operation: "update",
         operationId,
-        message: error instanceof Error ? error.message : String(error),
+        message: extractErrorMessage(error),
       });
       throw new BusinessBrokerOutcomeUnknownError("update", operationId);
     }
 
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     throw new Error(`Erro ao atualizar empresa: ${message}`);
   }
 }
@@ -704,7 +790,7 @@ export async function deleteBusiness(id: string): Promise<void> {
       throw new Error(result.error || "Broker rejeitou exclusao da empresa");
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     throw new Error(`Erro ao deletar empresa: ${message}`);
   }
 }
@@ -741,7 +827,7 @@ export async function createProduct(
 
     return mapProductRecordToProduct(data as ProductRecord);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = extractErrorMessage(error);
     throw new Error(`Erro ao criar produto: ${message}`);
   }
 }

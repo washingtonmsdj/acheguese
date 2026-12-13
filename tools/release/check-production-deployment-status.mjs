@@ -1,3 +1,6 @@
+import { readResponseJsonBounded } from "../_shared/bounded-response.mjs";
+import { boundedFetchInit } from "../_shared/bounded-fetch.mjs";
+
 const DEFAULT_STATUS_CONTEXT = "Vercel";
 
 function requireEnv(name) {
@@ -25,15 +28,23 @@ if (statusUrl.protocol !== "https:") {
   throw new Error("GitHub API URL must use HTTPS.");
 }
 
-const response = await fetch(statusUrl, {
-  headers: {
-    accept: "application/vnd.github+json",
-    authorization: "Bearer " + token,
-    "x-github-api-version": "2022-11-28",
-  },
-  cache: "no-store",
-  redirect: "error",
-});
+// Bearer no header: timeout de 30s e redirect recusado via política
+// única das ferramentas (onda 19) — antes só o redirect era declarado
+// e um servidor que nunca responde pendurava o job.
+const response = await fetch(
+  statusUrl,
+  boundedFetchInit(
+    {
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: "Bearer " + token,
+        "x-github-api-version": "2022-11-28",
+      },
+      cache: "no-store",
+    },
+    30_000,
+  ),
+);
 
 if (!response.ok) {
   throw new Error(
@@ -45,7 +56,9 @@ if (!response.ok) {
   );
 }
 
-const payload = await response.json();
+// Teto de 1 MB durante a leitura (onda 18): o status do commit é um
+// JSON pequeno; corpo maior é resposta fora do contrato.
+const payload = await readResponseJsonBounded(response, 1024 * 1024);
 const statuses = Array.isArray(payload?.statuses) ? payload.statuses : [];
 const providerStatus = statuses.find(
   (status) => status?.context === statusContext,

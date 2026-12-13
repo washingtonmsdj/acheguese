@@ -3,6 +3,8 @@ import { ArrowLeft, Building2, Car, Star, Trophy, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
+import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
+import { SEO } from "@/shared/components/seo/SEO";
 
 export default function RankingPage() {
   const navigate = useNavigate();
@@ -10,6 +12,16 @@ export default function RankingPage() {
 
   return (
     <main className="min-h-screen bg-territory-canvas text-territory-ink">
+      {/* Onda SEO 21: rankings nao emitiam SEO nenhum — herdavam o
+          fallback indexavel da raiz mesmo com a gamificacao pausada e
+          as projecoes sem dados certificados. Robots pelo gate do
+          modulo; sem canonical (a pagina nao tem rota publica real
+          registrada — nao inventar URL). */}
+      <SEO
+        title="Rankings da comunidade"
+        description="Rankings de mobilidade, pessoas e empresas da comunidade no Achegue-se."
+        robots={moduleSeoRobots("gamification")}
+      />
       <header className="sticky top-0 z-40 border-b border-territory-border bg-territory-canvas/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4 sm:px-6">
           <button type="button" onClick={() => navigate(-1)} className="rounded-full p-2 text-territory-muted transition-colors hover:bg-territory-raised hover:text-territory-ink" aria-label="Voltar">

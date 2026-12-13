@@ -22,6 +22,7 @@ import {
   formatNotificationType,
   getPriorityBadge,
 } from "./AdminNotifications.helpers";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface AdminNotificationsQueueProps {
   notifications?: AdminNotificationListResult;
@@ -108,7 +109,7 @@ export function AdminNotificationsQueue({
                     <div className="space-y-0.5">
                       <div className="font-medium">{notification.title}</div>
                       <div className="line-clamp-2 text-xs text-muted-foreground">
-                        {notification.message || "Sem mensagem"}
+                        {getFriendlyErrorMessage(notification, "Sem mensagem")}
                       </div>
                     </div>
                   </TableCell>

@@ -72,9 +72,8 @@ export function GastronomyDeliveryDestinationPanel({
             {showCurrentLocationAction && (
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-3 text-xs"
+                className="h-11 min-h-[44px] rounded-full px-4 text-xs"
                 onClick={onUseCurrentLocation}
                 disabled={isBusy}
               >
@@ -88,9 +87,8 @@ export function GastronomyDeliveryDestinationPanel({
             )}
             <Button
               type="button"
-              size="sm"
               variant="ghost"
-              className="h-8 rounded-full px-3 text-xs"
+              className="h-11 min-h-[44px] rounded-full px-4 text-xs"
               onClick={onOpenEditor}
             >
               <Settings2 className="mr-1 h-3.5 w-3.5" />
@@ -136,14 +134,14 @@ export function GastronomyDeliveryDestinationPanel({
               ? 'Rua, número e bairro'
               : 'CEP, rua, número, bairro e cidade'
           }
-          className="h-10 text-sm"
+          className="h-11 text-sm"
           aria-label="Endereço de entrega"
         />
         <Button
           type="button"
           onClick={onSubmitAddress}
           disabled={isResolvingAddress || !hasAddressQuery}
-          className="h-10 rounded-xl px-4 text-sm"
+          className="h-11 rounded-xl px-4 text-sm"
         >
           {isResolvingAddress ? (
             <>
@@ -164,8 +162,7 @@ export function GastronomyDeliveryDestinationPanel({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-11 min-h-[44px] rounded-full px-4 text-xs"
             onClick={onUseCurrentLocation}
             disabled={isLocatingUser}
           >
@@ -182,8 +179,7 @@ export function GastronomyDeliveryDestinationPanel({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-11 min-h-[44px] rounded-full px-4 text-xs"
             onClick={onUseSavedAddress}
           >
             <Home className="mr-1 h-3.5 w-3.5" />
@@ -195,8 +191,7 @@ export function GastronomyDeliveryDestinationPanel({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-11 min-h-[44px] rounded-full px-4 text-xs"
             onClick={onCloseEditor}
           >
             Fechar

@@ -9,6 +9,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { GeolocationService } from '@/shared/services/GeolocationService';
 import { locationGeocodingService } from '../services/LocationGeocodingService';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface GeoSuggestion {
   districtName: string | null;
@@ -84,7 +85,7 @@ export function useGeolocation(): UseGeolocationResult {
       });
     } catch (err: unknown) {
       if (!(err instanceof Error && err.name === 'AbortError')) {
-        setError(err instanceof Error ? err.message : 'Erro ao detectar localização');
+        setError(getFriendlyErrorMessage(err, 'Erro ao detectar localização'));
       }
     } finally {
       setLoading(false);

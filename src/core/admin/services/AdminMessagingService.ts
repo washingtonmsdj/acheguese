@@ -49,19 +49,62 @@ type ProfileSummaryRow = {
   avatar_url?: string | null;
 };
 
+type ErrorLike = { message?: string | null; code?: string | null } | null;
+
+type PagedTableClient<TRow> = PromiseLike<{
+  data: TRow[] | null;
+  error: ErrorLike;
+}> & {
+  range(from: number, to: number): PagedTableClient<TRow>;
+};
+
+const AGGREGATE_PAGE_SIZE = 1000;
+
+// Onda 19: pagina com `.range()` ate esgotar o conjunto — sem o
+// teto silencioso de 1000 linhas de uma consulta unica do
+// PostgREST. Erro em qualquer pagina devolve null e o metodo
+// preserva sua postura (lancar) — nada de numero parcial
+// disfarcado de total.
+async function fetchAllMessagingRows<TRow>(
+  buildQuery: () => PagedTableClient<TRow>,
+): Promise<TRow[] | null> {
+  const rows: TRow[] = [];
+  let from = 0;
+
+  for (;;) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + AGGREGATE_PAGE_SIZE - 1,
+    );
+    if (error) return null;
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < AGGREGATE_PAGE_SIZE) return rows;
+    from += AGGREGATE_PAGE_SIZE;
+  }
+}
+
 class AdminMessagingServiceClass {
   private readonly db = supabase as unknown as AdminSupabaseClient;
 
   async getStats(): Promise<MessagingStats> {
     try {
-      const [convResult, msgResult] = await Promise.all([
-        this.db.from("conversations").select("status, is_active"),
+      const [convRows, msgResult] = await Promise.all([
+        fetchAllMessagingRows<ConversationStatsRow>(
+          () =>
+            this.db
+              .from("conversations")
+              .select("status, is_active")
+              .order("id", { ascending: true }) as unknown as PagedTableClient<ConversationStatsRow>,
+        ),
         this.db.from("messages").select("id", { count: "exact", head: true }),
       ]);
 
-      if (convResult.error) {
-        logger.error("Error fetching conversations stats:", convResult.error);
-        throw convResult.error;
+      if (!convRows) {
+        throw new Error(
+          "AdminMessagingService.getStats: falha ao ler as conversas",
+        );
       }
 
       if (msgResult.error) {
@@ -69,7 +112,7 @@ class AdminMessagingServiceClass {
         throw msgResult.error;
       }
 
-      const rows: ConversationStatsRow[] = convResult.data || [];
+      const rows: ConversationStatsRow[] = convRows;
       return {
         totalConversations: rows.length,
         activeConversations: rows.filter((conversation) => conversation.is_active).length,

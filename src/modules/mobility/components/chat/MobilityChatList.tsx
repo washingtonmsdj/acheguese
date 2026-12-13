@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   ArrowRight,
   Car,
@@ -179,7 +180,9 @@ export function MobilityChatList({ role }: MobilityChatListProps) {
                 conversation.last_message_at || conversation.updated_at,
               unread_count: Number(conversation.unread_count) || 0,
               ride_price:
-                conversation.final_price ?? conversation.suggested_price ?? 0,
+                parseFareMoney(conversation.final_price) ??
+                parseFareMoney(conversation.suggested_price) ??
+                0,
             };
           }),
         );

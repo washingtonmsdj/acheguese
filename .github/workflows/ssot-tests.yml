@@ -113,8 +113,28 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Cache Playwright browsers (shared across jobs)
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
       - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system deps (browser cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Cache E2E preview build (exact build-input hash)
+        uses: actions/cache@v4
+        with:
+          path: .e2e-dist/ci
+          key: e2e-dist-${{ runner.os }}-${{ hashFiles('src/**', 'api/**', 'public/**', 'index.html', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json', '.env', '.env.production', 'package-lock.json', 'tools/release/run-preview-e2e.mjs') }}-fixture-v1
 
       - name: Run deterministic public territorial E2E
         run: npm run test:e2e:ci
@@ -125,6 +145,9 @@ jobs:
           {
             echo "## Remote-only E2E contract"
             echo "The suite uses browser-level public API fixtures and performs no database mutation."
+            echo "Community feed: fail-closed while the module is paused; feed resilience runs automatically once it is active."
+            echo "Served from a Vite preview build (tools/release/run-preview-e2e.mjs), not the dev server, so tests do not pay module compile time."
+            echo "Preview dist and Playwright browsers are restored from actions/cache; dist reuse only on exact build-input hash hit."
             echo "No local Supabase, Docker, service-role key, or Production seed is required."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -202,8 +225,22 @@ jobs:
       - name: Preflight authenticated fixture broker
         run: npx tsx tools/release/preflight-authenticated-e2e-broker.ts
 
+      - name: Cache Playwright browsers (shared across jobs)
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
       - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system deps (browser cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Run authenticated Account and Business lifecycle E2E
         run: npm run test:e2e:account-authenticated

@@ -11,6 +11,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import {
   getAllSecurityHeaders,
   isOriginAllowed,
@@ -55,7 +56,7 @@ Deno.serve(async (req: Request) => {
   if (cronAuthError) return cronAuthError;
 
   try {
-    const supabaseClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const supabaseClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch());
     const startTime = Date.now();
 
     const { data, error } = await supabaseClient.rpc('process_dispatch_timeouts');

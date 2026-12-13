@@ -3,6 +3,8 @@
  *
  * Ouve mudanças de viewport e dispara fetch de entidades dentro dos bounds.
  * Debounced para evitar spam de requisições durante pan/zoom.
+ * Cada camada tem um portão anti-obsoleto (`searchRequestGate`): só a
+ * resposta da busca mais recente da camada é aplicada.
  *
  * SSOT: consome MapViewportService via useMapViewport.
  * Não conhece providers. Não acessa banco diretamente.
@@ -11,6 +13,10 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react';
+import {
+  createSearchRequestGate,
+  type SearchRequestGate,
+} from '@/shared/utils/searchRequestGate';
 import type { BoundingBox, MapLayerKey, MapMarker } from '../types/core';
 
 /**
@@ -204,18 +210,25 @@ export function useMapViewportFetch({
   const [errors, setErrors] = useState<Partial<Record<MapLayerKey, string>>>({});
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const abortControllersRef = useRef<Map<MapLayerKey, AbortController>>(new Map());
+  // Portão anti-obsoleto por camada (onda 13): cada fetch novo invalida
+  // o anterior da mesma camada. Substitui a antiga maquinaria de
+  // AbortController, que era letra morta — nenhum controller era
+  // registrado e o tipo LayerFetcher nem aceita `signal`, então a
+  // resposta lenta dos bounds anteriores sobrescrevia a dos atuais.
+  const layerGatesRef = useRef<Map<MapLayerKey, SearchRequestGate>>(new Map());
   // Keep fetchers in a ref so callbacks don't need to re-create when fetchers object identity changes
   const fetchersRef = useRef(fetchers);
   fetchersRef.current = fetchers;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
-  // Cancelar fetches em andamento para uma camada
-  const cancelFetch = useCallback((key: MapLayerKey) => {
-    const controller = abortControllersRef.current.get(key);
-    controller?.abort();
-    abortControllersRef.current.delete(key);
+  const getLayerGate = useCallback((key: MapLayerKey): SearchRequestGate => {
+    let gate = layerGatesRef.current.get(key);
+    if (!gate) {
+      gate = createSearchRequestGate();
+      layerGatesRef.current.set(key, gate);
+    }
+    return gate;
   }, []);
 
   // Fetch de uma camada específica
@@ -224,28 +237,36 @@ export function useMapViewportFetch({
       const fetcher = getFetcherByKey(fetchersRef.current, key);
       if (!fetcher) return;
 
-      cancelFetch(key);
+      const gate = getLayerGate(key);
+      const token = gate.begin();
 
       setLoadingLayers((prev) => new Set([...prev, key]));
       setErrors((prev) => withoutLayerError(prev, key));
 
       try {
         const markers = await fetcher(bounds);
+        // Resposta de bounds anteriores: não sobrescreve a camada.
+        if (!gate.isCurrent(token)) return;
         setLayerData((prev) => withLayerMarkers(prev, key, markers));
       } catch (err) {
+        if (!gate.isCurrent(token)) return;
         if (err instanceof Error && err.name === 'AbortError') return;
         const message = err instanceof Error ? err.message : 'Erro ao buscar dados';
         setErrors((prev) => withLayerError(prev, key, message));
         onErrorRef.current?.(key, err instanceof Error ? err : new Error(message));
       } finally {
-        setLoadingLayers((prev) => {
-          const next = new Set(prev);
-          next.delete(key);
-          return next;
-        });
+        // Só a busca atual encerra o próprio loading: o finally da
+        // busca velha não apaga o loading da busca nova em voo.
+        if (gate.isCurrent(token)) {
+          setLoadingLayers((prev) => {
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+        }
       }
     },
-    [cancelFetch]
+    [getLayerGate]
   );
 
   // Fetch de todas as camadas com fetcher registrado
@@ -267,19 +288,26 @@ export function useMapViewportFetch({
     [fetchLayer, debounceMs, minZoom]
   );
 
-  // Limpar dados de uma camada
+  // Limpar dados de uma camada: invalida a busca em voo pra resposta
+  // tardia não repovoar a camada que acabou de ser limpa.
   const clearLayer = useCallback((key: MapLayerKey) => {
-    cancelFetch(key);
+    getLayerGate(key).invalidate();
     setLayerData((prev) => withoutLayerData(prev, key));
-  }, [cancelFetch]);
+    setLoadingLayers((prev) => {
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  }, [getLayerGate]);
 
-  // Cleanup no unmount
+  // Cleanup no unmount: cancela o debounce e invalida todas as buscas
+  // em voo (resposta tardia não aplica estado em componente desmontado).
   useEffect(() => {
     const debounceTimer = debounceTimerRef;
-    const abortControllers = abortControllersRef;
+    const layerGates = layerGatesRef;
     return () => {
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
-      abortControllers.current.forEach((ac) => ac.abort());
+      layerGates.current.forEach((gate) => gate.invalidate());
     };
   }, []);
 

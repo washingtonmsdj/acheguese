@@ -95,7 +95,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
               Gerencie os bairros atendidos por esta área
             </CardDescription>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
+          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Fechar" onClick={onClose}>
             <X className="w-4 h-4" />
           </Button>
         </div>
@@ -173,7 +173,8 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                   </div>
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="icon" className="h-11 w-11"
+                    aria-label={`Excluir bairro ${n.neighborhood_name}`}
                     onClick={() => setNeighborhoodToDelete(n)}
                     disabled={isDeleting}
                   >
@@ -196,7 +197,8 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
               <h4 className="font-medium">Adicionar Bairro</h4>
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon" className="h-11 w-11"
+                aria-label="Fechar formulário"
                 onClick={() => setIsAddingState(false)}
               >
                 <X className="w-4 h-4" />
@@ -208,7 +210,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                 <Label htmlFor="neighborhood-name">
                   Nome do Bairro <span className="text-destructive">*</span>
                 </Label>
-                <Input
+                <Input className="h-11"
                   id="neighborhood-name"
                   placeholder="Ex: Centro"
                   value={formData.neighborhood_name}
@@ -225,7 +227,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                 <Label htmlFor="city">
                   Cidade <span className="text-destructive">*</span>
                 </Label>
-                <Input
+                <Input className="h-11"
                   id="city"
                   placeholder="Ex: São Paulo"
                   value={formData.city}
@@ -239,7 +241,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                 <Label htmlFor="state">
                   Estado (UF) <span className="text-destructive">*</span>
                 </Label>
-                <Input
+                <Input className="h-11"
                   id="state"
                   placeholder="Ex: SP"
                   maxLength={2}
@@ -266,7 +268,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="custom-fee">Taxa (R$)</Label>
-                <Input
+                <Input className="h-11"
                   id="custom-fee"
                   type="number"
                   min="0"
@@ -284,7 +286,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
 
               <div className="space-y-2">
                 <Label htmlFor="custom-minimum">Mínimo (R$)</Label>
-                <Input
+                <Input className="h-11"
                   id="custom-minimum"
                   type="number"
                   min="0"
@@ -302,7 +304,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
 
               <div className="space-y-2">
                 <Label htmlFor="custom-time">Tempo (min)</Label>
-                <Input
+                <Input className="h-11"
                   id="custom-time"
                   type="number"
                   min="1"

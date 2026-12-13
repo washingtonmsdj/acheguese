@@ -10,6 +10,7 @@ import { logger } from "@/shared/utils/logger";
 import { formatBrl } from "@/shared/utils/currency";
 import { toast } from "sonner";
 import type { PricingRule } from "@/core/pricing/types";
+import { getFriendlyErrorMessage, getErrorDetails } from "@/shared/utils/friendlyError";
 
 interface PricingRulesListProps {
   rules: PricingRule[];
@@ -51,7 +52,7 @@ export function PricingRulesList({
       );
       onRefetch();
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      const errorMessage = getFriendlyErrorMessage(err, "Não foi possível concluir agora. Tente novamente.");
       logger.error("Error toggling rule:", errorMessage);
 
       if (err instanceof PricingError && err.isConflict()) {
@@ -62,7 +63,7 @@ export function PricingRulesList({
         typeof err === "object" &&
         err !== null &&
         "code" in err &&
-        (err as { code?: string }).code === "23514"
+        getErrorDetails(err).code === "23514"
       ) {
         toast.error("Não é possível desativar a única regra ativa desta modalidade");
       } else {

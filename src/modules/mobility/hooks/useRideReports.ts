@@ -16,6 +16,7 @@ import { RideReportsService, type CreateReportInput, type RideReport } from "@/c
 import { MOBILITY_QUERY_KEYS } from "@/core/mobility/constants";
 import { toast } from "sonner";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useRideReports() {
   const { user } = useAuth();
@@ -57,7 +58,7 @@ export function useRideReports() {
     },
     onError: (error: Error) => {
       logger.error("useRideReports.createReport", error);
-      toast.error(`Erro ao enviar report: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao enviar o relato. Tente novamente."));
     },
   });
 

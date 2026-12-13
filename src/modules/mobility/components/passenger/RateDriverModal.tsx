@@ -89,7 +89,7 @@ export function RateDriverModal({
 
         {ride?.driver ? (
           <div className="mb-2 flex items-center gap-3 rounded-xl border border-border bg-secondary/50 p-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-category-mobility/15 font-bold text-category-mobility">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-category-mobility/15 font-bold text-category-mobility-text">
               {driverName.charAt(0).toUpperCase() || <Car className="h-5 w-5" />}
             </div>
             <div className="min-w-0">

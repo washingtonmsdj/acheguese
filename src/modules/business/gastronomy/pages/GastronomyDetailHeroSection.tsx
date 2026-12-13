@@ -81,7 +81,7 @@ export function GastronomyDetailHeroSection({
           type="button"
           size="icon"
           variant="ghost"
-          className="h-10 w-10 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60"
+          className="h-11 w-11 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60"
           onClick={onBack}
           aria-label="Voltar"
         >
@@ -94,7 +94,7 @@ export function GastronomyDetailHeroSection({
             size="icon"
             variant="ghost"
             className={cn(
-              'h-10 w-10 rounded-full backdrop-blur-sm transition-all',
+              'h-11 w-11 rounded-full backdrop-blur-sm transition-all',
               isFavorited
                 ? 'bg-territory-error/85 text-territory-on-image hover:bg-territory-error'
                 : 'bg-black/40 text-white hover:bg-black/60'
@@ -108,7 +108,7 @@ export function GastronomyDetailHeroSection({
             type="button"
             size="icon"
             variant="ghost"
-            className="h-10 w-10 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60"
+            className="h-11 w-11 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60"
             onClick={onShare}
             aria-label="Compartilhar estabelecimento"
           >

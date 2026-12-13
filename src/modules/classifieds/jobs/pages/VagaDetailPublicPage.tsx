@@ -48,6 +48,9 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Separator } from "@/shared/components/ui/separator";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { SEO } from "@/shared/components/seo/SEO";
+import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { jobPublicRoutes } from "@/core/work-opportunities/routes/jobPublicRoutes";
@@ -277,6 +280,89 @@ function ListSection({
   );
 }
 
+
+// JobPosting (Google for Jobs): só vaga ativa E módulo jobs ativo no
+// registry — vaga encerrada/expirada ou módulo pausado não emite rich
+// result. Salário sem período conhecido não vira baseSalary inventado;
+// CLT sem jornada conhecida não vira FULL_TIME inventado.
+function buildJobPostingSchema(
+  vaga: Vaga,
+  pageUrl: string | undefined,
+  city: string | undefined,
+  state: string | undefined,
+): Record<string, unknown> | undefined {
+  if (!isVagaActive(vaga) || !isProductModuleEnabled("jobs")) return undefined;
+
+  const contrato = vaga.contrato.toLowerCase();
+  const employmentType =
+    contrato === "pj" || contrato === "freelancer" || contrato === "freelance"
+      ? "CONTRACTOR"
+      : contrato.includes("estag") || contrato === "aprendiz"
+        ? "INTERN"
+        : contrato.includes("tempor")
+          ? "TEMPORARY"
+          : undefined;
+  const modalidade = vaga.modalidade.toLowerCase();
+  const isRemote = modalidade === "remoto";
+  const datePosted = vaga.publishedAt ?? vaga.createdAt;
+  const validThrough =
+    vaga.expiresAt && vaga.expiresAt.getTime() > Date.now()
+      ? vaga.expiresAt.toISOString()
+      : undefined;
+  const descriptionParts = [
+    vaga.descricao,
+    vaga.responsabilidades.length > 0
+      ? `Responsabilidades: ${vaga.responsabilidades.join("; ")}`
+      : "",
+    vaga.requisitos.length > 0
+      ? `Requisitos: ${vaga.requisitos.join("; ")}`
+      : "",
+    vaga.beneficios.length > 0
+      ? `Benefícios: ${vaga.beneficios.join("; ")}`
+      : "",
+  ].filter((part) => part.trim().length > 0);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: vaga.titulo,
+    description: descriptionParts.join("\n\n"),
+    ...(datePosted && !Number.isNaN(datePosted.getTime())
+      ? { datePosted: datePosted.toISOString() }
+      : {}),
+    ...(validThrough ? { validThrough } : {}),
+    ...(employmentType ? { employmentType } : {}),
+    hiringOrganization: {
+      "@type": "Organization",
+      name: vaga.empresaNome,
+      ...(vaga.empresaLogoUrl ? { logo: vaga.empresaLogoUrl } : {}),
+    },
+    ...(isRemote
+      ? {
+          jobLocationType: "TELECOMMUTE",
+          applicantLocationRequirements: {
+            "@type": "Country",
+            name: "BR",
+          },
+        }
+      : {
+          jobLocation: {
+            "@type": "Place",
+            address: {
+              "@type": "PostalAddress",
+              ...((city || vaga.bairroNome)
+                ? { addressLocality: city || vaga.bairroNome }
+                : {}),
+              ...(state ? { addressRegion: state.toUpperCase() } : {}),
+              addressCountry: "BR",
+            },
+          },
+        }),
+    ...(pageUrl ? { url: buildPublicAbsoluteUrl(pageUrl) } : {}),
+    directApply: vaga.applicationChannel === "internal",
+  };
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // MAIN PAGE
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -317,6 +403,16 @@ export default function VagaDetailPublicPage() {
   const pageDescription = vaga
     ? `Vaga de ${vaga.titulo} na ${vaga.empresaNome}. ${vaga.resumo || vaga.descricao.slice(0, 150)}...`
     : "Detalhes da vaga de emprego";
+  // Canonical territorial self (mesma rota do sitemap/TerritorialSEO);
+  // slug canônico da vaga vence o param (link antigo não duplica índice).
+  const canonicalSlug = (vaga?.slug || slug || "").trim();
+  const pageUrl = canonicalSlug
+    ? jobPublicRoutes.detail({
+        state: routeState,
+        city: routeCity,
+        slug: canonicalSlug,
+      })
+    : undefined;
 
   // Handlers
   const handleShare = useCallback(async () => {
@@ -451,6 +547,11 @@ export default function VagaDetailPublicPage() {
   if (isError || !vaga) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4">
+        <SEO
+          title="Vaga não encontrada"
+          description="A vaga que você procura não existe, foi encerrada ou expirou."
+          noIndex
+        />
         <Briefcase className="h-16 w-16 text-muted-foreground/30 mb-4" />
         <h1 className="text-2xl font-bold text-foreground mb-2">
           Vaga não encontrada
@@ -467,10 +568,31 @@ export default function VagaDetailPublicPage() {
   }
 
   const statusBadge = getStatusBadge(vaga);
+  // Onda SEO 16: schema calculado uma vez — JobPosting e o
+  // BreadcrumbList standalone compartilham o mesmo gate (onda 11).
+  const jobPostingSchema = buildJobPostingSchema(vaga, pageUrl, city, state);
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground">
-      <SEO title={pageTitle} description={pageDescription} />
+      <SEO
+        title={pageTitle}
+        description={pageDescription}
+        url={pageUrl}
+        image={vaga.ogImageUrl || vaga.empresaLogoUrl || undefined}
+        noIndex={!isVagaActive(vaga) || !isProductModuleEnabled("jobs")}
+        structuredData={[
+          ...(jobPostingSchema ? [jobPostingSchema] : []),
+          ...(jobPostingSchema && pageUrl
+            ? [
+                generateBreadcrumbSchema([
+                  { name: "Início", url: buildPublicAbsoluteUrl("/") },
+                  { name: "Vagas", url: buildPublicAbsoluteUrl(listUrl) },
+                  { name: vaga.titulo, url: buildPublicAbsoluteUrl(pageUrl) },
+                ]),
+              ]
+            : []),
+        ]}
+      />
 
       {/* ── NAVBAR ──────────────────────────────────────────── */}
       <nav className="sticky top-0 z-50 bg-card/95 backdrop-blur-md border-b border-border">

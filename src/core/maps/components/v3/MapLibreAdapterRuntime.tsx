@@ -23,6 +23,7 @@ import { getMarkerConfig } from '../../config/markerConfig';
 import { useRobustGeolocation } from '@/shared/hooks';
 import { useMapClustering } from '../../hooks/useMapClustering';
 import { MapSearchControl } from './controls/MapSearchControl';
+import { matchesMapEntitySearch } from '../../utils/mapMarkerSearch';
 import { MapLocationControl } from './controls/MapLocationControl';
 import { MapLayerControl } from './controls/MapLayerControl';
 import { MapTerritoryControl } from './controls/MapTerritoryControl';
@@ -797,11 +798,7 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
 
       // Filtro de busca
       if (searchQuery.trim() && controls?.search) {
-        const query = searchQuery.toLowerCase();
-        result = result.filter((m) =>
-          m.title?.toLowerCase().includes(query) ||
-          (m.metadata?.category as string | undefined)?.toLowerCase().includes(query),
-        );
+        result = result.filter((m) => matchesMapEntitySearch(m, searchQuery));
       }
 
       // Filtro de camadas — só aplica se houver controle de camadas configurado

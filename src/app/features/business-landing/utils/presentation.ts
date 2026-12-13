@@ -1,4 +1,9 @@
 import { getOpeningStatus } from "@/core/business/utils/openingHoursHelpers";
+import {
+  compareNearbyRating,
+  normalizeNearbyRating,
+} from "@/core/nearby/utils/nearbyRating";
+import { resolveVerifiedSeal } from "@/core/business/dataProvenance";
 import type { Business as CoreBusiness } from "@/core/business/types/Business";
 import type {
   Business,
@@ -92,6 +97,10 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
     normalizeCoordinate(location?.canonical_lng) ??
     0;
   const openingStatus = getOpeningStatus(business.horario_funcionamento);
+  const seal = resolveVerifiedSeal({
+    isVerified: business.is_verified,
+    metadata: business.metadata,
+  });
 
   return {
     id: business.id,
@@ -100,7 +109,7 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
     slug: business.slug,
     category: business.category || "Outros",
     subcategoria: business.subcategoria,
-    rating: business.rating || 0,
+    rating: normalizeNearbyRating(business.rating),
     reviews: business.total_reviews || 0,
     distance: "N/A",
     walkTime: "N/A",
@@ -124,7 +133,8 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
     website: business.website || "",
     logoUrl: business.logo_url || null,
     is_premium: business.is_premium,
-    is_verified: business.is_verified,
+    is_verified: seal.showSeal,
+    provenance_verdict: seal.verdict,
     geographic_path: business.geographic_path ?? business.location?.geographic_path,
     horario_funcionamento: business.horario_funcionamento,
     formas_pagamento: business.formas_pagamento,
@@ -157,12 +167,12 @@ export function buildBusinessHighlights(
     (left, right) =>
       right.neighborRecs - left.neighborRecs ||
       right.favoritesCount - left.favoritesCount ||
-      right.rating - left.rating,
+      compareNearbyRating(left.rating, right.rating),
   );
   const sortedVerified = [...businesses].sort(
     (left, right) =>
       Number(right.is_verified) - Number(left.is_verified) ||
-      right.rating - left.rating ||
+      compareNearbyRating(left.rating, right.rating) ||
       right.reviews - left.reviews,
   );
   const sortedRecent = [...businesses].sort((left, right) => {
@@ -206,7 +216,7 @@ export function sortBusinesses(
     case "rating":
       return items.sort(
         (left, right) =>
-          right.rating - left.rating ||
+          compareNearbyRating(left.rating, right.rating) ||
           right.reviews - left.reviews ||
           right.neighborRecs - left.neighborRecs,
       );
@@ -221,7 +231,7 @@ export function sortBusinesses(
         (left, right) =>
           right.neighborRecs - left.neighborRecs ||
           right.favoritesCount - left.favoritesCount ||
-          right.rating - left.rating,
+          compareNearbyRating(left.rating, right.rating),
       );
     case "recent":
       return items.sort((left, right) => {
@@ -235,7 +245,7 @@ export function sortBusinesses(
         (left, right) =>
           Number(right.is_verified) - Number(left.is_verified) ||
           right.neighborRecs - left.neighborRecs ||
-          right.rating - left.rating ||
+          compareNearbyRating(left.rating, right.rating) ||
           right.reviews - left.reviews,
       );
   }

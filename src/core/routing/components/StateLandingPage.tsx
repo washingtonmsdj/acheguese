@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { TERRITORY_CONFIG } from '@/core/routing/config/territory';
 import { getStateData, getActiveCitiesByState } from '@/core/landing/services/LandingService';
+import { SEO } from '@/shared/components/seo/SEO';
 
 interface CityItem {
   id: string;
@@ -84,6 +85,10 @@ export function StateLandingPage({ NotFoundComponent }: StateLandingPageProps = 
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
+        <SEO
+          title={state?.toUpperCase() || 'Estado'}
+          url={state ? `/${state}` : undefined}
+        />
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
@@ -96,6 +101,7 @@ export function StateLandingPage({ NotFoundComponent }: StateLandingPageProps = 
 
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-8 text-center">
+        <SEO title="Estado não encontrado" noIndex />
         <Map className="h-12 w-12 text-muted-foreground" />
         <p className="text-lg font-semibold text-foreground">Estado não encontrado</p>
         <p className="text-sm text-muted-foreground max-w-sm">
@@ -115,6 +121,11 @@ export function StateLandingPage({ NotFoundComponent }: StateLandingPageProps = 
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      <SEO
+        title={stateData?.full_name || stateData?.name || stateCode}
+        description={`Descubra as cidades ativas em ${stateData?.name || stateCode} e explore empresas, serviços e a vida dos bairros.`}
+        url={state ? `/${state}` : undefined}
+      />
       {/* Hero */}
       <section className="relative px-4 pt-8 pb-6 bg-gradient-to-br from-primary/12 via-primary/6 to-transparent overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />

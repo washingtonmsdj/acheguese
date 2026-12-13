@@ -22,6 +22,13 @@ import type {
   QuestionFilters,
   MentionResult,
 } from "@/core/community-recommendations/qa-types";
+import {
+  assertValidAnswerContent,
+  assertValidAnswerQuestionId,
+  assertValidQuestionCategory,
+  assertValidQuestionTitle,
+  sanitizeQuestionDescription,
+} from "@/core/community-recommendations/qaWriteGate";
 
 interface QuestionLocationRow {
   id: string;
@@ -127,12 +134,18 @@ export class CommunityQAService {
         throw new Error("location_id é obrigatório para criar uma pergunta");
       }
 
+      // Portão de escrita (onda 21): título/descrição/categoria julgados
+      // pelos puros de qaWriteGate antes de qualquer ida ao banco.
+      const title = assertValidQuestionTitle(input.titulo);
+      const description = sanitizeQuestionDescription(input.description);
+      const category = assertValidQuestionCategory(input.category);
+
       const { data, error } = await supabase
         .from("community_questions")
         .insert({
-          title: input.titulo.trim(),
-          description: input.description.trim(),
-          category: input.category,
+          title,
+          description,
+          category,
           location_id: input.location_id,
         })
         .select()
@@ -341,11 +354,16 @@ export class CommunityQAService {
     input: CreateAnswerInput,
   ): Promise<CommunityAnswer | null> {
     try {
+      // Portão de escrita (onda 21): pergunta presente e texto julgado
+      // pelos puros de qaWriteGate antes de qualquer ida ao banco.
+      const questionId = assertValidAnswerQuestionId(input.question_id);
+      const content = assertValidAnswerContent(input.texto);
+
       const { data, error } = await supabase
         .from("question_answers")
         .insert({
-          question_id: input.question_id,
-          content: input.texto.trim(),
+          question_id: questionId,
+          content,
           professional_id: input.professional_id || null,
           business_id: input.business_id || null,
         })

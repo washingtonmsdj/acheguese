@@ -20,6 +20,17 @@ describe('urlSafety', () => {
     expect(isSafeLinkUrl('//evil.example.com', { allowInternal: true })).toBe(false);
   });
 
+  it('blocks backslash open-redirect disguised as internal link', () => {
+    // new URL('/\\evil.example.com', origem) resolve para o host externo.
+    expect(isSafeLinkUrl('/\\evil.example.com', { allowInternal: true })).toBe(false);
+    expect(isSafeLinkUrl('/\\/evil.example.com', { allowInternal: true })).toBe(false);
+    expect(isSafeLinkUrl('/%2fevil.example.com', { allowInternal: true })).toBe(false);
+    expect(isSafeLinkUrl('/%5cevil.example.com', { allowInternal: true })).toBe(false);
+    expect(isSafeLinkUrl('/%252fevil.example.com', { allowInternal: true })).toBe(false);
+    expect(resolveSafeImageUrl('/\\evil.example.com/photo.png')).toBeNull();
+    expect(isSafeLinkUrl('/ba/salvador?voltar=%2Fconta', { allowInternal: true })).toBe(true);
+  });
+
   it('allows raster image URLs and blocks active image formats', () => {
     expect(isSafeImageUrl('https://cdn.example.com/photo.webp')).toBe(true);
     expect(isSafeImageUrl('/assets/photo.png')).toBe(true);

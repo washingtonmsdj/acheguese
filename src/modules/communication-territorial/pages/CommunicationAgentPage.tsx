@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -68,6 +69,9 @@ export default function CommunicationAgentPage() {
       <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
         <Helmet>
           <title>Portal não encontrado | Achegue-se</title>
+        {/* Onda SEO 21: estado nao-encontrado nunca indexa (nem com o
+            modulo ativo) — fixo, nao o gate da superficie publica. */}
+        <meta name="robots" content="noindex, nofollow" />
         </Helmet>
         <div className="container mx-auto px-4 py-20">
           <div className="mx-auto max-w-2xl space-y-6 text-center">
@@ -90,6 +94,7 @@ export default function CommunicationAgentPage() {
     <>
       <Helmet>
         <title>{agent.public_name} | Comunicação Territorial | Achegue-se</title>
+        <meta name="robots" content={moduleSeoRobots('communication')} />
         <meta
           name="description"
           content={agent.description ?? "Canal de comunicação territorial no Achegue-se."}

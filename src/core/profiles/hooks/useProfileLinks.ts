@@ -7,10 +7,8 @@ import { logger } from '@/shared/utils/logger';
 import { useState, useEffect, useCallback } from 'react';
 import { ProfileLinksService } from '../services/multi-profile';
 import type { ProfileLink, LinkType } from '../services/multi-profile/types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function useProfileLinks(profileId: string | null) {
   const [links, setLinks] = useState<ProfileLink[]>([]);
@@ -31,7 +29,7 @@ export function useProfileLinks(profileId: string | null) {
       setLinks(data);
     } catch (error: unknown) {
       logger.error('Error loading profile links:', error);
-      setError(getErrorMessage(error, 'Failed to load links'));
+      setError(getFriendlyErrorMessage(error, 'Não foi possível carregar os vínculos.'));
     } finally {
       setLoading(false);
     }

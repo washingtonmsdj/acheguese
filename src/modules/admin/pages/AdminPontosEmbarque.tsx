@@ -41,6 +41,7 @@ import { Switch } from "@/shared/components/ui/switch";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { useConfirmActionDialog } from "@/shared/hooks/useConfirmActionDialog";
 import { cn } from "@/shared/utils/cn";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type PickupPointFormData = {
   name: string;
@@ -113,7 +114,7 @@ const typeConfig: Record<string, PickupPointTypeInfo> = {
   commercial: {
     icon: <Building2 className="h-4 w-4" aria-hidden="true" />,
     label: "Comercial",
-    color: "bg-category-business/10 text-category-business",
+    color: "bg-category-business/10 text-category-business-text",
   },
   other: {
     icon: <MoreHorizontal className="h-4 w-4" aria-hidden="true" />,
@@ -144,7 +145,7 @@ export default function AdminPontosEmbarque() {
     } catch (error: unknown) {
       toast.error("Erro ao carregar pontos", {
         description:
-          error instanceof Error ? error.message : "Falha ao carregar pontos",
+          getFriendlyErrorMessage(error, "Falha ao carregar pontos"),
       });
     } finally {
       setLoading(false);
@@ -207,7 +208,7 @@ export default function AdminPontosEmbarque() {
     } catch (error: unknown) {
       toast.error("Erro ao salvar ponto", {
         description:
-          error instanceof Error ? error.message : "Falha ao salvar ponto",
+          getFriendlyErrorMessage(error, "Falha ao salvar ponto"),
       });
     }
   };
@@ -250,7 +251,7 @@ export default function AdminPontosEmbarque() {
     } catch (error: unknown) {
       toast.error("Erro ao excluir ponto", {
         description:
-          error instanceof Error ? error.message : "Falha ao excluir ponto",
+          getFriendlyErrorMessage(error, "Falha ao excluir ponto"),
       });
     }
   };
@@ -266,7 +267,7 @@ export default function AdminPontosEmbarque() {
     } catch (error: unknown) {
       toast.error("Erro ao atualizar status", {
         description:
-          error instanceof Error ? error.message : "Falha ao atualizar status",
+          getFriendlyErrorMessage(error, "Falha ao atualizar status"),
       });
     }
   };

@@ -87,7 +87,7 @@ export function PlanStatusWidget({
           </div>
           {showUpgradeCTA && (
             <Link to={businessManagementRoutes.planos(businessId)}>
-              <Button size="sm" variant="default">
+              <Button size="sm" variant="default" className="h-11">
                 <TrendingUp className="w-4 h-4 mr-2" />
                 Fazer Upgrade
               </Button>

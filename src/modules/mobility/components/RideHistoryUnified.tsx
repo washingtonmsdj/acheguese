@@ -11,7 +11,7 @@ import {
   isCancelledRideStatus,
   isClosedRideStatus,
 } from "@/core/mobility/core/RideLifecycleStatus";
-import { getUserRides } from "@/core/mobility/services/mobility.queries";
+import { getUserRideHistory } from "@/core/mobility/services/mobility.queries";
 import { MobilityTrustService } from "@/core/mobility/services/MobilityTrustService";
 import {
   MOBILITY_QUERY_KEYS,
@@ -31,6 +31,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui
 import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { formatBrl } from "@/shared/utils/currency";
+import { parseFareMoney, sumFareAmounts } from "@/core/mobility/services/fareMoney";
 import { cn } from "@/shared/utils/cn";
 import { ptBR } from "@/shared/utils/dateLocale";
 import { format } from "date-fns";
@@ -91,7 +92,10 @@ export function RideHistoryUnified({
     queryKey: MOBILITY_QUERY_KEYS.rideHistory(user?.id || ""),
     queryFn: async () => {
       if (!user) return [];
-      const allRides = await getUserRides(user.id);
+      // Historico ja recortado por status encerrados no servidor
+      // (getUserRideHistory, onda entregas-17); o filtro fail-closed
+      // abaixo segue como defesa sobre o que volta.
+      const allRides = await getUserRideHistory(user.id);
       return allRides.filter((ride) => isClosedRideStatus(ride.status));
     },
     enabled: Boolean(user),
@@ -110,7 +114,7 @@ export function RideHistoryUnified({
         return false;
       }
 
-      const realizedPrice = ride.final_price ?? 0;
+      const realizedPrice = parseFareMoney(ride.final_price) ?? 0;
       if (filterPriceMin && realizedPrice < Number.parseFloat(filterPriceMin)) return false;
       if (filterPriceMax && realizedPrice > Number.parseFloat(filterPriceMax)) return false;
 
@@ -154,10 +158,7 @@ export function RideHistoryUnified({
       cancelled: filteredRides.filter((ride) =>
         isCancelledRideStatus(ride.status),
       ).length,
-      totalSpent: completed.reduce(
-        (sum, ride) => sum + (ride.final_price ?? 0),
-        0,
-      ),
+      totalSpent: sumFareAmounts(completed),
     };
   }, [filteredRides]);
 
@@ -488,7 +489,7 @@ export function RideHistoryUnified({
                     <div className="text-right">
                       <p className="text-xs text-muted-foreground">Valor final</p>
                       <p className="text-2xl font-bold text-primary">
-                        {ride.final_price == null ? "—" : formatBrl(ride.final_price)}
+                        {parseFareMoney(ride.final_price) == null ? "—" : formatBrl(parseFareMoney(ride.final_price) as number)}
                       </p>
                     </div>
                   </div>

@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { Map, ChevronRight, Loader2, Globe } from 'lucide-react';
 import { TERRITORY_CONFIG } from '@/core/routing/config/territory';
 import { getCountryData, getActiveStates } from '@/core/landing/services/LandingService';
+import { SEO } from '@/shared/components/seo/SEO';
 
 interface StateItem {
   id: string;
@@ -61,6 +62,11 @@ export function CountryLandingPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
+        <SEO
+          title="Brasil"
+          description="Estados e cidades ativas no Achegue-se. Descubra empresas, serviços e a comunidade do seu bairro."
+          url="/br"
+        />
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
@@ -68,6 +74,11 @@ export function CountryLandingPage() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      <SEO
+        title={countryData?.name || 'Brasil'}
+        description="Estados e cidades ativas no Achegue-se. Descubra empresas, serviços e a comunidade do seu bairro."
+        url="/br"
+      />
       {/* Hero */}
       <section className="relative px-4 pt-8 pb-6 bg-gradient-to-br from-primary/12 via-primary/6 to-transparent overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />

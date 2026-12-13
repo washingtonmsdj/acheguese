@@ -2,6 +2,7 @@ import { ArrowLeft, CircleHelp, Home } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { BILLING_PATHS } from "@/core/billing/routes/billingRoutes";
+import { OperationalSeo } from "@/shared/components/seo/OperationalSeo";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -11,6 +12,7 @@ export default function CheckoutCancelPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-territory-canvas px-4 py-10 text-territory-ink">
+      <OperationalSeo title="Checkout cancelado" />
       <Card className="w-full max-w-xl border-territory-border bg-territory-surface text-territory-ink shadow-sm">
         <CardHeader className="text-center">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-territory-warning/12 text-territory-warning">

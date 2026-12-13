@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { pricingService } from "@/core/pricing/instance";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function usePricingAuditLog(limit: number = 20) {
   const [logs, setLogs] = useState<Record<string, unknown>[]>([]);
@@ -15,7 +16,7 @@ export function usePricingAuditLog(limit: number = 20) {
       setLogs(data);
     } catch (err) {
       logger.error("Error fetching pricing audit log:", err);
-      setError(err instanceof Error ? err.message : "Erro ao carregar auditoria");
+      setError(getFriendlyErrorMessage(err, "Erro ao carregar auditoria"));
     } finally {
       setLoading(false);
     }

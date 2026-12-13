@@ -5,6 +5,7 @@ import {
   type UpdateServiceAreaData,
 } from "../services/ServiceAreasService";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useServiceAreas(profileId: string) {
   return useQuery({
@@ -27,7 +28,7 @@ export function useCreateServiceArea() {
       toast.success("Área de atendimento criada com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao criar área de atendimento");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao criar área de atendimento"));
     },
   });
 }
@@ -52,7 +53,7 @@ export function useUpdateServiceArea() {
       toast.success("Área de atendimento atualizada com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao atualizar área de atendimento");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar área de atendimento"));
     },
   });
 }
@@ -75,7 +76,7 @@ export function useDeleteServiceArea() {
       toast.success("Área de atendimento removida com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao remover área de atendimento");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao remover área de atendimento"));
     },
   });
 }
@@ -98,7 +99,7 @@ export function useSetPrimaryServiceArea() {
       toast.success("Área principal definida com sucesso");
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao definir área principal");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao definir área principal"));
     },
   });
 }

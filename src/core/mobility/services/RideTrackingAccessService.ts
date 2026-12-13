@@ -52,8 +52,10 @@ function parsePosition(value: unknown): TrackingPosition | null {
   if (
     typeof raw.latitude !== "number" ||
     !Number.isFinite(raw.latitude) ||
+    Math.abs(raw.latitude) > 90 ||
     typeof raw.longitude !== "number" ||
     !Number.isFinite(raw.longitude) ||
+    Math.abs(raw.longitude) > 180 ||
     typeof raw.timestamp !== "string"
   ) {
     return null;

@@ -1,4 +1,10 @@
 import { supabase } from "@/integrations/supabase";
+import { normalizeDriverRating } from "./driverRating";
+import {
+  assertValidRideRating,
+  assertValidRideSubRating,
+  sanitizeRideRatingComment,
+} from "./rideRating";
 
 export interface CreateRideRatingInput {
   rideId: string;
@@ -42,13 +48,25 @@ export class RideRatingService {
   static async upsert(
     input: CreateRideRatingInput,
   ): Promise<RideRatingCommandResult> {
+    // Portão de escrita (onda 44): nota/sub-notas/comentário julgados pelo
+    // juiz único `rideRating.ts` antes da RPC — valor sem prova não viaja
+    // pro banco pra morrer no erro codificado 22023 em inglês.
     const { data, error } = await supabase.rpc("submit_ride_rating", {
       p_ride_id: input.rideId,
-      p_rating: input.rating,
-      p_comment: input.comment?.trim() || null,
-      p_behavior_rating: input.behaviorRating ?? null,
-      p_punctuality_rating: input.punctualityRating ?? null,
-      p_payment_rating: input.paymentRating ?? null,
+      p_rating: assertValidRideRating(input.rating),
+      p_comment: sanitizeRideRatingComment(input.comment),
+      p_behavior_rating: assertValidRideSubRating(
+        input.behaviorRating,
+        "comportamento",
+      ),
+      p_punctuality_rating: assertValidRideSubRating(
+        input.punctualityRating,
+        "pontualidade",
+      ),
+      p_payment_rating: assertValidRideSubRating(
+        input.paymentRating,
+        "pagamento",
+      ),
     });
 
     if (error) throw error;
@@ -68,8 +86,13 @@ export class RideRatingService {
     return {
       profileId:
         typeof summary.profile_id === "string" ? summary.profile_id : profileId,
-      averageRating: Number(summary.average_rating) || 0,
-      totalRatings: Number(summary.total_ratings) || 0,
+      // Fail-closed (mesmo contrato do perfil do motorista): média fora
+      // de 0–5 não é reputação; contagem fracionada/negativa não é contagem.
+      averageRating: normalizeDriverRating(summary.average_rating),
+      totalRatings: (() => {
+        const total = Number(summary.total_ratings);
+        return Number.isInteger(total) && total >= 0 ? total : 0;
+      })(),
     };
   }
 }

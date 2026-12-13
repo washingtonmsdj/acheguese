@@ -103,7 +103,10 @@ export default function ProfileSettingsPage() {
   if (loading) {
     return (
       <>
-        <Helmet><title>Configurações da identidade | Achegue-se</title></Helmet>
+        <Helmet>
+          <meta name="robots" content="noindex, nofollow" />
+          <title>Configurações da identidade | Achegue-se</title>
+        </Helmet>
         <AccountSettingsShell
           title="Configurações da identidade"
           description="Privacidade, vínculos e permissões do perfil em uso."
@@ -123,7 +126,10 @@ export default function ProfileSettingsPage() {
   if (!activeProfile) {
     return (
       <>
-        <Helmet><title>Configurações da identidade | Achegue-se</title></Helmet>
+        <Helmet>
+          <meta name="robots" content="noindex, nofollow" />
+          <title>Configurações da identidade | Achegue-se</title>
+        </Helmet>
         <AccountSettingsShell
           title="Configurações da identidade"
           description="Privacidade, vínculos e permissões do perfil em uso."
@@ -155,6 +161,7 @@ export default function ProfileSettingsPage() {
   return (
     <>
       <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
         <title>Configurações da identidade | Achegue-se</title>
       </Helmet>
 

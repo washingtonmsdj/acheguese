@@ -555,8 +555,9 @@ export class TouristPointService {
   }
 
   static async delete(id: string): Promise<void> {
-    const { error } = await supabase.from('tourist_points').delete().eq('id', id);
+    const { data, error } = await supabase.from('tourist_points').delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!data?.length) throw new Error('Ponto turístico não encontrado ou sem permissão.');
   }
 
   static async toggleFeatured(id: string, is_featured: boolean): Promise<void> {
@@ -564,11 +565,13 @@ export class TouristPointService {
   }
 
   static async setFeatured(id: string, is_featured: boolean, userId?: string): Promise<void> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('tourist_points')
       .update({ is_featured, updated_by: userId ?? null })
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
     if (error) throw error;
+    if (!data?.length) throw new Error('Ponto turístico não encontrado ou sem permissão.');
   }
 
   static async toggleStatus(id: string, status: string): Promise<void> {
@@ -579,8 +582,9 @@ export class TouristPointService {
     const dbStatus = normalizeTouristPointStatus(status);
     const patch: Record<string, unknown> = { status: dbStatus, updated_by: userId ?? null };
     if (dbStatus === TOURIST_POINT_STATUS.PUBLISHED) patch.published_at = new Date().toISOString();
-    const { error } = await supabase.from('tourist_points').update(patch).eq('id', id);
+    const { data, error } = await supabase.from('tourist_points').update(patch).eq('id', id).select('id');
     if (error) throw error;
+    if (!data?.length) throw new Error('Ponto turístico não encontrado ou sem permissão.');
   }
 
   static async publish(id: string, userId?: string): Promise<void> {

@@ -9,6 +9,7 @@
  * 3. Redirecionar para destino
  */
 import { logger } from '@/shared/utils/logger';
+import { Helmet } from 'react-helmet-async';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { QrCodeService } from '../QrCodeService';
@@ -20,6 +21,17 @@ import {
 } from '@/shared/utils/safeRedirect';
 
 const QR_REDIRECT_ORIGINS = getAllowedRedirectOriginsFromEnv('VITE_ALLOWED_QR_REDIRECT_ORIGINS');
+
+// Onda SEO 14: /q/:token é redirecionador transitório com token na URL —
+// nunca indexável e sem identidade própria (antes herdava a da raiz).
+function QrResolverNoIndex() {
+  return (
+    <Helmet>
+      <title>Redirecionando | Achegue-se</title>
+      <meta name="robots" content="noindex, nofollow" />
+    </Helmet>
+  );
+}
 
 export function QrResolverPage() {
   const { token } = useParams<{ token: string }>();
@@ -102,6 +114,7 @@ export function QrResolverPage() {
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <QrResolverNoIndex />
         <div className="text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             QR Code Inválido
@@ -121,6 +134,7 @@ export function QrResolverPage() {
   // Loading
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <QrResolverNoIndex />
       <div className="text-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
         <p className="text-gray-600">Processando QR Code...</p>

@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/components/ui/dialog';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type GroupItem = ReturnType<typeof useTerritorialGroups>['groups'][number];
 
@@ -70,7 +71,7 @@ export default function AdminTerritorialGroups() {
             Nao foi possivel carregar os grupos territoriais.
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            {error.message || 'Falha temporaria. Tente novamente.'}
+            {getFriendlyErrorMessage(error, 'Falha temporaria. Tente novamente.')}
           </p>
           <Button
             className="mt-4"

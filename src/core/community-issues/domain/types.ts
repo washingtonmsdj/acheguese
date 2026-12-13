@@ -45,7 +45,10 @@ export interface CommunityIssue {
   city: string;
   address_reference?: string;
   support_count: number;
-  comments_count: number;
+  // Sem comments_count: issue civica nao tem comentarios (nenhuma entidade
+  // de comentario referencia issues na linhagem) — o contador nao tinha
+  // mantenedor nem consumidor. Decisao registrada na onda 9: campo
+  // aposentado no app e congelado no banco (migration 20261212270000).
   report_count: number;
   under_review: boolean;
   removed_at?: string;

@@ -23,6 +23,7 @@ interface FilterControlsProps {
   sortBy: BusinessSortKey;
   displayLayout: DisplayLayout;
   hasActiveFilters: boolean;
+  filtersExpanded: boolean;
   isOpenNow: boolean;
   onSortChange: (value: BusinessSortKey) => void;
   onLayoutChange: (layout: DisplayLayout) => void;
@@ -36,6 +37,7 @@ export function FilterControls(props: FilterControlsProps) {
     sortBy,
     displayLayout,
     hasActiveFilters,
+    filtersExpanded,
     isOpenNow,
     onSortChange,
     onLayoutChange,
@@ -50,7 +52,7 @@ export function FilterControls(props: FilterControlsProps) {
       {/* Mobile: select dropdown */}
       <div className="min-w-[160px] flex-1 sm:flex-none md:hidden">
         <Select value={sortBy} onValueChange={onSortChange}>
-          <SelectTrigger className="h-8 w-full rounded-lg text-[11px]" aria-label="Ordenar restaurantes">
+          <SelectTrigger className="h-11 w-full rounded-lg text-[11px]" aria-label="Ordenar restaurantes">
             <SelectValue placeholder="Ordenar" />
           </SelectTrigger>
           <SelectContent>
@@ -72,8 +74,9 @@ export function FilterControls(props: FilterControlsProps) {
               key={option.key}
               type="button"
               onClick={() => onSortChange(option.key as BusinessSortKey)}
+              aria-pressed={isActive}
               className={cn(
-                'h-8 rounded-full px-3 text-xs font-medium border transition-all duration-150',
+                'min-h-[44px] rounded-full px-3 text-xs font-medium border transition-all duration-150',
                 isActive
                   ? 'bg-primary text-primary-foreground border-primary shadow-sm'
                   : 'bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground',
@@ -89,8 +92,9 @@ export function FilterControls(props: FilterControlsProps) {
         <button
           type="button"
           onClick={onToggleOpenNow}
+          aria-pressed={isOpenNow}
           className={cn(
-            'h-8 rounded-full px-3 text-xs font-medium border transition-all duration-150 flex items-center gap-1.5',
+            'min-h-[44px] rounded-full px-3 text-xs font-medium border transition-all duration-150 flex items-center gap-1.5',
             isOpenNow
               ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
               : 'bg-background text-muted-foreground border-border hover:border-emerald-500/50 hover:text-emerald-600',
@@ -106,8 +110,9 @@ export function FilterControls(props: FilterControlsProps) {
         <button
           type="button"
           onClick={onToggleOpenNow}
+          aria-pressed={isOpenNow}
           className={cn(
-            'md:hidden h-8 rounded-full px-3 text-xs font-medium border transition-all duration-150 flex items-center gap-1.5',
+            'md:hidden min-h-[44px] rounded-full px-3 text-xs font-medium border transition-all duration-150 flex items-center gap-1.5',
             isOpenNow
               ? 'bg-emerald-500 text-white border-emerald-500'
               : 'bg-background text-muted-foreground border-border',
@@ -122,7 +127,7 @@ export function FilterControls(props: FilterControlsProps) {
           <button
             type="button"
             onClick={() => onLayoutChange('grid')}
-            className={`flex items-center justify-center rounded-md p-1 transition-colors ${
+            className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${
               displayLayout === 'grid'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground'
@@ -135,7 +140,7 @@ export function FilterControls(props: FilterControlsProps) {
           <button
             type="button"
             onClick={() => onLayoutChange('list')}
-            className={`flex items-center justify-center rounded-md p-1 transition-colors ${
+            className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${
               displayLayout === 'list'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground'
@@ -152,8 +157,9 @@ export function FilterControls(props: FilterControlsProps) {
           variant="outline"
           size="sm"
           onClick={onToggleFilters}
-          className="h-8 rounded-lg px-2 sm:gap-1.5 sm:px-3"
-          aria-label="Abrir filtros avancados"
+          className="h-11 rounded-lg px-2 sm:gap-1.5 sm:px-3"
+          aria-expanded={filtersExpanded}
+          aria-label={filtersExpanded ? "Fechar filtros avancados" : "Abrir filtros avancados"}
         >
           <Filter className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Filtros</span>
@@ -165,7 +171,7 @@ export function FilterControls(props: FilterControlsProps) {
             variant="ghost"
             size="sm"
             onClick={onClearFilters}
-            className="h-8 px-2 text-[11px] text-muted-foreground sm:px-3 sm:text-sm gap-1"
+            className="h-11 px-2 text-[11px] text-muted-foreground sm:px-3 sm:text-sm gap-1"
             aria-label="Limpar filtros ativos"
           >
             <X className="h-3 w-3" />

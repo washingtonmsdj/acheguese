@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { communicationRoutes } from "@/core/communication-territorial/routes/communicationRoutes";
@@ -42,6 +43,7 @@ export default function CommunicationCompanyDetailsPage() {
     <CommunicationPageShell>
       <Helmet>
         <title>{channel?.public_name ?? "Canal de comunicacao"} | Achegue-se</title>
+        <meta name="robots" content={moduleSeoRobots('communication')} />
         <meta
           name="description"
           content={

@@ -52,8 +52,7 @@ export function DeliveryDestinationGate(props: DeliveryDestinationGateProps) {
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="mt-3 h-8 rounded-full px-3 text-xs"
+              className="mt-3 h-11 min-h-[44px] rounded-full px-4 text-xs"
               onClick={onActivateLocation}
             >
               <LocateFixed className="mr-1 h-3.5 w-3.5" />

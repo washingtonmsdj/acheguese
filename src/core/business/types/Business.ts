@@ -113,6 +113,8 @@ export interface Business {
   total_products: number;
   is_premium: boolean;
   is_verified: boolean;
+  /** Json livre; `metadata.provenance` sustenta o selo (dataProvenance). */
+  metadata?: unknown;
   can_post_vagas: boolean;
   is_featured?: boolean;
   slug?: string;

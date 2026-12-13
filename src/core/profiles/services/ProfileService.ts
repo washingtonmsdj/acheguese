@@ -94,6 +94,7 @@ import {
   getProfilesByUserId as getProfilesByUserIdQuery,
   getProfilesByIds as getProfilesByIdsQuery,
   getProfilesCreatedInPeriod as getProfilesCreatedInPeriodQuery,
+  getProfilesCreatedAtInPeriod as getProfilesCreatedAtInPeriodQuery,
   getProfilesFiltered as getProfilesFilteredQuery,
   getProfilesSummary as getProfilesSummaryQuery,
   getProfilesSummaryExtended as getProfilesSummaryExtendedQuery,
@@ -326,6 +327,12 @@ export class ProfileService {
     endDate: Date,
   ): Promise<number> {
     return getProfilesCreatedInPeriodQuery(startDate, endDate);
+  }
+  async getProfilesCreatedAtInPeriod(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<string[]> {
+    return getProfilesCreatedAtInPeriodQuery(startDate, endDate);
   }
   async uploadAvatar(profileId: string, file: File): Promise<string> {
     return uploadAvatarMutation(profileId, file);

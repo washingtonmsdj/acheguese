@@ -1,9 +1,4 @@
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  return "";
-}
-
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 const ERROR_MESSAGE_MAP: Array<{ match: string; message: string }> = [
   { match: "authentication_required", message: "Voce precisa estar autenticado para concluir esta acao." },
   { match: "admin_required", message: "Apenas administradores podem executar esta acao." },
@@ -42,7 +37,7 @@ const ERROR_MESSAGE_MAP: Array<{ match: string; message: string }> = [
 ];
 
 export function getCommunicationErrorMessage(error: unknown, fallback: string): string {
-  const raw = extractErrorMessage(error);
+  const raw = extractErrorMessage(error, "");
   const normalized = raw.toLowerCase();
 
   for (const item of ERROR_MESSAGE_MAP) {

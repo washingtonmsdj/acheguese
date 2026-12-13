@@ -7,6 +7,8 @@
  */
 
 import { createServiceRoleClient, loadSupabaseScriptEnv } from '../supabase/supabase-client';
+import { readResponseJsonBounded } from '../_shared/bounded-response.mjs';
+import { boundedFetchInit } from '../_shared/bounded-fetch.mjs';
 
 type LocationRow = {
   id: string;
@@ -84,18 +86,30 @@ async function geocodeWithNominatim(location: LocationRow): Promise<GeocodeResul
     url.searchParams.set('limit', nominatimDefaultLimit);
     url.searchParams.set('countrycodes', nominatimDefaultCountryCodes);
 
-    const response = await fetch(url.toString(), {
-      headers: {
-        'User-Agent': nominatimUserAgent,
-      },
-    });
+    // Timeout de 30s e redirect recusado via política única das
+    // ferramentas (onda 19): a seed roda em laço sobre muitas
+    // localidades e um Nominatim que não responde pendurava a
+    // sincronização inteira sem nenhum sinal.
+    const response = await fetch(
+      url.toString(),
+      boundedFetchInit(
+        {
+          headers: {
+            'User-Agent': nominatimUserAgent,
+          },
+        },
+        30_000,
+      ),
+    );
 
     if (!response.ok) {
       console.error('Nominatim error:', response.status);
       return null;
     }
 
-    const data = await response.json();
+    // Teto de 1 MB durante a leitura (onda 18): a busca pede limite
+    // pequeno de resultados; corpo maior é fora do contrato.
+    const data = await readResponseJsonBounded(response, 1024 * 1024);
     if (!Array.isArray(data) || data.length === 0) {
       console.warn('No results for:', query);
       return null;

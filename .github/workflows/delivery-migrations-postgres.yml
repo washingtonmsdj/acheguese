@@ -1,0 +1,64 @@
+name: Delivery Migrations Postgres
+
+# Prova de comportamento SQL das migrations financeiras de delivery
+# num Postgres efemero (stub minimo + migrations 2026121213-18 + RPC).
+# Nao toca producao nem substitui o gate de lineage do db push.
+
+on:
+  push:
+    paths:
+      - ".github/workflows/delivery-migrations-postgres.yml"
+      - "supabase/migrations/2026121213*.sql"
+      - "supabase/migrations/2026121214*.sql"
+      - "supabase/migrations/2026121215*.sql"
+      - "supabase/migrations/2026121216*.sql"
+      - "supabase/migrations/2026121217*.sql"
+      - "supabase/migrations/2026121218*.sql"
+      - "tools/supabase/audit-delivery-financial-constraints.sql"
+      - "tools/ci/verify-delivery-migrations-postgres.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/delivery-migrations-postgres.yml"
+      - "supabase/migrations/2026121213*.sql"
+      - "supabase/migrations/2026121214*.sql"
+      - "supabase/migrations/2026121215*.sql"
+      - "supabase/migrations/2026121216*.sql"
+      - "supabase/migrations/2026121217*.sql"
+      - "supabase/migrations/2026121218*.sql"
+      - "tools/supabase/audit-delivery-financial-constraints.sql"
+      - "tools/ci/verify-delivery-migrations-postgres.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrations-postgres:
+    name: Apply delivery migrations on ephemeral Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: acheguese_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/acheguese_ci
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install psql client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+      - name: Verify delivery migrations on Postgres
+        run: bash tools/ci/verify-delivery-migrations-postgres.sh

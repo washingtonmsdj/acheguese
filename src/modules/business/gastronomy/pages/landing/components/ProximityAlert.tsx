@@ -51,7 +51,7 @@ export function ProximityAlert(props: ProximityAlertProps) {
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 gap-1 rounded-full px-2 text-[11px]"
+              className="h-11 gap-1 rounded-full px-2 text-[11px]"
               onClick={onActivateLocation}
               disabled={isLocatingUser}
             >

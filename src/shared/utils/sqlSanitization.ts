@@ -32,16 +32,36 @@ export function sanitizeForILike(input: string): string {
     .slice(0, 100); // Limita tamanho para prevenir DoS
 }
 
+const ACCENTABLE_LETTER =
+  /[aeioucnyáàâãäéèêëíìîïóòôõöúùûüçñýÿ]/gi;
+
+/**
+ * Termo ILIKE insensível a acento sem depender de unaccent no PostgREST:
+ * o ILIKE do Postgres é sensível a acento ("farmacia" não casa
+ * "Farmácia", e vice-versa), então cada letra acentuável vira `_`
+ * (wildcard de um caractere, casa a forma com ou sem acento).
+ * Guardas de precisão: termo curto (< 4) ou com menos de 2 letras-âncora
+ * fica literal — "sao" não vira "s__" casando qualquer palavra.
+ */
+export function accentInsensitiveILikeTerm(sanitized: string): string {
+  if (sanitized.length < 4) return sanitized;
+  const wildcarded = sanitized.replace(ACCENTABLE_LETTER, '_');
+  const anchors = wildcarded.replace(/[^a-z0-9]/gi, '').length;
+  return anchors >= 2 ? wildcarded : sanitized;
+}
+
 /**
  * Cria um padrao seguro para uso em ILIKE.
  */
 export function buildSafeILikePattern(input: string | null | undefined): string | null {
   const sanitized = sanitizeForILike(input ?? '');
-  return sanitized ? `%${sanitized}%` : null;
+  return sanitized ? `%${accentInsensitiveILikeTerm(sanitized)}%` : null;
 }
 
 /**
  * Cria uma expressao segura para Supabase .or com filtros ILIKE.
+ * Inclui o termo exato e a variante sem acento (quando diferente),
+ * para a busca global achar "Farmácia" a partir de "farmacia".
  */
 export function buildSafeOrILikeFilter(
   columns: readonly string[],
@@ -50,8 +70,9 @@ export function buildSafeOrILikeFilter(
   const sanitized = sanitizeForILike(input ?? '');
   if (!sanitized || columns.length === 0) return null;
 
+  const terms = [...new Set([sanitized, accentInsensitiveILikeTerm(sanitized)])];
   return columns
-    .map((column) => `${column}.ilike.%${sanitized}%`)
+    .flatMap((column) => terms.map((term) => `${column}.ilike.%${term}%`))
     .join(',');
 }
 

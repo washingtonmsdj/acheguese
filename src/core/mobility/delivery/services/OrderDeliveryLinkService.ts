@@ -351,12 +351,15 @@ export class OrderDeliveryLinkService {
         ? pricing.fee_charged_to_customer
         : orderResult.data.financial_breakdown.delivery_fee;
 
+    // Fail-closed (onda 10): preco de corrida negativo/corrompido nao
+    // vira courier_cost nem margem inflada no snapshot persistido.
+    const validRidePrice = (value: unknown): number | null =>
+      typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? value
+        : null;
     const rawCourierCost =
-      typeof params.ride.final_price === "number" && Number.isFinite(params.ride.final_price)
-        ? params.ride.final_price
-        : typeof params.ride.suggested_price === "number" && Number.isFinite(params.ride.suggested_price)
-          ? params.ride.suggested_price
-          : null;
+      validRidePrice(params.ride.final_price) ??
+      validRidePrice(params.ride.suggested_price);
 
     if (rawCourierCost === null) {
       return;

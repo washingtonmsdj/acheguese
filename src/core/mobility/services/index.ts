@@ -8,6 +8,7 @@ export {
   getRideById,
   getActiveRide,
   getUserRides,
+  getUserRideHistory,
   getRidesByDriverProfile,
   getDriverCompleteProfile,
   getPassengerRating,

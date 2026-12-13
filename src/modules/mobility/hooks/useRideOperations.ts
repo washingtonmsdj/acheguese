@@ -8,6 +8,7 @@ import type { CreateRideInput } from "@/core/mobility/core/RideOperationalServic
 import { RIDE_STATE, type RideState } from "@/core/mobility/core/RideStateMachine";
 import { toast } from "sonner";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useRideOperations() {
   const [loading, setLoading] = useState(false);
@@ -18,7 +19,7 @@ export function useRideOperations() {
       const result = await RideOperationalService.createRide(input);
       
       if (!result.success) {
-        toast.error(result.error || 'Erro ao criar corrida');
+        toast.error(getFriendlyErrorMessage(result.error, 'Erro ao criar corrida'));
         return null;
       }
 
@@ -46,7 +47,7 @@ export function useRideOperations() {
         } else if (result.error?.includes('busy')) {
           toast.error('Você já tem uma corrida ativa');
         } else {
-          toast.error(result.error || 'Erro ao aceitar corrida');
+          toast.error(getFriendlyErrorMessage(result.error, 'Erro ao aceitar corrida'));
         }
         return false;
       }
@@ -73,7 +74,7 @@ export function useRideOperations() {
       );
       
       if (!result.success) {
-        toast.error(result.error || 'Erro ao iniciar corrida');
+        toast.error(getFriendlyErrorMessage(result.error, 'Erro ao iniciar corrida'));
         return false;
       }
 
@@ -100,7 +101,7 @@ export function useRideOperations() {
       );
       
       if (!result.success) {
-        toast.error(result.error || 'Erro ao completar corrida');
+        toast.error(getFriendlyErrorMessage(result.error, 'Erro ao completar corrida'));
         return false;
       }
 
@@ -131,7 +132,7 @@ export function useRideOperations() {
       });
       
       if (!result.success) {
-        toast.error(result.error || 'Erro ao cancelar corrida');
+        toast.error(getFriendlyErrorMessage(result.error, 'Erro ao cancelar corrida'));
         return false;
       }
 
@@ -162,7 +163,7 @@ export function useRideOperations() {
       );
       
       if (!result.success) {
-        toast.error(result.error || 'Erro ao atualizar corrida');
+        toast.error(getFriendlyErrorMessage(result.error, 'Erro ao atualizar corrida'));
         return false;
       }
 

@@ -7,6 +7,7 @@ import { logger } from '@/shared/utils/logger';
 import { useState, useEffect, useCallback } from 'react';
 import { safetyService } from '../instance';
 import type { EmergencyContact, CreateEmergencyContactInput, UpdateEmergencyContactInput } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useEmergencyContacts(profileId?: string) {
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
@@ -23,7 +24,7 @@ export function useEmergencyContacts(profileId?: string) {
       setContacts(data);
     } catch (err) {
       logger.error('[useEmergencyContacts] Error fetching contacts:', err);
-      setError(err instanceof Error ? err.message : 'Erro ao carregar contatos');
+      setError(getFriendlyErrorMessage(err, 'Erro ao carregar contatos'));
     } finally {
       setLoading(false);
     }

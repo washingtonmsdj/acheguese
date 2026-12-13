@@ -18,7 +18,9 @@ describe("G128 weekly earnings canonical read model", () => {
   });
 
   it("uses realized earning values instead of estimated price", () => {
-    expect(chart).toContain("earning.final_price ?? earning.actual_fare ?? 0");
+    expect(chart).toContain(
+      "resolveFareAmount(earning.final_price, earning.actual_fare)",
+    );
     expect(chart).not.toContain("suggested_price");
   });
 

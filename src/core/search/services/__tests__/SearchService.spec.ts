@@ -671,4 +671,31 @@ describe("SearchService", () => {
     ).toEqual([]);
     expect(SearchService.getSearchHistory("global")).toEqual(["pizza"]);
   });
+
+  it("dedupes search history ignoring case, accents and extra spaces", () => {
+    localStorage.clear();
+
+    SearchService.saveSearchHistory("Pizza", "global");
+    SearchService.saveSearchHistory("salão  de   beleza", "global");
+    SearchService.saveSearchHistory("  pízza ", "global");
+    SearchService.saveSearchHistory("SALAO DE BELEZA", "global");
+
+    expect(SearchService.getSearchHistory("global")).toEqual([
+      "SALAO DE BELEZA",
+      "pízza",
+    ]);
+  });
+
+  it("cleans duplicated terms already stored in search history", () => {
+    localStorage.clear();
+    localStorage.setItem(
+      "search_history",
+      JSON.stringify(["Pizza", "pizza", " PÍZZA ", "farmácia", "farmacia", "a"]),
+    );
+
+    expect(SearchService.getSearchHistory("global")).toEqual([
+      "Pizza",
+      "farmácia",
+    ]);
+  });
 });

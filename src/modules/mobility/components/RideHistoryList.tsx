@@ -3,6 +3,7 @@
  */
 
 import { useState } from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   useRideHistory,
   type RideHistoryFilters,
@@ -287,7 +288,7 @@ export function RideHistoryList() {
 
                   <div className="text-right">
                     <p className="text-2xl font-bold text-primary">
-                      {formatBrl(ride.final_price ?? 0)}
+                      {parseFareMoney(ride.final_price) == null ? "—" : formatBrl(parseFareMoney(ride.final_price) as number)}
                     </p>
                   </div>
                 </div>

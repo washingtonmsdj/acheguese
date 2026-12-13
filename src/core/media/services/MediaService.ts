@@ -379,13 +379,21 @@ class MediaServiceClass {
     file: File,
     options: UploadPrivateFileOptions,
   ): Promise<PrivateUploadResult> {
-    if (options.maxSizeBytes !== undefined) {
-      this.assertMaxFileSize(
-        file,
-        options.maxSizeBytes,
-        "Arquivo privado excede o limite permitido",
+    // Teto sempre declarado: sem maxSizeBytes explicito vale o limite
+    // padrao de upload; teto explicito invalido recusa em vez de ignorar.
+    const maxSizeBytes =
+      options.maxSizeBytes ?? MEDIA_UPLOAD_LIMITS.FILE_SIZE_BYTES;
+    if (!Number.isFinite(maxSizeBytes) || maxSizeBytes <= 0) {
+      throw new MediaError(
+        "Limite de tamanho de arquivo privado invalido",
+        "INVALID_FILE_SIZE_LIMIT",
       );
     }
+    this.assertMaxFileSize(
+      file,
+      maxSizeBytes,
+      "Arquivo privado excede o limite permitido",
+    );
     if (options.allowedMimeTypes) {
       this.assertAllowedMimeType(
         file,

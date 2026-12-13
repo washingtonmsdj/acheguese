@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { Button } from "@/shared/components/ui/button";
 import { CheckCircle2, Info } from "lucide-react";
 import { formatBrl } from "@/shared/utils/currency";
@@ -42,7 +43,8 @@ export function CompleteRideDialog({
     onOpenChange(false);
   };
 
-  const agreedPrice = ride?.final_price ?? ride?.suggested_price ?? 0;
+  const agreedPrice =
+    parseFareMoney(ride?.final_price) ?? parseFareMoney(ride?.suggested_price) ?? 0;
   const agreedPriceLabel = formatBrl(agreedPrice);
 
   return (

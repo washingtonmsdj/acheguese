@@ -4,7 +4,9 @@ import {
   Clock3,
   Flame,
   MessageCircle,
+  Search,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { usePostActions } from "@/core/posts/hooks";
 import { useSessionContext } from "@/core/session";
@@ -18,6 +20,7 @@ import {
   type CommunityFeedSortType,
 } from "@/core/community-feed/utils/communityFeedTab";
 import { isLaunchCommunityPostEnabled } from "@/app/config/launchScope";
+import { filterPostsBySearchText } from "@/core/community-feed/utils/communityFeedSearch";
 import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
 import type { CommunityAction } from "@/core/community-experience/access";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
@@ -81,6 +84,8 @@ interface CommunityFeedProps {
   initialHeaderFilter?: TerritorialFeedChannel;
   onHeaderFilterChange?: (filter: TerritorialFeedChannel) => void;
   contentMode?: CommunityFeedContentMode;
+  initialSearchText?: string;
+  onSearchTextChange?: (searchText: string) => void;
 }
 
 export function CommunityFeed({
@@ -106,6 +111,8 @@ export function CommunityFeed({
   initialHeaderFilter = "para_voce",
   onHeaderFilterChange,
   contentMode = "feed",
+  initialSearchText = "",
+  onSearchTextChange,
 }: CommunityFeedProps) {
   const { activeProfile } = useSessionContext();
   const { likePost, savePost, sharePost } = usePostActions();
@@ -118,6 +125,20 @@ export function CommunityFeed({
     isFetchingNextPage,
     loadMore,
   } = useCommunityFeedSimple({ locationScope, territoryFilter });
+
+  const [searchText, setSearchText] = useState(initialSearchText);
+
+  useEffect(() => {
+    setSearchText(initialSearchText);
+  }, [initialSearchText]);
+
+  const handleSearchTextChange = useCallback(
+    (value: string) => {
+      setSearchText(value);
+      onSearchTextChange?.(value);
+    },
+    [onSearchTextChange],
+  );
 
   const [sortType, setSortType] = useState<CommunityFeedSortType>("recent");
   const [filtersExpanded, setFiltersExpanded] = useState(false);
@@ -242,7 +263,25 @@ export function CommunityFeed({
     [onTagClick],
   );
 
-  const handleUpvoteReport = useCallback((_reportId: string) => {}, []);
+  // Apoio (upvote) de post cívico do feed: o post cívico do feed é um post
+  // da tabela `posts` — não existe coluna/RPC de `upvotes` pra posts, e a
+  // issue cívica é outra entidade (fluxo próprio no IssueCard/useIssueSupport
+  // via toggle_community_issue_support). A persistência real do apoio de um
+  // post é o engajamento do post (PostEngagementService via usePostActions,
+  // o mesmo caminho da curtida, com toggle e cache do feed). Antes esta
+  // função era um no-op: o clique só incrementava um contador local do card
+  // e nada persistia (onda 7).
+  const handleUpvoteReport = useCallback(
+    (reportId: string) => {
+      if (!canReact) {
+        onBlockedAction?.("react");
+        return;
+      }
+
+      likePost(reportId);
+    },
+    [canReact, likePost, onBlockedAction],
+  );
 
   const sortCriteria = useMemo(() => {
     if (sortType === "popular") return "popular";
@@ -265,6 +304,12 @@ export function CommunityFeed({
       tags: (post as { tags?: string[] }).tags ?? [],
     }));
   }, [contentMode, posts]);
+
+  const isSearching = searchText.trim().length > 0;
+  const searchedPosts = useMemo(
+    () => filterPostsBySearchText(unifiedPosts, searchText),
+    [searchText, unifiedPosts],
+  );
 
   if (isLoading) {
     return (
@@ -302,6 +347,35 @@ export function CommunityFeed({
       ) : null}
 
       <div className="rounded-territory-highlight border border-territory-border bg-territory-surface p-3 shadow-territory-highlight md:p-4">
+        <div className="mb-3 flex min-w-0 items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={searchText}
+              onChange={(event) => handleSearchTextChange(event.target.value)}
+              placeholder={COMMUNITY_FEED_COPY.searchPlaceholder}
+              aria-label={COMMUNITY_FEED_COPY.searchAriaLabel}
+              className="min-h-11 w-full min-w-0 rounded-full border border-border/60 bg-muted/40 py-2 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40"
+            />
+          </div>
+          {isSearching ? (
+            <button
+              type="button"
+              onClick={() => handleSearchTextChange("")}
+              aria-label={COMMUNITY_FEED_COPY.clearSearchAriaLabel}
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border/60 bg-muted/40 px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <X className="h-3.5 w-3.5" />
+              {COMMUNITY_FEED_COPY.clearSearchLabel}
+            </button>
+          ) : null}
+        </div>
+        <p role="status" aria-live="polite" className="sr-only">
+          {isSearching
+            ? `${searchedPosts.length} publicações encontradas para "${searchText.trim()}"`
+            : ""}
+        </p>
         {contentMode === "discussions" ? (
           <div className="mb-3 border-b border-border/60 pb-3">
             <h2 className="text-sm font-semibold text-foreground">
@@ -378,21 +452,33 @@ export function CommunityFeed({
       </div>
 
       <div className="w-full">
-        {unifiedPosts.length === 0 ? (
-          <EmptyState
-            icon={MessageCirclePlus}
-            title={`Ainda sem publicações em ${communityName}.`}
-            description="Seja o primeiro morador a compartilhar algo por aqui — uma dica, um alerta ou uma pergunta."
-            action={
-              onOpenCreatePost && canCreatePost
-                ? { label: "Publicar no bairro", onClick: onOpenCreatePost }
-                : undefined
-            }
-          />
+        {searchedPosts.length === 0 ? (
+          isSearching ? (
+            <EmptyState
+              icon={Search}
+              title={`Nenhuma publicação encontrada para "${searchText.trim()}".`}
+              description={COMMUNITY_FEED_COPY.searchEmptyDescription}
+              action={{
+                label: COMMUNITY_FEED_COPY.clearSearchLabel,
+                onClick: () => handleSearchTextChange(""),
+              }}
+            />
+          ) : (
+            <EmptyState
+              icon={MessageCirclePlus}
+              title={`Ainda sem publicações em ${communityName}.`}
+              description="Seja o primeiro morador a compartilhar algo por aqui — uma dica, um alerta ou uma pergunta."
+              action={
+                onOpenCreatePost && canCreatePost
+                  ? { label: "Publicar no bairro", onClick: onOpenCreatePost }
+                  : undefined
+              }
+            />
+          )
         ) : (
           <UnifiedFeedWithMessages
             civicReports={[]}
-            communityPosts={unifiedPosts}
+            communityPosts={searchedPosts}
             currentUserId={currentUserId}
             communityId={communityId}
             sortCriteria={sortCriteria}

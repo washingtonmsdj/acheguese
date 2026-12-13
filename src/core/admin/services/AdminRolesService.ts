@@ -31,6 +31,33 @@ type AdminRolesDbClient = {
 
 const db = supabase as unknown as AdminRolesDbClient;
 
+const AGGREGATE_PAGE_SIZE = 1000;
+
+// Onda 19: pagina com `.range()` ate esgotar o conjunto — sem o
+// teto silencioso de 1000 linhas de uma consulta unica do
+// PostgREST. Erro em qualquer pagina devolve null e cada metodo
+// preserva sua postura (getStats lanca; as listas devolvem [])
+// — nada de numero/lista parcial disfarcado de completo.
+async function fetchAllRoleRows<TRow>(
+  buildQuery: () => TableClient<TRow>,
+): Promise<TRow[] | null> {
+  const rows: TRow[] = [];
+  let from = 0;
+
+  for (;;) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + AGGREGATE_PAGE_SIZE - 1,
+    );
+    if (error) return null;
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < AGGREGATE_PAGE_SIZE) return rows;
+    from += AGGREGATE_PAGE_SIZE;
+  }
+}
+
 type AppRole = Database["public"]["Enums"]["app_role"];
 type UserRoleRow = Tables<"user_roles">;
 type RoleHistoryRow = Tables<"role_history">;
@@ -163,13 +190,16 @@ async function mutateRole(
 class AdminRolesServiceClass {
   async getRolesList(): Promise<UserRole[]> {
     try {
-      const { data, error } = await db
-        .from<UserRoleRow>("user_roles")
-        .select("*")
-        .order("granted_at", { ascending: false });
+      const data = await fetchAllRoleRows<UserRoleRow>(() =>
+        db
+          .from<UserRoleRow>("user_roles")
+          .select("*")
+          .order("granted_at", { ascending: false })
+          .order("id", { ascending: false }),
+      );
 
-      if (error) throw error;
-      return (data ?? []).map(mapUserRole);
+      if (!data) throw new Error("AdminRolesService.getRolesList: falha ao ler os papeis");
+      return data.map(mapUserRole);
     } catch (error) {
       logger.error("AdminRolesService.getRolesList", error as Error);
       return [];
@@ -178,10 +208,15 @@ class AdminRolesServiceClass {
 
   async getStats(): Promise<RoleStats> {
     try {
-      const { data, error } = await db.from<UserRoleRow>("user_roles").select("*");
-      if (error) throw error;
+      const data = await fetchAllRoleRows<UserRoleRow>(() =>
+        db
+          .from<UserRoleRow>("user_roles")
+          .select("*")
+          .order("id", { ascending: true }),
+      );
+      if (!data) throw new Error("AdminRolesService.getStats: falha ao ler os papeis");
 
-      const roles = data ?? [];
+      const roles = data;
       const now = new Date();
       const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
@@ -313,14 +348,17 @@ class AdminRolesServiceClass {
 
   async getUserRoleHistory(userId: string): Promise<RoleHistory[]> {
     try {
-      const { data, error } = await db
-        .from<RoleHistoryRow>("role_history")
-        .select("*")
-        .eq("user_id", userId)
-        .order("performed_at", { ascending: false });
+      const data = await fetchAllRoleRows<RoleHistoryRow>(() =>
+        db
+          .from<RoleHistoryRow>("role_history")
+          .select("*")
+          .eq("user_id", userId)
+          .order("performed_at", { ascending: false })
+          .order("id", { ascending: false }),
+      );
 
-      if (error) throw error;
-      return (data ?? []).map(mapRoleHistory);
+      if (!data) throw new Error("AdminRolesService.getUserRoleHistory: falha ao ler o historico");
+      return data.map(mapRoleHistory);
     } catch (error) {
       logger.error("AdminRolesService.getUserRoleHistory", error as Error, {
         userId,
@@ -334,25 +372,28 @@ class AdminRolesServiceClass {
       const futureDate = new Date();
       futureDate.setDate(futureDate.getDate() + daysAhead);
 
-      const { data, error } = await db
-        .from<UserRoleWithRelationsRow>("user_roles")
-        .select(
-          `
+      const data = await fetchAllRoleRows<UserRoleWithRelationsRow>(() =>
+        db
+          .from<UserRoleWithRelationsRow>("user_roles")
+          .select(
+            `
           *,
           user:auth.users!user_id(
             id,
             email
           )
         `,
-        )
-        .eq("is_active", true)
-        .not("expires_at", "is", null)
-        .lte("expires_at", futureDate.toISOString())
-        .order("expires_at", { ascending: true });
+          )
+          .eq("is_active", true)
+          .not("expires_at", "is", null)
+          .lte("expires_at", futureDate.toISOString())
+          .order("expires_at", { ascending: true })
+          .order("id", { ascending: true }),
+      );
 
-      if (error) throw error;
+      if (!data) throw new Error("AdminRolesService.getExpiringRoles: falha ao ler os papeis");
 
-      return (data ?? []).map((row) => ({
+      return data.map((row) => ({
         ...mapUserRole(row),
         user: normalizeUserRelation(row.user),
       }));
@@ -390,23 +431,26 @@ class AdminRolesServiceClass {
 
   async getUsersByRole(role: string) {
     try {
-      const { data, error } = await db
-        .from<UserRoleWithRelationsRow>("user_roles")
-        .select(
-          `
+      const data = await fetchAllRoleRows<UserRoleWithRelationsRow>(() =>
+        db
+          .from<UserRoleWithRelationsRow>("user_roles")
+          .select(
+            `
           *,
           user:auth.users!user_id(
             id,
             email
           )
         `,
-        )
-        .eq("role", role)
-        .eq("is_active", true);
+          )
+          .eq("role", role)
+          .eq("is_active", true)
+          .order("id", { ascending: true }),
+      );
 
-      if (error) throw error;
+      if (!data) throw new Error("AdminRolesService.getUsersByRole: falha ao ler os papeis");
 
-      return (data ?? []).map((row) => ({
+      return data.map((row) => ({
         ...mapUserRole(row),
         user: normalizeUserRelation(row.user),
       }));

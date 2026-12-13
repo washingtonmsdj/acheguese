@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   deactivateBusinessRpc: vi.fn(),
   getBusinessById: vi.fn(),
   resolveAddress: vi.fn(),
+  recordCaptureSources: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase", () => ({
@@ -76,6 +77,12 @@ vi.mock("@/core/profiles/services/ProfileRpcService", () => ({
 
 vi.mock("../business.queries", () => ({
   getBusinessById: mocks.getBusinessById,
+}));
+
+vi.mock("../BusinessProvenanceService", () => ({
+  BusinessProvenanceService: {
+    recordCaptureSources: mocks.recordCaptureSources,
+  },
 }));
 
 vi.mock("../business.address-resolution", () => ({
@@ -222,6 +229,7 @@ describe("business lifecycle broker", () => {
     expect(created).toEqual({
       profile_id: "profile-1",
       business_data_id: "business-data-1",
+      provenance: { status: "sem-fonte", verdict: "sem-fonte", recorded: 0 },
     });
   });
 
@@ -231,6 +239,7 @@ describe("business lifecycle broker", () => {
     await expect(createBusiness(businessInput)).resolves.toEqual({
       profile_id: "profile-1",
       business_data_id: "business-data-1",
+      provenance: { status: "sem-fonte", verdict: "sem-fonte", recorded: 0 },
     });
     expect(mocks.createBusinessRpc).toHaveBeenCalledTimes(1);
     expect(mocks.getBusinessById).not.toHaveBeenCalled();
@@ -259,6 +268,7 @@ describe("business lifecycle broker", () => {
     ).resolves.toEqual({
       profile_id: "profile-1",
       business_data_id: "business-data-1",
+      provenance: { status: "sem-fonte", verdict: "sem-fonte", recorded: 0 },
     });
 
     const operationId = mocks.createBusinessRpc.mock.calls[0]?.[0]?.operationId;
@@ -305,6 +315,7 @@ describe("business lifecycle broker", () => {
       await expect(resultPromise).resolves.toEqual({
         profile_id: "profile-1",
         business_data_id: "business-data-1",
+        provenance: { status: "sem-fonte", verdict: "sem-fonte", recorded: 0 },
       });
       expect(mocks.createBusinessRpc).toHaveBeenCalledTimes(1);
       expect(mocks.getBusinessOperation).toHaveBeenCalledTimes(3);
@@ -828,5 +839,61 @@ describe("business lifecycle broker", () => {
 
     expect(mocks.deactivateBusinessRpc).toHaveBeenCalledTimes(1);
     expect(mocks.deactivateBusinessRpc).toHaveBeenCalledWith("profile-1");
+  });
+
+  it("nasce com fonte: link oficial declarado grava proveniencia do dono", async () => {
+    mocks.recordCaptureSources.mockResolvedValue({
+      recorded: 1,
+      totalSources: 1,
+      verdict: "verificado",
+    });
+    const created = await createBusiness({
+      ...businessInput,
+      instagram: "@empresa.teste",
+    });
+    expect(mocks.recordCaptureSources).toHaveBeenCalledWith(
+      "profile-1",
+      [
+        expect.objectContaining({
+          url: "https://www.instagram.com/empresa.teste/",
+          method: "dono-confirmou",
+        }),
+      ],
+    );
+    expect(created.provenance).toEqual({
+      status: "gravada",
+      verdict: "verificado",
+      recorded: 1,
+    });
+  });
+
+  it("fonte explicita invalida recusa antes do broker", async () => {
+    await expect(
+      createBusiness({
+        ...businessInput,
+        provenance_sources: [
+          {
+            url: "http://inseguro.example",
+            method: "site-oficial",
+            captured_at: "2026-12-01",
+          },
+        ],
+      }),
+    ).rejects.toThrow("Fonte de captacao invalida");
+    expect(mocks.createBusinessRpc).not.toHaveBeenCalled();
+  });
+
+  it("falha ao gravar fonte nao desfaz cadastro nem finge: pendente", async () => {
+    mocks.recordCaptureSources.mockRejectedValue(new Error("RPC indisponivel"));
+    const created = await createBusiness({
+      ...businessInput,
+      website: "https://empresa.example",
+    });
+    expect(created.profile_id).toBe("profile-1");
+    expect(created.provenance).toEqual({
+      status: "pendente",
+      verdict: "verificado",
+      recorded: 0,
+    });
   });
 });

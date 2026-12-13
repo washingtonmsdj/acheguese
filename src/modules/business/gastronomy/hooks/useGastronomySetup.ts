@@ -15,6 +15,7 @@ import type {
   CreateGastronomyProfileInput,
   UpdateGastronomyProfileInput,
 } from '../types/gastronomy';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useGastronomySetup(businessId: string) {
   const queryClient = useQueryClient();
@@ -49,18 +50,18 @@ export function useGastronomySetup(businessId: string) {
       queryClient.invalidateQueries({ queryKey: ['gastronomy-menu-id', businessId] });
 
       if (result.error && result.data) {
-        toast.warning(result.error);
+        toast.warning(getFriendlyErrorMessage(result.error));
         return;
       }
 
       if (result.error) {
-        toast.error(result.error);
+        toast.error(getFriendlyErrorMessage(result.error));
         return;
       }
 
       toast.success('Perfil gastronomico criado com sucesso!');
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(getFriendlyErrorMessage(err, "Não foi possível concluir agora. Tente novamente.")),
   });
 
   const updateMutation = useMutation({
@@ -71,18 +72,18 @@ export function useGastronomySetup(businessId: string) {
       queryClient.invalidateQueries({ queryKey: ['gastronomy-menu-id', businessId] });
 
       if (result.error && result.data) {
-        toast.warning(result.error);
+        toast.warning(getFriendlyErrorMessage(result.error));
         return;
       }
 
       if (result.error) {
-        toast.error(result.error);
+        toast.error(getFriendlyErrorMessage(result.error));
         return;
       }
 
       toast.success('Perfil gastronomico atualizado!');
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(getFriendlyErrorMessage(err, "Não foi possível concluir agora. Tente novamente.")),
   });
 
   const save = async (

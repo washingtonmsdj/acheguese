@@ -145,9 +145,9 @@ export function DriverCancellationMetrics() {
           <CardContent className="p-6">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Cancelamentos do motorista</span>
-              <XCircle className="h-4 w-4 text-orange-500" />
+              <XCircle className="h-4 w-4 text-orange-600 dark:text-orange-500" />
             </div>
-            <div className="text-2xl font-bold text-orange-500">
+            <div className="text-2xl font-bold text-orange-600 dark:text-orange-500">
               {totalDriverCancellations}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -205,7 +205,7 @@ export function DriverCancellationMetrics() {
                       {driver.moderation?.suspension_reason || "Motivo não informado"}
                     </p>
                     {driver.moderation?.suspended_until ? (
-                      <p className="mt-1 flex items-center gap-1 text-xs text-red-600">
+                      <p className="mt-1 flex items-center gap-1 text-xs text-red-700 dark:text-red-400">
                         <Clock className="h-3 w-3" />
                         Expira{" "}
                         {formatDistanceToNow(new Date(driver.moderation.suspended_until), {

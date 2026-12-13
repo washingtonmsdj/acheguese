@@ -2,7 +2,12 @@
 // SSOT for: header building, retry/backoff, error mapping, usage logging.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import { getAllSecurityHeaders } from "../_shared/security.ts";
+import {
+  fetchWithoutRedirect,
+  readResponseTextWithLimit,
+} from "../_shared/url_validation.ts";
 
 export const AI_GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
@@ -18,6 +23,22 @@ export interface AiCallOptions {
   userId?: string;
   body: Record<string, unknown>;
   signal?: AbortSignal;
+  /** Timeout por tentativa. Padrão 120 s (resposta de imagem). */
+  timeoutMs?: number;
+  /** Teto do corpo da resposta. Padrão 16 MB (imagem embutida). */
+  maxResponseBytes?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 120_000;
+const DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+
+/** Limite inválido é erro de programação: falha fechado antes de qualquer fetch. */
+function resolvePositiveLimit(value: number | undefined, fallback: number, name: string): number {
+  if (value === undefined) return fallback;
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${name} inválido: ${value}`);
+  }
+  return value;
 }
 
 export interface AiCallResult {
@@ -76,6 +97,12 @@ function getApiKey(): string {
 /** Faz a chamada ao gateway com retry exponencial em 429 e mapeamento padronizado de erros. */
 export async function callAiGateway(opts: AiCallOptions): Promise<AiCallResult> {
   const start = Date.now();
+  const timeoutMs = resolvePositiveLimit(opts.timeoutMs, DEFAULT_TIMEOUT_MS, "timeoutMs");
+  const maxResponseBytes = resolvePositiveLimit(
+    opts.maxResponseBytes,
+    DEFAULT_MAX_RESPONSE_BYTES,
+    "maxResponseBytes",
+  );
   const apiKey = getApiKey();
 
   let attempt = 0;
@@ -85,17 +112,25 @@ export async function callAiGateway(opts: AiCallOptions): Promise<AiCallResult> 
   while (attempt < maxAttempts) {
     attempt++;
     try {
-      const resp = await fetch(AI_GATEWAY_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
+      // Upstream fixo com credencial: redirect recusado (nunca vaza o
+      // Bearer para outro host), timeout por tentativa e teto de corpo
+      // generoso para resposta de imagem embutida.
+      const resp = await fetchWithoutRedirect(
+        AI_GATEWAY_URL,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(opts.body),
+          signal: opts.signal,
         },
-        body: JSON.stringify(opts.body),
-        signal: opts.signal,
-      });
+        fetch,
+        { timeoutMs },
+      );
 
-      const text = await resp.text();
+      const text = await readResponseTextWithLimit(resp, maxResponseBytes);
       let data: unknown = null;
       if (text) {
         try {
@@ -252,10 +287,10 @@ export async function getUserAndAdmin(req: Request): Promise<{
   const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
   const authHeader = req.headers.get("Authorization") ?? "";
-  const userClient = createClient(SUPABASE_URL, ANON, {
+  const userClient = createClient(SUPABASE_URL, ANON, withServerSupabaseFetch({
     global: { headers: { Authorization: authHeader } },
-  });
-  const admin = createClient(SUPABASE_URL, SERVICE);
+  }));
+  const admin = createClient(SUPABASE_URL, SERVICE, withServerSupabaseFetch());
 
   const { data } = await userClient.auth.getUser();
   return { user: data?.user ? { id: data.user.id } : null, admin, userClient };

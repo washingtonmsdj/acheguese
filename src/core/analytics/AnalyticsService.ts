@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * AnalyticsService - canonical analytics SSOT
  *
@@ -144,12 +145,12 @@ export const AnalyticsService = {
 
       if (error) {
         logger.error("[AnalyticsService] trackEvent error", error);
-        return { data: null, error: error.message ?? "Unknown analytics error" };
+        return { data: null, error: error.message ?? "Não foi possível carregar as métricas agora." };
       }
 
       return { data, error: null };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err);
       return { data: null, error: message };
     }
   },
@@ -287,12 +288,12 @@ export const AnalyticsService = {
 
       if (error) {
         logger.error("[AnalyticsService] getMetrics error", error);
-        return { data: null, error: error.message ?? "Unknown analytics error" };
+        return { data: null, error: error.message ?? "Não foi possível carregar as métricas agora." };
       }
 
       return { data: data?.[0] ?? null, error: null };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err);
       return { data: null, error: message };
     }
   },
@@ -323,12 +324,12 @@ export const AnalyticsService = {
 
       if (error) {
         logger.error("[AnalyticsService] getDailyMetrics error", error);
-        return { data: null, error: error.message ?? "Unknown analytics error" };
+        return { data: null, error: error.message ?? "Não foi possível carregar as métricas agora." };
       }
 
       return { data: data || [], error: null };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err);
       return { data: null, error: message };
     }
   },
@@ -347,12 +348,12 @@ export const AnalyticsService = {
 
       if (error) {
         logger.error("[AnalyticsService] getRecentEvents error", error);
-        return { data: null, error: error.message ?? "Unknown analytics error" };
+        return { data: null, error: error.message ?? "Não foi possível carregar as métricas agora." };
       }
 
       return { data: data || [], error: null };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err);
       return { data: null, error: message };
     }
   },

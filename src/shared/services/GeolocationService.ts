@@ -1,3 +1,4 @@
+import { extractErrorMessage, getErrorDetails } from "@/shared/utils/friendlyError";
 /**
  * GeolocationService — SSOT de infraestrutura para geolocalizacao do device.
  *
@@ -9,6 +10,7 @@
  * - expor watch/clearWatch para consumidores de rastreamento.
  */
 import { GEOLOCATION_RUNTIME } from "@/shared/config/geolocation";
+import { fetchJsonBounded } from "@/shared/utils/boundedJsonFetch";
 import { logger } from "@/shared/utils/logger";
 
 export interface GeolocationCoords {
@@ -51,14 +53,16 @@ export type GeolocationErrorCode =
   | "INSECURE_CONTEXT";
 
 export function getGeolocationErrorCode(error: unknown): GeolocationErrorCode | undefined {
-  if (!error || typeof error !== "object") return undefined;
-  const code = (error as { code?: unknown }).code;
-  return typeof code === "string" ? (code as GeolocationErrorCode) : undefined;
+  // code de geolocalizacao pode ser numerico (1/2/3): o nucleo so devolve
+  // o code string; numerico e tratado em isGeolocationPermissionDeniedError.
+  return (getErrorDetails(error).code || undefined) as
+    | GeolocationErrorCode
+    | undefined;
 }
 
 export function isGeolocationPermissionDeniedError(error: unknown): boolean {
-  const candidate = error as { code?: unknown; message?: unknown } | null;
-  const message = String(candidate?.message ?? "").toLowerCase();
+  const candidate = error as { code?: unknown } | null;
+  const message = extractErrorMessage(error, "").toLowerCase();
   return (
     candidate?.code === 1 ||
     candidate?.code === "PERMISSION_DENIED" ||
@@ -84,10 +88,10 @@ class GeolocationServiceClass {
 
   private getErrorContext(error: unknown): { code?: unknown; message?: string } {
     if (!error || typeof error !== "object") return {};
-    const candidate = error as { code?: unknown; message?: unknown };
+    const candidate = error as { code?: unknown };
     return {
       code: candidate.code,
-      message: typeof candidate.message === "string" ? candidate.message : undefined,
+      message: extractErrorMessage(error, "") || undefined,
     };
   }
 
@@ -105,7 +109,7 @@ class GeolocationServiceClass {
   }
 
   private isInsecureContextError(error: unknown): boolean {
-    const message = String((error as { message?: string } | null)?.message ?? "").toLowerCase();
+    const message = extractErrorMessage(error, "").toLowerCase();
     return (
       message.includes("secure origin") ||
       message.includes("secure context") ||
@@ -296,12 +300,21 @@ class GeolocationServiceClass {
 
   private async getLocationFromIP(signal?: AbortSignal): Promise<GeolocationCoords | null> {
     try {
-      const response = await fetch("https://ipapi.co/json/", {
-        signal: signal ?? AbortSignal.timeout(GEOLOCATION_RUNTIME.ipFallbackTimeoutMs),
+      // Provedor externo: mesma barreira dos demais geo-IP do app
+      // (fetchJsonBounded — sem credenciais, sem redirect, teto por
+      // stream). O fetch cru anterior lia o corpo inteiro sem teto e
+      // seguia redirect; o sinal do chamador segue valendo, combinado
+      // com o timeout do fallback dentro do helper.
+      const response = await fetchJsonBounded<{
+        latitude?: unknown;
+        longitude?: unknown;
+      }>("https://ipapi.co/json/", {
+        timeoutMs: GEOLOCATION_RUNTIME.ipFallbackTimeoutMs,
+        signal,
       });
-      if (!response.ok) throw new Error("IP geolocation failed");
+      if (!response.ok || !response.data) throw new Error("IP geolocation failed");
 
-      const data = (await response.json()) as { latitude?: unknown; longitude?: unknown };
+      const data = response.data;
       const latitude = Number(data.latitude);
       const longitude = Number(data.longitude);
       if (!hasValidCoordinates({ latitude, longitude })) {

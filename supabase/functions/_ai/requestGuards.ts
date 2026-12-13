@@ -27,7 +27,10 @@ export const AI_RATE_LIMITS = {
 } as const;
 
 const ALLOWED_TEXT_MESSAGE_ROLES = new Set(["system", "user", "assistant"]);
-const BLOCKED_IMAGE_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
+// Sufixos que só resolvem dentro da rede local/interna: nunca são CDN pública.
+const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".internal", ".home.arpa", ".lan", ".corp"];
+// Host de saída do Replicate (imagem gerada): allowlist, não blocklist.
+const REPLICATE_IMAGE_HOST = "replicate.delivery";
 const ALLOWED_DATA_IMAGE_PATTERN = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([a-z0-9+/=\s]+)$/i;
 const TOOL_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
@@ -44,10 +47,93 @@ export function isAllowedImageReference(value: string): boolean {
 
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "https:" && !isBlockedImageHost(parsed.hostname);
+    return parsed.protocol === "https:" &&
+      // Credencial embutida e porta fora da padrão são vetor clássico de SSRF
+      // (scan de porta interna / confusão de host): imagem legítima não usa.
+      parsed.username === "" &&
+      parsed.password === "" &&
+      (parsed.port === "" || parsed.port === "443") &&
+      !isBlockedImageHost(parsed.hostname);
   } catch {
     return false;
   }
+}
+
+/**
+ * Imagem gerada pelo Replicate: só o host de entrega dele (e subdomínios).
+ * Qualquer outro host — inclusive storage nosso ou CDN qualquer — é recusado,
+ * porque quem controla essa URL é a resposta do provedor, não o usuário.
+ */
+export function isAllowedReplicateImageReference(value: string): boolean {
+  if (!isAllowedImageReference(value) || value.startsWith("data:")) return false;
+
+  try {
+    const hostname = new URL(value).hostname.toLowerCase().replace(/\.$/, "");
+    return hostname === REPLICATE_IMAGE_HOST || hostname.endsWith(`.${REPLICATE_IMAGE_HOST}`);
+  } catch {
+    return false;
+  }
+}
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * Prazo padrão de cada salto do fetch com redirect revalidado: 30s, o mesmo
+ * teto da chamada ao Replicate no tryon-generate. Existe por construção —
+ * o chamador pode declarar outro prazo válido, mas nunca fica sem prazo:
+ * upstream que aceita a conexão e nunca responde não pendura a function.
+ */
+export const ALLOWED_REDIRECT_FETCH_TIMEOUT_MS = 30_000;
+
+function resolveRedirectFetchTimeoutMs(timeoutMs: number | undefined): number {
+  if (timeoutMs === undefined) return ALLOWED_REDIRECT_FETCH_TIMEOUT_MS;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error("timeoutMs do fetch com redirect deve ser positivo.");
+  }
+  return timeoutMs;
+}
+
+/**
+ * Fetch GET que NÃO segue redirect automaticamente: cada salto é resolvido e
+ * revalidado pela allowlist antes de ser buscado. Sem isso, uma URL allowlisted
+ * (ex.: storage) podia responder 302 para endereço interno/metadata e o fetch
+ * padrão seguiria sem nenhuma checagem — SSRF por redirect. Cada salto tem
+ * prazo próprio (o signal do chamador combinado com o timeout via
+ * AbortSignal.any, mesmo desenho do fetchWithoutRedirect do _shared).
+ */
+export async function fetchFollowingAllowedRedirects(
+  url: string,
+  isAllowed: (candidate: string) => boolean,
+  init: RequestInit = {},
+  fetchFn: typeof fetch = fetch,
+  maxRedirects = 3,
+  options: { timeoutMs?: number } = {},
+): Promise<Response> {
+  const timeoutMs = resolveRedirectFetchTimeoutMs(options.timeoutMs);
+  let current = url;
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (!isAllowed(current)) {
+      throw new Error("URL fora da allowlist recusada antes do fetch.");
+    }
+
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : timeoutSignal;
+    const response = await fetchFn(current, { ...init, redirect: "manual", signal });
+    if (!REDIRECT_STATUSES.has(response.status)) return response;
+
+    const location = response.headers.get("location");
+    if (!location) throw new Error("Redirect sem Location recusado.");
+    if (hop === maxRedirects) throw new Error("Redirects demais recusados.");
+
+    // Location pode ser relativa: resolve contra a URL atual e o próximo
+    // giro do loop revalida o destino absoluto contra a allowlist.
+    current = new URL(location, current).toString();
+  }
+
+  throw new Error("Redirects demais recusados.");
 }
 
 export function isAllowedTryOnProductImageReference(
@@ -109,19 +195,18 @@ export function hasAllowedToolSchema(schema: unknown): boolean {
 }
 
 function isBlockedImageHost(hostname: string): boolean {
-  const normalized = hostname.toLowerCase();
-  if (BLOCKED_IMAGE_HOSTS.has(normalized)) return true;
+  // Ponto final ("localhost.") resolve igual ao nome sem ponto.
+  const normalized = hostname.toLowerCase().replace(/\.$/, "");
+  if (normalized === "localhost") return true;
+  if (BLOCKED_HOST_SUFFIXES.some((suffix) => normalized.endsWith(suffix))) return true;
 
-  const ipv4Match = normalized.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (!ipv4Match) return false;
+  // IP literal (v4 ou v6) nunca é referência de imagem legítima aqui — CDN e
+  // storage têm hostname. Bloquear todo literal fecha de uma vez loopback,
+  // privado, link-local/metadata (169.254.169.254), CGNAT, IPv6 ULA/link-local
+  // e IPv4-mapeado ([::ffff:7f00:1]), sem depender de tabela de faixas.
+  // Formas exóticas (decimal/hex/octal) o parser de URL já normaliza p/ v4.
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(normalized)) return true;
+  if (normalized.includes(":")) return true; // IPv6 literal (hostname vem sem [])
 
-  const octets = ipv4Match.slice(1).map(Number);
-  if (octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) return true;
-
-  const [first, second] = octets;
-  return first === 10 ||
-    first === 127 ||
-    (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && second === 168) ||
-    (first === 169 && second === 254);
+  return false;
 }

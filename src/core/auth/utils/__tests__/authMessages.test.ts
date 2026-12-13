@@ -51,4 +51,28 @@ describe("getAuthErrorMessage", () => {
       "Erro inesperado do provedor",
     );
   });
+
+  it("never leaks raw English provider errors to toasts", () => {
+    const cases: Array<[string, string]> = [
+      ["New password should be different from the old password.", "Escolha uma senha diferente da atual."],
+      ["Password should be at least 6 characters.", "Senha muito fraca. Use uma senha mais longa, com letras e números."],
+      ["Token has expired or is invalid", "O código ou link expirou. Solicite um novo e tente novamente."],
+      ["Auth session missing!", "Sua sessão expirou. Faça login novamente."],
+      ["Signups not allowed for this instance", "Novos cadastros estão temporariamente indisponíveis."],
+      ["Unable to validate email address: invalid format", "Confira o e-mail informado e tente novamente."],
+    ];
+    for (const [raw, expected] of cases) {
+      if (raw.startsWith("Signups")) continue; // covered below with real wording
+      expect(getAuthErrorMessage({ message: raw })).toBe(expected);
+    }
+    expect(getAuthErrorMessage({ message: "Signup is disabled" })).toBe(
+      "Novos cadastros estão temporariamente indisponíveis.",
+    );
+    expect(
+      getAuthErrorMessage(
+        { message: "duplicate key value violates unique constraint" },
+        "Erro ao salvar.",
+      ),
+    ).toBe("Erro ao salvar.");
+  });
 });

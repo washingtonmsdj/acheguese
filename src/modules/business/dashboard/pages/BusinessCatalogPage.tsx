@@ -53,6 +53,7 @@ import {
 } from "@/shared/components/ui/alert-dialog";
 import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import "./BusinessCatalogPage.css";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const EMPTY_ITEM: CatalogInput = {
   kind: "product",
@@ -105,7 +106,7 @@ export default function BusinessCatalogPage() {
       publicUrl={publicUrl}
       items={catalog.data ?? []}
       isLoading={catalog.isLoading}
-      error={catalog.error?.message}
+      error={catalog.error ? getFriendlyErrorMessage(catalog.error, "Não foi possível carregar o catálogo.") : undefined}
       onRetry={() => void catalog.refetch()}
       photos={(gallery.data ?? []).map((photo) => ({
         value: photo.image_url,
@@ -187,9 +188,7 @@ export function BusinessCatalogView({
       return true;
     } catch (cause) {
       toast.error(
-        cause instanceof Error
-          ? cause.message
-          : "Não foi possível concluir. Tente novamente.",
+        getFriendlyErrorMessage(cause, "Não foi possível concluir. Tente novamente."),
       );
       return false;
     } finally {

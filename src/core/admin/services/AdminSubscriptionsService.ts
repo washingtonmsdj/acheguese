@@ -27,6 +27,14 @@ type AdminSubscriptionsDbClient = {
 };
 
 const db = supabase as unknown as AdminSubscriptionsDbClient;
+// Centavos de assinatura fail-closed: só inteiro finito >= 0 é dinheiro;
+// NaN/negativo/fracionado vira ausência (não sombreia o campo válido).
+function validAmountCents(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
 
 type UserSubscriptionRow = Tables<"user_subscriptions">;
 
@@ -117,9 +125,11 @@ function subscriptionPlanCode(row: UserSubscriptionRow): string {
 }
 
 function subscriptionAmountCents(row: UserSubscriptionRow): number {
-  if (typeof row.price_cents === "number") return row.price_cents;
-  if (typeof row.amount_cents === "number") return row.amount_cents;
-  return 0;
+  return (
+    validAmountCents(row.price_cents) ??
+    validAmountCents(row.amount_cents) ??
+    0
+  );
 }
 
 function mapSubscription(row: UserSubscriptionRow): Subscription {
@@ -319,11 +329,9 @@ class AdminSubscriptionsServiceClass {
 
       for (const row of data ?? []) {
         const amountCents =
-          typeof row.price_cents === "number"
-            ? row.price_cents
-            : typeof row.amount_cents === "number"
-              ? row.amount_cents
-              : 0;
+          validAmountCents(row.price_cents) ??
+          validAmountCents(row.amount_cents) ??
+          0;
         const amount = amountCents / 100;
         const planCode = row.plan_code ?? row.plan_type ?? "free";
 

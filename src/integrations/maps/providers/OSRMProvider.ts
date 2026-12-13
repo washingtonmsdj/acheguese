@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * OSRMProvider - Provider de roteamento usando OSRM
  * 
@@ -12,6 +13,7 @@
  * @module integrations/maps/providers
  */
 import { logger } from '@/shared/utils/logger';
+import { fetchJsonBounded } from '@/shared/utils/boundedJsonFetch';
 import type {
   RoutingProvider,
   RouteRequest,
@@ -82,6 +84,10 @@ interface OSRMTableResponse {
   distances?: Array<Array<number | null>>;
 }
 
+// Rota com overview=full, steps e annotations gera GeoJSON grande:
+// teto dedicado de 10 MB (o padrão de 1 MB do helper é pros demais).
+const OSRM_MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+
 const DEFAULT_CONFIG: OSRMConfig = {
   // FASE 1: Servidor público (desenvolvimento)
   baseUrl: 'https://router.project-osrm.org',
@@ -141,8 +147,7 @@ export class OSRMProvider implements RoutingProvider {
 
       const url = `${this.config.baseUrl}/route/v1/${profile}/${coordinates}?${params}`;
 
-      const response = await this.fetchWithTimeout(url);
-      const data = (await response.json()) as OSRMRouteResponse;
+      const data = await this.fetchJson<OSRMRouteResponse>(url);
 
       if (data.code !== 'Ok') {
         throw new Error(`OSRM error: ${data.code} - ${data.message || 'Unknown error'}`);
@@ -168,7 +173,7 @@ export class OSRMProvider implements RoutingProvider {
       };
     } catch (error) {
       logger.error('[OSRMProvider] Erro ao calcular rota', error as Error);
-      throw new Error(`Falha ao calcular rota: ${(error as Error).message}`);
+      throw new Error(`Falha ao calcular rota: ${extractErrorMessage(error)}`);
     }
   }
 
@@ -192,8 +197,7 @@ export class OSRMProvider implements RoutingProvider {
 
       const url = `${this.config.baseUrl}/route/v1/${profile}/${coordinates}?${params}`;
 
-      const response = await this.fetchWithTimeout(url);
-      const data = (await response.json()) as OSRMRouteResponse;
+      const data = await this.fetchJson<OSRMRouteResponse>(url);
 
       if (data.code !== 'Ok') {
         throw new Error(`OSRM error: ${data.code}`);
@@ -209,7 +213,7 @@ export class OSRMProvider implements RoutingProvider {
       };
     } catch (error) {
       logger.error('[OSRMProvider] Erro ao calcular ETA', error as Error);
-      throw new Error(`Falha ao calcular ETA: ${(error as Error).message}`);
+      throw new Error(`Falha ao calcular ETA: ${extractErrorMessage(error)}`);
     }
   }
 
@@ -238,8 +242,7 @@ export class OSRMProvider implements RoutingProvider {
 
       const url = `${this.config.baseUrl}/table/v1/${profile}/${coordinates}?${params}`;
 
-      const response = await this.fetchWithTimeout(url);
-      const data = (await response.json()) as OSRMTableResponse;
+      const data = await this.fetchJson<OSRMTableResponse>(url);
 
       if (data.code !== 'Ok') {
         throw new Error(`OSRM error: ${data.code}`);
@@ -264,7 +267,7 @@ export class OSRMProvider implements RoutingProvider {
       };
     } catch (error) {
       logger.error('[OSRMProvider] Erro ao calcular matriz', error as Error);
-      throw new Error(`Falha ao calcular matriz: ${(error as Error).message}`);
+      throw new Error(`Falha ao calcular matriz: ${extractErrorMessage(error)}`);
     }
   }
 
@@ -277,8 +280,7 @@ export class OSRMProvider implements RoutingProvider {
       const testCoords = '-38.5,-12.9;-38.4,-12.8';
       const url = `${this.config.baseUrl}/route/v1/car/${testCoords}?overview=false`;
       
-      const response = await this.fetchWithTimeout(url, 3000);
-      const data = (await response.json()) as OSRMRouteResponse;
+      const data = await this.fetchJson<OSRMRouteResponse>(url, 3000);
       
       return data.code === 'Ok';
     } catch {
@@ -381,31 +383,27 @@ export class OSRMProvider implements RoutingProvider {
   }
 
   /**
-   * Fetch com timeout
+   * Fetch JSON limitado: sem credenciais, sem seguir redirect (um 30x do
+   * servidor de rotas não leva a chamada pra outra origem), timeout do
+   * provider e teto de corpo por stream.
    */
-  private async fetchWithTimeout(
+  private async fetchJson<T>(
     url: string,
     timeout: number = this.config.timeout!
-  ): Promise<Response> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeout);
+  ): Promise<T> {
+    const response = await fetchJsonBounded<T>(url, {
+      headers: {
+        'User-Agent': 'VizinhancaApp/1.0',
+      },
+      timeoutMs: timeout,
+      maxBytes: OSRM_MAX_RESPONSE_BYTES,
+    });
 
-    try {
-      const response = await fetch(url, {
-        signal: controller.signal,
-        headers: {
-          'User-Agent': 'VizinhancaApp/1.0',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      return response;
-    } finally {
-      clearTimeout(timeoutId);
+    if (!response.ok || !response.data) {
+      throw new Error(`HTTP ${response.status}`);
     }
+
+    return response.data;
   }
 }
 

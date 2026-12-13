@@ -120,8 +120,12 @@ async function requireLeadEligibleProfile(
     throw new IntakeError("public_institution_lead_intake_disabled", 403);
   }
 
+  // is_claimable é do read model public_business_search (projeção G6 de
+  // business_data: mesma chave profile_id e id igual ao de business_data,
+  // provado pelo JOIN da migration 20260906083025). A tabela business_data
+  // não tem essa coluna e a consulta direta falhava no PostgREST.
   const { data: business, error: businessError } = await supabaseAdmin
-    .from("business_data")
+    .from("public_business_search")
     .select("id,status,is_claimable")
     .eq("profile_id", education.business_id)
     .maybeSingle();

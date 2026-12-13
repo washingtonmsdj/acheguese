@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { profileService } from '@/core/profiles/services/ProfileService';
 import {
   resolveSupabaseFunctionErrorMessage,
@@ -58,7 +59,7 @@ export async function loadAuthSummary(userId: string): Promise<AdminProfileIdent
     };
   } catch (error) {
     logger.error('AdminProfileGovernanceService.loadAuthSummary', {
-      message: error instanceof Error ? error.message : 'Unknown auth summary failure',
+      message: extractErrorMessage(error, 'Unknown auth summary failure'),
     });
     return null;
   }
@@ -81,7 +82,7 @@ export async function loadEffectiveContext(
     };
   } catch (error) {
     logger.error('AdminProfileGovernanceService.loadEffectiveContext', {
-      message: error instanceof Error ? error.message : 'Unknown profile context failure',
+      message: extractErrorMessage(error, 'Unknown profile context failure'),
     });
     return null;
   }

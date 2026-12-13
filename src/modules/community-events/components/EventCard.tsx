@@ -20,11 +20,11 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { Badge } from '@/shared/components/ui/badge';
-import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
 import { format } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
 import type { Event } from '../types';
+import { eventLifecycle } from '../utils/eventLifecycle';
 
 interface EventCardProps {
   event: Event;
@@ -67,6 +67,48 @@ export function EventCard({
     onClick?.(event.id);
   };
 
+  const lifecycle = eventLifecycle(event);
+  const lifecycleLabel =
+    lifecycle === 'cancelado' ? 'Cancelado'
+    : lifecycle === 'encerrado' ? 'Encerrado'
+    : lifecycle === 'data-invalida' ? 'Data a confirmar'
+    : null;
+  const dateValid = Number.isFinite(eventDate.getTime());
+  const formatDate = (pattern: string) =>
+    dateValid ? format(eventDate, pattern, { locale: ptBR }) : 'Data a confirmar';
+
+  // Teclado: o título é botão real (Enter/Espaço nativos, foco visível).
+  // Artigo com role=link contendo o botão favorito seria ARIA inválido.
+  const renderTitle = () =>
+    onClick ? (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleCardClick();
+        }}
+        aria-label={`Ver detalhes de ${event.title}${lifecycleLabel ? ` (${lifecycleLabel.toLowerCase()})` : ''}`}
+        className="rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      >
+        {event.title}
+      </button>
+    ) : (
+      event.title
+    );
+
+  const favoriteButton = (className: string, iconClassName: string) =>
+    onFavorite ? (
+      <button
+        type="button"
+        onClick={handleFavoriteClick}
+        aria-pressed={isFavorited}
+        aria-label={isFavorited ? `Remover ${event.title} dos favoritos` : `Salvar ${event.title} nos favoritos`}
+        className={className}
+      >
+        <Heart aria-hidden="true" className={cn(iconClassName, isFavorited ? "fill-red-500 text-red-500" : "text-white")} />
+      </button>
+    ) : null;
+
   // ============================================================================
   // FEATURED VARIANT
   // ============================================================================
@@ -101,46 +143,45 @@ export function EventCard({
             </Badge>
             {event.is_free && (
               <Badge className="bg-green-500/90 text-white backdrop-blur-sm border-0 gap-1">
-                <Sparkles className="h-3 w-3" />
+                <Sparkles aria-hidden="true" className="h-3 w-3" />
                 Gratuito
               </Badge>
             )}
-            {isAlmostFull && !isSoldOut && (
+            {lifecycleLabel && (
+              <Badge className="bg-zinc-800/90 text-white backdrop-blur-sm border-0">
+                {lifecycleLabel}
+              </Badge>
+            )}
+            {isAlmostFull && !isSoldOut && !lifecycleLabel && (
               <Badge className="bg-amber-500/90 text-white backdrop-blur-sm border-0 animate-pulse">
                 Ultimas vagas
               </Badge>
             )}
           </div>
 
-          {/* Favorite Button */}
-          <button
-            onClick={handleFavoriteClick}
-            className="absolute right-6 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-all hover:scale-110 hover:bg-black/70"
-          >
-            <Heart className={cn("h-5 w-5", isFavorited ? "fill-red-500 text-red-500" : "text-white")} />
-          </button>
+          {favoriteButton("absolute right-6 top-6 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-all hover:scale-110 hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white", "h-5 w-5")}
 
           {/* Content Overlay */}
           <div className="absolute bottom-0 left-0 right-0 p-6">
             <h3 className="mb-3 text-2xl font-bold text-white line-clamp-2 leading-tight">
-              {event.title}
+              {renderTitle()}
             </h3>
             
             <div className="flex flex-wrap items-center gap-4 text-white/90">
               <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
+                <Calendar aria-hidden="true" className="h-4 w-4" />
                 <span className="text-sm font-medium">
-                  {format(eventDate, "d 'de' MMM", { locale: ptBR })}
+                  {formatDate("d 'de' MMM")}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4" />
+                <MapPin aria-hidden="true" className="h-4 w-4" />
                 <span className="text-sm font-medium">
                   {event.location.neighborhood || event.location.city}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <Users className="h-4 w-4" />
+                <Users aria-hidden="true" className="h-4 w-4" />
                 <span className="text-sm font-medium">
                   {event.participants_count} participantes
                 </span>
@@ -182,7 +223,11 @@ export function EventCard({
             alt={event.title}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
           />
-          {event.is_free && (
+          {lifecycleLabel ? (
+            <Badge className="absolute left-1 top-1 bg-zinc-800/90 text-white border-0 text-[10px] px-1.5 py-0.5">
+              {lifecycleLabel}
+            </Badge>
+          ) : event.is_free && (
             <Badge className="absolute left-1 top-1 bg-green-500/90 text-white border-0 text-[10px] px-1.5 py-0.5">
               Gratis
             </Badge>
@@ -193,16 +238,16 @@ export function EventCard({
         <div className="flex min-w-0 flex-1 flex-col justify-between">
           <div>
             <h3 className="mb-1 text-sm font-bold text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors">
-              {event.title}
+              {renderTitle()}
             </h3>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                {format(eventDate, "d MMM", { locale: ptBR })}
+                <Calendar aria-hidden="true" className="h-3 w-3" />
+                {formatDate("d MMM")}
               </span>
               <span>-</span>
               <span className="flex items-center gap-1">
-                <MapPin className="h-3 w-3" />
+                <MapPin aria-hidden="true" className="h-3 w-3" />
                 {event.location.neighborhood || event.location.city}
               </span>
             </div>
@@ -212,7 +257,7 @@ export function EventCard({
             <span className="text-xs text-muted-foreground">
               {event.participants_count} participantes
             </span>
-            <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
+            <ArrowRight aria-hidden="true" className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
           </div>
         </div>
       </motion.article>
@@ -252,28 +297,28 @@ export function EventCard({
           </Badge>
           {isOnline && (
             <Badge className="bg-blue-500/90 text-white backdrop-blur-sm border-0 text-xs gap-1">
-              <Video className="h-3 w-3" />
+              <Video aria-hidden="true" className="h-3 w-3" />
               Online
             </Badge>
           )}
           {event.is_free && (
             <Badge className="bg-green-500/90 text-white backdrop-blur-sm border-0 text-xs gap-1">
-              <Sparkles className="h-3 w-3" />
+              <Sparkles aria-hidden="true" className="h-3 w-3" />
               Gratuito
             </Badge>
           )}
         </div>
 
-        {/* Favorite Button */}
-        <button
-          onClick={handleFavoriteClick}
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-all hover:scale-110 hover:bg-black/70"
-        >
-          <Heart className={cn("h-4 w-4", isFavorited ? "fill-red-500 text-red-500" : "text-white")} />
-        </button>
+        {favoriteButton("absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-all hover:scale-110 hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white", "h-4 w-4")}
 
         {/* Status Badge */}
-        {(isAlmostFull || isSoldOut) && (
+        {lifecycleLabel ? (
+          <div className="absolute bottom-4 left-4">
+            <Badge className="bg-zinc-800/90 text-white backdrop-blur-sm border-0 text-xs">
+              {lifecycleLabel}
+            </Badge>
+          </div>
+        ) : (isAlmostFull || isSoldOut) && (
           <div className="absolute bottom-4 left-4">
             <Badge className={cn(
               "backdrop-blur-sm border-0 text-xs",
@@ -288,7 +333,7 @@ export function EventCard({
         {event.organizer.verified && (
           <div className="absolute bottom-4 right-4">
             <div className="flex items-center gap-1 rounded-full bg-blue-600/90 px-2 py-1 text-xs text-white backdrop-blur-sm">
-              <CheckCircle2 className="h-3 w-3" />
+              <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
               <span className="hidden sm:inline">Verificado</span>
             </div>
           </div>
@@ -299,25 +344,25 @@ export function EventCard({
       <div className="p-5">
         {/* Title */}
         <h3 className="mb-3 text-lg font-bold text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors">
-          {event.title}
+          {renderTitle()}
         </h3>
 
         {/* Meta Info */}
         <div className="mb-4 space-y-2 text-sm">
           <div className="flex items-center gap-2 text-muted-foreground">
-            <Calendar className="h-4 w-4 text-primary" />
+            <Calendar aria-hidden="true" className="h-4 w-4 text-primary" />
             <span className="font-medium text-foreground">
-              {format(eventDate, "EEEE, d 'de' MMMM", { locale: ptBR })}
+              {formatDate("EEEE, d 'de' MMMM")}
             </span>
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
-            <MapPin className="h-4 w-4" />
+            <MapPin aria-hidden="true" className="h-4 w-4" />
             <span className="truncate">
               {event.location.venue_name || event.location.neighborhood || event.location.city}
             </span>
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
-            <Users className="h-4 w-4" />
+            <Users aria-hidden="true" className="h-4 w-4" />
             <span>{event.participants_count} participantes</span>
           </div>
         </div>
@@ -335,14 +380,10 @@ export function EventCard({
             </span>
           </div>
           
-          <Button
-            size="sm"
-            variant="ghost"
-            className="gap-2 text-primary hover:text-primary hover:bg-primary/10"
-          >
+          <span aria-hidden="true" className="flex items-center gap-2 text-sm font-medium text-primary">
             Ver detalhes
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </span>
         </div>
       </div>
 

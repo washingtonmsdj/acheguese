@@ -111,30 +111,43 @@ serve(async (req: Request) => {
       return errorResponse('Admin accounts cannot be deleted via self-service. Contact DPO.', 403);
     }
 
-    // Verificar se tem businesses ativos (owner)
-    const { data: activeBusinesses } = await serviceClient
-      .from('businesses')
-      .select('id, name')
-      .eq('owner_id', userId)
-      .eq('status', 'active');
+    // Verificar se tem empresas ativas (owner): a tabela real é
+    // business_data e a posse é o profile_id do dono.
+    const { data: activeBusinesses } = profileIds.length
+      ? await serviceClient
+          .from('business_data')
+          .select('id, business_name')
+          .in('profile_id', profileIds)
+          .eq('status', 'active')
+      : { data: null };
 
     if (activeBusinesses && activeBusinesses.length > 0) {
       return new Response(
         JSON.stringify({
           error: 'Active businesses found',
           message: 'You must transfer or close your businesses before deleting your account',
-          businesses: activeBusinesses.map(b => ({ id: b.id, name: b.name })),
+          businesses: activeBusinesses.map(b => ({ id: b.id, name: b.business_name })),
         }),
         { status: 409, headers: responseHeaders(req) }
       );
     }
 
-    // Verificar se é motorista com corridas pendentes
-    const { data: pendingRides } = await serviceClient
-      .from('ride_requests')
-      .select('id, status')
-      .eq('passenger_id', userId)
-      .in('status', ['pending', 'accepted', 'in_progress']);
+    // Verificar corridas abertas do passageiro: a coluna real é
+    // passenger_profile_id (profile, não user) e os estados são os
+    // não-finais da máquina de estados canônica (RideStateMachine:
+    // FINAL_STATES = completed, cancelled_by_passenger,
+    // cancelled_by_driver, expired, failed).
+    const { data: pendingRides } = profileIds.length
+      ? await serviceClient
+          .from('ride_requests')
+          .select('id, status')
+          .in('passenger_profile_id', profileIds)
+          .in('status', [
+            'requested', 'searching_driver', 'driver_assigned', 'driver_accepted',
+            'driver_arriving', 'passenger_boarded', 'in_progress',
+            'pickup_confirmed', 'in_delivery', 'delivered', 'failed_delivery',
+          ])
+      : { data: null };
 
     if (pendingRides && pendingRides.length > 0) {
       return new Response(
@@ -199,12 +212,14 @@ serve(async (req: Request) => {
       const { error } = await serviceClient
         .from('profiles')
         .update({
-          deleted_at: new Date().toISOString(),
+          // profiles não tem coluna de exclusão nem de documento: o
+          // soft-delete é is_active = false + anonimização dos campos
+          // reais do perfil.
+          is_active: false,
           display_name: '[Deletado]',
           avatar_url: null,
           bio: null,
           phone: null,
-          document_number: null,
           slug: `deleted-${userId.slice(0, 8)}`,
         })
         .eq('user_id', userId);
@@ -220,7 +235,8 @@ serve(async (req: Request) => {
         .update({
           revoked_at: new Date().toISOString(),
           revoked_by: userId,
-          granted: false,
+          // user_roles: a revogação é is_active = false.
+          is_active: false,
         })
         .eq('user_id', userId)
         .is('revoked_at', null);
@@ -243,10 +259,12 @@ serve(async (req: Request) => {
             street: '[REMOVIDO]',
             number: '0',
             complement: null,
-            neighborhood: '[REMOVIDO]',
             postal_code: '00000-000',
-            is_deleted: true,
-            deleted_at: new Date().toISOString(),
+            // addresses não tem coluna de bairro nem de exclusão: o
+            // bairro vive em metadata. Anonimiza também as coordenadas,
+            // que são localização precisa (PII).
+            latitude: null,
+            longitude: null,
           })
           .eq('id', addr.address_id);
       }
@@ -260,11 +278,11 @@ serve(async (req: Request) => {
       const { error } = await serviceClient
         .from('messages')
         .update({
-          content: '[Mensagem removida - usuário deletado]',
-          attachments: null,
-          deleted_at: new Date().toISOString(),
+          // messages: o texto vive em text e o autor é
+          // sender_profile_id (profile, não user).
+          text: '[Mensagem removida - usuário deletado]',
         })
-        .eq('sender_id', userId);
+        .in('sender_profile_id', profileIds);
       deletionResults.messages = { success: !error, error: error?.message };
     } catch (e: unknown) {
       deletionResults.messages = { success: false, error: toErrorMessage(e) };
@@ -327,12 +345,12 @@ serve(async (req: Request) => {
         .update({
           title: '[Anúncio removido]',
           description: '[Conteúdo removido - usuário deletado]',
-          contact_info: null,
-          images: null,
+          // classifieds: as fotos vivem em photos (json) e seller_id é
+          // o profile do vendedor, não o user_id.
+          photos: null,
           status: 'deleted',
-          deleted_at: new Date().toISOString(),
         })
-        .eq('seller_id', userId);
+        .in('seller_id', profileIds);
       deletionResults.classifieds = { success: !error, error: error?.message };
     } catch (e: unknown) {
       deletionResults.classifieds = { success: false, error: toErrorMessage(e) };
@@ -344,8 +362,9 @@ serve(async (req: Request) => {
         .from('user_subscriptions')
         .update({
           status: 'cancelled',
-          cancelled_at: new Date().toISOString(),
-          cancel_reason: 'Account deletion requested',
+          // A coluna real é canceled_at; o motivo já fica registrado em
+          // user_deletion_schedule.reason e no log final da função.
+          canceled_at: new Date().toISOString(),
         })
         .eq('user_id', userId)
         .in('status', ['active', 'trialing', 'past_due']);
@@ -376,12 +395,15 @@ serve(async (req: Request) => {
       const { error } = await serviceClient
         .from('user_sessions')
         .update({
-          is_valid: false,
+          // user_sessions: as colunas reais são is_active e
+          // revoked_reason (com d).
+          is_active: false,
           revoked_at: new Date().toISOString(),
-          revoke_reason: 'Account deletion',
+          revoked_by: userId,
+          revoked_reason: 'Account deletion',
         })
         .eq('user_id', userId)
-        .eq('is_valid', true);
+        .eq('is_active', true);
       deletionResults.sessions = { success: !error, error: error?.message };
     } catch (e: unknown) {
       deletionResults.sessions = { success: false, error: toErrorMessage(e) };
@@ -414,11 +436,12 @@ serve(async (req: Request) => {
       message: `LGPD: Conta marcada para exclusão - usuário ${userId}`,
       user_id: userId,
       context: {
+        // application_logs não tem coluna de origem: ela vai no context.
+        source: 'user-delete-account',
         scheduled_purge: purgeDate.toISOString(),
         reason: body.reason,
         results: deletionResults,
       },
-      source: 'user-delete-account',
     });
 
     return new Response(

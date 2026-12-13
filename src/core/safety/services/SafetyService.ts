@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * SafetyService - SSOT para segurança, emergência e incidentes
  *
@@ -172,7 +173,7 @@ export class SafetyService {
       });
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Erro ao criar alerta',
+        error: extractErrorMessage(error, 'Erro ao criar alerta'),
       };
     }
   }
@@ -248,7 +249,7 @@ export class SafetyService {
       logger.error('[SafetyService] Error updating alert status:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Erro ao atualizar alerta',
+        error: extractErrorMessage(error, 'Erro ao atualizar alerta'),
       };
     }
   }
@@ -302,7 +303,7 @@ export class SafetyService {
       logger.error('[SafetyService] Error creating safety incident:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Erro ao criar incidente',
+        error: extractErrorMessage(error, 'Erro ao criar incidente'),
       };
     }
   }
@@ -378,7 +379,7 @@ export class SafetyService {
       logger.error('[SafetyService] Error updating incident status:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Erro ao atualizar incidente',
+        error: extractErrorMessage(error, 'Erro ao atualizar incidente'),
       };
     }
   }

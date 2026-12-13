@@ -17,6 +17,7 @@ import { Label } from '@/shared/components/ui/label';
 import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { useToast } from '@/shared/hooks/use-toast';
 import { Trash2, Plus, Shield, User, Crown, Loader2 } from 'lucide-react';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface ProfileMembersManagerProps {
   profileId: string;
@@ -25,9 +26,6 @@ interface ProfileMembersManagerProps {
 
 type EditableProfileRole = Exclude<ProfileRole, 'owner'>;
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function ProfileMembersManager({ profileId, profileType }: ProfileMembersManagerProps) {
   const { toast } = useToast();
@@ -68,7 +66,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
       if (!result.success) {
         toast({
           title: 'Erro ao adicionar membro',
-          description: result.error || 'Não foi possível adicionar o membro.',
+          description: getFriendlyErrorMessage(result.error, 'Não foi possível adicionar o membro.'),
           variant: 'destructive',
         });
         return;
@@ -84,7 +82,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     } catch (error: unknown) {
       toast({
         title: 'Erro ao adicionar membro',
-        description: getErrorMessage(error, 'Tente novamente.'),
+        description: getFriendlyErrorMessage(error, 'Tente novamente.'),
         variant: 'destructive',
       });
     } finally {
@@ -111,7 +109,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     } else {
       toast({
         title: 'Erro ao remover',
-        description: result.error || 'Não foi possível remover o membro.',
+        description: getFriendlyErrorMessage(result.error, 'Não foi possível remover o membro.'),
         variant: 'destructive',
       });
     }
@@ -131,7 +129,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     } else {
       toast({
         title: 'Erro ao atualizar',
-        description: result.error || 'Não foi possível atualizar a role.',
+        description: getFriendlyErrorMessage(result.error, 'Não foi possível atualizar a role.'),
         variant: 'destructive',
       });
     }
@@ -157,7 +155,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
       if (!result.success) {
         toast({
           title: 'Erro ao transferir propriedade',
-          description: result.error || 'Não foi possível transferir a propriedade.',
+          description: getFriendlyErrorMessage(result.error, 'Não foi possível transferir a propriedade.'),
           variant: 'destructive',
         });
         return;
@@ -172,7 +170,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     } catch (error: unknown) {
       toast({
         title: 'Erro ao transferir propriedade',
-        description: getErrorMessage(error, 'Tente novamente.'),
+        description: getFriendlyErrorMessage(error, 'Tente novamente.'),
         variant: 'destructive',
       });
     } finally {

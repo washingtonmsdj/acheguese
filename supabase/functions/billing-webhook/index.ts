@@ -28,6 +28,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import Stripe from 'https://esm.sh/stripe@14.21.0'
 import {
   errorResponse,
@@ -74,6 +75,9 @@ serve(async (req: Request) => {
 
     const stripe = new Stripe(getRequiredEnv('STRIPE_SECRET_KEY'), {
       apiVersion: '2023-10-16',
+      // Prazo explícito por chamada ao Stripe: é o padrão do SDK (80s),
+      // declarado para nenhuma chamada upstream ficar sem prazo visível.
+      timeout: 80_000,
     })
 
     let event: Stripe.Event
@@ -95,8 +99,7 @@ serve(async (req: Request) => {
     // ════════════════════════════════════════════════════════════════════════
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', withServerSupabaseFetch())
 
     const { data: webhookId } = await supabaseAdmin.rpc('register_stripe_webhook_event', {
       p_stripe_event_id: event.id,

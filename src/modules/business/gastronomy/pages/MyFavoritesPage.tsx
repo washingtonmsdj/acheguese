@@ -137,16 +137,17 @@ export default function MyFavoritesPage() {
                   aria-hidden="true"
                 />
                 <Input
+                  aria-label="Buscar nos favoritos"
                   placeholder="Buscar nos favoritos..."
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  className="border-territory-border bg-territory-surface pl-9 pr-10 text-territory-ink placeholder:text-territory-muted focus-visible:ring-territory-brand"
+                  className="h-11 border-territory-border bg-territory-surface pl-9 pr-12 text-territory-ink placeholder:text-territory-muted focus-visible:ring-territory-brand"
                 />
                 {searchQuery ? (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-territory-muted transition-colors hover:bg-territory-raised hover:text-territory-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+                    className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-territory-muted transition-colors hover:bg-territory-raised hover:text-territory-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
                     aria-label="Limpar busca"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
@@ -183,7 +184,7 @@ export default function MyFavoritesPage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => setSelectedTags([])}
-                        className="h-7 px-2 text-xs text-territory-brand hover:bg-territory-brand/10 hover:text-territory-brand"
+                        className="h-11 px-2 text-xs text-territory-brand hover:bg-territory-brand/10 hover:text-territory-brand"
                       >
                         Limpar
                       </Button>

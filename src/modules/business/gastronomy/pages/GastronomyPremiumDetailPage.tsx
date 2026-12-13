@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
+import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
+import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -204,6 +207,23 @@ export default function GastronomyPremiumDetailPage() {
     );
   }
 
+  // Onda SEO 17: robots numa const so — meta e gate do BreadcrumbList
+  // leem a mesma decisao (modulo pausado = noindex e nada de JSON-LD).
+  const gastronomyRobots = moduleSeoRobots('gastronomy');
+  const premiumBreadcrumbSchema = gastronomyRobots.startsWith('index')
+    ? generateBreadcrumbSchema([
+        { name: 'Início', url: buildPublicAbsoluteUrl('/') },
+        {
+          name: 'Gastronomia',
+          url: buildPublicAbsoluteUrl(gastronomyHomeUrl),
+        },
+        {
+          name: business.name,
+          url: buildPublicAbsoluteUrl(window.location.pathname),
+        },
+      ])
+    : null;
+
   const cuisineLabel = getCuisineLabel(profile.cuisine_type);
   const neighborhoodName = business.location?.name || 'Região não informada';
   const averageRating = business.rating.toFixed(1);
@@ -220,6 +240,28 @@ export default function GastronomyPremiumDetailPage() {
           name="description"
           content={`${business.description} — cardápio premium e pedidos online em ${neighborhoodName}`}
         />
+        <meta name="robots" content={gastronomyRobots} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={`${business.name} | Premium | ${PLATFORM_BRAND.name}`} />
+        <meta
+          property="og:description"
+          content={`${business.description} — cardápio premium e pedidos online em ${neighborhoodName}`}
+        />
+        <meta
+          property="og:image"
+          content={business.banner_url || buildPublicAbsoluteUrl('/og-image.png')}
+        />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={`${business.name} | Premium | ${PLATFORM_BRAND.name}`} />
+        <meta
+          name="twitter:image"
+          content={business.banner_url || buildPublicAbsoluteUrl('/og-image.png')}
+        />
+        {premiumBreadcrumbSchema ? (
+          <script type="application/ld+json">
+            {JSON.stringify(premiumBreadcrumbSchema).replace(/</g, "\\u003c")}
+          </script>
+        ) : null}
       </Helmet>
 
       <div className="min-h-screen bg-background pb-24">

@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase, type Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 
@@ -133,7 +134,7 @@ export class RideReportsService {
       return { success: true, reportId: data.id };
     } catch (error) {
       logger.error("RideReportsService.createReport - exception", error as Error);
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 

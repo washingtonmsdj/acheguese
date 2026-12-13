@@ -42,6 +42,7 @@ import {
   resolvePizzaRenderSize,
   textHasPizzaCrustHint,
 } from "../niches/pizzaria/utils/pizzaVisualRules";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface Props {
   business: GastronomyBusiness;
@@ -157,9 +158,7 @@ export function MenuItemDetailDrawer({
       .catch((error) => {
         if (!mounted) return;
         setPizzaCatalogError(
-          error instanceof Error
-            ? error.message
-            : "Não foi possível carregar configurações da pizzaria.",
+          getFriendlyErrorMessage(error, "Não foi possível carregar configurações da pizzaria."),
         );
       });
 
@@ -320,7 +319,7 @@ export function MenuItemDetailDrawer({
       onOpenChange(false);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Não foi possível adicionar o item ao carrinho.";
+        getFriendlyErrorMessage(error, "Não foi possível adicionar o item ao carrinho.");
       toast.error(message);
     }
   };
@@ -341,7 +340,7 @@ export function MenuItemDetailDrawer({
       onOpenChange(false);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Não foi possível adicionar a pizza ao carrinho.";
+        getFriendlyErrorMessage(error, "Não foi possível adicionar a pizza ao carrinho.");
       toast.error(message);
     }
   };
@@ -506,7 +505,7 @@ export function MenuItemDetailDrawer({
                             <Button
                               type="button"
                               variant="outline"
-                              size="icon"
+                              size="icon" className="h-11 w-11"
                               onClick={() => updateAddonQuantity(addon, -1)}
                               disabled={selectedQuantity === 0}
                               aria-label={`Remover ${addon.name}`}
@@ -517,7 +516,7 @@ export function MenuItemDetailDrawer({
                             <Button
                               type="button"
                               variant="outline"
-                              size="icon"
+                              size="icon" className="h-11 w-11"
                               onClick={() => updateAddonQuantity(addon, 1)}
                               disabled={selectedQuantity >= addon.max_quantity}
                               aria-label={`Adicionar ${addon.name}`}
@@ -554,7 +553,7 @@ export function MenuItemDetailDrawer({
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
+                    size="icon" className="h-11 w-11"
                     onClick={() => setQuantity((current) => Math.max(1, current - 1))}
                     disabled={quantity === 1}
                     aria-label="Diminuir quantidade"
@@ -565,7 +564,7 @@ export function MenuItemDetailDrawer({
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
+                    size="icon" className="h-11 w-11"
                     onClick={() => setQuantity((current) => current + 1)}
                     aria-label="Aumentar quantidade"
                   >
@@ -577,6 +576,7 @@ export function MenuItemDetailDrawer({
               <section className="space-y-3">
                 <h3 className="font-semibold">Observações (opcional)</h3>
                 <Textarea
+                  aria-label="Observações (opcional)"
                   placeholder="Algo a destacar para a cozinha?"
                   value={specialInstructions}
                   onChange={(event) => setSpecialInstructions(event.target.value)}

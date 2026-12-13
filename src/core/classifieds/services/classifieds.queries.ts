@@ -25,6 +25,8 @@ import {
   type ClassifiedReadRow,
 } from "./classifieds.read-model";
 import { CLASSIFIED_STATUS } from "../constants/statuses";
+import { CLASSIFIED_QUERY_LIMITS } from "../constants/query-limits";
+import { normalizeClassifiedQueryLimit } from "./classifiedPagination";
 
 //  Instancia do LocationService com repositorio
 const locationService = new LocationService(createLocationRepository());
@@ -235,7 +237,9 @@ export async function searchClassifieds(
       .eq("is_active", true)
       .or(searchFilter)
       .order("created_at", { ascending: false })
-      .limit(options.limit ?? 20) as unknown as ClassifiedQuery;
+      .limit(
+        normalizeClassifiedQueryLimit(options.limit, CLASSIFIED_QUERY_LIMITS.SEARCH_DEFAULT_LIMIT),
+      ) as unknown as ClassifiedQuery;
 
     if (options.filter && options.filter.scope !== "none") {
       dbQuery = applyTerritoryFilter(dbQuery, options.filter) as ClassifiedQuery;
@@ -400,13 +404,16 @@ export async function getTotalClassifiedsCount(): Promise<number> {
  *  OBTER CLASSIFICADOS RECENTES
  *  SSOT para atividade recente de classificados
  */
-export async function getRecentClassifieds(limit = 10): Promise<ClassifiedData[]> {
+export async function getRecentClassifieds(
+  limit = CLASSIFIED_QUERY_LIMITS.RECENT_DEFAULT_LIMIT,
+): Promise<ClassifiedData[]> {
+  const safeLimit = normalizeClassifiedQueryLimit(limit, CLASSIFIED_QUERY_LIMITS.RECENT_DEFAULT_LIMIT);
   try {
     const { data, error } = await supabase
       .from("classifieds")
       .select(CLASSIFIED_READ_SELECT)
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .limit(safeLimit);
 
     if (error) {
       logger.error("Error getting recent classifieds", error, {

@@ -23,6 +23,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
 import { buildTelUrl, buildWhatsAppUrl, openContactUrl } from "@/shared/utils/contactLinks";
 import { useBusinessList } from "@/core/business/hooks/useBusinessList";
+import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
 import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { useUserPosition } from "@/core/business/hooks/useUserPosition";
 import { useBusinessDistance, useSortedByDistance } from "@/core/business/hooks/useBusinessDistance";
@@ -203,7 +204,7 @@ export default function CategoryBusinessPage({
     if (!nearbyFilterActive) {
       switch (sortBy) {
         case "rating":
-          result.sort((a, b) => b.rating - a.rating);
+          result.sort((a, b) => compareNearbyRating(a.rating, b.rating));
           break;
         case "name_az":
           result.sort((a, b) => a.name.localeCompare(b.name));

@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { useMobilidade } from "@/modules/mobility/hooks/useMobilidade";
 import { motion } from "framer-motion";
 import { cn } from "@/shared/utils/cn";
+import { MobilityOperationalSeo } from "../components/MobilityOperationalSeo";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -58,6 +59,7 @@ export default function HistoricoPage() {
 
   return (
     <div className="bg-background min-h-screen">
+      <MobilityOperationalSeo />
       {/* Premium Header */}
       <div className="bg-gradient-to-br from-card via-card to-primary/5 border-b border-border">
         <div className="container max-w-6xl mx-auto px-4 py-6">

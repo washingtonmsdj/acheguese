@@ -25,6 +25,7 @@ import {
   type BusinessProfileReportReason,
 } from '@/core/business/services/BusinessProfileReportService';
 import { ReportReasonDialog } from '@/core/moderation';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type EducationDetailSidebarProps = {
   handleLeadSubmit: (formData: LeadFormData) => Promise<void>;
@@ -106,7 +107,7 @@ export function EducationDetailSidebar({
       toast({
         title: 'Não foi possível reivindicar',
         description:
-          error instanceof Error ? error.message : 'Tente novamente mais tarde.',
+          getFriendlyErrorMessage(error, 'Tente novamente mais tarde.'),
         variant: 'destructive',
       });
     } finally {
@@ -152,7 +153,7 @@ export function EducationDetailSidebar({
       toast({
         title: 'Não foi possível enviar a denúncia',
         description:
-          error instanceof Error ? error.message : 'Tente novamente mais tarde.',
+          getFriendlyErrorMessage(error, 'Tente novamente mais tarde.'),
         variant: 'destructive',
       });
       throw error;

@@ -288,7 +288,10 @@ export default function NotificationPreferencesPage() {
 
   return (
     <>
-      <Helmet><title>Notificações | Achegue-se</title></Helmet>
+      <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
+        <title>Notificações | Achegue-se</title>
+      </Helmet>
 
       <AccountSettingsShell
         title="Notificações"

@@ -253,7 +253,7 @@ export function MotoboyDeliveryActions({
     <div className="space-y-4">
       <section className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <Package className="h-4 w-4 text-category-mobility" aria-hidden="true" />
+          <Package className="h-4 w-4 text-category-mobility-text" aria-hidden="true" />
           Entrega motoboy
         </div>
 

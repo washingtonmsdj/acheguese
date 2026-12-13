@@ -1,9 +1,12 @@
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import type { Json } from "@/shared/types/mobility.generated";
 
 const MISSING_TABLE_ERROR_CODES = new Set(["42P01", "PGRST116", "PGRST205"]);
+
+const MODERATION_EVENTS_PAGE_SIZE = 1000;
 
 type RpcError = { message?: string | null; code?: string | null } | null;
 type RpcResult<T> = { data: T | null; error: RpcError };
@@ -47,12 +50,10 @@ function isMissingTableError(error: unknown): boolean {
     return false;
   }
 
-  const candidate = error as { code?: string; message?: string; details?: string };
-  if (candidate.code && MISSING_TABLE_ERROR_CODES.has(candidate.code)) {
-    return true;
-  }
+  const { code, message, details } = getErrorDetails(error);
+  if (code && MISSING_TABLE_ERROR_CODES.has(code)) return true;
 
-  const haystack = `${candidate.message ?? ""} ${candidate.details ?? ""}`.toLowerCase();
+  const haystack = `${message} ${details}`.toLowerCase();
   return haystack.includes("does not exist") || haystack.includes("relation");
 }
 
@@ -90,6 +91,23 @@ async function hydrateAdminNames(
   }));
 }
 
+const MODERATION_ERROR_MESSAGES: Record<string, string> = {
+  driver_documents_not_verified:
+    "Documentos do motorista ainda não foram verificados. Aprove a verificação de documento antes de aprovar o cadastro.",
+  driver_identity_invalid:
+    "Dados de identidade do motorista inválidos ou vencidos. Corrija o cadastro antes de aprovar.",
+  driver_moderation_reason_required:
+    "Informe o motivo da decisão.",
+};
+
+function moderationErrorMessage(error: RpcError): string {
+  const raw = error?.message || "Failed to append driver moderation event";
+  for (const [code, message] of Object.entries(MODERATION_ERROR_MESSAGES)) {
+    if (raw.includes(code)) return message;
+  }
+  return raw;
+}
+
 export class DriverModerationEventsService {
   static async createEvent(input: CreateDriverModerationEventInput): Promise<void> {
     const { error } = await driverModerationRpc.rpc(
@@ -103,7 +121,7 @@ export class DriverModerationEventsService {
     );
 
     if (error) {
-      throw new Error(error.message || "Failed to append driver moderation event");
+      throw new Error(moderationErrorMessage(error));
     }
   }
 
@@ -112,20 +130,31 @@ export class DriverModerationEventsService {
   ): Promise<Map<string, DriverModerationEvent>> {
     if (driverProfileIds.length === 0) return new Map();
 
-    const { data, error } = await supabase
-      .from("driver_moderation_events")
-      .select("id, driver_profile_id, admin_profile_id, action, reason, metadata, created_at")
-      .in("driver_profile_id", driverProfileIds)
-      .in("action", ["approved", "rejected"])
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-
+    // Pagina ate esgotar: uma consulta unica e cortada pelo
+    // PostgREST em 1000 linhas e a decisao vigente de um
+    // motorista cuja ultima decisao e antiga cairia fora da
+    // janela — o painel leria "sem decisao" em vez da decisao
+    // real (familia das ondas admin 18/19/21).
     const latest = new Map<string, DriverModerationEvent>();
-    for (const event of (data ?? []) as DriverModerationEvent[]) {
-      if (!latest.has(event.driver_profile_id)) {
-        latest.set(event.driver_profile_id, event);
+    for (let from = 0; ; from += MODERATION_EVENTS_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("driver_moderation_events")
+        .select("id, driver_profile_id, admin_profile_id, action, reason, metadata, created_at")
+        .in("driver_profile_id", driverProfileIds)
+        .in("action", ["approved", "rejected"])
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, from + MODERATION_EVENTS_PAGE_SIZE - 1);
+
+      if (error) throw error;
+
+      const page = (data ?? []) as DriverModerationEvent[];
+      for (const event of page) {
+        if (!latest.has(event.driver_profile_id)) {
+          latest.set(event.driver_profile_id, event);
+        }
       }
+      if (page.length < MODERATION_EVENTS_PAGE_SIZE) break;
     }
     return latest;
   }

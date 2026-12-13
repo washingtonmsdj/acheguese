@@ -10,6 +10,7 @@ import { OrderService } from '@/modules/business/gastronomy/services/OrderServic
 import { GastronomyOrderRealtimeService } from '@/modules/business/gastronomy/services/GastronomyOrderRealtimeService';
 import { toast } from 'sonner';
 import { useSessionContext } from '@/core/session';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useOrderDetails(orderId: string) {
   const queryClient = useQueryClient();
@@ -76,7 +77,7 @@ export function useOrderDetails(orderId: string) {
       toast.success('Notas atualizadas com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar notas: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar notas. Tente novamente."));
     },
   });
 

@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -209,8 +210,8 @@ export default function MotoboyPage() {
                           </p>
                         </div>
                         <Badge className="shrink-0 border-category-mobility/30 bg-category-mobility/12 text-category-mobility">
-                          {typeof delivery.suggested_price === "number"
-                            ? formatBrl(delivery.suggested_price)
+                          {parseFareMoney(delivery.suggested_price) != null
+                            ? formatBrl(parseFareMoney(delivery.suggested_price) as number)
                             : "Sem valor"}
                         </Badge>
                       </div>

@@ -109,7 +109,7 @@ describe("AdCampaignAdminService", () => {
     expect(result.data[0].budget_total).toBe(100);
     expect(supabaseMocks.mockFrom).toHaveBeenCalledWith("ad_campaigns");
     expect(builder.or).toHaveBeenCalledWith(
-      "advertiser_name.ilike.%padaria%,title.ilike.%padaria%,description.ilike.%padaria%",
+      "advertiser_name.ilike.%padaria%,advertiser_name.ilike.%p_d_r__%,title.ilike.%padaria%,title.ilike.%p_d_r__%,description.ilike.%padaria%,description.ilike.%p_d_r__%",
     );
     expect(builder.eq).toHaveBeenCalledWith("review_status", "pending");
     expect(builder.eq).toHaveBeenCalledWith("billing_status", "unpaid");

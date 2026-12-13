@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DeliveryAreaService, type DeliveryNeighborhood } from '@/core/business/services/GastronomyDeliveryAreaService';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useDeliveryNeighborhoods(areaId: string) {
   const queryClient = useQueryClient();
@@ -44,7 +45,7 @@ export function useDeliveryNeighborhoods(areaId: string) {
       toast.success('Bairro adicionado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao adicionar bairro: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao adicionar bairro. Tente novamente."));
     },
   });
 
@@ -63,7 +64,7 @@ export function useDeliveryNeighborhoods(areaId: string) {
       toast.success('Bairro atualizado com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar bairro: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar bairro. Tente novamente."));
     },
   });
 
@@ -79,7 +80,7 @@ export function useDeliveryNeighborhoods(areaId: string) {
       toast.success('Bairro removido com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao remover bairro: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao remover bairro. Tente novamente."));
     },
   });
 
@@ -101,7 +102,7 @@ export function useDeliveryNeighborhoods(areaId: string) {
       toast.success('Bairros adicionados com sucesso!');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao adicionar bairros: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao adicionar bairros. Tente novamente."));
     },
   });
 

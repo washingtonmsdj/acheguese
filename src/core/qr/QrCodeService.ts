@@ -24,6 +24,7 @@ import {
   type QrEntityType,
   type RecordScanParams,
 } from './types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type QueryResult<T> = Promise<{ data: T; error: { code?: string; message?: string } | null }>;
 
@@ -106,7 +107,7 @@ export class QrCodeService {
       
       return { data: data as QrCode, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao criar QR Code';
+      const message = getFriendlyErrorMessage(error, 'Erro ao criar QR Code');
       logger.error('[QrCodeService] Erro ao criar QR Code:', error);
       return { data: null, error: message };
     }
@@ -138,7 +139,7 @@ export class QrCodeService {
       const row = (data as QrCode[] | null)?.[0] ?? null;
       return { data: row, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao buscar QR Code';
+      const message = getFriendlyErrorMessage(error, 'Erro ao buscar QR Code');
       logger.error('[QrCodeService] Erro ao buscar QR Code:', error);
       return { data: null, error: message };
     }
@@ -159,7 +160,7 @@ export class QrCodeService {
       
       return { data: data as QrCode, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'QR Code não encontrado';
+      const message = getFriendlyErrorMessage(error, 'QR Code não encontrado');
       logger.error('[QrCodeService] Erro ao buscar QR Code por token:', error);
       return { data: null, error: message };
     }
@@ -190,7 +191,7 @@ export class QrCodeService {
       
       return { data: data as QrCode, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao regenerar token';
+      const message = getFriendlyErrorMessage(error, 'Erro ao regenerar token');
       logger.error('[QrCodeService] Erro ao regenerar token:', error);
       return { data: null, error: message };
     }
@@ -215,7 +216,7 @@ export class QrCodeService {
       
       return { data: data as QrCode, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao desativar QR Code';
+      const message = getFriendlyErrorMessage(error, 'Erro ao desativar QR Code');
       logger.error('[QrCodeService] Erro ao desativar QR Code:', error);
       return { data: null, error: message };
     }
@@ -240,7 +241,7 @@ export class QrCodeService {
       
       return { data: data as QrCode, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao ativar QR Code';
+      const message = getFriendlyErrorMessage(error, 'Erro ao ativar QR Code');
       logger.error('[QrCodeService] Erro ao ativar QR Code:', error);
       return { data: null, error: message };
     }
@@ -283,7 +284,7 @@ export class QrCodeService {
       
       return { data: destinationUrl, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao resolver token';
+      const message = getFriendlyErrorMessage(error, 'Erro ao resolver token');
       logger.error('[QrCodeService] Erro ao resolver token:', error);
       return { data: null, error: message };
     }
@@ -319,7 +320,7 @@ export class QrCodeService {
       
       return { data: data as QrCodeScan, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao registrar scan';
+      const message = getFriendlyErrorMessage(error, 'Erro ao registrar scan');
       logger.error('[QrCodeService] Erro ao registrar scan:', error);
       return { data: null, error: message };
     }
@@ -371,7 +372,7 @@ export class QrCodeService {
       
       return { data: analytics, error: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro ao buscar analytics';
+      const message = getFriendlyErrorMessage(error, 'Erro ao buscar analytics');
       logger.error('[QrCodeService] Erro ao buscar analytics:', error);
       return { data: null, error: message };
     }

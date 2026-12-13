@@ -4,6 +4,7 @@ import { BusinessService } from "@/core/business/services/BusinessService";
 import { BusinessOwnershipService } from "@/core/business/services/BusinessOwnershipService";
 import type { AccessPermissions } from "@/shared/types/dashboard";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const NO_ACCESS: AccessPermissions = {
   isMember: false,
@@ -94,7 +95,7 @@ export function useDashboardAccess(profileId: string | undefined) {
         permissions: NO_ACCESS,
         loading: false,
         error:
-          err instanceof Error ? err.message : "Erro ao verificar permissoes",
+          getFriendlyErrorMessage(err, "Erro ao verificar permissoes"),
       });
     }
   }, [currentProfileId, currentUserId, sessionLoading]);

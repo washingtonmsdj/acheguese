@@ -1,4 +1,8 @@
 import type { Location } from "@/core/location/types";
+import { fetchJsonBounded } from "@/shared/utils/boundedJsonFetch";
+
+/** GeoJSON de limite oficial é maior que JSON comum; teto dedicado. */
+const OFFICIAL_BOUNDARY_MAX_BYTES = 10 * 1024 * 1024;
 
 export interface OfficialSourceBounds {
   rings: [number, number][][];
@@ -172,11 +176,6 @@ async function fetchSourceBatch(
     if (!pending) {
       pending = (async () => {
         const result = new Map<string, OfficialSourceBounds>();
-        const controller = new AbortController();
-        const timeoutId = setTimeout(
-          () => controller.abort(),
-          OFFICIAL_BOUNDARY_FETCH_TIMEOUT_MS,
-        );
 
         try {
           const url = new URL(`${sourceUrl}/query`);
@@ -191,12 +190,16 @@ async function fetchSourceBatch(
             outSR: "4326",
           }).toString();
 
-          const response = await fetch(url.toString(), {
-            signal: controller.signal,
-          });
-          if (!response.ok) return result;
+          const response = await fetchJsonBounded<GeoJsonFeatureCollection>(
+            url.toString(),
+            {
+              timeoutMs: OFFICIAL_BOUNDARY_FETCH_TIMEOUT_MS,
+              maxBytes: OFFICIAL_BOUNDARY_MAX_BYTES,
+            },
+          );
+          if (!response.ok || !response.data) return result;
 
-          const payload = (await response.json()) as GeoJsonFeatureCollection;
+          const payload = response.data;
           const features = payload.features ?? [];
 
           features.forEach((feature) => {
@@ -226,8 +229,6 @@ async function fetchSourceBatch(
           // Network/source failures fall back to the BoundaryService chain.
           // Aborted requests are deliberately not negative-cached so a later
           // visit can retry the official source.
-        } finally {
-          clearTimeout(timeoutId);
         }
 
         return result;

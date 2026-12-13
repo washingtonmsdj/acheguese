@@ -11,6 +11,8 @@ import { Input } from '@/shared/components/ui/input';
 import { cn } from '@/shared/utils/cn';
 import { locationGeocodingService } from '@/core/location/services/LocationGeocodingService';
 import type { SearchControlConfig } from './types';
+import { matchesMapEntitySearch } from '../../../utils/mapMarkerSearch';
+import { createSearchRequestGate, type SearchRequestGate } from './searchRequestGate';
 interface GeoResult {
   id: string;
   label: string;
@@ -71,6 +73,20 @@ export function MapSearchControl({
   const [open, setOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchGateRef = useRef<SearchRequestGate | null>(null);
+  if (searchGateRef.current === null) {
+    searchGateRef.current = createSearchRequestGate();
+  }
+
+  // Desmontar: cancela o debounce pendente e torna obsoleta qualquer
+  // busca em voo — resposta tardia não chama setState sem componente.
+  useEffect(() => {
+    const gate = searchGateRef.current;
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      gate?.invalidate();
+    };
+  }, []);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -89,6 +105,8 @@ export function MapSearchControl({
       if (debounceRef.current) clearTimeout(debounceRef.current);
 
       if (!value.trim()) {
+        searchGateRef.current?.invalidate();
+        setLoading(false);
         setResults([]);
         setOpen(false);
         onSearch?.('');
@@ -101,15 +119,20 @@ export function MapSearchControl({
       }
 
       debounceRef.current = setTimeout(async () => {
+        const gate = searchGateRef.current;
+        if (!gate) return;
+        const token = gate.begin();
         setLoading(true);
         try {
           const found = await searchGeocoding(value);
+          // Resposta de termo antigo não sobrescreve a busca atual.
+          if (!gate.isCurrent(token)) return;
           setResults(found);
           setOpen(found.length > 0);
         } catch {
-          setResults([]);
+          if (gate.isCurrent(token)) setResults([]);
         } finally {
-          setLoading(false);
+          if (gate.isCurrent(token)) setLoading(false);
         }
       }, debounceMs);
     },
@@ -118,6 +141,9 @@ export function MapSearchControl({
 
   const handleSelect = useCallback(
     (result: GeoResult) => {
+      // Busca em voo não reabre a lista depois da seleção.
+      searchGateRef.current?.invalidate();
+      setLoading(false);
       setQuery(result.label);
       setOpen(false);
       setResults([]);
@@ -127,6 +153,9 @@ export function MapSearchControl({
   );
 
   const handleClear = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchGateRef.current?.invalidate();
+    setLoading(false);
     setQuery('');
     setResults([]);
     setOpen(false);
@@ -136,13 +165,7 @@ export function MapSearchControl({
   const filteredEntities = useMemo(() => {
     if (type !== 'entity-filter' || !query.trim()) return entities;
     if (entityFilter) return entityFilter(entities, query);
-    const q = query.toLowerCase();
-    return entities.filter(
-      (e) =>
-        e.title?.toLowerCase().includes(q) ||
-        e.name?.toLowerCase().includes(q) ||
-        (e.metadata?.category as string | undefined)?.toLowerCase().includes(q),
-    );
+    return entities.filter((e) => matchesMapEntitySearch(e, query));
   }, [type, entities, query, entityFilter]);
 
   return (

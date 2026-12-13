@@ -63,6 +63,73 @@ describe("generateSitemap", () => {
     expect(sitemap).not.toContain("/vagas");
   });
 
+
+  it("inclui gastronomia e mobilidade somente quando as superficies estao ativas", () => {
+    const locations = [
+      {
+        status: "active",
+        type: "district",
+        geographic_path: "/br/ba/salvador/chapada-do-rio-vermelho",
+      },
+    ] as never;
+    const enabled = generateSitemap(
+      locations,
+      [],
+      "https://acheguese.com.br",
+      (surface) => ["gastronomy", "mobility"].includes(surface),
+      launchCityPath,
+    );
+    expect(enabled).toContain(
+      "https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/gastronomia",
+    );
+    expect(enabled).toContain(
+      "https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/mobilidade",
+    );
+
+    const paused = generateSitemap(
+      locations,
+      [],
+      "https://acheguese.com.br",
+      () => false,
+      launchCityPath,
+    );
+    expect(paused).not.toContain("/gastronomia");
+    expect(paused).not.toContain("/mobilidade");
+  });
+
+  it("inclui eventos, vagas e educacao somente quando as superficies estao ativas", () => {
+    const locations = [
+      {
+        status: "active",
+        type: "district",
+        geographic_path: "/br/ba/salvador/chapada-do-rio-vermelho",
+      },
+    ] as never;
+    const enabled = generateSitemap(
+      locations,
+      [],
+      "https://acheguese.com.br",
+      (surface) => ["events", "jobs", "education"].includes(surface),
+      launchCityPath,
+    );
+    for (const slug of ["eventos", "vagas", "educacao"]) {
+      expect(enabled).toContain(
+        `https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/${slug}`,
+      );
+    }
+
+    const paused = generateSitemap(
+      locations,
+      [],
+      "https://acheguese.com.br",
+      () => false,
+      launchCityPath,
+    );
+    expect(paused).not.toContain("/eventos");
+    expect(paused).not.toContain("/vagas");
+    expect(paused).not.toContain("/educacao");
+  });
+
   it("deduplica URLs canonicas quando pagina estatica e territorio convergem", () => {
     const sitemap = generateSitemap(
       [

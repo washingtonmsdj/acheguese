@@ -32,6 +32,7 @@ import {
 } from "@/shared/components/ui/popover";
 import { useToast } from "@/shared/hooks/use-toast";
 import { lostFoundService } from "@/core/community-lost-found/services";
+import { MEDIA_PRESET_CLIENT_CONFIG } from "@/core/media/config/mediaPresets";
 import { useSessionContext } from "@/core/session";
 import {
   useCityLocalities,
@@ -246,6 +247,17 @@ export default function NovoAchadoPerdidoPage() {
   const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      // Teto antes da leitura: o preview le o arquivo inteiro em memoria,
+      // entao o limite do preset vale ja na selecao, nao so no upload.
+      const maxBytes = MEDIA_PRESET_CLIENT_CONFIG.post_image.maxSourceBytes;
+      if (file.size > maxBytes) {
+        toast({
+          title: "Foto muito grande",
+          description: `Maximo: ${maxBytes / 1024 / 1024}MB`,
+          variant: "destructive",
+        });
+        return;
+      }
       setFotoFile(file);
       const reader = new FileReader();
       reader.onloadend = () => setFotoPreview(reader.result as string);

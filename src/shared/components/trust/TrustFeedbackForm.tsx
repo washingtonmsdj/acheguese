@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { Textarea } from "@/shared/components/ui/textarea";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export interface TrustFeedbackTarget {
   id: string;
@@ -95,7 +96,7 @@ export function TrustFeedbackForm({
       setDescription("");
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao registrar feedback: ${error.message}`);
+      toast.error(`Erro ao registrar feedback: ${getFriendlyErrorMessage(error)}`);
     },
   });
 

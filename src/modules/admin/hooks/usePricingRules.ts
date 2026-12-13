@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { pricingService } from "@/core/pricing/instance";
 import type { PricingRule } from "@/core/pricing/types";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function usePricingRules() {
   const [rules, setRules] = useState<PricingRule[]>([]);
@@ -16,7 +17,7 @@ export function usePricingRules() {
       setRules(allRules);
     } catch (err) {
       logger.error("Error fetching pricing rules:", err);
-      setError(err instanceof Error ? err.message : "Erro ao carregar regras");
+      setError(getFriendlyErrorMessage(err, "Erro ao carregar regras"));
     } finally {
       setLoading(false);
     }

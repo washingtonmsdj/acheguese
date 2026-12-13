@@ -50,7 +50,7 @@ export function IssueFeedSection({
     <section aria-label="Problemas urbanos da comunidade" className="space-y-3">
       <div className="flex items-center justify-between">
         <button
-          className="flex items-center gap-2 text-sm font-semibold text-amber-600 dark:text-amber-400"
+          className="flex items-center gap-2 text-sm font-semibold text-amber-700 dark:text-amber-400"
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
         >
@@ -71,7 +71,7 @@ export function IssueFeedSection({
         <Button
           size="sm"
           variant="outline"
-          className="text-xs gap-1 border-amber-300 text-amber-600 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-400"
+          className="text-xs gap-1 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-400"
           onClick={handleOpenCreateIssue}
           disabled={!locationId}
           aria-label="Reportar novo problema"

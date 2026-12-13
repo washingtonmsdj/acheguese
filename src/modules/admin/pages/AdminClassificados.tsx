@@ -48,6 +48,7 @@ import {
 } from "@/shared/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const PAGE_SIZE = 20;
 const SELLERS_LIMIT = 30;
@@ -138,7 +139,7 @@ export default function AdminClassificados() {
       void queryClient.invalidateQueries({ queryKey: ["admin-classifieds"] });
     },
     onError: (error: unknown) => {
-      toast.error(error instanceof Error ? error.message : "Erro ao atualizar status");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar status"));
     },
   });
 
@@ -150,7 +151,7 @@ export default function AdminClassificados() {
       void queryClient.invalidateQueries({ queryKey: ["admin-classifieds"] });
     },
     onError: (error: unknown) => {
-      toast.error(error instanceof Error ? error.message : "Erro ao excluir classificado");
+      toast.error(getFriendlyErrorMessage(error, "Erro ao excluir classificado"));
     },
   });
 

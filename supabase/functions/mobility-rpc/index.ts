@@ -7,6 +7,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import { requireOperationalAccount } from "../_shared/accountOperational.ts";
 import { evaluateUserMfaPolicy } from "../_shared/mfaPolicy.ts";
 import {
@@ -279,6 +280,9 @@ function sanitizeDriverRegistrationExtension(value: unknown): Record<string, unk
     "license_number",
     32,
   );
+  if (!/^\d{11}$/.test(licenseNumber)) {
+    throw new RequestValidationError("Invalid license_number");
+  }
   const licenseCategory = requireTrimmedString(
     input.license_category,
     "license_category",
@@ -327,7 +331,11 @@ function sanitizeDriverRegistrationExtension(value: unknown): Record<string, unk
     "vehicle_plate",
     16,
   ).toUpperCase();
-  if (!/^[A-Z0-9-]{5,10}$/.test(vehiclePlate)) {
+  const vehiclePlateCompact = vehiclePlate.replace(/-/g, "");
+  if (
+    !/^[A-Z]{3}\d{4}$/.test(vehiclePlateCompact) &&
+    !/^[A-Z]{3}\d[A-Z]\d{2}$/.test(vehiclePlateCompact)
+  ) {
     throw new RequestValidationError("Invalid vehicle_plate");
   }
 
@@ -350,6 +358,20 @@ function sanitizeDriverRegistrationExtension(value: unknown): Record<string, unk
     "vehicle_color",
     64,
   );
+
+  const licenseCategoryAllowed =
+    vehicleType === "motorcycle"
+      ? licenseCategory === "A" || licenseCategory === "AB"
+      : vehicleType === "truck"
+        ? licenseCategory === "C" ||
+          licenseCategory === "D" ||
+          licenseCategory === "E"
+        : licenseCategory !== "A";
+  if (!licenseCategoryAllowed) {
+    throw new RequestValidationError(
+      "Invalid license_category for vehicle_type",
+    );
+  }
 
   if (
     typeof input.can_do_delivery !== "boolean" ||
@@ -746,7 +768,6 @@ async function handleAcceptRide(
   const { data, error } = await supabaseAdmin.rpc(
     "mobility_accept_ride_atomic",
     {
-      p_actor_user_id: auth.userId,
       p_ride_id: rideId,
       p_driver_profile_id: driverProfileId,
       p_strategy: strategy,
@@ -984,6 +1005,60 @@ async function handleUpdateFailedDeliveryResolution(
   return data ?? { updated: false, ride_id: rideId };
 }
 
+/**
+ * Validade atual da CNH (motoboy onda 6): a aprovacao do motorista e um
+ * retrato no tempo e a CNH vence depois dela. Espelha a regra unica do
+ * cliente/servidor de cadastro — data ISO estrita `YYYY-MM-DD`, vencida
+ * somente quando anterior a hoje (UTC aqui; o dia do vencimento vale).
+ * Ausente ou ilegivel e fail-closed.
+ */
+function isDriverLicenseExpiryCurrent(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const expiryMs = Date.UTC(year, month - 1, day);
+  const parsed = new Date(expiryMs);
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return false;
+  }
+
+  const now = new Date();
+  const todayMs = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  return expiryMs >= todayMs;
+}
+
+async function requireCurrentDriverLicense(
+  supabaseAdmin: SupabaseClient,
+  driverProfileId: string,
+): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from("driver_data")
+    .select("license_expiry")
+    .eq("profile_id", driverProfileId)
+    .maybeSingle();
+  if (error) throw error;
+  // Sem linha de driver_data, quem responde e o bootstrap/RPC de
+  // disponibilidade — a edge nao inventa um erro novo para esse caso.
+  if (!data) return;
+  if (!isDriverLicenseExpiryCurrent(data.license_expiry)) {
+    throw new RequestValidationError(
+      "Driver license expired or missing",
+    );
+  }
+}
+
 async function handleUpdateDriverAvailability(
   supabaseAdmin: SupabaseClient,
   auth: UserAuthResult,
@@ -1010,6 +1085,15 @@ async function handleUpdateDriverAvailability(
     throw new RequestValidationError(
       "Valid coordinates are required to become available",
     );
+  }
+
+  // Ficar online/disponivel com a CNH vencida nao pode: a conferencia e
+  // antes da RPC, como os demais portoes operacionais (motoboy onda 6).
+  if (
+    availabilityAction === "go_online" ||
+    availabilityAction === "set_available"
+  ) {
+    await requireCurrentDriverLicense(supabaseAdmin, driverProfileId);
   }
 
   const { data, error } = await supabaseAdmin.rpc(
@@ -1331,7 +1415,7 @@ serve(async (req: Request) => {
   const supabaseAdmin = createClient(
     getRequiredEnv("SUPABASE_URL"),
     getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
-    { auth: { autoRefreshToken: false, persistSession: false } },
+    withServerSupabaseFetch({ auth: { autoRefreshToken: false, persistSession: false } }),
   );
 
   const auth = await requireUser(req, supabaseAdmin);

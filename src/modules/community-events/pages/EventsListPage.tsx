@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -36,6 +37,8 @@ import { cn } from '@/shared/utils/cn';
 import { useFavorites } from '../hooks/useFavorites';
 import type { ResolvedTerritory } from '@/core/routing/hooks/useResolveTerritoryFromUrl';
 import { useCommunityUrls } from '@/core/routing/hooks/useCommunityUrls';
+import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
+import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { eventRuntimeService } from '@/core/community-events';
 import { mapCommunityEventToEvent } from '../utils/eventAdapters';
 import { useEventTerritoryFilter } from '../hooks/useEventTerritoryFilter';
@@ -168,6 +171,32 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
       <Helmet>
         <title>{pageTitle}</title>
         <meta name="description" content={pageDescription} />
+        <link rel="canonical" href={buildPublicAbsoluteUrl(eventUrls.events)} />
+        <meta name="robots" content={moduleSeoRobots('events')} />
+        <meta property="og:title" content={pageTitle} />
+        <meta property="og:description" content={pageDescription} />
+        <meta property="og:url" content={buildPublicAbsoluteUrl(eventUrls.events)} />
+        <meta property="og:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={pageTitle} />
+        <meta name="twitter:description" content={pageDescription} />
+        <meta name="twitter:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
+        {/* Onda SEO 17: a lista ja tinha breadcrumb visual; agora emite
+            o BreadcrumbList estruturado, so com o modulo indexavel. */}
+        {moduleSeoRobots('events').startsWith('index') ? (
+          <script type="application/ld+json">
+            {JSON.stringify(
+              generateBreadcrumbSchema([
+                { name: 'Início', url: buildPublicAbsoluteUrl('/') },
+                {
+                  name: 'Eventos',
+                  url: buildPublicAbsoluteUrl(eventUrls.events),
+                },
+              ]),
+            ).replace(/</g, "\\u003c")}
+          </script>
+        ) : null}
       </Helmet>
 
       {/* Page Container */}

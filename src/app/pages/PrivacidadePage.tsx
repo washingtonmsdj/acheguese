@@ -1,4 +1,4 @@
-import { Helmet } from "react-helmet-async";
+import { SEO } from "@/shared/components/seo/SEO";
 import {
   Bell,
   Database,
@@ -108,9 +108,7 @@ export default function PrivacidadePage() {
 
   return (
     <>
-      <Helmet>
-        <title>Política de privacidade</title>
-      </Helmet>
+      <SEO title="Política de privacidade" description="Como o Achegue-se trata dados pessoais, conforme a LGPD." url="/privacidade" />
 
       <PublicInfoPageShell
         eyebrow="LGPD e governança"

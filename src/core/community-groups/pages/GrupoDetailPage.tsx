@@ -13,6 +13,7 @@ import { ArrowLeft, Copy, Info, Loader2, Lock, MessageCircle, UserMinus, UserPlu
 import { GrupoDetailChat } from "./GrupoDetailChat";
 import { GrupoDetailInfoPanel } from "./GrupoDetailInfoPanel";
 import { GrupoDetailMembersPanel } from "./GrupoDetailMembersPanel";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function GrupoDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -86,7 +87,7 @@ export default function GrupoDetailPage() {
       toast.success("Você entrou no grupo!");
       refetch();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Erro ao entrar");
+      toast.error(getFriendlyErrorMessage(err, "Erro ao entrar no grupo. Tente novamente."));
     }
   };
 
@@ -96,7 +97,7 @@ export default function GrupoDetailPage() {
       toast.success("Você saiu do grupo");
       refetch();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Erro ao sair");
+      toast.error(getFriendlyErrorMessage(err, "Erro ao sair do grupo. Tente novamente."));
     }
   };
 

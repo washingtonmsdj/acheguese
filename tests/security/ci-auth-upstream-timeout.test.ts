@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AuthUpstreamTimeoutError,
   CI_AUTH_UPSTREAM_TIMEOUT_MS,
+  AuthUpstreamResponseTooLargeError,
+  CI_AUTH_UPSTREAM_MAX_RESPONSE_BYTES,
   createBoundedAuthFetch,
 } from "../../supabase/functions/ci-auth-fixture-session/authUpstreamFetch";
 
@@ -67,6 +69,30 @@ describe("CI Auth upstream bounded fetch", () => {
 
     await expect(request).rejects.toMatchObject({ name: "AbortError" });
     expect(bounded.didTimeout()).toBe(false);
+  });
+
+  it("forces redirect error so credentials never follow a redirect", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("{}", { status: 200 }),
+    );
+    const bounded = createBoundedAuthFetch(100, fetchImpl);
+    await bounded.fetch("https://project.supabase.co/auth/v1/token", {
+      method: "POST",
+      redirect: "follow",
+    });
+    expect(fetchImpl.mock.calls[0]?.[1]?.redirect).toBe("error");
+  });
+
+  it("refuses an oversized upstream body instead of buffering it whole", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("x".repeat(CI_AUTH_UPSTREAM_MAX_RESPONSE_BYTES + 1), {
+        status: 200,
+      }),
+    );
+    const bounded = createBoundedAuthFetch(1000, fetchImpl);
+    await expect(
+      bounded.fetch("https://project.supabase.co/auth/v1/token"),
+    ).rejects.toBeInstanceOf(AuthUpstreamResponseTooLargeError);
   });
 
   it("rejects nonsensical timeout configuration", () => {

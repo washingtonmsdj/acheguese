@@ -5,7 +5,6 @@ import { Button } from "@/shared/components/ui/button";
 import { CLASSIFIED_STATUS, type ClassifiedStatusValue } from "@/core/classifieds/constants/statuses";
 import type { ClassificadoWithVendedor } from "@/core/classifieds/hooks/useClassificados";
 import { cn } from "@/shared/utils/cn";
-import { formatBrlNoCents } from "@/shared/utils/currency";
 import { getClassifiedStatusLabel } from "./ClassificadoDetailStatus";
 
 type Seller = NonNullable<ClassificadoWithVendedor["vendedor"]>;
@@ -183,7 +182,7 @@ export function MiniAdCard({ ad, index, onClick }: { ad: MiniAd; index: number; 
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
         <span className="absolute bottom-1.5 left-1.5 text-xs font-bold text-white drop-shadow-lg">
-          {ad.preco != null ? formatBrlNoCents(ad.preco) : "Sob consulta"}
+          {classifiedPriceLabel(ad.preco)}
         </span>
 
         {ad.condition && (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -118,7 +119,8 @@ export function RideCompletionConfirmation({
   const hasDriverRating =
     typeof ride.driver?.rating === "number" &&
     Number.isFinite(ride.driver.rating);
-  const displayedPrice = ride.final_price ?? ride.suggested_price ?? null;
+  const displayedPrice =
+    parseFareMoney(ride.final_price) ?? parseFareMoney(ride.suggested_price);
 
   return (
     <Dialog

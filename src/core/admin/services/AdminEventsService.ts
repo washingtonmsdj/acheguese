@@ -40,6 +40,33 @@ type AdminEventsDbClient = {
 
 const adminEventsDb = supabase as unknown as AdminEventsDbClient;
 
+const AGGREGATE_PAGE_SIZE = 1000;
+
+// Onda 19: pagina com `.range()` ate esgotar o conjunto — sem o
+// teto silencioso de 1000 linhas de uma consulta unica do
+// PostgREST. Erro em qualquer pagina devolve null e o metodo
+// preserva sua postura (lancar) — nada de numero/lista parcial
+// disfarcado de completo.
+async function fetchAllEventRows<TRow>(
+  buildQuery: () => TableClient<TRow>,
+): Promise<TRow[] | null> {
+  const rows: TRow[] = [];
+  let from = 0;
+
+  for (;;) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + AGGREGATE_PAGE_SIZE - 1,
+    );
+    if (error) return null;
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < AGGREGATE_PAGE_SIZE) return rows;
+    from += AGGREGATE_PAGE_SIZE;
+  }
+}
+
 export interface AdminEventData {
   [key: string]: unknown;
   id: string;
@@ -126,13 +153,15 @@ class AdminEventsServiceClass {
 
   async getStats(): Promise<EventsStats> {
     try {
-      const { data, error } = await this.db.from<EventStatusRow>("events").select("status");
-      if (error) {
-        logger.error("Error fetching events stats:", error);
-        throw error;
+      const rows = await fetchAllEventRows<EventStatusRow>(() =>
+        this.db
+          .from<EventStatusRow>("events")
+          .select("status")
+          .order("id", { ascending: true }),
+      );
+      if (!rows) {
+        throw new Error("AdminEventsService.getStats: falha ao ler os eventos");
       }
-
-      const rows: EventStatusRow[] = data || [];
       return {
         total: rows.length,
         upcoming: rows.filter((event) => event.status === "upcoming").length,
@@ -269,11 +298,13 @@ class AdminEventsServiceClass {
 
   async deleteEvent(id: string): Promise<boolean> {
     try {
-      const { error } = await this.db.from<EventRow>("events").delete().eq("id", id);
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await this.db.from<EventRow>("events").delete().eq("id", id).select("id");
       if (error) {
         logger.error("Error deleting event:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0) throw new Error("Evento nao encontrado ou sem permissao para excluir.");
       return true;
     } catch (error) {
       logger.error("Error in deleteEvent:", error);
@@ -283,14 +314,17 @@ class AdminEventsServiceClass {
 
   async cancelEvent(id: string): Promise<boolean> {
     try {
-      const { error } = await this.db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await this.db
         .from<EventRow>("events")
         .update({ status: "cancelled" })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
       if (error) {
         logger.error("Error cancelling event:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0) throw new Error("Evento nao encontrado ou sem permissao para cancelar.");
       return true;
     } catch (error) {
       logger.error("Error in cancelEvent:", error);
@@ -300,14 +334,17 @@ class AdminEventsServiceClass {
 
   async markAsCompleted(id: string): Promise<boolean> {
     try {
-      const { error } = await this.db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      const { data, error } = await this.db
         .from<EventRow>("events")
         .update({ status: "completed" })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
       if (error) {
         logger.error("Error marking event as completed:", error);
         throw error;
       }
+      if (!Array.isArray(data) || data.length === 0) throw new Error("Evento nao encontrado ou sem permissao para concluir.");
       return true;
     } catch (error) {
       logger.error("Error in markAsCompleted:", error);
@@ -317,22 +354,26 @@ class AdminEventsServiceClass {
 
   async getEventParticipants(eventId: string): Promise<EventParticipantViewRow[]> {
     try {
-      const { data, error } = await this.db
-        .from<EventParticipantViewRow>("event_participants")
-        .select(
-          `
+      const rows = await fetchAllEventRows<EventParticipantViewRow>(() =>
+        this.db
+          .from<EventParticipantViewRow>("event_participants")
+          .select(
+            `
           profile_id,
           profiles(id, name, avatar_url)
         `,
-        )
-        .eq("event_id", eventId);
+          )
+          .eq("event_id", eventId)
+          .order("profile_id", { ascending: true }),
+      );
 
-      if (error) {
-        logger.error("Error fetching event participants:", error);
-        throw error;
+      if (!rows) {
+        throw new Error(
+          "AdminEventsService.getEventParticipants: falha ao ler os participantes",
+        );
       }
 
-      return (data || []) as EventParticipantViewRow[];
+      return rows;
     } catch (error) {
       logger.error("Error in getEventParticipants:", error);
       throw error;

@@ -6,6 +6,27 @@ function readProjectFile(relativePath: string): string {
   return fs.readFileSync(path.resolve(process.cwd(), relativePath), "utf8");
 }
 
+// Verdict by statement (precedent: seguranca onda 16). A whole-file substring
+// search cannot judge CASCADE: the contract migration declares "No CASCADE"
+// in its header comment, and that comment is not an executable statement.
+// Strip comments, split into statements and judge each statement on its own.
+// Scoped to this contract migration, whose SQL has no dollar-quoted bodies.
+function executableStatements(sql: string): string[] {
+  const withoutComments = sql
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/--[^\n]*/g, " ");
+  return withoutComments
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0);
+}
+
+function statementsWithCascade(sql: string): string[] {
+  return executableStatements(sql).filter((statement) =>
+    /\bCASCADE\b/i.test(statement),
+  );
+}
+
 describe("Mobility driver authority", () => {
   it("keeps driver verification and ride offers outside direct browser writes", () => {
     const authorityMigration = readProjectFile(
@@ -65,6 +86,39 @@ describe("Mobility driver authority", () => {
     expect(contractMigration).toContain(
       "DROP FUNCTION IF EXISTS public.profile_rpc_create_profile_with_extension",
     );
-    expect(contractMigration).not.toContain("CASCADE");
+    // No CASCADE in any executable statement: the drops must fail closed on
+    // unexpected dependencies. The header comment declares exactly that and
+    // is not a statement, so it cannot fail this verdict.
+    expect(statementsWithCascade(contractMigration)).toEqual([]);
+  });
+
+  it("judges CASCADE per statement, not per file substring", () => {
+    // CASCADE mentioned only in comments is not an executable CASCADE.
+    expect(
+      statementsWithCascade(
+        "-- No CASCADE: unexpected dependencies fail closed.\n" +
+          "/* CASCADE is forbidden here. */\n" +
+          "DROP FUNCTION IF EXISTS public.example(uuid);",
+      ),
+    ).toEqual([]);
+
+    // A real CASCADE in a statement is flagged, in any letter case.
+    expect(
+      statementsWithCascade(
+        "DROP FUNCTION IF EXISTS public.example(uuid) CASCADE;",
+      ),
+    ).toHaveLength(1);
+    expect(
+      statementsWithCascade(
+        "DROP FUNCTION IF EXISTS public.example(uuid) cascade;",
+      ),
+    ).toHaveLength(1);
+
+    // The word inside a longer identifier is not the CASCADE keyword.
+    expect(
+      statementsWithCascade(
+        "ALTER TABLE public.example ADD COLUMN cascade_mode text;",
+      ),
+    ).toEqual([]);
   });
 });

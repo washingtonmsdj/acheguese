@@ -308,15 +308,17 @@ class ResidenceService {
 
   async deleteResidence(id: string): Promise<void> {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("user_residences")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) {
         logger.error("Error deleting residence:", error);
         throw new Error("Failed to delete residence");
       }
+      if (!data?.length) throw new Error("Residência não encontrada ou sem permissão.");
     } catch (error) {
       trackError(error, {
         component: "ResidenceService",
@@ -332,22 +334,24 @@ class ResidenceService {
     residenceId: string,
   ): Promise<void> {
     try {
-      // First, unset all primary residences for this user
+      // Bulk consciente: desmarcar todas; 0 linhas é legítimo.
       await supabase
         .from("user_residences")
         .update({ is_primary: false })
         .eq("user_id", userId);
 
       // Then set the new primary residence
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("user_residences")
         .update({ is_primary: true })
-        .eq("id", residenceId);
+        .eq("id", residenceId)
+        .select("id");
 
       if (error) {
         logger.error("Error setting primary residence:", error);
         throw new Error("Failed to set primary residence");
       }
+      if (!data?.length) throw new Error("Residência não encontrada ou sem permissão.");
     } catch (error) {
       trackError(error, {
         component: "ResidenceService",
@@ -465,15 +469,17 @@ class ResidenceService {
 
   async requestVerification(residenceId: string): Promise<void> {
     try {
-      const { error } = await residenceDb
+      const { data, error } = await residenceDb
         .from<UserResidenceRow>("user_residences")
         .update({ verification_requested_at: new Date().toISOString() })
-        .eq("id", residenceId);
+        .eq("id", residenceId)
+        .select("id");
 
       if (error) {
         logger.error("Error requesting verification:", error);
         throw new Error("Failed to request verification");
       }
+      if (!data?.length) throw new Error("Residência não encontrada ou sem permissão.");
     } catch (error) {
       trackError(error, {
         component: "ResidenceService",

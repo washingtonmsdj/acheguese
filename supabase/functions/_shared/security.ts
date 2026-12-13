@@ -9,6 +9,8 @@
  * contadores paralelos ou respostas 5xx que exponham detalhes internos.
  */
 
+import { fetchWithoutRedirect } from './url_validation.ts';
+
 // ══════════════════════════════════════════════════════════════════════════
 // CORS CONFIGURATION
 // ══════════════════════════════════════════════════════════════════════════
@@ -127,6 +129,21 @@ export function extractBearerToken(req: Request): string | null {
   return authHeader.slice(7).trim();
 }
 
+// Comparação de segredo em tempo constante: XOR sobre todos os
+// bytes dos dois lados, sem saída antecipada — o === vazaria
+// comprimento e prefixo por temporização.
+function secretEquals(provided: string, expected: string): boolean {
+  const encoder = new TextEncoder();
+  const a = encoder.encode(provided);
+  const b = encoder.encode(expected);
+  let diff = a.length ^ b.length;
+  const max = Math.max(a.length, b.length);
+  for (let i = 0; i < max; i++) {
+    diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 export function requireCronSecret(
   req: Request,
   methods = 'POST, OPTIONS',
@@ -144,7 +161,12 @@ export function requireCronSecret(
 
   const cronHeader = req.headers.get('x-cron-secret') ?? '';
   const bearerToken = extractBearerToken(req);
-  if (cronHeader === cronSecret || bearerToken === cronSecret) return null;
+  if (
+    secretEquals(cronHeader, cronSecret) ||
+    (bearerToken !== null && secretEquals(bearerToken, cronSecret))
+  ) {
+    return null;
+  }
 
   return jsonResponse({ error: 'Unauthorized' }, 401, methods, req);
 }
@@ -179,15 +201,42 @@ async function readBodyText(
     }
   }
 
-  const text = await req.text();
-  if (new TextEncoder().encode(text).length > maxBytes) {
-    return {
-      ok: false,
-      response: jsonResponse({ error: 'Request body too large' }, 413, methods, req),
-    };
+  // Teto DURANTE o stream (fail-closed): sem Content-Length (chunked) ou
+  // com declaração mentirosa, `req.text()` leria o corpo inteiro pra
+  // memória antes de qualquer checagem. Lendo por chunks, o estouro
+  // cancela o stream e responde 413 sem nunca materializar o corpo todo.
+  if (!req.body) return { ok: true, data: '' };
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return {
+        ok: false,
+        response: jsonResponse(
+          { error: 'Request body too large' },
+          413,
+          methods,
+          req,
+        ),
+      };
+    }
+    chunks.push(value);
   }
 
-  return { ok: true, data: text };
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return { ok: true, data: new TextDecoder().decode(merged) };
 }
 
 export async function readJsonBody<T = unknown>(
@@ -528,26 +577,31 @@ export function auditLog(entry: AuditLogEntry): void {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!supabaseUrl || !serviceKey) return;
 
-  fetch(`${supabaseUrl}/rest/v1/function_audit`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: serviceKey,
-      Prefer: 'return=minimal',
-    },
-    body: JSON.stringify({
-      function_name: logEntry.resource,
-      user_id: logEntry.userId ?? null,
-      input: {
-        action: logEntry.action,
-        details: logEntry.details ?? null,
+  fetchWithoutRedirect(
+    `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/function_audit`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: serviceKey,
+        Prefer: 'return=minimal',
       },
-      output: { status: logEntry.status },
-      success: logEntry.status === 'success',
-      ip_address: logEntry.ip ?? null,
-      user_agent: logEntry.userAgent ?? null,
-    }),
-  }).catch((error) => {
+      body: JSON.stringify({
+        function_name: logEntry.resource,
+        user_id: logEntry.userId ?? null,
+        input: {
+          action: logEntry.action,
+          details: logEntry.details ?? null,
+        },
+        output: { status: logEntry.status },
+        success: logEntry.status === 'success',
+        ip_address: logEntry.ip ?? null,
+        user_agent: logEntry.userAgent ?? null,
+      }),
+    },
+    fetch,
+    { timeoutMs: 5_000 },
+  ).catch((error) => {
     console.error('[AUDIT] Falha ao persistir no banco:', error);
   });
 }

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { logger } from "@/shared/utils/logger";
 import { PostEngagementService } from "@/core/engagement/services/PostEngagementService";
 import { communityFeedQueryKeys } from "@/core/feed";
+import { nextLikeCount } from "@/shared/utils/postCounts";
 interface FeedLikeablePost {
   id?: string;
   is_liked?: boolean;
@@ -130,9 +131,7 @@ export function usePostActions() {
             const isLiked = Boolean(post.is_liked);
             return {
               is_liked: !isLiked,
-              likes_count: isLiked
-                ? Math.max(0, (post.likes_count ?? 0) - 1)
-                : (post.likes_count ?? 0) + 1,
+              likes_count: nextLikeCount(post.likes_count, isLiked),
             };
           }),
       );

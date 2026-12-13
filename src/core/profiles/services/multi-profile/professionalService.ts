@@ -9,6 +9,7 @@ import { ProfileRpcService } from "@/core/profiles/services/ProfileRpcService";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import type { ProfessionalData, ServiceResponse } from "./types";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const PROFESSIONAL_EXTENSION_SELECT = `
   id,
@@ -32,8 +33,6 @@ const PROFESSIONAL_EXTENSION_SELECT = `
 
 type ProfessionalExtensionRow = ProfessionalData & { id: string };
 
-const errorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback;
 
 function withoutInternalId(row: ProfessionalExtensionRow): ProfessionalData {
   const { id: _id, ...professional } = row;
@@ -60,7 +59,7 @@ export class ProfessionalService {
     } catch (error: unknown) {
       logger.error(
         "[ProfessionalService] getProfessionalData:",
-        errorMessage(error, "unknown_error"),
+        getFriendlyErrorMessage(error, "unknown_error"),
       );
       return null;
     }
@@ -85,7 +84,7 @@ export class ProfessionalService {
 
         if (!brokerResult.success) {
           throw new Error(
-            brokerResult.error || "Failed to update professional data",
+            getFriendlyErrorMessage(brokerResult.error, "Não foi possível atualizar os dados profissionais."),
           );
         }
       }
@@ -123,7 +122,7 @@ export class ProfessionalService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, "Failed to update professional data"),
+        error: getFriendlyErrorMessage(error, "Não foi possível atualizar os dados profissionais."),
       };
     }
   }

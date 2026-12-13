@@ -1,10 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import { requireAuthenticatedUser } from "../_shared/businessAuth.ts";
 import {
   MobilityCreationAuthorizationError,
   MobilityCreationValidationError,
   requireDeliveryCreationAuthority,
   requireEffectiveMobilityRollout,
+  requireBusinessOrderSourceBinding,
   requireGastronomyOrderSourceBinding,
   requireRequestingProfile,
   type MobilityDeliverySourceType,
@@ -36,9 +38,9 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error("Supabase server credentials are not configured");
 }
 
-const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch({
   auth: { persistSession: false, autoRefreshToken: false },
-});
+}));
 
 type RequestBody = {
   action?: string;
@@ -239,6 +241,25 @@ async function createDelivery(
 
   if (sourceType === "gastronomy") {
     await requireGastronomyOrderSourceBinding(
+      supabaseAdmin,
+      sourceId,
+      businessAuthority,
+    );
+  }
+
+  // Empresa com pedido: quando a criacao separa a autoridade
+  // (authorizationSourceId = empresa) da origem (sourceId = orders.id),
+  // o vinculo pedido<->entrega e validado como o da gastronomia.
+  // Entrega avulsa da empresa (sourceId = business.id, com ou sem
+  // authorizationSourceId igual) nao vincula pedido e nao passa aqui.
+  if (
+    sourceType === "business" &&
+    sourceId &&
+    businessAuthority &&
+    sourceId !== businessAuthority.businessId &&
+    sourceId !== authoritySourceId
+  ) {
+    await requireBusinessOrderSourceBinding(
       supabaseAdmin,
       sourceId,
       businessAuthority,

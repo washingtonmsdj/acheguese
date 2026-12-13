@@ -77,7 +77,9 @@ test.describe("institutional public routes", () => {
 
     await expectRouteReady(page, {
       expectedUrlPart: "/aceitar-termos",
-      readyPattern: /Aceite dos Termos de Uso/i,
+      // Cópia real da AceiteTermosPage: herói "Entre sabendo como
+      // cuidamos desse espaço." e cartão "Antes de continuar".
+      readyPattern: /Entre sabendo como cuidamos desse espaço|Antes de continuar/i,
       mainSelector: "main#main-content",
     });
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
@@ -85,7 +87,7 @@ test.describe("institutional public routes", () => {
       "noindex, nofollow",
     );
     await expect(
-      page.getByRole("link", { name: "Ir para entrar" }),
-    ).toBeVisible();
+      page.getByRole("link", { name: "Voltar para entrar" }),
+    ).toBeVisible({ timeout: 30_000 });
   });
 });

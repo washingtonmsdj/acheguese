@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Label } from "@/shared/components/ui/label";
 import { useToast } from "@/shared/components/ui/use-toast";
 import { Loader2, Save, MapPin, Users, Building2, GraduationCap, Wrench, Bus } from "lucide-react";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 function formatCityOption(city: CityMetadata): string {
   return `${city.city} - ${city.state.toUpperCase()}`;
@@ -55,7 +56,7 @@ export default function AdminCityMetadata() {
     onError: (error) => {
       toast({
         title: "Erro",
-        description: `Falha ao atualizar: ${error.message}`,
+        description: getFriendlyErrorMessage(error, "Falha ao atualizar. Tente novamente."),
         variant: "destructive",
       });
     },

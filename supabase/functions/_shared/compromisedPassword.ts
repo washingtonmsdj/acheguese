@@ -1,3 +1,8 @@
+import {
+  fetchWithoutRedirect,
+  readResponseTextWithLimit,
+} from './url_validation.ts';
+
 const HIBP_RANGE_URL = 'https://api.pwnedpasswords.com/range/';
 const HIBP_TIMEOUT_MS = 4_000;
 
@@ -52,7 +57,7 @@ export async function checkCompromisedPassword(
   );
 
   try {
-    const response = await fetch(`${HIBP_RANGE_URL}${prefix}`, {
+    const response = await fetchWithoutRedirect(`${HIBP_RANGE_URL}${prefix}`, {
       headers: { 'Add-Padding': 'true' },
       signal: controller.signal,
     });
@@ -61,7 +66,8 @@ export async function checkCompromisedPassword(
       throw new Error(`HIBP password range lookup failed with ${response.status}`);
     }
 
-    const body = await response.text();
+    // Range com padding fica em dezenas de KB; teto folgado anti-OOM.
+    const body = await readResponseTextWithLimit(response, 512 * 1024);
     for (const line of body.split(/\r?\n/)) {
       const [candidateSuffix, rawCount] = line.split(':');
       if (candidateSuffix !== suffix) continue;

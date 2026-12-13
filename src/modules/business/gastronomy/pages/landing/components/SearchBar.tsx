@@ -65,6 +65,7 @@ export function SearchBar(props: SearchBarProps) {
         {/* Input */}
         <Input
           type="text"
+          aria-label={placeholder}
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -86,7 +87,7 @@ export function SearchBar(props: SearchBarProps) {
               <button
                 type="button"
                 onClick={() => onChange('')}
-                className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-full p-1.5 sm:p-2 transition-all duration-200"
+                className="inline-flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-full transition-all duration-200"
                 aria-label="Limpar busca"
               >
                 <X className="h-4 w-4" />
@@ -132,8 +133,17 @@ export function SearchBar(props: SearchBarProps) {
               >
                 <Badge
                   variant="secondary"
-                  className="cursor-pointer hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-all duration-200 px-2 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs font-medium"
+                  className="cursor-pointer hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-all duration-200 px-2 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs font-medium min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Buscar por ${term}`}
                   onClick={() => handleTrendingClick(term)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleTrendingClick(term);
+                    }
+                  }}
                 >
                   {term}
                 </Badge>

@@ -16,6 +16,7 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   delete(): TableClient<TRow>;
   eq(column: string, value: unknown): TableClient<TRow>;
   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
+  range(from: number, to: number): TableClient<TRow>;
 };
 
 type AdminPickupPointsDbClient = {
@@ -109,6 +110,35 @@ const pickupPointSelect = `
   location:locations(name)
 `;
 
+const PICKUP_POINTS_PAGE_SIZE = 1000;
+
+/**
+ * Leitura exaustiva (admin onda 20): pagina com `.range()` ate
+ * esgotar o conjunto filtrado. Sem isto, uma consulta unica e
+ * cortada pelo PostgREST em 1.000 linhas e o restante some da
+ * tela em silencio. Erro em qualquer pagina devolve `null` —
+ * nenhuma lista parcial disfarcada de completa.
+ */
+async function fetchAllPickupPointRows(
+  buildQuery: () => TableClient<PickupPointRow>,
+): Promise<PickupPointRow[] | null> {
+  const rows: PickupPointRow[] = [];
+  let from = 0;
+
+  for (;;) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + PICKUP_POINTS_PAGE_SIZE - 1,
+    );
+    if (error) return null;
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < PICKUP_POINTS_PAGE_SIZE) return rows;
+    from += PICKUP_POINTS_PAGE_SIZE;
+  }
+}
+
 function normalizeText(value?: string): string | null {
   const trimmed = value?.trim() ?? "";
   return trimmed.length > 0 ? trimmed : null;
@@ -141,19 +171,27 @@ function mapPickupPoint(row: PickupPointRow): PickupPoint {
 class AdminPickupPointsService {
   async getAllPickupPoints(locationId?: string | null): Promise<PickupPoint[]> {
     try {
-      let query = db
-        .from<PickupPointRow>("pickup_points")
-        .select(pickupPointSelect)
-        .order("created_at", { ascending: false });
+      const rows = await fetchAllPickupPointRows(() => {
+        let query = db
+          .from<PickupPointRow>("pickup_points")
+          .select(pickupPointSelect)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
 
-      if (locationId) {
-        query = query.eq("location_id", locationId);
+        if (locationId) {
+          query = query.eq("location_id", locationId);
+        }
+
+        return query;
+      });
+
+      if (!rows) {
+        throw new Error(
+          "AdminPickupPointsService.getAllPickupPoints: falha ao ler os pontos de embarque",
+        );
       }
 
-      const { data, error } = await query;
-      if (error) throw error;
-
-      return (data ?? []).map(mapPickupPoint);
+      return rows.map(mapPickupPoint);
     } catch (error) {
       logger.error("AdminPickupPointsService.getAllPickupPoints", error as Error, { locationId });
       throw error;
@@ -208,8 +246,9 @@ class AdminPickupPointsService {
 
       if (Object.keys(patch).length === 0) return;
 
-      const { error } = await db.from<PickupPointRow>("pickup_points").update(patch).eq("id", id);
+      const { data: rows, error } = await db.from<PickupPointRow>("pickup_points").update(patch).eq("id", id).select("id");
       if (error) throw error;
+      if (!rows?.length) throw new Error("Ponto de coleta nao encontrado ou sem permissao");
     } catch (error) {
       logger.error("AdminPickupPointsService.updatePickupPoint", error as Error, { id, input });
       throw error;
@@ -218,8 +257,9 @@ class AdminPickupPointsService {
 
   async deletePickupPoint(id: string): Promise<void> {
     try {
-      const { error } = await db.from<PickupPointRow>("pickup_points").delete().eq("id", id);
+      const { data: rows, error } = await db.from<PickupPointRow>("pickup_points").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!rows?.length) throw new Error("Ponto de coleta nao encontrado ou sem permissao");
     } catch (error) {
       logger.error("AdminPickupPointsService.deletePickupPoint", error as Error, { id });
       throw error;

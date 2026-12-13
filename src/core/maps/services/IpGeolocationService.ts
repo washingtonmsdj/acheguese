@@ -1,6 +1,24 @@
 import { MAP_DEFAULT_COORDINATES, MAP_DEFAULT_LOCATION } from "../config/defaultCoordinates";
 import type { Coordinates } from "../types/core";
 import { logger } from "@/shared/utils/logger";
+import { fetchJsonBounded } from "@/shared/utils/boundedJsonFetch";
+
+interface IpApiCoResponse {
+  latitude?: number;
+  longitude?: number;
+  city?: string;
+  region?: string;
+  country_name?: string;
+}
+
+interface IpWhoIsResponse {
+  success?: boolean;
+  latitude?: number;
+  longitude?: number;
+  city?: string;
+  region?: string;
+  country?: string;
+}
 
 export interface IpGeolocationResult {
   coordinates: Coordinates;
@@ -47,21 +65,18 @@ export class IpGeolocationService {
   }
 
   private static async fetchFromIpApiCo(): Promise<IpGeolocationResult | null> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.TIMEOUT_MS);
-
     try {
-      const response = await fetch("https://ipapi.co/json/", {
-        signal: controller.signal,
-      });
+      const response = await fetchJsonBounded<IpApiCoResponse>(
+        "https://ipapi.co/json/",
+        { timeoutMs: this.TIMEOUT_MS },
+      );
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
 
-      const data = await response.json();
-
-      if (!data.latitude || !data.longitude) {
+      const data = response.data;
+      if (!data?.latitude || !data?.longitude) {
         return null;
       }
 
@@ -77,31 +92,26 @@ export class IpGeolocationService {
         source: "ip-geolocation",
       };
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") {
+      if (error instanceof Error && error.name === "TimeoutError") {
         throw new Error("Timeout ao buscar localização por IP");
       }
       throw error;
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 
   private static async fetchFromIpWhoIs(): Promise<IpGeolocationResult | null> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.TIMEOUT_MS);
-
     try {
-      const response = await fetch("https://ipwho.is/", {
-        signal: controller.signal,
-      });
+      const response = await fetchJsonBounded<IpWhoIsResponse>(
+        "https://ipwho.is/",
+        { timeoutMs: this.TIMEOUT_MS },
+      );
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
 
-      const data = await response.json();
-
-      if (!data.success || !data.latitude || !data.longitude) {
+      const data = response.data;
+      if (!data?.success || !data?.latitude || !data?.longitude) {
         return null;
       }
 
@@ -117,12 +127,10 @@ export class IpGeolocationService {
         source: "ip-geolocation",
       };
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") {
+      if (error instanceof Error && error.name === "TimeoutError") {
         throw new Error("Timeout ao buscar localização por IP");
       }
       throw error;
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 

@@ -1,0 +1,129 @@
+name: Money Check Migrations Postgres
+
+# Prova de comportamento SQL das migrations de CHECK de dinheiro
+# fora de delivery (billing/catalogo/assinatura/campanhas, promotions
+# desde a onda 23, coupons desde a onda 24, cardapio desde a onda 25 e
+# anti-NaN de delivery/pizzaria desde a onda 26, anti-NaN de
+# mobilidade desde a onda 27 e anti-NaN de campanhas/promocoes/
+# cupons/classificados/eventos desde a onda 28 e dinheiro de
+# perfis/catalogo/analytics/IA desde a onda 29 e entregas
+# legadas/educacao desde a onda 30 e ledger de billing
+# desde a onda 31 e dinheiro embutido no snapshot de
+# contrato de assinaturas (JSONB) desde a onda 32) num Postgres
+# efemero (stub minimo +
+# migrations 2026121219-26, 2026121230-31, 2026121234-35 e
+# 2026121236-37 e 2026121242-43 e 2026121244-45 e 2026121248-49 e
+# 2026121250-51 +
+# auditorias). Nao toca producao nem
+# substitui o gate de lineage do db push.
+
+on:
+  push:
+    paths:
+      - ".github/workflows/money-check-migrations-postgres.yml"
+      - "supabase/migrations/2026121219*.sql"
+      - "supabase/migrations/2026121220*.sql"
+      - "supabase/migrations/2026121221*.sql"
+      - "supabase/migrations/2026121222*.sql"
+      - "supabase/migrations/2026121223*.sql"
+      - "supabase/migrations/2026121224*.sql"
+      - "supabase/migrations/2026121225*.sql"
+      - "supabase/migrations/2026121226*.sql"
+      - "supabase/migrations/2026121230*.sql"
+      - "supabase/migrations/2026121231*.sql"
+      - "supabase/migrations/2026121234*.sql"
+      - "supabase/migrations/2026121235*.sql"
+      - "supabase/migrations/2026121236*.sql"
+      - "supabase/migrations/2026121237*.sql"
+      - "supabase/migrations/2026121242*.sql"
+      - "supabase/migrations/2026121243*.sql"
+      - "supabase/migrations/2026121244*.sql"
+      - "supabase/migrations/2026121245*.sql"
+      - "supabase/migrations/2026121248*.sql"
+      - "supabase/migrations/2026121249*.sql"
+      - "supabase/migrations/2026121250*.sql"
+      - "supabase/migrations/2026121251*.sql"
+      - "tools/supabase/audit-money-check-constraints.sql"
+      - "tools/supabase/audit-promotions-money-constraints.sql"
+      - "tools/supabase/audit-coupons-money-constraints.sql"
+      - "tools/supabase/audit-menu-money-constraints.sql"
+      - "tools/supabase/audit-delivery-pizza-money-constraints.sql"
+      - "tools/supabase/audit-mobility-money-constraints.sql"
+      - "tools/supabase/audit-campaigns-classifieds-money-constraints.sql"
+      - "tools/supabase/audit-profiles-catalog-analytics-money-constraints.sql"
+      - "tools/supabase/audit-delivery-requests-education-money-constraints.sql"
+      - "tools/supabase/audit-billing-transactions-money-constraints.sql"
+      - "tools/supabase/audit-user-subscriptions-snapshot-money-constraints.sql"
+      - "tools/ci/verify-money-check-migrations-postgres.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/money-check-migrations-postgres.yml"
+      - "supabase/migrations/2026121219*.sql"
+      - "supabase/migrations/2026121220*.sql"
+      - "supabase/migrations/2026121221*.sql"
+      - "supabase/migrations/2026121222*.sql"
+      - "supabase/migrations/2026121223*.sql"
+      - "supabase/migrations/2026121224*.sql"
+      - "supabase/migrations/2026121225*.sql"
+      - "supabase/migrations/2026121226*.sql"
+      - "supabase/migrations/2026121230*.sql"
+      - "supabase/migrations/2026121231*.sql"
+      - "supabase/migrations/2026121234*.sql"
+      - "supabase/migrations/2026121235*.sql"
+      - "supabase/migrations/2026121236*.sql"
+      - "supabase/migrations/2026121237*.sql"
+      - "supabase/migrations/2026121242*.sql"
+      - "supabase/migrations/2026121243*.sql"
+      - "supabase/migrations/2026121244*.sql"
+      - "supabase/migrations/2026121245*.sql"
+      - "supabase/migrations/2026121248*.sql"
+      - "supabase/migrations/2026121249*.sql"
+      - "supabase/migrations/2026121250*.sql"
+      - "supabase/migrations/2026121251*.sql"
+      - "tools/supabase/audit-money-check-constraints.sql"
+      - "tools/supabase/audit-promotions-money-constraints.sql"
+      - "tools/supabase/audit-coupons-money-constraints.sql"
+      - "tools/supabase/audit-menu-money-constraints.sql"
+      - "tools/supabase/audit-delivery-pizza-money-constraints.sql"
+      - "tools/supabase/audit-mobility-money-constraints.sql"
+      - "tools/supabase/audit-campaigns-classifieds-money-constraints.sql"
+      - "tools/supabase/audit-profiles-catalog-analytics-money-constraints.sql"
+      - "tools/supabase/audit-delivery-requests-education-money-constraints.sql"
+      - "tools/supabase/audit-billing-transactions-money-constraints.sql"
+      - "tools/supabase/audit-user-subscriptions-snapshot-money-constraints.sql"
+      - "tools/ci/verify-money-check-migrations-postgres.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrations-postgres:
+    name: Apply money check migrations on ephemeral Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: <redacted>
+          POSTGRES_DB: acheguese_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/acheguese_ci
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install psql client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+      - name: Verify money check migrations on Postgres
+        run: bash tools/ci/verify-money-check-migrations-postgres.sh

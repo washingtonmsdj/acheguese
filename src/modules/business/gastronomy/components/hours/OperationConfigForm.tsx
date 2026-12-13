@@ -97,6 +97,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
               </p>
             </div>
             <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
               id="accepts-pickup"
               checked={formData.accepts_pickup}
               onCheckedChange={(checked) =>
@@ -113,6 +114,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
               </p>
             </div>
             <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
               id="accepts-delivery"
               checked={formData.accepts_delivery}
               onCheckedChange={(checked) =>
@@ -134,6 +136,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
               </p>
             </div>
             <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
               id="accepts-dine-in"
               checked={formData.accepts_dine_in}
               onCheckedChange={(checked) =>
@@ -156,6 +159,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
                 </p>
               </div>
               <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                 id="uses-own-delivery"
                 checked
                 disabled
@@ -170,6 +174,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
                 </p>
               </div>
               <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                 id="uses-platform-delivery"
                 checked={false}
                 disabled
@@ -181,7 +186,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
         {/* Tempo de Preparo */}
         <div className="space-y-2">
           <Label htmlFor="preparation-time">Tempo de Preparo (minutos)</Label>
-          <Input
+          <Input className="h-11"
             id="preparation-time"
             type="number"
             min="0"
@@ -202,7 +207,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
         {/* Pedidos com Antecedência */}
         <div className="space-y-2">
           <Label htmlFor="advance-order">Pedidos com Antecedência (horas, opcional)</Label>
-          <Input
+          <Input className="h-11"
             id="advance-order"
             type="number"
             min="0"
@@ -233,6 +238,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
               </p>
             </div>
             <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
               id="temporarily-closed"
               checked={formData.is_temporarily_closed}
               onCheckedChange={(checked) =>
@@ -261,7 +267,7 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
 
               <div className="space-y-2">
                 <Label htmlFor="closed-until">Fechado até (opcional)</Label>
-                <Input
+                <Input className="h-11"
                   id="closed-until"
                   type="datetime-local"
                   value={formData.temporarily_closed_until}

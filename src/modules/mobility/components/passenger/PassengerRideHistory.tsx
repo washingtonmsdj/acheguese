@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   ArrowRight,
   Calendar,
@@ -80,7 +81,7 @@ function matchesRideType(
 }
 
 function getRidePrice(ride: PassengerRide): number | null {
-  return ride.final_price ?? ride.suggested_price ?? null;
+  return parseFareMoney(ride.final_price) ?? parseFareMoney(ride.suggested_price);
 }
 
 function getRideEventTimestamp(ride: PassengerRide): string {

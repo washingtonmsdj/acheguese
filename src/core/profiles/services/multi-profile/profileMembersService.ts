@@ -8,9 +8,8 @@ import { supabase } from '@/integrations/supabase';
 import { SessionService } from '@/core/session/services/SessionService';
 import { ProfileRpcService } from '../ProfileRpcService';
 import type { ProfileMember, ProfileRole, ServiceResponse } from './types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
-const errorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback;
 
 export class ProfileMembersService {
   /**
@@ -35,7 +34,7 @@ export class ProfileMembersService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to fetch profile members'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível carregar os membros.'),
       };
     }
   }
@@ -81,7 +80,7 @@ export class ProfileMembersService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to count profile members'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível contar os membros.'),
       };
     }
   }
@@ -117,7 +116,7 @@ export class ProfileMembersService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to add member'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível adicionar o membro.'),
       };
     }
   }
@@ -139,7 +138,7 @@ export class ProfileMembersService {
       if (!result.success) {
         return {
           success: false,
-          error: result.error || 'Failed to invite member',
+          error: result.error || 'Não foi possível convidar o membro.',
         };
       }
 
@@ -153,7 +152,7 @@ export class ProfileMembersService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to invite member'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível convidar o membro.'),
       };
     }
   }
@@ -163,19 +162,25 @@ export class ProfileMembersService {
    */
   static async removeMember(profileId: string, userId: string): Promise<ServiceResponse<void>> {
     try {
-      const { error } = await supabase
+      // Sem .select(), RLS filtrando a linha devolve error=null e o membro
+      // continua no perfil — sucesso falso. Confirmar a linha afetada.
+      const { data, error } = await supabase
         .from('profile_members')
         .delete()
         .eq('profile_id', profileId)
-        .eq('user_id', userId);
+        .eq('user_id', userId)
+        .select('profile_id');
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0) {
+        return { success: false, error: 'Membro nao encontrado ou sem permissao para remover' };
+      }
 
       return { success: true };
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to remove member'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível remover o membro.'),
       };
     }
   }
@@ -206,7 +211,7 @@ export class ProfileMembersService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to update member role'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível atualizar a função do membro.'),
       };
     }
   }
@@ -251,7 +256,7 @@ export class ProfileMembersService {
     } catch (error: unknown) {
       return {
         success: false,
-        error: errorMessage(error, 'Failed to resolve active profile membership role'),
+        error: getFriendlyErrorMessage(error, 'Não foi possível verificar sua função no perfil.'),
       };
     }
   }

@@ -30,6 +30,7 @@ import {
 } from '../hooks/useAdminTouristPoints';
 import { TOURIST_POINT_STATUS_LABELS, PRICE_TYPE_LABELS } from '@/core/guide/tourist-points/types';
 import type { TouristPoint, TouristPointStatus } from '@/core/guide/tourist-points/types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 // Empty list means "all territories"; scoped filtering must come from the
 // location selector, not from a launch-city constant.
@@ -73,7 +74,7 @@ export default function AdminTouristPointsPage() {
     } catch (err: unknown) {
       toast({
         title: 'Erro ao remover',
-        description: err instanceof Error ? err.message : 'Erro desconhecido',
+        description: getFriendlyErrorMessage(err, 'Erro desconhecido'),
         variant: 'destructive',
       });
     }
@@ -85,7 +86,7 @@ export default function AdminTouristPointsPage() {
     } catch (err: unknown) {
       toast({
         title: 'Erro',
-        description: err instanceof Error ? err.message : 'Erro desconhecido',
+        description: getFriendlyErrorMessage(err, 'Erro desconhecido'),
         variant: 'destructive',
       });
     }
@@ -101,7 +102,7 @@ export default function AdminTouristPointsPage() {
     } catch (err: unknown) {
       toast({
         title: 'Erro',
-        description: err instanceof Error ? err.message : 'Erro desconhecido',
+        description: getFriendlyErrorMessage(err, 'Erro desconhecido'),
         variant: 'destructive',
       });
     }

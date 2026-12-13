@@ -508,6 +508,21 @@ export class PostService {
   ): Promise<number> {
     return queries.getPostsCreatedInPeriod(startDate, endDate);
   }
+
+  /**
+   * Obter timestamps de posts criados em um periodo.
+   * SSOT para o grafico de atividade do dashboard admin (onda 6b).
+   *
+   * @param startDate - Data inicial do periodo (inclusiva)
+   * @param endDate - Data final do periodo (exclusiva)
+   * @returns created_at de cada post publicado da janela
+   */
+  async getPostsCreatedAtInPeriod(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<string[]> {
+    return queries.getPostsCreatedAtInPeriod(startDate, endDate);
+  }
   /**
    * Obter posts com imagens por localizacao.
    * SSOT para fotos da comunidade em pontos turisticos e paginas de localizacao.

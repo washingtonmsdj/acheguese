@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * ✅ SSOT COMPLIANT - Hook useProfessionalReviews migrado
  * GATE 3 - FASE 3B: Hook para reviews de profissionais
@@ -158,7 +159,7 @@ export function useProfessionalReviews(professionalId?: string) {
         toast({
           title: "Erro ao enviar avaliação",
           description:
-            error instanceof Error ? error.message : "Tente novamente em alguns instantes.",
+            getFriendlyErrorMessage(error, "Tente novamente em alguns instantes."),
           variant: "destructive",
         });
         return false;

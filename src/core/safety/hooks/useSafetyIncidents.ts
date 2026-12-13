@@ -12,6 +12,7 @@ import type {
   SafetyFilter,
   SafetyIncidentStatus,
 } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useSafetyIncidents(filter?: SafetyFilter) {
   const [incidents, setIncidents] = useState<SafetyIncident[]>([]);
@@ -26,7 +27,7 @@ export function useSafetyIncidents(filter?: SafetyFilter) {
       setIncidents(data);
     } catch (err) {
       logger.error('[useSafetyIncidents] Error fetching incidents:', err);
-      setError(err instanceof Error ? err.message : 'Erro ao carregar incidentes');
+      setError(getFriendlyErrorMessage(err, 'Erro ao carregar incidentes'));
     } finally {
       setLoading(false);
     }

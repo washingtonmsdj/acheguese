@@ -4,6 +4,7 @@ import {
   MobilityRpcService,
   type DriverOfferBrokerRow,
 } from "./MobilityRpcService";
+import { parseFareMoney } from "./fareMoney";
 
 type HandoffRideState = Awaited<
   ReturnType<typeof RideOperationalContextReadService.getFailedDelivery>
@@ -21,7 +22,7 @@ export interface FailedDeliveryHandoffOffer {
   destinationLng: number;
   locationPrecision: "coarse_2dp";
   packageSize?: string | null;
-  suggestedPrice: number;
+  suggestedPrice: number | null;
   paymentMethod: string;
 }
 
@@ -95,7 +96,7 @@ function toPendingOffer(
     destinationLng: offer.destination_lng,
     locationPrecision: "coarse_2dp",
     packageSize: offer.package_size,
-    suggestedPrice: offer.suggested_price,
+    suggestedPrice: parseFareMoney(offer.suggested_price),
     paymentMethod: offer.payment_method,
   };
 }

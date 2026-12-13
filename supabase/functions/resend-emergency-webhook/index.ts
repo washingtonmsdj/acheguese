@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import { Webhook } from 'svix';
 import {
   getRequiredEnv,
   isValidUUID,
   jsonResponse,
+  rateLimitMiddleware,
   readTextBody,
   requireHttpMethod,
 } from '../_shared/security.ts';
@@ -34,7 +36,7 @@ type EventTags = Record<string, string>;
 const supabaseAdmin = createClient(
   getRequiredEnv('SUPABASE_URL'),
   getRequiredEnv('SUPABASE_SERVICE_ROLE_KEY'),
-  { auth: { persistSession: false, autoRefreshToken: false } },
+  withServerSupabaseFetch({ auth: { persistSession: false, autoRefreshToken: false } }),
 );
 
 const webhookVerifier = new Webhook(getRequiredEnv('RESEND_WEBHOOK_SECRET'));
@@ -43,6 +45,11 @@ export default {
   async fetch(req: Request): Promise<Response> {
     const methodError = requireHttpMethod(req, ['POST'], ALLOWED_METHODS);
     if (methodError) return methodError;
+
+    // Perímetro compartilhado, como no webhook irmão billing-webhook
+    // (600/60s): custa caro o flood antes da verificação de assinatura.
+    const rateLimitResponse = await rateLimitMiddleware(req, 600, 60000);
+    if (rateLimitResponse) return rateLimitResponse;
 
     const svixId = req.headers.get('svix-id')?.trim() ?? '';
     const svixTimestamp = req.headers.get('svix-timestamp')?.trim() ?? '';

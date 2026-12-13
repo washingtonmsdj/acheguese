@@ -174,7 +174,7 @@ function OrderDetailsDataPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <Button
             variant="ghost"
-            size="icon"
+            size="icon" className="h-11 w-11"
             onClick={() => navigate(backTarget)}
             aria-label="Voltar para pedidos"
           >

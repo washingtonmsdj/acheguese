@@ -10,7 +10,6 @@ interface GroupLike {
   category: string | null;
   created_at: string;
   members_count: number;
-  posts_count: number;
   avatar_url?: string | null;
   description?: string | null;
   is_private: boolean;

@@ -170,7 +170,7 @@ export default function OrdersPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="orders-customer-search"
-                className="pl-9"
+                className="h-11 pl-9"
                 value={customerQuery}
                 onChange={(event) => setCustomerQuery(event.target.value)}
                 placeholder="Buscar cliente por nome ou telefone"
@@ -214,7 +214,7 @@ export default function OrdersPage() {
             value={statusFilter}
             onValueChange={(value) => setStatusFilter(value as OrderStatus | 'all')}
           >
-            <SelectTrigger className="w-full sm:max-w-xs" aria-label="Filtrar pedidos por status">
+            <SelectTrigger className="h-11 w-full sm:max-w-xs" aria-label="Filtrar pedidos por status">
               <SelectValue placeholder="Filtrar por status" />
             </SelectTrigger>
             <SelectContent>
@@ -233,7 +233,7 @@ export default function OrdersPage() {
             value={paymentStatusFilter}
             onValueChange={(value) => setPaymentStatusFilter(value as 'all' | 'pending_payment' | 'paid')}
           >
-            <SelectTrigger className="w-full sm:max-w-xs" aria-label="Filtrar pedidos por status de pagamento">
+            <SelectTrigger className="h-11 w-full sm:max-w-xs" aria-label="Filtrar pedidos por status de pagamento">
               <SelectValue placeholder="Filtrar por pagamento" />
             </SelectTrigger>
             <SelectContent>

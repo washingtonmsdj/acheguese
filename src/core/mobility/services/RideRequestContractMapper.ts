@@ -5,6 +5,7 @@ import {
   toCanonicalRideState,
 } from "../core/RideLifecycleStatus";
 import type { RideRequest } from "../types/types";
+import { parseFareMoney } from "./fareMoney";
 
 export type RideRequestContractSource = Pick<
   Tables<"ride_requests">,
@@ -52,7 +53,8 @@ function normalizeRideStatus(
     return status as RideRequest["status"];
   }
 
-  return "requested";
+  // Fail-closed: status desconhecido nunca vira corrida aberta/acionável.
+  return "failed";
 }
 
 function normalizeRideMode(
@@ -90,9 +92,9 @@ export function toRideRequestContract(ride: RideRequestContractSource): RideRequ
     destination_lat: ride.destination_lat ?? 0,
     destination_lng: ride.destination_lng ?? 0,
     status: normalizeRideStatus(ride.status),
-    estimated_price: ride.suggested_price ?? undefined,
-    suggested_price: ride.suggested_price ?? undefined,
-    final_price: ride.final_price ?? undefined,
+    estimated_price: parseFareMoney(ride.suggested_price) ?? undefined,
+    suggested_price: parseFareMoney(ride.suggested_price) ?? undefined,
+    final_price: parseFareMoney(ride.final_price) ?? undefined,
     share_token: null,
     share_expires_at: null,
     share_is_active: null,

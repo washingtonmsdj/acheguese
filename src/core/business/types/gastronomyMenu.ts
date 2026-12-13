@@ -5,6 +5,7 @@
  * state remain module-owned because they depend on the checkout flow.
  */
 import type { Json } from '@/integrations/supabase';
+import type { ProvenanceVerdict } from '../dataProvenance';
 
 export interface Menu {
   id: string;
@@ -158,6 +159,8 @@ export interface PublicGastronomyFoodItem {
   is_spicy: boolean;
   is_gluten_free: boolean;
   orders_count: number;
+  /** Proveniência do preço/item; só `verificado` sustenta selo. */
+  provenance_verdict: ProvenanceVerdict;
 }
 
 export interface CreateMenuInput {

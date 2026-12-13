@@ -2,7 +2,13 @@ import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
 import type { CreateReviewData, Review, ReviewType } from "../types";
-import { normalizeReviewRow, type ReviewRow } from "./reviewRow";
+import {
+  assertValidReviewComment,
+  assertValidReviewRating,
+  normalizeReviewRow,
+  sanitizeReviewComment,
+  type ReviewRow,
+} from "./reviewRow";
 
 interface UpsertProfileReviewResponse {
   review: ReviewRow;
@@ -56,11 +62,13 @@ export async function upsertReview(
   type: ReviewType,
 ): Promise<{ review: Review; isNew: boolean }> {
   assertProfessionalReview(type);
+  assertValidReviewRating(data.rating);
+  assertValidReviewComment(data.comment);
 
   const { data: commandResult, error } = await supabase.rpc(
     "upsert_profile_review",
     {
-      p_comment: data.comment?.trim() || undefined,
+      p_comment: sanitizeReviewComment(data.comment) ?? undefined,
       p_rating: data.rating,
       p_reviewed_profile_id: data.reviewed_profile_id,
       p_reviewer_profile_id: data.reviewer_profile_id,

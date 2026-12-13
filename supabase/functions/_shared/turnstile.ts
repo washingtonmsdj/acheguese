@@ -1,3 +1,8 @@
+import {
+  fetchWithoutRedirect,
+  readResponseJsonWithLimit,
+} from "./url_validation.ts";
+
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const VERIFY_TIMEOUT_MS = 5_000;
 
@@ -75,13 +80,22 @@ export async function verifyTurnstileToken(options: {
   if (options.remoteIp) form.set("remoteip", options.remoteIp);
 
   try {
-    const providerResponse = await (options.fetchImpl ?? fetch)(TURNSTILE_VERIFY_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: form,
-      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
-    });
-    const payload: unknown = await providerResponse.json();
+    // Redirect do verificador (com o secret no corpo) é recusado e vira
+    // "unavailable" fail-closed no catch abaixo.
+    const providerResponse = await fetchWithoutRedirect(
+      TURNSTILE_VERIFY_URL,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form,
+        signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
+      },
+      (options.fetchImpl ?? fetch) as typeof fetch,
+    );
+    const payload: unknown = await readResponseJsonWithLimit(
+      providerResponse,
+      64 * 1024,
+    );
 
     if (!providerResponse.ok || !isTurnstileProviderResponse(payload)) {
       return { ok: false, reason: "unavailable" };

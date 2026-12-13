@@ -8,6 +8,7 @@
  */
 
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { motion } from 'framer-motion';
 import { Map, Home, List, Calendar } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -26,6 +27,7 @@ export default function EventsMapPage() {
       {/* SEO */}
       <Helmet>
         <title>Mapa de Eventos | Achegue-se</title>
+        <meta name="robots" content={moduleSeoRobots('events')} />
         <meta name="description" content="Encontre eventos próximos a você no mapa interativo" />
       </Helmet>
 

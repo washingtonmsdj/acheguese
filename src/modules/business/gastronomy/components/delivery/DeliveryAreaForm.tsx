@@ -92,7 +92,7 @@ export function DeliveryAreaForm({
             <Label htmlFor="name">
               Nome da Área <span className="text-destructive">*</span>
             </Label>
-            <Input
+            <Input className="h-11"
               id="name"
               placeholder="Ex: Centro, Zona Sul, Bairro X"
               value={formData.name}
@@ -122,7 +122,7 @@ export function DeliveryAreaForm({
             <Label htmlFor="delivery-fee">
               Taxa de Entrega (R$) <span className="text-destructive">*</span>
             </Label>
-            <Input
+            <Input className="h-11"
               id="delivery-fee"
               type="number"
               min="0"
@@ -145,7 +145,7 @@ export function DeliveryAreaForm({
           {/* Pedido Mínimo */}
           <div className="space-y-2">
             <Label htmlFor="minimum-order">Pedido Mínimo (R$, opcional)</Label>
-            <Input
+            <Input className="h-11"
               id="minimum-order"
               type="number"
               min="0"
@@ -169,7 +169,7 @@ export function DeliveryAreaForm({
             <Label htmlFor="estimated-time">
               Tempo Estimado (minutos) <span className="text-destructive">*</span>
             </Label>
-            <Input
+            <Input className="h-11"
               id="estimated-time"
               type="number"
               min="1"
@@ -198,6 +198,7 @@ export function DeliveryAreaForm({
               </p>
             </div>
             <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
               id="is-active"
               checked={formData.is_active}
               onCheckedChange={(checked) =>

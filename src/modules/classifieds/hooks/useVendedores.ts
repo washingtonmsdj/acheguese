@@ -8,6 +8,7 @@ import { useModuleTerritoryFilter } from "@/core/location/hooks/useModuleTerrito
 import { territoryFilterKey } from "@/core/location/hooks/useTerritoryFilter";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 import type { TerritoryFilter } from "@/core/location/types";
+import { matchesSellerSearch } from "@/core/classifieds/services/classifieds.filters";
 
 export interface VendedorWithAds {
   id: string;
@@ -18,7 +19,7 @@ export interface VendedorWithAds {
   featured_ads: {
     id: string;
     title: string;
-    price: number;
+    price: number | null;
     photos: string[];
   }[];
 }
@@ -61,8 +62,7 @@ export function useVendedores(options: UseVendedoresOptions = {}) {
       }
 
       if (search) {
-        const lower = search.toLowerCase();
-        result = result.filter((v) => v.name.toLowerCase().includes(lower));
+        result = result.filter((v) => matchesSellerSearch(v, search));
       }
 
       return result;

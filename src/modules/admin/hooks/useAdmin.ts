@@ -8,6 +8,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AdminService } from '@/core/admin/services/AdminService';
 import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 // ── Query Keys ────────────────────────────────────────────────────────────
 
@@ -123,7 +124,7 @@ export function useToggleBusinessStatus() {
       toast.success('Status atualizado com sucesso');
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar status: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar status. Tente novamente."));
     },
   });
 }

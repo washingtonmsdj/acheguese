@@ -109,6 +109,11 @@ const MODULE_COPY: Record<ModuleSlug, ModuleCopy> = {
   },
 };
 
+/** Display label of a territorial module (SSOT copy), for breadcrumbs/SEO. */
+export function getTerritorialModuleLabel(module: ModuleSlug): string {
+  return MODULE_COPY[module].label;
+}
+
 export interface TerritorialMetadata {
   title: string;
   description: string;

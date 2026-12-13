@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * BusinessHoursService — SSOT canônico de horários de funcionamento
  *
@@ -168,7 +169,7 @@ export const BusinessHoursService = {
 
       return { data: data ?? [], error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -205,7 +206,7 @@ export const BusinessHoursService = {
 
       return { data, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -241,7 +242,7 @@ export const BusinessHoursService = {
 
       return { data: true, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -268,7 +269,7 @@ export const BusinessHoursService = {
 
       return { data: data ?? [], error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -307,7 +308,7 @@ export const BusinessHoursService = {
 
       return { data, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -329,7 +330,7 @@ export const BusinessHoursService = {
 
       return { data: true, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -356,7 +357,7 @@ export const BusinessHoursService = {
 
       return { data, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -395,7 +396,7 @@ export const BusinessHoursService = {
 
       return { data: ids, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -444,7 +445,7 @@ export const BusinessHoursService = {
 
       return { data, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -469,7 +470,7 @@ export const BusinessHoursService = {
 
       return { data, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -490,7 +491,7 @@ export const BusinessHoursService = {
 
       return { data, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -521,7 +522,7 @@ export const BusinessHoursService = {
         error: null,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },

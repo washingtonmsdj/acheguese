@@ -21,6 +21,12 @@ import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
 import { openSafeExternalUrl } from '@/shared/utils/safeRedirect';
 import type { Event } from '../types';
+import {
+  buildGoogleCalendarUrl,
+  buildICalendar,
+  eventICalendarFileName,
+  groupEventsByDayInMonth,
+} from '../utils/eventCalendar';
 
 interface EventCalendarProps {
   events: Event[];
@@ -41,20 +47,11 @@ export function EventCalendar({ events, onEventClick }: EventCalendarProps) {
     return { year, month, daysInMonth, firstDayOfMonth, monthName };
   }, [currentDate]);
 
-  // Group events by day
-  const eventsByDay = useMemo(() => {
-    const grouped = new Map<number, Event[]>();
-
-    events.forEach(event => {
-      const eventDate = new Date(event.start_date);
-      if (eventDate.getMonth() === month && eventDate.getFullYear() === year) {
-        const day = eventDate.getDate();
-        grouped.set(day, [...(grouped.get(day) ?? []), event]);
-      }
-    });
-
-    return grouped;
-  }, [events, month, year]);
+  // Group events by day (intervalo inteiro, não só o dia inicial)
+  const eventsByDay = useMemo(
+    () => groupEventsByDayInMonth(events, year, month),
+    [events, month, year],
+  );
 
   // Navigation
   const goToPreviousMonth = () => {
@@ -69,54 +66,23 @@ export function EventCalendar({ events, onEventClick }: EventCalendarProps) {
     setCurrentDate(new Date());
   };
 
-  // Export functions
+  // Export functions (intervalo validado e texto escapado no util)
   const exportToGoogleCalendar = (event: Event) => {
-    const startDate = new Date(event.start_date);
-    const endDate = event.end_date ? new Date(event.end_date) : new Date(startDate.getTime() + 2 * 60 * 60 * 1000);
-    
-    const formatDate = (date: Date) => {
-      return `${date.toISOString().replace(/[-:]/g, '').split('.').at(0) ?? ''}Z`;
-    };
-
-    const url = new URL('https://calendar.google.com/calendar/render');
-    url.searchParams.append('action', 'TEMPLATE');
-    url.searchParams.append('text', event.title);
-    url.searchParams.append('dates', `${formatDate(startDate)}/${formatDate(endDate)}`);
-    url.searchParams.append('details', event.description);
-    url.searchParams.append('location', event.location.address || '');
-
-    openSafeExternalUrl(url.toString(), { context: "event-google-calendar" });
+    const url = buildGoogleCalendarUrl(event);
+    if (!url) return;
+    openSafeExternalUrl(url, { context: "event-google-calendar" });
   };
 
   const exportToICalendar = (event: Event) => {
-    const startDate = new Date(event.start_date);
-    const endDate = event.end_date ? new Date(event.end_date) : new Date(startDate.getTime() + 2 * 60 * 60 * 1000);
-    
-    const formatDate = (date: Date) => {
-      return `${date.toISOString().replace(/[-:]/g, '').split('.').at(0) ?? ''}Z`;
-    };
-
-    const ical = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//Achegue-se//Events//PT',
-      'BEGIN:VEVENT',
-      `UID:${event.id}@achegue-se.com`,
-      `DTSTAMP:${formatDate(new Date())}`,
-      `DTSTART:${formatDate(startDate)}`,
-      `DTEND:${formatDate(endDate)}`,
-      `SUMMARY:${event.title}`,
-      `DESCRIPTION:${event.description.replace(/\n/g, '\\n')}`,
-      `LOCATION:${event.location.address || ''}`,
-      'END:VEVENT',
-      'END:VCALENDAR'
-    ].join('\r\n');
-
+    const ical = buildICalendar(event);
+    if (!ical) return;
     const blob = new Blob([ical], { type: 'text/calendar;charset=utf-8' });
+    const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${event.slug}.ics`;
+    link.href = objectUrl;
+    link.download = eventICalendarFileName(event);
     link.click();
+    URL.revokeObjectURL(objectUrl);
   };
 
   // Render calendar days

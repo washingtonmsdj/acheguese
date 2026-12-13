@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { SSOTValidators } from "@/shared/types/constants";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 /**
  * Middleware para validação SSOT automática
@@ -64,7 +65,7 @@ export class SSOTMiddleware {
       return true;
     } catch (error: unknown) {
       const message =
-        error instanceof Error ? error.message : "Validation error";
+        getFriendlyErrorMessage(error, "Validation error");
       logger.error("SSOT Validation Error:", message);
       toast.error("Erro de validação SSOT", {
         description: message,

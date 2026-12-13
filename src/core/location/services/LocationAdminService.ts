@@ -147,27 +147,32 @@ export class LocationAdminService {
       ...(metadataForUpdate !== undefined ? { metadata: toJsonMetadata(metadataForUpdate) } : {}),
     };
 
+    // Sempre .select('id'): sem ele, RLS filtrando a linha devolve
+    // error=null e nada muda — sucesso falso. Antes o select só existia no
+    // ramo com metadata; o ramo sem metadata não confirmava a linha.
     let query = this.db
       .from<LocationRow>('locations')
       .update(payload)
-      .eq('id', locationId);
+      .eq('id', locationId)
+      .select('id');
 
     // Metadata visibility is updated independently by core/territorial. The
     // optimistic metadata predicate prevents this broad JSONB update from
     // overwriting a concurrent visibility mutation performed by the Edge Function.
     if (expectedMetadata !== undefined) {
-      query = query
-        .eq('metadata', toJsonMetadata(expectedMetadata))
-        .select('id');
+      query = query.eq('metadata', toJsonMetadata(expectedMetadata));
     }
 
     const { data, error } = await query;
     if (error) throw error;
 
-    if (expectedMetadata !== undefined && (!data || data.length === 0)) {
-      throw new Error(
-        `Location ${locationId} metadata changed concurrently; reload before retrying the admin update.`,
-      );
+    if (!data || data.length === 0) {
+      if (expectedMetadata !== undefined) {
+        throw new Error(
+          `Location ${locationId} metadata changed concurrently; reload before retrying the admin update.`,
+        );
+      }
+      throw new Error(`Location ${locationId} not found`);
     }
   }
 }

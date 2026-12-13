@@ -64,7 +64,10 @@ export const PostActions = memo<PostActionsProps>(
   }) => {
     const isCivicReport = (postType as string) === "civic_report";
     const likeCount = isCivicReport ? upvotesCount : likesCount;
-    const isLikeActive = isCivicReport ? upvotesCount > 0 : isLiked;
+    // Ativo/pressionado é o estado do próprio usuário (ele apoiou/curtiu),
+    // nunca "o contador é maior que zero" — com contador > 0 o botão
+    // aparecia pressionado pra todo mundo (onda 7).
+    const isLikeActive = isLiked;
 
     return (
       <div

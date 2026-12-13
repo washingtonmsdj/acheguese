@@ -98,7 +98,11 @@ export default function CommunicationRequestPage() {
     <CommunicationPageShell>
       <Helmet>
         <title>Solicitar Canal de Comunicacao | Achegue-se</title>
-        <link rel="canonical" href="/comunicacao/solicitar" />
+        {/* Onda SEO 21: formulario de solicitacao e superficie de acao
+            (precedente da onda 14: CriarEmpresaPage noindex) — robots
+            FIXO noindex, nofollow e sem canonical: canonical em pagina
+            de formulario noindex e ruido contraditorio. */}
+        <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <Card className="mx-auto max-w-3xl">
         <CardHeader>

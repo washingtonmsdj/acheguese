@@ -19,7 +19,7 @@ export const RideCardHeader = ({ status, isEntrega }: RideCardHeaderProps) => {
           "rounded-full px-2 text-[0.6rem]",
           isEntrega
             ? "border-warning/30 bg-warning/10 text-warning"
-            : "border-category-mobility/30 bg-category-mobility/10 text-category-mobility",
+            : "border-category-mobility/30 bg-category-mobility/10 text-category-mobility-text",
         )}
       >
         {isEntrega ? (

@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -74,7 +75,11 @@ export class AdminMobilityAnalyticsReadService {
         );
 
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []).map((row) => ({
+        ...row,
+        final_price: parseFareMoney(row.final_price),
+        actual_fare: parseFareMoney(row.actual_fare),
+      }));
     } catch (error) {
       logger.error("AdminMobilityAnalyticsReadService.listWindowRides", error as Error, {
         startIso,

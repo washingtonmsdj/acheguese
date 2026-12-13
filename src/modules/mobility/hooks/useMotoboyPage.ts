@@ -9,6 +9,7 @@ import { RideOperationalService } from "@/core/mobility/core/RideOperationalServ
 import { useDriverDashboardBase } from "./useDriverDashboardBase";
 import { buildFailedDeliveryMetadata } from "@/modules/mobility/utils/failedDelivery";
 import type { DeliveryProof } from "./useDelivery";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 /**
  * Hook SSOT para painel de motoboy (entregas).
@@ -69,7 +70,7 @@ export function useMotoboyPage() {
           await refetch();
           return;
         }
-        toast.error("Erro ao iniciar rota de coleta", { description: result.error });
+        toast.error("Erro ao iniciar rota de coleta", { description: getFriendlyErrorMessage(result.error) });
       } finally {
         setDeliveryActionsLoading(false);
       }
@@ -94,7 +95,7 @@ export function useMotoboyPage() {
           await refetch();
           return;
         }
-        toast.error("Erro ao confirmar coleta", { description: result.error });
+        toast.error("Erro ao confirmar coleta", { description: getFriendlyErrorMessage(result.error) });
       } finally {
         setDeliveryActionsLoading(false);
       }
@@ -119,7 +120,7 @@ export function useMotoboyPage() {
           await refetch();
           return;
         }
-        toast.error("Erro ao iniciar entrega", { description: result.error });
+        toast.error("Erro ao iniciar entrega", { description: getFriendlyErrorMessage(result.error) });
       } finally {
         setDeliveryActionsLoading(false);
       }
@@ -156,7 +157,7 @@ export function useMotoboyPage() {
             verificationFailure
               ? "Entrega não confirmada: verificação de segurança pendente"
               : "Erro ao confirmar entrega",
-            { description: result.error },
+            { description: getFriendlyErrorMessage(result.error) },
           );
           return false;
         }
@@ -190,7 +191,7 @@ export function useMotoboyPage() {
           await refetch();
           return;
         }
-        toast.error("Erro ao registrar falha", { description: result.error });
+        toast.error("Erro ao registrar falha", { description: getFriendlyErrorMessage(result.error) });
       } finally {
         setDeliveryActionsLoading(false);
       }

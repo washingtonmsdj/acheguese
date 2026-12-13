@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { PublicIdentityService } from '@/core/public-identity/services/PublicIdentityService';
+import { createSearchRequestGate } from '@/shared/utils/searchRequestGate';
 import type { EntityType, AvailabilityResult } from '@/core/public-identity/domain/types';
 
 export interface UseIdentityAvailabilityOptions {
@@ -34,13 +35,20 @@ export function useIdentityAvailability({
   const [isChecking, setIsChecking] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestIdentifier = useRef<string>('');
+  // Portão anti-obsoleto: resposta de checagem anterior (rede lenta)
+  // não sobrescreve a do identificador atual, nem repovoa após
+  // reset/desmontar, nem apaga o loading da checagem mais nova.
+  const gateRef = useRef(createSearchRequestGate());
 
   const check = useCallback(
     async (identifier: string): Promise<AvailabilityResult | null> => {
       if (!identifier.trim()) {
+        gateRef.current.invalidate();
         setResult(null);
+        setIsChecking(false);
         return null;
       }
+      const token = gateRef.current.begin();
       setIsChecking(true);
       try {
         const r = await PublicIdentityService.checkAvailability({
@@ -48,13 +56,13 @@ export function useIdentityAvailability({
           entityType,
           excludeEntityId,
         });
-        setResult(r);
+        if (gateRef.current.isCurrent(token)) setResult(r);
         return r;
       } catch {
-        setResult(null);
+        if (gateRef.current.isCurrent(token)) setResult(null);
         return null;
       } finally {
-        setIsChecking(false);
+        if (gateRef.current.isCurrent(token)) setIsChecking(false);
       }
     },
     [entityType, excludeEntityId],
@@ -66,7 +74,9 @@ export function useIdentityAvailability({
       latestIdentifier.current = identifier;
       if (timerRef.current) clearTimeout(timerRef.current);
       if (!identifier.trim()) {
+        gateRef.current.invalidate();
         setResult(null);
+        setIsChecking(false);
         return;
       }
       setIsChecking(true);
@@ -79,12 +89,14 @@ export function useIdentityAvailability({
   );
 
   const reset = useCallback(() => {
+    gateRef.current.invalidate();
     setResult(null);
     setIsChecking(false);
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
   useEffect(() => () => {
+    gateRef.current.invalidate();
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 

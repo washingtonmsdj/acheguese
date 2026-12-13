@@ -743,12 +743,15 @@ class WorkOpportunitiesServiceClass {
         closed_at: new Date().toISOString(),
       };
 
-      const { error } = await workOpportunitiesDb
+      // Sem .select(), RLS filtrando a linha devolve error=null e a
+      // oportunidade continua aberta — sucesso falso no retorno `!error`.
+      const { data, error } = await workOpportunitiesDb
         .from<WorkOpportunityRow>("work_opportunities")
         .update(resolutionPayload)
-        .eq("id", opportunityId);
+        .eq("id", opportunityId)
+        .select("id");
 
-      return !error;
+      return !error && Boolean(data?.length);
     } catch (error) {
       trackError(error as Error, {
         component: "WorkOpportunitiesService",

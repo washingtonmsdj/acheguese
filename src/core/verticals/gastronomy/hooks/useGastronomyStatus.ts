@@ -7,6 +7,19 @@ import type {
 
 export type { GastronomyActivationStatus };
 
+const KNOWN_STATUSES: readonly GastronomyActivationStatus[] = [
+  "not_configured", "active", "inactive", "temporarily_closed", "not_eligible",
+];
+
+/** Fail-closed: status desconhecido nunca ativa a gastronomia. */
+export function normalizeGastronomyStatus(
+  status: string | null | undefined,
+): GastronomyActivationStatus {
+  return KNOWN_STATUSES.includes(status as GastronomyActivationStatus)
+    ? (status as GastronomyActivationStatus)
+    : "inactive";
+}
+
 export function useGastronomyStatus(businessId: string, isEligible: boolean) {
   const { data, isLoading } = useQuery({
     queryKey: ["gastronomy-status", businessId],
@@ -35,7 +48,7 @@ export function useGastronomyStatus(businessId: string, isEligible: boolean) {
   }
 
   return {
-    status: data.status as GastronomyActivationStatus,
+    status: normalizeGastronomyStatus(data.status),
     profile: data,
     isLoading: false,
   };

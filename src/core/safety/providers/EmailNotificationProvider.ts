@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * EmailNotificationProvider - browser adapter for the canonical durable
  * emergency-email broker. The browser sends only canonical IDs; delivery state
@@ -147,7 +148,7 @@ export class EmailNotificationProvider {
         metadata: data.metadata,
       };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Erro desconhecido';
+      const message = extractErrorMessage(error, 'Erro desconhecido');
       logger.error('[EmailNotificationProvider] Error sending email:', {
         contactId: contact.id,
         alertId: alert.id,

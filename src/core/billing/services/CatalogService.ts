@@ -69,7 +69,7 @@ export interface PublishedPlan {
   code: string;
   name: string;
   description?: string;
-  priceCents: number;
+  priceCents: number | null;
   priceDisplay: string;
   currency: string;
   billingPeriod: string;
@@ -232,7 +232,16 @@ function toPlanTier(value: string | null | undefined): PlanTier {
   return PlanTier.FREE;
 }
 
-function formatPublishedPrice(priceCents: number, currency: string): string {
+// Centavos do catálogo billing fail-closed: só inteiro finito >= 0 é
+// preço; NaN/negativo/fracionado/ausente vira ausência, nunca R$ 0,00.
+export function validCatalogPriceCents(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+function formatPublishedPrice(priceCents: number | null, currency: string): string {
+  if (priceCents === null) return 'Valor no checkout';
   if (priceCents === 0) return 'Grátis';
 
   try {
@@ -301,7 +310,11 @@ function mergeCatalogEntitlements(
 
 function mapPublishedPlan(item: CatalogItem): PublishedPlan {
   const pricing = item.pricing_policy;
-  const priceCents = pricing?.price_cents ?? 0;
+  // Sem preço válido: modelo free é grátis por contrato; pago sem preço
+  // é ausência ("Valor no checkout"), nunca grátis inventado pelo ?? 0.
+  const priceCents =
+    validCatalogPriceCents(pricing?.price_cents) ??
+    (item.pricing_model === 'free' ? 0 : null);
   const currency = pricing?.currency ?? 'BRL';
   const planTier = toPlanTier(item.plan_tier || item.item_code);
 
@@ -511,7 +524,14 @@ export class CatalogService {
       created_at: item.created_at,
       updated_at: item.updated_at,
       entitlement_policy: firstRelated(item.catalog_entitlement_policy),
-      pricing_policy: firstRelated(item.catalog_pricing_policy),
+      pricing_policy: (() => {
+        const policy = firstRelated(item.catalog_pricing_policy);
+        // Fronteira: policy com price_cents inválido não segue cru para
+        // os consumidores (ex.: card do motorista); vira ausência.
+        return policy && validCatalogPriceCents(policy.price_cents) !== null
+          ? policy
+          : undefined;
+      })(),
     };
   }
 }

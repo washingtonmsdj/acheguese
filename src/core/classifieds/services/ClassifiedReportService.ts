@@ -4,6 +4,7 @@ import { trackError } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
 import {
   isReportReason,
+  parsePersistedReportStatus,
   type ReportReasonOption,
 } from "@/core/moderation/reportReasons";
 
@@ -30,6 +31,67 @@ export const CLASSIFIED_REPORT_REASON_OPTIONS = [
 
 export function isClassifiedReportReason(value: string): value is ReportReason {
   return isReportReason(CLASSIFIED_REPORT_REASON_OPTIONS, value);
+}
+
+/**
+ * Textos da denuncia (onda 26): description e admin_notes tem o
+ * contrato da coluna em 20260714118000 — CHECK apos o trim de 3 a
+ * 1000 caracteres na description e de 3 a 2000 nas admin_notes
+ * (validadas no G5 20260830040754). A RPC de criacao repete a regra
+ * pra description, mas a de moderacao NAO valida nem status nem
+ * admin_notes: sem portao no app, texto curto/gigante so morria nas
+ * CHECKs da tabela, com erro cru do banco (23514) vazando pro
+ * admin/denunciante. Ausencia (undefined/null/branco) e legitima
+ * nas duas colunas — o servico ja mandava undefined nesse caso.
+ * Nenhum numero novo: 3/1000/2000 sao as CHECKs da propria tabela.
+ */
+export const CLASSIFIED_REPORT_TEXT_MIN_LENGTH = 3;
+export const CLASSIFIED_REPORT_DESCRIPTION_MAX_LENGTH = 1000;
+export const CLASSIFIED_REPORT_ADMIN_NOTES_MAX_LENGTH = 2000;
+
+export function assertValidClassifiedReportText(
+  value: string | null | undefined,
+  campo: string,
+  maxLength: number,
+): void {
+  if (value === undefined || value === null) return;
+  if (typeof value !== "string") {
+    throw new Error(`${campo} e invalido.`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return;
+  if (
+    trimmed.length < CLASSIFIED_REPORT_TEXT_MIN_LENGTH ||
+    trimmed.length > maxLength
+  ) {
+    throw new Error(
+      `${campo} precisa ter entre ${CLASSIFIED_REPORT_TEXT_MIN_LENGTH} e ${maxLength} caracteres.`,
+    );
+  }
+}
+
+export function sanitizeClassifiedReportText(
+  value: unknown,
+  maxLength: number,
+): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  return trimmed.slice(0, maxLength);
+}
+
+const CLASSIFIED_REPORT_MODERATION_STATUSES: readonly string[] = [
+  REPORT_STATUS.REVIEWED,
+  REPORT_STATUS.RESOLVED,
+  REPORT_STATUS.DISMISSED,
+];
+
+export function assertValidClassifiedReportModerationStatus(
+  value: string,
+): void {
+  if (!CLASSIFIED_REPORT_MODERATION_STATUSES.includes(value)) {
+    throw new Error("Status de moderacao da denuncia e invalido.");
+  }
 }
 
 export interface ClassifiedReport {
@@ -77,8 +139,21 @@ function mapReport(row: ClassifiedReportRpcRow): ClassifiedReport {
 
   return {
     ...row,
+    description: sanitizeClassifiedReportText(
+      row.description,
+      CLASSIFIED_REPORT_DESCRIPTION_MAX_LENGTH,
+    ),
+    admin_notes: sanitizeClassifiedReportText(
+      row.admin_notes,
+      CLASSIFIED_REPORT_ADMIN_NOTES_MAX_LENGTH,
+    ),
     reason: row.reason,
-    status: row.status as ClassifiedReport["status"],
+    status: parsePersistedReportStatus(row.status, [
+      REPORT_STATUS.PENDING,
+      REPORT_STATUS.REVIEWED,
+      REPORT_STATUS.RESOLVED,
+      REPORT_STATUS.DISMISSED,
+    ]),
   };
 }
 
@@ -88,6 +163,11 @@ class ClassifiedReportServiceClass {
       if (!isClassifiedReportReason(input.reason)) {
         throw new Error("Motivo de denuncia invalido.");
       }
+      assertValidClassifiedReportText(
+        input.description,
+        "A descricao da denuncia",
+        CLASSIFIED_REPORT_DESCRIPTION_MAX_LENGTH,
+      );
 
       const { data, error } = await supabase.rpc("create_classified_report", {
         p_classified_id: input.classified_id,
@@ -123,6 +203,13 @@ class ClassifiedReportServiceClass {
     adminNotes?: string,
   ): Promise<ClassifiedReport> {
     try {
+      assertValidClassifiedReportModerationStatus(status);
+      assertValidClassifiedReportText(
+        adminNotes,
+        "As notas da moderacao",
+        CLASSIFIED_REPORT_ADMIN_NOTES_MAX_LENGTH,
+      );
+
       const { data, error } = await supabase.rpc("moderate_classified_report", {
         p_report_id: reportId,
         p_status: status,

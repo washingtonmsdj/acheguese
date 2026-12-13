@@ -42,6 +42,7 @@ import {
 import type { OrderRecord } from "@/core/mobility/delivery/order/types";
 import type { GastronomyBusiness } from "../types/gastronomy";
 import { GastronomyDeliveryDestinationPanel } from "./GastronomyDeliveryDestinationPanel";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface Props {
   business: GastronomyBusiness;
@@ -238,7 +239,7 @@ export function GastronomyCheckoutSheet({
       });
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Falha ao concluir o pedido.";
+        getFriendlyErrorMessage(error, "Falha ao concluir o pedido.");
       toast.error(message);
     }
   };

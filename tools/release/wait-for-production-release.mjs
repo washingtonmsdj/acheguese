@@ -3,6 +3,8 @@ import {
   buildReleaseIdentity,
   classifyReleaseIdentityMatch,
 } from "./release-identity.mjs";
+import { readResponseJsonBounded } from "../_shared/bounded-response.mjs";
+import { boundedFetchInit } from "../_shared/bounded-fetch.mjs";
 
 const DEFAULT_URL = "https://acheguese.com.br/release.json";
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -53,17 +55,29 @@ while (Date.now() <= deadline) {
   probeUrl.searchParams.set("attempt", String(attempt));
 
   try {
-    const response = await fetch(probeUrl, {
-      headers: {
-        accept: "application/json",
-        "cache-control": "no-cache",
-      },
-      cache: "no-store",
-      redirect: "error",
-    });
+    // Timeout por sondagem (onda 19): o prazo total de 10 min só vale
+    // se cada fetch devolver o controle pro laço — um servidor que
+    // nunca responde travava a espera pra sempre. 30s por tentativa,
+    // redirect recusado, via política única das ferramentas.
+    const response = await fetch(
+      probeUrl,
+      boundedFetchInit(
+        {
+          headers: {
+            accept: "application/json",
+            "cache-control": "no-cache",
+          },
+          cache: "no-store",
+        },
+        30_000,
+      ),
+    );
 
     if (response.ok) {
-      const deployed = await response.json();
+      // Teto de 1 MB durante a leitura (onda 18): o release.json é um
+      // JSON pequeno sondado em loop; corpo maior é fora do contrato e
+      // cai na observação do catch, sem pendurar a sondagem.
+      const deployed = await readResponseJsonBounded(response, 1024 * 1024);
       const match = classifyReleaseIdentityMatch(expected, deployed);
       lastObservation =
         "HTTP " +

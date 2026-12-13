@@ -21,6 +21,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { cn } from "@/shared/utils/cn";
 import { formatBrl } from "@/shared/utils/currency";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 
 interface ActiveRideWidgetProps {
   ride: RideRequest;
@@ -258,11 +259,11 @@ export const ActiveRideWidget = memo(
               </div>
             ) : null}
 
-            {ride.final_price != null ? (
+            {parseFareMoney(ride.final_price) != null ? (
               <div className="mb-4 flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
                 <span className="text-sm text-muted-foreground">Valor</span>
                 <span className="text-lg font-bold text-success">
-                  {formatBrl(ride.final_price)}
+                  {formatBrl(parseFareMoney(ride.final_price) as number)}
                 </span>
               </div>
             ) : null}

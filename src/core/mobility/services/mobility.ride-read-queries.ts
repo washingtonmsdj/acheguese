@@ -4,6 +4,7 @@ import {
   RIDE_SEARCH_SNAPSHOT_SELECT,
   type RideSearchSnapshotRow,
 } from "./RideSearchSnapshotReadModel";
+import { parseFareMoney } from "./fareMoney";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -76,7 +77,12 @@ export async function getMobilityConversations(): Promise<MobilityConversationSu
     );
 
     if (error) throw error;
-    return data ?? [];
+    // Fare cru do RPC não sai da fronteira: inválido vira null.
+    return (data ?? []).map((row) => ({
+      ...row,
+      final_price: parseFareMoney(row.final_price),
+      suggested_price: parseFareMoney(row.suggested_price),
+    }));
   } catch (error) {
     logger.error("MobilityQueries.getMobilityConversations", { error });
     throw error;
@@ -94,7 +100,11 @@ export async function getRideWithAddresses(
       .maybeSingle();
 
     if (error) throw error;
-    return data;
+    if (!data) return null;
+    return {
+      ...data,
+      suggested_price: parseFareMoney(data.suggested_price),
+    };
   } catch (error) {
     logger.error("MobilityQueries.getRideWithAddresses", error as Error);
     return null;
@@ -112,7 +122,12 @@ export async function getRideBasicInfo(
       .maybeSingle();
 
     if (error) throw error;
-    return data;
+    if (!data) return null;
+    return {
+      ...data,
+      final_price: parseFareMoney(data.final_price),
+      suggested_price: parseFareMoney(data.suggested_price),
+    };
   } catch (error) {
     logger.error("MobilityQueries.getRideBasicInfo", error as Error);
     return null;

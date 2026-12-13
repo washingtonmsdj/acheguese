@@ -30,7 +30,7 @@ const typeConfig: Record<
 > = {
   ride_request: {
     icon: Car,
-    color: "text-category-mobility",
+    color: "text-category-mobility-text",
     bg: "bg-category-mobility/12",
     border: "border-category-mobility/30",
   },

@@ -5,6 +5,7 @@
  */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import { requireAdmin, jsonResponse } from "../_shared/adminAuth.ts";
 import {
   auditLog,
@@ -120,9 +121,9 @@ Deno.serve(async (req: Request) => {
     return respond({ error: "Service unavailable" }, 503);
   }
 
-  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+  const supabase = createClient(supabaseUrl, serviceRoleKey, withServerSupabaseFetch({
     auth: { persistSession: false },
-  });
+  }));
 
   try {
     if (action === "list") {

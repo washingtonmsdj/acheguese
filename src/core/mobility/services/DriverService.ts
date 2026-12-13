@@ -14,6 +14,7 @@ import {
 } from "./mobility.queries";
 import { updateDriverOnlineStatus } from "./mobility.mutations";
 import { DriverAvailabilityService } from "./DriverAvailabilityService";
+import { resolveFareAmount, sumFareAmounts } from "./fareMoney";
 
 type DriverDataRecord = Tables<"driver_data">;
 
@@ -52,10 +53,7 @@ async function sumCompletedRidePayments(driverProfileId: string): Promise<number
     driverProfileId,
   )) as DbRideData[];
 
-  return payments.reduce(
-    (total, payment) => total + (payment.actual_fare ?? payment.final_price ?? 0),
-    0,
-  );
+  return sumFareAmounts(payments);
 }
 
 function mapDriverProfileRecord(
@@ -146,8 +144,11 @@ export class DriverService {
       const week = new Date(row.created_at).toISOString().slice(0, 10);
       totalsByWeek.set(
         week,
-        (totalsByWeek.get(week) ?? 0) +
-          (row.actual_fare ?? row.final_price ?? 0),
+        Math.round(
+          ((totalsByWeek.get(week) ?? 0) +
+            resolveFareAmount(row.final_price, row.actual_fare)) *
+            100,
+        ) / 100,
       );
     }
 

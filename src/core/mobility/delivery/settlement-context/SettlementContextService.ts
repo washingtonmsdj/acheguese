@@ -56,6 +56,23 @@ export class SettlementContextService {
       );
     }
 
+    if (merchantNet !== null && merchantNet > orderTotal) {
+      throw new Error(
+        "Breakdown financeiro invalido: merchant_net_amount nao pode superar order_total.",
+      );
+    }
+
+    if (
+      merchantNet !== null &&
+      platformFee !== null &&
+      courierAmount !== null &&
+      merchantNet !== roundMoney(orderTotal - platformFee - courierAmount, "merchant_net_amount")
+    ) {
+      throw new Error(
+        "Breakdown financeiro invalido: merchant_net_amount inconsistente com order_total - platform_fee_amount - courier_amount.",
+      );
+    }
+
     if (merchantNet !== null && merchantNet < 0) {
       throw new Error(
         "Breakdown financeiro invalido: merchant_net_amount calculado ficou negativo.",

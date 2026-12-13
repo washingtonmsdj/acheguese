@@ -131,14 +131,16 @@ export class VagaPublicationDistributionService {
         },
       });
 
-      const { error: feedLinkError } = await this.db
+      const { data: linked, error: feedLinkError } = await this.db
         .from("vagas")
         .update({ feed_post_id: createdPost.id })
-        .eq("id", vaga.id);
+        .eq("id", vaga.id)
+        .select("id");
 
       if (feedLinkError) {
         throw feedLinkError;
       }
+      if (!linked?.length) throw new Error("Vaga não encontrada ao vincular publicação.");
     }
 
   }

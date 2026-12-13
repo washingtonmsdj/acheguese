@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /** Canonical image workflow for Classified aggregates. */
 import { mediaService } from "@/core/media/services/MediaService";
 import { CLASSIFIED_UPLOAD_LIMITS } from "../constants/upload-limits";
@@ -90,7 +91,7 @@ export class ClassifiedImageService {
         fileName: file.name,
         progress: 0,
         status: "error",
-        error: error instanceof Error ? error.message : "Erro desconhecido",
+        error: extractErrorMessage(error, "Erro desconhecido"),
       });
       throw error;
     }

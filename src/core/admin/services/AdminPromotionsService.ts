@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { logger } from "@/shared/utils/logger";
 import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 
@@ -85,6 +86,7 @@ export interface PromotionStats {
   byType: Record<string, number>;
   totalDiscountValue: number;
   totalUsage: number;
+  invalidMoneyRows: number;
 }
 
 export interface Promotion {
@@ -126,6 +128,67 @@ function normalizeBusiness(
   };
 }
 
+// Dinheiro de promocao fail-closed (SSOT parseFareMoney, pagamentos
+// onda 22): negativo, NaN, texto nao numerico ou >2 casas do banco
+// viram ausencia (undefined), nunca valor cru exibido/somado. Para
+// promocao percentual, desconto acima de 100% tambem e invalido —
+// passaria de 100% de desconto e preco negativo na ponta. Ausencia
+// real (null no banco) segue ausencia, sem contar como invalido.
+function sanitizePromotionMoney(
+  value: number | string | null | undefined,
+  type?: PromotionType | null,
+): number | undefined {
+  const parsed = parseFareMoney(value);
+  if (parsed === null) return undefined;
+  if (type === "percentage" && parsed > 100) return undefined;
+  return parsed;
+}
+
+function isInvalidPromotionMoney(
+  value: number | string | null | undefined,
+  type?: PromotionType | null,
+): boolean {
+  return value !== null && value !== undefined && sanitizePromotionMoney(value, type) === undefined;
+}
+
+function hasInvalidPromotionMoney(row: {
+  discount_value?: number | string | null;
+  min_purchase?: number | string | null;
+  max_discount?: number | string | null;
+  type?: PromotionType | null;
+}): boolean {
+  return (
+    isInvalidPromotionMoney(row.discount_value, row.type) ||
+    isInvalidPromotionMoney(row.min_purchase) ||
+    isInvalidPromotionMoney(row.max_discount)
+  );
+}
+
+function sanitizeUsageCount(value: number | null | undefined): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function isValidCountInput(value: number | null | undefined): boolean {
+  return value === null || value === undefined || (Number.isInteger(value) && value >= 0);
+}
+
+// Escrita fail-closed: valor de dinheiro invalido no input recusa a
+// gravacao inteira (create devolve null, update devolve false) em vez
+// de gravar cru ou descartar o campo em silencio.
+function hasInvalidPromotionWriteInput(data: Partial<Promotion>): boolean {
+  if (
+    hasInvalidPromotionMoney({
+      discount_value: data.discount_value,
+      min_purchase: data.min_purchase,
+      max_discount: data.max_discount,
+      type: data.type,
+    })
+  ) {
+    return true;
+  }
+  return !isValidCountInput(data.usage_limit) || !isValidCountInput(data.usage_count);
+}
+
 function mapPromotion(row: PromotionRow): Promotion {
   return {
     id: row.id,
@@ -134,11 +197,11 @@ function mapPromotion(row: PromotionRow): Promotion {
     title: row.title,
     description: row.description ?? undefined,
     type: row.type,
-    discount_value: row.discount_value ?? undefined,
-    min_purchase: row.min_purchase ?? undefined,
-    max_discount: row.max_discount ?? undefined,
+    discount_value: sanitizePromotionMoney(row.discount_value, row.type),
+    min_purchase: sanitizePromotionMoney(row.min_purchase),
+    max_discount: sanitizePromotionMoney(row.max_discount),
     usage_limit: row.usage_limit ?? undefined,
-    usage_count: row.usage_count ?? 0,
+    usage_count: sanitizeUsageCount(row.usage_count),
     starts_at: row.starts_at,
     expires_at: row.expires_at ?? undefined,
     is_active: row.is_active,
@@ -193,15 +256,20 @@ class AdminPromotionsServiceClass {
         byType: {},
         totalDiscountValue: 0,
         totalUsage: promotions.reduce(
-          (sum, promotion) => sum + (promotion.usage_count ?? 0),
+          (sum, promotion) => sum + sanitizeUsageCount(promotion.usage_count),
           0,
         ),
+        invalidMoneyRows: 0,
       };
 
       for (const promotion of promotions) {
         stats.byType[promotion.type] = (stats.byType[promotion.type] ?? 0) + 1;
-        if (promotion.discount_value) {
-          stats.totalDiscountValue += promotion.discount_value * (promotion.usage_count ?? 0);
+        if (hasInvalidPromotionMoney(promotion)) {
+          stats.invalidMoneyRows += 1;
+        }
+        const discountValue = sanitizePromotionMoney(promotion.discount_value, promotion.type);
+        if (discountValue) {
+          stats.totalDiscountValue += discountValue * sanitizeUsageCount(promotion.usage_count);
         }
       }
 
@@ -289,6 +357,14 @@ class AdminPromotionsServiceClass {
 
   async createPromotion(data: Partial<Promotion>): Promise<Promotion | null> {
     try {
+      if (hasInvalidPromotionWriteInput(data)) {
+        logger.error(
+          "AdminPromotionsService.createPromotion",
+          new Error("Valor de dinheiro ou contagem invalido na promocao."),
+          data,
+        );
+        return null;
+      }
       const payload = toPromotionWrite(data);
       const { data: promotion, error } = await db
         .from<PromotionRow>("promotions")
@@ -306,6 +382,14 @@ class AdminPromotionsServiceClass {
 
   async updatePromotion(id: string, data: Partial<Promotion>): Promise<boolean> {
     try {
+      if (hasInvalidPromotionWriteInput(data)) {
+        logger.error(
+          "AdminPromotionsService.updatePromotion",
+          new Error("Valor de dinheiro ou contagem invalido na promocao."),
+          { id, data },
+        );
+        return false;
+      }
       const payload = toPromotionWrite(data);
       if (Object.keys(payload).length === 0) return true;
 
@@ -430,6 +514,10 @@ class AdminPromotionsServiceClass {
         return { valid: false, reason: "Promocao inativa" };
       }
 
+      if (hasInvalidPromotionMoney(promotion)) {
+        return { valid: false, reason: "Promocao com valor invalido" };
+      }
+
       const now = new Date();
       if (new Date(promotion.starts_at) > now) {
         return { valid: false, reason: "Promocao ainda nao iniciou" };
@@ -439,7 +527,7 @@ class AdminPromotionsServiceClass {
         return { valid: false, reason: "Promocao expirada" };
       }
 
-      if (promotion.usage_limit && (promotion.usage_count ?? 0) >= promotion.usage_limit) {
+      if (promotion.usage_limit && sanitizeUsageCount(promotion.usage_count) >= promotion.usage_limit) {
         return { valid: false, reason: "Limite de uso atingido" };
       }
 

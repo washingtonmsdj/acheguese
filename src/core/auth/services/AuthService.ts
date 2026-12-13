@@ -100,7 +100,11 @@ export class AuthService {
   }
 
   private static normalizeUsername(username: string): string {
-    return username.replace(/^@/, "").toLowerCase().trim();
+    return username.trim().replace(/^@+/, "").trim().toLowerCase();
+  }
+
+  private static normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
   }
 
   private static async assertPasswordNotCompromised(
@@ -157,7 +161,7 @@ export class AuthService {
 
     const captchaToken = data.captchaToken?.trim();
     const { data: authData, error } = await supabase.auth.signUp({
-      email: data.email,
+      email: AuthService.normalizeEmail(data.email),
       password: data.password,
       options: {
         data: {
@@ -196,7 +200,7 @@ export class AuthService {
   static async signIn(data: import("./types").SignInData): Promise<void> {
     const captchaToken = data.captchaToken?.trim();
     const { error } = await supabase.auth.signInWithPassword({
-      email: data.email,
+      email: AuthService.normalizeEmail(data.email),
       password: data.password,
       ...(captchaToken ? { options: { captchaToken } } : {}),
     });
@@ -335,7 +339,7 @@ export class AuthService {
 
   static async resetPassword(email: string, captchaToken?: string): Promise<void> {
     const normalizedCaptchaToken = captchaToken?.trim();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(AuthService.normalizeEmail(email), {
       redirectTo: AuthService.getPasswordResetRedirectUrl(),
       ...(normalizedCaptchaToken ? { captchaToken: normalizedCaptchaToken } : {}),
     });
@@ -367,7 +371,7 @@ export class AuthService {
     const normalizedCaptchaToken = captchaToken?.trim();
     const { error } = await supabase.auth.resend({
       type: "signup",
-      email,
+      email: AuthService.normalizeEmail(email),
       options: {
         emailRedirectTo: AuthService.getEmailConfirmationRedirectUrl(),
         ...(normalizedCaptchaToken

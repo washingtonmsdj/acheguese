@@ -1,3 +1,4 @@
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 /**
  * LocationGeocodingService
  *
@@ -728,7 +729,7 @@ export class LocationGeocodingService {
           .select('location_id, alias_value');
         if (aliasesFallback.error) {
           // 42P17: recursão de policy (ex.: admin_users) => desabilita leitura de aliases no cliente.
-          if ((aliasesFallback.error as { code?: string }).code === '42P17') {
+          if (getErrorDetails(aliasesFallback.error).code === '42P17') {
             this.aliasLookupDisabled = true;
             logger.warn('[LocationGeocodingService] Alias lookup disabled due to recursive RLS policy (42P17)');
           } else {

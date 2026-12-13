@@ -21,6 +21,7 @@ import {
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { ReviewForm } from "../ReviewForm";
 import type { OrderWithItems } from "../../services/OrderService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface OrderPublicReviewPanelProps {
   order: OrderWithItems;
@@ -155,7 +156,7 @@ export function OrderPublicReviewPanel({
       toast.success("Avaliação publicada com sucesso.");
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Erro ao publicar avaliação.",
+        getFriendlyErrorMessage(error, "Erro ao publicar avaliação."),
       );
     } finally {
       setIsSubmitting(false);
@@ -163,7 +164,7 @@ export function OrderPublicReviewPanel({
   };
 
   return (
-    <Card className="border-amber-200 bg-amber-50/60">
+    <Card className="border-amber-200 bg-amber-50/60 dark:border-amber-950 dark:bg-amber-950/20">
       <CardHeader>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -200,7 +201,7 @@ export function OrderPublicReviewPanel({
           />
         ) : (
           <div
-            className="flex items-start gap-3 rounded-lg border bg-white p-4 text-sm text-muted-foreground"
+            className="flex items-start gap-3 rounded-lg border bg-white p-4 text-sm text-muted-foreground dark:bg-card"
             role="status"
             aria-live="polite"
           >

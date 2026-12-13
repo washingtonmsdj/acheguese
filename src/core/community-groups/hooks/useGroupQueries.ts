@@ -6,6 +6,10 @@ import { useSessionContext } from "@/core/session"; // ✅ SSOT - Migrado de use
 import { SocialGroupInteractionsService } from "@/core/social/services/SocialGroupInteractionsService";
 import { GroupService } from "@/core/social/services/GroupService";
 import { realtimeService } from "@/core/realtime";
+import {
+  nextLikeCount,
+  sanitizePostCount,
+} from "@/shared/utils/postCounts";
 // Hooks are defined below and exported directly
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -358,9 +362,7 @@ export function useToggleGroupMessageLike(groupId: string) {
           return {
             ...message,
             is_liked: !isLiked,
-            likes_count: isLiked
-              ? Math.max(0, (message.likes_count ?? 0) - 1)
-              : (message.likes_count ?? 0) + 1,
+            likes_count: nextLikeCount(message.likes_count, isLiked),
           };
         }),
       );
@@ -376,7 +378,7 @@ export function useToggleGroupMessageLike(groupId: string) {
           message.id === state.message_id
             ? {
                 ...message,
-                likes_count: Number(state.likes_count),
+                likes_count: sanitizePostCount(Number(state.likes_count)),
                 is_liked: Boolean(state.is_liked),
               }
             : message,

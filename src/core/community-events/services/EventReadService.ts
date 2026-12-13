@@ -18,7 +18,6 @@ import type {
   EventPageInput,
   EventPageOutput,
   EventSortBy,
-  EventSortOrder,
   PublicEvent,
   PublicEventStatus,
 } from "@/core/community-events/types";
@@ -56,6 +55,29 @@ type EventDbClient = {
 
 const eventsDb = supabase as unknown as EventDbClient;
 const DEFAULT_BOUNDS_STATUSES: readonly PublicEventStatus[] = ["upcoming", "ongoing"];
+
+const EVENT_SORT_COLUMNS: readonly EventSortBy[] = ["date", "created_at", "current_participants"];
+
+/** Limite/contagem vindos de runtime não entram crus na query nem na paginação. */
+export function clampEventLimit(limit: unknown, fallback: number, max = 200): number {
+  const value = typeof limit === "number" && Number.isFinite(limit) ? Math.floor(limit) : fallback;
+  return Math.min(Math.max(value, 1), max);
+}
+
+export function sanitizeEventCount(count: unknown): number {
+  return typeof count === "number" && Number.isFinite(count) && count > 0
+    ? Math.floor(count)
+    : 0;
+}
+
+export function resolveEventSort(input: EventPageInput): { sortBy: EventSortBy; ascending: boolean } {
+  return {
+    sortBy: EVENT_SORT_COLUMNS.includes(input.sortBy as EventSortBy)
+      ? (input.sortBy as EventSortBy)
+      : "date",
+    ascending: input.sortOrder !== "desc",
+  };
+}
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -214,15 +236,14 @@ export class EventReadService {
         }
       }
 
-      const sortBy: EventSortBy = input.sortBy ?? "date";
-      const sortOrder: EventSortOrder = input.sortOrder ?? "asc";
-      query = query.order(sortBy, { ascending: sortOrder === "asc" }).range(from, to);
+      const { sortBy, ascending } = resolveEventSort(input);
+      query = query.order(sortBy, { ascending }).range(from, to);
 
       const { data, count, error } = await query;
       if (error) throw error;
 
       const items = (data ?? []).map(mapEventRow);
-      const totalCount = count ?? 0;
+      const totalCount = sanitizeEventCount(count);
       const hasMore = from + items.length < totalCount;
 
       return {
@@ -266,7 +287,7 @@ export class EventReadService {
         territoryFilter,
       })
         .order("date", { ascending: true })
-        .limit(limit);
+        .limit(clampEventLimit(limit, 200));
 
       const { data, error } = await query;
       if (error) throw error;
@@ -284,7 +305,7 @@ export class EventReadService {
         .select("*")
         .eq("organizer_profile_id", profileId)
         .order("created_at", { ascending: false })
-        .limit(limit);
+        .limit(clampEventLimit(limit, 20));
 
       if (error) throw error;
       return (data ?? []).map(mapEventRow);
@@ -301,7 +322,7 @@ export class EventReadService {
         .select("*", { count: "exact", head: true });
 
       if (error) throw error;
-      return count ?? 0;
+      return sanitizeEventCount(count);
     } catch (error) {
       logger.error("EventReadService.getTotalEventsCount", error);
       return 0;
@@ -314,7 +335,7 @@ export class EventReadService {
         .from<EventRowWithLegacyCity>("events")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(limit);
+        .limit(clampEventLimit(limit, 20));
 
       if (error) throw error;
       return (data ?? []).map(mapEventRow);
@@ -333,7 +354,7 @@ export class EventReadService {
         .lte("created_at", endDate.toISOString());
 
       if (error) throw error;
-      return count ?? 0;
+      return sanitizeEventCount(count);
     } catch (error) {
       logger.error("EventReadService.getEventsCreatedInPeriod", error);
       return 0;

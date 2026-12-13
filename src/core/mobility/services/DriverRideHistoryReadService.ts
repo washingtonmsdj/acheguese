@@ -2,6 +2,7 @@ import {
   invokeSupabaseBroker,
   type SupabaseBrokerClient,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
+import { parseFareMoney } from "./fareMoney";
 
 export interface DriverRideHistoryRow {
   id: string;
@@ -32,10 +33,6 @@ const SERVICE_NAME = "DriverRideHistoryReadService";
 
 function nullableString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function nullableNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function mapHistoryRow(value: unknown): DriverRideHistoryRow | null {
@@ -79,9 +76,9 @@ function mapHistoryRow(value: unknown): DriverRideHistoryRow | null {
     completed_at: nullableString(row.completed_at),
     delivered_at: nullableString(row.delivered_at),
     departure_time: nullableString(row.departure_time),
-    final_price: nullableNumber(row.final_price),
-    actual_fare: nullableNumber(row.actual_fare),
-    suggested_price: nullableNumber(row.suggested_price),
+    final_price: parseFareMoney(row.final_price),
+    actual_fare: parseFareMoney(row.actual_fare),
+    suggested_price: parseFareMoney(row.suggested_price),
     payment_method: nullableString(row.payment_method),
     origin,
     destination,

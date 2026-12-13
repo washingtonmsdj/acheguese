@@ -19,6 +19,10 @@ export { removeReview, upsertReview } from "./reviews.mutations";
 export { ReviewsService } from "./ReviewsService";
 export { ReviewEngagementService } from "./ReviewEngagementService";
 export type {
+  ModerateReviewReportInput,
   ReportReviewInput,
+  ReviewReport,
+  ReviewReportModerationStatus,
+  ReviewReportStatus,
   SetReviewHelpfulnessInput,
 } from "./ReviewEngagementService";

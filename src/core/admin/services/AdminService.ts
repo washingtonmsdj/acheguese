@@ -11,6 +11,7 @@
  * - Auditoria
  * - Relatorios
  */
+import { parseFareMoney } from '@/core/mobility/services/fareMoney';
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import { buildSafeILikePattern, buildSafeOrILikeFilter } from '@/shared/utils/sqlSanitization';
@@ -99,13 +100,14 @@ export interface AuditLog {
 type ProfileListRow = {
   id: string;
   username: string | null;
-  full_name: string | null;
-  email: string | null;
+  name: string | null;
+  contact_email: string | null;
   created_at: string;
 };
 
 type BusinessNameRow = {
   business_name?: string | null;
+  profile_id?: string | null;
 };
 
 type PlanUsageSubscriptionRow = {
@@ -114,9 +116,9 @@ type PlanUsageSubscriptionRow = {
   business_data?: BusinessNameRow | readonly BusinessNameRow[] | null;
 };
 
-type BusinessDataListRow = Pick<Tables<'business_data'>, 'id' | 'business_name' | 'slug' | 'status' | 'created_at'>;
+type BusinessDataListRow = Pick<Tables<'business_data'>, 'id' | 'profile_id' | 'business_name' | 'slug' | 'status' | 'created_at'>;
 type UserSubscriptionPlanRow = { plan_code: string | null };
-type OrderTotalRow = { total: number | null; status?: string | null };
+type OrderTotalRow = { order_total: number | null; logistics_status?: string | null };
 type ProfileLinkIdRow = { id: string };
 
 function isBusinessNameRowArray(
@@ -160,6 +162,7 @@ export const AdminService = {
         .from<BusinessDataListRow>('business_data')
         .select(`
           id,
+          profile_id,
           business_name,
           slug,
           status,
@@ -201,15 +204,19 @@ export const AdminService = {
             .limit(1)
             .maybeSingle();
 
+          // orders nao tem business_id/total/status: o vinculo com a empresa e
+          // merchant_profile_id (= business_data.profile_id, contrato do
+          // GastronomyOrderOriginAdapter), o valor e order_total e o estado
+          // final de entrega e logistics_status = 'delivered'.
           const { data: orderStats } = await db
             .from<OrderTotalRow>('orders')
-            .select('total')
-            .eq('business_id', business.id)
-            .eq('status', 'completed');
+            .select('order_total')
+            .eq('merchant_profile_id', business.profile_id)
+            .eq('logistics_status', 'delivered');
 
           const totalDeliveries = await AdminMotoboyReadService.countDeliveredBySource('business', business.id);
           const totalOrders = orderStats?.length || 0;
-          const totalRevenue = (orderStats ?? []).reduce((sum, order) => sum + (order.total || 0), 0);
+          const totalRevenue = Math.round((orderStats ?? []).reduce((sum, order) => sum + (parseFareMoney(order.order_total) ?? 0), 0) * 100) / 100;
 
           return {
             id: business.id,
@@ -265,19 +272,23 @@ export const AdminService = {
     limit?: number;
   }): Promise<ServiceResult<ProfileSummary[]>> {
     try {
+      // A antiga view de perfis completos nao existe na linhagem nem nos
+      // tipos gerados: a leitura usa a tabela profiles (name/contact_email
+      // sao as colunas reais de nome e e-mail) e o resumo expoe
+      // full_name/email a partir delas.
       let query = db
-        .from<ProfileListRow>('profile_complete')
+        .from<ProfileListRow>('profiles')
         .select(`
           id,
           username,
-          full_name,
-          email,
+          name,
+          contact_email,
           created_at
         `)
         .order('created_at', { ascending: false });
 
       if (filters?.search) {
-        const searchFilter = buildSafeOrILikeFilter(['username', 'full_name'], filters.search);
+        const searchFilter = buildSafeOrILikeFilter(['username', 'name'], filters.search);
         if (searchFilter) {
           query = query.or(searchFilter);
         }
@@ -296,15 +307,20 @@ export const AdminService = {
 
       const profilesWithStats = await Promise.all(
         (profiles ?? []).map(async (profile) => {
+          // profile_links nao tem profile_id/entity_type: o vinculo de posse
+          // de empresa e from_profile_id + link_type = 'owns'.
           const { data: businesses } = await db
             .from<ProfileLinkIdRow>('profile_links')
             .select('id')
-            .eq('profile_id', profile.id)
-            .eq('entity_type', 'business');
+            .eq('from_profile_id', profile.id)
+            .eq('link_type', 'owns');
 
           return {
-            ...profile,
-            email: profile.email || '',
+            id: profile.id,
+            username: profile.username || '',
+            full_name: profile.name || '',
+            email: profile.contact_email || '',
+            created_at: profile.created_at,
             total_businesses: businesses?.length || 0,
           };
         }),
@@ -328,7 +344,8 @@ export const AdminService = {
           business_id,
           plan_code,
           business_data (
-            business_name
+            business_name,
+            profile_id
           )
         `)
         .eq('subscription_scope', 'business');
@@ -340,11 +357,16 @@ export const AdminService = {
 
       const usageData = await Promise.all(
         (subscriptions ?? []).map(async (sub) => {
-          const { data: orders } = await db
-            .from<OrderTotalRow>('orders')
-            .select('total')
-            .eq('business_id', sub.business_id)
-            .eq('status', 'completed');
+          const business = normalizeBusinessNameRelation(sub.business_data);
+          // orders vincula pela profile da empresa (merchant_profile_id), nao
+          // pelo id de business_data; sem profile_id nao ha pedido atribuivel.
+          const { data: orders } = business?.profile_id
+            ? await db
+                .from<OrderTotalRow>('orders')
+                .select('order_total')
+                .eq('merchant_profile_id', business.profile_id)
+                .eq('logistics_status', 'delivered')
+            : { data: [] as OrderTotalRow[] };
 
           const analyticsResult = await AnalyticsService.getMetrics('business', sub.business_id);
           if (analyticsResult.error) {
@@ -355,9 +377,8 @@ export const AdminService = {
           }
 
           const totalOrders = orders?.length || 0;
-          const totalRevenue = (orders ?? []).reduce((sum, order) => sum + (order.total || 0), 0);
+          const totalRevenue = Math.round((orders ?? []).reduce((sum, order) => sum + (parseFareMoney(order.order_total) ?? 0), 0) * 100) / 100;
           const metrics = analyticsResult.data;
-          const business = normalizeBusinessNameRelation(sub.business_data);
 
           return {
             business_id: sub.business_id,
@@ -401,16 +422,16 @@ export const AdminService = {
         .eq('status', 'active');
 
       const { count: totalUsers } = await db
-        .from<ProfileListRow>('profile_complete')
+        .from<ProfileListRow>('profiles')
         .select('*', { count: 'exact', head: true });
 
       const { data: orders } = await db
         .from<OrderTotalRow>('orders')
-        .select('total, status');
+        .select('order_total, logistics_status');
 
-      const completedOrders = (orders ?? []).filter((order) => order.status === 'completed');
+      const completedOrders = (orders ?? []).filter((order) => order.logistics_status === 'delivered');
       const totalOrders = completedOrders.length;
-      const totalRevenue = completedOrders.reduce((sum, order) => sum + (order.total || 0), 0);
+      const totalRevenue = Math.round(completedOrders.reduce((sum, order) => sum + (parseFareMoney(order.order_total) ?? 0), 0) * 100) / 100;
 
       const totalDeliveries = await AdminMotoboyReadService.countDeliveredTotal();
 

@@ -47,6 +47,7 @@ import {
   type OrderStatus,
   type OrderWithItems,
 } from "@/modules/business/gastronomy/services/OrderService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface OrderOperationsPanelProps {
   order: OrderWithItems;
@@ -246,7 +247,7 @@ export function OrderOperationsPanel({
     onError: (error: Error) => {
       setOptimisticOrder(order);
       refreshOrderViews();
-      toast.error(`Erro ao atualizar pedido: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar pedido. Tente novamente."));
     },
   });
 
@@ -271,7 +272,7 @@ export function OrderOperationsPanel({
       toast.success("Pedido cancelado.");
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao cancelar pedido: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao cancelar pedido. Tente novamente."));
     },
   });
 
@@ -291,7 +292,7 @@ export function OrderOperationsPanel({
       toast.success("Pagamento confirmado.");
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao confirmar pagamento: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao confirmar pagamento. Tente novamente."));
     },
   });
 
@@ -417,7 +418,7 @@ export function OrderOperationsPanel({
               }
               disabled={isBusy}
             >
-              <SelectTrigger
+              <SelectTrigger className="h-11"
                 id="order-cancel-reason-code"
                 aria-label="Selecionar motivo estruturado do cancelamento"
               >

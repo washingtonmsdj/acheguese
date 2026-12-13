@@ -14,6 +14,7 @@ import type {
   PresenceStatus,
   TrackingSubscription,
 } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface UseTrackingOptions {
   entityId: string;
@@ -86,7 +87,7 @@ export function useTracking(options: UseTrackingOptions): UseTrackingResult {
 
         setIsLoading(false);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao carregar tracking');
+        setError(getFriendlyErrorMessage(err, 'Erro ao carregar tracking'));
         setIsLoading(false);
       }
     };
@@ -108,7 +109,7 @@ export function useTracking(options: UseTrackingOptions): UseTrackingResult {
         await trackingService.updatePosition(entityId, newPosition, entityType);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao atualizar posição');
+        setError(getFriendlyErrorMessage(err, 'Erro ao atualizar posição'));
         throw err;
       }
     },
@@ -123,7 +124,7 @@ export function useTracking(options: UseTrackingOptions): UseTrackingResult {
         setStatus(newStatus);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao atualizar status');
+        setError(getFriendlyErrorMessage(err, 'Erro ao atualizar status'));
         throw err;
       }
     },
@@ -145,7 +146,7 @@ export function useTracking(options: UseTrackingOptions): UseTrackingResult {
       setStatus(currentStatus);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao recarregar');
+      setError(getFriendlyErrorMessage(err, 'Erro ao recarregar'));
     } finally {
       setIsLoading(false);
     }

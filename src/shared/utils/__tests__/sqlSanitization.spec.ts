@@ -17,16 +17,27 @@ describe('sqlSanitization', () => {
   });
 
   it('builds a safe ILIKE pattern only when sanitized input remains', () => {
-    expect(buildSafeILikePattern('  bairro  ')).toBe('%bairro%');
+    // Letras acentuáveis viram `_`: casa com ou sem acento no banco.
+    expect(buildSafeILikePattern('  bairro  ')).toBe('%b__rr_%');
     expect(buildSafeILikePattern(' ;-- ')).toBeNull();
+  });
+
+  it('matches accented text from an unaccented query and vice versa', () => {
+    expect(buildSafeILikePattern('farmacia')).toBe('%f_rm____%');
+    expect(buildSafeILikePattern('farmácia')).toBe('%f_rm____%');
+    expect(buildSafeILikePattern('sao cristovao')).toBe('%s__ _r_st_v__%');
+    // Termo curto fica literal: "sao" não vira "s__" casando tudo.
+    expect(buildSafeILikePattern('sao')).toBe('%sao%');
+    // Sem âncoras suficientes fica literal.
+    expect(buildSafeILikePattern('açaí')).toBe('%açaí%');
   });
 
   it('builds Supabase OR ILIKE filters from sanitized input', () => {
     expect(buildSafeOrILikeFilter(['title', 'description'], ' feira% ')).toBe(
-      'title.ilike.%feira%,description.ilike.%feira%',
+      'title.ilike.%feira%,title.ilike.%f__r_%,description.ilike.%feira%,description.ilike.%f__r_%',
     );
     expect(buildSafeOrILikeFilter(['title'], 'pizza),id.eq.secret')).toBe(
-      'title.ilike.%pizzaid.eq.secret%',
+      'title.ilike.%pizzaid.eq.secret%,title.ilike.%p_zz__d._q.s__r_t%',
     );
   });
 });

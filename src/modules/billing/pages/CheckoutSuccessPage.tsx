@@ -3,6 +3,7 @@ import { CheckCircle2, CreditCard, Home } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useSubscription } from "@/core/billing/hooks/useSubscription";
+import { OperationalSeo } from "@/shared/components/seo/OperationalSeo";
 import { BILLING_PATHS } from "@/core/billing/routes/billingRoutes";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { Button } from "@/shared/components/ui/button";
@@ -18,6 +19,7 @@ export default function CheckoutSuccessPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-territory-canvas px-4 py-10 text-territory-ink">
+      <OperationalSeo title="Pagamento confirmado" />
       <Card className="w-full max-w-xl border-territory-border bg-territory-surface text-territory-ink shadow-sm">
         <CardHeader className="text-center">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-territory-success/12 text-territory-success">

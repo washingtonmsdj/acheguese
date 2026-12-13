@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import { PostAdapter } from "@/core/posts/adapters/PostAdapter";
 import type { UnifiedPost } from "@/shared/types/posts";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 import {
   filterByTerritorialChannel,
@@ -75,7 +76,9 @@ export function useUnifiedFeed({
   const sortedPosts = useMemo(() => {
     if (sortCriteria === "most_commented") {
       const sorted = [...filteredPosts].sort(
-        (a, b) => (b.comments_count ?? 0) - (a.comments_count ?? 0),
+        (a, b) =>
+          sanitizePostCount(b.comments_count) -
+          sanitizePostCount(a.comments_count),
       );
       return rebalanceTerritorialMix(sorted);
     }

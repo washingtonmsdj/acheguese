@@ -8,6 +8,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { withServerSupabaseFetch } from './supabaseFetch.ts';
 import {
   getAllSecurityHeaders,
   auditLog,
@@ -40,9 +41,9 @@ export function getSupabaseAdminClient() {
     throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars');
   }
 
-  return createClient(url, key, {
+  return createClient(url, key, withServerSupabaseFetch({
     auth: { persistSession: false },
-  });
+  }));
 }
 
 function resolveAdminRole(roles: unknown): AdminRole | null {

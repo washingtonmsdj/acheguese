@@ -8,6 +8,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
+import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
+import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { motion } from 'framer-motion';
 import { MapPin, Search, Store, UtensilsCrossed } from 'lucide-react';
 import { useModuleTerritoryFilter } from '@/core/location';
@@ -246,6 +249,32 @@ export default function GastronomyLandingPage() {
           name="description"
           content={`Descubra restaurantes e cardápios de gastronomia em ${territoryName}.`}
         />
+        <meta name="robots" content={moduleSeoRobots('gastronomy')} />
+        {/* Onda SEO 17: BreadcrumbList da lista — so indexavel (mesmo
+            gate do robots); sem canonical, que segue do layout. */}
+        {moduleSeoRobots('gastronomy').startsWith('index') ? (
+          <script type="application/ld+json">
+            {JSON.stringify(
+              generateBreadcrumbSchema([
+                { name: 'Início', url: buildPublicAbsoluteUrl('/') },
+                {
+                  name: 'Gastronomia',
+                  url: buildPublicAbsoluteUrl(window.location.pathname),
+                },
+              ]),
+            ).replace(/</g, "\\u003c")}
+          </script>
+        ) : null}
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={`Gastronomia em ${territoryName} | ${PLATFORM_BRAND.name}`} />
+        <meta
+          property="og:description"
+          content={`Descubra restaurantes e cardápios de gastronomia em ${territoryName}.`}
+        />
+        <meta property="og:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={`Gastronomia em ${territoryName} | ${PLATFORM_BRAND.name}`} />
+        <meta name="twitter:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
       </Helmet>
       <div
         className="min-h-screen bg-background"

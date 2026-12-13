@@ -3,6 +3,7 @@ import type { Json, Tables, TablesInsert } from "@/integrations/supabase";
 import { communityAlertService } from "@/core/community/alerts";
 import { logger } from "@/shared/utils/logger";
 import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -172,7 +173,7 @@ function mapAlertRow(row: CommunityAlertRow): CommunityAlert {
     neighborhood_display: row.neighborhood_display,
     city: row.city,
     description: row.description ?? "",
-    report_count: row.report_count,
+    report_count: sanitizePostCount(row.report_count),
     under_review: row.under_review,
     created_at: row.created_at,
     updated_at: row.updated_at,

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readResponseTextBounded } from "../_shared/bounded-response.mjs";
 
 const DEFAULT_REPOSITORY = "washingtonmsdj/acheguese";
 const DEFAULT_BASE_BRANCH = "main";
@@ -122,14 +123,31 @@ function createGitHubClient({ repo, token }) {
   };
 
   async function request(path, init = {}) {
+    // Token no header: redirect recusado e timeout — nunca segue para
+    // outro host nem pendura o job de CI.
     const response = await fetch(`${baseUrl}${path}`, {
       ...init,
+      redirect: "error",
+      signal: AbortSignal.timeout(30_000),
       headers: { ...headers, ...(init.headers || {}) },
     });
 
     if (response.status === 204) return null;
 
-    const body = await response.text();
+    // Teto de 8 MB durante a leitura (onda 18): antes o text() lia o
+    // corpo inteiro e o tamanho só era conferido depois.
+    let body;
+    try {
+      body = await readResponseTextBounded(response, 8 * 1024 * 1024);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes("exceeds the")
+      ) {
+        throw new Error(`GitHub API response exceeds size limit: ${path}`);
+      }
+      throw error;
+    }
     let parsed = null;
     if (body) {
       try {

@@ -343,6 +343,29 @@ export function getEventsOrganizerValidationIssues(
     issues.push({ field: 'startDate', message: 'Informe a data de inicio do evento.' });
   }
 
+  const startTime = formData.startDate.trim() ? new Date(formData.startDate).getTime() : Number.NaN;
+
+  if (formData.startDate.trim() && Number.isNaN(startTime)) {
+    issues.push({ field: 'startDate', message: 'Informe uma data de inicio valida.' });
+  }
+
+  if (formData.endDate.trim()) {
+    const endTime = new Date(formData.endDate).getTime();
+
+    if (Number.isNaN(endTime)) {
+      issues.push({ field: 'endDate', message: 'Informe uma data de fim valida.' });
+    } else if (!Number.isNaN(startTime) && endTime < startTime) {
+      issues.push({
+        field: 'endDate',
+        message: 'A data de fim nao pode ser antes do inicio do evento.',
+      });
+    }
+  }
+
+  if (!Number.isFinite(formData.durationMinutes) || formData.durationMinutes < 0) {
+    issues.push({ field: 'durationMinutes', message: 'A duracao nao pode ser negativa.' });
+  }
+
   if (isPhysical) {
     if (!formData.venueName.trim()) {
       issues.push({ field: 'venueName', message: 'Informe o nome do local.' });
@@ -362,11 +385,18 @@ export function getEventsOrganizerValidationIssues(
     issues.push({ field: 'onlineUrl', message: 'Informe o link do evento online.' });
   }
 
-  if (formData.capacity < 0) {
-    issues.push({ field: 'capacity', message: 'A capacidade nao pode ser negativa.' });
+  if (
+    !Number.isFinite(formData.capacity) ||
+    !Number.isInteger(formData.capacity) ||
+    formData.capacity < 0
+  ) {
+    issues.push({
+      field: 'capacity',
+      message: 'A capacidade precisa ser um numero inteiro nao negativo.',
+    });
   }
 
-  if (!formData.isFree && formData.ticketPrice <= 0) {
+  if (!formData.isFree && !(formData.ticketPrice > 0)) {
     issues.push({ field: 'ticketPrice', message: 'Informe o valor do ingresso pago.' });
   }
 
@@ -452,7 +482,7 @@ export function buildCommunityEventInput(formData: EventsOrganizerFormData): Cre
     input.image_url = formData.coverImage.trim();
   }
 
-  if (formData.capacity > 0) {
+  if (Number.isInteger(formData.capacity) && formData.capacity > 0) {
     input.max_participants = formData.capacity;
   }
 

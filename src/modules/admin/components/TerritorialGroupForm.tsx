@@ -15,6 +15,7 @@ import { Badge } from '@/shared/components/ui/badge';
 import { toast } from 'sonner';
 import { Building2, FileText, Hash, Loader2, MapPin, Users } from 'lucide-react';
 import { DistrictSelector } from './DistrictSelector';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface TerritorialGroupFormProps {
   group?: {
@@ -105,7 +106,7 @@ export function TerritorialGroupForm({ group, onSuccess, onCancel }: Territorial
       onSuccess();
     },
     onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Erro ao criar grupo';
+      const message = getFriendlyErrorMessage(error, 'Erro ao criar grupo');
       toast.error(message);
     },
   });
@@ -128,7 +129,7 @@ export function TerritorialGroupForm({ group, onSuccess, onCancel }: Territorial
       onSuccess();
     },
     onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Erro ao atualizar grupo';
+      const message = getFriendlyErrorMessage(error, 'Erro ao atualizar grupo');
       toast.error(message);
     },
   });

@@ -10,6 +10,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import {
   auditLog,
   getAllSecurityHeaders,
@@ -77,7 +78,7 @@ serve(async (req: Request) => {
     const supabaseAdmin = createClient(
       getRequiredEnv("SUPABASE_URL"),
       getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
-      { auth: { autoRefreshToken: false, persistSession: false } },
+      withServerSupabaseFetch({ auth: { autoRefreshToken: false, persistSession: false } }),
     );
 
     const { error } = await supabaseAdmin.rpc(functionName, rpcArgs);

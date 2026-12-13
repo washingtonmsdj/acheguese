@@ -4,6 +4,8 @@ import { logger } from "@/shared/utils/logger";
 import type { Json } from "@/shared/types/json";
 import { DriverEarningsReadService } from "./DriverEarningsReadService";
 import { RideRatingService } from "./RideRatingService";
+import { normalizeDriverRating } from "./driverRating";
+import { resolveDriverLicenseExpiryState } from "../utils/driverRegistration";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -25,6 +27,7 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   in(column: string, values: readonly unknown[]): TableClient<TRow>;
   gte(column: string, value: unknown): TableClient<TRow>;
   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
+  range(from: number, to: number): TableClient<TRow>;
   limit(count: number): TableClient<TRow>;
   maybeSingle(): Promise<SingleQueryPayload<TRow>>;
   single(): Promise<SingleQueryPayload<TRow>>;
@@ -53,6 +56,13 @@ export interface DriverOfferCapabilitiesRow {
   subscription_active: boolean | null;
   can_do_delivery: boolean | null;
   can_do_rides: boolean | null;
+  license_expiry: string | null;
+  /**
+   * Derivado de `license_expiry` no momento da leitura (onda motoboy 6):
+   * `is_verified` é o retrato da aprovação, mas a CNH vence depois dela —
+   * os portões operacionais conferem a validade atual, não o retrato.
+   */
+  license_currently_valid: boolean;
 }
 
 type DriverCompleteProfileRow = {
@@ -114,8 +124,15 @@ export async function getDriverOfferCapabilities(
   const profilePromise = profileService.getProfileById(driverProfileId).catch(() => null);
 
   const query = await mobilityDriverQueriesDb
-    .from<Omit<DriverOfferCapabilitiesRow, "is_suspended">>("driver_data")
-    .select("is_verified, subscription_active, can_do_delivery, can_do_rides")
+    .from<
+      Omit<
+        DriverOfferCapabilitiesRow,
+        "is_suspended" | "license_currently_valid"
+      >
+    >("driver_data")
+    .select(
+      "is_verified, subscription_active, can_do_delivery, can_do_rides, license_expiry",
+    )
     .eq("profile_id", driverProfileId)
     .maybeSingle();
 
@@ -125,9 +142,13 @@ export async function getDriverOfferCapabilities(
   const profile = await profilePromise;
   return {
     ...query.data,
+    license_currently_valid:
+      resolveDriverLicenseExpiryState(query.data.license_expiry) === "valid",
     is_suspended: isProfileSuspended(profile as Record<string, unknown> | null),
   };
 }
+
+const DRIVER_DIRECTORY_PAGE_SIZE = 1000;
 
 /**
  * Driver directory read model used by admin tooling.
@@ -138,17 +159,30 @@ export async function getDriverOfferCapabilities(
  */
 export async function getDriverProfiles(): Promise<{ data: unknown[]; error: unknown }> {
   try {
-    const { data, error } = await mobilityDriverQueriesDb
-      .from<DriverDirectoryRow>("driver_data")
-      .select(
-        "profile_id, rating, total_rides, is_verified, created_at, updated_at, license_number, license_category, license_expiry, license_state, vehicle_model, vehicle_color, vehicle_plate, vehicle_year, profiles!inner(name, display_name, avatar_url, neighborhood, city)",
-      )
-      .order("created_at", { ascending: false });
+    // Pagina ate esgotar: uma consulta unica e cortada pelo
+    // PostgREST em 1000 linhas e o diretorio de motoristas do
+    // admin perderia em silencio todo motorista alem do 1000o
+    // (familia das ondas admin 18/19/21).
+    const rows: DriverDirectoryRow[] = [];
+    for (let from = 0; ; from += DRIVER_DIRECTORY_PAGE_SIZE) {
+      const { data, error } = await mobilityDriverQueriesDb
+        .from<DriverDirectoryRow>("driver_data")
+        .select(
+          "profile_id, rating, total_rides, is_verified, created_at, updated_at, license_number, license_category, license_expiry, license_state, vehicle_model, vehicle_color, vehicle_plate, vehicle_year, profiles!inner(name, display_name, avatar_url, neighborhood, city)",
+        )
+        .order("created_at", { ascending: false })
+        .order("profile_id", { ascending: true })
+        .range(from, from + DRIVER_DIRECTORY_PAGE_SIZE - 1);
 
-    if (error) return { data: [], error };
+      if (error) return { data: [], error };
+
+      const page = data ?? [];
+      rows.push(...page);
+      if (page.length < DRIVER_DIRECTORY_PAGE_SIZE) break;
+    }
 
     return {
-      data: (data ?? []).map((row) => {
+      data: rows.map((row) => {
         const profile = normalizeDirectoryProfile(row.profiles);
         return {
           profile_id: row.profile_id,
@@ -156,7 +190,7 @@ export async function getDriverProfiles(): Promise<{ data: unknown[]; error: unk
           avatar_url: profile?.avatar_url ?? null,
           neighborhood: profile?.neighborhood ?? null,
           city: profile?.city ?? null,
-          rating: row.rating,
+          rating: normalizeDriverRating(row.rating),
           total_rides: row.total_rides,
           is_verified: row.is_verified,
           created_at: row.created_at,
@@ -197,7 +231,7 @@ export async function getTopDrivers(
       .map((row) => ({
         id: row.profile_id as string,
         name: row.display_name,
-        rating: row.avg_rating ?? 0,
+        rating: normalizeDriverRating(row.avg_rating),
         total_rides: row.total_rides ?? 0,
         profile: { avatar_url: row.avatar_url },
       }));
@@ -273,7 +307,7 @@ export async function getDriverCompleteProfile(profileId: string): Promise<{
       vehicle_model: getVehicleField(data.vehicle, "model"),
       vehicle_color: getVehicleField(data.vehicle, "color"),
       vehicle_plate: getVehicleField(data.vehicle, "plate"),
-      avg_rating: data.avg_rating ?? 0,
+      avg_rating: normalizeDriverRating(data.avg_rating),
     };
   } catch (error) {
     logger.error("MobilityQueries.getDriverCompleteProfile", { profileId, error });

@@ -204,6 +204,93 @@ function optionalMoney(value: unknown, field: string): number | null {
   return requireMoney(value, field);
 }
 
+// Ajuste de variante pode ser negativo (tamanho menor mais barato);
+// requireMoney recusaria. Teto vale nos dois sentidos.
+function requireSignedMoney(value: unknown, field: string): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    Math.abs(value) > MAX_MONEY_VALUE
+  ) {
+    throw new RequestValidationError(`Invalid ${field}`);
+  }
+  return value;
+}
+
+// Pedido nasce antes do pagamento (mesma regra do PaymentContextService):
+// paid/refunded/payout so via transicao financeira, nunca na criacao.
+const INITIAL_FINANCIAL_STATUSES = new Set([
+  "not_applicable",
+  "pending_payment",
+]);
+
+// Consistencia do breakdown (mesma regra do SettlementContextService e das
+// CHECK constraints de public.orders): sem isto, cliente autenticado chamando
+// a edge direto gravava merchant_net maior que o total ou total divergente.
+function validateFinancialBreakdown(breakdown: {
+  itemsTotal: number;
+  deliveryFee: number;
+  discountTotal: number;
+  orderTotal: number;
+  platformFeeAmount: number | null;
+  merchantNetAmount: number | null;
+  courierAmount: number | null;
+}): void {
+  const cents = (value: number) => Math.round(value * 100);
+  const orderTotal = cents(breakdown.orderTotal);
+  const expectedTotal =
+    cents(breakdown.itemsTotal) +
+    cents(breakdown.deliveryFee) -
+    cents(breakdown.discountTotal);
+  if (orderTotal !== expectedTotal) {
+    throw new RequestValidationError(
+      "Invalid orderTotal: must equal itemsTotal + deliveryFee - discountTotal",
+    );
+  }
+
+  const parts: Array<[string, number | null]> = [
+    ["platformFeeAmount", breakdown.platformFeeAmount],
+    ["merchantNetAmount", breakdown.merchantNetAmount],
+    ["courierAmount", breakdown.courierAmount],
+  ];
+  for (const [field, value] of parts) {
+    if (value !== null && cents(value) > orderTotal) {
+      throw new RequestValidationError(
+        `Invalid ${field}: cannot exceed orderTotal`,
+      );
+    }
+  }
+
+  const platformFee = breakdown.platformFeeAmount;
+  const merchantNet = breakdown.merchantNetAmount;
+  const courier = breakdown.courierAmount;
+  if (platformFee !== null && courier !== null &&
+    cents(platformFee) + cents(courier) > orderTotal) {
+    throw new RequestValidationError(
+      "Invalid platformFeeAmount/courierAmount: sum cannot exceed orderTotal",
+    );
+  }
+  if (merchantNet !== null && platformFee !== null &&
+    cents(merchantNet) + cents(platformFee) > orderTotal) {
+    throw new RequestValidationError(
+      "Invalid merchantNetAmount: inconsistent with orderTotal - platformFeeAmount - courierAmount",
+    );
+  }
+  if (merchantNet !== null && courier !== null &&
+    cents(merchantNet) + cents(courier) > orderTotal) {
+    throw new RequestValidationError(
+      "Invalid merchantNetAmount: inconsistent with orderTotal - platformFeeAmount - courierAmount",
+    );
+  }
+  if (merchantNet !== null && platformFee !== null && courier !== null &&
+    cents(merchantNet) !==
+      orderTotal - cents(platformFee) - cents(courier)) {
+    throw new RequestValidationError(
+      "Invalid merchantNetAmount: inconsistent with orderTotal - platformFeeAmount - courierAmount",
+    );
+  }
+}
+
 function normalizeObject(value: unknown, field: string): Record<string, unknown> {
   if (value === undefined || value === null) return {};
   if (!isPlainObject(value)) throw new RequestValidationError(`Invalid ${field}`);
@@ -224,12 +311,372 @@ function normalizeProof(value: unknown, required = false): Record<string, unknow
   return proof;
 }
 
-function normalizeOrderItems(value: unknown): Record<string, unknown>[] {
+// line_total e derivado, nunca confiado: mesma formula do
+// OrderDraftService e da CHECK de public.order_items
+// (quantity * unit_price + addons_total), em centavos. Cliente chamando a
+// edge direto gravava line_total arbitrario e items_total divergente da
+// soma dos itens, quebrando o breakdown validado acima.
+function moneyCents(value: number, field: string): number {
+  const cents = Math.round(value * 100);
+  if (Math.abs(value * 100 - cents) > 1e-6) {
+    throw new RequestValidationError(`Invalid ${field}: more than 2 decimal places`);
+  }
+  return cents;
+}
+
+// Snapshot de addons detalhado precisa fechar com addons_total cobrado
+// (mesma regra do OrderDraftService): quantity inteira, total_price =
+// unit_price * quantity e soma = addons_total. Snapshot sem addons com
+// addons_total > 0 segue valido (extra generico business/service).
+// Antes o snapshot ia cru: addon fracionario/negativo ou nao cobrado
+// era gravado como estava.
+const MAX_ADDONS_PER_ITEM = 100;
+
+// structured_item (pizza): mesma regra do OrderDraftService
+// (structuredItem.ts) e do RPC/CHECK. Kind desconhecido ou
+// snapshot/price_breakdown divergente do cobrado era gravado cru
+// por cliente chamando a edge direto.
+const PIZZA_PRICE_RULES = new Set([
+  "highest_price",
+  "average_price",
+  "weighted_average",
+  "fixed_base_plus_flavors",
+]);
+
+function structuredCents(
+  value: unknown,
+  field: string,
+  allowNegative = false,
+): number {
+  const amount = allowNegative
+    ? requireSignedMoney(value, field)
+    : requireMoney(value, field);
+  return moneyCents(amount, field);
+}
+
+function normalizeStructuredItem(
+  value: unknown,
+  field: string,
+  charged: {
+    quantity: number;
+    unitPriceCents: number;
+    addonsTotalCents: number;
+    lineTotalCents: number;
+  },
+): unknown {
+  if (value === undefined || value === null) return null;
+  if (!isPlainObject(value) || value.kind !== "pizza") {
+    throw new RequestValidationError(`Invalid ${field}.kind: must be "pizza"`);
+  }
+  const snapshot = value.snapshot;
+  const breakdown = value.price_breakdown;
+  if (!isPlainObject(snapshot) || !isPlainObject(breakdown)) {
+    throw new RequestValidationError(
+      `Invalid ${field}: snapshot and price_breakdown are required`,
+    );
+  }
+  if (snapshot.niche_key !== "pizza") {
+    throw new RequestValidationError(`Invalid ${field}.snapshot.niche_key`);
+  }
+  requireText(snapshot.item_name, `${field}.snapshot.item_name`, 200);
+  const priceRule = snapshot.price_rule;
+  if (typeof priceRule !== "string" || !PIZZA_PRICE_RULES.has(priceRule)) {
+    throw new RequestValidationError(`Invalid ${field}.snapshot.price_rule`);
+  }
+  if (!isPlainObject(snapshot.size)) {
+    throw new RequestValidationError(`Invalid ${field}.snapshot.size`);
+  }
+  requireText(snapshot.size.name, `${field}.snapshot.size.name`, 200);
+  const sizeBaseCents = structuredCents(
+    snapshot.size.base_price,
+    `${field}.snapshot.size.base_price`,
+  );
+  const maxFlavors = snapshot.size.max_flavors;
+  if (!Number.isInteger(maxFlavors) || (maxFlavors as number) < 1) {
+    throw new RequestValidationError(
+      `Invalid ${field}.snapshot.size.max_flavors`,
+    );
+  }
+  if (
+    !Array.isArray(snapshot.flavors) ||
+    snapshot.flavors.length < 1 ||
+    snapshot.flavors.length > (maxFlavors as number) ||
+    snapshot.flavor_count !== snapshot.flavors.length
+  ) {
+    throw new RequestValidationError(
+      `Invalid ${field}.snapshot.flavors/flavor_count`,
+    );
+  }
+  let fractionTotal = 0;
+  const flavorCents: number[] = [];
+  let weightedFlavorCents = 0;
+  snapshot.flavors.forEach((rawFlavor, flavorIndex) => {
+    const flavorField = `${field}.snapshot.flavors[${flavorIndex}]`;
+    if (!isPlainObject(rawFlavor)) {
+      throw new RequestValidationError(`Invalid ${flavorField}`);
+    }
+    requireText(rawFlavor.name, `${flavorField}.name`, 200);
+    const fraction = rawFlavor.fraction;
+    if (
+      typeof fraction !== "number" ||
+      !Number.isFinite(fraction) ||
+      fraction <= 0 ||
+      fraction > 1
+    ) {
+      throw new RequestValidationError(`Invalid ${flavorField}.fraction`);
+    }
+    fractionTotal += fraction;
+    const cents = structuredCents(
+      rawFlavor.unit_price_at_purchase,
+      `${flavorField}.unit_price_at_purchase`,
+    );
+    flavorCents.push(cents);
+    weightedFlavorCents += cents * fraction;
+  });
+  if (Math.abs(fractionTotal - 1) > 0.001) {
+    throw new RequestValidationError(
+      `Invalid ${field}.snapshot.flavors: fractions must sum to 1`,
+    );
+  }
+  const expectedFlavorCents = Math.round(
+    priceRule === "highest_price"
+      ? Math.max(...flavorCents)
+      : priceRule === "average_price"
+        ? flavorCents.reduce((total, cents) => total + cents, 0) /
+          flavorCents.length
+        : priceRule === "fixed_base_plus_flavors"
+          ? sizeBaseCents + weightedFlavorCents
+          : weightedFlavorCents,
+  );
+  const flavorUnitCents = structuredCents(
+    snapshot.flavor_unit_price,
+    `${field}.snapshot.flavor_unit_price`,
+  );
+  if (flavorUnitCents !== expectedFlavorCents) {
+    throw new RequestValidationError(
+      `Invalid ${field}.snapshot.flavor_unit_price: inconsistent with price_rule`,
+    );
+  }
+  let edgeCents = 0;
+  if (snapshot.edge !== null && snapshot.edge !== undefined) {
+    if (!isPlainObject(snapshot.edge)) {
+      throw new RequestValidationError(`Invalid ${field}.snapshot.edge`);
+    }
+    requireText(snapshot.edge.name, `${field}.snapshot.edge.name`, 200);
+    edgeCents = structuredCents(
+      snapshot.edge.price,
+      `${field}.snapshot.edge.price`,
+    );
+  }
+  let doughCents = 0;
+  if (snapshot.dough !== null && snapshot.dough !== undefined) {
+    if (!isPlainObject(snapshot.dough)) {
+      throw new RequestValidationError(`Invalid ${field}.snapshot.dough`);
+    }
+    requireText(snapshot.dough.name, `${field}.snapshot.dough.name`, 200);
+    doughCents = structuredCents(
+      snapshot.dough.price_adjustment,
+      `${field}.snapshot.dough.price_adjustment`,
+      true,
+    );
+  }
+  if (!Array.isArray(snapshot.addons) || snapshot.addons.length > MAX_ADDONS_PER_ITEM) {
+    throw new RequestValidationError(`Invalid ${field}.snapshot.addons`);
+  }
+  let structuredAddonsCents = 0;
+  snapshot.addons.forEach((rawAddon, addonIndex) => {
+    const addonField = `${field}.snapshot.addons[${addonIndex}]`;
+    if (!isPlainObject(rawAddon)) {
+      throw new RequestValidationError(`Invalid ${addonField}`);
+    }
+    requireText(rawAddon.name, `${addonField}.name`, 200);
+    const quantity = rawAddon.quantity;
+    if (
+      typeof quantity !== "number" ||
+      !Number.isInteger(quantity) ||
+      quantity <= 0 ||
+      quantity > 1_000
+    ) {
+      throw new RequestValidationError(`Invalid ${addonField}.quantity`);
+    }
+    structuredAddonsCents +=
+      quantity * structuredCents(rawAddon.price, `${addonField}.price`);
+  });
+  if (structuredAddonsCents !== charged.addonsTotalCents) {
+    throw new RequestValidationError(
+      `Invalid ${field}.snapshot.addons: sum must equal addons_total`,
+    );
+  }
+  const sizeCents = structuredCents(
+    breakdown.size_price,
+    `${field}.price_breakdown.size_price`,
+  );
+  const flavorCentsBreakdown = structuredCents(
+    breakdown.flavor_price,
+    `${field}.price_breakdown.flavor_price`,
+  );
+  const doughCentsBreakdown = structuredCents(
+    breakdown.dough_price,
+    `${field}.price_breakdown.dough_price`,
+    true,
+  );
+  const edgeCentsBreakdown = structuredCents(
+    breakdown.edge_price,
+    `${field}.price_breakdown.edge_price`,
+  );
+  const expectedSizeCents =
+    priceRule === "fixed_base_plus_flavors" ? 0 : sizeBaseCents;
+  if (
+    snapshot.quantity !== charged.quantity ||
+    structuredCents(snapshot.unit_price, `${field}.snapshot.unit_price`) !==
+      charged.unitPriceCents ||
+    structuredCents(snapshot.line_total, `${field}.snapshot.line_total`) !==
+      charged.lineTotalCents ||
+    structuredCents(breakdown.unit_price, `${field}.price_breakdown.unit_price`) !==
+      charged.unitPriceCents ||
+    structuredCents(breakdown.line_total, `${field}.price_breakdown.line_total`) !==
+      charged.lineTotalCents ||
+    structuredCents(
+      breakdown.addons_total,
+      `${field}.price_breakdown.addons_total`,
+    ) !== charged.addonsTotalCents ||
+    flavorCentsBreakdown !== flavorUnitCents ||
+    edgeCentsBreakdown !== edgeCents ||
+    doughCentsBreakdown !== doughCents ||
+    sizeCents !== expectedSizeCents ||
+    sizeCents + flavorCentsBreakdown + doughCentsBreakdown + edgeCentsBreakdown !==
+      charged.unitPriceCents
+  ) {
+    throw new RequestValidationError(
+      `Invalid ${field}: structured_item must match unit_price/quantity/addons_total/line_total`,
+    );
+  }
+  return value;
+}
+
+function normalizeItemSnapshot(
+  value: unknown,
+  field: string,
+  addonsTotalCents: number,
+  unitPriceCents: number,
+  quantity: number,
+  lineTotalCents: number,
+): Record<string, unknown> {
+  const snapshot = normalizeObject(value, field);
+
+  // unit_price cobrado e derivado: base_unit_price +
+  // variant.price_adjustment (mesma regra do OrderDraftService e da
+  // CHECK/RPC). Snapshot divergente mostrava base/variante que nao
+  // fecha com o cobrado; variante sem base nao tem como conferir.
+  const baseUnitPrice = optionalMoney(
+    snapshot.base_unit_price,
+    `${field}.base_unit_price`,
+  );
+  let variant: Record<string, unknown> | null = null;
+  if (snapshot.variant !== undefined && snapshot.variant !== null) {
+    const rawVariant = normalizeObject(snapshot.variant, `${field}.variant`);
+    if (baseUnitPrice === null) {
+      throw new RequestValidationError(
+        `Invalid ${field}.base_unit_price: required with variant`,
+      );
+    }
+    variant = {
+      variant_id: optionalText(
+        rawVariant.variant_id,
+        `${field}.variant.variant_id`,
+        128,
+      ),
+      name: requireText(rawVariant.name, `${field}.variant.name`, 200),
+      price_adjustment: requireSignedMoney(
+        rawVariant.price_adjustment,
+        `${field}.variant.price_adjustment`,
+      ),
+    };
+  }
+  if (baseUnitPrice !== null) {
+    const expectedUnitPriceCents =
+      moneyCents(baseUnitPrice, `${field}.base_unit_price`) +
+      (variant
+        ? moneyCents(
+            variant.price_adjustment as number,
+            `${field}.variant.price_adjustment`,
+          )
+        : 0);
+    if (expectedUnitPriceCents !== unitPriceCents) {
+      throw new RequestValidationError(
+        `Invalid ${field}: base_unit_price + variant.price_adjustment must equal unit_price`,
+      );
+    }
+  }
+  const normalizedSnapshot: Record<string, unknown> = {
+    ...snapshot,
+    ...(baseUnitPrice !== null ? { base_unit_price: baseUnitPrice } : {}),
+    ...(snapshot.variant !== undefined ? { variant } : {}),
+    structured_item: normalizeStructuredItem(
+      snapshot.structured_item,
+      `${field}.structured_item`,
+      { quantity, unitPriceCents, addonsTotalCents, lineTotalCents },
+    ),
+  };
+
+  if (snapshot.addons === undefined || snapshot.addons === null) {
+    return normalizedSnapshot;
+  }
+  if (!Array.isArray(snapshot.addons) || snapshot.addons.length > MAX_ADDONS_PER_ITEM) {
+    throw new RequestValidationError(`Invalid ${field}.addons`);
+  }
+
+  let snapshotAddonsCents = 0;
+  const addons = snapshot.addons.map((rawAddon, addonIndex) => {
+    const addonField = `${field}.addons[${addonIndex}]`;
+    const addon = normalizeObject(rawAddon, addonField);
+    const name = requireText(addon.name, `${addonField}.name`, 200);
+    const quantity = addon.quantity;
+    if (
+      typeof quantity !== "number" ||
+      !Number.isInteger(quantity) ||
+      quantity <= 0 ||
+      quantity > 1_000
+    ) {
+      throw new RequestValidationError(`Invalid ${addonField}.quantity`);
+    }
+    const unitPrice = requireMoney(addon.unit_price, `${addonField}.unit_price`);
+    const totalPrice = requireMoney(addon.total_price, `${addonField}.total_price`);
+    const expectedTotalCents =
+      quantity * moneyCents(unitPrice, `${addonField}.unit_price`);
+    if (moneyCents(totalPrice, `${addonField}.total_price`) !== expectedTotalCents) {
+      throw new RequestValidationError(
+        `Invalid ${addonField}.total_price: must equal unit_price * quantity`,
+      );
+    }
+    snapshotAddonsCents += expectedTotalCents;
+    return {
+      addon_id: optionalText(addon.addon_id, `${addonField}.addon_id`, 128),
+      name,
+      unit_price: unitPrice,
+      quantity,
+      total_price: totalPrice,
+    };
+  });
+
+  if (addons.length > 0 && snapshotAddonsCents !== addonsTotalCents) {
+    throw new RequestValidationError(
+      `Invalid ${field}.addons: sum of total_price must equal addons_total`,
+    );
+  }
+  return { ...normalizedSnapshot, addons };
+}
+
+function normalizeOrderItems(
+  value: unknown,
+  itemsTotal: number,
+): Record<string, unknown>[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ITEMS) {
     throw new RequestValidationError("Invalid orderItems");
   }
 
-  return value.map((rawItem, index) => {
+  let itemsTotalCents = 0;
+  const items = value.map((rawItem, index) => {
     const item = normalizeObject(rawItem, `orderItems[${index}]`);
     const name = requireText(item.name, `orderItems[${index}].name`, 200);
     const quantity = item.quantity;
@@ -237,19 +684,53 @@ function normalizeOrderItems(value: unknown): Record<string, unknown>[] {
       throw new RequestValidationError(`Invalid orderItems[${index}].quantity`);
     }
 
+    const unitPrice = requireMoney(item.unit_price, `orderItems[${index}].unit_price`);
+    const addonsTotal =
+      optionalMoney(item.addons_total, `orderItems[${index}].addons_total`) ?? 0;
+    const lineTotalCents =
+      quantity * moneyCents(unitPrice, `orderItems[${index}].unit_price`) +
+      moneyCents(addonsTotal, `orderItems[${index}].addons_total`);
+    const providedLineTotal = optionalMoney(
+      item.line_total,
+      `orderItems[${index}].line_total`,
+    );
+    if (
+      providedLineTotal !== null &&
+      moneyCents(providedLineTotal, `orderItems[${index}].line_total`) !== lineTotalCents
+    ) {
+      throw new RequestValidationError(
+        `Invalid orderItems[${index}].line_total: must equal quantity * unit_price + addons_total`,
+      );
+    }
+    itemsTotalCents += lineTotalCents;
+
     return {
       source_item_id: optionalText(item.source_item_id, `orderItems[${index}].source_item_id`, 128),
       sku: optionalText(item.sku, `orderItems[${index}].sku`, 128),
       name,
       quantity,
-      unit_price: requireMoney(item.unit_price, `orderItems[${index}].unit_price`),
-      addons_total: optionalMoney(item.addons_total, `orderItems[${index}].addons_total`) ?? 0,
-      line_total: optionalMoney(item.line_total, `orderItems[${index}].line_total`) ?? null,
+      unit_price: unitPrice,
+      addons_total: addonsTotal,
+      line_total: lineTotalCents / 100,
       notes: optionalText(item.notes, `orderItems[${index}].notes`, 500),
-      item_snapshot: normalizeObject(item.item_snapshot, `orderItems[${index}].item_snapshot`),
+      item_snapshot: normalizeItemSnapshot(
+        item.item_snapshot,
+        `orderItems[${index}].item_snapshot`,
+        moneyCents(addonsTotal, `orderItems[${index}].addons_total`),
+        moneyCents(unitPrice, `orderItems[${index}].unit_price`),
+        quantity,
+        lineTotalCents,
+      ),
       metadata: normalizeObject(item.metadata, `orderItems[${index}].metadata`),
     };
   });
+
+  if (itemsTotalCents !== moneyCents(itemsTotal, "itemsTotal")) {
+    throw new RequestValidationError(
+      "Invalid itemsTotal: must equal sum of orderItems line_total",
+    );
+  }
+  return items;
 }
 
 async function isProjectAdmin(
@@ -476,6 +957,23 @@ async function handleCreateOrder(
     actorProfileId,
   );
 
+  const breakdown = {
+    itemsTotal: requireMoney(params.itemsTotal ?? params.items_total, "itemsTotal"),
+    deliveryFee: requireMoney(params.deliveryFee ?? params.delivery_fee, "deliveryFee"),
+    discountTotal: requireMoney(params.discountTotal ?? params.discount_total, "discountTotal"),
+    orderTotal: requireMoney(params.orderTotal ?? params.order_total, "orderTotal"),
+    platformFeeAmount: optionalMoney(
+      params.platformFeeAmount ?? params.platform_fee_amount,
+      "platformFeeAmount",
+    ),
+    merchantNetAmount: optionalMoney(
+      params.merchantNetAmount ?? params.merchant_net_amount,
+      "merchantNetAmount",
+    ),
+    courierAmount: optionalMoney(params.courierAmount ?? params.courier_amount, "courierAmount"),
+  };
+  validateFinancialBreakdown(breakdown);
+
   const { data, error } = await supabaseAdmin.rpc("delivery_create_order", {
     p_customer_profile_id: customerProfileId,
     p_merchant_profile_id: merchantProfileId,
@@ -485,21 +983,15 @@ async function handleCreateOrder(
     p_financial_status: requireEnum(
       params.financialStatus ?? params.financial_status,
       "financialStatus",
-      FINANCIAL_STATUSES,
+      INITIAL_FINANCIAL_STATUSES,
     ),
-    p_items_total: requireMoney(params.itemsTotal ?? params.items_total, "itemsTotal"),
-    p_delivery_fee: requireMoney(params.deliveryFee ?? params.delivery_fee, "deliveryFee"),
-    p_discount_total: requireMoney(params.discountTotal ?? params.discount_total, "discountTotal"),
-    p_order_total: requireMoney(params.orderTotal ?? params.order_total, "orderTotal"),
-    p_platform_fee_amount: optionalMoney(
-      params.platformFeeAmount ?? params.platform_fee_amount,
-      "platformFeeAmount",
-    ),
-    p_merchant_net_amount: optionalMoney(
-      params.merchantNetAmount ?? params.merchant_net_amount,
-      "merchantNetAmount",
-    ),
-    p_courier_amount: optionalMoney(params.courierAmount ?? params.courier_amount, "courierAmount"),
+    p_items_total: breakdown.itemsTotal,
+    p_delivery_fee: breakdown.deliveryFee,
+    p_discount_total: breakdown.discountTotal,
+    p_order_total: breakdown.orderTotal,
+    p_platform_fee_amount: breakdown.platformFeeAmount,
+    p_merchant_net_amount: breakdown.merchantNetAmount,
+    p_courier_amount: breakdown.courierAmount,
     p_source_type: requireEnum(params.sourceType ?? params.source_type, "sourceType", ORDER_SOURCE_TYPES),
     p_source_id: optionalText(params.sourceId ?? params.source_id, "sourceId", MAX_REFERENCE_LENGTH),
     p_source_reference: optionalText(
@@ -508,7 +1000,10 @@ async function handleCreateOrder(
       MAX_REFERENCE_LENGTH,
     ),
     p_source_metadata: normalizeObject(params.sourceMetadata ?? params.source_metadata, "sourceMetadata"),
-    p_order_items: normalizeOrderItems(params.orderItems ?? params.order_items),
+    p_order_items: normalizeOrderItems(
+      params.orderItems ?? params.order_items,
+      breakdown.itemsTotal,
+    ),
     p_payment_method: optionalText(params.paymentMethod ?? params.payment_method, "paymentMethod", 80),
     p_external_payment_reference: optionalText(
       params.externalPaymentReference ?? params.external_payment_reference,

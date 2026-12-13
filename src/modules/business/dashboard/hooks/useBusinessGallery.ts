@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { businessGalleryService } from "@/core/business/services/BusinessGalleryService";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const key = (businessDataId?: string) => ["business-gallery-management", businessDataId] as const;
 
@@ -22,7 +23,7 @@ export function useBusinessGallery(businessDataId?: string, ownerProfileId?: str
     onSuccess: () => {
       toast.success("Fotos adicionadas à galeria.");
     },
-    onError: (error: Error) => toast.error(error.message || "Não foi possível adicionar as fotos."),
+    onError: (error: Error) => toast.error(getFriendlyErrorMessage(error, "Não foi possível adicionar as fotos.")),
     onSettled: refresh,
   });
   const remove = useMutation({

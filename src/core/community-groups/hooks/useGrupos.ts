@@ -29,7 +29,6 @@ interface Group {
   description: string;
   category: string;
   members_count?: number;
-  posts_count?: number;
   created_at: string;
   is_member: boolean;
   is_private: boolean;

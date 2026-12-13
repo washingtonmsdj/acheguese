@@ -26,7 +26,7 @@ import { cn } from '@/shared/utils/cn';
 import { getRecordValue } from '@/shared/utils/recordLookup';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
-import { formatBrlNoCents } from '@/shared/utils/currency';
+import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
 import type { ClassificadoWithVendedor } from '@/core/classifieds/hooks/useClassificados';
 
 // ============================================================================
@@ -89,13 +89,6 @@ interface ClassificadoCardProps {
 // ============================================================================
 
 /**
- * Formata preço em BRL
- */
-function formatPrice(price: number): string {
-  return formatBrlNoCents(price);
-}
-
-/**
  * Formata data relativa
  */
 function formatRelativeDate(date: string): string {
@@ -141,7 +134,7 @@ export const ClassificadoCard = memo(
     );
 
     const formattedPrice = useMemo(
-      () => (classificado.preco ? formatPrice(classificado.preco) : 'Sob consulta'),
+      () => classifiedPriceLabel(classificado.preco),
       [classificado.preco],
     );
 

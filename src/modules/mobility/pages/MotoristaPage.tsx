@@ -33,6 +33,7 @@ import { cn } from "@/shared/utils/cn";
 import { useMotoristaPage } from "@/modules/mobility/hooks/useMotoristaPage";
 import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
 import { ErrorBoundary } from "@/shared/components/errors/ErrorBoundary";
+import { MobilityOperationalSeo } from "../components/MobilityOperationalSeo";
 import { ErrorState } from "../components/ErrorState";
 import { DriverOfferCard } from "../components";
 import { CancelRideDialog } from "../components/driver/CancelRideDialog";
@@ -77,6 +78,7 @@ export default function MotoristaPage() {
   if (hook.error) {
     return (
       <ErrorBoundary onReset={() => window.location.reload()}>
+        <MobilityOperationalSeo />
         <div className="min-h-screen bg-background">
           <PageHeader {...hook} hook={hook} />
           <div className="mx-auto max-w-7xl px-4 py-8">
@@ -95,6 +97,7 @@ export default function MotoristaPage() {
   if (hook.loading || !hook.isDriver) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
+        <MobilityOperationalSeo />
         <div className="text-center">
           <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-2 border-muted border-b-primary" />
           <p className="text-sm text-muted-foreground">Carregando...</p>
@@ -105,6 +108,7 @@ export default function MotoristaPage() {
 
   return (
     <ErrorBoundary onReset={() => window.location.reload()}>
+      <MobilityOperationalSeo />
       <div className="bg-background">
         <PageHeader {...hook} hook={hook} />
 

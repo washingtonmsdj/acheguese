@@ -129,9 +129,9 @@ export function useGastronomyDetailMenu(menu: MenuWithCategories | null) {
   );
   const activeItems = activeCategoryData?.items ?? EMPTY_MENU_ITEMS;
 
-  const filteredItems = useMemo(() => {
+  const filterAndSortItems = (items: MenuItemWithRelations[]) => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    const items = activeItems.filter((item) => {
+    const filtered = items.filter((item) => {
       const searchableText =
         `${item.name} ${item.description ?? ""}`.toLocaleLowerCase();
       return (
@@ -140,14 +140,38 @@ export function useGastronomyDetailMenu(menu: MenuWithCategories | null) {
       );
     });
 
-    return sortMenuItems(items, sortMode);
-  }, [activeItems, priceFilter, query, sortMode]);
+    return sortMenuItems(filtered, sortMode);
+  };
 
-  useEffect(() => {
-    setQuery("");
-    setPriceFilter("all");
-    setSortMode("relevance");
-  }, [activeCategory]);
+  const filteredItems = useMemo(
+    () => filterAndSortItems(activeItems),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeItems, priceFilter, query, sortMode],
+  );
+
+  // Scrollspy: o detalhe renderiza TODAS as categorias com item em seções
+  // empilhadas; a categoria ativa acompanha a rolagem em vez de trocar a
+  // lista. Cada seção recebe os mesmos filtros/ordenação da busca atual.
+  const menuSections = useMemo(
+    () =>
+      sortedCategories
+        .filter((category) => (category.items?.length ?? 0) > 0)
+        .map((category) => ({
+          category,
+          items: filterAndSortItems(category.items ?? EMPTY_MENU_ITEMS),
+        })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sortedCategories, priceFilter, query, sortMode],
+  );
+
+  const totalFilteredCount = useMemo(
+    () => menuSections.reduce((total, section) => total + section.items.length, 0),
+    [menuSections],
+  );
+
+  // Trocar de categoria NÃO limpa mais a busca: com as seções empilhadas, o
+  // scrollspy muda a categoria ativa durante a rolagem e limpar o filtro a
+  // cada mudança apagaria a busca do usuário no meio da leitura.
 
   const clearFilters = () => {
     setQuery("");
@@ -162,6 +186,8 @@ export function useGastronomyDetailMenu(menu: MenuWithCategories | null) {
     categoriesWithAll,
     itemCounts,
     filteredItems,
+    menuSections,
+    totalFilteredCount,
     query,
     setQuery,
     priceFilter,

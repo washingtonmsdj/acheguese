@@ -113,7 +113,8 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
                 </div>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon" className="h-11 w-11"
+                  aria-label={`Excluir exceção de ${format(parseISO(exception.date), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}`}
                   onClick={() => setExceptionToDelete(exception.id)}
                 >
                   <Trash2 className="w-4 h-4 text-destructive" />
@@ -130,7 +131,8 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
               <h4 className="font-medium">Nova Exceção</h4>
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon" className="h-11 w-11"
+                aria-label="Fechar formulário"
                 onClick={() => setIsAdding(false)}
               >
                 <X className="w-4 h-4" />
@@ -139,7 +141,7 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
 
             <div className="space-y-2">
               <Label htmlFor="exception-date">Data</Label>
-              <Input
+              <Input className="h-11"
                 id="exception-date"
                 type="date"
                 value={newException.date}
@@ -151,6 +153,7 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
 
             <div className="flex items-center gap-2">
               <Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
                 id="exception-closed"
                 checked={newException.is_closed}
                 onCheckedChange={(checked) =>
@@ -164,7 +167,7 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="exception-opens">Abre às</Label>
-                  <Input
+                  <Input className="h-11"
                     id="exception-opens"
                     type="time"
                     value={newException.opens_at}
@@ -175,7 +178,7 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="exception-closes">Fecha às</Label>
-                  <Input
+                  <Input className="h-11"
                     id="exception-closes"
                     type="time"
                     value={newException.closes_at}

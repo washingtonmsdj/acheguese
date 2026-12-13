@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * UserLocationResolver - SSOT para resolucao de posicao do usuario
  *
@@ -61,7 +62,7 @@ class UserLocationResolverClass {
           confidence: result.isHighAccuracy ? "high" : result.source === "ip" ? "low" : "medium",
         };
       } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : "";
+        const message = extractErrorMessage(error, "");
         if (isGeolocationPermissionDeniedError(error)) {
           logger.info("[UserLocationResolver] GPS negado, usando fallback territorial");
         } else {

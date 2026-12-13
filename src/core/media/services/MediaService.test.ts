@@ -174,6 +174,35 @@ describe("mediaService upload validation", () => {
     expect(storageMocks.getPublicUrl).not.toHaveBeenCalled();
   });
 
+  it("refuses a private upload above the default ceiling when the caller omits maxSizeBytes", async () => {
+    const file = new File(
+      [new Uint8Array(5 * 1024 * 1024 + 1)],
+      "huge.bin",
+      { type: "application/octet-stream" },
+    );
+
+    await expect(
+      mediaService.uploadPrivateFile(file, {
+        bucket: "safety-evidence",
+        path: "11111111-1111-4111-8111-111111111111/huge.bin",
+      }),
+    ).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
+    expect(storageMocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("refuses an invalid explicit private size ceiling instead of ignoring it", async () => {
+    const file = new File(["evidence"], "clip.mp4", { type: "video/mp4" });
+
+    await expect(
+      mediaService.uploadPrivateFile(file, {
+        bucket: "safety-evidence",
+        path: "11111111-1111-4111-8111-111111111111/clip.mp4",
+        maxSizeBytes: 0,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_FILE_SIZE_LIMIT" });
+    expect(storageMocks.upload).not.toHaveBeenCalled();
+  });
+
   it("creates bounded signed URLs for private evidence", async () => {
     const signedUrl = await mediaService.createPrivateSignedUrl(
       "safety-evidence",

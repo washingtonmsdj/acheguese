@@ -11,6 +11,10 @@ import {
   type TerritoryVisibilityMetadata,
 } from '@/core/routing/utils/territoryVisibility';
 import { BusinessService } from '@/core/business/services/BusinessService';
+import {
+  compareNearbyRating,
+  normalizeNearbyRating,
+} from '@/core/nearby/utils/nearbyRating';
 import { RoleService } from '@/core/authorization/services/RoleService';
 import type {
   CountryData,
@@ -324,7 +328,7 @@ export async function getVerifiedBusinesses(limit: number = 6): Promise<Verified
       .filter((business) => business.is_verified || business.is_premium)
       .sort((a, b) => {
         if (a.is_premium !== b.is_premium) return a.is_premium ? -1 : 1;
-        return (b.rating || 0) - (a.rating || 0);
+        return compareNearbyRating(a.rating, b.rating);
       })
       .slice(0, limit)
       .map((business) => ({
@@ -335,7 +339,7 @@ export async function getVerifiedBusinesses(limit: number = 6): Promise<Verified
         logo_url: business.logo_url || undefined,
         is_verified: business.is_verified || false,
         is_premium: business.is_premium || false,
-        rating: business.rating || 0,
+        rating: normalizeNearbyRating(business.rating),
         city_name: business.business_city || undefined,
         geographic_path: business.geographic_path || '',
       }));
@@ -389,7 +393,7 @@ export async function getNationalBusinesses(limit: number = 6): Promise<National
       name: business.business_name ?? '',
       category: business.category ?? '',
       logo_url: getLogoUrlFromJson(business.metadata),
-      rating: business.rating ?? 0,
+      rating: normalizeNearbyRating(business.rating),
       is_premium: business.is_premium ?? false,
       is_verified: business.is_verified ?? false,
       slug: business.slug,
@@ -443,7 +447,7 @@ export async function getNationalServices(limit: number = 6): Promise<NationalSe
       name: service.professional_name ?? '',
       category: service.service_category ?? '',
       logo_url: getLogoUrlFromJson(service.metadata),
-      rating: service.rating ?? 0,
+      rating: normalizeNearbyRating(service.rating),
       is_verified: service.is_verified ?? false,
       price_range: service.price_range ?? 'A combinar',
       city_name: service.location?.name,

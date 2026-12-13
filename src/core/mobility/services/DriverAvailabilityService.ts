@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * GATE 5: DRIVER AVAILABILITY SERVICE
  * 
@@ -19,6 +20,8 @@ import { logger } from '@/shared/utils/logger';
 import { supabase as supabaseClient } from '@/integrations/supabase';
 import { getDriverOfferCapabilities } from './MobilityServiceDriverQueries';
 import { MobilityRpcService } from './MobilityRpcService';
+import { normalizeCoordinatePair } from './coordinatePair';
+import { resolveDriverLicenseExpiryState } from '../utils/driverRegistration';
 
 // No browser, sempre usa o cliente público com RLS.
 // Em testes Node, o arquivo de setup deve injetar um cliente com service role
@@ -104,29 +107,6 @@ export interface StaleDriversResult {
 // ============================================
 
 export class DriverAvailabilityService {
-  private static getErrorDetails(error: unknown): {
-    message?: string;
-    code?: string;
-    details?: string;
-    hint?: string;
-  } {
-    if (!error || typeof error !== 'object') {
-      return {};
-    }
-    const candidate = error as {
-      message?: unknown;
-      code?: unknown;
-      details?: unknown;
-      hint?: unknown;
-    };
-    return {
-      message: typeof candidate.message === 'string' ? candidate.message : undefined,
-      code: typeof candidate.code === 'string' ? candidate.code : undefined,
-      details: typeof candidate.details === 'string' ? candidate.details : undefined,
-      hint: typeof candidate.hint === 'string' ? candidate.hint : undefined,
-    };
-  }
-
   /**
    * Garante bootstrap mínimo de driver_data para que o motorista possa
    * participar de dispatch (ride/motoboy) sem depender de migração manual.
@@ -150,6 +130,17 @@ export class DriverAvailabilityService {
     if (!capabilities) return 'Perfil de motorista nao encontrado.';
     if (capabilities.is_suspended) return 'Motorista suspenso.';
     if (capabilities.is_verified !== true) return 'Motorista nao verificado.';
+    // A aprovacao e um retrato no tempo: a CNH vence depois dela, entao o
+    // portao operacional confere a validade atual, nao so o is_verified.
+    const licenseState = resolveDriverLicenseExpiryState(
+      capabilities.license_expiry,
+    );
+    if (licenseState === 'expired') {
+      return 'CNH vencida. Atualize a validade da CNH para voltar a operar.';
+    }
+    if (licenseState !== 'valid') {
+      return 'Validade da CNH nao confere. Atualize os dados da CNH para operar.';
+    }
     if (capabilities.subscription_active !== true) return 'Assinatura inativa.';
     if (rideMode === 'motoboy' && capabilities.can_do_delivery !== true) {
       return 'Motorista nao habilitado para entregas.';
@@ -196,7 +187,7 @@ export class DriverAvailabilityService {
       return { success: true };
     } catch (error) {
       logger.error('DriverAvailabilityService.goOnline', error as Error, { driverProfileId });
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 
@@ -226,7 +217,7 @@ export class DriverAvailabilityService {
       return { success: true };
     } catch (error) {
       logger.error('DriverAvailabilityService.goOffline', error as Error, { driverProfileId });
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 
@@ -242,15 +233,10 @@ export class DriverAvailabilityService {
     rideMode?: 'ride' | 'motoboy'
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      if (
-        !location
-        || !Number.isFinite(location.lat)
-        || !Number.isFinite(location.lng)
-        || location.lat < -90
-        || location.lat > 90
-        || location.lng < -180
-        || location.lng > 180
-      ) {
+      const availableCoords = location
+        ? normalizeCoordinatePair(location.lat, location.lng)
+        : { lat: null, lng: null };
+      if (availableCoords.lat == null || availableCoords.lng == null) {
         return {
           success: false,
           error: 'Location is required to become available',
@@ -266,8 +252,8 @@ export class DriverAvailabilityService {
         driverProfileId,
         availabilityAction: 'set_available',
         rideMode,
-        lat: location.lat,
-        lng: location.lng,
+        lat: availableCoords.lat,
+        lng: availableCoords.lng,
       });
 
       if (result.success !== true) {
@@ -281,7 +267,7 @@ export class DriverAvailabilityService {
       return { success: true };
     } catch (error) {
       logger.error('DriverAvailabilityService.setAvailable', error as Error, { driverProfileId });
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 
@@ -305,7 +291,7 @@ export class DriverAvailabilityService {
       return { success: true };
     } catch (error) {
       logger.error('DriverAvailabilityService.pauseAvailable', error as Error, { driverProfileId });
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 
@@ -338,14 +324,19 @@ export class DriverAvailabilityService {
         status = 'online_warming_up';
       }
 
+      const currentCoords = normalizeCoordinatePair(
+        data.current_lat,
+        data.current_lng,
+      );
+
       return {
         profileId: data.profile_id,
         isOnline: data.is_online,
         isAvailable: data.is_available,
         status,
         currentLocation:
-          data.current_lat != null && data.current_lng != null
-            ? { lat: data.current_lat, lng: data.current_lng }
+          currentCoords.lat != null && currentCoords.lng != null
+            ? { lat: currentCoords.lat, lng: currentCoords.lng }
             : undefined,
         lastLocationUpdate: data.last_location_update || undefined,
         lastSeenAt: data.last_seen_at || undefined,
@@ -436,16 +427,33 @@ export class DriverAvailabilityService {
         limit,
       });
 
-      return (result.drivers ?? []).map((driver) => ({
-        profileId: driver.profile_id,
-        distance: Number(driver.distance_km),
-        rating: Number(driver.rating ?? 0),
-        currentLocation: {
-          lat: Number(driver.current_lat),
-          lng: Number(driver.current_lng),
-        },
-        lastSeenAt: driver.last_seen_at,
-      }));
+      const availableDrivers: AvailableDriver[] = [];
+      for (const driver of result.drivers ?? []) {
+        // RPC values may arrive as numeric strings; null must never become
+        // 0,0 (an invented location), so absent values convert to NaN and
+        // the shared pair barrier decides what is a real location.
+        const driverCoords = normalizeCoordinatePair(
+          driver.current_lat == null ? Number.NaN : Number(driver.current_lat),
+          driver.current_lng == null ? Number.NaN : Number(driver.current_lng),
+        );
+        const distance = Number(driver.distance_km);
+        if (
+          driverCoords.lat == null ||
+          driverCoords.lng == null ||
+          !Number.isFinite(distance) ||
+          distance < 0
+        ) {
+          continue;
+        }
+        availableDrivers.push({
+          profileId: driver.profile_id,
+          distance,
+          rating: Number(driver.rating ?? 0),
+          currentLocation: { lat: driverCoords.lat, lng: driverCoords.lng },
+          lastSeenAt: driver.last_seen_at,
+        });
+      }
+      return availableDrivers;
     } catch (error) {
       logger.error(
         'DriverAvailabilityService.findAvailableDriversForRide',

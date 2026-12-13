@@ -2,6 +2,7 @@ import {
   invokeSupabaseBroker,
   type SupabaseBrokerClient,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
+import { parseFareMoney, sumFareAmounts } from "./fareMoney";
 
 export interface DriverEarningReadRow {
   created_at: string;
@@ -16,10 +17,6 @@ type DriverEarningsAction = "getDriverEarningsHistory";
 
 const FUNCTION_NAME = "mobility-rpc";
 const SERVICE_NAME = "DriverEarningsReadService";
-
-function nullableNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
 
 function nullableString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
@@ -36,8 +33,8 @@ function mapEarningRow(value: unknown): DriverEarningReadRow | null {
     created_at: createdAt,
     completed_at: nullableString(row.completed_at),
     updated_at: updatedAt,
-    final_price: nullableNumber(row.final_price),
-    actual_fare: nullableNumber(row.actual_fare),
+    final_price: parseFareMoney(row.final_price),
+    actual_fare: parseFareMoney(row.actual_fare),
   };
 }
 
@@ -76,9 +73,6 @@ export class DriverEarningsReadService {
     client?: SupabaseBrokerClient,
   ): Promise<number> {
     const rows = await this.list(driverProfileId, options, client);
-    return rows.reduce(
-      (sum, row) => sum + (row.final_price ?? row.actual_fare ?? 0),
-      0,
-    );
+    return sumFareAmounts(rows);
   }
 }

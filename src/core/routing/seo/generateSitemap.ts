@@ -56,6 +56,11 @@ export type SitemapSurfaceKey =
   | 'services'
   | 'classifieds'
   | 'touristPoints'
+  | 'mobility'
+  | 'community'
+  | 'events'
+  | 'jobs'
+  | 'education'
   | 'map'
   | 'nearby';
 
@@ -110,6 +115,26 @@ const TERRITORY_SITEMAP_MODULES: readonly TerritorySitemapModule[] = [
   {
     surface: 'touristPoints',
     buildUrl: (territoryPath) => touristPointPublicRoutes.listFromTerritoryPath(territoryPath),
+  },
+  {
+    surface: 'mobility',
+    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.mobility, territoryPath),
+  },
+  {
+    surface: 'community',
+    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.community, territoryPath),
+  },
+  {
+    surface: 'events',
+    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.events, territoryPath),
+  },
+  {
+    surface: 'jobs',
+    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.jobs, territoryPath),
+  },
+  {
+    surface: 'education',
+    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.education, territoryPath),
   },
   {
     surface: 'map',

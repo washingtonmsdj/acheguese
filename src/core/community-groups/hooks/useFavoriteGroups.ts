@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FavoriteGroup } from "@/shared/types/community";
 import { useSessionContext } from "@/core/session";
 import { CommunityGroupsService } from "@/core/community-groups/services/CommunityGroupsService";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 interface CommunityGroupListItem {
   id: string;
@@ -31,7 +32,7 @@ export function useFavoriteGroups() {
       return byMembership.map((group) => ({
         id: group.id,
         name: group.name || "Grupo",
-        members: String(group.members_count || 0),
+        members: String(sanitizePostCount(group.members_count)),
         icon: group.avatar_url || "??",
       }));
     },

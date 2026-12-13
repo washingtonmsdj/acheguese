@@ -6,6 +6,8 @@ import {
 } from "@/core/geospatial/hooks/useSpatialSearch";
 import type { NearbyBusiness } from "../domain/types";
 import { NEARBY_DETAILS_STALE_TIME_MS } from "../config/nearbyConfig";
+import { normalizeNearbyDistanceMeters } from "../utils/nearbyDistance";
+import { normalizeNearbyRating } from "../utils/nearbyRating";
 
 export interface UseNearbyBusinessesOptions {
   radiusKm: number;
@@ -96,14 +98,14 @@ export function useNearbyBusinesses(options: UseNearbyBusinessesOptions) {
           id: business.id,
           name: business.name,
           category: business.category,
-          distanceMeters: spatialBusiness.distance_meters ?? 0,
+          distanceMeters: normalizeNearbyDistanceMeters(spatialBusiness.distance_meters),
           latitude: spatialBusiness.latitude,
           longitude: spatialBusiness.longitude,
           canonicalUrl,
           neighborhood: business.neighborhood,
           city: business.city,
           logo: business.logo,
-          rating: business.rating ?? 0,
+          rating: normalizeNearbyRating(business.rating),
           verified: business.verified ?? false,
         }];
       });

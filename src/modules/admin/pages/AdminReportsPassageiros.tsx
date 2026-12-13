@@ -50,6 +50,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const REPORT_TYPE_LABELS: Record<string, string> = {
   safety_concern: "Seguranca",
@@ -139,7 +140,7 @@ export default function AdminReportsPassageiros() {
       setAdminNotes("");
     },
     onError: (error: Error) => {
-      toast.error(`Erro ao atualizar report: ${error.message}`);
+      toast.error(getFriendlyErrorMessage(error, "Erro ao atualizar report. Tente novamente."));
     },
   });
 

@@ -61,7 +61,7 @@ export const DriverInfo = ({
             src={driver.avatar_url ?? undefined}
             alt={`Foto de ${driver.name}`}
           />
-          <AvatarFallback className="bg-category-mobility/12 text-xs font-bold text-category-mobility">
+          <AvatarFallback className="bg-category-mobility/12 text-xs font-bold text-category-mobility-text">
             {(driver.name || "?").charAt(0)}
           </AvatarFallback>
         </Avatar>
@@ -128,7 +128,7 @@ export const DriverInfo = ({
           size="sm"
           variant="outline"
           aria-pressed={showMap}
-          className="mt-2 h-9 w-full rounded-xl border-category-mobility/30 text-xs text-category-mobility hover:bg-category-mobility/10 hover:text-category-mobility"
+          className="mt-2 h-9 w-full rounded-xl border-category-mobility/30 text-xs text-category-mobility-text hover:bg-category-mobility/10 hover:text-category-mobility-text"
         >
           <Navigation className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
           {showMap ? "Ocultar localização" : "Ver localização"}

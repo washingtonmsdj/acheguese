@@ -173,7 +173,7 @@ serve(async (req: Request) => {
         .from('role_history')
         .select('*')
         .eq('user_id', userId)
-        .order('changed_at', { ascending: false })
+        .order('performed_at', { ascending: false })
         .limit(10),
     ]);
 

@@ -7,6 +7,8 @@ import { useBilling } from "@/core/billing/hooks/useBilling";
 import { useSubscription } from "@/core/billing/hooks/useSubscription";
 import { BILLING_PATHS } from "@/core/billing/routes/billingRoutes";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
+import { SEO } from "@/shared/components/seo/SEO";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -37,9 +39,23 @@ export default function PricingPage() {
     }
   };
 
+  // Onda SEO 21: a pagina publica de planos nao emitia SEO nenhum —
+  // herdava o fallback indexavel da raiz mesmo com o billing pausado.
+  // Robots pelo gate do modulo (pausado: noindex, follow; ativo: index)
+  // e canonical pela rota real de planos, nos dois retornos de topo.
+  const pricingSeo = (
+    <SEO
+      title="Planos do Achegue-se"
+      description="Planos e precos do Achegue-se para empresas e comunidades do territorio."
+      url={BILLING_PATHS.pricing}
+      robots={moduleSeoRobots("billing")}
+    />
+  );
+
   if (isLoadingPlans || isLoadingSubscription) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-territory-canvas text-territory-ink">
+        {pricingSeo}
         <Loader2 className="h-8 w-8 animate-spin text-territory-brand" aria-label="Carregando planos" />
       </main>
     );
@@ -47,6 +63,7 @@ export default function PricingPage() {
 
   return (
     <main className="min-h-screen bg-territory-canvas px-4 py-10 text-territory-ink sm:px-6 lg:py-14">
+      {pricingSeo}
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto mb-8 max-w-2xl text-center sm:mb-10">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-territory-sun/35 text-territory-ink">

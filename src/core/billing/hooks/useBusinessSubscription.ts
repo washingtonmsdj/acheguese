@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * useBusinessSubscription - leitura operacional da assinatura de empresa.
  *
@@ -66,7 +67,7 @@ export function useBusinessSubscription(
     entitlements,
 
     isLoading,
-    error: error instanceof Error ? error.message : null,
+    error: error ? getFriendlyErrorMessage(error) : null,
 
     isActive,
     isCanceled: false,

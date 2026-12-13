@@ -21,6 +21,7 @@ export interface ClassificadosFilters {
   condition: string;      // novo | usado | seminovo | todos
   delivery: string;       // entrega | retirada | todos
   hasPhoto: boolean;
+  onlyDonations: boolean;
   sellerType: string;     // profissional | particular | todos
   stateSlug: string;
   citySlug: string;
@@ -42,6 +43,7 @@ const DEFAULT_FILTERS: ClassificadosFilters = {
   condition: "todos",
   delivery: "todos",
   hasPhoto: false,
+  onlyDonations: false,
   sellerType: "todos",
   stateSlug: "",
   citySlug: "",
@@ -62,6 +64,7 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
       sortBy: filters.sortBy,
       priceMin: filters.priceMin ? parseFloat(filters.priceMin) : undefined,
       priceMax: filters.priceMax ? parseFloat(filters.priceMax) : undefined,
+      onlyDonations: filters.onlyDonations || undefined,
     },
     routeResolved,
     activeMemberIds,
@@ -103,11 +106,32 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
     [],
   );
   const handlePriceMinChange = useCallback(
-    (v: string) => setFilters((f) => ({ ...f, priceMin: v })),
+    (v: string) =>
+      setFilters((f) => ({
+        ...f,
+        priceMin: v,
+        onlyDonations: v ? false : f.onlyDonations,
+      })),
     [],
   );
   const handlePriceMaxChange = useCallback(
-    (v: string) => setFilters((f) => ({ ...f, priceMax: v })),
+    (v: string) =>
+      setFilters((f) => ({
+        ...f,
+        priceMax: v,
+        onlyDonations: v ? false : f.onlyDonations,
+      })),
+    [],
+  );
+  const handleOnlyDonationsChange = useCallback(
+    (v: boolean) =>
+      setFilters((f) => ({
+        ...f,
+        onlyDonations: v,
+        // Doação é grátis: faixa de preço junto só geraria lista vazia.
+        priceMin: v ? "" : f.priceMin,
+        priceMax: v ? "" : f.priceMax,
+      })),
     [],
   );
   const handleConditionChange = useCallback(
@@ -193,6 +217,7 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
     handleConditionChange,
     handleDeliveryChange,
     handleHasPhotoChange,
+    handleOnlyDonationsChange,
     handleSellerTypeChange,
     handleStateSlugChange,
     handleCitySlugChange,

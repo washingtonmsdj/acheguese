@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 import { ProfessionalNotificationBrokerService } from "@/core/notifications/services/ProfessionalNotificationBrokerService";
 import { ReviewsService } from "@/core/reviews/services/ReviewsService";
@@ -131,7 +132,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] listLeadsForProfessional failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao buscar orcamentos",
+        error: extractErrorMessage(error, "Erro ao buscar orcamentos"),
       };
     }
   }
@@ -170,7 +171,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] getLeadDetails failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao buscar orcamento",
+        error: extractErrorMessage(error, "Erro ao buscar orcamento"),
       };
     }
   }
@@ -192,7 +193,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] listMessages failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao buscar mensagens",
+        error: extractErrorMessage(error, "Erro ao buscar mensagens"),
       };
     }
   }
@@ -214,7 +215,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] listQuotes failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao buscar propostas",
+        error: extractErrorMessage(error, "Erro ao buscar propostas"),
       };
     }
   }
@@ -239,7 +240,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] getEngagementByLead failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao buscar atendimento",
+        error: extractErrorMessage(error, "Erro ao buscar atendimento"),
       };
     }
   }
@@ -261,7 +262,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] listEngagementsForProfessional failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao buscar atendimentos",
+        error: extractErrorMessage(error, "Erro ao buscar atendimentos"),
       };
     }
   }
@@ -321,7 +322,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] sendMessage failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao enviar mensagem",
+        error: extractErrorMessage(error, "Erro ao enviar mensagem"),
       };
     }
   }
@@ -374,7 +375,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] createQuote failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao enviar proposta",
+        error: extractErrorMessage(error, "Erro ao enviar proposta"),
       };
     }
   }
@@ -439,7 +440,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] updateQuoteStatus failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao atualizar proposta",
+        error: extractErrorMessage(error, "Erro ao atualizar proposta"),
       };
     }
   }
@@ -473,7 +474,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] updateLeadStatus failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao atualizar lead",
+        error: extractErrorMessage(error, "Erro ao atualizar lead"),
       };
     }
   }
@@ -530,7 +531,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] updateEngagementStatus failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao atualizar atendimento",
+        error: extractErrorMessage(error, "Erro ao atualizar atendimento"),
       };
     }
   }
@@ -608,7 +609,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] submitEngagementReview failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao avaliar atendimento",
+        error: extractErrorMessage(error, "Erro ao avaliar atendimento"),
       };
     }
   }
@@ -661,7 +662,7 @@ export class ProfessionalLeadService {
       logger.error("[ProfessionalLeadService] getLeadWithOwner failed:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Erro ao buscar orcamento",
+        error: extractErrorMessage(error, "Erro ao buscar orcamento"),
       };
     }
   }

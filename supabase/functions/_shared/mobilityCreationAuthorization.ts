@@ -398,19 +398,21 @@ export async function requireDeliveryCreationAuthority(
   return business;
 }
 
-export async function requireGastronomyOrderSourceBinding(
+async function requireOrderSourceBinding(
   supabaseAdmin: SupabaseClient,
   sourceId: string | null,
   business: { businessId: string; profileId: string } | null,
+  sourceType: "gastronomy" | "business",
+  label: "Gastronomy" | "Business",
 ): Promise<void> {
   if (!sourceId) {
     throw new MobilityCreationValidationError(
-      "Gastronomy delivery requires sourceId=order.id",
+      `${label} delivery requires sourceId=order.id`,
     );
   }
   if (!business) {
     throw new MobilityCreationAuthorizationError(
-      "Gastronomy business authority was not resolved",
+      `${label} business authority was not resolved`,
     );
   }
 
@@ -423,30 +425,30 @@ export async function requireGastronomyOrderSourceBinding(
   if (orderError) throw orderError;
   if (!order) {
     throw new MobilityCreationValidationError(
-      "Gastronomy source order was not found",
+      `${label} source order was not found`,
     );
   }
 
   if (
     order.merchant_profile_id !== business.profileId ||
-    order.source_type !== "gastronomy" ||
+    order.source_type !== sourceType ||
     order.source_id !== business.businessId
   ) {
     throw new MobilityCreationAuthorizationError(
-      "Gastronomy order does not belong to the authorized business",
+      `${label} order does not belong to the authorized business`,
     );
   }
 
   if (["delivered", "canceled", "failed"].includes(order.logistics_status)) {
     throw new MobilityCreationValidationError(
-      "Gastronomy order is already in a terminal logistics state",
+      `${label} order is already in a terminal logistics state`,
     );
   }
 
   const { data: existingRide, error: existingRideError } = await supabaseAdmin
     .from("ride_requests")
     .select("id")
-    .eq("source_type", "gastronomy")
+    .eq("source_type", sourceType)
     .eq("source_id", sourceId)
     .in("status", [
       "requested",
@@ -464,7 +466,41 @@ export async function requireGastronomyOrderSourceBinding(
   if (existingRideError) throw existingRideError;
   if (existingRide) {
     throw new MobilityCreationValidationError(
-      "Gastronomy order already has an active delivery ride",
+      `${label} order already has an active delivery ride`,
     );
   }
+}
+
+export async function requireGastronomyOrderSourceBinding(
+  supabaseAdmin: SupabaseClient,
+  sourceId: string | null,
+  business: { businessId: string; profileId: string } | null,
+): Promise<void> {
+  await requireOrderSourceBinding(
+    supabaseAdmin,
+    sourceId,
+    business,
+    "gastronomy",
+    "Gastronomy",
+  );
+}
+
+/**
+ * Vinculo pedido<->entrega de empresa: so e exigido quando a criacao
+ * separa a autoridade (authorizationSourceId = empresa) da origem
+ * (sourceId = orders.id). A entrega avulsa da empresa usa
+ * sourceId = business.id e nao passa por aqui.
+ */
+export async function requireBusinessOrderSourceBinding(
+  supabaseAdmin: SupabaseClient,
+  sourceId: string | null,
+  business: { businessId: string; profileId: string } | null,
+): Promise<void> {
+  await requireOrderSourceBinding(
+    supabaseAdmin,
+    sourceId,
+    business,
+    "business",
+    "Business",
+  );
 }

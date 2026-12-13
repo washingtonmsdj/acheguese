@@ -4,6 +4,22 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CommunityOverviewSurface } from "./CommunityOverviewSurface";
 
+const launchScopeControl = vi.hoisted(() => ({ allEnabled: false }));
+
+vi.mock("@/app/config/launchScope", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/app/config/launchScope")>();
+  return {
+    ...actual,
+    isLaunchSurfaceEnabled: (surface: Parameters<
+      typeof actual.isLaunchSurfaceEnabled
+    >[0]) =>
+      launchScopeControl.allEnabled
+        ? true
+        : actual.isLaunchSurfaceEnabled(surface),
+  };
+});
+
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: undefined, isLoading: false }),
 }));
@@ -73,7 +89,10 @@ describe("CommunityOverviewSurface navigation", () => {
     );
     expect(mobileNavigation).not.toBeNull();
 
-    for (const key of ["feed", "business", "services"]) {
+    // Launch scope atual: feed (sem surface), empresas (active) e mapa
+    // (capacidade horizontal active) sao os itens primarios habilitados;
+    // servicos/classificados/gastronomia seguem paused e fora da nav.
+    for (const key of ["feed", "business", "map"]) {
       const item = mobileNavigation?.querySelector(
         `[data-community-nav-item="${key}"]`,
       );
@@ -243,8 +262,8 @@ describe("CommunityOverviewSurface navigation", () => {
     expect(onViewChange).not.toHaveBeenCalled();
   });
 
-  it("exposes every enabled community section and keeps paused lost-and-found hidden", () => {
-    render(
+  it("exposes every enabled community section and keeps paused sections hidden", () => {
+    const { container } = render(
       <MemoryRouter>
         <CommunityOverviewSurface
           territoryName="Pituba"
@@ -258,71 +277,86 @@ describe("CommunityOverviewSurface navigation", () => {
       </MemoryRouter>,
     );
 
-    const navigation = document.querySelector(
-      '[data-community-sections-menu="true"]',
+    // Secoes habilitadas no launch scope atual vivem na nav primaria.
+    const mobileNavigation = container.querySelector(
+      '[data-community-mobile-primary-nav="true"]',
     );
-    const sectionsTrigger = document.querySelector(
-      '[data-community-sections-trigger="true"]',
-    );
-    expect(sectionsTrigger).not.toBeNull();
-    fireEvent.click(sectionsTrigger as HTMLElement);
-    const openedNavigation = document.querySelector(
-      '[data-community-sections-menu="true"]',
-    );
-    expect(navigation).toBeNull();
-    expect(openedNavigation).not.toBeNull();
+    expect(mobileNavigation).not.toBeNull();
     expect(
-      within(openedNavigation as HTMLElement).getByRole("link", {
+      within(mobileNavigation as HTMLElement).getByRole("link", {
         name: "Mapa",
       }),
     ).toHaveAttribute("href", "/mapa");
+
+    // Sem secao secundaria habilitada, nao existe gatilho nem menu vazio.
     expect(
-      within(openedNavigation as HTMLElement).getByRole("link", {
-        name: "Eventos",
-      }),
-    ).toHaveAttribute("href", "#eventos");
+      document.querySelector('[data-community-sections-trigger="true"]'),
+    ).toBeNull();
+    expect(
+      document.querySelector('[data-community-sections-menu="true"]'),
+    ).toBeNull();
+
+    // Modulos paused nao aparecem como item de navegacao em nenhuma faixa.
+    for (const key of [
+      "services",
+      "classifieds",
+      "gastronomy",
+      "events",
+      "communication",
+    ]) {
+      expect(
+        container.querySelector(`[data-community-nav-item="${key}"]`),
+      ).toBeNull();
+    }
     expect(screen.queryByText("Achados")).toBeNull();
   });
 
   it("closes the mobile sections menu after navigating to a module", () => {
-    render(
-      <MemoryRouter
-        initialEntries={["/comunidade/ba/salvador/pituba/empresas"]}
-      >
-        <CommunityOverviewSurface
-          territoryName="Pituba"
-          territoryFilter={{
-            scope: "location",
-            location_id: "location-pituba",
-          }}
-          onRequireLogin={vi.fn()}
-          loginHref="/login"
-          activeSection="business"
+    // Cenario de ativacao: com as surfaces habilitadas o menu de secoes
+    // existe e navegar por um modulo fecha o menu.
+    launchScopeControl.allEnabled = true;
+    try {
+      render(
+        <MemoryRouter
+          initialEntries={["/comunidade/ba/salvador/pituba/empresas"]}
         >
-          <div>Empresas da comunidade</div>
-        </CommunityOverviewSurface>
-      </MemoryRouter>,
-    );
+          <CommunityOverviewSurface
+            territoryName="Pituba"
+            territoryFilter={{
+              scope: "location",
+              location_id: "location-pituba",
+            }}
+            onRequireLogin={vi.fn()}
+            loginHref="/login"
+            activeSection="business"
+          >
+            <div>Empresas da comunidade</div>
+          </CommunityOverviewSurface>
+        </MemoryRouter>,
+      );
 
-    const sectionsTrigger = document.querySelector(
-      '[data-community-sections-trigger="true"]',
-    );
-    expect(sectionsTrigger).not.toBeNull();
-    fireEvent.click(sectionsTrigger as HTMLElement);
-    const sectionsMenu = document.querySelector(
-      '[data-community-sections-menu="true"]',
-    );
-    expect(sectionsMenu).not.toBeNull();
-    expect(sectionsMenu).toBeVisible();
+      const sectionsTrigger = document.querySelector(
+        '[data-community-sections-trigger="true"]',
+      );
+      expect(sectionsTrigger).not.toBeNull();
+      fireEvent.click(sectionsTrigger as HTMLElement);
+      const sectionsMenu = document.querySelector(
+        '[data-community-sections-menu="true"]',
+      );
+      expect(sectionsMenu).not.toBeNull();
+      expect(sectionsMenu).toBeVisible();
 
-    const classifiedsLink = sectionsMenu?.querySelector(
-      '[data-community-nav-item="classifieds"]',
-    );
-    expect(classifiedsLink).not.toBeNull();
-    fireEvent.click(classifiedsLink as HTMLElement);
-    expect(
-      document.querySelector('[data-community-sections-menu="true"]'),
-    ).toBeNull();
+      const classifiedsLink = sectionsMenu?.querySelector(
+        '[data-community-nav-item="classifieds"]',
+      );
+      expect(classifiedsLink).not.toBeNull();
+      fireEvent.click(classifiedsLink as HTMLElement);
+      expect(
+        document.querySelector('[data-community-sections-menu="true"]'),
+      ).toBeNull();
+    } finally {
+      launchScopeControl.allEnabled = false;
+    }
   });
 
   it("shows the real-data business preview without fixture fallback", () => {

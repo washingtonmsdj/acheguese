@@ -3,6 +3,18 @@ import { logger } from "@/shared/utils/logger";
 import { COMMUNITY_RUNTIME_LIMITS } from "@/shared/constants/communityRuntime";
 import type { TerritoryFilter } from "@/core/location";
 import { mediaService } from "@/core/media/services/MediaService";
+import {
+  assertValidLostFoundCategory,
+  assertValidLostFoundCommentContent,
+  assertValidLostFoundDescription,
+  assertValidLostFoundPostId,
+  assertValidLostFoundTitle,
+  assertValidLostFoundTipo,
+  sanitizeLostFoundDate,
+  sanitizeLostFoundImages,
+  sanitizeLostFoundLocal,
+  sanitizeLostFoundLocationId,
+} from "@/core/community-lost-found/lostFoundWriteGate";
 
 type QueryResult<T> = Promise<{
   data: T;
@@ -142,9 +154,23 @@ class LostFoundServiceClass {
     postData: CreateLostFoundPostInput,
   ): Promise<LostFoundPost | null> {
     try {
+      // Portão de escrita (onda 22): tipo, título, descrição, categoria,
+      // local, data, imagens e território julgados pelos puros de
+      // lostFoundWriteGate antes de qualquer ida ao banco.
+      const judgedPost: CreateLostFoundPostInput = {
+        ...postData,
+        tipo: assertValidLostFoundTipo(postData.tipo),
+        titulo: assertValidLostFoundTitle(postData.titulo),
+        descricao: assertValidLostFoundDescription(postData.descricao),
+        categoria: assertValidLostFoundCategory(postData.categoria),
+        local_perdido: sanitizeLostFoundLocal(postData.local_perdido),
+        data_perdido: sanitizeLostFoundDate(postData.data_perdido),
+        imagens: sanitizeLostFoundImages(postData.imagens),
+        location_id: sanitizeLostFoundLocationId(postData.location_id),
+      };
       const { data, error } = await lostFoundDb
         .from<LostFoundPost>("lost_found_posts")
-        .insert([postData])
+        .insert([judgedPost])
         .select(LOST_FOUND_POST_SELECT)
         .single();
 
@@ -218,9 +244,15 @@ class LostFoundServiceClass {
     commentData: Pick<LostFoundComment, "post_id" | "conteudo">,
   ): Promise<LostFoundComment | null> {
     try {
+      // Portão de escrita (onda 22): post_id e texto julgados antes do
+      // insert — comentário vazio/gigante não grava.
+      const judgedComment = {
+        post_id: assertValidLostFoundPostId(commentData.post_id),
+        conteudo: assertValidLostFoundCommentContent(commentData.conteudo),
+      };
       const { data, error } = await lostFoundDb
         .from<LostFoundComment>("lost_found_comments")
-        .insert([commentData])
+        .insert([judgedComment])
         .select(LOST_FOUND_COMMENT_SELECT)
         .single();
 

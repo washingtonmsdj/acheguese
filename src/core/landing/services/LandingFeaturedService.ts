@@ -16,6 +16,7 @@ import {
 import type { TerritoryFilter } from "@/core/location/types";
 import type { CommunityEntityType } from "@/core/community-experience/types";
 import type { GastronomyBusiness } from "@/core/business/types";
+import { normalizeNearbyRating } from "@/core/nearby/utils/nearbyRating";
 
 type ErrorLike = {
   message?: string | null;
@@ -216,7 +217,7 @@ function mapFeaturedBusinessRow(row: FeaturedBusinessRow): FeaturedBusiness {
     name: row.business_name ?? "",
     category: row.category ?? "",
     logo_url: getLogoUrl(row.metadata),
-    rating: row.rating ?? 0,
+    rating: normalizeNearbyRating(row.rating),
     is_premium: row.is_premium ?? false,
     is_verified: row.is_verified ?? false,
     slug: row.slug ?? undefined,
@@ -232,7 +233,7 @@ function mapGastronomyBusinessToFeaturedBusiness(
     name: business.name,
     category: business.category,
     logo_url: business.logo_url,
-    rating: business.rating,
+    rating: normalizeNearbyRating(business.rating),
     is_premium: business.is_premium,
     is_verified: business.is_verified,
     slug: business.slug,
@@ -262,7 +263,7 @@ function mapFeaturedServiceRow(row: FeaturedServiceRow): FeaturedService {
     name: row.professional_name ?? "",
     category: row.service_category ?? "",
     logo_url: getLogoUrl(row.metadata),
-    rating: row.rating ?? 0,
+    rating: normalizeNearbyRating(row.rating),
     is_verified: row.is_verified ?? false,
     price_range: priceDisplay,
     slug: row.slug ?? undefined,

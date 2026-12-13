@@ -1,6 +1,7 @@
 import { DELIVERY_MODE } from "../../delivery/types";
 import type { FinancialStatus } from "../../payment-context/types";
 import { FINANCIAL_STATUS, PAYMENT_MODE } from "../../payment-context/types";
+import { PaymentContextService } from "../../payment-context/PaymentContextService";
 import { OrderDraftService } from "../OrderDraftService";
 import { roundMoney } from "../money";
 import {
@@ -94,7 +95,12 @@ export class GastronomyOrderOriginAdapter {
     paymentMethod?: string,
     requestedStatus?: FinancialStatus,
   ): FinancialStatus | undefined {
-    if (requestedStatus) return requestedStatus;
+    if (requestedStatus) {
+      return PaymentContextService.resolveInitialFinancialStatus(
+        PAYMENT_MODE.DIRECT_TO_MERCHANT,
+        requestedStatus,
+      );
+    }
     if (paymentMethod === "pix" || paymentMethod === "payment_link") {
       return FINANCIAL_STATUS.PENDING_PAYMENT;
     }

@@ -12,6 +12,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import {
   auditLog,
   errorResponse,
@@ -119,9 +120,9 @@ serve(async (req: Request) => {
   }
   const { email, password, username, fullName, role } = validation.data!;
 
-  const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+  const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch({
     auth: { autoRefreshToken: false, persistSession: false },
-  });
+  }));
 
   try {
     // The hosted project cannot enable Supabase leaked-password protection on

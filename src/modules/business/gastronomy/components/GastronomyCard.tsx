@@ -83,7 +83,7 @@ function getSmartOpeningStatus(
     return {
       isOpen: true,
       statusText: closingTime ? `Fecha às ${closingTime}` : 'Aberto agora',
-      statusColor: 'bg-emerald-500/90',
+      statusColor: 'bg-success text-success-foreground',
       icon: <Clock className="h-3 w-3" />,
     };
   } else {
@@ -92,7 +92,7 @@ function getSmartOpeningStatus(
     return {
       isOpen: false,
       statusText: openingTime ? `Abre às ${openingTime}` : 'Fechado',
-      statusColor: 'bg-red-500/90',
+      statusColor: 'bg-destructive text-destructive-foreground',
       icon: <Clock className="h-3 w-3" />,
     };
   }
@@ -172,6 +172,22 @@ export const GastronomyCard = memo<GastronomyCardProps>(
       if (url) navigate(url);
     }, [url, navigate]);
 
+    // Onda 9: o card inteiro navega no clique — Enter/Espaço no próprio card
+    // fazem o mesmo (padrão do MenuItemCard e da imagem do detalhe premium).
+    // Eventos vindos de elementos interativos internos (ex.: favoritar, que
+    // já tem o próprio clique) não disparam a navegação.
+    const handleCardKeyDown = useCallback(
+      (event: React.KeyboardEvent) => {
+        if (!url) return;
+        if (event.target !== event.currentTarget) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          handleCardClick();
+        }
+      },
+      [url, handleCardClick],
+    );
+
     const handleFavoriteClick = useCallback(
       (e: React.MouseEvent) => {
         e.preventDefault();
@@ -192,11 +208,13 @@ export const GastronomyCard = memo<GastronomyCardProps>(
           whileHover={{ scale: HOVER_SCALE }}
           whileTap={{ scale: TAP_SCALE }}
           className={cn(
-            'group relative flex gap-4 overflow-hidden rounded-xl border border-border/50 bg-card p-3 transition-all duration-200 hover:border-primary/30 hover:shadow-lg cursor-pointer',
+            'group relative flex gap-4 overflow-hidden rounded-xl border border-border/50 bg-card p-3 transition-all duration-200 hover:border-primary/30 hover:shadow-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
             className,
           )}
           onClick={handleCardClick}
-          role="article"
+          onKeyDown={handleCardKeyDown}
+          role={url ? 'button' : 'article'}
+          tabIndex={url ? 0 : undefined}
           aria-label={`${business.name} - ${cuisineLabel}`}
         >
           {/* Imagem/Logo */}
@@ -218,7 +236,7 @@ export const GastronomyCard = memo<GastronomyCardProps>(
             {/* Status Badge */}
             <div
               className={cn(
-                'absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm',
+                'absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm',
                 openingStatus.statusColor,
               )}
             >
@@ -334,11 +352,13 @@ export const GastronomyCard = memo<GastronomyCardProps>(
           whileHover={{ scale: HOVER_SCALE }}
           whileTap={{ scale: TAP_SCALE }}
           className={cn(
-            'group relative flex flex-col overflow-hidden rounded-lg border border-border/50 bg-card transition-all duration-200 hover:border-primary/30 hover:shadow-md cursor-pointer',
+            'group relative flex flex-col overflow-hidden rounded-lg border border-border/50 bg-card transition-all duration-200 hover:border-primary/30 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
             className,
           )}
           onClick={handleCardClick}
-          role="article"
+          onKeyDown={handleCardKeyDown}
+          role={url ? 'button' : 'article'}
+          tabIndex={url ? 0 : undefined}
           aria-label={`${business.name} - ${cuisineLabel}`}
         >
           {/* Imagem */}
@@ -360,7 +380,7 @@ export const GastronomyCard = memo<GastronomyCardProps>(
             {/* Status Badge */}
             <div
               className={cn(
-                'absolute left-2 top-2 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm',
+                'absolute left-2 top-2 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm',
                 openingStatus.statusColor,
               )}
             >
@@ -372,7 +392,7 @@ export const GastronomyCard = memo<GastronomyCardProps>(
             {onToggleFavorite && (
               <button
                 onClick={handleFavoriteClick}
-                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-transform hover:scale-110"
+                className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-transform hover:scale-110"
                 aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
               >
                 <Heart
@@ -388,12 +408,12 @@ export const GastronomyCard = memo<GastronomyCardProps>(
             {(isFreeDelivery || featured) && (
               <div className="absolute bottom-2 left-2 flex gap-1">
                 {isFreeDelivery && (
-                  <Badge className="bg-emerald-500/90 text-white border-0 text-[10px] backdrop-blur-sm">
+                  <Badge className="bg-success text-success-foreground border-0 text-[10px]">
                     Entrega grátis
                   </Badge>
                 )}
                 {featured && (
-                  <Badge className="bg-amber-500/90 text-white border-0 text-[10px] backdrop-blur-sm">
+                  <Badge className="bg-warning text-warning-foreground border-0 text-[10px]">
                     Destaque
                   </Badge>
                 )}
@@ -437,12 +457,14 @@ export const GastronomyCard = memo<GastronomyCardProps>(
         whileHover={{ scale: HOVER_SCALE }}
         whileTap={{ scale: TAP_SCALE }}
         className={cn(
-          'group relative flex flex-row overflow-hidden rounded-xl border border-border/50 bg-card transition-all duration-300 hover:border-primary/30 hover:shadow-md cursor-pointer h-[88px]',
+          'group relative flex flex-row overflow-hidden rounded-xl border border-border/50 bg-card transition-all duration-300 hover:border-primary/30 hover:shadow-md cursor-pointer h-[88px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
           featured && 'ring-2 ring-primary/20',
           className,
         )}
         onClick={handleCardClick}
-        role="article"
+        onKeyDown={handleCardKeyDown}
+        role={url ? 'button' : 'article'}
+        tabIndex={url ? 0 : undefined}
         aria-label={`${business.name} - ${cuisineLabel}`}
       >
         {/* Imagem quadrada à esquerda */}
@@ -496,7 +518,7 @@ export const GastronomyCard = memo<GastronomyCardProps>(
               {gp.price_range}
             </Badge>
             {isFreeDelivery && (
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Grátis</span>
+              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">Grátis</span>
             )}
           </div>
 
@@ -504,7 +526,7 @@ export const GastronomyCard = memo<GastronomyCardProps>(
           <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
             <span className={cn(
               'flex items-center gap-0.5 font-medium shrink-0',
-              openingStatus.isOpen ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500',
+              openingStatus.isOpen ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400',
             )}>
               {openingStatus.statusText}
             </span>

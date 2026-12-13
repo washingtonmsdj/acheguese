@@ -150,62 +150,77 @@ export default {
           alert: {
             DEFAULT: "hsl(var(--category-alert))",
             foreground: "hsl(var(--category-alert-foreground))",
+            text: "hsl(var(--category-alert-text))",
           },
           event: {
             DEFAULT: "hsl(var(--category-event))",
             foreground: "hsl(var(--category-event-foreground))",
+            text: "hsl(var(--category-event-text))",
           },
           gastronomy: {
             DEFAULT: "hsl(var(--category-gastronomy))",
             foreground: "hsl(var(--category-gastronomy-foreground))",
+            text: "hsl(var(--category-gastronomy-text))",
           },
           mobility: {
             DEFAULT: "hsl(var(--category-mobility))",
             foreground: "hsl(var(--category-mobility-foreground))",
+            text: "hsl(var(--category-mobility-text))",
           },
           discussion: {
             DEFAULT: "hsl(var(--category-discussion))",
             foreground: "hsl(var(--category-discussion-foreground))",
+            text: "hsl(var(--category-discussion-text))",
           },
           business: {
             DEFAULT: "hsl(var(--category-business))",
             foreground: "hsl(var(--category-business-foreground))",
+            text: "hsl(var(--category-business-text))",
           },
           civic: {
             DEFAULT: "hsl(var(--category-civic))",
             foreground: "hsl(var(--category-civic-foreground))",
+            text: "hsl(var(--category-civic-text))",
           },
           help: {
             DEFAULT: "hsl(var(--category-help))",
             foreground: "hsl(var(--category-help-foreground))",
+            text: "hsl(var(--category-help-text))",
           },
           classified: {
             DEFAULT: "hsl(var(--category-classified))",
             foreground: "hsl(var(--category-classified-foreground))",
+            text: "hsl(var(--category-classified-text))",
           },
           recommendation: {
             DEFAULT: "hsl(var(--category-recommendation))",
             foreground: "hsl(var(--category-recommendation-foreground))",
+            text: "hsl(var(--category-recommendation-text))",
           },
           question: {
             DEFAULT: "hsl(var(--category-question))",
             foreground: "hsl(var(--category-question-foreground))",
+            text: "hsl(var(--category-question-text))",
           },
           poll: {
             DEFAULT: "hsl(var(--category-poll))",
             foreground: "hsl(var(--category-poll-foreground))",
+            text: "hsl(var(--category-poll-text))",
           },
           found: {
             DEFAULT: "hsl(var(--category-found))",
             foreground: "hsl(var(--category-found-foreground))",
+            text: "hsl(var(--category-found-text))",
           },
           giveaway: {
             DEFAULT: "hsl(var(--category-giveaway))",
             foreground: "hsl(var(--category-giveaway-foreground))",
+            text: "hsl(var(--category-giveaway-text))",
           },
           neutral: {
             DEFAULT: "hsl(var(--category-neutral))",
             foreground: "hsl(var(--category-neutral-foreground))",
+            text: "hsl(var(--category-neutral-text))",
           },
         },
       },

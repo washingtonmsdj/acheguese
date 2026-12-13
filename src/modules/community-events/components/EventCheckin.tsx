@@ -28,6 +28,7 @@ import { useToast } from '@/shared/hooks/use-toast';
 import { useSessionContext } from '@/core/session';
 import { eventRuntimeService } from '@/core/community-events';
 import type { Event } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface EventCheckinProps {
   event: Event;
@@ -170,7 +171,7 @@ export function EventCheckin({ event }: EventCheckinProps) {
     } catch (error) {
       toast({
         title: 'Falha no check-in',
-        description: error instanceof Error ? error.message : 'Não foi possível concluir o check-in.',
+        description: getFriendlyErrorMessage(error, 'Não foi possível concluir o check-in.'),
         variant: 'destructive',
       });
     } finally {

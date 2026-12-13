@@ -27,7 +27,21 @@ export class PaymentContextService {
     paymentMode: PaymentMode,
     requestedStatus?: FinancialStatus,
   ): FinancialStatus {
-    if (requestedStatus) return requestedStatus;
+    if (requestedStatus) {
+      // Pedido nasce antes do pagamento: pago/estornado/payout so via
+      // transicao financeira, nunca como estado inicial pedido pelo chamador.
+      if (
+        requestedStatus !== FINANCIAL_STATUS.NOT_APPLICABLE &&
+        requestedStatus !== FINANCIAL_STATUS.PENDING_PAYMENT
+      ) {
+        throw new Error(
+          `Status financeiro inicial invalido: ${requestedStatus}. ` +
+            "Pedido nasce not_applicable ou pending_payment; " +
+            "paid/refunded/payout exigem transicao financeira.",
+        );
+      }
+      return requestedStatus;
+    }
 
     if (paymentMode === PAYMENT_MODE.DIRECT_TO_MERCHANT) {
       return FINANCIAL_STATUS.NOT_APPLICABLE;

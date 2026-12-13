@@ -15,7 +15,7 @@
  */
 
 import { memo, useState, useEffect } from "react";
-import { Search, SlidersHorizontal, ArrowUpDown, X } from "lucide-react";
+import { Search, SlidersHorizontal, ArrowUpDown, Gift, X } from "lucide-react";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -41,11 +41,13 @@ interface ClassificadoFiltersProps {
   sort: string;
   priceMin: string;
   priceMax: string;
+  onlyDonations: boolean;
   onCategoryChange: (category: string) => void;
   onSearchChange: (search: string) => void;
   onSortChange: (sort: string) => void;
   onPriceMinChange: (min: string) => void;
   onPriceMaxChange: (max: string) => void;
+  onOnlyDonationsChange: (onlyDonations: boolean) => void;
   onClearFilters: () => void;
 }
 
@@ -55,11 +57,13 @@ export const ClassificadoFilters = memo(function ClassificadoFilters({
   sort,
   priceMin,
   priceMax,
+  onlyDonations,
   onCategoryChange,
   onSearchChange,
   onSortChange,
   onPriceMinChange,
   onPriceMaxChange,
+  onOnlyDonationsChange,
   onClearFilters,
 }: ClassificadoFiltersProps) {
   const [localSearch, setLocalSearch] = useState(search);
@@ -80,6 +84,7 @@ export const ClassificadoFilters = memo(function ClassificadoFilters({
     sort !== "recente" ? 1 : 0,
     priceMin ? 1 : 0,
     priceMax ? 1 : 0,
+    onlyDonations ? 1 : 0,
   ].reduce((a, b) => a + b, 0);
 
   return (
@@ -161,6 +166,33 @@ export const ClassificadoFilters = memo(function ClassificadoFilters({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Só doações */}
+              <div className="space-y-2">
+                <label className="text-sm font-semibold">Filtros rápidos</label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOnlyDonationsChange(!onlyDonations)}
+                    aria-pressed={onlyDonations}
+                    aria-label="Mostrar só doações gratuitas"
+                    className={cn(
+                      "flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                      onlyDonations
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-secondary text-secondary-foreground border-border",
+                    )}
+                  >
+                    <Gift className="h-3.5 w-3.5" aria-hidden="true" /> Só doações
+                  </button>
+                </div>
+                {onlyDonations && (
+                  <p className="text-xs text-muted-foreground">
+                    Apenas anúncios gratuitos. Informar um preço desliga esse
+                    filtro.
+                  </p>
+                )}
               </div>
 
               {/* Price range */}

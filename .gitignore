@@ -33,6 +33,8 @@ EXEMPLO_*.md
 node_modules
 dist
 dist-ssr
+.e2e-dist
+.e2e-logs
 *.local
 
 # Environment

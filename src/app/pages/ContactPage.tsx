@@ -1,4 +1,4 @@
-import { Helmet } from "react-helmet-async";
+import { SEO } from "@/shared/components/seo/SEO";
 import { Building2, Mail, MapPin, MessageSquare } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -27,9 +27,7 @@ export default function ContactPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Entre em contato</title>
-      </Helmet>
+      <SEO title="Entre em contato" description="Canais oficiais para suporte, operação territorial e assuntos institucionais." url="/contato" />
 
       <PublicInfoPageShell
         eyebrow="Suporte e parcerias"

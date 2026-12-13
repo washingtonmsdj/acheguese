@@ -9,6 +9,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { requireOperationalAccount } from '../_shared/accountOperational.ts';
+import { quietHoursRetry } from '../_shared/quietHours.ts';
 import { validateBody, sendPushSchema, validationErrorResponse, type SendPushBody } from '../_shared/validation.ts';
 import {
   errorResponse,
@@ -93,23 +94,27 @@ serve(async (req: Request) => {
       return errorResponse('Push notifications disabled by user', 403);
     }
 
-    if (preferences && preferences.quiet_hours_start && preferences.quiet_hours_end) {
-      const now = new Date();
-      const currentHour = now.getHours();
-      const currentMinute = now.getMinutes();
-      const currentTime = currentHour * 60 + currentMinute;
-
-      const [startHour, startMinute] = preferences.quiet_hours_start.split(':').map(Number);
-      const [endHour, endMinute] = preferences.quiet_hours_end.split(':').map(Number);
-      const startTime = startHour * 60 + startMinute;
-      const endTime = endHour * 60 + endMinute;
-
-      const currentDay = now.getDay() || 7;
-      const isQuietDay = preferences.quiet_hours_days?.includes(currentDay);
-
-      if (isQuietDay && currentTime >= startTime && currentTime <= endTime) {
-        return errorResponse('User is in quiet hours', 403);
-      }
+    const quietRetry = quietHoursRetry(preferences);
+    if (quietRetry) {
+      // 403 mantido (contrato existente), mas com Retry-After: quiet
+      // hours é adiamento, não recusa definitiva — a fila reagenda
+      // para retry_at em vez de descartar ou martelar.
+      return new Response(
+        JSON.stringify({
+          error: 'User is in quiet hours',
+          code: 'quiet_hours',
+          retry_after: quietRetry.retryAfterSeconds,
+          retryAfter: quietRetry.retryAfterSeconds,
+          retry_at: quietRetry.retryAt,
+        }),
+        {
+          status: 403,
+          headers: {
+            ...getAllSecurityHeaders(ALLOWED_METHODS, req),
+            'Retry-After': String(quietRetry.retryAfterSeconds),
+          },
+        },
+      );
     }
 
     const { data: subscriptions, error: subsError } = await supabase

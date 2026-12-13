@@ -37,6 +37,9 @@ function findFlavorById(flavors: PizzaFlavor[], id: string): PizzaFlavor | undef
   return flavors.find((f) => f.id === id);
 }
 
+const PREDEFINED_ERROR_ID = "pizza-predefined-builder-errors";
+const PREDEFINED_UNCONFIGURED_ID = "pizza-predefined-builder-unconfigured";
+
 export function PizzaPredefinedBuilder({
   businessId,
   item,
@@ -147,6 +150,7 @@ export function PizzaPredefinedBuilder({
       dough,
     });
   }, [catalog.flavors, dough, edge, flavorSelection, predefinedFlavor, selectedSize]);
+  const hasErrors = validation.errors.length > 0;
 
   const price = useMemo(() => {
     if (!selectedSize || !validation.is_valid || !predefinedFlavor) return null;
@@ -258,7 +262,11 @@ export function PizzaPredefinedBuilder({
     return (
       <Card>
         <CardContent className="p-6">
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          <div
+            id={PREDEFINED_UNCONFIGURED_ID}
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+          >
             Este item não está configurado como sabor de pizza. Por favor, escolha um item da categoria "Pizzas" ou monte sua pizza.
           </div>
         </CardContent>
@@ -296,6 +304,8 @@ export function PizzaPredefinedBuilder({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                aria-invalid={hasErrors}
+                aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
                 onClick={() => handleToggleAdditionalFlavors()}
                 className={`flex flex-col items-center gap-2 rounded-lg border p-3 transition-colors ${
                   !hasAdditionalFlavors
@@ -309,6 +319,8 @@ export function PizzaPredefinedBuilder({
               </button>
               <button
                 type="button"
+                aria-invalid={hasErrors}
+                aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
                 onClick={() => handleToggleAdditionalFlavors()}
                 className={`flex flex-col items-center gap-2 rounded-lg border p-3 transition-colors ${
                   hasAdditionalFlavors
@@ -340,6 +352,8 @@ export function PizzaPredefinedBuilder({
                 key={size.id}
                 type="button"
                 variant={selectedSize?.id === size.id ? "default" : "outline"}
+                aria-invalid={hasErrors}
+                aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
                 onClick={() => {
                   setSizeId(size.id);
                   // Se mudar para tamanho com menos sabores, ajusta os adicionais
@@ -392,6 +406,8 @@ export function PizzaPredefinedBuilder({
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="outline"
+                          aria-invalid={hasErrors}
+                          aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
                           className={`flex-1 justify-between h-auto py-2 px-3 ${
                             !flavorId ? "text-muted-foreground" : ""
                           }`}
@@ -434,7 +450,8 @@ export function PizzaPredefinedBuilder({
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="h-10 w-10 shrink-0"
+                      className="h-11 w-11 shrink-0"
+                      aria-label={`Remover sabor adicional ${index + 1}`}
                       onClick={() => removeAdditionalFlavor(index)}
                     >
                       <X className="h-4 w-4" />
@@ -492,8 +509,11 @@ export function PizzaPredefinedBuilder({
             <Button
               type="button"
               variant={!edgeId ? "default" : "outline"}
+              aria-invalid={hasErrors}
+              aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
               onClick={() => setEdgeId(null)}
               size="sm"
+              className="h-11"
             >
               Sem borda
             </Button>
@@ -504,8 +524,11 @@ export function PizzaPredefinedBuilder({
                   key={e.id}
                   type="button"
                   variant={edgeId === e.id ? "default" : "outline"}
+                  aria-invalid={hasErrors}
+                  aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
                   onClick={() => setEdgeId(e.id)}
                   size="sm"
+                  className="h-11"
                 >
                   {e.name} +{formatBrl(e.price)}
                 </Button>
@@ -524,8 +547,11 @@ export function PizzaPredefinedBuilder({
                   key={d.id}
                   type="button"
                   variant={doughId === d.id ? "default" : "outline"}
+                  aria-invalid={hasErrors}
+                  aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
                   onClick={() => setDoughId(d.id)}
                   size="sm"
+                  className="h-11"
                 >
                   {d.name}
                   {d.price_adjustment > 0 && ` +${formatBrl(d.price_adjustment)}`}
@@ -557,7 +583,8 @@ export function PizzaPredefinedBuilder({
                         type="button"
                         variant="outline"
                         size="icon"
-                        className="h-8 w-8"
+                        className="h-11 w-11"
+                        aria-label={`Diminuir quantidade de ${extra.name}`}
                         onClick={() => updateExtraQuantity(extra, -1)}
                         disabled={quantity === 0}
                       >
@@ -568,7 +595,8 @@ export function PizzaPredefinedBuilder({
                         type="button"
                         variant="outline"
                         size="icon"
-                        className="h-8 w-8"
+                        className="h-11 w-11"
+                        aria-label={`Aumentar quantidade de ${extra.name}`}
                         onClick={() => updateExtraQuantity(extra, 1)}
                         disabled={quantity >= (extra.max_quantity || 5)}
                       >
@@ -583,8 +611,12 @@ export function PizzaPredefinedBuilder({
         )}
 
         {/* Erros de validação */}
-        {validation.errors.length > 0 && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        {hasErrors && (
+          <div
+            id={PREDEFINED_ERROR_ID}
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
             {validation.errors.join(" ")}
           </div>
         )}
@@ -598,6 +630,7 @@ export function PizzaPredefinedBuilder({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="h-11 w-11"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 disabled={quantity <= 1}
               >
@@ -608,6 +641,7 @@ export function PizzaPredefinedBuilder({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="h-11 w-11"
                 onClick={() => setQuantity((q) => Math.min(10, q + 1))}
                 disabled={quantity >= 10}
               >
@@ -661,6 +695,7 @@ export function PizzaPredefinedBuilder({
           className="w-full"
           size="lg"
           disabled={!validation.is_valid}
+          aria-describedby={hasErrors ? PREDEFINED_ERROR_ID : undefined}
           onClick={handleAdd}
         >
           Adicionar {quantity > 1 ? `${quantity} pizzas` : "pizza"} ao carrinho

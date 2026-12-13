@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * NominatimProvider - Provider de geocoding usando OpenStreetMap Nominatim
  * 
@@ -20,6 +21,7 @@ import type {
   PostalCodeLookupResult
 } from '../types';
 import { GeocodingError } from '../types';
+import { fetchJsonBounded } from '@/shared/utils/boundedJsonFetch';
 
 interface NominatimResult {
   place_id: number;
@@ -101,10 +103,13 @@ export class NominatimProvider extends BaseGeocodingProvider {
       }
 
       const response = await this.withTimeout(
-        fetch(url, { headers })
+        fetchJsonBounded<NominatimResult[]>(url, {
+          headers,
+          timeoutMs: this.config.timeoutMs,
+        })
       );
 
-      if (!response.ok) {
+      if (!response.ok || !response.data) {
         this.log('warn', 'Nominatim geocode request failed', {
           status: response.status,
           query: request.query,
@@ -112,7 +117,7 @@ export class NominatimProvider extends BaseGeocodingProvider {
         return [];
       }
 
-      const results: NominatimResult[] = await response.json();
+      const results: NominatimResult[] = response.data;
 
       if (!results || results.length === 0) {
         return [];
@@ -131,7 +136,7 @@ export class NominatimProvider extends BaseGeocodingProvider {
       return geocodeResults;
     } catch (error) {
       this.log('error', 'Geocode failed', {
-        error: error instanceof Error ? error.message : String(error),
+        error: extractErrorMessage(error),
         query: request.query,
       });
 
@@ -142,7 +147,7 @@ export class NominatimProvider extends BaseGeocodingProvider {
       throw new GeocodingError(
         'Falha no geocoding. Verifique sua conexão.',
         'NETWORK_ERROR',
-        { originalError: error instanceof Error ? error.message : String(error) }
+        { originalError: extractErrorMessage(error) }
       );
     }
   }
@@ -205,22 +210,25 @@ export class NominatimProvider extends BaseGeocodingProvider {
         }
         const url = `${this.proxyUrl}?${params.toString()}`;
 
-        const response = await this.withTimeout(fetch(url, { headers }));
+        const response = await this.withTimeout(
+          fetchJsonBounded<NominatimResult>(url, {
+            headers,
+            timeoutMs: this.config.timeoutMs,
+          })
+        );
 
-        if (!response.ok) {
-          const responseBody = await response.text().catch(() => '');
+        if (!response.ok || !response.data) {
           this.log('warn', 'Nominatim reverse geocode request failed', {
             status: response.status,
             lat: request.latitude,
             lng: request.longitude,
             attempt: attempt + 1,
             withZoom: attempt === 0,
-            responseBody: responseBody.slice(0, 180),
           });
           continue;
         }
 
-        const result: NominatimResult = await response.json();
+        const result: NominatimResult = response.data;
 
         if (!result) {
           continue;
@@ -249,7 +257,7 @@ export class NominatimProvider extends BaseGeocodingProvider {
       return null;
     } catch (error) {
       this.log('error', 'Reverse geocode failed', {
-        error: error instanceof Error ? error.message : String(error),
+        error: extractErrorMessage(error),
         lat: request.latitude,
         lng: request.longitude,
       });
@@ -261,7 +269,7 @@ export class NominatimProvider extends BaseGeocodingProvider {
       throw new GeocodingError(
         'Falha no reverse geocoding. Verifique sua conexão.',
         'NETWORK_ERROR',
-        { originalError: error instanceof Error ? error.message : String(error) }
+        { originalError: extractErrorMessage(error) }
       );
     }
   }

@@ -9,6 +9,7 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { motion } from 'framer-motion';
 import { Calendar, Home, List, Map } from 'lucide-react';
 import { EventCalendar } from '../components/EventCalendar';
@@ -47,6 +48,7 @@ export default function EventsCalendarPage() {
       {/* SEO */}
       <Helmet>
         <title>Calendário de Eventos | Achegue-se</title>
+        <meta name="robots" content={moduleSeoRobots('events')} />
         <meta name="description" content="Visualize todos os eventos em um calendário interativo" />
       </Helmet>
 

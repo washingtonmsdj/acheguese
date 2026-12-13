@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { VerificationAdminService } from "@/core/verification/services/VerificationAdminService";
@@ -53,7 +54,7 @@ export function useVerifications() {
     },
     onError: (error) => {
       toast.error("Erro ao aprovar verificacao");
-      logger.error(error instanceof Error ? error.message : String(error));
+      logger.error(extractErrorMessage(error));
     },
   });
 
@@ -71,7 +72,7 @@ export function useVerifications() {
     },
     onError: (error) => {
       toast.error("Erro ao rejeitar verificacao");
-      logger.error(error instanceof Error ? error.message : String(error));
+      logger.error(extractErrorMessage(error));
     },
   });
 
@@ -89,7 +90,7 @@ export function useVerifications() {
     },
     onError: (error) => {
       toast.error("Erro ao revogar verificacao");
-      logger.error(error instanceof Error ? error.message : String(error));
+      logger.error(extractErrorMessage(error));
     },
   });
 

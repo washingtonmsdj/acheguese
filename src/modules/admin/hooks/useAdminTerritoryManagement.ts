@@ -20,6 +20,7 @@ import {
   type VisibilityFlag,
   type TerritoryNode,
 } from '@/core/territorial';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 // Re-export types for convenience
 export type { VisibilityFlag, TerritoryNode };
 
@@ -91,7 +92,7 @@ export function useAdminTerritoryManagement() {
     },
     onError: (err: unknown) => {
       logger.error('Erro ao atualizar rollout de comunidade por bairro', err);
-      toast.error(err instanceof Error ? err.message : 'Erro ao atualizar rollout da comunidade');
+      toast.error(getFriendlyErrorMessage(err, 'Erro ao atualizar rollout da comunidade'));
     },
   });
 
@@ -132,7 +133,7 @@ export function useAdminTerritoryManagement() {
         queryClient.setQueryData(['admin', 'territory-management'], context.previousData);
       }
       logger.error("Toggle location mutation error", err);
-      toast.error(err instanceof Error ? err.message : 'Erro ao atualizar visibilidade');
+      toast.error(getFriendlyErrorMessage(err, 'Erro ao atualizar visibilidade'));
     },
     onSuccess: () => {
       logger.debug("Toggle location mutation success; invalidating queries");
@@ -184,7 +185,7 @@ export function useAdminTerritoryManagement() {
         queryClient.setQueryData(['admin', 'territory-management'], context.previousData);
       }
       logger.error("Toggle group mutation error", err);
-      toast.error(err instanceof Error ? err.message : 'Erro ao atualizar visibilidade do grupo');
+      toast.error(getFriendlyErrorMessage(err, 'Erro ao atualizar visibilidade do grupo'));
     },
     onSuccess: () => {
       logger.debug("Toggle group mutation success; invalidating queries");

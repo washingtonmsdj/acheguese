@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
 import { requireAuthenticatedUser } from '../_shared/businessAuth.ts';
 import {
   auditLog,
@@ -16,6 +17,10 @@ import {
   requireHttpMethod,
 } from '../_shared/security.ts';
 import {
+  fetchWithoutRedirect,
+  readResponseTextWithLimit,
+} from '../_shared/url_validation.ts';
+import {
   buildEmergencyProviderPayload,
   extractEmail,
   type ProviderPayload,
@@ -29,9 +34,9 @@ const SUPABASE_SERVICE_ROLE_KEY = getRequiredEnv('SUPABASE_SERVICE_ROLE_KEY');
 const ALLOWED_METHODS = 'POST, OPTIONS';
 const MAX_CLAIM_ATTEMPTS = 5;
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, withServerSupabaseFetch({
   auth: { persistSession: false, autoRefreshToken: false },
-});
+}));
 
 interface EmailRequest {
   contactId: string;
@@ -456,17 +461,25 @@ export default {
       }
 
       const idempotencyKey = `emergency-delivery/${providerAttempt.id}`;
-      const resendResponse = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${RESEND_API_KEY}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey,
+      const resendResponse = await fetchWithoutRedirect(
+        'https://api.resend.com/emails',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${RESEND_API_KEY}`,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKey,
         },
-        body: JSON.stringify(providerPayload),
-      });
+          body: JSON.stringify(providerPayload),
+        },
+        fetch,
+        { timeoutMs: 15_000 },
+      );
 
-      const resendRaw = await resendResponse.text();
+      const resendRaw = await readResponseTextWithLimit(
+        resendResponse,
+        64 * 1024,
+      );
       const resendResult = parseJsonObject(resendRaw);
 
       if (!resendResponse.ok) {

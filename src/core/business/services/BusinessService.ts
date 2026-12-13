@@ -53,6 +53,7 @@ export {
   getTotalBusinessesCount,
   getPremiumBusinessesCount,
   getBusinessesCreatedInPeriod,
+  getBusinessesCreatedAtInPeriod,
   getBusinessMetrics,
   getActiveCoupons,
   getCouponById,
@@ -224,6 +225,8 @@ export class BusinessService {
   static getPremiumBusinessesCount = BusinessAdmin.getPremiumBusinessesCount;
   static getBusinessesCreatedInPeriod =
     BusinessAdmin.getBusinessesCreatedInPeriod;
+  static getBusinessesCreatedAtInPeriod =
+    BusinessAdmin.getBusinessesCreatedAtInPeriod;
   static getBusinessMetrics = BusinessAdmin.getBusinessMetrics;
   static getActiveCoupons = BusinessAdmin.getActiveCoupons;
   static getCouponById = BusinessAdmin.getCouponById;

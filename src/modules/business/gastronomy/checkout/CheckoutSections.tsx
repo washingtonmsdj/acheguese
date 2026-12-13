@@ -132,6 +132,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("postal-code")}>CEP</Label>
           <Input
             id={fieldId("postal-code")}
+            className="h-11"
             value={deliveryDestination?.postalCode ?? ""}
             readOnly
             placeholder="CEP"
@@ -141,6 +142,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("street")}>Rua</Label>
           <Input
             id={fieldId("street")}
+            className="h-11"
             value={deliveryDestination?.street ?? ""}
             readOnly
             placeholder="Rua"
@@ -150,6 +152,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("number")}>Numero *</Label>
           <Input
             id={fieldId("number")}
+            className="h-11"
             value={streetNumber}
             onChange={(event) => onStreetNumberChange(event.target.value)}
             placeholder="Numero"
@@ -159,6 +162,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("complement")}>Complemento</Label>
           <Input
             id={fieldId("complement")}
+            className="h-11"
             value={complement}
             onChange={(event) => onComplementChange(event.target.value)}
             placeholder="Complemento"
@@ -168,6 +172,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("neighborhood")}>Bairro</Label>
           <Input
             id={fieldId("neighborhood")}
+            className="h-11"
             value={deliveryDestination?.neighborhood ?? ""}
             readOnly
             placeholder="Bairro"
@@ -177,6 +182,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("city")}>Cidade</Label>
           <Input
             id={fieldId("city")}
+            className="h-11"
             value={deliveryDestination?.city ?? ""}
             readOnly
             placeholder="Cidade"
@@ -186,6 +192,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("state")}>UF</Label>
           <Input
             id={fieldId("state")}
+            className="h-11"
             value={deliveryDestination?.state ?? ""}
             readOnly
             placeholder="UF"
@@ -195,6 +202,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("reference")}>Ponto de referencia</Label>
           <Input
             id={fieldId("reference")}
+            className="h-11"
             value={referencePoint}
             onChange={(event) => onReferencePointChange(event.target.value)}
             placeholder="Ponto de referencia"
@@ -204,6 +212,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("recipient-name")}>Quem recebe</Label>
           <Input
             id={fieldId("recipient-name")}
+            className="h-11"
             value={recipientName}
             onChange={(event) => onRecipientNameChange(event.target.value)}
             placeholder="Nome de quem recebe"
@@ -213,6 +222,7 @@ export function CheckoutDeliveryAddressFields({
           <Label htmlFor={fieldId("recipient-phone")}>Telefone de contato</Label>
           <Input
             id={fieldId("recipient-phone")}
+            className="h-11"
             value={recipientPhone}
             onChange={(event) => onRecipientPhoneChange(event.target.value)}
             placeholder="Telefone de contato"
@@ -300,7 +310,7 @@ export function CheckoutCartItemsSection({
 
                   <Button
                     type="button"
-                    size="icon"
+                    size="icon" className="h-11 w-11"
                     variant="ghost"
                     onClick={() => lineId && onRemoveItem(lineId)}
                     disabled={!lineId}
@@ -403,6 +413,7 @@ export function CheckoutPaymentSelector({
           <Label htmlFor={cashInputId}>Troco para (opcional)</Label>
           <Input
             id={cashInputId}
+            className="h-11"
             inputMode="decimal"
             placeholder={surface === "page" ? "Troco para (opcional)" : "Ex.: 100,00"}
             value={cashChangeFor}

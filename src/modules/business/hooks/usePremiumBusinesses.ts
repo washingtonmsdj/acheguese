@@ -9,6 +9,7 @@
 
 import { useMemo } from "react";
 import type { Business } from "@/core/business/types";
+import { normalizeNearbyRating } from "@/core/nearby/utils/nearbyRating";
 
 interface UsePremiumBusinessesResult {
   premiumBusinesses: Business[];
@@ -29,8 +30,8 @@ export function usePremiumBusinesses(
     // Ordenar empresas premium por avaliação e total de avaliações
     const sortedPremium = [...premium].sort((a, b) => {
       // Primeiro por avaliação (rating)
-      const ratingA = a.rating || 0;
-      const ratingB = b.rating || 0;
+      const ratingA = normalizeNearbyRating(a.rating);
+      const ratingB = normalizeNearbyRating(b.rating);
       if (ratingB !== ratingA) {
         return ratingB - ratingA;
       }

@@ -54,7 +54,7 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
         <div className="flex items-start gap-4">
           <Avatar className="h-14 w-14 border-2 border-background">
             <AvatarImage src={driver.avatar_url ?? undefined} />
-            <AvatarFallback className="bg-teal-500/10 text-teal-600 font-bold">
+            <AvatarFallback className="bg-secondary text-secondary-foreground font-bold">
               {getDriverInitials(driver.name)}
             </AvatarFallback>
           </Avatar>
@@ -65,27 +65,27 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
                 <div className="flex items-center gap-2">
                   <h3 className="font-semibold text-lg">{driver.name}</h3>
                   {isSuspended ? (
-                    <Badge className="bg-red-500/10 text-red-600 border-red-500/20">
+                    <Badge className="bg-destructive text-destructive-foreground hover:bg-destructive">
                       <XCircle className="w-3 h-3 mr-1" /> Suspenso
                     </Badge>
                   ) : isRejected ? (
-                    <Badge className="bg-red-500/10 text-red-600 border-red-500/20">
+                    <Badge className="bg-destructive text-destructive-foreground hover:bg-destructive">
                       <XCircle className="w-3 h-3 mr-1" /> Rejeitado
                     </Badge>
                   ) : isApproved ? (
-                    <Badge className="bg-green-500/10 text-green-600 border-green-500/20">
+                    <Badge className="bg-success text-success-foreground hover:bg-success">
                       <Shield className="w-3 h-3 mr-1" /> Verificado
                     </Badge>
                   ) : (
-                    <Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+                    <Badge className="bg-warning text-warning-foreground hover:bg-warning">
                       <Clock className="w-3 h-3 mr-1" /> Pendente
                     </Badge>
                   )}
                   {driver.is_online && !isSuspended && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Badge className="bg-teal-500/10 text-teal-600 border-teal-500/20">
-                          <div className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse mr-1" />
+                        <Badge className="bg-info text-info-foreground hover:bg-info">
+                          <div className="w-1.5 h-1.5 rounded-full bg-info-foreground animate-pulse mr-1" />
                           Online
                         </Badge>
                       </TooltipTrigger>
@@ -155,7 +155,7 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="text-green-600 hover:bg-green-500/10"
+                        className="text-success hover:bg-success/10"
                         onClick={() => actions.onReactivate(driver)}
                       >
                         <CheckCircle className="h-4 w-4 mr-1" /> Reativar

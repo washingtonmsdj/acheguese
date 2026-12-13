@@ -137,13 +137,13 @@ export function DriverAvailabilityLayout({ service }: DriverAvailabilityLayoutPr
             </div>
 
             {shell.gpsError ? (
-              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
+              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-400">
                 {shell.gpsError}
               </div>
             ) : null}
 
             {!serviceEnabled ? (
-              <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+              <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive dark:text-red-400">
                 {serviceBlockMessage}
               </div>
             ) : null}

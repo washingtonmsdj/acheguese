@@ -42,7 +42,7 @@ export function NearbyMiniMap({
             category: business.category,
             rating: business.rating,
             is_verified: business.verified,
-            ...(showProximity
+            ...(showProximity && business.distanceMeters !== null
               ? {
                   distance: business.distanceMeters,
                   distance_meters: business.distanceMeters,

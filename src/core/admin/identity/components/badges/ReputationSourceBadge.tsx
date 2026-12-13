@@ -9,7 +9,7 @@ import type { ReputationSourceBadgeProps } from "../../sections/types";
 
 export function ReputationSourceBadge({ source }: ReputationSourceBadgeProps) {
   if (source.status === "canonical") {
-    return <Badge className="bg-sky-600 hover:bg-sky-600">Canonico</Badge>;
+    return <Badge className="bg-info text-info-foreground hover:bg-info">Canonico</Badge>;
   }
 
   if (source.status === "historical") {

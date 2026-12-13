@@ -4,6 +4,7 @@ import { useSessionContext } from "@/core/session";
 import { useToast } from "@/shared/hooks/use-toast";
 import { trackError } from "@/shared/utils/errorTracking";
 import { AUTH_AVATAR_UPLOAD_LIMITS } from "@/core/auth/constants/avatar";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useAvatarUpload(onSuccess?: (avatarReference: string) => void) {
   const { activeProfile } = useSessionContext();
@@ -53,8 +54,8 @@ export function useAvatarUpload(onSuccess?: (avatarReference: string) => void) {
           },
         });
         toast({
-          title: "Error send photo",
-          description: err instanceof Error ? err.message : "Erro desconhecido",
+          title: "Não foi possível enviar a foto",
+          description: getFriendlyErrorMessage(err, "Erro ao enviar a foto. Tente novamente."),
           variant: "destructive",
         });
         return false;

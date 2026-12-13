@@ -10,6 +10,12 @@
   sortAriaLabel: 'Ordenação do feed',
   emptyStateTitle: 'Nenhuma postagem encontrada',
   emptyStateDescription: 'Mude o filtro ou seja a primeira pessoa a publicar neste fluxo.',
+  searchAriaLabel: 'Buscar no feed da comunidade',
+  searchPlaceholder: 'Buscar no feed (sem precisar de acento)',
+  clearSearchAriaLabel: 'Limpar busca',
+  clearSearchLabel: 'Limpar busca',
+  searchEmptyDescription:
+    'Nada por aqui com esse termo nas publicações já carregadas. Tente outra palavra ou limpe a busca.',
 } as const;
 
 export const COMMUNITY_PAGE_COPY = {

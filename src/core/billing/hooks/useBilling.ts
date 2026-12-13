@@ -12,6 +12,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { BillingService, CreateCheckoutParams } from '../services/BillingService';
 import { CatalogService } from '../services/CatalogService';
 import { useToast } from '@/shared/hooks/use-toast';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useBilling() {
   const { toast } = useToast();
@@ -40,7 +41,7 @@ export function useBilling() {
     onError: (error: Error) => {
       toast({
         title: 'Erro ao criar checkout',
-        description: error.message,
+        description: getFriendlyErrorMessage(error),
         variant: 'destructive',
       });
     },
@@ -58,7 +59,7 @@ export function useBilling() {
     onError: (error: Error) => {
       toast({
         title: 'Erro ao abrir portal',
-        description: error.message,
+        description: getFriendlyErrorMessage(error),
         variant: 'destructive',
       });
     },
@@ -71,7 +72,7 @@ export function useBilling() {
     } catch (error) {
       toast({
         title: 'Erro ao redirecionar',
-        description: error instanceof Error ? error.message : 'Erro desconhecido',
+        description: getFriendlyErrorMessage(error, 'Erro desconhecido'),
         variant: 'destructive',
       });
     }
@@ -84,7 +85,7 @@ export function useBilling() {
     } catch (error) {
       toast({
         title: 'Erro ao redirecionar',
-        description: error instanceof Error ? error.message : 'Erro desconhecido',
+        description: getFriendlyErrorMessage(error, 'Erro desconhecido'),
         variant: 'destructive',
       });
     }

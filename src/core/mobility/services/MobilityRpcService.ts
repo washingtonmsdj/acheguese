@@ -2,6 +2,14 @@ import {
   invokeSupabaseBroker,
   type SupabaseBrokerClient,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
+import {
+  sanitizeProofOfDelivery,
+  sanitizeTransitionReason,
+} from "./rideTransitionInput";
+import {
+  sanitizeDriverAvailabilityInput,
+  sanitizeDriverLocationInput,
+} from "./driverLocationInput";
 import type { DispatchStrategy } from "../types/dispatch.types";
 import type {
   FailedDeliveryMetadata,
@@ -177,7 +185,7 @@ export class MobilityRpcService {
       expectedFromState: input.expectedFromState,
       toState: input.toState,
       actorProfileId: input.actorProfileId,
-      reason: input.reason ?? "",
+      reason: sanitizeTransitionReason(input.reason) ?? "",
     });
   }
 
@@ -204,8 +212,14 @@ export class MobilityRpcService {
       expectedFromState: input.expectedFromState,
       command: input.command,
       actorProfileId: input.actorProfileId,
-      reason: input.reason ?? "",
-      proofOfDelivery: input.proofOfDelivery ?? null,
+      reason: sanitizeTransitionReason(input.reason) ?? "",
+      // A prova só é lida pelo broker no confirm_delivery — é lá que o
+      // juiz da onda48 espelha o contrato da RPC atômica (chaves, tetos e
+      // ao menos um campo provado) antes da viagem.
+      proofOfDelivery:
+        input.command === "confirm_delivery"
+          ? sanitizeProofOfDelivery(input.proofOfDelivery)
+          : (input.proofOfDelivery ?? null),
       failedDeliveryMetadata: input.failedDeliveryMetadata ?? null,
     });
   }
@@ -241,7 +255,7 @@ export class MobilityRpcService {
   ): Promise<AdminRedispatchBrokerData> {
     return this.invoke<AdminRedispatchBrokerData>("adminRedispatch", {
       rideId,
-      reason,
+      reason: sanitizeTransitionReason(reason) ?? "",
     });
   }
 
@@ -269,14 +283,18 @@ export class MobilityRpcService {
     },
     client?: SupabaseBrokerClient,
   ): Promise<DriverAvailabilityBrokerData> {
+    // O juiz da onda49 espelha o contrato do broker (acao/modo em
+    // conjunto fechado, par de coordenadas como unidade, par obrigatorio
+    // no set_available) antes da viagem — valor sem prova nao cruza.
+    const proven = sanitizeDriverAvailabilityInput(input);
     return this.invoke<DriverAvailabilityBrokerData>(
       "updateDriverAvailability",
       {
-        driverProfileId: input.driverProfileId,
-        availabilityAction: input.availabilityAction,
-        rideMode: input.rideMode,
-        lat: input.lat,
-        lng: input.lng,
+        driverProfileId: proven.driverProfileId,
+        availabilityAction: proven.availabilityAction,
+        rideMode: proven.rideMode,
+        lat: proven.lat,
+        lng: proven.lng,
       },
       client,
     );
@@ -294,16 +312,20 @@ export class MobilityRpcService {
     },
     client?: SupabaseBrokerClient,
   ): Promise<DriverLocationBrokerData> {
+    // O juiz da onda49 espelha o contrato do broker (par finito no
+    // globo, telemetria opcional nas faixas) antes da viagem — posicao
+    // sem prova recusa em PT e telemetria sem prova viaja como ausencia.
+    const proven = sanitizeDriverLocationInput(input);
     return this.invoke<DriverLocationBrokerData>(
       "updateDriverLocation",
       {
-        driverProfileId: input.driverProfileId,
-        lat: input.lat,
-        lng: input.lng,
-        accuracy: input.accuracy,
-        heading: input.heading,
-        speed: input.speed,
-        altitude: input.altitude,
+        driverProfileId: proven.driverProfileId,
+        lat: proven.lat,
+        lng: proven.lng,
+        accuracy: proven.accuracy,
+        heading: proven.heading,
+        speed: proven.speed,
+        altitude: proven.altitude,
       },
       client,
     );

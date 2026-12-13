@@ -9,11 +9,11 @@ export function CapabilityPreviewBadge({
   }
 
   if (capabilityPreview.status === "active") {
-    return <Badge className="bg-emerald-600 hover:bg-emerald-600">Ativo</Badge>;
+    return <Badge className="bg-success text-success-foreground hover:bg-success">Ativo</Badge>;
   }
 
   if (capabilityPreview.status === "limited") {
-    return <Badge className="bg-orange-500 hover:bg-orange-500">Limitado</Badge>;
+    return <Badge className="bg-warning text-warning-foreground hover:bg-warning">Limitado</Badge>;
   }
 
   return <Badge variant="destructive">Bloqueado</Badge>;

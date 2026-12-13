@@ -10,6 +10,7 @@ import { logger } from '@/shared/utils/logger';
 import { getRecordValue } from '@/shared/utils/recordLookup';
 import { OrderDeliverySSOTService } from '@/core/mobility/delivery/services/OrderDeliverySSOTService';
 import { OrderDeliveryLinkReadService } from '@/core/mobility/delivery/services/OrderDeliveryLinkReadService';
+import { parseFareMoney } from '@/core/mobility/services/fareMoney';
 import {
   asDeliveryOrderSourceMetadata,
   buildDeliveryPricingSnapshot,
@@ -221,7 +222,14 @@ function getMetadataStringFirst(order: OrderRecord, keys: readonly string[]): st
 function getMetadataNumber(order: OrderRecord, key: string): number | null {
   const metadata = order.source_context.source_metadata;
   const value = metadata ? getRecordValue(metadata, key) : undefined;
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  // Fail-closed (onda 10): dinheiro de metadata negativo/>2 casas = null,
+  // caller cai para o breakdown SSOT em vez de exibir valor corrompido.
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    Math.abs(Number(value.toFixed(2)) - value) <= 1e-9
+    ? value
+    : null;
 }
 
 function getDeliveryPricingNumber(
@@ -359,14 +367,8 @@ async function enrichDeliveryFinancials<T extends Order>(orders: T[]): Promise<T
 
       const ride = await OrderDeliveryLinkReadService.getLatestPricingByOrderId(order.id);
 
-      const finalPrice =
-        typeof ride?.final_price === 'number' && Number.isFinite(ride.final_price)
-          ? ride.final_price
-          : null;
-      const suggestedPrice =
-        typeof ride?.suggested_price === 'number' && Number.isFinite(ride.suggested_price)
-          ? ride.suggested_price
-          : null;
+      const finalPrice = parseFareMoney(ride?.final_price);
+      const suggestedPrice = parseFareMoney(ride?.suggested_price);
       const courierCost = order.delivery_courier_cost ?? finalPrice ?? suggestedPrice;
 
       const feeCustomer = order.delivery_fee_customer ?? order.delivery_fee;

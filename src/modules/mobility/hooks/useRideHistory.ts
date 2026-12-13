@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { parseFareMoney, sumFareAmounts } from "@/core/mobility/services/fareMoney";
 import { getUserRides } from "@/core/mobility/services/mobility.queries";
 import {
   isCancelledRideStatus,
@@ -54,7 +55,7 @@ function toHistoryItem(ride: RideRequest): RideHistoryItem {
     destination: ride.destination_address || "",
     status: ride.status,
     price: ride.estimated_price || 0,
-    final_price: ride.final_price ?? 0,
+    final_price: parseFareMoney(ride.final_price) ?? 0,
     type: "viagem",
     created_at: ride.created_at,
     driver_name: undefined,
@@ -125,9 +126,9 @@ export function useRideHistory(
         cancelled: filteredRides.filter((ride) =>
           isCancelledRideStatus(ride.status),
         ).length,
-        totalSpent: filteredRides
-          .filter((ride) => ride.status === RIDE_STATUS.COMPLETED)
-          .reduce((sum, ride) => sum + (ride.final_price ?? 0), 0),
+        totalSpent: sumFareAmounts(
+          filteredRides.filter((ride) => ride.status === RIDE_STATUS.COMPLETED),
+        ),
       };
 
       let visibleRides = filteredRides;

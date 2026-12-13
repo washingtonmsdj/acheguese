@@ -6,6 +6,7 @@ import { useBilling } from "@/core/billing/hooks/useBilling";
 import { useSubscription } from "@/core/billing/hooks/useSubscription";
 import { BILLING_PATHS } from "@/core/billing/routes/billingRoutes";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { OperationalSeo } from "@/shared/components/seo/OperationalSeo";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -32,11 +33,12 @@ export default function SubscriptionManagementPage() {
   };
 
   if (isLoadingSubscription) {
-    return <main className="flex min-h-screen items-center justify-center bg-territory-canvas"><Loader2 className="h-8 w-8 animate-spin text-territory-brand" aria-label="Carregando assinatura" /></main>;
+    return <main className="flex min-h-screen items-center justify-center bg-territory-canvas"><OperationalSeo title="Assinatura" /><Loader2 className="h-8 w-8 animate-spin text-territory-brand" aria-label="Carregando assinatura" /></main>;
   }
 
   return (
     <main className="min-h-screen bg-territory-canvas px-4 py-8 text-territory-ink sm:px-6">
+      <OperationalSeo title="Assinatura" />
       <div className="mx-auto max-w-4xl">
         <header className="mb-6">
           <h1 className="font-heading text-3xl font-bold tracking-tight">Assinatura</h1>

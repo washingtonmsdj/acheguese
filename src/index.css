@@ -9,12 +9,12 @@
     --brand-solar: 45.629 87.435% 62.549%; /* #F3CB4C */
     --brand-surface: 75 33.333% 97.647%; /* #FAFBF7 */
     --brand-text: 177.143 24.706% 16.667%; /* #203534 */
-    --brand-text-secondary: 156.667 8.491% 41.569%; /* #61736C */
+    --brand-text-secondary: 156.667 8.491% 38%; /* texto muted de território: 4.73:1 sobre --territory-selection (47 88% 82%); a 41.569% ficava 4.11:1 */
     --brand-text-secondary-strong: 155 14% 34%; /* stronger compact copy */
     --font-sans: "Plus Jakarta Sans", Arial, Helvetica, sans-serif;
     --font-heading: var(--font-sans);
     --semantic-error: 4 71% 42%;
-    --semantic-success: 157 67% 31%;
+    --semantic-success: 157 67% 27%; /* 4.76:1 sobre --territory-selection; a 31% ficava 3.81:1 (e 4.49:1 sobre o canvas) */
     --semantic-warning: 39 100% 26%;
     --semantic-info: 208 73% 34%;
     --semantic-focus: 179 74% 32%;
@@ -35,15 +35,18 @@
     --muted: 202 15% 14%;
     --muted-foreground: 0 0% 60%;
     --accent: 188 78% 47%;
-    --accent-foreground: 0 0% 100%;
+    /* Fundos semânticos claros no tema escuro levam texto escuro (mesmo
+       desenho de --primary/--warning): branco sobre eles ficava em
+       2.27–3.78:1, abaixo do WCAG AA 4.5:1. */
+    --accent-foreground: 200 20% 9%;
     --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive-foreground: 200 20% 9%;
     --success: 160 84% 39%;
-    --success-foreground: 0 0% 100%;
+    --success-foreground: 200 20% 9%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 9%;
     --info: 217 91% 60%;
-    --info-foreground: 0 0% 100%;
+    --info-foreground: 200 20% 9%;
     --border: 0 0% 20%;
     --input: 0 0% 20%;
     --ring: 171 77% 56%;
@@ -128,39 +131,59 @@
     /* ==========================================================
      * Semantic content category tokens (SSOT visual do Achegue-se)
      * Cada categoria de conteúdo tem uma cor própria e padronizada.
-     * Uso: text-[hsl(var(--category-alert))] | bg-[hsl(var(--category-alert)/0.12)]
+     * Uso: bg-[hsl(var(--category-alert)/0.12)] para tinta/fundo sólido
+     * (par --category-*-foreground) e text-category-<nome>-text para TEXTO
+     * sobre fundo/tinta da própria categoria: --category-*-text é o token de
+     * texto por tema, medido >= 4.5:1 (WCAG AA) sobre --background, --card e
+     * a tinta da categoria ate 15% nos dois temas (onda 6 de acessibilidade).
+     * NUNCA usar --category-<nome> puro como cor de texto.
      * ou via helpers em src/shared/design-system/contentCategories.ts
      * ========================================================== */
     --category-alert: 0 78% 58%; /* Alertas de segurança / urgência */
     --category-alert-foreground: 0 0% 100%;
+    --category-alert-text: 0 78% 68.5%;
     --category-event: 322 78% 58%; /* Eventos, encontros */
     --category-event-foreground: 0 0% 100%;
+    --category-event-text: 322 78% 66.7%;
     --category-gastronomy: 24 92% 55%; /* Gastronomia, restaurantes */
     --category-gastronomy-foreground: 0 0% 100%;
+    --category-gastronomy-text: 24 92% 56.2%;
     --category-mobility: 234 76% 62%; /* Mobilidade, transporte */
     --category-mobility-foreground: 0 0% 100%;
+    --category-mobility-text: 234 76% 72.9%;
     --category-discussion: 217 91% 60%; /* Discussões, conversas */
     --category-discussion-foreground: 0 0% 100%;
+    --category-discussion-text: 217 91% 67.7%;
     --category-business: 171 77% 45%; /* Empresas, comércio local */
     --category-business-foreground: 0 0% 100%;
+    --category-business-text: 171 77% 45%;
     --category-civic: 32 95% 52%; /* Zeladoria urbana / relato cívico */
     --category-civic-foreground: 0 0% 100%;
+    --category-civic-text: 32 95% 52%;
     --category-help: 84 68% 45%; /* Favor, empréstimo, ajuda */
     --category-help-foreground: 0 0% 100%;
+    --category-help-text: 84 68% 45%;
     --category-classified: 43 92% 52%; /* Classificados */
     --category-classified-foreground: 0 0% 12%;
+    --category-classified-text: 43 92% 52%;
     --category-recommendation: 160 84% 39%; /* Recomendações positivas */
     --category-recommendation-foreground: 0 0% 100%;
+    --category-recommendation-text: 160 84% 39%;
     --category-question: 45 92% 55%; /* Perguntas */
     --category-question-foreground: 0 0% 12%;
+    --category-question-text: 45 92% 55%;
     --category-poll: 262 74% 62%; /* Enquetes */
     --category-poll-foreground: 0 0% 100%;
+    --category-poll-text: 262 74% 72.3%;
     --category-found: 190 80% 48%; /* Achados e perdidos */
     --category-found-foreground: 0 0% 100%;
+    --category-found-text: 190 80% 48%;
     --category-giveaway: 14 84% 58%; /* Desapego */
     --category-giveaway-foreground: 0 0% 100%;
+    --category-giveaway-text: 14 84% 63.5%;
     --category-neutral: 220 9% 55%; /* Post genérico / neutro */
     --category-neutral-foreground: 0 0% 100%;
+    --category-neutral-text: 220 9% 62.5%;
   }
 
   .light {
@@ -183,7 +206,9 @@
     --success: var(--semantic-success);
     --success-foreground: 0 0% 100%;
     --warning: var(--semantic-warning);
-    --warning-foreground: var(--brand-text);
+    /* --semantic-warning é âmbar escuro (26%): texto escuro sobre ele
+       ficava em 2.05:1; branco dá 6.31:1 (WCAG AA). */
+    --warning-foreground: 0 0% 100%;
     --info: var(--semantic-info);
     --info-foreground: 0 0% 100%;
     --border: var(--territory-border);
@@ -226,34 +251,49 @@
     /* Semantic content category tokens - light mode */
     --category-alert: 0 72% 48%;
     --category-alert-foreground: 0 0% 100%;
+    --category-alert-text: 0 72% 43.7%;
     --category-event: 322 68% 48%;
     --category-event-foreground: 0 0% 100%;
-    --category-gastronomy: 24 88% 48%;
+    --category-event-text: 322 68% 42.2%;
+    --category-gastronomy: 24 88% 39%;
     --category-gastronomy-foreground: 0 0% 100%;
+    --category-gastronomy-text: 24 88% 34.7%;
     --category-mobility: 234 68% 52%;
     --category-mobility-foreground: 0 0% 100%;
+    --category-mobility-text: 234 68% 52%;
     --category-discussion: 217 85% 50%;
     --category-discussion-foreground: 0 0% 100%;
-    --category-business: 171 77% 34%;
+    --category-discussion-text: 217 85% 45.4%;
+    --category-business: 171 77% 29%;
     --category-business-foreground: 0 0% 100%;
-    --category-civic: 32 92% 44%;
+    --category-business-text: 171 77% 25.3%;
+    --category-civic: 32 92% 35%;
     --category-civic-foreground: 0 0% 100%;
-    --category-help: 84 62% 36%;
+    --category-civic-text: 32 92% 31%;
+    --category-help: 84 62% 31%;
     --category-help-foreground: 0 0% 100%;
+    --category-help-text: 84 62% 27.1%;
     --category-classified: 43 88% 46%;
     --category-classified-foreground: 0 0% 12%;
-    --category-recommendation: 160 78% 32%;
+    --category-classified-text: 43 88% 28.6%;
+    --category-recommendation: 160 78% 29%;
     --category-recommendation-foreground: 0 0% 100%;
+    --category-recommendation-text: 160 78% 25.4%;
     --category-question: 45 88% 48%;
     --category-question-foreground: 0 0% 12%;
+    --category-question-text: 45 88% 28.1%;
     --category-poll: 262 68% 54%;
     --category-poll-foreground: 0 0% 100%;
-    --category-found: 190 76% 40%;
+    --category-poll-text: 262 68% 54%;
+    --category-found: 190 76% 33%;
     --category-found-foreground: 0 0% 100%;
-    --category-giveaway: 14 78% 50%;
+    --category-found-text: 190 76% 28.8%;
+    --category-giveaway: 14 78% 45%;
     --category-giveaway-foreground: 0 0% 100%;
+    --category-giveaway-text: 14 78% 39.5%;
     --category-neutral: 220 9% 45%;
     --category-neutral-foreground: 0 0% 100%;
+    --category-neutral-text: 220 9% 41.2%;
   }
 }
 
@@ -3809,4 +3849,29 @@
   .mvp-neighborhood-card > p {
     margin-top: 0.45rem;
   }
+}
+
+/* Forced colors (Windows High Contrast): system colors win, meaning never
+ * depends on brand color alone. Focus, links, controls and selected state
+ * stay visible when backgrounds/images are stripped by the OS. */
+@media (forced-colors: active) {
+  :root {
+    --ring: Highlight;
+    --territory-focus: Highlight;
+    --territory-border: CanvasText;
+    --border: CanvasText;
+  }
+  a { color: LinkText; }
+  button, input, select, textarea, [role="button"] {
+    border: 1px solid ButtonText;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px;
+  }
+  [aria-pressed="true"], [aria-selected="true"], [aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  img, svg { forced-color-adjust: auto; }
 }

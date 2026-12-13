@@ -392,7 +392,7 @@ export const RideTrackingMap = memo(function RideTrackingMap({
         <CardContent className="flex items-center justify-center py-12">
           <div className="flex flex-col items-center gap-3">
             <Loader2
-              className="h-8 w-8 animate-spin text-category-mobility"
+              className="h-8 w-8 animate-spin text-category-mobility-text"
               aria-hidden="true"
             />
             <p className="text-sm text-muted-foreground">Carregando localização...</p>
@@ -494,7 +494,7 @@ export const RideTrackingMap = memo(function RideTrackingMap({
               <div className="flex min-w-0 items-center gap-2">
                 <div className="relative">
                   <Navigation
-                    className="h-5 w-5 text-category-mobility"
+                    className="h-5 w-5 text-category-mobility-text"
                     aria-hidden="true"
                   />
                   {displayHasLiveUpdate ? (
@@ -517,11 +517,11 @@ export const RideTrackingMap = memo(function RideTrackingMap({
               {showETA && etaObj ? (
                 <div className="flex shrink-0 items-center gap-2">
                   <Clock
-                    className="h-4 w-4 text-category-mobility"
+                    className="h-4 w-4 text-category-mobility-text"
                     aria-hidden="true"
                   />
                   <div className="text-right">
-                    <p className="text-sm font-bold text-category-mobility">
+                    <p className="text-sm font-bold text-category-mobility-text">
                       {etaObj.eta_minutes ?? 0} min
                     </p>
                     <p className="text-xs text-muted-foreground">

@@ -129,15 +129,22 @@ export class ProfileSavedEntityService {
   ): Promise<void> {
     const config = configFor(kind);
     const profileId = await activeProfileId();
-    const { error } = await supabase
+    // Sem .select(), RLS filtrando a linha devolve error=null e o item
+    // continua salvo — sucesso falso. Confirmar a linha afetada.
+    // (clearProfileSavedEntities nao confirma: 0 linhas = ja estava vazio.)
+    const { data, error } = await supabase
       .from(config.tableName as never)
       .delete()
       .eq(config.entityIdColumn, entityId)
-      .eq("profile_id", profileId);
+      .eq("profile_id", profileId)
+      .select(config.entityIdColumn);
 
     if (error) {
       logger.error(`ProfileSavedEntityService.remove:${kind}`, error);
       throw new Error("Nao foi possivel remover o item salvo.");
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error("Item salvo nao encontrado ou sem permissao para remover.");
     }
   }
 

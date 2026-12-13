@@ -19,6 +19,12 @@ import {
 } from "@/core/public-identity/domain/businessSlugSafety";
 import { useBusinessCreateMultiProfile } from "@/modules/business/hooks/useBusinessCreateMultiProfile";
 import { BusinessBrokerOutcomeUnknownError } from "@/core/business/services/BusinessBrokerOutcomeUnknownError";
+import {
+  birthProvenanceSources,
+  explicitCaptureSource,
+  provenanceVerdict,
+  type ProvenanceMethod,
+} from "@/core/business/dataProvenance";
 import type { CreateBusinessInput, BusinessCategory } from "@/core/business/types";
 import { StepIndicator } from "@/modules/business/components/create/StepIndicator";
 import { BasicInfoStep } from "@/modules/business/components/create/BasicInfoStep";
@@ -152,6 +158,9 @@ export default function CriarEmpresaPage({
   const [locationData, setLocationData] = useState<SelectedLocationData | null>(null);
   const [step1Attempted, setStep1Attempted] = useState(false);
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [sourceMethod, setSourceMethod] = useState<ProvenanceMethod>("site-oficial");
+  const [sourceError, setSourceError] = useState<string | null>(null);
 
   const logoPreview = useObjectUrl(logoFile);
   const bannerPreview = useObjectUrl(bannerFile);
@@ -403,8 +412,20 @@ export default function CriarEmpresaPage({
         return;
       }
 
+      const explicit = explicitCaptureSource({ url: sourceUrl, method: sourceMethod });
+      if (explicit.error) {
+        setSourceError(explicit.error);
+        setCurrentStep(5);
+        setPendingFocus("provenance-source-url");
+        return;
+      }
+      setSourceError(null);
+
       await createBusinessAsync({
-        data: result.data as CreateBusinessInput,
+        data: {
+          ...(result.data as CreateBusinessInput),
+          provenance_sources: explicit.source ? [explicit.source] : undefined,
+        },
         logoFile,
         bannerFile,
       });
@@ -436,7 +457,7 @@ export default function CriarEmpresaPage({
 
   return (
     <div className="bcr-page">
-      <Helmet><title>Cadastrar empresa | Achegue-se</title><meta name="description" content="Cadastre sua empresa no Achegue-se em etapas simples." /></Helmet>
+      <Helmet><title>Cadastrar empresa | Achegue-se</title><meta name="description" content="Cadastre sua empresa no Achegue-se em etapas simples." /><meta name="robots" content="noindex, nofollow" /></Helmet>
       <header className="bcr-hero">
         {territorySlug ? <div className="bcr-hero__territory-image" style={{ backgroundImage: `url(/territory/heroes/${territorySlug}.jpg)` }} aria-hidden="true" /> : null}
         <div className="bcr-hero__inner">
@@ -641,6 +662,67 @@ export default function CriarEmpresaPage({
                 ].filter(Boolean).join(", ") || "Não informado"}</dd></div>
                 <div><dt>Fotos</dt><dd>{[logoFile && "logo", bannerFile && "capa"].filter(Boolean).join(" e ") || "Nenhuma adicionada"}</dd></div>
               </dl>
+              <fieldset className="mt-5 space-y-3">
+                <legend className="text-sm font-semibold">Links oficiais e fonte dos dados (opcional)</legend>
+                <p className="text-sm text-muted-foreground">
+                  Link oficial que você declara aqui confirma a empresa na
+                  publicação. Sem link oficial, informe onde os dados foram
+                  capturados — sem fonte, a empresa nasce sem selo de
+                  verificação e entra na fila de recaptura.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-xs font-medium">
+                    Site oficial
+                    <input id="website" type="url" inputMode="url" placeholder="https://www.suaempresa.com.br" value={form.watch("website") || ""} onChange={(event) => form.setValue("website", event.target.value, { shouldDirty: true })} className="min-h-11 rounded-md border bg-background px-3 text-sm" />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-medium">
+                    Instagram oficial
+                    <input id="instagram" type="text" placeholder="@suaempresa" value={form.watch("instagram") || ""} onChange={(event) => form.setValue("instagram", event.target.value, { shouldDirty: true })} className="min-h-11 rounded-md border bg-background px-3 text-sm" />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-medium">
+                    Facebook oficial
+                    <input id="facebook" type="text" placeholder="facebook.com/suaempresa" value={form.watch("facebook") || ""} onChange={(event) => form.setValue("facebook", event.target.value, { shouldDirty: true })} className="min-h-11 rounded-md border bg-background px-3 text-sm" />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs font-medium">
+                    Fonte da captura (URL https, se não houver link oficial)
+                    <input id="provenance-source-url" type="url" inputMode="url" placeholder="https://..." value={sourceUrl} onChange={(event) => { setSourceUrl(event.target.value); setSourceError(null); }} aria-invalid={Boolean(sourceError)} className="min-h-11 rounded-md border bg-background px-3 text-sm" />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-medium">
+                    Como foi capturada
+                    <select value={sourceMethod} onChange={(event) => setSourceMethod(event.target.value as ProvenanceMethod)} className="min-h-11 rounded-md border bg-background px-3 text-sm">
+                      <option value="site-oficial">Site oficial</option>
+                      <option value="instagram-oficial">Instagram oficial</option>
+                      <option value="google-maps">Google Maps</option>
+                      <option value="visita-presencial">Visita presencial</option>
+                      <option value="telefone">Telefone</option>
+                      <option value="outro">Outro</option>
+                    </select>
+                  </label>
+                </div>
+                {sourceError ? (
+                  <p role="alert" className="text-sm text-destructive">{sourceError}</p>
+                ) : (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {(() => {
+                      const birth = birthProvenanceSources({
+                        website: form.watch("website"),
+                        instagram: form.watch("instagram"),
+                        facebook: form.watch("facebook"),
+                      });
+                      const explicit = explicitCaptureSource({ url: sourceUrl, method: sourceMethod });
+                      const sources = [...birth, ...(explicit.source ? [explicit.source] : [])];
+                      const verdict = provenanceVerdict({ sources });
+                      return verdict === "verificado"
+                        ? "Fonte: link oficial declarado — empresa nasce verificada."
+                        : verdict === "fonte-unica"
+                          ? "Fonte registrada: ainda falta uma segunda fonte independente ou a confirmação do dono pra verificar."
+                          : "Sem fonte: a empresa nasce sem selo e entra na fila de recaptura.";
+                    })()}
+                  </p>
+                )}
+              </fieldset>
               <p className="bcr-review-note">Após a publicação, você poderá atualizar os dados pela Central da empresa.</p>
               <div className="bcr-actions"><Button type="button" variant="outline" onClick={() => setCurrentStep(4)}>Voltar</Button><Button type="button" disabled={isCreating || creationOutcomeUncertain} onClick={() => void handleCreate()}>{creationOutcomeUncertain ? "Verifique suas empresas" : isCreating ? "Publicando..." : "Publicar empresa"} <ArrowRight aria-hidden="true" /></Button></div>
             </section>

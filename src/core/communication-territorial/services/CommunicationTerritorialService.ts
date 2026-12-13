@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 import { selectLooseRows } from "@/integrations/supabase";
 import { invokeSupabaseBroker } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
@@ -26,7 +27,7 @@ const COMMUNICATION_RPC_FUNCTION = "communication-rpc";
 
 function dbError(error: unknown, fallback: string): Error {
   if (error && typeof error === "object" && "message" in error) {
-    return new Error(String((error as { message?: unknown }).message ?? fallback));
+    return new Error(extractErrorMessage(error, fallback));
   }
   return new Error(fallback);
 }

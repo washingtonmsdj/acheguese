@@ -42,7 +42,7 @@ export const RideInfo = ({
           {departureTimeLabel ? (
             <div className="flex items-center gap-1.5">
               <Clock
-                className="h-3.5 w-3.5 text-category-mobility"
+                className="h-3.5 w-3.5 text-category-mobility-text"
                 aria-hidden="true"
               />
               <span>{departureTimeLabel}</span>

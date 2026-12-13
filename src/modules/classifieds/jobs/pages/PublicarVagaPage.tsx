@@ -61,6 +61,7 @@ import {
   PublishHeader,
   PublishPermissionBanner,
 } from "./publicarVaga.chrome";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 // ═════════════════════════════════════════════════════════════
 export default function PublicarVagaPage() {
@@ -251,7 +252,7 @@ export default function PublicarVagaPage() {
       activeLocationId,
     });
     if (validationError) {
-      toast.error(validationError.message);
+      toast.error(getFriendlyErrorMessage(validationError));
       setCurrentStep(validationError.step);
       return;
     }
@@ -311,10 +312,10 @@ export default function PublicarVagaPage() {
       toast.success("Vaga enviada para revisão com sucesso.");
       navigate(vagasListPath);
     } catch (error) {
-      const errorMessage =
-        error instanceof Error && error.message
-          ? error.message
-          : "Erro ao publicar vaga. Tente novamente.";
+      const errorMessage = getFriendlyErrorMessage(
+        error,
+        "Erro ao publicar vaga. Tente novamente.",
+      );
       toast.error(errorMessage);
     } finally {
       setPublishing(false);

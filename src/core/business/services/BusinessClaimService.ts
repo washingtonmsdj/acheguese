@@ -99,7 +99,8 @@ export const BusinessClaimService = {
           })
           .eq("id", existing.data.id)
           .eq("user_id", user.id)
-          .eq("status", "pendente");
+          .eq("status", "pendente")
+          .select("id");
 
         if (updated.error) {
           logger.error(
@@ -108,6 +109,11 @@ export const BusinessClaimService = {
           );
           throw new Error(
             "Nao foi possivel atualizar a comprovacao da reivindicacao.",
+          );
+        }
+        if (!updated.data?.length) {
+          throw new Error(
+            "Reivindicacao nao encontrada, ja analisada ou sem permissao.",
           );
         }
       }

@@ -14,6 +14,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { cn } from "@/shared/utils/cn";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface DeliveryBusinessContext {
   businessId: string;
@@ -163,7 +164,7 @@ export default function DeliveryManagementPage() {
   }, [ordersQuery]);
 
   useEffect(() => {
-    if (ordersQuery.error) toast.error(ordersQuery.error.message);
+    if (ordersQuery.error) toast.error(getFriendlyErrorMessage(ordersQuery.error, "Erro ao carregar as entregas. Tente novamente."));
   }, [ordersQuery.error]);
 
   const orders = useMemo(() => ordersQuery.data ?? [], [ordersQuery.data]);

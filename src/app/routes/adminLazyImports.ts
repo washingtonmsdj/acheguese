@@ -11,6 +11,7 @@ export const LocationsAdminPage = lazy(() =>
 );
 
 export const AdminLayout = lazy(() => import("@/modules/admin/pages/AdminLayout"));
+export const NotFound = lazy(() => import("@/app/pages/NotFound"));
 export const AdminDashboard = lazy(() => import("@/modules/admin/pages/AdminDashboard"));
 export const AdminBanners = lazy(() => import("@/modules/admin/pages/BannersPage"));
 export const AdminEmpresas = lazy(() => import("@/modules/admin/pages/AdminEmpresas"));

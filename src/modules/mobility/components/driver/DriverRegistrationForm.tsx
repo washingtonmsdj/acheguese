@@ -14,12 +14,23 @@ import {
   type DriverRegistrationFormValues,
 } from "@/core/mobility/utils/driverRegistration";
 import { getRecordValue } from "@/shared/utils/recordLookup";
+import {
+  DRIVER_DOCUMENT_LABELS,
+  driverDocumentSizeOutOfRange,
+  readDriverDocumentHeader,
+  validateDriverDocumentFile,
+  type DriverDocumentKind,
+} from "@/core/mobility/utils/driverDocuments";
+import type { DriverDocumentFiles } from "@/core/mobility/services/DriverDocumentService";
 
 interface DriverRegistrationFormProps {
   defaultValues?: DriverRegistrationDefaults;
   loading?: boolean;
   submitLabel?: string;
-  onSubmit: (input: DriverRegistrationInput) => void | Promise<void>;
+  onSubmit: (
+    input: DriverRegistrationInput,
+    documents: DriverDocumentFiles,
+  ) => void | Promise<void>;
 }
 
 const VEHICLE_TYPE_LABELS: Record<(typeof DRIVER_VEHICLE_TYPES)[number], string> = {
@@ -39,6 +50,7 @@ export function DriverRegistrationForm({
   const defaultCity = defaultValues?.city ?? null;
   const defaultAvatarUrl = defaultValues?.avatarUrl ?? null;
   const defaultState = defaultValues?.state ?? null;
+  const defaultVehicleType = defaultValues?.vehicleType;
 
   const [form, setForm] = useState<DriverRegistrationFormValues>(() =>
     createDriverRegistrationFormValues(defaultValues),
@@ -51,9 +63,17 @@ export function DriverRegistrationForm({
         city: defaultCity,
         avatarUrl: defaultAvatarUrl,
         state: defaultState,
+        vehicleType: defaultVehicleType,
       }),
     );
-  }, [defaultAvatarUrl, defaultCity, defaultName, defaultState]);
+  }, [defaultAvatarUrl, defaultCity, defaultName, defaultState, defaultVehicleType]);
+
+  const [documents, setDocuments] = useState<
+    Partial<Record<DriverDocumentKind, File>>
+  >({});
+  const [documentErrors, setDocumentErrors] = useState<
+    Partial<Record<DriverDocumentKind, string>>
+  >({});
 
   const updateField = <K extends keyof DriverRegistrationFormValues>(
     field: K,
@@ -62,9 +82,53 @@ export function DriverRegistrationForm({
     setForm((current) => ({ ...current, [field]: value }));
   };
 
+  const handleDocumentChange = async (
+    kind: DriverDocumentKind,
+    file: File | null,
+  ) => {
+    if (!file) {
+      setDocuments((current) => ({ ...current, [kind]: undefined }));
+      setDocumentErrors((current) => ({
+        ...current,
+        [kind]: "Selecione a foto do documento.",
+      }));
+      return;
+    }
+    const header = driverDocumentSizeOutOfRange(file.size)
+      ? new Uint8Array(0)
+      : await readDriverDocumentHeader(file);
+    const validation = validateDriverDocumentFile({
+      size: file.size,
+      declaredType: file.type,
+      header,
+    });
+    if (!validation.ok) {
+      setDocuments((current) => ({ ...current, [kind]: undefined }));
+      setDocumentErrors((current) => ({
+        ...current,
+        [kind]: validation.error,
+      }));
+      return;
+    }
+    setDocuments((current) => ({ ...current, [kind]: file }));
+    setDocumentErrors((current) => ({ ...current, [kind]: undefined }));
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await onSubmit(parseDriverRegistrationForm(form, defaultValues));
+    const { cnh, crlv } = documents;
+    if (!cnh || !crlv) {
+      setDocumentErrors((current) => ({
+        cnh: current.cnh ?? (!cnh ? "Selecione a foto do documento." : undefined),
+        crlv:
+          current.crlv ?? (!crlv ? "Selecione a foto do documento." : undefined),
+      }));
+      return;
+    }
+    await onSubmit(parseDriverRegistrationForm(form, defaultValues), {
+      cnhFile: cnh,
+      crlvFile: crlv,
+    });
   };
 
   return (
@@ -210,6 +274,43 @@ export function DriverRegistrationForm({
           required
           disabled={loading}
         />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {(Object.keys(DRIVER_DOCUMENT_LABELS) as DriverDocumentKind[]).map(
+          (kind) => (
+            <div key={kind} className="space-y-1.5">
+              <Label className="text-xs" htmlFor={`driver-document-${kind}`}>
+                {DRIVER_DOCUMENT_LABELS[kind]}
+              </Label>
+              <Input
+                id={`driver-document-${kind}`}
+                type="file"
+                accept="image/jpeg,image/png"
+                className="min-h-[44px]"
+                onChange={(event) =>
+                  void handleDocumentChange(
+                    kind,
+                    event.target.files?.[0] ?? null,
+                  )
+                }
+                required
+                disabled={loading}
+                aria-invalid={documentErrors[kind] ? true : undefined}
+              />
+              {documents[kind] ? (
+                <p className="text-xs text-muted-foreground">
+                  {documents[kind]?.name}
+                </p>
+              ) : null}
+              {documentErrors[kind] ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {documentErrors[kind]}
+                </p>
+              ) : null}
+            </div>
+          ),
+        )}
       </div>
 
       <div className="rounded-xl border border-warning/20 bg-warning/10 p-3">

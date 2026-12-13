@@ -54,7 +54,7 @@ export function DriverStatsPanel({ stats }: DriverStatsPanelProps) {
       label: "Horas hoje",
       value: `${stats.onlineHoursToday}h`,
       icon: Clock,
-      color: "text-category-poll",
+      color: "text-category-poll-text",
       bg: "bg-category-poll/10",
     },
   ];

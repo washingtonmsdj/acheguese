@@ -15,6 +15,7 @@ import { buildPublicTerritoryBaseUrlFromInput } from "@/core/routing/utils/terri
 import { COMMUNITY_INTEREST_ANTI_ABUSE_CONFIG } from "@/shared/config/security.config";
 import { TurnstileWidget } from "@/shared/components/security/TurnstileWidget";
 import { slugifyTerritory } from "@/shared/utils/slugify";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
 const TURNSTILE_REQUIRED =
@@ -126,7 +127,7 @@ export default function CommunityIndicationPage() {
       setTurnstileGeneration((value) => value + 1);
       setSubmitState({
         status: "error",
-        message: error instanceof Error ? error.message : "Não foi possível enviar agora.",
+        message: getFriendlyErrorMessage(error, "Não foi possível enviar agora."),
       });
     }
   };

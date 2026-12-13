@@ -3,10 +3,12 @@
 // Provider: Replicate / cuuupid/idm-vton.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import {
   AI_RATE_LIMITS,
   dataUrlToImageBytes,
-  isAllowedImageReference,
+  fetchFollowingAllowedRedirects,
+  isAllowedReplicateImageReference,
   isAllowedTryOnProductImageReference,
 } from "../_ai/requestGuards.ts";
 import { requireOperationalAccount } from "../_shared/accountOperational.ts";
@@ -17,6 +19,15 @@ import {
   readJsonBody,
   requireHttpMethod,
 } from "../_shared/security.ts";
+import {
+  fetchWithoutRedirect,
+  readResponseBytesWithLimit,
+  readResponseTextWithLimit,
+} from "../_shared/url_validation.ts";
+
+// Teto dos downloads de imagem (produto e saída do provedor): imagem
+// legítima do try-on fica bem abaixo; corpo gigante não vira OOM.
+const MAX_DOWNLOADED_IMAGE_BYTES = 10 * 1024 * 1024;
 
 function responseHeaders(req: Request): Record<string, string> {
   return getAllSecurityHeaders("POST, OPTIONS", req);
@@ -171,16 +182,21 @@ async function replicateRequest(path: string, init?: RequestInit): Promise<unkno
   if (!token) throw new Error("REPLICATE_API_TOKEN nao esta configurado no backend.");
   if (!token.startsWith("r8_")) throw new Error("REPLICATE_API_TOKEN invalido no backend.");
 
-  const resp = await fetch(`https://api.replicate.com/v1${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
+  const resp = await fetchWithoutRedirect(
+    `https://api.replicate.com/v1${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
     },
-  });
+    fetch,
+    { timeoutMs: 30_000 },
+  );
 
-  const text = await resp.text();
+  const text = await readResponseTextWithLimit(resp, 2 * 1024 * 1024);
   let data: unknown = null;
   if (text) {
     try {
@@ -200,12 +216,16 @@ async function replicateRequest(path: string, init?: RequestInit): Promise<unkno
   return data;
 }
 
-async function makeImageAvailableToReplicate(imageUrl: string): Promise<string> {
-  if (!isAllowedImageReference(imageUrl) || imageUrl.startsWith("data:")) {
+async function makeImageAvailableToReplicate(imageUrl: string, userId: string): Promise<string> {
+  // Allowlist de storage do próprio usuário em TODOS os saltos: redirect do
+  // storage para fora da allowlist é recusado antes de buscar (SSRF).
+  const isAllowed = (candidate: string) =>
+    isAllowedTryOnProductImageReference(candidate, userId, SUPABASE_URL);
+  if (!isAllowed(imageUrl)) {
     throw new Error("URL da imagem do produto invalida.");
   }
 
-  const sourceResp = await fetch(imageUrl, {
+  const sourceResp = await fetchFollowingAllowedRedirects(imageUrl, isAllowed, {
     headers: {
       "User-Agent": "acheguese-tryon/1.0",
       Accept: "image/*",
@@ -216,14 +236,16 @@ async function makeImageAvailableToReplicate(imageUrl: string): Promise<string> 
   }
 
   const contentType = sourceResp.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-  const bytes = await sourceResp.arrayBuffer();
-  if (bytes.byteLength < 1024) {
+  const data = await readResponseBytesWithLimit(
+    sourceResp,
+    MAX_DOWNLOADED_IMAGE_BYTES,
+  );
+  if (data.byteLength < 1024) {
     throw new Error("Imagem do produto parece invalida ou vazia.");
   }
 
   let binary = "";
   const chunk = 0x8000;
-  const data = new Uint8Array(bytes);
   for (let i = 0; i < data.length; i += chunk) {
     binary += String.fromCharCode(...data.subarray(i, i + chunk));
   }
@@ -259,6 +281,7 @@ async function waitForPrediction(prediction: ReplicatePrediction): Promise<Repli
 
 async function callReplicateTryOn(
   productImageUrl: string,
+  userId: string,
   category: Category,
   gender: string,
   style: string,
@@ -277,7 +300,7 @@ async function callReplicateTryOn(
         crop: true,
         seed,
         steps: 30,
-        garm_img: await makeImageAvailableToReplicate(productImageUrl),
+        garm_img: await makeImageAvailableToReplicate(productImageUrl, userId),
         human_img: humanImageForGender(gender, seed),
         category: categoryToReplicateCategory(category),
         garment_des: garmentDescription(category, style),
@@ -294,15 +317,23 @@ async function callReplicateTryOn(
 async function imageRefToBytes(imageRef: string): Promise<{ bytes: Uint8Array; mime: string }> {
   if (imageRef.startsWith("data:")) return dataUrlToImageBytes(imageRef);
 
-  if (!isAllowedImageReference(imageRef)) {
+  // Saída do Replicate só do host de entrega dele, redirect revalidado:
+  // resposta do provedor não pode apontar o servidor para outro host.
+  if (!isAllowedReplicateImageReference(imageRef)) {
     throw new Error("URL de imagem gerada invalida.");
   }
 
-  const imgResp = await fetch(imageRef);
+  const imgResp = await fetchFollowingAllowedRedirects(
+    imageRef,
+    isAllowedReplicateImageReference,
+  );
   if (!imgResp.ok) throw new Error(`Falha ao baixar imagem gerada: HTTP ${imgResp.status}`);
 
   const mime = imgResp.headers.get("content-type")?.split(";")[0] || "image/png";
-  const bytes = new Uint8Array(await imgResp.arrayBuffer());
+  const bytes = await readResponseBytesWithLimit(
+    imgResp,
+    MAX_DOWNLOADED_IMAGE_BYTES,
+  );
   return { bytes, mime };
 }
 
@@ -332,9 +363,9 @@ Deno.serve(async (req) => {
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+    const userClient = createClient(SUPABASE_URL, ANON_KEY, withServerSupabaseFetch({
       global: { headers: { Authorization: authHeader } },
-    });
+    }));
 
     const { data: userRes } = await userClient.auth.getUser();
     const user = userRes?.user;
@@ -359,7 +390,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE, withServerSupabaseFetch());
     const accountOperationalError = await requireOperationalAccount(
       admin,
       user.id,
@@ -408,6 +439,7 @@ Deno.serve(async (req) => {
         for (let i = 0; i < variations; i++) {
           const imageRef = await callReplicateTryOn(
             assertTryOnProductImageUrl(gen.product_image_url, user.id),
+            user.id,
             gen.category as Category,
             gen.target_gender,
             gen.style,

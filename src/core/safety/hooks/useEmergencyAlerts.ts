@@ -12,6 +12,7 @@ import type {
   SafetyFilter,
   EmergencyAlertStatus,
 } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useEmergencyAlerts(filter?: SafetyFilter) {
   const [alerts, setAlerts] = useState<EmergencyAlert[]>([]);
@@ -26,7 +27,7 @@ export function useEmergencyAlerts(filter?: SafetyFilter) {
       setAlerts(data);
     } catch (err) {
       logger.error('[useEmergencyAlerts] Error fetching alerts:', err);
-      setError(err instanceof Error ? err.message : 'Erro ao carregar alertas');
+      setError(getFriendlyErrorMessage(err, 'Erro ao carregar alertas'));
     } finally {
       setLoading(false);
     }

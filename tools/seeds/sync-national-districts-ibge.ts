@@ -1,5 +1,7 @@
 import fetch from "node-fetch";
 import { createServiceRoleClient, loadSupabaseScriptEnv } from "../supabase/supabase-client";
+import { readResponseJsonBounded } from "../_shared/bounded-response.mjs";
+import { boundedFetchInit } from "../_shared/bounded-fetch.mjs";
 
 loadSupabaseScriptEnv();
 
@@ -111,13 +113,26 @@ async function fetchAllLocationsByType(type: "state" | "city" | "district"): Pro
 }
 
 async function fetchIbgeDistricts(): Promise<IbgeDistrictRow[]> {
-  const response = await fetch(IBGE_DISTRICTS_URL);
+  // Timeout de 120s e redirect recusado via política única das
+  // ferramentas (onda 19): a lista nacional é grande (teto de 32 MB
+  // da onda 18), então o prazo é folgado — mas finito; antes a seed
+  // pendurava pra sempre num IBGE que não responde.
+  const response = await fetch(
+    IBGE_DISTRICTS_URL,
+    boundedFetchInit(undefined, 120_000),
+  );
 
   if (!response.ok) {
     throw new Error(`Falha ao buscar distritos do IBGE: HTTP ${response.status}`);
   }
 
-  const data = (await response.json()) as unknown;
+  // Teto de 32 MB durante a leitura (onda 18): a lista nacional de
+  // distritos é grande por natureza, mas finita; corpo maior é fora
+  // do contrato e não vai inteiro pra memória.
+  const data = (await readResponseJsonBounded(
+    response,
+    32 * 1024 * 1024,
+  )) as unknown;
   if (!Array.isArray(data)) {
     throw new Error("Resposta inválida do IBGE para distritos.");
   }
@@ -136,15 +151,28 @@ async function geocodeMunicipalityCenter(
     `&limit=${encodeURIComponent(NOMINATIM_DEFAULT_LIMIT)}` +
     `&q=${query}`;
 
-  const response = await fetch(url, {
-    headers: {
-      "User-Agent": NOMINATIM_USER_AGENT,
-      Accept: "application/json",
-    },
-  });
+  // Timeout de 30s e redirect recusado via política única das
+  // ferramentas (onda 19), como nas demais seeds.
+  const response = await fetch(
+    url,
+    boundedFetchInit(
+      {
+        headers: {
+          "User-Agent": NOMINATIM_USER_AGENT,
+          Accept: "application/json",
+        },
+      },
+      30_000,
+    ),
+  );
 
   if (!response.ok) return null;
-  const payload = (await response.json()) as Array<{ lat?: string; lon?: string }>;
+  // Teto de 1 MB durante a leitura (onda 18): geocodificação pede
+  // limite=1; corpo maior é fora do contrato.
+  const payload = (await readResponseJsonBounded(
+    response,
+    1024 * 1024,
+  )) as Array<{ lat?: string; lon?: string }>;
   const first = payload[0];
   const lat = Number(first?.lat);
   const lng = Number(first?.lon);

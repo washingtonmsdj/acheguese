@@ -7,6 +7,7 @@ import { logger } from '@/shared/utils/logger';
 import { useState, useEffect, useCallback } from 'react';
 import { safetyEvidenceService } from '../services/SafetyEvidenceService';
 import type { SafetyEvidence, UploadSafetyEvidenceInput } from '../types';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useSafetyEvidence(incidentId?: string) {
   const [evidence, setEvidence] = useState<SafetyEvidence[]>([]);
@@ -24,7 +25,7 @@ export function useSafetyEvidence(incidentId?: string) {
       setEvidence(data);
     } catch (err) {
       logger.error('[useSafetyEvidence] Error fetching evidence:', err);
-      setError(err instanceof Error ? err.message : 'Erro ao carregar evidências');
+      setError(getFriendlyErrorMessage(err, 'Erro ao carregar evidências'));
     } finally {
       setLoading(false);
     }

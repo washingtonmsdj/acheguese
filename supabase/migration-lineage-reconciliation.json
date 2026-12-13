@@ -257,7 +257,8 @@
     "20261113090000",
     "20261113090500",
     "20261113091000",
-    "20261208160000"
+    "20261208160000",
+    "20261212124500"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -270,6 +271,11 @@
       "version": "20261208160000",
       "file": "20261208160000_reinforce_deletion_write_guards_and_signup_function_acl.sql",
       "reason": "Forward-only security repair: refresh pending-deletion write guards for all public tables and close the browser execution ACL gap on the signup trigger."
+    },
+    {
+      "version": "20261212124500",
+      "file": "20261212124500_align_quiet_hours_queue_defer.sql",
+      "reason": "Quiet hours: align SQL is_in_quiet_hours with edge TS (America/Sao_Paulo, overnight window belongs to start day) and defer notification outbox items to window end instead of delivering/suppressing; transactional and urgent never wait."
     }
   ]
 }

@@ -398,7 +398,10 @@ export default function PrivacySettingsPage() {
   if (exportView) {
     return (
       <>
-        <Helmet><title>Exportar meus dados | Achegue-se</title></Helmet>
+        <Helmet>
+          <meta name="robots" content="noindex, nofollow" />
+          <title>Exportar meus dados | Achegue-se</title>
+        </Helmet>
         <AccountSettingsShell title="Uma cópia dos seus dados" description="Baixe os dados disponibilizados para a sua conta.">
           <Surface className="px-4 sm:px-5">
             <ExportItem icon={<FileText className="h-5 w-5" aria-hidden="true" />} title="Dados da conta" description="Suas informações básicas." />
@@ -449,7 +452,10 @@ export default function PrivacySettingsPage() {
   if (historyView) {
     return (
       <>
-        <Helmet><title>Histórico de consentimentos | Achegue-se</title></Helmet>
+        <Helmet>
+          <meta name="robots" content="noindex, nofollow" />
+          <title>Histórico de consentimentos | Achegue-se</title>
+        </Helmet>
         <AccountSettingsShell title="Histórico de consentimentos" description="Consulte os registros disponibilizados para suas escolhas de privacidade.">
           {historyLoading ? (
             <Surface className="flex min-h-32 items-center justify-center p-5">
@@ -476,7 +482,10 @@ export default function PrivacySettingsPage() {
 
   return (
     <>
-      <Helmet><title>Privacidade e dados | Achegue-se</title></Helmet>
+      <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
+        <title>Privacidade e dados | Achegue-se</title>
+      </Helmet>
       <AccountSettingsShell
         title={scheduled ? "Exclusão da conta solicitada" : "Privacidade e dados"}
         desktopTitle={scheduled ? "Exclusão da conta solicitada" : "Suas escolhas, seus dados"}

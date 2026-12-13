@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   Clock,
   FileText,
   Images,
@@ -21,11 +22,12 @@ export interface BusinessManagementNavigationItem {
     | "location"
     | "catalog"
     | "dados"
-    | "configuracoes";
+    | "configuracoes"
+    | "pedidos";
   label: string;
   mobileLabel: string;
   icon: LucideIcon;
-  owner: "business";
+  owner: "business" | "mobility";
   group: "management";
   order: number;
   routePath: string;
@@ -121,5 +123,16 @@ export const businessManagementNavigation: readonly BusinessManagementNavigation
       order: 7,
       routePath: "configuracoes",
       buildRoute: businessManagementRoutes.configuracoes,
+    },
+    {
+      id: "pedidos",
+      label: "Pedidos",
+      mobileLabel: "Pedidos",
+      icon: ClipboardList,
+      owner: "mobility",
+      group: "management",
+      order: 8,
+      routePath: "pedidos",
+      buildRoute: businessManagementRoutes.pedidos,
     },
   ];

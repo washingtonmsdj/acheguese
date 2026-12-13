@@ -25,6 +25,11 @@ function normalizeCategory(value: unknown): NotificationCategory {
     : "social";
 }
 
+function normalizeDate(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  return Number.isNaN(Date.parse(value)) ? undefined : value;
+}
+
 function normalizeMetadata(value: unknown, alternateValue: unknown): NotificationMetadata {
   const candidate = value ?? alternateValue;
   if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
@@ -47,10 +52,9 @@ export function normalizeNotification(record: Record<string, unknown>): Notifica
     action_url: typeof record.action_url === "string" ? record.action_url : undefined,
     action_label:
       typeof record.action_label === "string" ? record.action_label : undefined,
-    created_at: typeof record.created_at === "string" ? record.created_at : "",
-    updated_at:
-      typeof record.updated_at === "string" ? record.updated_at : undefined,
-    deleted_at: typeof record.deleted_at === "string" ? record.deleted_at : null,
-    read_at: typeof record.read_at === "string" ? record.read_at : undefined,
+    created_at: normalizeDate(record.created_at) ?? "",
+    updated_at: normalizeDate(record.updated_at),
+    deleted_at: normalizeDate(record.deleted_at) ?? null,
+    read_at: normalizeDate(record.read_at),
   };
 }

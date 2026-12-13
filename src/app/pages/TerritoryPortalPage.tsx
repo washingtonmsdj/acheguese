@@ -1,6 +1,5 @@
 import { EntityStatus } from "@/shared/types/enums";
 import { lazy, Suspense, useMemo, type ComponentType, type FormEvent } from "react";
-import { Helmet } from "react-helmet-async";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -228,13 +227,13 @@ export default function TerritoryPortalPage({
 
   return (
     <div className={`pt-page${activeView === "home" ? " pt-page-home" : ""}`}>
-      <Helmet>
-        <title>{activeViewLabel} | Achegue-se</title>
-        <meta
-          name="description"
-          content={`Explore empresas, mapa, busca e o que está perto de você em ${territoryName}.`}
-        />
-      </Helmet>
+      {/* Sem <Helmet> aqui de proposito: esta pagina so renderiza
+          dentro do TerritorialLayout, onde o TerritorialSEO
+          (buildTerritorialMetadata, o SSOT) e o dono unico do head de
+          todas as views do portal. Um Helmet interno vencia o titulo do
+          SSOT nas views mapa/perto-de-mim e deixava a superficie com
+          duas fontes de verdade pro <head> (provado em runtime, SEO
+          onda 27 — mesma classe das ondas 24 e 26). */}
 
       <a className="pt-skip-link" href="#pt-content">
         Pular para o conteúdo
@@ -267,6 +266,7 @@ export default function TerritoryPortalPage({
             >
               {activeView === "map" ? (
                 <TerritoryMapExperience
+                  embedded
                   resolved={resolvedTerritory}
                   activeMemberIds={activeMemberIds}
                 />
@@ -275,7 +275,7 @@ export default function TerritoryPortalPage({
                 <TerritoryBusinessExperience embedded />
               ) : null}
               {activeView === "nearby" ? (
-                <TerritoryNearbyExperience />
+                <TerritoryNearbyExperience embedded />
               ) : null}
               {activeView === "search" ? (
                 <TerritorySearchExperience embedded />

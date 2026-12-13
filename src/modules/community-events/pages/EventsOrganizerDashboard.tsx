@@ -38,6 +38,7 @@ import {
   EventsOrganizerStatsSection,
 } from './EventsOrganizerDashboardSections';
 import { eventPublicRoutes } from '@/core/community-events/routes/eventPublicRoutes';
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function EventsOrganizerDashboard() {
   const navigate = useNavigate();
@@ -175,7 +176,7 @@ export default function EventsOrganizerDashboard() {
     } catch (error) {
       toast({
         title: 'Erro ao duplicar evento',
-        description: error instanceof Error ? error.message : 'Nao foi possivel duplicar o evento.',
+        description: getFriendlyErrorMessage(error, 'Nao foi possivel duplicar o evento.'),
         variant: 'destructive',
       });
     }
@@ -199,7 +200,7 @@ export default function EventsOrganizerDashboard() {
     } catch (error) {
       toast({
         title: 'Erro ao excluir evento',
-        description: error instanceof Error ? error.message : 'Nao foi possivel excluir o evento.',
+        description: getFriendlyErrorMessage(error, 'Nao foi possivel excluir o evento.'),
         variant: 'destructive',
       });
     }
@@ -304,7 +305,7 @@ export default function EventsOrganizerDashboard() {
     } catch (error) {
       toast({
         title: 'Falha ao confirmar check-in',
-        description: error instanceof Error ? error.message : 'Não foi possível confirmar o check-in.',
+        description: getFriendlyErrorMessage(error, 'Não foi possível confirmar o check-in.'),
         variant: 'destructive',
       });
     } finally {
@@ -340,7 +341,7 @@ export default function EventsOrganizerDashboard() {
     } catch (error) {
       toast({
         title: 'QR inválido',
-        description: error instanceof Error ? error.message : 'Formato inválido.',
+        description: getFriendlyErrorMessage(error, 'Formato inválido.'),
         variant: 'destructive',
       });
       return;
@@ -374,7 +375,7 @@ export default function EventsOrganizerDashboard() {
     } catch (error) {
       toast({
         title: 'Falha ao validar QR',
-        description: error instanceof Error ? error.message : 'Não foi possível validar o QR.',
+        description: getFriendlyErrorMessage(error, 'Não foi possível validar o QR.'),
         variant: 'destructive',
       });
     } finally {
@@ -439,7 +440,7 @@ export default function EventsOrganizerDashboard() {
     } catch (error) {
       toast({
         title: 'Falha ao validar QR',
-        description: error instanceof Error ? error.message : 'Não foi possível validar o QR.',
+        description: getFriendlyErrorMessage(error, 'Não foi possível validar o QR.'),
         variant: 'destructive',
       });
     } finally {
@@ -510,7 +511,7 @@ export default function EventsOrganizerDashboard() {
       } catch (error) {
         setScannerError(
           error instanceof Error
-            ? `Não foi possível acessar a câmera: ${error.message}`
+            ? `Não foi possível acessar a câmera: ${getFriendlyErrorMessage(error)}`
             : 'Não foi possível acessar a câmera.'
         );
       }

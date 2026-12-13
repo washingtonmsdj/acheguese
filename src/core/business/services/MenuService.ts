@@ -11,6 +11,30 @@ import { PlanTier, type PlanEntitlements } from '@/core/billing/types';
 import { isMediaAssetReference, resolveMediaAssetSource } from '@/core/media';
 import { PAGINATION } from '@/shared/constants';
 import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import {
+  parseMenuPrice,
+  parsePriceAdjustment,
+  isValidMenuPrice,
+  isValidPriceAdjustment,
+} from './menuMoney';
+
+function mapMenuVariation(row: LooseRow): MenuItemVariation {
+  return {
+    ...(row as unknown as MenuItemVariation),
+    price_adjustment: parsePriceAdjustment(row.price_adjustment) ?? 0,
+  };
+}
+
+function mapMenuAddon(row: LooseRow): MenuItemAddon {
+  return {
+    ...(row as unknown as MenuItemAddon),
+    price: parseMenuPrice(row.price) ?? 0,
+  };
+}
+  provenanceFromMetadata,
+  recordProvenanceSources,
+  type DataProvenance,
+} from '../dataProvenance';
 
 type QueryResult<T> = Promise<{ data: T; error: { code?: string; message?: string } | null; count?: number | null }>;
 
@@ -101,6 +125,8 @@ export interface MenuItem {
   tags: string[] | null;
   allergens: string[] | null;
   nutritional_info: Record<string, unknown> | null;
+  /** Fontes da captação do item (metadata.provenance). */
+  provenance?: DataProvenance;
   created_at: string;
   updated_at: string;
 }
@@ -182,6 +208,7 @@ function buildMenuItemMetadata(params: {
   stockQuantity?: number | null;
   stockAlertThreshold?: number | null;
   nutritionalInfo?: LooseRow;
+  provenance?: unknown;
   preserveExisting?: boolean;
 }): LooseRow {
   const {
@@ -190,6 +217,7 @@ function buildMenuItemMetadata(params: {
     stockQuantity,
     stockAlertThreshold,
     nutritionalInfo = {},
+    provenance,
     preserveExisting = false,
   } = params;
 
@@ -217,6 +245,18 @@ function buildMenuItemMetadata(params: {
     nextMetadata.pizza_visual = nutritionalInfo.pizza_visual;
   } else if (!preserveExisting && currentMetadata.pizza_visual !== undefined) {
     nextMetadata.pizza_visual = currentMetadata.pizza_visual;
+  }
+
+  // Proveniência da captação: fonte nova funde com a registrada e edição
+  // de tags/estoque/nutrição nunca apaga a fonte que sustenta o preço.
+  const withProvenance = recordProvenanceSources(
+    { ...nextMetadata, provenance: currentMetadata.provenance },
+    provenance,
+  );
+  if (withProvenance.provenance !== undefined) {
+    nextMetadata.provenance = withProvenance.provenance;
+  } else {
+    delete nextMetadata.provenance;
   }
 
   return nextMetadata;
@@ -267,7 +307,7 @@ function mapMenuItem(row: LooseRow, menuId?: string | null): MenuItem {
     category_id: typeof row.category_id === 'string' ? row.category_id : null,
     name: String(row.name ?? ''),
     description: typeof row.description === 'string' ? row.description : null,
-    price: Number(row.price ?? row.base_price ?? 0),
+    price: parseMenuPrice(row.price) ?? parseMenuPrice(row.base_price) ?? 0,
     image_url: resolveMediaAssetSource(rawImage),
     image_reference: imageReference,
     display_order: typeof row.display_order === 'number' ? row.display_order : 0,
@@ -298,6 +338,7 @@ function mapMenuItem(row: LooseRow, menuId?: string | null): MenuItem {
         : null,
     allergens: Array.isArray(row.allergens) ? (row.allergens as string[]) : null,
     nutritional_info: asRecord(nutritionalInfo),
+    provenance: provenanceFromMetadata(metadata),
     created_at: String(row.created_at ?? ''),
     updated_at: String(row.updated_at ?? ''),
   };
@@ -572,14 +613,19 @@ export const MenuService = {
         return { data: null, error: 'Seu plano não permite gerenciar categorias.' };
       }
 
-      const { error } = await db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada e apagado — sucesso falso.
+      const { data, error } = await db
     .from('menu_categories')
         .delete()
-        .eq('id', categoryId);
+        .eq('id', categoryId)
+        .select('id');
 
       if (error) {
         logger.error('[MenuService] deleteCategory error', error);
         return { data: null, error: error.message };
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return { data: null, error: 'Categoria nao encontrado(a) ou sem permissao para excluir.' };
       }
 
       return { data: true, error: null };
@@ -601,14 +647,18 @@ export const MenuService = {
       }
 
       for (const update of updates) {
-        const { error } = await db
+        const { data, error } = await db
     .from('menu_categories')
           .update({ display_order: update.display_order })
-          .eq('id', update.id);
+          .eq('id', update.id)
+          .select('id');
 
         if (error) {
           logger.error('[MenuService] reorderCategories error', error);
           return { data: null, error: error.message };
+        }
+        if (!Array.isArray(data) || data.length === 0) {
+          return { data: null, error: 'Categoria nao encontrada ou sem permissao para reordenar.' };
         }
       }
 
@@ -736,6 +786,8 @@ export const MenuService = {
     tags?: string[];
     allergens?: string[];
     nutritional_info?: Record<string, unknown>;
+    /** Fontes da captação; só fonte válida é gravada. */
+    provenance?: DataProvenance;
   }): Promise<ServiceResult<MenuItem>> {
     try {
       const context = await getPlanContextByMenuId(input.menu_id);
@@ -780,6 +832,13 @@ export const MenuService = {
         }
       }
 
+      if (!isValidMenuPrice(input.price)) {
+        return {
+          data: null,
+          error: 'Preço do item inválido: use um valor maior ou igual a zero, com no máximo duas casas decimais.',
+        };
+      }
+
       const { data, error } = await db
     .from('menu_items')
         .insert({
@@ -807,6 +866,7 @@ export const MenuService = {
             stockQuantity: input.stock_quantity ?? null,
             stockAlertThreshold: input.stock_alert_threshold ?? null,
             nutritionalInfo,
+            provenance: input.provenance,
           }),
           is_available: input.is_available ?? true,
           is_featured: false,
@@ -878,7 +938,15 @@ export const MenuService = {
 
       if (input.name !== undefined) updates.name = sanitizeString(input.name);
       if (input.description !== undefined) updates.description = input.description ? sanitizeString(input.description) : null;
-      if (input.price !== undefined) updates.base_price = input.price;
+      if (input.price !== undefined) {
+        if (!isValidMenuPrice(input.price)) {
+          return {
+            data: null,
+            error: 'Preço do item inválido: use um valor maior ou igual a zero, com no máximo duas casas decimais.',
+          };
+        }
+        updates.base_price = input.price;
+      }
       if (input.image_url !== undefined) updates.image_url = input.image_url;
       if (input.category_id !== undefined) updates.category_id = input.category_id;
       if (input.display_order !== undefined) updates.display_order = input.display_order;
@@ -902,7 +970,8 @@ export const MenuService = {
         input.tags !== undefined ||
         input.stock_quantity !== undefined ||
         input.stock_alert_threshold !== undefined ||
-        input.nutritional_info !== undefined
+        input.nutritional_info !== undefined ||
+        input.provenance !== undefined
       ) {
         updates.metadata = buildMenuItemMetadata({
           currentMetadata: {
@@ -910,11 +979,13 @@ export const MenuService = {
             stock_quantity: currentItem.stock_quantity,
             stock_alert_threshold: currentItem.stock_alert_threshold,
             pizza_visual: currentItem.nutritional_info?.pizza_visual,
+            provenance: currentItem.provenance,
           },
           tags: input.tags,
           stockQuantity: input.stock_quantity,
           stockAlertThreshold: input.stock_alert_threshold,
           nutritionalInfo,
+          provenance: input.provenance,
           preserveExisting: true,
         });
       }
@@ -939,14 +1010,19 @@ export const MenuService = {
 
   async deleteItem(itemId: string): Promise<ServiceResult<boolean>> {
     try {
-      const { error } = await db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada e apagado — sucesso falso.
+      const { data, error } = await db
     .from('menu_items')
         .delete()
-        .eq('id', itemId);
+        .eq('id', itemId)
+        .select('id');
 
       if (error) {
         logger.error('[MenuService] deleteItem error', error);
         return { data: null, error: error.message };
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return { data: null, error: 'Item nao encontrado(a) ou sem permissao para excluir.' };
       }
 
       return { data: true, error: null };
@@ -972,7 +1048,10 @@ export const MenuService = {
         return { data: null, error: error.message };
       }
 
-      return { data: data as MenuItemVariation[], error: null };
+      return {
+        data: (data ?? []).map((row) => mapMenuVariation(asRecord(row))),
+        error: null,
+      };
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) };
     }
@@ -993,6 +1072,13 @@ export const MenuService = {
         return { data: null, error: 'Seu plano não permite variações de item.' };
       }
 
+      if (!isValidPriceAdjustment(input.price_adjustment)) {
+        return {
+          data: null,
+          error: 'Ajuste de preço da variação inválido: use um valor com no máximo duas casas decimais.',
+        };
+      }
+
       const { data, error } = await db
     .from('menu_item_variants')
         .insert({
@@ -1011,7 +1097,7 @@ export const MenuService = {
         return { data: null, error: error.message };
       }
 
-      return { data: data as MenuItemVariation, error: null };
+      return { data: mapMenuVariation(asRecord(data)), error: null };
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) };
     }
@@ -1019,14 +1105,19 @@ export const MenuService = {
 
   async deleteVariation(variationId: string): Promise<ServiceResult<boolean>> {
     try {
-      const { error } = await db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada e apagado — sucesso falso.
+      const { data, error } = await db
     .from('menu_item_variants')
         .delete()
-        .eq('id', variationId);
+        .eq('id', variationId)
+        .select('id');
 
       if (error) {
         logger.error('[MenuService] deleteVariation error', error);
         return { data: null, error: error.message };
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return { data: null, error: 'Variacao nao encontrado(a) ou sem permissao para excluir.' };
       }
 
       return { data: true, error: null };
@@ -1048,7 +1139,10 @@ export const MenuService = {
         return { data: null, error: error.message };
       }
 
-      return { data: data as MenuItemAddon[], error: null };
+      return {
+        data: (data ?? []).map((row) => mapMenuAddon(asRecord(row))),
+        error: null,
+      };
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) };
     }
@@ -1070,6 +1164,13 @@ export const MenuService = {
         return { data: null, error: 'Seu plano não permite adicionais.' };
       }
 
+      if (!isValidMenuPrice(input.price)) {
+        return {
+          data: null,
+          error: 'Preço do adicional inválido: use um valor maior ou igual a zero, com no máximo duas casas decimais.',
+        };
+      }
+
       const { data, error } = await db
     .from('menu_item_addons')
         .insert({
@@ -1089,7 +1190,7 @@ export const MenuService = {
         return { data: null, error: error.message };
       }
 
-      return { data: data as MenuItemAddon, error: null };
+      return { data: mapMenuAddon(asRecord(data)), error: null };
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) };
     }
@@ -1097,14 +1198,19 @@ export const MenuService = {
 
   async deleteAddon(addonId: string): Promise<ServiceResult<boolean>> {
     try {
-      const { error } = await db
+      // Sem .select(), RLS filtrando a linha devolve error=null e nada e apagado — sucesso falso.
+      const { data, error } = await db
     .from('menu_item_addons')
         .delete()
-        .eq('id', addonId);
+        .eq('id', addonId)
+        .select('id');
 
       if (error) {
         logger.error('[MenuService] deleteAddon error', error);
         return { data: null, error: error.message };
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return { data: null, error: 'Adicional nao encontrado(a) ou sem permissao para excluir.' };
       }
 
       return { data: true, error: null };

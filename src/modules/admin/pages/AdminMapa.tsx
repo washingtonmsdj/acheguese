@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -149,7 +150,7 @@ export default function AdminMapa() {
       void snapshotQuery.refetch();
     },
     onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : "Falha ao resolver hotspot.";
+      const message = getFriendlyErrorMessage(error, "Falha ao resolver hotspot.");
       toast({
         title: "Falha na reconciliacao",
         description: message,

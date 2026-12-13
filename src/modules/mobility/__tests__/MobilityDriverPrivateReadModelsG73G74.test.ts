@@ -14,6 +14,132 @@ function sliceBetween(source: string, start: string, end: string): string {
   return source.slice(startIndex, endIndex);
 }
 
+// Verdict by own statement block (precedent: motoboy onda 15). The broker
+// handlers used to be cut with sliceBetween from one handler's signature to
+// the NEXT handler's signature, so the verdict depended on the declaration
+// order of handlers in mobility-rpc/index.ts: handleCreateDriverProfile is
+// declared before handleGetDriverEarningsHistory, so the end anchor searched
+// forward from the earnings handler was never found and the guard failed on
+// a correct broker. functionBlock extracts exactly one function — from its
+// own signature anchor to the closing brace of its own body — skipping
+// strings, template literals and comments while counting braces, so
+// reordering handlers cannot change the verdict. Declared scope: the
+// signature anchor ends at the opening paren of a plain parameter list (no
+// template literals or destructuring inside the signatures judged here),
+// and regex literals are not told apart from division; the broker handlers
+// judged here contain none.
+function functionBlock(source: string, signature: string): string {
+  const startIndex = source.indexOf(signature);
+  expect(startIndex).toBeGreaterThanOrEqual(0);
+
+  type Mode =
+    | "code"
+    | "single"
+    | "double"
+    | "template"
+    | "lineComment"
+    | "blockComment";
+  let mode: Mode = "code";
+  const templateExprDepths: number[] = [];
+  // The signature anchor ends at the opening paren of the parameter list.
+  let parenDepth = 1;
+  let signatureClosed = false;
+  let braceDepth = 0;
+
+  for (let i = startIndex + signature.length; i < source.length; i++) {
+    const ch = source[i];
+    const next = i + 1 < source.length ? source[i + 1] : "";
+
+    if (mode === "lineComment") {
+      if (ch === "\n") mode = "code";
+      continue;
+    }
+    if (mode === "blockComment") {
+      if (ch === "*" && next === "/") {
+        mode = "code";
+        i++;
+      }
+      continue;
+    }
+    if (mode === "single" || mode === "double") {
+      if (ch === "\\") {
+        i++;
+      } else if (ch === (mode === "single" ? "'" : '"')) {
+        mode = "code";
+      }
+      continue;
+    }
+    if (mode === "template") {
+      if (ch === "\\") {
+        i++;
+      } else if (ch === "`") {
+        mode = "code";
+      } else if (ch === "$" && next === "{") {
+        templateExprDepths.push(braceDepth);
+        braceDepth++;
+        mode = "code";
+        i++;
+      }
+      continue;
+    }
+
+    // mode === "code"
+    if (ch === "'") {
+      mode = "single";
+      continue;
+    }
+    if (ch === '"') {
+      mode = "double";
+      continue;
+    }
+    if (ch === "`") {
+      mode = "template";
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      mode = "lineComment";
+      i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      mode = "blockComment";
+      i++;
+      continue;
+    }
+
+    if (
+      ch === "}" &&
+      templateExprDepths.length > 0 &&
+      braceDepth === templateExprDepths[templateExprDepths.length - 1] + 1
+    ) {
+      // The closing brace of a template ${...} expression: back to template.
+      braceDepth--;
+      templateExprDepths.pop();
+      mode = "template";
+      continue;
+    }
+
+    if (!signatureClosed) {
+      if (ch === "(") {
+        parenDepth++;
+      } else if (ch === ")") {
+        parenDepth--;
+        if (parenDepth === 0) signatureClosed = true;
+      }
+      continue;
+    }
+
+    if (ch === "{") {
+      braceDepth++;
+    } else if (ch === "}") {
+      braceDepth--;
+      if (braceDepth === 0) return source.slice(startIndex, i + 1);
+    }
+  }
+
+  throw new Error(`Unterminated function block for signature: ${signature}`);
+}
+
 const g73Migration = readProjectFile(
   "docs/09-reference/migrations-pending/20260911152000_redact_driver_history_and_derive_feedback_targets_g73.sql",
 );
@@ -85,10 +211,9 @@ describe("G73/G74 private driver read models", () => {
   });
 
   it("derives the authenticated driver inside mobility-rpc for history", () => {
-    const handler = sliceBetween(
+    const handler = functionBlock(
       mobilityRpc,
       "async function handleGetDriverRideHistory(",
-      "async function handleGetDriverEarningsHistory(",
     );
     expect(handler).toContain('"mobility_get_driver_ride_history"');
     expect(handler).toContain("p_actor_user_id: auth.userId");
@@ -141,10 +266,9 @@ describe("G73/G74 private driver read models", () => {
   });
 
   it("routes every driver earnings consumer through the private broker read model", () => {
-    const handler = sliceBetween(
+    const handler = functionBlock(
       mobilityRpc,
       "async function handleGetDriverEarningsHistory(",
-      "async function handleCreateDriverProfile(",
     );
     expect(handler).toContain('"mobility_get_driver_earnings_history"');
     expect(handler).toContain("p_actor_user_id: auth.userId");
@@ -156,5 +280,74 @@ describe("G73/G74 private driver read models", () => {
     expect(earningsService).not.toContain("p_driver_profile_id");
     expect(runtimeService).toContain("DriverEarningsReadService.total(driverProfileId");
     expect(driverQueries).toContain("DriverEarningsReadService.list(driverProfileId");
+  });
+
+  it("judges each broker handler by its own block, not by declaration order", () => {
+    // The broker's real order: create-profile is declared BEFORE the two
+    // read-model handlers. The old sliceBetween cut earnings from its own
+    // signature to handleCreateDriverProfile's, which sits earlier in the
+    // file, so the end anchor was never found. Each block below must be
+    // exactly its own handler, whichever order they are declared in.
+    const reordered = [
+      "async function handleCreateDriverProfile() {",
+      '  return rpc("create_driver_profile");',
+      "}",
+      "",
+      "async function handleGetDriverEarningsHistory() {",
+      '  return rpc("mobility_get_driver_earnings_history", {',
+      "    p_actor_user_id: auth.userId,",
+      "  });",
+      "}",
+      "",
+      "async function handleGetDriverRideHistory() {",
+      '  return rpc("mobility_get_driver_ride_history", {',
+      "    p_actor_user_id: auth.userId,",
+      "  });",
+      "}",
+    ].join("\n");
+
+    const earnings = functionBlock(
+      reordered,
+      "async function handleGetDriverEarningsHistory(",
+    );
+    expect(earnings).toContain('"mobility_get_driver_earnings_history"');
+    expect(earnings).toContain("p_actor_user_id: auth.userId");
+    expect(earnings).not.toContain("handleCreateDriverProfile");
+    expect(earnings).not.toContain("mobility_get_driver_ride_history");
+
+    const history = functionBlock(
+      reordered,
+      "async function handleGetDriverRideHistory(",
+    );
+    expect(history).toContain('"mobility_get_driver_ride_history"');
+    expect(history).not.toContain("handleGetDriverEarningsHistory");
+    expect(history).not.toContain("mobility_get_driver_earnings_history");
+  });
+
+  it("does not let braces inside strings or comments close a handler block early", () => {
+    const tricky = [
+      "async function handleGetDriverEarningsHistory() {",
+      '  const label = "}"; // a } inside a line comment',
+      "  /* a { inside a block comment */",
+      '  return rpc("mobility_get_driver_earnings_history");',
+      "}",
+      "async function handleSomethingElse() { return 1; }",
+    ].join("\n");
+
+    const block = functionBlock(
+      tricky,
+      "async function handleGetDriverEarningsHistory(",
+    );
+    expect(block).toContain('"mobility_get_driver_earnings_history"');
+    expect(block).not.toContain("handleSomethingElse");
+  });
+
+  it("fails when the handler anchor is missing", () => {
+    expect(() =>
+      functionBlock(
+        "async function handleSomethingElse() { return 1; }",
+        "async function handleGetDriverEarningsHistory(",
+      ),
+    ).toThrow();
   });
 });

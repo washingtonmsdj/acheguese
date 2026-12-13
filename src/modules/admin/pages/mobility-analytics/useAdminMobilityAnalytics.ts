@@ -11,6 +11,10 @@ import {
   isPreAcceptRideStatus,
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { RIDE_STATE } from "@/core/mobility/core/RideStateMachine";
+import {
+  resolveFareAmount,
+  sumFareAmounts,
+} from "@/core/mobility/services/fareMoney";
 import { logger } from "@/shared/utils/logger";
 import type {
   AnalyticsRide,
@@ -33,8 +37,10 @@ type DriverMetricRow = {
 
 type RideRating = { rating: number };
 
+// Fare fail-closed (SSOT fareMoney): negativo/NaN/>2 casas nao entra
+// no analytics; final_price corrompido nao apaga actual_fare valido.
 const getRideCompletedValue = (ride: AnalyticsRide) =>
-  ride.final_price ?? ride.actual_fare ?? 0;
+  resolveFareAmount(ride.final_price, ride.actual_fare);
 
 const getResolutionTimestamp = (ride: AnalyticsRide): string => {
   if (ride.status === RIDE_STATE.COMPLETED) {
@@ -157,10 +163,7 @@ const buildStats = (
   const expiredRides = resolvedRides.filter((ride) => ride.status === RIDE_STATE.EXPIRED);
   const verified = drivers.filter((driver) => driver.is_verified === true);
   const unverified = drivers.filter((driver) => driver.is_verified !== true);
-  const completedValue = completedRides.reduce(
-    (sum, ride) => sum + getRideCompletedValue(ride),
-    0,
-  );
+  const completedValue = sumFareAmounts(completedRides);
   const avgRating =
     ratings.length > 0
       ? ratings.reduce((sum, rating) => sum + rating.rating, 0) / ratings.length

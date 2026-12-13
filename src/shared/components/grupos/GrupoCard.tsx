@@ -2,7 +2,6 @@ import { memo, forwardRef, useMemo, useCallback } from "react";
 import {
   ChevronRight,
   Lock,
-  MessageSquare,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -13,6 +12,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { getGroupCategory } from "@/shared/constants/groupTaxonomy";
+import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 interface Group {
   id: string;
@@ -20,7 +20,6 @@ interface Group {
   category: string | null;
   created_at: string;
   members_count: number;
-  posts_count: number;
   avatar_url?: string | null;
   description?: string | null;
   is_private: boolean;
@@ -82,7 +81,8 @@ export const GrupoCard = memo(
   ) {
     const categoryInfo = useMemo(() => getCategoryInfo(group.category), [group.category]);
     const isNew = useMemo(() => isNewGroup(group.created_at), [group.created_at]);
-    const isPopular = useMemo(() => isPopularGroup(group.members_count), [group.members_count]);
+    const membersCount = sanitizePostCount(group.members_count);
+    const isPopular = useMemo(() => isPopularGroup(membersCount), [membersCount]);
 
     const isPrivate = group.is_private || (group as { visibility?: string }).visibility === "private";
     const isMember = group.is_member;
@@ -137,7 +137,7 @@ export const GrupoCard = memo(
             </h3>
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Users className="h-3 w-3" />
-              {group.members_count} membros
+              {membersCount} membros
             </div>
           </div>
         </motion.article>
@@ -206,14 +206,8 @@ export const GrupoCard = memo(
           <div className="mb-2.5 flex min-w-0 flex-wrap items-center gap-2.5 text-[11px] text-white/50 sm:mb-3 sm:gap-3 sm:text-xs">
             <span className="flex items-center gap-1">
               <Users className="h-3.5 w-3.5" />
-              {group.members_count} membros
+              {membersCount} membros
             </span>
-            {group.posts_count > 0 && (
-              <span className="flex items-center gap-1">
-                <MessageSquare className="h-3.5 w-3.5" />
-                {group.posts_count} posts
-              </span>
-            )}
           </div>
 
           {group.posting_policy === "admins" && (
@@ -299,14 +293,8 @@ export const GrupoCard = memo(
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <Users className="h-3 w-3" />
-                {group.members_count}
+                {membersCount}
               </span>
-              {group.posts_count > 0 && (
-                <span className="flex items-center gap-1">
-                  <MessageSquare className="h-3 w-3" />
-                  {group.posts_count}
-                </span>
-              )}
             </div>
 
             {isMember ? (

@@ -35,6 +35,7 @@ import {
 import { Textarea } from "@/shared/components/ui/textarea";
 import { toast } from "@/shared/components/ui/use-toast";
 import { useConfirmActionDialog } from "@/shared/hooks/useConfirmActionDialog";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const STATUS_OPTIONS = ["active", "blocked"] as const;
 const ALL_STATUSES = "all";
@@ -84,9 +85,7 @@ export default function AdminMensagens() {
       toast({
         title: "Erro ao bloquear conversa",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao bloquear conversa",
+          getFriendlyErrorMessage(mutationError, "Falha ao bloquear conversa"),
         variant: "destructive",
       });
     },
@@ -102,9 +101,7 @@ export default function AdminMensagens() {
       toast({
         title: "Erro ao desbloquear conversa",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao desbloquear conversa",
+          getFriendlyErrorMessage(mutationError, "Falha ao desbloquear conversa"),
         variant: "destructive",
       });
     },
@@ -121,9 +118,7 @@ export default function AdminMensagens() {
       toast({
         title: "Erro ao encerrar conversa",
         description:
-          mutationError instanceof Error
-            ? mutationError.message
-            : "Falha ao encerrar conversa",
+          getFriendlyErrorMessage(mutationError, "Falha ao encerrar conversa"),
         variant: "destructive",
       });
     },

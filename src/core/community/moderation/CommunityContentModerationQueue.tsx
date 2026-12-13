@@ -36,6 +36,7 @@ import {
 } from "./CommunityContentModerationService";
 import type { PendingComment, PendingPost } from "./types";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 type ReviewTarget = {
   targetType: "post" | "comment";
@@ -322,7 +323,7 @@ export function CommunityContentModerationQueue() {
         decision: reviewTarget.decision,
       });
       toast.error(
-        error instanceof Error ? error.message : "Erro ao revisar conteudo.",
+        getFriendlyErrorMessage(error, "Erro ao revisar conteudo."),
       );
     } finally {
       setReviewing(false);

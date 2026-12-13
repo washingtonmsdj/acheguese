@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { ArrowLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useOnboarding } from "@/app/features/onboarding/hooks/useOnboarding";
@@ -53,6 +54,13 @@ export default function OnboardingPage() {
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-territory-canvas text-territory-ink">
+      {/* Onda SEO 14: /onboarding é fluxo de entrada (escolha de bairro
+          pós-cadastro), não landing — sem Helmet ele herdava a identidade
+          da raiz e era indexável. Mesmo noindex do restante do fluxo auth. */}
+      <Helmet>
+        <title>Escolha seu bairro | Achegue-se</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
       {/* Header */}
       <header
         className="shrink-0 bg-territory-canvas"
@@ -90,7 +98,7 @@ export default function OnboardingPage() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Buscar bairro"
                 aria-label="Buscar bairro"
-                className="h-10 w-full rounded-full border border-territory-border bg-territory-raised/50 pl-10 pr-4 text-sm text-territory-ink placeholder:text-territory-muted focus:border-territory-brand focus:bg-territory-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/30"
+                className="h-11 min-h-11 w-full rounded-full border border-territory-border bg-territory-raised/50 pl-10 pr-4 text-sm text-territory-ink placeholder:text-territory-muted focus:border-territory-brand focus:bg-territory-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/30"
               />
             </div>
           </div>

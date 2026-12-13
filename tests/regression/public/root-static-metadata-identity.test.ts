@@ -32,11 +32,11 @@ describe("public root static metadata identity", () => {
     expect(readRootDescription(html)).toContain("veja o que está perto");
 
     // index.html serves every SPA route: never publish a root canonical there.
+    // Onda 7: canonical da raiz vive no Helmet da TerritoryEntryPage (remove
+    // ao navegar); injeção no boot vazava pra rota interna na navegação SPA.
     expect(html).not.toContain('rel="canonical"');
-    expect(main).toContain('isPublicRootAtBoot && !document.querySelector(\'link[rel="canonical"]\')');
-    expect(main).toContain('meta[property="og:url"]');
-    expect(main).toContain('canonical.rel = "canonical"');
-    expect(main).toContain('canonical.dataset.publicRootCanonical = "true"');
+    expect(main).not.toContain("publicRootCanonical");
+    expect(read("src/app/pages/TerritoryEntryPage.tsx")).toContain('<SEO url="/" />');
   });
 
   it("keeps browser and PWA chrome on the canonical visual identity and MVP scope", () => {

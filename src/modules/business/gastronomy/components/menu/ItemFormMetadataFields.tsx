@@ -24,7 +24,8 @@ export function DietaryFields({ form }: BaseSectionProps) {
           render={({ field }) => (
             <FormItem className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5"><FormLabel className="text-sm">Vegetariano</FormLabel></div>
-              <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+              <FormControl><Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']" checked={field.value} onCheckedChange={field.onChange} /></FormControl>
             </FormItem>
           )}
         />
@@ -34,7 +35,8 @@ export function DietaryFields({ form }: BaseSectionProps) {
           render={({ field }) => (
             <FormItem className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5"><FormLabel className="text-sm">Vegano</FormLabel></div>
-              <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+              <FormControl><Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']" checked={field.value} onCheckedChange={field.onChange} /></FormControl>
             </FormItem>
           )}
         />
@@ -44,7 +46,8 @@ export function DietaryFields({ form }: BaseSectionProps) {
           render={({ field }) => (
             <FormItem className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5"><FormLabel className="text-sm">Sem Gluten</FormLabel></div>
-              <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+              <FormControl><Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']" checked={field.value} onCheckedChange={field.onChange} /></FormControl>
             </FormItem>
           )}
         />
@@ -54,7 +57,8 @@ export function DietaryFields({ form }: BaseSectionProps) {
           render={({ field }) => (
             <FormItem className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5"><FormLabel className="text-sm">Sem Lactose</FormLabel></div>
-              <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+              <FormControl><Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']" checked={field.value} onCheckedChange={field.onChange} /></FormControl>
             </FormItem>
           )}
         />
@@ -67,7 +71,8 @@ export function DietaryFields({ form }: BaseSectionProps) {
           render={({ field }) => (
             <FormItem className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5"><FormLabel className="text-sm">Picante</FormLabel></div>
-              <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+              <FormControl><Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']" checked={field.value} onCheckedChange={field.onChange} /></FormControl>
             </FormItem>
           )}
         />
@@ -78,7 +83,7 @@ export function DietaryFields({ form }: BaseSectionProps) {
             <FormItem>
               <FormLabel>Nivel de Picancia</FormLabel>
               <FormControl>
-                <Input
+                <Input className="h-11"
                   type="number"
                   min="1"
                   max="5"
@@ -124,7 +129,7 @@ export function MenuItemTextMetadataFields({ form }: BaseSectionProps) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>Tags (opcional)</FormLabel>
-            <FormControl><Input placeholder="promoção, mais vendido, novo" {...field} /></FormControl>
+            <FormControl><Input className="h-11" placeholder="promoção, mais vendido, novo" {...field} /></FormControl>
             <FormDescription>Separe por virgula</FormDescription>
             <FormMessage />
           </FormItem>
@@ -136,7 +141,7 @@ export function MenuItemTextMetadataFields({ form }: BaseSectionProps) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>Alergenicos</FormLabel>
-            <FormControl><Input placeholder="gluten, lactose, amendoim, soja" {...field} /></FormControl>
+            <FormControl><Input className="h-11" placeholder="gluten, lactose, amendoim, soja" {...field} /></FormControl>
             <FormDescription>Separe por virgula. Informe substancias que podem causar alergias</FormDescription>
             <FormMessage />
           </FormItem>
@@ -157,7 +162,8 @@ export function FeaturedField({ form }: BaseSectionProps) {
             <FormLabel className="text-base">Item em Destaque</FormLabel>
             <FormDescription>Itens em destaque aparecem no topo do cardápio</FormDescription>
           </div>
-          <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+          <FormControl><Switch
+              className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']" checked={field.value} onCheckedChange={field.onChange} /></FormControl>
         </FormItem>
       )}
     />

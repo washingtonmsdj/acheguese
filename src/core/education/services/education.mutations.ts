@@ -178,14 +178,19 @@ export async function createEducationProfile(
 export async function deleteEducationProfile(
   id: string,
 ): Promise<MutationResult<null>> {
-  const { error } = await supabase
+  // Sem .select(), RLS filtrando a linha devolve error=null e nada e apagado — sucesso falso.
+  const { data, error } = await supabase
     .from('education_profiles')
     .delete()
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
 
   if (error) {
     logger.error('[EducationMutations] Error deleting profile:', error);
     return { data: null, error: new Error(error.message) };
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    return { data: null, error: new Error('Perfil de educacao nao encontrado ou sem permissao para excluir.') };
   }
 
   return { data: null, error: null };
@@ -356,14 +361,19 @@ export async function updateEducationProgram(
 export async function deleteEducationProgram(
   id: string,
 ): Promise<MutationResult<null>> {
-  const { error } = await supabase
+  // Sem .select(), RLS filtrando a linha devolve error=null e nada e apagado — sucesso falso.
+  const { data, error } = await supabase
     .from('education_programs')
     .delete()
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
 
   if (error) {
     logger.error('[EducationMutations] Error deleting program:', error);
     return { data: null, error: new Error(error.message) };
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    return { data: null, error: new Error('Programa nao encontrado ou sem permissao para excluir.') };
   }
 
   return { data: null, error: null };
@@ -558,14 +568,19 @@ export async function updateEducationEvent(
 export async function deleteEducationEvent(
   id: string,
 ): Promise<MutationResult<null>> {
-  const { error } = await supabase
+  // Sem .select(), RLS filtrando a linha devolve error=null e nada e apagado — sucesso falso.
+  const { data, error } = await supabase
     .from('education_events')
     .delete()
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
 
   if (error) {
     logger.error('[EducationMutations] Error deleting event:', error);
     return { data: null, error: new Error(error.message) };
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    return { data: null, error: new Error('Evento nao encontrado ou sem permissao para excluir.') };
   }
 
   return { data: null, error: null };

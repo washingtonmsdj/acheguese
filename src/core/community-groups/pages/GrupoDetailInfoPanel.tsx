@@ -31,7 +31,6 @@ interface GroupInfoPanelGroup {
   avatar_url?: string | null;
   category?: string | null;
   is_private?: boolean | null;
-  posts_count?: number | null;
   rules?: string | null;
   media_policy?: string | null;
   posting_policy?: string | null;
@@ -180,9 +179,8 @@ export function GrupoDetailInfoPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         <Metric value={membersCount} label="Membros" />
-        <Metric value={group.posts_count || 0} label="Posts" tone="info" />
       </div>
 
       <div className="space-y-3">
