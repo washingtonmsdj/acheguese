@@ -270,7 +270,7 @@ jobs:
       - x64
       - acheguese-heavy-windows
       - remote-only
-    timeout-minutes: 40
+    timeout-minutes: 120
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -345,13 +345,28 @@ jobs:
           $linkedRef = (Get-Content "supabase/.temp/project-ref" -Raw).Trim()
           if ($linkedRef -ne $env:SUPABASE_PROJECT_REF) { throw "Linked Supabase project mismatch: $linkedRef" }
 
+      # The self-hosted runner network has no IPv6 route to the direct database
+      # host (db.<ref>.supabase.co is IPv6-only). All database connections in
+      # this job go through the session pooler (IPv4, port 5432) instead.
+      - name: Build pooler database URL for runner network
+        shell: powershell
+        working-directory: gate
+        run: |
+          $ErrorActionPreference = "Stop"
+          $poolerHost = "aws-0-sa-east-1.pooler.supabase.com"
+          $dbUser = "postgres.$env:SUPABASE_PROJECT_REF"
+          $dbPass = [System.Uri]::EscapeDataString($env:SUPABASE_DB_PASSWORD)
+          $dbUrl = "postgresql://${dbUser}:${dbPass}@${poolerHost}:5432/postgres"
+          Write-Host "::add-mask::$dbUrl"
+          Add-Content -Path $env:GITHUB_ENV -Value "SUPABASE_DB_URL=$dbUrl" -Encoding UTF8
+
       - name: Recapture migration history before mutation
         id: before_list
         shell: powershell
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
-          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --linked --password $env:SUPABASE_DB_PASSWORD 2>&1)
+          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
           if ($LASTEXITCODE -ne 0) { $output | ForEach-Object { Write-Host $_ }; throw "supabase migration list failed." }
           $path = Join-Path $env:RUNNER_TEMP "acheguese-migration-list-apply-before.txt"
           Set-Content -Path $path -Value ($output -join [Environment]::NewLine) -Encoding UTF8
@@ -383,7 +398,7 @@ jobs:
           $manifest = Get-Content "supabase/migration-lineage-reconciliation.json" -Raw | ConvertFrom-Json
           $versions = @($manifest.repairAppliedVersions)
           if ($versions.Count -ne 26) { throw "Expected exactly 26 tracking versions to repair, received $($versions.Count)." }
-          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration repair @versions --status applied --linked --password $env:SUPABASE_DB_PASSWORD
+          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration repair @versions --status applied --db-url $env:SUPABASE_DB_URL
           if ($LASTEXITCODE -ne 0) { throw "Migration tracking repair failed. No SQL push attempted." }
 
       - name: Verify exact post-repair state
@@ -392,7 +407,7 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
-          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --linked --password $env:SUPABASE_DB_PASSWORD 2>&1)
+          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
           if ($LASTEXITCODE -ne 0) { throw "Post-repair migration list failed." }
           $path = Join-Path $env:RUNNER_TEMP "acheguese-migration-list-after-repair.txt"
           Set-Content -Path $path -Value ($output -join [Environment]::NewLine) -Encoding UTF8
@@ -405,7 +420,7 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
-          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" db push --linked --dry-run --password $env:SUPABASE_DB_PASSWORD
+          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" db push --db-url $env:SUPABASE_DB_URL --dry-run
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Apply exact forward migration set
@@ -414,7 +429,7 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
-          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" db push --linked --password $env:SUPABASE_DB_PASSWORD
+          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" db push --db-url $env:SUPABASE_DB_URL
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify migration history fully synchronized
@@ -422,7 +437,7 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
-          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --linked --password $env:SUPABASE_DB_PASSWORD 2>&1)
+          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
           if ($LASTEXITCODE -ne 0) { throw "Final migration list failed." }
           $path = Join-Path $env:RUNNER_TEMP "acheguese-migration-list-final.txt"
           Set-Content -Path $path -Value ($output -join [Environment]::NewLine) -Encoding UTF8
@@ -436,7 +451,7 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
-          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" db lint --linked --level error --password $env:SUPABASE_DB_PASSWORD
+          & npx --yes "supabase@$env:SUPABASE_CLI_VERSION" db lint --db-url $env:SUPABASE_DB_URL --level error
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Deploy profile-rpc from exact reconciled SHA
