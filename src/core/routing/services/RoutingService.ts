@@ -27,6 +27,44 @@ interface RoutingServiceConfig {
   defaultProfile?: TransportProfile;
 }
 
+const medidaValida = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const arredondarMedida = (v: number, campo: string): number => {
+  if (!medidaValida(v)) throw new Error(`Resposta de roteamento inválida: ${campo}`);
+  return Math.round(v);
+};
+
+/** ETA do provider só com distância/duração finitas e >= 0 (onda17). */
+export function normalizeEtaResponse(response: ETAResponse): ETAResponse {
+  return {
+    ...response,
+    distanceMeters: arredondarMedida(response.distanceMeters, 'distanceMeters'),
+    durationSeconds: arredondarMedida(response.durationSeconds, 'durationSeconds'),
+    durationInTrafficSeconds: response.durationInTrafficSeconds == null
+      ? undefined
+      : arredondarMedida(response.durationInTrafficSeconds, 'durationInTrafficSeconds'),
+  };
+}
+
+/** Rota/legs idem: NaN/negativo/infinito não vira ETA exibido (onda17). */
+export function normalizeRouteResponse(response: RouteResponse): RouteResponse {
+  const normalizarRota = <T extends RouteResponse['routes'][number]>(route: T): T => ({
+    ...route,
+    distanceMeters: arredondarMedida(route.distanceMeters, 'route.distanceMeters'),
+    durationSeconds: arredondarMedida(route.durationSeconds, 'route.durationSeconds'),
+    legs: (route.legs ?? []).map((leg) => ({
+      ...leg,
+      distanceMeters: arredondarMedida(leg.distanceMeters, 'leg.distanceMeters'),
+      durationSeconds: arredondarMedida(leg.durationSeconds, 'leg.durationSeconds'),
+    })),
+  });
+  const routes = (response.routes ?? []).map(normalizarRota);
+  const primaryRoute = response.primaryRoute
+    ? normalizarRota(response.primaryRoute)
+    : routes[0];
+  return { ...response, routes, primaryRoute };
+}
+
 /**
  * Service SSOT de roteamento
  * 
@@ -187,8 +225,8 @@ export class RoutingService {
 
   private validateCoordinates(coords: Coordinates): void {
     if (
-      typeof coords.latitude !== 'number' ||
-      typeof coords.longitude !== 'number'
+      !Number.isFinite(coords.latitude) ||
+      !Number.isFinite(coords.longitude)
     ) {
       throw new Error('Coordenadas inválidas');
     }
@@ -207,35 +245,11 @@ export class RoutingService {
   // ============================================
 
   private normalizeRouteResponse(response: RouteResponse): RouteResponse {
-    // Garantir que primaryRoute existe
-    if (!response.primaryRoute && response.routes.length > 0) {
-      response.primaryRoute = response.routes[0];
-    }
-
-    // Arredondar valores
-    response.routes = response.routes.map((route) => ({
-      ...route,
-      distanceMeters: Math.round(route.distanceMeters),
-      durationSeconds: Math.round(route.durationSeconds),
-      legs: route.legs.map((leg) => ({
-        ...leg,
-        distanceMeters: Math.round(leg.distanceMeters),
-        durationSeconds: Math.round(leg.durationSeconds),
-      })),
-    }));
-
-    return response;
+    return normalizeRouteResponse(response);
   }
 
   private normalizeETAResponse(response: ETAResponse): ETAResponse {
-    return {
-      ...response,
-      distanceMeters: Math.round(response.distanceMeters),
-      durationSeconds: Math.round(response.durationSeconds),
-      durationInTrafficSeconds: response.durationInTrafficSeconds
-        ? Math.round(response.durationInTrafficSeconds)
-        : undefined,
-    };
+    return normalizeEtaResponse(response);
   }
 }
 

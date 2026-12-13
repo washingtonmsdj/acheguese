@@ -463,8 +463,14 @@ export const RideTrackingMap = memo(function RideTrackingMap({
     );
   }
 
-  const etaObj: EtaSummary | null =
+  const etaBruto: EtaSummary | null =
     typeof eta === 'object' && eta !== null ? (eta as EtaSummary) : null;
+  // ETA ausente/inválido não vira "0 min" inventado (onda17).
+  const etaValido = (v?: number) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+  const etaMinutos = etaValido(etaBruto?.eta_minutes);
+  const etaDistanciaKm = etaValido(etaBruto?.distance_km);
+  const etaObj = etaMinutos !== null ? etaBruto : null;
   const liveStatusLabel =
     mode === 'snapshot'
       ? 'Atualização pausada'
@@ -522,11 +528,13 @@ export const RideTrackingMap = memo(function RideTrackingMap({
                   />
                   <div className="text-right">
                     <p className="text-sm font-bold text-category-mobility-text">
-                      {etaObj.eta_minutes ?? 0} min
+                      {etaMinutos} min
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      {(etaObj.distance_km ?? 0).toFixed(1)} km
-                    </p>
+                    {etaDistanciaKm !== null ? (
+                      <p className="text-xs text-muted-foreground">
+                        {etaDistanciaKm.toFixed(1)} km
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -547,7 +555,7 @@ export const RideTrackingMap = memo(function RideTrackingMap({
             {showETA && etaObj ? (
               <Badge className="border border-border bg-background/95 text-foreground shadow-sm">
                 <Clock className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                {etaObj.eta_minutes ?? 0} min
+                {etaMinutos} min
               </Badge>
             ) : null}
           </div>
