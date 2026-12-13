@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -77,11 +77,9 @@ describe("travas de fonte — Switch da gestão com área de toque de 44px (onda
   });
 
   it("Checkbox não existe no módulo de gastronomia (classe vazia declarada e travada)", () => {
-    const fs = require("node:fs") as typeof import("node:fs");
-    const path = require("node:path") as typeof import("node:path");
     const walk = (dir: string): string[] =>
-      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-        const full = path.join(dir, entry.name);
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name);
         if (entry.isDirectory()) return walk(full);
         return entry.name.endsWith(".tsx") && !full.includes("__tests__") ? [full] : [];
       });

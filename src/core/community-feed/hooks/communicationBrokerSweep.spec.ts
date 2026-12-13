@@ -385,7 +385,7 @@ function zodFieldBlock(schema: string, field: string): string {
   const start = schema.indexOf(`  ${field}:`);
   if (start < 0) throw new Error(`campo ${field} não encontrado no schema`);
   const rest = schema.slice(start + field.length + 3);
-  const next = rest.search(/\n  [a-z_]+:/);
+  const next = rest.search(/\n {2}[a-z_]+:/);
   return next < 0 ? rest : rest.slice(0, next);
 }
 
