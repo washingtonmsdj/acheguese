@@ -205,7 +205,7 @@ function isBlockedImageHost(hostname: string): boolean {
   // privado, link-local/metadata (169.254.169.254), CGNAT, IPv6 ULA/link-local
   // e IPv4-mapeado ([::ffff:7f00:1]), sem depender de tabela de faixas.
   // Formas exóticas (decimal/hex/octal) o parser de URL já normaliza p/ v4.
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(normalized)) return true;
+  if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(normalized)) return true;
   if (normalized.includes(":")) return true; // IPv6 literal (hostname vem sem [])
 
   return false;
