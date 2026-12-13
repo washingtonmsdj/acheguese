@@ -2,6 +2,7 @@
  * MenuService - SSOT de cardapio com validacao de plano.
  */
 import { logger } from '@/shared/utils/logger';
+import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import { supabase } from '@/integrations/supabase';
 import { sanitizeString } from '@/shared/utils/sanitization';
 import { BusinessSubscriptionService } from '@/core/billing/BusinessSubscriptionService';
@@ -514,7 +515,7 @@ export const MenuService = {
 
       return { data: (data ?? []).map(mapMenuCategory), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -562,7 +563,7 @@ export const MenuService = {
 
       return { data: mapMenuCategory(asRecord(data)), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -600,7 +601,7 @@ export const MenuService = {
 
       return { data: mapMenuCategory(asRecord(data)), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -631,7 +632,7 @@ export const MenuService = {
 
       return { data: true, error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -665,7 +666,7 @@ export const MenuService = {
 
       return { data: true, error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -750,7 +751,7 @@ export const MenuService = {
         },
       };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -769,7 +770,7 @@ export const MenuService = {
 
       return { data: mapMenuItem(asRecord(data)), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -883,7 +884,7 @@ export const MenuService = {
 
       return { data: mapMenuItem(asRecord(data), input.menu_id), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1005,7 +1006,7 @@ export const MenuService = {
 
       return { data: mapMenuItem(asRecord(data)), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1028,7 +1029,7 @@ export const MenuService = {
 
       return { data: true, error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1054,7 +1055,7 @@ export const MenuService = {
         error: null,
       };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1100,7 +1101,7 @@ export const MenuService = {
 
       return { data: mapMenuVariation(asRecord(data)), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1123,7 +1124,7 @@ export const MenuService = {
 
       return { data: true, error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1145,7 +1146,7 @@ export const MenuService = {
         error: null,
       };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1193,7 +1194,7 @@ export const MenuService = {
 
       return { data: mapMenuAddon(asRecord(data)), error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 
@@ -1216,7 +1217,7 @@ export const MenuService = {
 
       return { data: true, error: null };
     } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) };
+      return { data: null, error: extractErrorMessage(err) };
     }
   },
 };

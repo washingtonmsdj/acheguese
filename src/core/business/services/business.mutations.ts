@@ -436,7 +436,7 @@ async function recordBirthProvenance(
     // e a fila de recaptura cobra a fonte.
     logger.error("[business.mutations] birth provenance pending", {
       profileId,
-      message: error instanceof Error ? error.message : String(error),
+      message: extractErrorMessage(error),
     });
     return {
       status: "pendente",
