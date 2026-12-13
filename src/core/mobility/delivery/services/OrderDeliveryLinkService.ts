@@ -19,6 +19,7 @@ import type { DeliveryProof } from "../proof-of-delivery/types";
 import {
   asDeliveryOrderSourceMetadata,
   buildDeliveryPricingSnapshot,
+  isValidMoney,
 } from "../order/sourceMetadata";
 
 export interface OrderDeliveryLink {
@@ -38,6 +39,12 @@ function toLinkedRideRecord(ride: OrderDeliveryLinkRide): LinkedRideRecord {
     ...ride,
     proof_of_delivery: (ride.proof_of_delivery as DeliveryProof | null) ?? null,
   };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 const FORWARD_LOGISTICS_PATH: LogisticsStatus[] = [
@@ -344,12 +351,29 @@ export class OrderDeliveryLinkService {
     );
     const pricing = metadata.delivery_pricing;
 
+    // Proveniencia por campo (entregas onda 24): o parser do snapshot
+    // gravado e fail-closed como um todo (parseDeliveryPricingSnapshot,
+    // travado em sourceMetadata.test.ts): um unico campo sujo
+    // (NaN/negativo/>2 casas) derruba o snapshot inteiro. Na
+    // finalizacao, o arbitramento e campo a campo: valor gravado que e
+    // dinheiro valido por si so (isValidMoney) e o valor provado e
+    // vence; so o campo invalido cai pro breakdown SSOT do pedido.
+    // Sem isso, a taxa valida de 12 era trocada pela do breakdown (10)
+    // so porque o subtotal/total vizinhos estavam NaN.
+    const rawPricing = asRecord(
+      orderResult.data.source_context.source_metadata?.delivery_pricing,
+    );
+    const storedMoney = (
+      field: "items_subtotal" | "fee_charged_to_customer" | "order_total",
+    ): number | null => {
+      if (pricing) return pricing[field];
+      const raw = rawPricing?.[field];
+      return isValidMoney(raw) ? raw : null;
+    };
+
     const feeCharged =
-      pricing &&
-      typeof pricing.fee_charged_to_customer === "number" &&
-      Number.isFinite(pricing.fee_charged_to_customer)
-        ? pricing.fee_charged_to_customer
-        : orderResult.data.financial_breakdown.delivery_fee;
+      storedMoney("fee_charged_to_customer") ??
+      orderResult.data.financial_breakdown.delivery_fee;
 
     // Fail-closed (onda 10): preco de corrida negativo/corrompido nao
     // vira courier_cost nem margem inflada no snapshot persistido.
@@ -371,10 +395,12 @@ export class OrderDeliveryLinkService {
     const patch = {
       delivery_pricing: buildDeliveryPricingSnapshot({
         itemsSubtotal:
-          pricing?.items_subtotal ?? orderResult.data.financial_breakdown.items_total,
+          storedMoney("items_subtotal") ??
+          orderResult.data.financial_breakdown.items_total,
         feeChargedToCustomer: feeCharged,
         orderTotal:
-          pricing?.order_total ?? orderResult.data.financial_breakdown.order_total,
+          storedMoney("order_total") ??
+          orderResult.data.financial_breakdown.order_total,
         courierCost,
         margin,
         finalizedAt: new Date().toISOString(),

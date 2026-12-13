@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { parseFareMoney, sumFareAmounts } from "@/core/mobility/services/fareMoney";
-import { getUserRides } from "@/core/mobility/services/mobility.queries";
+import { getUserRideHistory } from "@/core/mobility/services/mobility.queries";
 import {
   isCancelledRideStatus,
   isClosedRideStatus,
@@ -93,7 +93,9 @@ export function useRideHistory(
         };
       }
 
-      const allRides = await getUserRides(user.id);
+      // Recorte de encerradas feito no servidor (getUserRideHistory,
+      // onda entregas-17); o filtro fail-closed abaixo segue como defesa.
+      const allRides = await getUserRideHistory(user.id);
       let filteredRides = allRides.filter(
         (ride) =>
           isClosedRideStatus(ride.status) &&
