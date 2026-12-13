@@ -69,6 +69,51 @@ export const SPECIALTY_SUGGESTIONS: Readonly<Record<string, readonly string[]>> 
   ],
 } as const;
 
+/**
+ * Normalizacao da lista de especialidades (onda33). Especialidade e tag
+ * de texto livre digitada pela empresa (nao ha catalogo de ids): a lista
+ * gravada pode trazer duplicadas por caixa/espacos/acentos ("Acarajé",
+ * " acaraje ") e entradas vazias. Comparar `specialties.includes(s)`
+ * exato fazia a sugestao ja adicionada continuar oferecida (clicar
+ * duplicava a tag), a duplicidade digitada passar e o vazio contar no
+ * limite/renderizar selo em branco. A chave de deduplicacao ignora caixa,
+ * espacos e acentos (NFD); a forma exibida e a primeira declarada, com
+ * trim, na ordem de primeira aparicao.
+ */
+const specialtyDedupeKey = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+export const normalizeSpecialties = (
+  specialties: readonly string[],
+): string[] => {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const entry of specialties) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const key = specialtyDedupeKey(trimmed);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+};
+
+export const hasSpecialty = (
+  specialties: readonly string[],
+  candidate: string,
+): boolean => {
+  const key = specialtyDedupeKey(candidate);
+  if (!key) return false;
+  return normalizeSpecialties(specialties).some(
+    (s) => specialtyDedupeKey(s) === key,
+  );
+};
+
 // Helper functions
 export const getSpecialtySuggestions = (category: string): readonly string[] => {
   const entry = Object.entries(SPECIALTY_SUGGESTIONS).find(([key]) => key === category);

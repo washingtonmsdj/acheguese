@@ -38,6 +38,9 @@ export {
 export {
   PAYMENT_METHODS,
   getPaymentMethodLabel,
+  normalizePaymentMethodSelection,
+  isPaymentMethodSelected,
+  togglePaymentMethodSelection,
   type PaymentMethod,
 } from './paymentMethods';
 
@@ -59,6 +62,8 @@ export {
   getSpecialtySuggestions,
   hasSpecialtySuggestions,
   getAllCategories,
+  normalizeSpecialties,
+  hasSpecialty,
   type SpecialtyCategory,
 } from './specialties';
 

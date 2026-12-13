@@ -13,6 +13,7 @@ export type RideRequestContractSource = Pick<
   | "passenger_profile_id"
   | "driver_profile_id"
   | "source_id"
+  | "source_type"
   | "ride_mode"
   | "origin"
   | "destination"
@@ -64,6 +65,22 @@ function normalizeRideMode(
   return null;
 }
 
+function normalizeRideSourceType(
+  sourceType: string | null | undefined,
+): RideRequest["source_type"] {
+  if (
+    sourceType === "passenger" ||
+    sourceType === "business" ||
+    sourceType === "gastronomy" ||
+    sourceType === "service"
+  ) {
+    return sourceType;
+  }
+
+  // Fail-closed: origem fora do contrato nunca casa com contexto nenhum.
+  return null;
+}
+
 export function toRideRequestContract(ride: RideRequestContractSource): RideRequest {
   const rideMode = normalizeRideMode(ride.ride_mode);
   const originAddress = ride.origin ?? "";
@@ -74,6 +91,7 @@ export function toRideRequestContract(ride: RideRequestContractSource): RideRequ
     passenger_profile_id: ride.passenger_profile_id,
     driver_profile_id: ride.driver_profile_id ?? undefined,
     source_id: ride.source_id ?? null,
+    source_type: normalizeRideSourceType(ride.source_type),
     ride_mode: rideMode,
     type:
       rideMode === "motoboy"
@@ -114,5 +132,29 @@ export function toRideRequestContract(ride: RideRequestContractSource): RideRequ
     cancelled_at: ride.cancelled_at ?? null,
     created_at: ride.created_at,
     updated_at: ride.updated_at,
+  };
+}
+
+export type RideDeliveryGuardContextSource = {
+  ride_mode: string | null | undefined;
+  source_type: string | null | undefined;
+  source_id: string | null | undefined;
+};
+
+/**
+ * Projecao minima do portao das acoes de entrega (onda entregas-13):
+ * a consulta de guarda le so ride_mode/source_type/source_id, e a
+ * decisao precisa dos MESMOS normalizadores fail-closed do contrato
+ * completo — modo ou origem fora do contrato viram null (nunca casam
+ * com motoboy nem com a origem do contexto) e source_id ausente vira
+ * null, como em toRideRequestContract.
+ */
+export function toRideDeliveryGuardContext(
+  row: RideDeliveryGuardContextSource,
+): Pick<RideRequest, "ride_mode" | "source_type" | "source_id"> {
+  return {
+    ride_mode: normalizeRideMode(row.ride_mode),
+    source_type: normalizeRideSourceType(row.source_type),
+    source_id: row.source_id ?? null,
   };
 }

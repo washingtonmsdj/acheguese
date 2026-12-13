@@ -1,6 +1,10 @@
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { DriverAvailabilityService } from "@/core/mobility/services/DriverAvailabilityService";
+import {
+  aggregateCompletedRideSessions,
+  type CompletedRideSession,
+} from "@/core/mobility/services/driverActivityAggregates";
 
 export interface DriverActivityStats {
   isCurrentlyOnline: boolean;
@@ -15,49 +19,33 @@ export interface DriverActivityStats {
   completedRideMinutesThisMonth: number;
 }
 
-interface RideSession {
-  started_at: string | null;
-  completed_at: string | null;
-}
+type RideSession = CompletedRideSession;
 
-const DRIVER_ACTIVITY_SESSION_LIMIT = 300;
+const DRIVER_ACTIVITY_SESSION_PAGE_SIZE = 300;
 
-function minutesBetween(start: string, end: string): number {
-  const startDate = new Date(start);
-  const endDate = new Date(end);
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-    return 0;
-  }
-
-  const diffMs = endDate.getTime() - startDate.getTime();
-  return diffMs > 0 ? Math.floor(diffMs / 60_000) : 0;
-}
-
-function completedMinutesSince(
-  rides: readonly RideSession[],
-  since: Date,
-): number {
-  return rides.reduce((sum, ride) => {
-    if (!ride.started_at || !ride.completed_at) return sum;
-    if (new Date(ride.completed_at) < since) return sum;
-    return sum + minutesBetween(ride.started_at, ride.completed_at);
-  }, 0);
-}
-
-async function listRecentCompletedRideSessions(
+async function listCompletedRideSessions(
   driverProfileId: string,
 ): Promise<RideSession[]> {
-  const { data, error } = await supabase
-    .from("ride_requests")
-    .select("started_at, completed_at")
-    .eq("driver_profile_id", driverProfileId)
-    .not("started_at", "is", null)
-    .not("completed_at", "is", null)
-    .order("completed_at", { ascending: false })
-    .limit(DRIVER_ACTIVITY_SESSION_LIMIT);
+  // Pagina até esgotar: o agregado se chama "Histórico/Total", então um
+  // LIMIT silencioso (a versão anterior parava em 300) subnotificava
+  // contagem e minutos de qualquer motorista com mais de 300 corridas.
+  const sessions: RideSession[] = [];
+  for (let page = 0; ; page += 1) {
+    const from = page * DRIVER_ACTIVITY_SESSION_PAGE_SIZE;
+    const { data, error } = await supabase
+      .from("ride_requests")
+      .select("started_at, completed_at")
+      .eq("driver_profile_id", driverProfileId)
+      .not("started_at", "is", null)
+      .not("completed_at", "is", null)
+      .order("completed_at", { ascending: false })
+      .range(from, from + DRIVER_ACTIVITY_SESSION_PAGE_SIZE - 1);
 
-  if (error) throw error;
-  return (data ?? []) as RideSession[];
+    if (error) throw error;
+    const rows = (data ?? []) as RideSession[];
+    sessions.push(...rows);
+    if (rows.length < DRIVER_ACTIVITY_SESSION_PAGE_SIZE) return sessions;
+  }
 }
 
 /**
@@ -79,48 +67,22 @@ export class DriverActivityStatsService {
     try {
       const [availability, rides] = await Promise.all([
         DriverAvailabilityService.getStatus(driverProfileId),
-        listRecentCompletedRideSessions(driverProfileId),
+        listCompletedRideSessions(driverProfileId),
       ]);
 
-      const completedRideMinutes = rides
-        .map((ride) => {
-          if (!ride.started_at || !ride.completed_at) return 0;
-          return minutesBetween(ride.started_at, ride.completed_at);
-        })
-        .filter((duration) => duration > 0);
-
-      const completedRideMinutesTotal = completedRideMinutes.reduce(
-        (sum, duration) => sum + duration,
-        0,
-      );
-      const completedRideCount = completedRideMinutes.length;
-      const averageCompletedRideMinutes = completedRideCount > 0
-        ? Math.round(completedRideMinutesTotal / completedRideCount)
-        : 0;
-
-      const now = new Date();
-      const todayStart = new Date(now);
-      todayStart.setHours(0, 0, 0, 0);
-
-      const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - 6);
-      weekStart.setHours(0, 0, 0, 0);
-
-      const monthStart = new Date(now);
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
+      const aggregates = aggregateCompletedRideSessions(rides);
 
       return {
         isCurrentlyOnline: availability?.isOnline ?? false,
         availabilityStatus: availability?.status ?? "offline",
         lastSeenAt: availability?.lastSeenAt ?? null,
         activeRideId: availability?.activeRideId ?? null,
-        completedRideMinutesTotal,
-        completedRideCount,
-        averageCompletedRideMinutes,
-        completedRideMinutesToday: completedMinutesSince(rides, todayStart),
-        completedRideMinutesThisWeek: completedMinutesSince(rides, weekStart),
-        completedRideMinutesThisMonth: completedMinutesSince(rides, monthStart),
+        completedRideMinutesTotal: aggregates.completedRideMinutesTotal,
+        completedRideCount: aggregates.completedRideCount,
+        averageCompletedRideMinutes: aggregates.averageCompletedRideMinutes,
+        completedRideMinutesToday: aggregates.completedRideMinutesToday,
+        completedRideMinutesThisWeek: aggregates.completedRideMinutesThisWeek,
+        completedRideMinutesThisMonth: aggregates.completedRideMinutesThisMonth,
       };
     } catch (error) {
       logger.error("DriverActivityStatsService.getStats", error as Error, {
