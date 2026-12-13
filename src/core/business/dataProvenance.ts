@@ -24,13 +24,17 @@ export type ProvenanceMethod =
   | 'telefone'
   | 'outro';
 
-export interface DataSource {
+// Alias de tipo (nao interface) de proposito: o payload de captura e
+// argumento `Json` das RPCs de provenance, e so tipos-objeto literais
+// ganham assinatura de indice implicita pra casar com `Json` —
+// interface nao ganha (TS2322 nas chamadas de rpc).
+export type DataSource = {
   /** URL pública da fonte (https). Visita/telefone usam a página do negócio. */
   url: string;
   method: ProvenanceMethod;
   /** ISO 8601 da captura. */
   captured_at: string;
-}
+};
 
 export interface DataProvenance {
   sources: DataSource[];
@@ -574,9 +578,9 @@ export const CAPTURE_SOURCE_KINDS: Record<ProvenanceMethod, string> = {
   outro: 'third_party_directory',
 };
 
-export interface ProvenanceCapturePayloadSource extends DataSource {
+export type ProvenanceCapturePayloadSource = DataSource & {
   source_kind: string;
-}
+};
 
 /**
  * Payload da gravação de captação (RPC `record_business_provenance_capture`):

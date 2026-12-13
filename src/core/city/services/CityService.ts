@@ -161,9 +161,14 @@ function normalizeCityMetadata(
 type CityMetadataWriteClient = {
   from(table: "city_metadata"): {
     update(values: Partial<CityMetadata>): {
-      eq(column: "id", value: string): Promise<{
-        error: { message?: string | null } | null;
-      }>;
+      eq(column: "id", value: string): {
+        // Padrao onda 12 (affected-row): o update so prova sucesso com
+        // a linha de volta via .select('id'); sem linha = RLS filtrou.
+        select(columns: "id"): Promise<{
+          data: { id: string }[] | null;
+          error: { message?: string | null } | null;
+        }>;
+      };
     };
   };
 };
