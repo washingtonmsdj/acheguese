@@ -48,8 +48,18 @@ export function parseMigrationTable(output) {
     if (!sawHeader || columns.length !== 3) {
       throw new Error(`Colunas inesperadas na listagem de migrations: ${line.trim()}`);
     }
-    const localCell = columns[0].trim();
-    const remoteCell = columns[1].trim();
+    // O CLI 2.x renderiza a tabela em markdown quando a saída não é um TTY
+    // (captura em runner): cada célula vem embrulhada em crases, inclusive a
+    // célula vazia ("` `"). Desembrulhar um par de crases por célula antes da
+    // leitura estrita; o conteúdo continua tendo que ser a versão exata.
+    const unwrapCell = (cell) => {
+      const trimmed = cell.trim();
+      return trimmed.length >= 2 && trimmed.startsWith("`") && trimmed.endsWith("`")
+        ? trimmed.slice(1, -1).trim()
+        : trimmed;
+    };
+    const localCell = unwrapCell(columns[0]);
+    const remoteCell = unwrapCell(columns[1]);
     // Linhas de dados após o cabeçalho com strings inesperadas não são
     // cabeçalhos ou warnings. Rejeitar inclusive células sem algarismos.
     if ((localCell && !VERSION.test(localCell)) ||

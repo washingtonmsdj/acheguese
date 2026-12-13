@@ -367,7 +367,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $ErrorActionPreference = "Continue"
-          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
+          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL)
           $listExitCode = $LASTEXITCODE
           $ErrorActionPreference = "Stop"
           if ($listExitCode -ne 0) { $output | ForEach-Object { Write-Host $_ }; throw "supabase migration list failed." }
@@ -411,7 +411,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $ErrorActionPreference = "Continue"
-          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
+          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL)
           $listExitCode = $LASTEXITCODE
           $ErrorActionPreference = "Stop"
           if ($listExitCode -ne 0) { throw "Post-repair migration list failed." }
@@ -444,7 +444,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $ErrorActionPreference = "Continue"
-          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
+          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL)
           $listExitCode = $LASTEXITCODE
           $ErrorActionPreference = "Stop"
           if ($listExitCode -ne 0) { throw "Final migration list failed." }
