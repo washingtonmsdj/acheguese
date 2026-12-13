@@ -85,12 +85,30 @@ export const SERVICE_MODES: readonly ServiceMode[] = [
   },
 ] as const;
 
+const normalizeServiceModeKey = (value: string): string =>
+  value.trim().toLowerCase();
+
+/**
+ * Resolve um modo gravado pelo id OU pelo rotulo do catalogo, sem
+ * caixa/espacos. O seletor grava ids, mas `modos_atendimento` vem de
+ * metadata e pode carregar rotulo/variante de legado. Mesmo contrato da
+ * onda30/31: canoniza o provado, preserva o texto declarado pela
+ * empresa e vazio vira ausencia ("").
+ */
 export const getServiceModeById = (id: string): ServiceMode | undefined => {
-  return SERVICE_MODES.find((mode) => mode.id === id);
+  const normalized = normalizeServiceModeKey(id);
+  if (!normalized) return undefined;
+  return SERVICE_MODES.find(
+    (mode) =>
+      mode.id.toLowerCase() === normalized ||
+      mode.label.toLowerCase() === normalized,
+  );
 };
 
 export const getServiceModeLabel = (id: string): string => {
-  return getServiceModeById(id)?.label || id;
+  const mode = getServiceModeById(id);
+  if (mode) return mode.label;
+  return id.trim();
 };
 
 export const getServiceModeIcon = (id: string): LucideIcon | undefined => {
@@ -103,6 +121,51 @@ export const getServiceModeColor = (id: string): string => {
 
 export const serviceModeSupportAreas = (id: string): boolean => {
   return getServiceModeById(id)?.hasAreas || false;
+};
+
+/**
+ * Selecao normalizada de modos de atendimento (onda32). Mesmo defeito e
+ * mesmo contrato das facilidades: `modos_atendimento` vem de metadata e
+ * pode carregar rotulo/variante de legado; comparar `selected.includes(id)`
+ * exato fazia o modo gravado como rotulo nao aparecer marcado no editor
+ * e o toggle duplicar a entrada (id + rotulo do mesmo modo). Canoniza o
+ * provado pro id, preserva o texto declarado, deduplica e descarta
+ * vazio, na ordem de primeira aparicao.
+ */
+export const normalizeServiceModeSelection = (
+  selected: readonly string[],
+): string[] => {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const entry of selected) {
+    const mode = getServiceModeById(entry);
+    const canonical = mode ? mode.id : entry.trim();
+    if (!canonical) continue;
+    const key = mode ? `id:${mode.id}` : `text:${canonical.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(canonical);
+  }
+  return result;
+};
+
+export const isServiceModeSelected = (
+  selected: readonly string[],
+  modeId: string,
+): boolean => normalizeServiceModeSelection(selected).includes(modeId);
+
+/**
+ * Toggle sobre a selecao JA normalizada: desmarcar remove o id (nunca
+ * deixa a variante/rotulo orfa) e marcar adiciona o id uma unica vez.
+ */
+export const toggleServiceModeSelection = (
+  selected: readonly string[],
+  modeId: string,
+): string[] => {
+  const normalized = normalizeServiceModeSelection(selected);
+  return normalized.includes(modeId)
+    ? normalized.filter((m) => m !== modeId)
+    : [...normalized, modeId];
 };
 
 export type ServiceModeId = typeof SERVICE_MODES[number]["id"];

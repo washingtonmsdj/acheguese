@@ -10,7 +10,7 @@ import { ExternalLink, Check, Lightbulb, X } from "lucide-react";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
-import { SOCIAL_PLATFORMS, validateSocialUsername, getSocialUrl } from "@/core/business/constants";
+import { SOCIAL_PLATFORMS, validateSocialUsername, getSocialUrl, getSocialPlatformById } from "@/core/business/constants";
 
 interface SocialMedia {
   instagram?: string;
@@ -35,7 +35,7 @@ export function SocialMediaEditor({
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const handleChange = (platform: string, value: string) => {
-    const platformConfig = SOCIAL_PLATFORMS.find((p) => p.id === platform);
+    const platformConfig = getSocialPlatformById(platform);
     if (!platformConfig) return;
 
     // Limpar valor (remover espaços, @ inicial, etc)

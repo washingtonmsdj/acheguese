@@ -7,7 +7,11 @@
 
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { cn } from "@/shared/utils/cn";
-import { FACILITIES } from "@/core/business/constants";
+import {
+  FACILITIES,
+  normalizeFacilitySelection,
+  toggleFacilitySelection,
+} from "@/core/business/constants";
 
 interface FacilitiesSelectorProps {
   selected: string[];
@@ -20,11 +24,12 @@ export function FacilitiesSelector({
   onChange,
   className,
 }: FacilitiesSelectorProps) {
+  // Selecao normalizada pela SSOT (onda32): rotulo/variante gravada
+  // aparece marcada e o toggle nunca duplica id + rotulo.
+  const normalizedSelected = normalizeFacilitySelection(selected);
+
   const handleToggle = (facilityId: string) => {
-    const newSelected = selected.includes(facilityId)
-      ? selected.filter((f) => f !== facilityId)
-      : [...selected, facilityId];
-    onChange(newSelected);
+    onChange(toggleFacilitySelection(selected, facilityId));
   };
 
   return (
@@ -41,7 +46,7 @@ export function FacilitiesSelector({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {FACILITIES.map((facility) => {
           const Icon = facility.icon;
-          const isSelected = selected.includes(facility.id);
+          const isSelected = normalizedSelected.includes(facility.id);
 
           return (
             <button
@@ -80,12 +85,12 @@ export function FacilitiesSelector({
       </div>
 
       {/* Summary */}
-      {selected.length > 0 && (
+      {normalizedSelected.length > 0 && (
         <div className="bg-territory-brand/5 rounded-lg p-3 text-xs text-muted-foreground">
           <span className="font-semibold text-territory-brand">
-            {selected.length} {selected.length === 1 ? "facilidade" : "facilidades"}
+            {normalizedSelected.length} {normalizedSelected.length === 1 ? "facilidade" : "facilidades"}
           </span>{" "}
-          selecionada{selected.length !== 1 ? "s" : ""}
+          selecionada{normalizedSelected.length !== 1 ? "s" : ""}
         </div>
       )}
     </div>
