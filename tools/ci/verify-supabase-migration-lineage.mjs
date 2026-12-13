@@ -13,9 +13,14 @@ const MIGRATION_FILE = /^(\d{14})_[^/]+\.sql$/;
 
 export function parseMigrationTable(output) {
   if (typeof output !== "string") throw new Error("migration output must be text");
+  // O CLI pode emitir sequências de cor ANSI (SGR) na captura quando não
+  // detecta um pipe (ex.: runner Windows). SGR não carrega semântica e a
+  // leitura estrita das versões o rejeitaria como versão malformada; remover
+  // somente as sequências SGR antes de analisar, sem afrouxar mais nada.
+  const text = output.replace(/\[[0-9;]*m/g, "");
   const rows = [];
   let sawHeader = false;
-  for (const line of output.split(/\r?\n/)) {
+  for (const line of text.split(/\r?\n/)) {
     // Contrato do CLI versionado: LOCAL | REMOTE | TIME (UTC).
     // Um texto parcial na coluna de migração não pode ser reinterpretado
     // como uma versão aprovada. Nenhum parse de prefixo é permitido.
