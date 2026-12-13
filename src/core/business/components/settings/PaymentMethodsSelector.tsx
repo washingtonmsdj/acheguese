@@ -12,7 +12,11 @@ import { Input } from "@/shared/components/ui/input";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { cn } from "@/shared/utils/cn";
 import { toast } from "sonner";
-import { PAYMENT_METHODS } from "@/core/business/constants";
+import {
+  PAYMENT_METHODS,
+  normalizePaymentMethodSelection,
+  togglePaymentMethodSelection,
+} from "@/core/business/constants";
 
 interface PaymentMethodsSelectorProps {
   selected: string[];
@@ -30,36 +34,42 @@ export function PaymentMethodsSelector({
   const [customMethod, setCustomMethod] = useState("");
   const [showCustomInput, setShowCustomInput] = useState(false);
 
+  // A selecao gravada pode vir como rotulo/variante (criar/editar grava
+  // rotulos): comparacao, toggle, resumo e a classificacao de
+  // personalizado usam a selecao normalizada do SSOT (onda33), senao o
+  // metodo nao aparece marcado, o toggle duplica (id + rotulo) e o
+  // rotulo do catalogo vira "personalizado".
+  const normalizedSelected = normalizePaymentMethodSelection(selected);
+
   const handleToggle = (methodId: string) => {
-    const newSelected = selected.includes(methodId)
-      ? selected.filter((m) => m !== methodId)
-      : [...selected, methodId];
-    onChange(newSelected);
+    onChange(togglePaymentMethodSelection(selected, methodId));
   };
 
   const handleAddCustom = () => {
-    if (!customMethod.trim()) {
+    const candidate = customMethod.trim();
+    if (!candidate) {
       toast.error("Digite o nome da forma de pagamento");
       return;
     }
 
-    if (selected.includes(customMethod)) {
+    const next = normalizePaymentMethodSelection([...selected, candidate]);
+    if (next.length === normalizedSelected.length) {
       toast.error("Esta forma de pagamento já foi adicionada");
       return;
     }
 
-    onChange([...selected, customMethod.trim()]);
+    onChange(next);
     setCustomMethod("");
     setShowCustomInput(false);
     toast.success("Forma de pagamento adicionada");
   };
 
   const handleRemoveCustom = (method: string) => {
-    onChange(selected.filter((m) => m !== method));
+    onChange(normalizedSelected.filter((m) => m !== method));
     toast.success("Forma de pagamento removida");
   };
 
-  const customMethods = selected.filter(
+  const customMethods = normalizedSelected.filter(
     (method) => !PAYMENT_METHODS.some((p) => p.id === method)
   );
 
@@ -80,7 +90,7 @@ export function PaymentMethodsSelector({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {PAYMENT_METHODS.map((method) => {
           const Icon = method.icon;
-          const isSelected = selected.includes(method.id);
+          const isSelected = normalizedSelected.includes(method.id);
 
           return (
             <button
@@ -192,12 +202,12 @@ export function PaymentMethodsSelector({
       )}
 
       {/* Summary */}
-      {selected.length > 0 && (
+      {normalizedSelected.length > 0 && (
         <div className="bg-territory-brand/5 rounded-lg p-3 text-xs text-muted-foreground">
           <span className="font-semibold text-territory-brand">
-            {selected.length} {selected.length === 1 ? "forma" : "formas"}
+            {normalizedSelected.length} {normalizedSelected.length === 1 ? "forma" : "formas"}
           </span>{" "}
-          de pagamento selecionada{selected.length !== 1 ? "s" : ""}
+          de pagamento selecionada{normalizedSelected.length !== 1 ? "s" : ""}
         </div>
       )}
     </div>

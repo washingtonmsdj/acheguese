@@ -492,6 +492,9 @@ export function PassengerRideHistory({
             const ratingMeta = getPassengerRideRatingMeta(ride.rating);
             const driverName = ride.driver?.name?.trim() || null;
             const vehiclePlate = ride.driver?.vehicle_plate?.trim() || null;
+            const paymentMethodLabel = ride.payment_method
+              ? getPaymentMethodLabel(ride.payment_method)
+              : null;
 
             return (
               <div
@@ -553,8 +556,8 @@ export function PassengerRideHistory({
                       </span>
                     </div>
                   ) : null}
-                  {ride.payment_method ? (
-                    <span>{getPaymentMethodLabel(ride.payment_method)}</span>
+                  {paymentMethodLabel ? (
+                    <span>{paymentMethodLabel}</span>
                   ) : null}
                 </div>
 

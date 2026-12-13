@@ -12,7 +12,11 @@ import { Input } from "@/shared/components/ui/input";
 import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
 import { toast } from "sonner";
-import { getSpecialtySuggestions } from "@/core/business/constants";
+import {
+  getSpecialtySuggestions,
+  hasSpecialty,
+  normalizeSpecialties,
+} from "@/core/business/constants";
 
 interface SpecialtiesEditorProps {
   specialties: string[];
@@ -34,13 +38,19 @@ export function SpecialtiesEditor({
   const [newSpecialty, setNewSpecialty] = useState("");
   const [showInput, setShowInput] = useState(false);
 
+  // A lista gravada pode trazer duplicadas por caixa/espacos/acentos e
+  // entradas vazias: exibicao, limite, duplicidade e o filtro de
+  // sugestoes usam a lista normalizada do SSOT (onda33), senao a sugestao
+  // ja adicionada continua oferecida e a duplicada/vazia conta no limite.
+  const normalizedSpecialties = normalizeSpecialties(specialties);
+
   // Usar sugestões customizadas ou baseadas na categoria (SSOT)
   const availableSuggestions = suggestions || 
     (category ? getSpecialtySuggestions(category) : []);
 
   // Filtrar sugestões que já foram adicionadas
   const filteredSuggestions = availableSuggestions.filter(
-    (s) => !specialties.includes(s)
+    (s) => !hasSpecialty(normalizedSpecialties, s)
   );
 
   const handleAdd = (specialty: string) => {
@@ -51,24 +61,24 @@ export function SpecialtiesEditor({
       return;
     }
 
-    if (specialties.includes(trimmed)) {
+    if (hasSpecialty(normalizedSpecialties, trimmed)) {
       toast.error("Esta especialidade já foi adicionada");
       return;
     }
 
-    if (specialties.length >= maxTags) {
+    if (normalizedSpecialties.length >= maxTags) {
       toast.error(`Máximo de ${maxTags} especialidades`);
       return;
     }
 
-    onChange([...specialties, trimmed]);
+    onChange([...normalizedSpecialties, trimmed]);
     setNewSpecialty("");
     setShowInput(false);
     toast.success("Especialidade adicionada");
   };
 
   const handleRemove = (specialty: string) => {
-    onChange(specialties.filter((s) => s !== specialty));
+    onChange(normalizedSpecialties.filter((s) => s !== specialty));
     toast.success("Especialidade removida");
   };
 
@@ -90,13 +100,13 @@ export function SpecialtiesEditor({
       </div>
 
       {/* Current specialties */}
-      {specialties.length > 0 && (
+      {normalizedSpecialties.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-semibold text-territory-muted uppercase tracking-wider">
-            Suas Especialidades ({specialties.length}/{maxTags})
+            Suas Especialidades ({normalizedSpecialties.length}/{maxTags})
           </p>
           <div className="flex flex-wrap gap-2">
-            {specialties.map((specialty) => (
+            {normalizedSpecialties.map((specialty) => (
               <Badge
                 key={specialty}
                 variant="secondary"
@@ -117,7 +127,7 @@ export function SpecialtiesEditor({
       )}
 
       {/* Add new specialty */}
-      {specialties.length < maxTags && (
+      {normalizedSpecialties.length < maxTags && (
         <div className="space-y-3">
           {showInput ? (
             <div className="flex gap-2">
@@ -163,7 +173,7 @@ export function SpecialtiesEditor({
       )}
 
       {/* Suggestions */}
-      {filteredSuggestions.length > 0 && specialties.length < maxTags && (
+      {filteredSuggestions.length > 0 && normalizedSpecialties.length < maxTags && (
         <div className="space-y-2 pt-3 border-t border-territory-border">
           <p className="text-xs font-semibold text-territory-muted uppercase tracking-wider flex items-center gap-1.5">
             <Sparkles className="h-3 w-3" />
@@ -186,7 +196,7 @@ export function SpecialtiesEditor({
       )}
 
       {/* Help text */}
-      {specialties.length === 0 && (
+      {normalizedSpecialties.length === 0 && (
         <div className="bg-territory-raised rounded-lg p-3 text-xs text-territory-muted">
           <p className="mb-1 flex items-center gap-1.5 font-medium text-territory-ink">
             <Lightbulb className="h-3.5 w-3.5" />
@@ -200,7 +210,7 @@ export function SpecialtiesEditor({
       )}
 
       {/* Limit warning */}
-      {specialties.length >= maxTags && (
+      {normalizedSpecialties.length >= maxTags && (
         <div className="bg-warning/10 border border-warning/20 rounded-lg p-3 text-xs text-territory-ink">
           <p className="font-medium">
             Limite atingido: {maxTags} especialidades

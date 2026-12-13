@@ -73,15 +73,17 @@ const PAYMENT_METHOD_COMPATIBILITY_LABELS: Readonly<Record<string, string>> = {
   link: "Link de pagamento",
 };
 
-export function getPaymentMethodLabel(method: string): string {
+export function getPaymentMethodLabel(method: string): string | null {
   const normalized = method.trim().toLowerCase();
-  if (!normalized) return method;
+  if (!normalized) return null;
 
   if (isValidPaymentMethod(normalized)) {
     return PAYMENT_METHOD_LABELS[normalized];
   }
 
-  return PAYMENT_METHOD_COMPATIBILITY_LABELS[normalized] ?? method;
+  // Fail-closed: metodo fora do contrato/compatibilidade = ausencia (null),
+  // nunca a string crua exibida como forma de pagamento oficial.
+  return PAYMENT_METHOD_COMPATIBILITY_LABELS[normalized] ?? null;
 }
 
 // ============================================
