@@ -9,7 +9,7 @@ import {
   getErrorDetails,
   isRateLimitError,
   isServiceUnavailableError,
-} from "./friendlyError";
+} from "@/shared/utils/friendlyError";
 
 /**
  * Trava da onda erros-5: authMessages converge no núcleo friendlyError.

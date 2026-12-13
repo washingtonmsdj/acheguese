@@ -4,7 +4,7 @@ import {
   DELIVERY_CREATE_WRONG_AUTHORIZATION_MESSAGE,
   resolveDeliveryAuthorizationBlock,
   resolveEffectiveAuthorizationSourceId,
-} from "@/modules/mobility/hooks/deliveryActionGuard";
+} from "@/core/mobility/services/deliveryActionGuard";
 
 describe("entregas: portao da autoridade na criacao (mobilidade-entregas onda8)", () => {
   it("sem autoridade declarada no hook, nao bloqueia: fluxos de hoje preservados", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { toRideRequestContract } from "../RideRequestContractMapper";
 import { RIDE_REQUEST_READ_SELECT } from "../RideRequestReadModel";
-import { isDeliveryRideOfSource } from "@/modules/mobility/hooks/deliverySourceFilter";
+import { isDeliveryRideOfSource } from "@/core/mobility/services/deliverySourceFilter";
 
 const ride = (over: Record<string, unknown> = {}) =>
   toRideRequestContract({

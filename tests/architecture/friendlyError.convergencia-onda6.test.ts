@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AuthError } from "@/core/auth/services/types";
 import { CommentError } from "@/core/comments/types";
-import { getErrorDetails, getFriendlyErrorMessage } from "./friendlyError";
+import { getErrorDetails, getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 /**
  * Trava da onda erros-6: `statusCode` só existe no núcleo.
@@ -26,7 +26,7 @@ describe("convergência onda6 — statusCode só no núcleo getErrorDetails", ()
   it("nenhum arquivo de produção fora do núcleo usa statusCode", () => {
     const offenders = sourceFiles("src").filter(
       (path) =>
-        !path.endsWith("src/shared/utils/friendlyError.ts") &&
+        !path.replace(/\\/g, "/").endsWith("src/shared/utils/friendlyError.ts") &&
         readFileSync(path, "utf8").includes("statusCode"),
     );
     expect(offenders).toEqual([]);

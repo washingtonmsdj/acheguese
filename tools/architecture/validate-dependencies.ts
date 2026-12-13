@@ -54,22 +54,28 @@ const ALLOWED_IMPORT_PATH_EXCEPTIONS: Array<{
     ],
   },
   {
-    // G2 definiu estes dois arquivos como owners canonicos de configuracao global em app.
-    // A excecao e nominal: nao liberar @/app/config/** nem outros contratos de app para core.
+    // G2 definiu launchScope/modules como owners canonicos de configuracao global em app.
+    // lifecycleRegistry/productModuleRegistry sao os registros canonicos de ciclo de vida e de
+    // habilitacao de modulos (isProductModuleEnabled/ProductModuleKey), consumidos pela politica
+    // de SEO territorial do core. A excecao e nominal: nao liberar @/app/config/**.
     from: 'core',
     to: 'app',
     patterns: [
       /^@\/app\/config\/launchScope$/,
       /^@\/app\/config\/modules$/,
+      /^@\/app\/config\/lifecycleRegistry$/,
+      /^@\/app\/config\/productModuleRegistry$/,
     ],
   },
   {
-    // Modules podem ler somente o contrato canonico de launch scope definido por G2.
+    // Modules podem ler somente os contratos canonicos de launch scope (G2) e de ciclo
+    // de vida de modulos (lifecycleRegistry: isProductModuleEnabled, gate das paginas).
     // Outros imports modules -> app continuam proibidos.
     from: 'modules',
     to: 'app',
     patterns: [
       /^@\/app\/config\/launchScope$/,
+      /^@\/app\/config\/lifecycleRegistry$/,
     ],
   },
 ];

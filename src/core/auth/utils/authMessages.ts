@@ -1,64 +1,48 @@
-function getAuthErrorDetails(error: unknown): {
-  message: string;
-  code: string;
-  status: number | null;
-} {
-  if (!error || typeof error !== "object") {
-    return { message: "", code: "", status: null };
-  }
-
-  const message =
-    "message" in error && typeof error.message === "string"
-      ? error.message
-      : "";
-  const code =
-    "code" in error && typeof error.code === "string" ? error.code : "";
-  const rawStatus =
-    "status" in error
-      ? error.status
-      : "statusCode" in error
-        ? error.statusCode
-        : null;
-  const status = typeof rawStatus === "number" ? rawStatus : null;
-
-  return { message, code, status };
-}
+/**
+ * Mensagens de erro do dominio de autenticacao.
+ *
+ * Convergencia (onda erros-5): extracao de detalhes e os sinais genericos de
+ * limite de tentativas e de servico indisponivel vivem no nucleo
+ * @/shared/utils/friendlyError. Este arquivo mantem apenas os predicados
+ * especificos de auth (ex.: limite de envio de e-mail) e as mensagens
+ * especificas do dominio; erro desconhecido do provedor nunca chega cru
+ * a tela — cai no fallback ou na mensagem amigavel do nucleo.
+ */
+import {
+  getErrorDetails,
+  getFriendlyErrorMessage,
+  isRateLimitError,
+  isServiceUnavailableError,
+} from "@/shared/utils/friendlyError";
 
 export function isAuthRateLimitError(error: unknown): boolean {
-  const { message, code, status } = getAuthErrorDetails(error);
-  if (status === 429) return true;
+  if (isRateLimitError(error)) return true;
 
+  const { message, code } = getErrorDetails(error);
   const signal = `${code} ${message}`;
   return (
     /over[_\s-]*email[_\s-]*send[_\s-]*rate[_\s-]*limit/i.test(signal) ||
-    /over[_\s-]*email[_\s-]*rate[_\s-]*limit/i.test(signal) ||
-    /rate[_\s-]*limit/i.test(signal) ||
-    /too many requests/i.test(signal)
+    /over[_\s-]*email[_\s-]*rate[_\s-]*limit/i.test(signal)
   );
 }
 
 /**
  * Identifies failures where the Auth gateway/service did not complete the
  * request. These errors are operational and must not be presented as bad
- * credentials.
+ * credentials. Delegates to the shared core signal.
  */
 export function isAuthServiceUnavailableError(error: unknown): boolean {
-  const { message, status } = getAuthErrorDetails(error);
-  if (status !== null && (status === 408 || status >= 500)) return true;
-
-  return /gateway timeout|connection timeout|timed out|timeout|failed to fetch|networkerror|network request failed|load failed/i.test(
-    message,
-  );
+  return isServiceUnavailableError(error);
 }
 
 export function isEmailNotConfirmedError(error: unknown): boolean {
-  const { message, code } = getAuthErrorDetails(error);
+  const { message, code } = getErrorDetails(error);
   const signal = `${code} ${message}`;
   return /email[_\s-]*not[_\s-]*confirmed/i.test(signal);
 }
 
 export function isRecoverySessionDisposalError(error: unknown): boolean {
-  return getAuthErrorDetails(error).code === "RECOVERY_SESSION_DISPOSAL_FAILED";
+  return getErrorDetails(error).code === "RECOVERY_SESSION_DISPOSAL_FAILED";
 }
 
 export function getAuthErrorMessage(
@@ -69,13 +53,9 @@ export function getAuthErrorMessage(
     return fallback;
   }
 
-  const { message: rawMessage } = getAuthErrorDetails(error);
-  const errorMessage = rawMessage || fallback;
+  const { message: errorMessage } = getErrorDetails(error);
 
-  if (
-    isAuthServiceUnavailableError(error) ||
-    /^\s*(?:\{\}|\[object Object\]|error:\s*\{\})\s*$/i.test(errorMessage)
-  ) {
+  if (isAuthServiceUnavailableError(error)) {
     return "O serviço de acesso está temporariamente indisponível. Tente novamente em instantes.";
   }
 
@@ -162,5 +142,8 @@ export function getAuthErrorMessage(
     return fallback;
   }
 
-  return errorMessage || fallback;
+  // Fora das mensagens especificas de auth, quem decide e o nucleo:
+  // mensagem PT-BR do proprio codigo e preservada; ingles desconhecido
+  // do provedor cai no fallback, nunca chega cru a tela.
+  return getFriendlyErrorMessage(error, fallback);
 }
