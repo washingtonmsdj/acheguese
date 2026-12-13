@@ -461,6 +461,16 @@
         "auth\\.getUser\\s*\\("
       ]
     },
+    "driver-document-upload": {
+      "kind": "authenticated-broker",
+      "risk": "Critical",
+      "label": "authenticated driver document upload broker",
+      "requiredPatterns": [
+        "auth\\.getUser\\s*\\(",
+        "requireOperationalAccount\\s*\\(",
+        "verification-documents"
+      ]
+    },
     "event-rpc": {
       "kind": "authenticated-broker",
       "risk": "Critical",
