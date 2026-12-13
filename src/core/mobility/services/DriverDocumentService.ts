@@ -69,7 +69,7 @@ async function assertValidDriverDocument(file: File): Promise<void> {
     declaredType: file.type,
     header,
   });
-  if (!validation.ok) {
+  if (validation.ok === false) {
     throw new Error(validation.error);
   }
 }
