@@ -6,6 +6,7 @@
  */
 
 import { logger } from '@/shared/utils/logger';
+import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import {
   readSupabaseFunctionHttpErrorBody,
   resolveSupabaseFunctionErrorMessage,
@@ -69,7 +70,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return extractErrorMessage(error);
 }
 
 async function edgeErrorMessage(error: unknown, fallback: string): Promise<string> {

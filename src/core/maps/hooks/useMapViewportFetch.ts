@@ -13,6 +13,7 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import {
   createSearchRequestGate,
   type SearchRequestGate,
@@ -251,7 +252,7 @@ export function useMapViewportFetch({
       } catch (err) {
         if (!gate.isCurrent(token)) return;
         if (err instanceof Error && err.name === 'AbortError') return;
-        const message = err instanceof Error ? err.message : 'Erro ao buscar dados';
+        const message = extractErrorMessage(err, 'Erro ao buscar dados');
         setErrors((prev) => withLayerError(prev, key, message));
         onErrorRef.current?.(key, err instanceof Error ? err : new Error(message));
       } finally {

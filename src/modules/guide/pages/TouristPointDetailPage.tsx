@@ -34,6 +34,7 @@ import {
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import { getRecordValue } from '@/shared/utils/recordLookup';
+import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
 import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { useTerritorialContext } from '@/core/routing/components/TerritorialLayout';
@@ -189,7 +190,7 @@ export default function TouristPointDetailPage() {
       const nextSaved = await toggleSaved();
       toast.success(nextSaved ? 'Ponto turistico salvo.' : 'Ponto turistico removido dos salvos.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Nao foi possivel atualizar este ponto turistico.');
+      toast.error(extractErrorMessage(error, 'Nao foi possivel atualizar este ponto turistico.'));
     }
   }, [canSave, toggleSaved]);
 

@@ -13,6 +13,7 @@
  */
 import { parseFareMoney } from '@/core/mobility/services/fareMoney';
 import { logger } from '@/shared/utils/logger';
+import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import { supabase } from '@/integrations/supabase';
 import { buildSafeILikePattern, buildSafeOrILikeFilter } from '@/shared/utils/sqlSanitization';
 import type { Tables } from '@/integrations/supabase';
@@ -234,7 +235,7 @@ export const AdminService = {
 
       return { data: businessesWithStats as BusinessSummary[], error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -258,7 +259,7 @@ export const AdminService = {
 
       return { data: true, error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       logger.error('[AdminService] toggleBusinessStatus error', err);
       return { data: null, error: msg };
     }
@@ -328,7 +329,7 @@ export const AdminService = {
 
       return { data: profilesWithStats as ProfileSummary[], error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -394,7 +395,7 @@ export const AdminService = {
 
       return { data: usageData as PlanUsage[], error: null };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },
@@ -461,7 +462,7 @@ export const AdminService = {
         error: null,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err);
       return { data: null, error: msg };
     }
   },

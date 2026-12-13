@@ -5,6 +5,7 @@
  * Nenhum detalhe da ride_requests e carregado diretamente antes do aceite.
  */
 import { logger } from '@/shared/utils/logger';
+import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import { useEffect, useState, useCallback } from 'react';
 import { RideOperationalService } from '@/core/mobility/core/RideOperationalService';
 import { MobilityOfferService } from '@/core/mobility/services/MobilityOfferService';
@@ -107,7 +108,7 @@ export function useDriverOffers(options: UseDriverOffersOptions) {
 
       return result;
     } catch (err) {
-      const errorMsg = (err as Error).message;
+      const errorMsg = extractErrorMessage(err);
       setError(errorMsg);
       logger.error('Error accepting ride offer', err as Error);
       return { success: false, error: errorMsg };

@@ -9,6 +9,7 @@ import type { Database, Json } from "@/integrations/supabase";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { COMMUNITY_RUNTIME_LIMITS } from "@/shared/constants/communityRuntime";
 import { trackError } from "@/shared/utils/errorTracking";
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import type {
   CreateGroupMessageData,
   GroupMember,
@@ -460,7 +461,7 @@ export class SocialGroupInteractionsService {
         action: "toggleGroupMessageLike",
         metadata: { messageId },
       });
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 
@@ -511,7 +512,7 @@ export class SocialGroupInteractionsService {
         action: "updateGroupMessage",
         metadata: { messageId },
       });
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 
@@ -656,7 +657,7 @@ export class SocialGroupInteractionsService {
         action: "updateGroupMessageReportStatus",
         metadata: { reportId, status },
       });
-      return { success: false, error: (error as Error).message };
+      return { success: false, error: extractErrorMessage(error) };
     }
   }
 

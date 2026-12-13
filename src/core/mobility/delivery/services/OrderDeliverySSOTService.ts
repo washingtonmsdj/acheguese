@@ -13,6 +13,7 @@
 
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import type {
   OrderActorRole,
   OrderTimelineEvent,
@@ -910,13 +911,7 @@ export class OrderDeliverySSOTService {
         },
       );
 
-      const message =
-        typeof error === "object" &&
-        error !== null &&
-        "message" in error &&
-        typeof (error as { message?: unknown }).message === "string"
-          ? ((error as { message: string }).message ?? "")
-          : toErrorMessage(error);
+      const message = getErrorDetails(error).message || toErrorMessage(error);
       if (
         message.includes("Could not find the function") ||
         message.includes("does not exist")
@@ -958,13 +953,7 @@ export class OrderDeliverySSOTService {
         },
       );
 
-      const message =
-        typeof error === "object" &&
-        error !== null &&
-        "message" in error &&
-        typeof (error as { message?: unknown }).message === "string"
-          ? ((error as { message: string }).message ?? "")
-          : toErrorMessage(error);
+      const message = getErrorDetails(error).message || toErrorMessage(error);
 
       if (
         message.includes("Could not find the function") ||

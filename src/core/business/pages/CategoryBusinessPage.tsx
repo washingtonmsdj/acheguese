@@ -21,6 +21,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { buildTelUrl, buildWhatsAppUrl, openContactUrl } from "@/shared/utils/contactLinks";
 import { useBusinessList } from "@/core/business/hooks/useBusinessList";
 import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
@@ -478,7 +479,7 @@ export default function CategoryBusinessPage({
           <div className="text-center py-16">
             <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
             <h3 className="text-lg font-bold text-territory-ink mb-2">Erro ao carregar</h3>
-            <p className="text-sm text-territory-muted mb-4">{(error as Error)?.message || "Tente novamente."}</p>
+            <p className="text-sm text-territory-muted mb-4">{extractErrorMessage(error, "Tente novamente.")}</p>
             <Button onClick={() => refetch()} variant="outline" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised">Tentar novamente</Button>
           </div>
         )}
