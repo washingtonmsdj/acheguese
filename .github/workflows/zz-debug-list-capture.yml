@@ -1,0 +1,55 @@
+name: ZZ Debug List Capture
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture raw migration list bytes
+    runs-on:
+      - self-hosted
+      - windows
+      - x64
+      - acheguese-heavy-windows
+      - remote-only
+    timeout-minutes: 30
+    env:
+      SUPABASE_CLI_VERSION: "2.115.0"
+      SUPABASE_PROJECT_REF: "xhdowzacfujckjelqhtd"
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: gate
+      - name: Capture
+        shell: powershell
+        working-directory: gate
+        run: |
+          $ErrorActionPreference = "Stop"
+          $poolerHost = "aws-0-us-west-2.pooler.supabase.com"
+          $dbUser = "postgres.$env:SUPABASE_PROJECT_REF"
+          $dbPass = [System.Uri]::EscapeDataString($env:SUPABASE_DB_PASSWORD)
+          $dbUrl = "postgresql://${dbUser}:${dbPass}@${poolerHost}:5432/postgres"
+          $ErrorActionPreference = "Continue"
+          $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $dbUrl 2>&1)
+          $code = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          Write-Host "CLI exit: $code"
+          $path = Join-Path $env:RUNNER_TEMP "raw-list.txt"
+          Set-Content -Path $path -Value ($output -join [Environment]::NewLine) -Encoding UTF8
+          $bytes = [System.IO.File]::ReadAllBytes($path)
+          $b64 = [Convert]::ToBase64String($bytes)
+          $b64 | Set-Content -Path (Join-Path $env:RUNNER_TEMP "raw-list.b64") -Encoding ASCII
+          Write-Host "BYTES: $($bytes.Length)"
+      - name: Upload raw capture
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-list-capture
+          path: ${{ runner.temp }}/raw-list.b64
+          if-no-files-found: error
