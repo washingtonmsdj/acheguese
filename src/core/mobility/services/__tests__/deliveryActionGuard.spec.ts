@@ -5,7 +5,7 @@ import {
   DELIVERY_ACTION_NOT_FOUND_MESSAGE,
   DELIVERY_ACTION_WRONG_SOURCE_MESSAGE,
   resolveDeliveryActionBlock,
-} from "@/modules/mobility/hooks/deliveryActionGuard";
+} from "@/core/mobility/services/deliveryActionGuard";
 
 const ride = (over: Record<string, unknown> = {}) =>
   toRideRequestContract({

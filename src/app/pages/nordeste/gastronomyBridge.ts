@@ -15,13 +15,13 @@
  *  - o desenho completo vai em `metadata.portalGroups`, então a volta é exata.
  */
 import type {
+  Json,
   MenuItemAddon,
   MenuItemVariant,
   MenuItemWithRelations,
   MenuWithCategories,
 } from "@/core/business/types/gastronomyMenu";
 import type { GastronomyProfile } from "@/core/business/types/gastronomy";
-import type { Json } from "@/integrations/supabase";
 import type { MenuItem, MenuOptionGroup, PlaceMenu } from "./foodMenus";
 
 export type EngineOperation = Pick<

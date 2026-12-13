@@ -5,6 +5,11 @@
  * state remain module-owned because they depend on the checkout flow.
  */
 import type { Json } from '@/integrations/supabase';
+
+// Reexportado para consumidores fora do core (ex.: app/pages) que usam os contratos
+// deste arquivo e precisam do tipo Json sem importar @/integrations/supabase direto
+// (a entrada da integracao so e permitida em caminhos de fronteira de dados).
+export type { Json } from '@/integrations/supabase';
 import type { ProvenanceVerdict } from '../dataProvenance';
 
 export interface Menu {

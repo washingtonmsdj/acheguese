@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getCommunicationErrorMessage } from "@/core/communication-territorial/utils/communicationErrorMessages";
-import { extractErrorMessage, getErrorDetails } from "./friendlyError";
+import { extractErrorMessage, getErrorDetails } from "@/shared/utils/friendlyError";
 
 /**
  * Trava da onda erros-7: extração manual de code/message converge no
@@ -37,7 +37,7 @@ describe("convergência onda7 — extração manual só no núcleo", () => {
   it("nenhum arquivo fora da allowlist extrai code/message na mão", () => {
     const offenders = sourceFiles("src").filter(
       (path) =>
-        !ALLOWLIST.has(path) &&
+        !ALLOWLIST.has(path.replace(/\\/g, "/")) &&
         MANUAL_EXTRACTION.test(readFileSync(path, "utf8")),
     );
     expect(offenders).toEqual([]);

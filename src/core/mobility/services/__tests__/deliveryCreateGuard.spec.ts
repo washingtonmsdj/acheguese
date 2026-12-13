@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   DELIVERY_CREATE_WRONG_SOURCE_MESSAGE,
   resolveDeliveryCreateBlock,
-} from "@/modules/mobility/hooks/deliveryActionGuard";
+} from "@/core/mobility/services/deliveryActionGuard";
 
 describe("entregas: portao de origem na criacao via useMotoboy/useDelivery (mobilidade-entregas onda7)", () => {
   it("libera criacao cuja origem do payload e exatamente a origem do hook", () => {

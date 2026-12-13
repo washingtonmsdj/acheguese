@@ -31,6 +31,7 @@ function mapMenuAddon(row: LooseRow): MenuItemAddon {
     price: parseMenuPrice(row.price) ?? 0,
   };
 }
+import {
   provenanceFromMetadata,
   recordProvenanceSources,
   type DataProvenance,
