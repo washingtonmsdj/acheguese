@@ -366,8 +366,11 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
+          $ErrorActionPreference = "Continue"
           $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
-          if ($LASTEXITCODE -ne 0) { $output | ForEach-Object { Write-Host $_ }; throw "supabase migration list failed." }
+          $listExitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($listExitCode -ne 0) { $output | ForEach-Object { Write-Host $_ }; throw "supabase migration list failed." }
           $path = Join-Path $env:RUNNER_TEMP "acheguese-migration-list-apply-before.txt"
           Set-Content -Path $path -Value ($output -join [Environment]::NewLine) -Encoding UTF8
           Add-Content -Path $env:GITHUB_OUTPUT -Value "path=$path" -Encoding UTF8
@@ -407,8 +410,11 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
+          $ErrorActionPreference = "Continue"
           $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
-          if ($LASTEXITCODE -ne 0) { throw "Post-repair migration list failed." }
+          $listExitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($listExitCode -ne 0) { throw "Post-repair migration list failed." }
           $path = Join-Path $env:RUNNER_TEMP "acheguese-migration-list-after-repair.txt"
           Set-Content -Path $path -Value ($output -join [Environment]::NewLine) -Encoding UTF8
           & node "tools/ci/verify-supabase-lineage-reconciliation.mjs" --list $path --directory "supabase/migrations" --manifest "supabase/migration-lineage-reconciliation.json" --phase "after-repair"
@@ -437,8 +443,11 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
+          $ErrorActionPreference = "Continue"
           $output = @(& npx --yes "supabase@$env:SUPABASE_CLI_VERSION" migration list --db-url $env:SUPABASE_DB_URL 2>&1)
-          if ($LASTEXITCODE -ne 0) { throw "Final migration list failed." }
+          $listExitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($listExitCode -ne 0) { throw "Final migration list failed." }
           $path = Join-Path $env:RUNNER_TEMP "acheguese-migration-list-final.txt"
           Set-Content -Path $path -Value ($output -join [Environment]::NewLine) -Encoding UTF8
           & node "tools/ci/verify-supabase-lineage-reconciliation.mjs" --list $path --directory "supabase/migrations" --manifest "supabase/migration-lineage-reconciliation.json" --phase "after-push"
