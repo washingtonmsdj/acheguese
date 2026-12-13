@@ -19,9 +19,9 @@
       "allowedReaders": [
         {"path": "src/core/posts/services/posts.alerts.queries.ts", "maxCalls": 1, "role": "domain-read-model"},
         {"path": "src/core/posts/services/posts.feed.queries.ts", "maxCalls": 1, "role": "canonical"},
-        {"path": "src/core/posts/services/posts.media.queries.ts", "maxCalls": 2, "role": "canonical"},
+        {"path": "src/core/posts/services/posts.media.queries.ts", "maxCalls": 3, "role": "canonical"},
         {"path": "src/core/posts/services/posts.mutations.ts", "maxCalls": 1, "role": "write-reconciliation"},
-        {"path": "src/core/posts/services/posts.queries.ts", "maxCalls": 15, "role": "canonical"},
+        {"path": "src/core/posts/services/posts.queries.ts", "maxCalls": 14, "role": "canonical"},
         {"path": "src/core/posts/services/posts.user.queries.ts", "maxCalls": 4, "role": "canonical"},
         {"path": "supabase/functions/user-export-data/index.ts", "maxCalls": 1, "role": "account-export"}
       ],
@@ -415,7 +415,7 @@
     {"name":"create_vaga_report","status":"canonical","currentOwner":"supabase/migrations/20260714118000_harden_sensitive_report_commands.sql","targetOwner":"server-owned-vaga-report-command","allowedCallers":[{"path":"src/core/classifieds/jobs/services/VagaReportService.ts","maxCalls":1,"role":"domain-adapter"}]},
     {"name":"moderate_vaga_report","status":"canonical","currentOwner":"supabase/migrations/20260714118000_harden_sensitive_report_commands.sql","targetOwner":"server-owned-vaga-report-command","allowedCallers":[{"path":"src/core/classifieds/jobs/services/VagaReportService.ts","maxCalls":1,"role":"admin-domain-adapter"}]},
     {"name":"create_review_report","status":"canonical","currentOwner":"supabase/migrations/20260714118000_harden_sensitive_report_commands.sql","targetOwner":"server-owned-review-report-command","allowedCallers":[{"path":"src/core/reviews/services/ReviewEngagementService.ts","maxCalls":1,"role":"canonical-report-adapter"}]},
-    {"name":"moderate_review_report","status":"canonical","currentOwner":"supabase/migrations/20260714118000_harden_sensitive_report_commands.sql","targetOwner":"server-owned-review-report-command","allowedCallers":[]},
+    {"name":"moderate_review_report","status":"canonical","currentOwner":"supabase/migrations/20260714118000_harden_sensitive_report_commands.sql","targetOwner":"server-owned-review-report-command","allowedCallers":[{"path":"src/core/reviews/services/ReviewEngagementService.ts","maxCalls":1,"role":"canonical-report-adapter"}]},
     {"name":"create_ride_report","status":"canonical","currentOwner":"supabase/migrations/20260714118000_harden_sensitive_report_commands.sql","targetOwner":"server-owned-ride-report-command","allowedCallers":[{"path":"src/core/mobility/services/RideReportsService.ts","maxCalls":1,"role":"domain-adapter"}]},
     {"name":"moderate_ride_report","status":"canonical","currentOwner":"supabase/migrations/20260714118000_harden_sensitive_report_commands.sql","targetOwner":"server-owned-ride-report-command","allowedCallers":[{"path":"src/core/mobility/services/RideReportsService.ts","maxCalls":1,"role":"admin-domain-adapter"}]},
     {"name":"create_classified_conversation","status":"canonical","currentOwner":"src/core/messaging/services/ClassifiedMessagingService.ts","targetOwner":"server-owned-classified-messaging-command","allowedCallers":[{"path":"src/core/messaging/services/ClassifiedMessagingService.ts","maxCalls":1,"role":"canonical-command-adapter"}]},
@@ -477,6 +477,7 @@
     {"kind":"storage","resource":"media-assets","access":"write","path":"supabase/functions/media-assets-cleanup/index.ts","maxCalls":1},
     {"kind":"storage","resource":"media-assets","access":"write","path":"supabase/functions/media-assets/index.ts","maxCalls":2},
     {"kind":"storage","resource":"tryon","access":"read","path":"supabase/functions/tryon-generate/index.ts","maxCalls":1},
-    {"kind":"storage","resource":"tryon","access":"write","path":"supabase/functions/tryon-generate/index.ts","maxCalls":1}
+    {"kind":"storage","resource":"tryon","access":"write","path":"supabase/functions/tryon-generate/index.ts","maxCalls":1},
+    {"kind":"storage","resource":"verification-documents","access":"write","path":"supabase/functions/driver-document-upload/index.ts","maxCalls":2}
   ]
 }
