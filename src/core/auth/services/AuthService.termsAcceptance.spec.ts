@@ -74,7 +74,7 @@ describe("AuthService.signUp terms acceptance", () => {
       }),
     ).rejects.toMatchObject({
       code: "PASSWORD_COMPROMISED",
-      statusCode: 400,
+      status: 400,
       message: "Senha encontrada em vazamentos.",
     });
 
