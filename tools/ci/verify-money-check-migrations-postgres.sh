@@ -377,7 +377,7 @@ SQL
 # linhas presentes.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.coupons (id, codigo, desconto, tipo, usos, max_usos)
-VALUES ('99999999-9999-9999-9999-999999999996', 'SUJO1', '150', 'porcentagem', -1, -5);
+VALUES ('99999999-9999-9999-9999-999999999996', 'SUJO1', '150', 'porcentagem', -5, -1);
 INSERT INTO public.coupons (id, codigo, desconto, tipo, usos, max_usos)
 VALUES ('99999999-9999-9999-9999-999999999997', 'SUJO2', '10', 'porcentagem', 11, 10);
 SQL
