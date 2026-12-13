@@ -1754,8 +1754,18 @@ echo "billing transactions money check migrations postgres: OK"
 # ou texto no registro imutavel do contrato. Ciclo:
 # auditoria aponta o historico, VALIDATE falha com
 # historico sujo, limpeza, VALIDATE fecha 1/1.
+#
+# O stub de user_subscriptions ja existe neste banco efemero:
+# a secao da onda 19 o criou no formato (id, price_cents).
+# Sem derrubar o stub anterior, o CREATE TABLE desta secao
+# morre com 'relation "user_subscriptions" already exists'
+# antes de aplicar as migrations 2026121250-51 (correcao da
+# prova no CI, run 49072836077). O ciclo da onda 19 ja fechou
+# na propria secao e nenhuma secao seguinte usa a tabela, por
+# isso ela e recriada aqui no formato (id, contract_snapshot).
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+DROP TABLE IF EXISTS public.user_subscriptions;
 CREATE TABLE public.user_subscriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   contract_snapshot JSONB
