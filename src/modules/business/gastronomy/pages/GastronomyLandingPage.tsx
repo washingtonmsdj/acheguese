@@ -423,6 +423,7 @@ export default function GastronomyLandingPage() {
                 sortBy={sortBy}
                 displayLayout={displayLayout}
                 hasActiveFilters={hasActiveFilters}
+                filtersExpanded={showAdvancedFilters}
                 isOpenNow={Boolean(filters.is_open_now)}
                 onSortChange={handleSortChange}
                 onLayoutChange={setDisplayLayout}

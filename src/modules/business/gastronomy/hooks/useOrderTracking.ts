@@ -16,7 +16,23 @@ import {
 import { isOrderTrackingRealtimeMatch } from "@/core/mobility/delivery/services/orderDeliveryTrackingView";
 import { isOpenRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
 
-export type OrderTrackingRide = OrderDeliveryTrackingSnapshot;
+/**
+ * Resumo publico do entregador que a superficie de tracking sabe exibir
+ * (nome/telefone/avatar do cartao do entregador). A projecao por pedido
+ * do read service NAO carrega o campo hoje (a fronteira exclui contato
+ * e GPS do entregador de proposito): sem enriquecimento, o campo fica
+ * ausente e a superficie cai nos rotulos genericos. O contrato de
+ * exibicao e travado por OrderTrackingSurface.spec.tsx.
+ */
+export interface OrderTrackingDriverSummary {
+  name?: string | null;
+  phone?: string | null;
+  profile?: { avatar_url?: string | null } | null;
+}
+
+export type OrderTrackingRide = OrderDeliveryTrackingSnapshot & {
+  driver?: OrderTrackingDriverSummary | null;
+};
 
 export interface UseOrderTrackingResult {
   rideRequest: OrderTrackingRide | null;
