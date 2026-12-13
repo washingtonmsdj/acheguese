@@ -6,41 +6,6 @@
     <priority>1</priority>
   </url>
   <url>
-    <loc>https://acheguese.com.br/servicos</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/comercio</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/gastronomia</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/agenda</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/cultura</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/populacao</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/oportunidades</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://acheguese.com.br/ba/salvador</loc>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
