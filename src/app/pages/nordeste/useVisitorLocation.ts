@@ -1,4 +1,9 @@
 import { useCallback, useState } from "react";
+import {
+  GeolocationService,
+  getGeolocationErrorCode,
+  isGeolocationPermissionDeniedError,
+} from "@/shared/services/GeolocationService";
 import type { GeoPoint } from "./foodCatalog";
 
 /** Localização do visitante: fica só no aparelho (estado do React), não vai para a URL. */
@@ -9,19 +14,31 @@ export type GeoState =
 export function useVisitorLocation() {
   const [geo, setGeo] = useState<GeoState>({ status: "idle", origin: null });
   const locate = useCallback((onOk?: () => void) => {
-    if (!("geolocation" in navigator)) {
-      setGeo({ status: "unavailable", origin: null });
-      return;
-    }
     setGeo({ status: "asking", origin: null });
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGeo({ status: "ok", origin: { lat: pos.coords.latitude, lng: pos.coords.longitude } });
+    // SSOT de geolocalizacao: quem toca navigator.geolocation e o
+    // GeolocationService (trava de arquitetura em
+    // tests/architecture/geolocation-ssot-boundary.test.ts). Sem fallback
+    // por IP: a origem ordena "perto de mim" e precisa ser do aparelho.
+    GeolocationService.getCurrentLocation({
+      timeout: 12000,
+      allowIpFallback: false,
+    })
+      .then((result) => {
+        setGeo({
+          status: "ok",
+          origin: { lat: result.coords.latitude, lng: result.coords.longitude },
+        });
         onOk?.();
-      },
-      (err) => setGeo({ status: err.code === err.PERMISSION_DENIED ? "denied" : "error", origin: null }),
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
-    );
+      })
+      .catch((error: unknown) => {
+        if (getGeolocationErrorCode(error) === "NOT_SUPPORTED") {
+          setGeo({ status: "unavailable", origin: null });
+        } else if (isGeolocationPermissionDeniedError(error)) {
+          setGeo({ status: "denied", origin: null });
+        } else {
+          setGeo({ status: "error", origin: null });
+        }
+      });
   }, []);
   const clear = useCallback(() => setGeo({ status: "idle", origin: null }), []);
   return { geo, locate, clear };
