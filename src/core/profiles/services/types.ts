@@ -175,6 +175,8 @@ export interface AdminProfileListItem {
   id: string;
   name: string;
   username: string;
+  /** contact_email do perfil (uso administrativo; ex.: AdminService.listProfiles). */
+  email?: string | null;
   avatarUrl?: string;
   verified: boolean;
   suspended: boolean;

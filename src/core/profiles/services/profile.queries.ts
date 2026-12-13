@@ -349,7 +349,7 @@ export async function getAdminProfilesList(
   let query = supabase
     .from(TABLE)
     .select(
-      "id, name, username, avatar_url, verified, is_suspended, created_at, profile_type",
+      "id, name, username, contact_email, avatar_url, verified, is_suspended, created_at, profile_type",
     );
 
   if (filters?.suspended !== undefined) {
@@ -390,6 +390,7 @@ export async function getAdminProfilesList(
     id: profile.id,
     name: profile.name,
     username: profile.username,
+    email: profile.contact_email ?? null,
     avatarUrl: profile.avatar_url,
     verified: profile.verified,
     suspended: profile.is_suspended,
