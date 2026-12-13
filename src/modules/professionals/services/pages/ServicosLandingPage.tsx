@@ -13,7 +13,7 @@
 import { useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
@@ -403,7 +403,7 @@ export default function ServicosLandingPage({
               ativo no registry (mesmo gate do JobPosting/TouristAttraction).
               serviceType vem das categorias reais do SSOT, sem nota/preço
               inventados. */}
-          {isProductModuleEnabled("services") && (
+          {isLaunchSurfaceEnabled("services") && (
             <script type="application/ld+json">
               {JSON.stringify({
                 "@context": "https://schema.org",

@@ -1,4 +1,4 @@
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
 import type { ProductModuleKey } from "@/app/config/productModuleRegistry";
 import {
   APP_MODULE_SLUGS,
@@ -79,7 +79,7 @@ export function moduleSeoRobots(
   entityNoIndex = false,
   activeRobots?: string,
 ): string {
-  return entityNoIndex || !isProductModuleEnabled(module)
+  return entityNoIndex || !isLaunchSurfaceEnabled(module)
     ? PAUSED_MODULE_ROBOTS
     : (activeRobots ?? PUBLIC_ROBOTS);
 }

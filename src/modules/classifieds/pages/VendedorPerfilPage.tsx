@@ -25,7 +25,7 @@ import { SafeImage } from "@/shared/components/security/SafeImage";
 import { SEO } from "@/shared/components/seo/SEO";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
 
 interface VendedorPerfilPageProps {
   internalMessagingEnabled?: boolean;
@@ -102,7 +102,7 @@ export default function VendedorPerfilPage({
         image={vendedor.avatar_url || undefined}
         url={sellerUrl}
         type="profile"
-        noIndex={!isProductModuleEnabled("classifieds")}
+        noIndex={!isLaunchSurfaceEnabled("classifieds")}
         structuredData={[
           {
           "@context": "https://schema.org",
@@ -127,7 +127,7 @@ export default function VendedorPerfilPage({
           },
           // Onda SEO 16: BreadcrumbList standalone — só com o módulo
           // ativo (mesmo gate do noIndex acima).
-          ...(isProductModuleEnabled("classifieds")
+          ...(isLaunchSurfaceEnabled("classifieds")
             ? [
                 generateBreadcrumbSchema([
                   { name: "Início", url: buildPublicAbsoluteUrl("/") },
