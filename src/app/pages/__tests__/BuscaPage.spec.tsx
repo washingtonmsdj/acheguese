@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/app/config/lifecycleRegistry", () => ({
   isProductModuleEnabled: mocks.isProductModuleEnabled,
+  // A fachada launchScope tambem le as capabilities da plataforma;
+  // no registry real todas estao ativas.
+  isPlatformCapabilityEnabled: () => true,
 }));
 
 vi.mock("@/app/config/searchProviderScope", () => ({
