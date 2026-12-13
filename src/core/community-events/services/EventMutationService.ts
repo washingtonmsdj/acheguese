@@ -73,7 +73,7 @@ async function invokeEventRpc<TResult>(
 export class EventMutationService {
   async createEvent(profileId: string, input: CreateEventInput): Promise<PublicEvent> {
     const validation = validateCreateEventInput(input);
-    if (!validation.valid) throw new Error(validation.message);
+    if (validation.valid === false) throw new Error(validation.message);
 
     try {
       const { data, error } = await supabase
@@ -108,14 +108,14 @@ export class EventMutationService {
 
       if (error) {
         logger.error("EventMutationService.updateEvent.current", error);
-        throw new Error(`Erro ao atualizar evento: ${getErrorMessage(error)}`);
+        throw new Error(`Erro ao atualizar evento: ${getFriendlyErrorMessage(error)}`);
       }
       if (!data) throw new Error("Evento não encontrado.");
       current = data as { date?: string | null; end_date?: string | null };
     }
 
     const validation = validateUpdateEventInput(updates, current);
-    if (!validation.valid) throw new Error(validation.message);
+    if (validation.valid === false) throw new Error(validation.message);
 
     try {
       const { data, error } = await supabase
