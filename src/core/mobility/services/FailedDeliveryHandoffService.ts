@@ -5,6 +5,7 @@ import {
   type DriverOfferBrokerRow,
 } from "./MobilityRpcService";
 import { parseFareMoney } from "./fareMoney";
+import { normalizeCoordinatePair } from "./coordinatePair";
 
 type HandoffRideState = Awaited<
   ReturnType<typeof RideOperationalContextReadService.getFailedDelivery>
@@ -40,10 +41,6 @@ function nonEmptyString(value: unknown): string | undefined {
     : undefined;
 }
 
-function finiteNumber(value: number | null): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
 function isAcceptedHandoff(
   ride: HandoffRideState,
   driverProfileId: string,
@@ -75,11 +72,18 @@ function toPendingOffer(
   const expiry = new Date(expiresAt).getTime();
   if (!Number.isFinite(expiry) || expiry <= Date.now()) return null;
 
+  // Par invalido (fora do globo, NaN, meia-pareja) nao vira oferta de
+  // custodia com localizacao falsa: sem par valido, sem oferta.
+  const originCoords = normalizeCoordinatePair(offer.origin_lat, offer.origin_lng);
+  const destinationCoords = normalizeCoordinatePair(
+    offer.destination_lat,
+    offer.destination_lng,
+  );
   if (
-    !finiteNumber(offer.origin_lat) ||
-    !finiteNumber(offer.origin_lng) ||
-    !finiteNumber(offer.destination_lat) ||
-    !finiteNumber(offer.destination_lng)
+    originCoords.lat == null ||
+    originCoords.lng == null ||
+    destinationCoords.lat == null ||
+    destinationCoords.lng == null
   ) {
     return null;
   }
@@ -90,10 +94,10 @@ function toPendingOffer(
     expiresAt,
     origin: offer.origin,
     destination: offer.destination,
-    originLat: offer.origin_lat,
-    originLng: offer.origin_lng,
-    destinationLat: offer.destination_lat,
-    destinationLng: offer.destination_lng,
+    originLat: originCoords.lat,
+    originLng: originCoords.lng,
+    destinationLat: destinationCoords.lat,
+    destinationLng: destinationCoords.lng,
     locationPrecision: "coarse_2dp",
     packageSize: offer.package_size,
     suggestedPrice: parseFareMoney(offer.suggested_price),

@@ -1,21 +1,23 @@
 import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase, type Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import {
+  normalizeReportSeverity,
+  normalizeReportStatus,
+  normalizeReportType,
+  resolveRideReportRow,
+  type ReporterType,
+  type ReportSeverity,
+  type ReportStatus,
+  type ReportType,
+} from "./rideReport";
 
-export type ReportType =
-  | "safety_concern"
-  | "driver_behavior"
-  | "passenger_behavior"
-  | "route_issue"
-  | "payment_issue"
-  | "vehicle_condition"
-  | "cancellation_abuse"
-  | "fraud_suspicion"
-  | "other";
-
-export type ReportSeverity = "low" | "medium" | "high" | "critical";
-export type ReportStatus = "pending" | "under_review" | "resolved" | "dismissed";
-export type ReporterType = "passenger" | "driver" | "admin";
+export type {
+  ReporterType,
+  ReportSeverity,
+  ReportStatus,
+  ReportType,
+} from "./rideReport";
 
 export interface RideReport {
   id: string;
@@ -80,28 +82,11 @@ function getEmptyReportStats() {
   };
 }
 
-function normalizeRideReport(row: RideReportRow): RideReport {
-  return {
-    id: row.id,
-    ride_id: row.ride_id,
-    reporter_profile_id: row.reporter_profile_id,
-    reporter_type: row.reporter_type as ReporterType,
-    report_type: row.report_type as ReportType,
-    severity: row.severity as ReportSeverity,
-    status: row.status as ReportStatus,
-    title: row.title,
-    description: row.description,
-    evidence_urls: row.evidence_urls ?? undefined,
-    location_lat: row.location_lat ?? undefined,
-    location_lng: row.location_lng ?? undefined,
-    reported_at: row.reported_at,
-    reviewed_by: row.reviewed_by ?? undefined,
-    reviewed_at: row.reviewed_at ?? undefined,
-    resolution_notes: row.resolution_notes ?? undefined,
-    admin_notes: row.admin_notes ?? undefined,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
+function normalizeRideReport(row: RideReportRow): RideReport | null {
+  // Fail-closed (onda35): enums so entram como literais exatos do contrato,
+  // coordenadas so como par provado e evidencias so como strings; linha com
+  // enum nao provado nao entra na superficie de moderacao.
+  return resolveRideReportRow(row);
 }
 
 export class RideReportsService {
@@ -173,7 +158,9 @@ export class RideReportsService {
         return [];
       }
 
-      return (data ?? []).map(normalizeRideReport);
+      return (data ?? [])
+        .map(normalizeRideReport)
+        .filter((report): report is RideReport => report !== null);
     } catch (error) {
       logger.error("RideReportsService.listReports - exception", error as Error);
       return [];
@@ -245,28 +232,38 @@ export class RideReportsService {
         return getEmptyReportStats();
       }
 
+      // So linhas com os tres enums provados contam — no total e nos baldes —
+      // para o total nunca divergir da soma dos baldes (onda35).
+      const proven = data.flatMap((report) => {
+        const status = normalizeReportStatus(report.status);
+        const severity = normalizeReportSeverity(report.severity);
+        const reportType = normalizeReportType(report.report_type);
+        if (!status || !severity || !reportType) return [];
+        return [{ status, severity, reportType }];
+      });
+
       return {
-        total: data.length,
-        pending: data.filter((report) => report.status === "pending").length,
-        underReview: data.filter((report) => report.status === "under_review").length,
-        resolved: data.filter((report) => report.status === "resolved").length,
-        dismissed: data.filter((report) => report.status === "dismissed").length,
+        total: proven.length,
+        pending: proven.filter((report) => report.status === "pending").length,
+        underReview: proven.filter((report) => report.status === "under_review").length,
+        resolved: proven.filter((report) => report.status === "resolved").length,
+        dismissed: proven.filter((report) => report.status === "dismissed").length,
         bySeverity: {
-          low: data.filter((report) => report.severity === "low").length,
-          medium: data.filter((report) => report.severity === "medium").length,
-          high: data.filter((report) => report.severity === "high").length,
-          critical: data.filter((report) => report.severity === "critical").length,
+          low: proven.filter((report) => report.severity === "low").length,
+          medium: proven.filter((report) => report.severity === "medium").length,
+          high: proven.filter((report) => report.severity === "high").length,
+          critical: proven.filter((report) => report.severity === "critical").length,
         },
         byType: {
-          safety_concern: data.filter((report) => report.report_type === "safety_concern").length,
-          driver_behavior: data.filter((report) => report.report_type === "driver_behavior").length,
-          passenger_behavior: data.filter((report) => report.report_type === "passenger_behavior").length,
-          route_issue: data.filter((report) => report.report_type === "route_issue").length,
-          payment_issue: data.filter((report) => report.report_type === "payment_issue").length,
-          vehicle_condition: data.filter((report) => report.report_type === "vehicle_condition").length,
-          cancellation_abuse: data.filter((report) => report.report_type === "cancellation_abuse").length,
-          fraud_suspicion: data.filter((report) => report.report_type === "fraud_suspicion").length,
-          other: data.filter((report) => report.report_type === "other").length,
+          safety_concern: proven.filter((report) => report.reportType === "safety_concern").length,
+          driver_behavior: proven.filter((report) => report.reportType === "driver_behavior").length,
+          passenger_behavior: proven.filter((report) => report.reportType === "passenger_behavior").length,
+          route_issue: proven.filter((report) => report.reportType === "route_issue").length,
+          payment_issue: proven.filter((report) => report.reportType === "payment_issue").length,
+          vehicle_condition: proven.filter((report) => report.reportType === "vehicle_condition").length,
+          cancellation_abuse: proven.filter((report) => report.reportType === "cancellation_abuse").length,
+          fraud_suspicion: proven.filter((report) => report.reportType === "fraud_suspicion").length,
+          other: proven.filter((report) => report.reportType === "other").length,
         },
       };
     } catch (error) {

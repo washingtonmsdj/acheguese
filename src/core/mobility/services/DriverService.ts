@@ -15,6 +15,12 @@ import {
 import { updateDriverOnlineStatus } from "./mobility.mutations";
 import { DriverAvailabilityService } from "./DriverAvailabilityService";
 import { resolveFareAmount, sumFareAmounts } from "./fareMoney";
+import {
+  resolveDriverDataSummary,
+  type DriverDataSummary,
+} from "./driverDataRecord";
+import { normalizeDriverRating } from "./driverRating";
+import { normalizeRideCount } from "./driverCount";
 
 type DriverDataRecord = Tables<"driver_data">;
 
@@ -59,7 +65,7 @@ async function sumCompletedRidePayments(driverProfileId: string): Promise<number
 function mapDriverProfileRecord(
   userId: string,
   profileId: string,
-  driverData: Partial<DriverDataRecord>,
+  driverData: DriverDataSummary,
   totalEarnings: number,
   isActive: boolean,
 ): DriverProfile {
@@ -67,13 +73,13 @@ function mapDriverProfileRecord(
     id: profileId,
     profile_id: profileId,
     user_id: userId,
-    rating: driverData.rating ?? 0,
-    total_rides: driverData.total_rides ?? 0,
+    rating: normalizeDriverRating(driverData.rating),
+    total_rides: normalizeRideCount(driverData.total_rides),
     total_earnings: totalEarnings,
     is_verified: driverData.is_verified ?? false,
     is_active: isActive,
-    created_at: driverData.created_at,
-    updated_at: driverData.updated_at,
+    created_at: driverData.created_at ?? undefined,
+    updated_at: driverData.updated_at ?? undefined,
   };
 }
 
@@ -84,9 +90,13 @@ export class DriverService {
       return null;
     }
 
-    const driverData = (await getDriverData(
+    // The query returns `unknown` for a narrow 6-field projection;
+    // the summary is proven per field against this profile (onda42)
+    // instead of being adopted with an integral cast.
+    const driverData = resolveDriverDataSummary(
+      await getDriverData(driverProfile.id),
       driverProfile.id,
-    )) as DriverDataRecord | null;
+    );
 
     if (!driverData) {
       return null;
@@ -116,9 +126,9 @@ export class DriverService {
     }
 
     return {
-      total_rides: data.total_rides ?? 0,
+      total_rides: normalizeRideCount(data.total_rides),
       total_earnings: await sumCompletedRidePayments(driverProfileId),
-      average_rating: data.rating ?? 0,
+      average_rating: normalizeDriverRating(data.rating),
     };
   }
 
@@ -141,7 +151,11 @@ export class DriverService {
 
     const totalsByWeek = new Map<string, number>();
     for (const row of data) {
-      const week = new Date(row.created_at).toISOString().slice(0, 10);
+      const createdAt = new Date(row.created_at);
+      if (Number.isNaN(createdAt.getTime())) {
+        continue; // linha sem data válida não derruba nem inventa a semana
+      }
+      const week = createdAt.toISOString().slice(0, 10);
       totalsByWeek.set(
         week,
         Math.round(

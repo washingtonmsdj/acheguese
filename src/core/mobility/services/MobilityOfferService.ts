@@ -9,6 +9,11 @@ import { supabase } from '@/integrations/supabase';
 import { TRUST_ACTOR_ROLES, TrustPolicyReadService } from '@/core/trust';
 import { MobilityDispatchConfigService } from './MobilityDispatchConfigService';
 import { DriverAvailabilityService } from './DriverAvailabilityService';
+import { normalizeCoordinatePair } from './coordinatePair';
+import {
+  resolveTrustDecisionView,
+  type TrustDecisionView,
+} from './trustDecision';
 import {
   MobilityRpcService,
   type DriverOfferBrokerRow,
@@ -17,7 +22,6 @@ import { getDriverOfferCapabilities } from './mobility.queries';
 import { parseFareMoney } from './fareMoney';
 import type {
   TrustDispatchPolicy,
-  TrustPolicyDecision,
   TrustRiskLevel,
 } from '@/core/trust';
 import type {
@@ -37,11 +41,6 @@ type AcceptRideAtomicResult = {
   reason?: string;
   error?: string;
 };
-
-type TrustDecisionView = Pick<
-  TrustPolicyDecision,
-  'risk_level' | 'dispatch_policy'
->;
 
 function normalizeAcceptOfferReason(
   value: string | undefined,
@@ -85,11 +84,10 @@ export class MobilityOfferService {
   private static toOfferTrustDecision(
     ride: DriverOfferBrokerRow,
   ): TrustDecisionView | null {
-    if (!ride.risk_level || !ride.dispatch_policy) return null;
-    return {
-      risk_level: ride.risk_level as TrustRiskLevel,
-      dispatch_policy: ride.dispatch_policy as TrustDispatchPolicy,
-    };
+    // A linha do broker nunca vira decisao de trust por cast: risk/policy
+    // fora das unioes do contrato = sem decisao provada (onda26), o mesmo
+    // estado neutro de quando os campos vem ausentes.
+    return resolveTrustDecisionView(ride.risk_level, ride.dispatch_policy);
   }
 
   private static getPassengerTrustOfferMetadata(
@@ -175,19 +173,30 @@ export class MobilityOfferService {
       const originNeighborhood = this.extractNeighborhood(ride.origin);
       const destinationNeighborhood = this.extractNeighborhood(ride.destination);
 
+      // Coordenadas cruas da linha (999, NaN, meia-pareja) nunca viram
+      // localizacao coarse nem distancia: par invalido = sem localizacao.
+      const originCoords = normalizeCoordinatePair(
+        ride.origin_lat,
+        ride.origin_lng,
+      );
+      const destinationCoords = normalizeCoordinatePair(
+        ride.destination_lat,
+        ride.destination_lng,
+      );
+
       let estimatedDistance = 0;
       let estimatedDuration = 0;
       if (
-        ride.origin_lat != null &&
-        ride.origin_lng != null &&
-        ride.destination_lat != null &&
-        ride.destination_lng != null
+        originCoords.lat != null &&
+        originCoords.lng != null &&
+        destinationCoords.lat != null &&
+        destinationCoords.lng != null
       ) {
         estimatedDistance = this.calculateDistance(
-          ride.origin_lat,
-          ride.origin_lng,
-          ride.destination_lat,
-          ride.destination_lng,
+          originCoords.lat,
+          originCoords.lng,
+          destinationCoords.lat,
+          destinationCoords.lng,
         );
         estimatedDuration = this.estimateDuration(estimatedDistance);
       }
@@ -202,10 +211,10 @@ export class MobilityOfferService {
         status: DISPATCH_ATTEMPT_STATUS.PENDING,
         origin: ride.origin,
         destination: ride.destination,
-        originLat: ride.origin_lat ?? undefined,
-        originLng: ride.origin_lng ?? undefined,
-        destinationLat: ride.destination_lat ?? undefined,
-        destinationLng: ride.destination_lng ?? undefined,
+        originLat: originCoords.lat ?? undefined,
+        originLng: originCoords.lng ?? undefined,
+        destinationLat: destinationCoords.lat ?? undefined,
+        destinationLng: destinationCoords.lng ?? undefined,
         locationPrecision: 'coarse_2dp',
         originNeighborhood,
         destinationNeighborhood,
@@ -279,11 +288,19 @@ export class MobilityOfferService {
       const offers: OpenBoardOffer[] = [];
 
       for (const ride of rides) {
+        const originCoords = normalizeCoordinatePair(
+          ride.origin_lat,
+          ride.origin_lng,
+        );
+        const destinationCoords = normalizeCoordinatePair(
+          ride.destination_lat,
+          ride.destination_lng,
+        );
         if (
-          ride.origin_lat == null ||
-          ride.origin_lng == null ||
-          ride.destination_lat == null ||
-          ride.destination_lng == null
+          originCoords.lat == null ||
+          originCoords.lng == null ||
+          destinationCoords.lat == null ||
+          destinationCoords.lng == null
         ) {
           continue;
         }
@@ -291,18 +308,18 @@ export class MobilityOfferService {
         const distanceToOrigin = this.calculateDistance(
           lat,
           lng,
-          ride.origin_lat,
-          ride.origin_lng,
+          originCoords.lat,
+          originCoords.lng,
         );
         if (filters?.maxDistance && distanceToOrigin > filters.maxDistance) {
           continue;
         }
 
         const estimatedDistance = this.calculateDistance(
-          ride.origin_lat,
-          ride.origin_lng,
-          ride.destination_lat,
-          ride.destination_lng,
+          originCoords.lat,
+          originCoords.lng,
+          destinationCoords.lat,
+          destinationCoords.lng,
         );
         const estimatedDuration = this.estimateDuration(estimatedDistance);
         const customerTrustDecision = this.toOfferTrustDecision(ride);
@@ -325,10 +342,10 @@ export class MobilityOfferService {
           expiresAt: expiresAt.toISOString(),
           origin: ride.origin,
           destination: ride.destination,
-          originLat: ride.origin_lat,
-          originLng: ride.origin_lng,
-          destinationLat: ride.destination_lat,
-          destinationLng: ride.destination_lng,
+          originLat: originCoords.lat,
+          originLng: originCoords.lng,
+          destinationLat: destinationCoords.lat,
+          destinationLng: destinationCoords.lng,
           locationPrecision: 'coarse_2dp',
           packageSize: ride.package_size ?? undefined,
           estimatedDistance,
@@ -384,22 +401,30 @@ export class MobilityOfferService {
 
       const offers: ReservationOffer[] = [];
       for (const ride of offerData.offers) {
+        const originCoords = normalizeCoordinatePair(
+          ride.origin_lat,
+          ride.origin_lng,
+        );
+        const destinationCoords = normalizeCoordinatePair(
+          ride.destination_lat,
+          ride.destination_lng,
+        );
         if (
           !this.hasCoarseLocationContract(ride) ||
           !ride.scheduled_for ||
-          ride.origin_lat == null ||
-          ride.origin_lng == null ||
-          ride.destination_lat == null ||
-          ride.destination_lng == null
+          originCoords.lat == null ||
+          originCoords.lng == null ||
+          destinationCoords.lat == null ||
+          destinationCoords.lng == null
         ) {
           continue;
         }
 
         const estimatedDistance = this.calculateDistance(
-          ride.origin_lat,
-          ride.origin_lng,
-          ride.destination_lat,
-          ride.destination_lng,
+          originCoords.lat,
+          originCoords.lng,
+          destinationCoords.lat,
+          destinationCoords.lng,
         );
         const passengerTrustDecision = this.toOfferTrustDecision(ride);
 
@@ -410,10 +435,10 @@ export class MobilityOfferService {
           createdAt: ride.created_at,
           origin: ride.origin,
           destination: ride.destination,
-          originLat: ride.origin_lat,
-          originLng: ride.origin_lng,
-          destinationLat: ride.destination_lat,
-          destinationLng: ride.destination_lng,
+          originLat: originCoords.lat,
+          originLng: originCoords.lng,
+          destinationLat: destinationCoords.lat,
+          destinationLng: destinationCoords.lng,
           locationPrecision: 'coarse_2dp',
           estimatedDistance,
           estimatedDuration: this.estimateDuration(estimatedDistance),
