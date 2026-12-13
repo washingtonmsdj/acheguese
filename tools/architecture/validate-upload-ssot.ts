@@ -70,6 +70,17 @@ const BACKEND_STORAGE_GATEWAYS = new Map<string, readonly string[]>([
       "assertTryOnProductImageUrl(gen.product_image_url, user.id)",
     ],
   ],
+  [
+    "supabase/functions/driver-document-upload/index.ts",
+    [
+      'const VERIFICATION_DOCUMENTS_BUCKET = "verification-documents"',
+      ".storage",
+      ".upload(",
+      '.eq("user_id", authData.user.id)',
+      "`${profileId}/${documentKind}_${crypto.randomUUID()}",
+      ".remove(",
+    ],
+  ],
 ]);
 
 // Explicit read-only operational observers. These are not Storage object owners:
@@ -189,6 +200,19 @@ function scanSourceFile(file: string): Violation[] {
   return violations;
 }
 
+// Backend Storage access means the supabase-js client property (`client.storage.`
+// or `client.storage` at the end of an expression). A bare ".storage" substring
+// also matches unrelated properties (e.g. `.storageTimeoutMs` in
+// _shared/supabaseFetch.ts, which never touches the Storage API), so detection
+// uses a word boundary after `storage`.
+const BACKEND_STORAGE_ACCESS = /\.storage\b/;
+
+function lineForBackendStorageAccess(content: string): number {
+  const index = content.search(BACKEND_STORAGE_ACCESS);
+  if (index < 0) return 1;
+  return content.slice(0, index).split("\n").length;
+}
+
 function validateBackendStorage(files: string[], violations: Violation[]): void {
   const seenGateways = new Set<string>();
   const seenReaders = new Set<string>();
@@ -196,7 +220,7 @@ function validateBackendStorage(files: string[], violations: Violation[]): void 
   for (const file of files) {
     const rel = normalize(file);
     const content = readFileSync(file, "utf8");
-    if (!content.includes(".storage")) continue;
+    if (!BACKEND_STORAGE_ACCESS.test(content)) continue;
 
     const gatewayTokens = BACKEND_STORAGE_GATEWAYS.get(rel);
     if (gatewayTokens) {
@@ -242,7 +266,7 @@ function validateBackendStorage(files: string[], violations: Violation[]): void 
         rel,
         "Uso backend de Storage não classificado",
         "Edge Functions novas devem ser explicitamente classificadas como owner de operação ou leitor metadata-only no Upload SSOT",
-        lineFor(content, ".storage"),
+        lineForBackendStorageAccess(content),
       ),
     );
   }
