@@ -258,7 +258,88 @@
     "20261113090500",
     "20261113091000",
     "20261208160000",
-    "20261212124500"
+    "20261212124500",
+    "20261212130000",
+    "20261212140000",
+    "20261212150000",
+    "20261212160000",
+    "20261212170000",
+    "20261212180000",
+    "20261212190000",
+    "20261212200000",
+    "20261212210000",
+    "20261212220000",
+    "20261212230000",
+    "20261212240000",
+    "20261212250000",
+    "20261212260000",
+    "20261212270000",
+    "20261212280000",
+    "20261212290000",
+    "20261212300000",
+    "20261212310000",
+    "20261212340000",
+    "20261212350000",
+    "20261212360000",
+    "20261212370000",
+    "20261212380000",
+    "20261212390000",
+    "20261212400000",
+    "20261212410000",
+    "20261212420000",
+    "20261212430000",
+    "20261212440000",
+    "20261212450000",
+    "20261212480000",
+    "20261212490000",
+    "20261212500000",
+    "20261212510000",
+    "20261212520000",
+    "20261212530000",
+    "20261212540000",
+    "20261212550000",
+    "20261212600000",
+    "20261212601000",
+    "20261212602000",
+    "20261212603000",
+    "20261212604000",
+    "20261212605000",
+    "20261212606000",
+    "20261212607000",
+    "20261212608000",
+    "20261212610000",
+    "20261212611000",
+    "20261212612000",
+    "20261212613000",
+    "20261212614000",
+    "20261212615000",
+    "20261212616000",
+    "20261212617000",
+    "20261212618000",
+    "20261212618500",
+    "20261212619000",
+    "20261212620000",
+    "20261212621000",
+    "20261212622000",
+    "20261212623000",
+    "20261212624000",
+    "20261212625000",
+    "20261212625500",
+    "20261212650000",
+    "20261212651000",
+    "20261212652000",
+    "20261212660000",
+    "20261212661000",
+    "20261212662000",
+    "20261212663000",
+    "20261212664000",
+    "20261212665000",
+    "20261212666000",
+    "20261212670000",
+    "20261212671000",
+    "20261212672000",
+    "20261212673000",
+    "20261212674000"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -276,6 +357,411 @@
       "version": "20261212124500",
       "file": "20261212124500_align_quiet_hours_queue_defer.sql",
       "reason": "Quiet hours: align SQL is_in_quiet_hours with edge TS (America/Sao_Paulo, overnight window belongs to start day) and defer notification outbox items to window end instead of delivering/suppressing; transactional and urgent never wait."
+    },
+    {
+      "version": "20261212130000",
+      "file": "20261212130000_orders_financial_breakdown_consistency.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212140000",
+      "file": "20261212140000_order_items_line_total_consistency.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212150000",
+      "file": "20261212150000_order_items_snapshot_addons_quantity.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212160000",
+      "file": "20261212160000_order_items_snapshot_variant_base.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212170000",
+      "file": "20261212170000_order_items_structured_item_consistency.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212180000",
+      "file": "20261212180000_validate_delivery_financial_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212190000",
+      "file": "20261212190000_money_columns_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212200000",
+      "file": "20261212200000_validate_money_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212210000",
+      "file": "20261212210000_promotions_money_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212220000",
+      "file": "20261212220000_validate_promotions_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212230000",
+      "file": "20261212230000_coupons_money_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212240000",
+      "file": "20261212240000_validate_coupons_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212250000",
+      "file": "20261212250000_menu_money_not_nan_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212260000",
+      "file": "20261212260000_validate_menu_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212270000",
+      "file": "20261212270000_community_issue_comments_count_freeze.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212280000",
+      "file": "20261212280000_vagas_application_url_protocol_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212290000",
+      "file": "20261212290000_vagas_application_url_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212300000",
+      "file": "20261212300000_delivery_pizza_money_not_nan_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212310000",
+      "file": "20261212310000_validate_delivery_pizza_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212340000",
+      "file": "20261212340000_mobility_money_not_nan_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212350000",
+      "file": "20261212350000_validate_mobility_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212360000",
+      "file": "20261212360000_campaigns_promotions_coupons_classifieds_money_not_nan_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212370000",
+      "file": "20261212370000_validate_campaigns_promotions_coupons_classifieds_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212380000",
+      "file": "20261212380000_vagas_meta_seo_text_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212390000",
+      "file": "20261212390000_vagas_meta_seo_text_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212400000",
+      "file": "20261212400000_expire_dispatch_terminal_consistency.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212410000",
+      "file": "20261212410000_delivery_failure_required_fields_gate.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212420000",
+      "file": "20261212420000_profiles_catalog_analytics_money_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212430000",
+      "file": "20261212430000_validate_profiles_catalog_analytics_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212440000",
+      "file": "20261212440000_delivery_requests_education_money_check_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212450000",
+      "file": "20261212450000_validate_delivery_requests_education_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212480000",
+      "file": "20261212480000_billing_transactions_amount_cents_non_negative.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212490000",
+      "file": "20261212490000_validate_billing_transactions_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212500000",
+      "file": "20261212500000_user_subscriptions_snapshot_price_cents_check.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212510000",
+      "file": "20261212510000_validate_user_subscriptions_snapshot_money_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212520000",
+      "file": "20261212520000_pin_search_path_security_definer_functions.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212530000",
+      "file": "20261212530000_revoke_residual_browser_execute_grants.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212540000",
+      "file": "20261212540000_paginate_business_profile_correction_queue.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212550000",
+      "file": "20261212550000_set_security_invoker_on_dpo_and_purge_views.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): cadeia money-check de pagamentos, ancora da renumeracao (timestamps originais preservados); escrita nas lanes da VM, nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212600000",
+      "file": "20261212600000_business_provenance_profile_rpc_recapture_queue.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212601000",
+      "file": "20261212601000_record_business_provenance_capture.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212602000",
+      "file": "20261212602000_provenance_capture_method_host_coherence.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212603000",
+      "file": "20261212603000_provenance_owner_confirmation_gate.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212604000",
+      "file": "20261212604000_record_menu_item_provenance_capture.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212605000",
+      "file": "20261212605000_provenance_public_source_host.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212606000",
+      "file": "20261212606000_provenance_canonical_source_url.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212607000",
+      "file": "20261212607000_provenance_source_form_parity.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212608000",
+      "file": "20261212608000_events_date_interval_and_duration_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de dados/eventos renumerada para o bloco 2026121260xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212610000",
+      "file": "20261212610000_vagas_salary_mode_range_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212611000",
+      "file": "20261212611000_vagas_salary_checks_not_valid.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212612000",
+      "file": "20261212612000_vagas_salary_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212613000",
+      "file": "20261212613000_vagas_expiry_check_not_valid.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212614000",
+      "file": "20261212614000_vagas_quantity_expiry_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212615000",
+      "file": "20261212615000_vagas_salary_mode_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212616000",
+      "file": "20261212616000_vagas_image_url_protocol_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212617000",
+      "file": "20261212617000_vagas_image_url_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212618000",
+      "file": "20261212618000_vaga_applications_curriculo_url_protocol_check.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212618500",
+      "file": "20261212618500_vaga_applications_curriculo_url_validate_constraint.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212619000",
+      "file": "20261212619000_vagas_contact_channels_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212620000",
+      "file": "20261212620000_vagas_contact_channels_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212621000",
+      "file": "20261212621000_vagas_text_counter_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212622000",
+      "file": "20261212622000_vagas_text_counter_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212623000",
+      "file": "20261212623000_vagas_identity_text_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212624000",
+      "file": "20261212624000_vagas_identity_text_validate_constraints.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212625000",
+      "file": "20261212625000_vagas_slug_format_check.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212625500",
+      "file": "20261212625500_vagas_slug_format_validate_constraint.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de vagas renumerada para o bloco 2026121261xxxx-20261212625xxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212650000",
+      "file": "20261212650000_community_issue_counters_nonnegative_checks.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de comunidade renumerada para o bloco 2026121265xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212651000",
+      "file": "20261212651000_community_issue_counters_validate.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de comunidade renumerada para o bloco 2026121265xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212652000",
+      "file": "20261212652000_create_get_community_group_by_id_rpc.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de comunidade renumerada para o bloco 2026121265xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212660000",
+      "file": "20261212660000_driver_registration_server_validation.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212661000",
+      "file": "20261212661000_driver_document_verification_gate.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212662000",
+      "file": "20261212662000_driver_license_expiry_available_board.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212663000",
+      "file": "20261212663000_driver_license_expiry_offers_accept.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212664000",
+      "file": "20261212664000_null_presence_guards_mobility_functions.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212665000",
+      "file": "20261212665000_comparison_presence_guards_mobility_functions.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212666000",
+      "file": "20261212666000_create_profile_capability_presence_guards.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212670000",
+      "file": "20261212670000_harden_public_assets_documents_storage_limits.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de seguranca renumerada para o bloco 2026121267xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212671000",
+      "file": "20261212671000_reconcile_missing_app_rpcs.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de seguranca renumerada para o bloco 2026121267xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212672000",
+      "file": "20261212672000_reconcile_get_email_by_username.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de seguranca renumerada para o bloco 2026121267xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212673000",
+      "file": "20261212673000_reconcile_profile_classified_ride_drift_columns.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de seguranca renumerada para o bloco 2026121267xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212674000",
+      "file": "20261212674000_narrow_public_execute_to_declared_roles.sql",
+      "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de seguranca renumerada para o bloco 2026121267xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
     }
   ]
 }
