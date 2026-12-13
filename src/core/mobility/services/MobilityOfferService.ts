@@ -5,6 +5,7 @@
  * servico jamais reidrata identidade/PII a partir de ids internos da oferta.
  */
 import { logger } from '@/shared/utils/logger';
+import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import { supabase } from '@/integrations/supabase';
 import { TRUST_ACTOR_ROLES, TrustPolicyReadService } from '@/core/trust';
 import { MobilityDispatchConfigService } from './MobilityDispatchConfigService';
@@ -493,7 +494,7 @@ export class MobilityOfferService {
         rideId,
         driverProfileId,
         reason: 'already_accepted',
-        error: (error as Error).message,
+        error: extractErrorMessage(error),
       };
     }
   }
