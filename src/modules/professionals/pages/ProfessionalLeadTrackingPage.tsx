@@ -24,6 +24,7 @@ import {
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { useToast } from "@/shared/hooks/use-toast";
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 
 const STATUS_LABELS: Record<string, string> = {
   new: "Recebido",
@@ -105,7 +106,7 @@ export default function ProfessionalLeadTrackingPage() {
     onError: (error) => {
       toast({
         title: "Nao foi possivel enviar",
-        description: error instanceof Error ? error.message : "Erro desconhecido",
+        description: extractErrorMessage(error, "Erro desconhecido"),
         variant: "destructive",
       });
     },
@@ -132,7 +133,7 @@ export default function ProfessionalLeadTrackingPage() {
     onError: (error) => {
       toast({
         title: "Nao foi possivel atualizar a proposta",
-        description: error instanceof Error ? error.message : "Erro desconhecido",
+        description: extractErrorMessage(error, "Erro desconhecido"),
         variant: "destructive",
       });
     },
@@ -157,7 +158,7 @@ export default function ProfessionalLeadTrackingPage() {
     onError: (error) => {
       toast({
         title: "Nao foi possivel avaliar",
-        description: error instanceof Error ? error.message : "Erro desconhecido",
+        description: extractErrorMessage(error, "Erro desconhecido"),
         variant: "destructive",
       });
     },

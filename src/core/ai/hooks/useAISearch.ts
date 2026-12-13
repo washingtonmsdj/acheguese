@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSearchRequestGate } from "@/shared/utils/searchRequestGate";
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { aiOrchestratorService } from "../orchestrator/AIOrchestratorService";
 import type {
   AIActionResult,
@@ -59,7 +60,7 @@ export function useAISearch({ allowedIntentTypes }: UseAISearchOptions) {
       setState({
         result: null,
         loading: false,
-        error: error instanceof Error ? error.message : "Erro inesperado na busca.",
+        error: extractErrorMessage(error, "Erro inesperado na busca."),
       });
     }
   }, [allowedIntentTypes]);

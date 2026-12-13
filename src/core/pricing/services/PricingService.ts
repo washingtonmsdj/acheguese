@@ -11,6 +11,7 @@ import type { Json, Tables, TablesInsert } from "@/integrations/supabase";
 import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
+import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { PricingError } from "../types";
 import type { AdditionalFee, PricingMode, PricingRule } from "../types";
 
@@ -80,14 +81,11 @@ function providerError(error: unknown): {
   code: string;
   hint: string;
 } {
-  const value =
-    error && typeof error === "object"
-      ? (error as { message?: string; code?: string; hint?: string })
-      : undefined;
+  const details = getErrorDetails(error);
   return {
-    message: value?.message || String(error),
-    code: value?.code || "",
-    hint: value?.hint || "",
+    message: details.message || String(error),
+    code: details.code,
+    hint: details.hint,
   };
 }
 
