@@ -69,25 +69,16 @@ function getStatusBadge(status: string) {
   }
 }
 
-function getCategoryBadge(category: string) {
-  const className = (() => {
-    switch (category) {
-      case "transactional":
-        return "bg-territory-info/12 text-territory-info";
-      case "social":
-        return "bg-territory-brand/10 text-territory-brand";
-      case "system":
-        return "bg-territory-warning/12 text-territory-warning";
-      case "marketing":
-        return "bg-territory-sun/35 text-territory-ink";
-      default:
-        return "bg-territory-raised text-territory-muted";
-    }
-  })();
-
-  return <Badge className={className}>{category}</Badge>;
+function getTemplateBadge(template: string) {
+  return (
+    <Badge
+      variant="outline"
+      className="border-territory-border bg-territory-raised text-territory-muted"
+    >
+      {template}
+    </Badge>
+  );
 }
-
 export default function EmailLogsPage() {
   const { user } = useAuth();
   const { emailLogs, isLoadingLogs, refetchLogs, retryCountdownSeconds, isRetryCoolingDown } =
@@ -198,11 +189,11 @@ export default function EmailLogsPage() {
                         {log.subject}
                       </h2>
                       {getStatusBadge(log.status)}
-                      {getCategoryBadge(log.category)}
+                      {getTemplateBadge(log.template)}
                     </div>
 
                     <p className="mt-1 text-sm text-territory-muted">
-                      Para: {log.recipient_email}
+                      Para: {log.email}
                     </p>
 
                     {log.error_message ? (
@@ -214,7 +205,7 @@ export default function EmailLogsPage() {
                     ) : null}
 
                     <p className="mt-2 text-xs text-territory-muted">
-                      {formatDistanceToNow(new Date(log.sent_at), {
+                      {formatDistanceToNow(new Date(log.created_at), {
                         addSuffix: true,
                         locale: ptBR,
                       })}
