@@ -205,7 +205,7 @@
   font-size: clamp(1.625rem, 7.4vw, 2rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.04; text-wrap: balance;
 }
 .nh-page .nh-fd-title-accent { color: hsl(var(--gx-accent)); }
-.nh-page .nh-fd-hero-lead { display: none; margin-top: var(--gx-3); max-width: 36rem; font-size: 1rem; line-height: 1.5; color: hsl(var(--gx-on-dark) / 0.9); }
+.nh-page .nh-fd-hero-lead { display: block; margin-top: var(--gx-3); max-width: 36rem; font-size: var(--gx-fs-sm); line-height: 1.5; color: hsl(var(--gx-on-dark) / 0.9); }
 
 .nh-page .nh-fd-search { max-width: 36rem; margin-top: var(--gx-4); padding: 0 var(--gx-1) 0 var(--gx-4); box-shadow: var(--gx-shadow-3); }
 .nh-page .nh-fd-search input { min-height: 3rem; padding: 0 var(--gx-2); }
@@ -226,6 +226,8 @@
 .nh-page .nh-fd-locate:hover { background: hsl(var(--gx-on-dark) / 0.16); }
 .nh-page .nh-fd-locate.is-on { border-color: hsl(var(--gx-accent)); background: hsl(var(--gx-accent)); color: hsl(var(--gx-brand-strong)); }
 .nh-page .nh-fd-locate:disabled { opacity: 0.7; cursor: progress; }
+.nh-page .nh-fd-maplink { border-color: hsl(var(--gx-accent)); background: hsl(var(--gx-accent)); color: hsl(var(--gx-brand-strong)); text-decoration: none; }
+.nh-page .nh-fd-maplink:hover { background: hsl(var(--gx-accent) / 0.85); }
 .nh-page .nh-fd-hero-stats {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--gx-1) var(--gx-2);
   margin: 0; padding: 0; list-style: none; font-size: 0.75rem; color: hsl(var(--gx-on-dark) / 0.88);
@@ -439,7 +441,7 @@
   .nh-page .nh-fd-kicker-place { display: inline; }
   .nh-page .nh-fd-hero-kicker { font-size: var(--gx-fs-xs); }
   .nh-page .nh-fd-hero h1 { font-size: clamp(2.25rem, 5vw, 3rem); line-height: 1; }
-  .nh-page .nh-fd-hero-lead { display: block; }
+  .nh-page .nh-fd-hero-lead { display: block; font-size: 1rem; }
   .nh-page .nh-fd-search input { min-height: 3.25rem; }
   .nh-page .nh-fd-locate { min-height: var(--gx-control); padding-inline: var(--gx-4); font-size: var(--gx-fs-sm); }
   .nh-page .nh-fd-locate::after { content: none; }
@@ -491,7 +493,13 @@
     gap: 0; padding: 0; overflow: hidden;
   }
   .nh-page .nh-fd-grid:not(.is-list) .nh-st:hover { transform: translateY(-2px); }
-  .nh-page .nh-fd-grid:not(.is-list) .nh-st-media { min-height: 0; aspect-ratio: 16 / 9; border-radius: 0; }
+  .nh-page .nh-fd-grid:not(.is-list) .nh-st-media { position: relative; min-height: 0; aspect-ratio: 16 / 9; border-radius: 0; }
+  .nh-page .nh-st-pill { display: none; }
+  .nh-page .nh-fd-grid:not(.is-list) .nh-st-pill {
+    display: inline-flex; position: absolute; top: var(--gx-2); left: var(--gx-2); z-index: 1; align-items: center;
+    border-radius: var(--gx-r-pill); background: hsl(var(--gx-brand)); padding: 0.25rem var(--gx-2);
+    font-size: var(--gx-fs-2xs); font-weight: 800; color: hsl(var(--gx-on-dark));
+  }
   .nh-page .nh-fd-grid:not(.is-list) .nh-st-body { padding: var(--gx-3) var(--gx-4) var(--gx-3); }
   .nh-page .nh-fd-grid:not(.is-list) .nh-st-actions { justify-content: flex-start; padding: 0 var(--gx-4) var(--gx-4); }
   .nh-page .nh-fd-grid:not(.is-list) .nh-st-cta { min-height: var(--gx-control); padding-inline: var(--gx-4); }

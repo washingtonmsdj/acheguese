@@ -21,8 +21,12 @@ describe("responsive community hero", () => {
 
   it("preloads the home hero responsively and serves territory 768w variants", () => {
     const html = read("index.html");
-    expect(html).toContain('rel="preload" as="image" href="/images/home/achegue-se-community-hero-v1-768.webp" media="(max-width: 767px)"');
-    expect(html).toContain('rel="preload" as="image" href="/images/home/achegue-se-community-hero-v1.webp" media="(min-width: 768px)"');
+    // Preload espelha srcSet/sizes do hero (candidato por largura x DPR):
+    // celular 390@3x escolhe 1536w, entao preload por media de largura
+    // baixava o 768w sem uso (aviso no console) e perdia o candidato real.
+    expect(html).toContain('rel="preload" as="image" imagesrcset="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w" imagesizes="100vw"');
+    expect(html).not.toContain('achegue-se-community-hero-v1-768.webp" media=');
+    expect(html).not.toContain('achegue-se-community-hero-v1.webp" media=');
     const portal = read("src/app/pages/TerritoryPortalPage.tsx");
     expect(portal).toContain("-768.webp 768w");
     for (const slug of ["salvador", "santa-cruz", "vale-das-pedrinhas", "chapada-do-rio-vermelho", "nordeste-de-amaralina"]) {

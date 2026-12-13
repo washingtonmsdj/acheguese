@@ -28,6 +28,20 @@ describe("public info shell accessibility", () => {
     expect(terms.match(/focus-visible:ring-territory-brand/g)?.length).toBeGreaterThanOrEqual(3);
     expect(privacy.match(/focus-visible:ring-territory-brand/g)?.length).toBeGreaterThanOrEqual(3);
     expect(dpo.match(/focus-visible:ring-territory-brand/g)?.length).toBeGreaterThanOrEqual(5);
+    expect(dpo).toContain("bg-territory-sun text-territory-sun-ink");
+    expect(read("src/index.css")).toContain("--territory-sun-ink: var(--brand-text)");
+    const sunCtaPages = [
+      read("src/app/pages/LoginPage.tsx"),
+      read("src/app/features/onboarding/pages/AceiteTermosPage.tsx"),
+      read("src/app/features/onboarding/pages/CadastroPage.tsx"),
+      read("src/app/features/onboarding/pages/CadastroConfirmacaoPage.tsx"),
+      read("src/app/features/onboarding/pages/CadastroPrimeiroAcessoPage.tsx"),
+    ];
+    for (const page of sunCtaPages) {
+      expect(page).toContain("bg-territory-sun");
+      expect(page).toContain("text-territory-sun-ink");
+      expect(page).not.toMatch(/bg-territory-sun[^"]*text-territory-ink(?!-)/);
+    }
     expect(dpo).not.toContain('className="text-territory-brand underline-offset-4 hover:underline"');
   });
 });

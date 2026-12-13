@@ -329,7 +329,7 @@ export default function CadastroPrimeiroAcessoPage() {
               <button
                 type="button"
                 onClick={() => void loadProfile()}
-                className="mt-5 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="mt-5 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 Tentar carregar novamente
               </button>
@@ -463,7 +463,7 @@ export default function CadastroPrimeiroAcessoPage() {
                         type="button"
                         onClick={() => void saveUsername()}
                         disabled={savingUsername || usernameAvailability.isChecking || usernameDraft.length < 3}
-                        className="h-9 flex-1 rounded-lg bg-territory-sun px-3 text-[11px] font-bold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
+                        className="h-9 flex-1 rounded-lg bg-territory-sun px-3 text-[11px] font-bold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
                       >
                         {savingUsername ? "Salvando…" : "Salvar @usuário"}
                       </button>
@@ -494,7 +494,7 @@ export default function CadastroPrimeiroAcessoPage() {
                   <button
                     type="button"
                     onClick={() => leaveFirstAccess(redirectTo)}
-                    className="mt-3 h-10 w-full rounded-lg bg-territory-sun px-3 text-[13px] font-extrabold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    className="mt-3 h-10 w-full rounded-lg bg-territory-sun px-3 text-[13px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   >
                     {returnButtonLabel}
                   </button>
@@ -510,7 +510,7 @@ export default function CadastroPrimeiroAcessoPage() {
                 <Link
                   to="/"
                   onClick={() => completeFirstAccessJourney()}
-                  className="mt-3 flex h-10 items-center justify-center rounded-lg bg-territory-sun text-[12px] font-bold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                  className="mt-3 flex h-10 items-center justify-center rounded-lg bg-territory-sun text-[12px] font-bold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
                 >
                   Explorar o Achegue-se
                 </Link>
@@ -577,7 +577,7 @@ export default function CadastroPrimeiroAcessoPage() {
                     disabled={!cityId || loadingNeighborhoods || saving}
                     onChange={setNeighborhoodId}
                   />
-                  <button type="button" onClick={() => void saveTerritory()} disabled={saving || !neighborhoodId} className="h-10 w-full rounded-lg bg-territory-sun text-[12px] font-bold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55">
+                  <button type="button" onClick={() => void saveTerritory()} disabled={saving || !neighborhoodId} className="h-10 w-full rounded-lg bg-territory-sun text-[12px] font-bold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55">
                     {saving ? "Salvando…" : "Salvar cidade e bairro"}
                   </button>
                 </div>

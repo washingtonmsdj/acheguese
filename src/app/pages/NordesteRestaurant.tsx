@@ -18,6 +18,7 @@ import {
   type FoodPlace,
 } from "./nordeste/foodCatalog";
 import { foodCover } from "./nordeste/foodCovers";
+import { loadEngineMenu } from "./nordeste/engineMenu";
 import { FOOD_ICONS as I } from "./nordeste/foodIcons";
 import { formatBrlFromCents } from "@/shared/utils/currency";
 import { type MenuItem, type MenuOptionGroup, type PlaceMenu } from "./nordeste/foodMenus";
@@ -27,6 +28,10 @@ import {
   buildOrderText,
   parseChangeForCents,
   isCashPayment,
+  itemUnitCents,
+  safeFeeCents,
+  safeMinOrderCents,
+  safePriceCents,
   groupHint,
   useCart,
   validatePicks,
@@ -147,11 +152,10 @@ function ItemForm({ item, onClose, onAdd }: { item: MenuItem; onClose: () => voi
   const noteId = useId();
   const errors = validatePicks(item, picks);
 
-  const extra = (item.groups ?? []).reduce(
-    (sum, g) => sum + (picks[g.id] ?? []).reduce((s, id) => s + (g.options.find((o) => o.id === id)?.priceCents ?? 0), 0),
-    0,
-  );
-  const total = (item.priceCents + extra) * qty;
+  /* Mesma regra da sacola: preco sujo nao vira total negativo/NaN na folha. */
+  const baseCents = safePriceCents(item.priceCents);
+  const unitCents = itemUnitCents(item, picks);
+  const total = unitCents === null ? null : unitCents * qty;
 
   const toggle = (g: MenuOptionGroup, optionId: string) => {
     setPicks((prev) => {
@@ -164,6 +168,7 @@ function ItemForm({ item, onClose, onAdd }: { item: MenuItem; onClose: () => voi
   };
 
   const submit = () => {
+    if (unitCents === null) return;
     if (Object.keys(errors).length > 0) {
       setTried(true);
       return;
@@ -178,7 +183,7 @@ function ItemForm({ item, onClose, onAdd }: { item: MenuItem; onClose: () => voi
         <div>
           <h2 id="nh-rs-item-title">{item.name}</h2>
           {item.description ? <p>{item.description}</p> : null}
-          <p className="nh-rs-sheet-price">{formatBrlFromCents(item.priceCents)}</p>
+          <p className="nh-rs-sheet-price">{baseCents === null ? "Preço a confirmar" : formatBrlFromCents(baseCents)}</p>
         </div>
         <button type="button" className="nh-fd-close" onClick={onClose} aria-label="Fechar"><Line d={I.close} /></button>
       </header>
@@ -206,7 +211,7 @@ function ItemForm({ item, onClose, onAdd }: { item: MenuItem; onClose: () => voi
                       onChange={() => toggle(g, o.id)}
                     />
                     <span className="nh-rs-opt-name">{o.name}</span>
-                    <span className="nh-rs-opt-price">{o.priceCents > 0 ? `+ ${formatBrlFromCents(o.priceCents)}` : ""}</span>
+                    <span className="nh-rs-opt-price">{Number.isFinite(o.priceCents) && Math.round(o.priceCents) !== 0 ? `${o.priceCents > 0 ? "+ " : "- "}${formatBrlFromCents(Math.abs(Math.round(o.priceCents)))}` : ""}</span>
                   </label>
                 );
               })}
@@ -223,8 +228,8 @@ function ItemForm({ item, onClose, onAdd }: { item: MenuItem; onClose: () => voi
 
       <footer className="nh-rs-sheet-foot">
         <Stepper value={qty} onChange={setQty} label={item.name} min={1} />
-        <button type="button" className="nh-rs-cta" onClick={submit}>
-          Adicionar <span>{formatBrlFromCents(total)}</span>
+        <button type="button" className="nh-rs-cta" onClick={submit} disabled={total === null}>
+          {total === null ? "Preço a confirmar" : <>Adicionar <span>{formatBrlFromCents(total)}</span></>}
         </button>
       </footer>
     </div>
@@ -253,8 +258,11 @@ function CartPanel({ place, menu, cart, checkout, idle }: { place: FoodPlace; me
     if (done) doneRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [done]);
   const delivery = menu.delivery;
-  const feeKnown = mode === "entrega" && delivery?.feeCents != null;
-  const feeCents = feeKnown && delivery?.feeCents ? delivery.feeCents : 0;
+  /* Taxa suja (negativa/NaN) vira "a combinar", igual a mensagem do pedido. */
+  const safeFee = safeFeeCents(delivery?.feeCents);
+  const feeKnown = mode === "entrega" && safeFee !== null;
+  const feeCents = feeKnown ? safeFee : 0;
+  const minOrderCents = safeMinOrderCents(delivery?.minOrderCents);
   const total = cart.subtotalCents + feeCents;
 
   const text = buildOrderText({ placeName: place.name, lines: cart.lines, mode, subtotalCents: cart.subtotalCents, feeCents, feeKnown, customer });
@@ -269,8 +277,8 @@ function CartPanel({ place, menu, cart, checkout, idle }: { place: FoodPlace; me
       if (changeCents === null) e.change = "Informe um valor de troco valido, ex.: 50";
       else if ((mode === "retirada" || feeKnown) && changeCents < total) e.change = `Troco para menos que o total (${formatBrlFromCents(total)})`;
     }
-    if (mode === "entrega" && delivery?.minOrderCents && cart.subtotalCents < delivery.minOrderCents) {
-      e.min = `Pedido mínimo para entrega: ${formatBrlFromCents(delivery.minOrderCents)}`;
+    if (mode === "entrega" && minOrderCents !== null && cart.subtotalCents < minOrderCents) {
+      e.min = `Pedido mínimo para entrega: ${formatBrlFromCents(minOrderCents)}`;
     }
     return e;
   };
@@ -305,7 +313,7 @@ function CartPanel({ place, menu, cart, checkout, idle }: { place: FoodPlace; me
       id: "entrega",
       label: "Entrega",
       ok: Boolean(delivery),
-      note: delivery ? (delivery.feeCents === null ? "Taxa a combinar" : delivery.feeCents === 0 ? "Sem taxa" : `Taxa ${formatBrlFromCents(delivery.feeCents)}`) : "",
+      note: delivery ? (safeFee === null ? "Taxa a combinar" : safeFee === 0 ? "Sem taxa" : `Taxa ${formatBrlFromCents(safeFee)}`) : "",
     },
     { id: "retirada", label: "Retirar no local", ok: menu.pickup, note: "Sem taxa" },
   ];
@@ -504,15 +512,16 @@ function MenuView({ menu, cart, onPick, query, setQuery }: { menu: PlaceMenu; ca
               <ul className="nh-rs-items">
                 {s.items.map((i) => {
                   const inCart = cart.qtyByItem.get(i.id) ?? 0;
+                  const priceCents = safePriceCents(i.priceCents);
                   return (
                     <li key={i.id}>
-                      <button type="button" className={`nh-rs-item${inCart ? " is-in" : ""}`} onClick={() => onPick(i)} aria-label={`${i.name}, ${formatBrlFromCents(i.priceCents)}. Adicionar ao pedido`}>
+                      <button type="button" className={`nh-rs-item${inCart ? " is-in" : ""}`} onClick={() => onPick(i)} aria-label={priceCents === null ? `${i.name}, preço a confirmar` : `${i.name}, ${formatBrlFromCents(priceCents)}. Adicionar ao pedido`}>
                         <span className="nh-rs-item-text">
                           {i.tag ? <span className="nh-rs-tag">{i.tag}</span> : null}
                           <span className="nh-rs-item-name">{i.name}</span>
                           {i.description ? <span className="nh-rs-item-desc">{i.description}</span> : null}
                           <span className="nh-rs-item-price">
-                            {i.groups?.length ? "a partir de " : ""}{formatBrlFromCents(i.priceCents)}
+                            {priceCents === null ? "Preço a confirmar" : `${i.groups?.length ? "a partir de " : ""}${formatBrlFromCents(priceCents)}`}
                           </span>
                         </span>
                         {i.image ? <img className="nh-rs-item-img" src={i.image} alt="" loading="lazy" width="96" height="96" /> : null}
@@ -563,6 +572,8 @@ function NoMenu({ place }: { place: FoodPlace }) {
 /* ───────────── informações ───────────── */
 function InfoView({ place, menu }: { place: FoodPlace; menu: PlaceMenu | null }) {
   const status = openStatus(place.hours);
+  const feeCents = safeFeeCents(menu?.delivery?.feeCents);
+  const minOrderCents = safeMinOrderCents(menu?.delivery?.minOrderCents);
   return (
     <div className="nh-rs-info">
       <dl className="nh-rs-facts">
@@ -572,7 +583,7 @@ function InfoView({ place, menu }: { place: FoodPlace; menu: PlaceMenu | null })
         {place.instagram ? <div><dt><Line d={I.insta} size={16} /> Instagram</dt><dd><a href={instagramHref(place.instagram)} target="_blank" rel="noopener noreferrer">{place.instagram}</a></dd></div> : null}
         {menu ? (
           <>
-            <div><dt><Line d={I.moto} size={16} /> Entrega</dt><dd>{menu.delivery ? `${menu.delivery.feeCents === null ? "Taxa a combinar" : menu.delivery.feeCents === 0 ? "Sem taxa" : `Taxa de ${formatBrlFromCents(menu.delivery.feeCents)}`}${menu.delivery.estimate ? ` · ${menu.delivery.estimate}` : ""}${menu.delivery.minOrderCents ? ` · pedido mínimo ${formatBrlFromCents(menu.delivery.minOrderCents)}` : ""}` : "Não faz entrega"}</dd></div>
+            <div><dt><Line d={I.moto} size={16} /> Entrega</dt><dd>{menu.delivery ? `${feeCents === null ? "Taxa a combinar" : feeCents === 0 ? "Sem taxa" : `Taxa de ${formatBrlFromCents(feeCents)}`}${menu.delivery.estimate ? ` · ${menu.delivery.estimate}` : ""}${minOrderCents !== null ? ` · pedido mínimo ${formatBrlFromCents(minOrderCents)}` : ""}` : "Não faz entrega"}</dd></div>
             <div><dt><Line d={I.store} size={16} /> Retirada</dt><dd>{menu.pickup ? "Retirada no local" : "Sem retirada"}</dd></div>
             {menu.payments.length ? <div><dt><Line d={I.card} size={16} /> Pagamento</dt><dd>{menu.payments.join(", ")}</dd></div> : null}
           </>
@@ -685,7 +696,7 @@ function useStickyOffset(ref: RefObject<HTMLElement | null>) {
 
 /* ───────────── página ───────────── */
 function RestaurantView({ place }: { place: FoodPlace }) {
-  const menu = getMenu(place);
+  const [menu, setMenu] = useState<PlaceMenu | null>(() => getMenu(place));
   const cart = useCart(place.id, menu);
   const [tab, setTab] = useState<"cardapio" | "info">("cardapio");
   const [sheetItem, setSheetItem] = useState<MenuItem | null>(null);
@@ -701,6 +712,19 @@ function RestaurantView({ place }: { place: FoodPlace }) {
   const [customer, setCustomerState] = useState<Customer>(EMPTY_CUSTOMER);
   const setCustomer = useCallback((patch: Partial<Customer>) => setCustomerState((c) => ({ ...c, ...patch })), []);
   const checkout: Checkout = { mode, setMode, customer, setCustomer };
+
+  /* Cardápio do motor (quando ativado e vinculado) substitui a fonte local. */
+  useEffect(() => {
+    let alive = true;
+    loadEngineMenu(place.id).then((engineMenu) => {
+      if (!alive || !engineMenu) return;
+      setMenu(engineMenu);
+      if (engineMenu.delivery) setMode("entrega");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [place.id]);
 
   useEffect(() => {
     const previous = document.title;
@@ -771,11 +795,13 @@ function RestaurantView({ place }: { place: FoodPlace }) {
   };
 
   const delivery = menu?.delivery ?? null;
+  const feeCents = safeFeeCents(delivery?.feeCents);
+  const minOrderCents = safeMinOrderCents(delivery?.minOrderCents);
   const facts: { icon: string; label: string }[] = [];
   if (menu) {
-    facts.push({ icon: I.moto, label: delivery ? (delivery.feeCents === null ? "Entrega · taxa a combinar" : delivery.feeCents === 0 ? "Entrega grátis" : `Entrega ${formatBrlFromCents(delivery.feeCents)}`) : "Sem entrega" });
+    facts.push({ icon: I.moto, label: delivery ? (feeCents === null ? "Entrega · taxa a combinar" : feeCents === 0 ? "Entrega grátis" : `Entrega ${formatBrlFromCents(feeCents)}`) : "Sem entrega" });
     if (menu.pickup) facts.push({ icon: I.store, label: "Retirada no local" });
-    if (delivery?.minOrderCents) facts.push({ icon: I.bag, label: `Mínimo ${formatBrlFromCents(delivery.minOrderCents)}` });
+    if (minOrderCents !== null) facts.push({ icon: I.bag, label: `Mínimo ${formatBrlFromCents(minOrderCents)}` });
     if (delivery?.estimate) facts.push({ icon: I.clock, label: delivery.estimate });
   }
 

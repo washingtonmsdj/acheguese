@@ -397,7 +397,7 @@ export default function DPOContactPage() {
 
                 <Button
                   type="submit"
-                  className="min-h-11 w-full justify-center bg-territory-sun text-territory-ink hover:bg-territory-sun/90 focus-visible:ring-territory-brand"
+                  className="min-h-11 w-full justify-center bg-territory-sun text-territory-sun-ink hover:bg-territory-sun/90 focus-visible:ring-territory-brand"
                   disabled={contactMutation.isPending || !turnstileSatisfied}
                 >
                   {contactMutation.isPending ? (

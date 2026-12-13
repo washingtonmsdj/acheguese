@@ -112,6 +112,7 @@
     --territory-brand-strong: 178 55% 12%;
     --territory-warm: var(--semantic-warning);
     --territory-sun: var(--brand-solar);
+    --territory-sun-ink: var(--brand-text);
     --territory-border: 150 12% 84%;
     --territory-focus: var(--semantic-focus);
     --territory-error: var(--semantic-error);
@@ -210,6 +211,7 @@
     --territory-brand-strong: 178 55% 12%;
     --territory-warm: var(--semantic-warning);
     --territory-sun: var(--brand-solar);
+    --territory-sun-ink: var(--brand-text);
     --territory-border: 150 12% 84%;
     --territory-focus: var(--semantic-focus);
     --territory-error: var(--semantic-error);

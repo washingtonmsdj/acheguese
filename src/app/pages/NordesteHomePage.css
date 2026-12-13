@@ -48,7 +48,7 @@
   border-radius: 0.65rem;
   background: hsl(var(--territory-sun));
   padding: 0.75rem 1rem;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   font-size: 0.875rem;
   font-weight: 800;
   transition: transform 160ms ease;
@@ -193,7 +193,7 @@
   border-radius: 999px;
   background: hsl(var(--territory-sun));
   padding: 0.4rem 1rem;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   font-size: 0.875rem;
   font-weight: 800;
   transition: background-color 150ms ease, transform 150ms ease;
@@ -205,6 +205,28 @@
 .dark .nh-cta-main {
   color: hsl(155 35% 10%);
 }
+/* Escuro: brand clareia (texto), hero/chips/tabbar usam de FUNDO com texto branco: fundo escuro fixo (onda 202). */
+.dark .nh-hero-bg { background-color: hsl(178 55% 10%); }
+.dark .nh-hero-overlay { background: linear-gradient(175deg, hsl(178 55% 12% / 0.55) 0%, hsl(178 55% 12% / 0.25) 24%, hsl(178 55% 12% / 0.78) 48%, hsl(178 55% 12% / 0.95) 72%, hsl(178 55% 12% / 0.99) 100%); }
+.dark .nh-territory-badge, .dark .nh-quick-chip { background: hsl(178 55% 12% / 0.72); }
+.dark .nh-search-go { background: hsl(178 55% 18%); }
+.dark .nh-tabbar { background: hsl(178 55% 10% / 0.94); }
+/* Escuro: varredura das secoes (onda 204) - brand/brand-strong clareiam p/ texto;
+   como FUNDO com texto branco viram teal escuro fixo, igual hero (onda 202). */
+.dark .nh-page { background: hsl(var(--territory-canvas)); }
+.dark .nh-hoods, .dark .nh-community, .dark .nh-footer, .dark .nh-bus,
+.dark .nh-pop-hero, .dark .nh-circuit, .dark .nh-bento--agenda,
+.dark .nh-module-card--search, .dark .nh-topbar { background: hsl(178 55% 10%); }
+.dark .nh-module-card--map, .dark .nh-emergency-item,
+.dark .nh-chip[aria-pressed="true"], .dark .nh-action--primary { background: hsl(178 55% 14%); }
+.dark .nh-emergency-item:hover, .dark .nh-action--primary:hover,
+.dark .nh-manifesto-action:hover, .dark .nh-see-all:hover { background: hsl(178 55% 18%); }
+.dark .nh-bento--commerce { background: linear-gradient(140deg, hsl(178 55% 14%), hsl(178 55% 8%)); }
+.dark .nh-page .nh-opps, .dark .nh-page .nh-food, .dark .nh-page .nh-pop { background: hsl(var(--territory-canvas)); }
+.dark .nh-bento--services, .dark .nh-bento--people { background: hsl(var(--territory-surface)); color: hsl(var(--territory-ink)); }
+.dark .nh-directory .nh-search-input, .dark .nh-directory input[type="search"],
+.dark .nh-directory input[type="text"] { background: hsl(var(--territory-surface)); }
+
 .nh-btn-primary:hover { background: hsl(var(--territory-sun) / 0.84); transform: translateY(-1px); }
 
 /* ── Hero ─────────────────────────────────────────────────── */
@@ -381,7 +403,7 @@
   border-radius: 999px;
   background: hsl(var(--territory-sun));
   padding: 0.8rem 1rem;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   font-size: 0.95rem;
   font-weight: 800;
   box-shadow: 0 1.25rem 2.5rem -1.25rem hsl(var(--territory-sun) / 0.6);
@@ -599,7 +621,7 @@
 
 .nh-module-card--business {
   background: hsl(var(--territory-sun));
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
 }
 .nh-module-card--map {
   background: hsl(var(--territory-brand));
@@ -722,7 +744,7 @@
   border-radius: 999px;
   background: hsl(var(--territory-sun));
   padding: 0.85rem 1.45rem;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   font-size: 0.875rem;
   font-weight: 800;
   transition: background-color 160ms ease, transform 160ms ease;
@@ -770,7 +792,7 @@
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.1;
-  color: hsl(var(--territory-on-image));
+  color: hsl(var(--territory-sun));
 }
 
 .nh-page .nh-hood-card-desc {
@@ -798,7 +820,7 @@
 /* ── Manifesto ────────────────────────────────────────────── */
 .nh-manifesto {
   background: hsl(var(--territory-sun));
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   padding-block: 3.5rem;
   overflow: hidden;
   position: relative;
@@ -812,7 +834,7 @@
   z-index: 0;
   width: 22rem;
   height: 22rem;
-  border: 3.5rem solid hsl(var(--territory-ink) / 0.07);
+  border: 3.5rem solid hsl(var(--territory-sun-ink) / 0.07);
   border-radius: 50%;
   content: "";
 }
@@ -832,7 +854,7 @@
   font-weight: 800;
   line-height: 0.75;
   letter-spacing: -0.04em;
-  color: hsl(var(--territory-ink) / 0.15);
+  color: hsl(var(--territory-sun-ink) / 0.15);
   user-select: none;
   flex-shrink: 0;
   align-self: flex-start;
@@ -844,7 +866,7 @@
   font-weight: 800;
   letter-spacing: -0.045em;
   line-height: 1;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   max-width: 26ch;
 }
 
@@ -853,7 +875,7 @@
   max-width: 34rem;
   font-size: 1rem;
   line-height: 1.65;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
 }
 
 .nh-manifesto-actions {
@@ -868,7 +890,7 @@
   align-items: center;
   gap: 0.55rem;
   border-radius: 999px;
-  background: hsl(var(--territory-ink));
+  background: hsl(var(--territory-sun-ink));
   padding: 0.85rem 1.4rem;
   color: hsl(var(--territory-on-image));
   font-size: 0.875rem;
@@ -878,11 +900,11 @@
 .nh-manifesto-action:hover { background: hsl(var(--territory-brand)); transform: translateY(-2px); }
 .nh-manifesto-action svg { width: 0.95rem; height: 0.95rem; }
 .nh-manifesto-action--outline {
-  border: 1.5px solid hsl(var(--territory-ink) / 0.55);
+  border: 1.5px solid hsl(var(--territory-sun-ink) / 0.55);
   background: transparent;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
 }
-.nh-manifesto-action--outline:hover { background: hsl(var(--territory-ink) / 0.1); }
+.nh-manifesto-action--outline:hover { background: hsl(var(--territory-sun-ink) / 0.1); }
 
 /* ── Footer ───────────────────────────────────────────────── */
 .nh-footer {
@@ -961,7 +983,7 @@
   white-space: nowrap;
   margin: -1px; padding: 0; border: 0;
 }
-.nh-page [id] { scroll-margin-top: 6.5rem; }
+.nh-page [id], .nh-page .nh-bus { scroll-margin-top: 6.5rem; }
 
 /* ── Seções de conteúdo (claras, leitura confortável) ─────── */
 .nh-section {
@@ -1184,7 +1206,7 @@
   border-radius: 0.4rem;
   background: hsl(var(--territory-sun));
   padding: 0.15rem 0.45rem;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   font-size: 0.8rem;
   font-weight: 800;
   text-align: center;
@@ -1279,7 +1301,7 @@
   border-radius: 999px;
   background: hsl(var(--territory-sun));
   padding: 0.2rem 0.6rem;
-  color: hsl(var(--territory-ink));
+  color: hsl(var(--territory-sun-ink));
   font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -1670,8 +1692,8 @@
 }
 .nh-agenda .nh-card-title { color: hsl(var(--territory-on-image)); }
 .nh-agenda .nh-card-addr { color: hsl(0 0% 100% / 0.78); }
-.nh-agenda .nh-agenda-date { background: hsl(var(--territory-sun)); color: hsl(var(--territory-brand-strong)); }
-.nh-agenda .nh-agenda-day { color: hsl(var(--territory-brand-strong)); }
+.nh-agenda .nh-agenda-date { background: hsl(var(--territory-sun)); color: hsl(var(--territory-sun-ink)); }
+.nh-agenda .nh-agenda-day { color: hsl(var(--territory-sun-ink)); }
 .nh-page .nh-opps {
   background:
     radial-gradient(52rem 22rem at 100% 100%, hsl(172 40% 82% / 0.55), transparent 70%),
@@ -1795,7 +1817,7 @@
   background: hsl(var(--territory-sun));
   padding-inline: 1.35rem;
   font-weight: 800;
-  color: hsl(var(--territory-brand-strong));
+  color: hsl(var(--territory-sun-ink));
 }
 .nh-timeline-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; color: hsl(var(--territory-ink)); }
 .nh-page .nh-timeline-lead { margin-top: 0.35rem; margin-bottom: 1.25rem; color: hsl(var(--territory-muted-strong)); }
@@ -2032,7 +2054,7 @@
   html:has(.nh-page) { scroll-behavior: smooth; }
 }
 @media (min-width: 761px) {
-  .nh-page [id] { scroll-margin-top: 5rem; }
+  .nh-page [id], .nh-page .nh-bus { scroll-margin-top: 5rem; }
 }
 .nh-header-nav { position: relative; }
 .nh-header-nav a { position: relative; padding-block: 0.65rem; transition: color 150ms ease; }
@@ -2077,7 +2099,7 @@
   border: 0;
   border-radius: 999px;
   background: hsl(var(--territory-sun));
-  color: hsl(var(--territory-brand-strong));
+  color: hsl(var(--territory-sun-ink));
   box-shadow: 0 10px 24px -8px hsl(178 55% 12% / 0.45);
   cursor: pointer;
   opacity: 0;
@@ -2170,7 +2192,7 @@
   transition: transform 500ms ease;
 }
 .nh-bento-tile:hover::after { transform: scale(1.15); }
-.nh-bento--food { background: hsl(var(--territory-sun)); color: hsl(var(--territory-brand-strong)); }
+.nh-bento--food { background: hsl(var(--territory-sun)); color: hsl(var(--territory-sun-ink)); }
 .nh-bento--food .nh-bento-arrow { background: hsl(178 55% 12% / 0.1); }
 .nh-bento--services { background: hsl(172 38% 84%); color: hsl(var(--territory-brand-strong)); }
 .nh-bento--services .nh-bento-arrow, .nh-bento--people .nh-bento-arrow { background: hsl(178 55% 12% / 0.08); }
@@ -2197,7 +2219,7 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: hsl(var(--territory-brand-strong));
+  color: hsl(var(--territory-sun-ink));
 }
 .nh-bento-pulse {
   width: 0.5rem;
@@ -2330,7 +2352,7 @@
 .nh-see-all:hover svg { transform: translateX(3px); }
 .nh-see-all:focus-visible { outline: 3px solid hsl(var(--territory-sun)); outline-offset: 3px; }
 .nh-agenda .nh-see-all { border-color: hsl(var(--territory-sun)); color: hsl(var(--territory-sun)); }
-.nh-agenda .nh-see-all:hover { background: hsl(var(--territory-sun)); color: hsl(var(--territory-brand-strong)); }
+.nh-agenda .nh-see-all:hover { background: hsl(var(--territory-sun)); color: hsl(var(--territory-sun-ink)); }
 .nh-page a.nh-chip { text-decoration: none; }
 
 /* ── páginas de área ── */
@@ -2402,7 +2424,7 @@
   place-items: center;
   border-radius: 999px;
   background: hsl(var(--territory-sun));
-  color: hsl(var(--territory-brand-strong));
+  color: hsl(var(--territory-sun-ink));
   transform: translateY(-50%);
 }
 .nh-area-card-go svg { width: 0.9rem; height: 0.9rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -2470,3 +2492,12 @@
 .nh-bus-group-title { margin: 0; font-size: 0.95rem; font-weight: 800; letter-spacing: 0.01em; }
 .nh-bus-group-title span { font-weight: 600; opacity: 0.75; }
 .nh-bus-group .nh-bus-list { margin-top: 0.55rem; }
+
+/* Onda 198: forced-colors (Windows High Contrast) — hero nao pode ficar branco-sobre-branco */
+@media (forced-colors: active) {
+  .nh-hero { background: Canvas; color: CanvasText; }
+  .nh-hero-bg, .nh-hero-overlay, .nh-hero::before { display: none; }
+  .nh-hero h1, .nh-hero h1 strong, .nh-hero p, .nh-hero-content { color: CanvasText; }
+  .nh-hero a { color: LinkText; }
+  .nh-hero button, .nh-hero input, .nh-chip { border: 1px solid ButtonText; }
+}

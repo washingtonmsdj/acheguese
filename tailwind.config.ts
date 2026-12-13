@@ -133,6 +133,7 @@ export default {
           "brand-strong": "hsl(var(--territory-brand-strong))",
           warm: "hsl(var(--territory-warm))",
           sun: "hsl(var(--territory-sun))",
+          "sun-ink": "hsl(var(--territory-sun-ink))",
           border: "hsl(var(--territory-border))",
           focus: "hsl(var(--territory-focus))",
           "on-image": "hsl(var(--territory-on-image))",

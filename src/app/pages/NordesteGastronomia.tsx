@@ -27,6 +27,7 @@ import { foodCover } from "./nordeste/foodCovers";
 import { FOOD_ICONS as I } from "./nordeste/foodIcons";
 import { HOOD_LABELS, TERRITORY_DATA_EXPORTED_AT, type HoodSlug } from "./nordeste/territoryContent";
 import { COMMUNITY_NAME } from "./nordeste/territoryMeta";
+import { LAUNCH_URLS } from "@/core/routing/config/territory";
 import { useFavorites } from "./nordeste/useFavorites";
 import { useVisitorLocation } from "./nordeste/useVisitorLocation";
 import "./NordesteGastronomia.css";
@@ -67,6 +68,7 @@ export function StoreCard({ place, origin, showHood = true }: { place: FoodPlace
     <li className="nh-st">
       <div className="nh-st-media" aria-hidden="true">
         <img src={foodCover(place.category)} alt="" width="640" height="480" loading="lazy" decoding="async" />
+        <span className="nh-st-pill">{foodKind(place.category).short}</span>
       </div>
       <div className="nh-st-body">
         <h3 className="nh-st-name">
@@ -191,9 +193,9 @@ export function GastronomyPage() {
         <div className="nh-container nh-fd-hero-inner">
           <div className="nh-fd-hero-copy">
             <p className="nh-fd-hero-kicker">Praça de alimentação<span className="nh-fd-kicker-place"> · {COMMUNITY_NAME}</span></p>
-            <h1 id="nh-fd-title">Peça do bairro,<br /><span className="nh-fd-title-accent">direto</span> de quem faz.</h1>
+            <h1 id="nh-fd-title">Sabores <span className="nh-fd-title-accent">daqui</span></h1>
             <p className="nh-fd-hero-lead">
-              Pizza, acarajé, açaí, marmita e muito mais. Escolha o lugar, monte o pedido e envie pelo WhatsApp.
+              A gastronomia do {COMMUNITY_NAME}: tradição, comida boa e gente da nossa comunidade. Escolha o lugar, monte o pedido e envie pelo WhatsApp.
             </p>
 
             <form id="nh-fd-search" className="nh-fd-search" role="search" onSubmit={(e) => e.preventDefault()}>
@@ -223,6 +225,9 @@ export function GastronomyPage() {
                   <Line d={I.locate} size={18} /> {geo.status === "asking" ? "Localizando…" : "Perto de mim"}
                 </button>
               )}
+              <Link to={LAUNCH_URLS.map} className="nh-fd-locate nh-fd-maplink">
+                <Line d={I.pin} size={18} /> Ver no mapa
+              </Link>
               <ul className="nh-fd-hero-stats" aria-label="Resumo">
                 <li><strong>{FOOD_PLACES.length}</strong> lugares</li>
                 <li><Line d={I.whats} size={18} /><strong>{WHATS_COUNT}</strong> com WhatsApp</li>
