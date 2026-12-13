@@ -48,7 +48,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Separator } from "@/shared/components/ui/separator";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { SEO } from "@/shared/components/seo/SEO";
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
@@ -291,7 +291,7 @@ function buildJobPostingSchema(
   city: string | undefined,
   state: string | undefined,
 ): Record<string, unknown> | undefined {
-  if (!isVagaActive(vaga) || !isProductModuleEnabled("jobs")) return undefined;
+  if (!isVagaActive(vaga) || !isLaunchSurfaceEnabled("jobs")) return undefined;
 
   const contrato = vaga.contrato.toLowerCase();
   const employmentType =
@@ -579,7 +579,7 @@ export default function VagaDetailPublicPage() {
         description={pageDescription}
         url={pageUrl}
         image={vaga.ogImageUrl || vaga.empresaLogoUrl || undefined}
-        noIndex={!isVagaActive(vaga) || !isProductModuleEnabled("jobs")}
+        noIndex={!isVagaActive(vaga) || !isLaunchSurfaceEnabled("jobs")}
         structuredData={[
           ...(jobPostingSchema ? [jobPostingSchema] : []),
           ...(jobPostingSchema && pageUrl

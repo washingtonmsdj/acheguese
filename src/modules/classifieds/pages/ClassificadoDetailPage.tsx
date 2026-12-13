@@ -63,7 +63,7 @@ import { useVisibleProfileContact } from "@/core/profiles";
 import { SEO } from "@/shared/components/seo/SEO";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
 
 interface ClassificadoDetailPageProps {
   classifiedId?: string;
@@ -392,7 +392,7 @@ export default function ClassificadoDetailPage({
         image={photos[0]}
         url={classifiedUrlService.buildPublicUrl(classificado) ?? undefined}
         noIndex={
-          !isProductModuleEnabled("classifieds") ||
+          !isLaunchSurfaceEnabled("classifieds") ||
           classificado.status !== CLASSIFIED_STATUS.ACTIVE
         }
         structuredData={[
@@ -426,7 +426,7 @@ export default function ClassificadoDetailPage({
           },
           // Onda SEO 16: BreadcrumbList standalone — só indexável
           // (módulo ativo + anúncio ativo), mesmo gate do noIndex acima.
-          ...(isProductModuleEnabled("classifieds") &&
+          ...(isLaunchSurfaceEnabled("classifieds") &&
           classificado.status === CLASSIFIED_STATUS.ACTIVE &&
           classifiedUrlService.buildPublicUrl(classificado)
             ? [

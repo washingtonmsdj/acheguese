@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { isProductModuleEnabled } from '@/app/config/lifecycleRegistry';
+import { isLaunchSurfaceEnabled } from '@/app/config/launchScope';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { toast } from 'sonner';
 import {
@@ -62,7 +62,7 @@ function buildTouristAttractionSchema(
   canonicalUrl: string,
   coverUrl?: string,
 ): Record<string, unknown> | undefined {
-  if (!isProductModuleEnabled('touristPoints')) return undefined;
+  if (!isLaunchSurfaceEnabled('touristPoints')) return undefined;
   if (point.status && point.status !== 'published') return undefined;
 
   const latitude =
