@@ -105,7 +105,7 @@ BEGIN
 
   IF p_address_patch ? 'postal_code'
      AND p_address_patch->'postal_code' <> 'null'::jsonb
-     AND COALESCE(p_address_patch->>'postal_code', '') !~ '^[0-9]{5}-?[0-9]{3} THEN
+     AND COALESCE(p_address_patch->>'postal_code', '') !~ '^[0-9]{5}-?[0-9]{3}$' THEN
     RAISE EXCEPTION 'Invalid postal_code';
   END IF;
 
@@ -524,7 +524,87 @@ COMMENT ON FUNCTION private.profile_execute_business_operation(
 ) IS 'Single transactional Business operation owner: optional Address version + Business commit + durable receipt.';
 COMMENT ON FUNCTION public.profile_rpc_get_business_operation(uuid, uuid)
   IS 'Service-role-only reconciliation read for a Business operation owned by the authenticated actor.';
- THEN
+
+CREATE OR REPLACE FUNCTION private.profile_create_business_address(
+  p_actor_user_id uuid,
+  p_address_patch jsonb
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_unknown_key text;
+  v_location_id uuid;
+  v_address_id uuid;
+  v_address_type text;
+  v_precision public.address_precision := 'neighborhood';
+  v_latitude numeric;
+  v_longitude numeric;
+  v_confidence numeric;
+BEGIN
+  IF p_actor_user_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM auth.users AS actor WHERE actor.id = p_actor_user_id
+  ) THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  IF p_address_patch IS NULL OR jsonb_typeof(p_address_patch) <> 'object' THEN
+    RAISE EXCEPTION 'Invalid address patch';
+  END IF;
+
+  SELECT keys.key_name
+  INTO v_unknown_key
+  FROM jsonb_object_keys(p_address_patch) AS keys(key_name)
+  WHERE keys.key_name NOT IN (
+    'location_id',
+    'postal_code',
+    'street',
+    'number',
+    'complement',
+    'address_type',
+    'precision',
+    'latitude',
+    'longitude',
+    'geocoded_at',
+    'geocoding_source',
+    'geocoding_confidence',
+    'metadata'
+  )
+  LIMIT 1;
+
+  IF v_unknown_key IS NOT NULL THEN
+    RAISE EXCEPTION 'Unsupported address field: %', v_unknown_key;
+  END IF;
+
+  IF COALESCE(p_address_patch->>'location_id', '') !~*
+     '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN
+    RAISE EXCEPTION 'Invalid address location_id';
+  END IF;
+  v_location_id := (p_address_patch->>'location_id')::uuid;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.locations AS location
+    WHERE location.id = v_location_id
+  ) THEN
+    RAISE EXCEPTION 'Address location not found';
+  END IF;
+
+  v_address_type := COALESCE(NULLIF(p_address_patch->>'address_type', ''), 'exact');
+  IF v_address_type NOT IN ('exact', 'approximate', 'landmark', 'gps_only') THEN
+    RAISE EXCEPTION 'Invalid address_type';
+  END IF;
+
+  IF v_address_type = 'exact'
+     AND NULLIF(btrim(COALESCE(p_address_patch->>'street', '')), '') IS NULL THEN
+    RAISE EXCEPTION 'street is required for exact address';
+  END IF;
+
+  IF p_address_patch ? 'postal_code'
+     AND p_address_patch->'postal_code' <> 'null'::jsonb
+     AND COALESCE(p_address_patch->>'postal_code', '') !~ '^[0-9]{5}-?[0-9]{3}$' THEN
     RAISE EXCEPTION 'Invalid postal_code';
   END IF;
 
