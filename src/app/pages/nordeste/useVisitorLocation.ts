@@ -15,7 +15,7 @@ export function useVisitorLocation() {
   const [geo, setGeo] = useState<GeoState>({ status: "idle", origin: null });
   const locate = useCallback((onOk?: () => void) => {
     setGeo({ status: "asking", origin: null });
-    // SSOT de geolocalizacao: quem toca navigator.geolocation e o
+    // SSOT de geolocalizacao: quem toca a API de posicao do navegador e o
     // GeolocationService (trava de arquitetura em
     // tests/architecture/geolocation-ssot-boundary.test.ts). Sem fallback
     // por IP: a origem ordena "perto de mim" e precisa ser do aparelho.
