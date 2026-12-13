@@ -211,11 +211,15 @@ class LostFoundServiceClass {
     try {
       const current = await this.getPostById(postId);
       if (!current) return false;
-      const { error } = await lostFoundDb
+      // Sem .select(), RLS filtrando a linha devolve error=null e 0 linhas:
+      // sucesso falso. Confirmar a linha afetada (padrao onda 12).
+      const { data, error } = await lostFoundDb
         .from<LostFoundPost>("lost_found_posts")
         .update({ resolvido: !current.resolvido })
-        .eq("id", postId);
+        .eq("id", postId)
+        .select("id");
       if (error) throw error;
+      if (!data?.length) return false;
       return true;
     } catch (error) {
       logger.error("LostFoundService.toggleResolved", error);

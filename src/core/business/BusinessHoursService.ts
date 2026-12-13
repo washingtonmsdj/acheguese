@@ -318,14 +318,21 @@ export const BusinessHoursService = {
    */
   async deleteException(exceptionId: string): Promise<ServiceResult<boolean>> {
     try {
-      const { error } = await businessHoursDb
+      // Sem .select(), RLS filtrando a linha devolve error=null e 0 linhas:
+      // sucesso falso. Confirmar a linha afetada (padrao onda 12).
+      const { data, error } = await businessHoursDb
         .from<BusinessHoursException>('business_hours_exceptions')
         .delete()
-        .eq('id', exceptionId);
+        .eq('id', exceptionId)
+        .select('id');
 
       if (error) {
         logger.error('[BusinessHoursService] deleteException error', error);
         return { data: null, error: error.message };
+      }
+
+      if (!data?.length) {
+        return { data: null, error: 'Business hours exception not found' };
       }
 
       return { data: true, error: null };
