@@ -386,6 +386,9 @@ BEGIN
         RAISE EXCEPTION 'structured_item invalido ou divergente: %',
           v_structured;
       END IF;
+      -- CASE WHEN entre parenteses na condicao abaixo: em profundidade 0 o
+      -- parser do plpgsql le CASE WHEN como abertura de CASE statement e
+      -- consome o corpo ate o fim (syntax error at end of input).
       IF (v_pizza->>'quantity')::DECIMAL <> v_quantity
          OR (v_pizza->>'unit_price')::DECIMAL <> v_unit_price
          OR (v_pizza->>'line_total')::DECIMAL <> v_line_total
@@ -397,8 +400,8 @@ BEGIN
          OR (v_breakdown->>'edge_price')::DECIMAL <> v_edge_price
          OR (v_breakdown->>'dough_price')::DECIMAL <> v_dough_price
          OR (v_breakdown->>'size_price')::DECIMAL <>
-            CASE WHEN v_pizza->>'price_rule' = 'fixed_base_plus_flavors'
-                 THEN 0 ELSE v_size_base END
+            (CASE WHEN v_pizza->>'price_rule' = 'fixed_base_plus_flavors'
+                 THEN 0 ELSE v_size_base END)
          OR (v_breakdown->>'size_price')::DECIMAL
             + (v_breakdown->>'flavor_price')::DECIMAL
             + (v_breakdown->>'dough_price')::DECIMAL
