@@ -13,6 +13,7 @@ import { OrderDeliverySSOTService } from "./OrderDeliverySSOTService";
 import {
   OrderDeliveryLinkReadService,
   type OrderDeliveryLinkRide,
+  type OrderDeliverySyncRide,
 } from "./OrderDeliveryLinkReadService";
 import { LOGISTICS_STATUS, type LogisticsStatus } from "../logistics/types";
 import type { DeliveryProof } from "../proof-of-delivery/types";
@@ -30,11 +31,17 @@ export interface OrderDeliveryLink {
 
 export type OrderDeliveryTrackingSnapshot = OrderDeliveryLinkRide;
 
-type LinkedRideRecord = Omit<OrderDeliveryLinkRide, "proof_of_delivery"> & {
+// O registro vinculado do sync nasce da projecao de sincronizacao
+// (OrderDeliverySyncRide, a do getByRideId): e ela — e nao a projecao
+// de tracking por pedido — que carrega as chaves do vinculo
+// (source_type/source_id), o ride_mode e os perfis ator/passageiro que
+// o sync consome. A projecao de tracking (OrderDeliveryLinkRide)
+// exclui essas colunas de proposito (mobilidade-entregas-15).
+type LinkedRideRecord = Omit<OrderDeliverySyncRide, "proof_of_delivery"> & {
   proof_of_delivery?: DeliveryProof | null;
 };
 
-function toLinkedRideRecord(ride: OrderDeliveryLinkRide): LinkedRideRecord {
+function toLinkedRideRecord(ride: OrderDeliverySyncRide): LinkedRideRecord {
   return {
     ...ride,
     proof_of_delivery: (ride.proof_of_delivery as DeliveryProof | null) ?? null,
@@ -58,9 +65,11 @@ const FORWARD_LOGISTICS_PATH: LogisticsStatus[] = [
 
 export class OrderDeliveryLinkService {
   /**
-   * Busca o snapshot minimo da entrega vinculado a um order.
+   * Busca o snapshot de tracking da entrega vinculado a um order.
+   * Nome canonico travado por deliveryTrackingConsumers.spec.ts: o
+   * snapshot de tracking so sai da fronteira por este metodo.
    */
-  static async getRideRequestByOrderId(
+  static async getTrackingSnapshotByOrderId(
     orderId: string,
   ): Promise<OrderDeliveryTrackingSnapshot | null> {
     try {
@@ -91,7 +100,7 @@ export class OrderDeliveryLinkService {
    * Verifica se order tem ride_request operacionalmente aberto.
    */
   static async hasActiveDelivery(orderId: string): Promise<boolean> {
-    const rideRequest = await this.getRideRequestByOrderId(orderId);
+    const rideRequest = await this.getTrackingSnapshotByOrderId(orderId);
     return Boolean(rideRequest && isOpenRideStatus(rideRequest.status));
   }
 
