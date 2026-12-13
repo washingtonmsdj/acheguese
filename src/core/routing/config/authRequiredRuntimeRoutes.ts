@@ -45,3 +45,38 @@ export function requiresPreContextAuthentication(pathname: string): boolean {
     isSameOrDescendantPath(normalized, basePath),
   );
 }
+
+const PUBLIC_RUNTIME_EXACT_PATHS = new Set<string>([
+  "/",
+  "/como-funciona",
+  "/sobre",
+  "/contato",
+  "/termos",
+  "/privacidade",
+  "/dpo",
+  "/status",
+  "/servicos",
+  "/comercio",
+  "/gastronomia",
+  "/agenda",
+  "/cultura",
+  "/populacao",
+  "/oportunidades",
+  "/home-nordeste",
+]);
+
+/**
+ * Superficies publicas que nao consomem perfil/territorio contextual.
+ * A home do Complexo e as institucionais so leem sessao sob demanda
+ * (useIsAuthenticated); faze-las esperar o chunk de perfil/territorio
+ * deixava a raiz em fallback vazio (onda 175). Areas espelham AREAS em
+ * pages/nordeste/areas.ts (importar de la inverteria routing -> pages).
+ */
+export function isPublicRuntimeRoute(pathname: string): boolean {
+  const normalized = normalizePathname(pathname);
+  if (PUBLIC_RUNTIME_EXACT_PATHS.has(normalized)) return true;
+  return (
+    normalized.startsWith("/gastronomia/") ||
+    normalized.startsWith("/home-nordeste/")
+  );
+}

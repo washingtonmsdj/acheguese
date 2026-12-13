@@ -62,23 +62,32 @@ describe("anonymous root bootstrap performance", () => {
     expect(store).not.toContain("constructor()");
   });
 
-  it("renders the public root outside router and the full app provider tree", () => {
+  it("renders every route through the unified routed runtime", () => {
+    // Merge PC x VM (13/12/2026): a raiz publica enxuta fora do Router foi
+    // removida (o portal do Nordeste usa Link/useNavigate). AppRuntime so
+    // monta o runtime roteado; providers vivem no FullAppRuntimeShell.
     const runtime = read("src/app/components/AppRuntime.tsx");
     const routedRuntime = read("src/app/components/RoutedAppRuntime.tsx");
     const rootPage = read("src/app/pages/TerritoryEntryPage.tsx");
     const fullShell = read("src/app/components/FullAppRuntimeShell.tsx");
 
-    expect(runtime).toContain('import RootRouteEntry from "@/app/routes/RootRouteEntry"');
     expect(runtime).toContain('import("@/app/components/RoutedAppRuntime")');
-    expect(runtime).toContain('import("@/app/components/PublicRootOverlays")');
-    expect(runtime).toContain("<RootRouteEntry />");
-    expect(runtime).toContain("shouldUseLeanPublicRoot");
-    expect(runtime).toContain("scheduleBrowserIdleWork");
-    expect(runtime).toContain("timeoutMs: 1800");
-    expect(runtime).not.toContain("scheduleAfterPublicRootMap");
+    expect(runtime).toContain("<RoutedAppRuntime />");
+    expect(runtime).not.toContain("RootRouteEntry");
+    expect(runtime).not.toContain("LeanPublicRoot");
+    expect(runtime).not.toContain("PublicRootOverlays");
+    expect(runtime).not.toContain("shouldUseLeanPublicRoot");
     expect(runtime).not.toContain('from "react-router-dom"');
     expect(runtime).not.toContain("BrowserRouter");
+    expect(runtime).not.toContain("QueryClientProvider");
+    expect(runtime).not.toContain("HelmetProvider");
+    expect(runtime).not.toContain("AccessibilityProvider");
+    expect(runtime).not.toContain('import { AppRoutes }');
+    expect(runtime).not.toContain("FullScreenLoader");
+    expect(runtime).not.toContain('import { ErrorBoundary }');
 
+    // TerritoryEntryPage permanece no repo (sem ser roteada) e segue sem
+    // depender do runtime roteado nem de mapas.
     expect(rootPage).not.toContain('from "react-router-dom"');
     expect(rootPage).not.toContain("<Link");
     expect(rootPage).toContain("const launchBusinessUrl = LAUNCH_URLS.business");
@@ -91,13 +100,6 @@ describe("anonymous root bootstrap performance", () => {
     expect(routedRuntime).toContain("<BrowserRouter>");
     expect(routedRuntime).toContain("<FullAppRuntimeShell");
 
-    expect(runtime).not.toContain("QueryClientProvider");
-    expect(runtime).not.toContain("HelmetProvider");
-    expect(runtime).not.toContain("AccessibilityProvider");
-    expect(runtime).not.toContain('import { AppRoutes }');
-    expect(runtime).not.toContain("FullScreenLoader");
-    expect(runtime).not.toContain('import { ErrorBoundary }');
-
     expect(fullShell).toContain("QueryClientProvider");
     expect(fullShell).toContain("HelmetProvider");
     expect(fullShell).toContain("AccessibilityProvider");
@@ -109,19 +111,20 @@ describe("anonymous root bootstrap performance", () => {
     );
   });
 
-  it("preserves saved accessibility preferences through the lightweight shared owner", () => {
-    const runtime = read("src/app/components/AppRuntime.tsx");
+  it("preserves saved accessibility preferences through the shared provider owner", () => {
+    // Merge PC x VM (13/12/2026): quem aplica as preferencias salvas e o
+    // AccessibilityProvider (dentro do FullAppRuntimeShell), nao mais a raiz
+    // enxuta removida. O modulo de preferencias segue sendo o dono unico.
+    const provider = read("src/shared/components/accessibility/AccessibilityProvider.tsx");
     const preferences = read("src/shared/accessibility/preferences.ts");
 
-    expect(runtime).toContain("useLayoutEffect");
-    expect(runtime).toContain(
+    expect(provider).toContain("applyAccessibilityPreferences(");
+    expect(provider).toContain(
       'from "@/shared/accessibility/preferences"',
     );
-    expect(runtime).toContain("readAccessibilityPreferences()");
-    expect(runtime).toContain("applyAccessibilityPreferences(");
-    expect(runtime).not.toContain("localStorage.getItem");
-    expect(runtime).not.toContain('"accessibility-high-contrast"');
-    expect(runtime).not.toContain('"accessibility-font-size"');
+    expect(provider).not.toContain("localStorage.getItem");
+    expect(provider).not.toContain('"accessibility-high-contrast"');
+    expect(provider).not.toContain('"accessibility-font-size"');
 
     expect(preferences).toContain(
       'highContrast: "accessibility-high-contrast"',
@@ -131,19 +134,20 @@ describe("anonymous root bootstrap performance", () => {
     expect(preferences).toContain("export function applyAccessibilityPreferences");
   });
 
-  it("mounts provider-free, router-free public overlays after load and idle time", () => {
+  it("mounts public overlays inside the routed runtime, not the root", () => {
+    // Merge PC x VM (13/12/2026): PublicRootOverlays ficou orfao com a
+    // remocao da raiz enxuta (arquivo mantido ate decisao de remocao);
+    // overlays fluem pelo FullAppRuntimeShell/GlobalOverlays e o banner
+    // roteado usa ConsentBannerContent sem duplicar conteudo.
     const runtime = read("src/app/components/AppRuntime.tsx");
+    const fullShell = read("src/app/components/FullAppRuntimeShell.tsx");
     const overlays = read("src/app/components/PublicRootOverlays.tsx");
     const routedBanner = read("src/app/components/privacy/ConsentBanner.tsx");
     const bannerContent = read("src/app/components/privacy/ConsentBannerContent.tsx");
 
-    expect(runtime).toContain("shouldMountOverlays");
-    expect(runtime).toContain('document.readyState === "complete"');
-    expect(runtime).toContain('window.addEventListener("load", scheduleOverlays');
-    expect(runtime).toContain("scheduleBrowserIdleWork");
-    expect(runtime).toContain("timeoutMs: 1800");
-    expect(runtime).toContain("fallbackDelayMs: 300");
-    expect(runtime).not.toContain("scheduleAfterPublicRootMap");
+    expect(runtime).not.toContain("PublicRootOverlays");
+    expect(runtime).not.toContain("shouldMountOverlays");
+    expect(fullShell).toContain("GlobalOverlays");
 
     expect(overlays).toContain("<ConsentBannerContent pathname={pathname} />");
     expect(overlays).not.toContain("BrowserRouter");

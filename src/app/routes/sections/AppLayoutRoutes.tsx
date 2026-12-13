@@ -26,11 +26,6 @@ import {
   APP_MODULE_SLUGS,
   buildAppModulePath,
 } from "@/shared/config/moduleSlugs";
-import {
-  DATA_PROTECTION_CONTACT_PATH,
-  PRIVACY_POLICY_PATH,
-  TERMS_OF_SERVICE_PATH,
-} from "@/shared/constants/legal";
 
 import * as P from "../activeLazyImports";
 import {
@@ -192,10 +187,7 @@ export function AppLayoutRoutes() {
           </>
         ) : null}
 
-        <Route path={TERMS_OF_SERVICE_PATH} element={<P.TermosPage />} />
-        <Route path={PRIVACY_POLICY_PATH} element={<P.PrivacidadePage />} />
         <Route path={OFFLINE_SETTINGS_PATH} element={<P.OfflineSettingsPage />} />
-        <Route path={DATA_PROTECTION_CONTACT_PATH} element={<P.DPOContactPage />} />
 
         {renderAppLayoutRouteDescriptors(APP_LAYOUT_TERRITORIAL_DOMAIN_ROUTES)}
 

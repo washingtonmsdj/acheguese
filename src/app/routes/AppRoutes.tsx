@@ -8,7 +8,13 @@ import { lazy } from "react";
 import { Route, Routes } from "react-router-dom";
 import { PRELAUNCH_LOCKDOWN_ENABLED } from "@/app/config/releaseMode";
 import { AuthEntrySessionGate } from "@/app/routes/AuthEntrySessionGate";
+import { renderNordesteRoutes } from "@/app/routes/sections/nordesteRoutes";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
+import {
+  DATA_PROTECTION_CONTACT_PATH,
+  PRIVACY_POLICY_PATH,
+  TERMS_OF_SERVICE_PATH,
+} from "@/shared/constants/legal";
 
 const RootRouteEntry = lazy(() => import("@/app/routes/RootRouteEntry"));
 const AppLayoutRoutes = lazy(() =>
@@ -42,6 +48,9 @@ const AceiteTermosPage = lazy(
 const AboutPage = lazy(() => import("@/app/pages/AboutPage"));
 const ComoFuncionaPage = lazy(() => import("@/app/pages/ComoFuncionaPage"));
 const ContactPage = lazy(() => import("@/app/pages/ContactPage"));
+const TermosPage = lazy(() => import("@/app/pages/TermosPage"));
+const PrivacidadePage = lazy(() => import("@/app/pages/PrivacidadePage"));
+const DPOContactPage = lazy(() => import("@/app/pages/DPOContactPage"));
 const OnboardingPage = lazy(() => import("@/app/pages/OnboardingPage"));
 const ResetPasswordPage = lazy(() => import("@/app/pages/ResetPasswordPage"));
 const CentralRoutes = lazy(() =>
@@ -102,11 +111,15 @@ export function AppRoutes() {
       <Route path="/como-funciona" element={<ComoFuncionaPage />} />
       <Route path="/sobre" element={<AboutPage />} />
       <Route path="/contato" element={<ContactPage />} />
+      <Route path={TERMS_OF_SERVICE_PATH} element={<TermosPage />} />
+      <Route path={PRIVACY_POLICY_PATH} element={<PrivacidadePage />} />
+      <Route path={DATA_PROTECTION_CONTACT_PATH} element={<DPOContactPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path={AUTH_PATHS.passwordReset} element={<ResetPasswordPage />} />
 
       <Route path="/central/*" element={<CentralRoutes />} />
       <Route path="/admin/*" element={<AdminRoutes />} />
+      {renderNordesteRoutes()}
       <Route path="/*" element={<AppLayoutRoutes />} />
     </Routes>
   );

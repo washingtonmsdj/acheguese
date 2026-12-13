@@ -7,7 +7,7 @@ Este diretório define a fronteira canônica de navegação do Achegue-se. A reg
 ```text
 src/app/routes/
 ├── AppRoutes.tsx                         # árvore raiz
-├── RootRouteEntry.tsx                    # resolução da entrada `/`
+├── RootRouteEntry.tsx                    # resolução da entrada `/` (portal do Nordeste ou landing de pré-lançamento)
 ├── activeLazyImports.ts                  # imports alcançáveis pelo AppLayout do MVP
 ├── activeCentralLazyImports.ts           # imports alcançáveis pela Central do MVP
 ├── lazyImports.ts                        # implementação preservada pós-MVP; fora do shell ativo
@@ -15,6 +15,7 @@ src/app/routes/
 ├── sections/
 │   ├── AppLayoutRoutes.tsx               # rotas que vivem no layout principal
 │   ├── AppLayoutRouteRegistry.tsx        # descritores territoriais ativos (Business + Map)
+│   ├── nordesteRoutes.tsx                # portal do Complexo do Nordeste (áreas, restaurante, redirect legado)
 │   ├── CentralRoutes.tsx                 # operação privada `/central/*`
 │   └── AdminRoutes.tsx                   # administração `/admin/*`
 └── README.md
@@ -26,7 +27,9 @@ src/app/routes/
 
 É o owner das superfícies públicas **sem** `AppLayoutSidebar` e das subárvores independentes:
 
-- `/`;
+- `/` (portal do Complexo do Nordeste, via `RootRouteEntry`);
+- `/<área>` e `/gastronomia/:slug` do portal (`sections/nordesteRoutes.tsx`; slugs em `pages/nordeste/areas.ts`);
+- `/home-nordeste/*` apenas como redirect permanente da fase de teste para a URL oficial;
 - `/q/:token`;
 - `/status`;
 - Conta e acesso (`AUTH_PATHS`): Login, Cadastro, Confirmação, Primeiro acesso, Termos OAuth e Recuperação;
@@ -38,6 +41,10 @@ src/app/routes/
 - fallback `/*` para `AppLayoutRoutes`.
 
 Essas páginas usam `lazy()` diretamente em `AppRoutes`. **Não** devem voltar para `lazyImports.ts`.
+
+### Portal do Nordeste (`sections/nordesteRoutes.tsx`)
+
+Superfície pública própria, sem `AppLayoutSidebar`. As áreas são **rotas estáticas** geradas de `AREAS` (nunca um `/:area` livre, que capturaria `/ba`, `/brasil` etc.). Toda URL do portal nasce de `pages/nordeste/areas.ts` (`NORDESTE_HOME`, `areaPath`, `placePath`); não escreva caminhos literais em componentes. Ao criar uma área nova, adicione-a em `AREAS` e confira que o slug não colide com outro owner (o teste `nordesteRoutes.spec.ts` cobre a lista conhecida). O redirect `/home-nordeste/*` preserva query e hash.
 
 ### `AppLayoutRoutes.tsx`
 

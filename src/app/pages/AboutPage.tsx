@@ -129,19 +129,19 @@ export default function AboutPage() {
             <div className="flex flex-wrap gap-3">
               <Link
                 to="/contato"
-                className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
               >
                 Entrar em contato
               </Link>
               <Link
                 to="/termos"
-                className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
               >
                 Termos de uso
               </Link>
               <Link
                 to="/privacidade"
-                className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
               >
                 Política de privacidade
               </Link>

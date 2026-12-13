@@ -482,7 +482,7 @@ export default function CadastroPage() {
                 <button
                   type="submit"
                   disabled={!canSubmit}
-                  className="mt-1 flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun px-4 text-[15px] font-extrabold text-territory-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="mt-1 flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun px-4 text-[15px] font-extrabold text-territory-sun-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   {loading ? "Criando conta…" : "Criar minha conta"}
                 </button>

@@ -18,7 +18,8 @@ describe("public root head resource budget", () => {
 
     expect(fs.statSync(favicon).size).toBeLessThanOrEqual(32_000);
     expect(fs.statSync(appleIcon).size).toBeLessThanOrEqual(16_000);
-    expect(fs.statSync(fullLogo).size).toBeGreaterThan(100_000);
+    // Sidebar renders at most 128 CSS px; 256 px source covers retina.
+    expect(fs.statSync(fullLogo).size).toBeLessThanOrEqual(60_000);
   });
 
   it("keeps the initial connection budget focused on OpenFreeMap", () => {

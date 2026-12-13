@@ -26,7 +26,7 @@ describe("public root loading boundary", () => {
     expect(arrival).not.toContain("Loader2");
   });
 
-  it("keeps the retired interstitial and its copy out of the lean root bootstrap", () => {
+  it("keeps the retired interstitial and its copy out of the root bootstrap", () => {
     const rootSources = [
       "src/app/components/AppRuntime.tsx",
       "src/app/routes/RootRouteEntry.tsx",
@@ -41,7 +41,10 @@ describe("public root loading boundary", () => {
     }
 
     const runtime = rootSources[0];
-    expect(runtime).toContain("shouldUseLeanPublicRoot");
-    expect(runtime).toContain("<RootRouteEntry />");
+    // Merge PC x VM (13/12/2026): sem raiz enxuta; AppRuntime monta o
+    // runtime roteado unificado.
+    expect(runtime).toContain("<RoutedAppRuntime />");
+    expect(runtime).not.toContain("shouldUseLeanPublicRoot");
+    expect(runtime).not.toContain("<RootRouteEntry />");
   });
 });

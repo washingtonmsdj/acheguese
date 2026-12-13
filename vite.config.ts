@@ -65,10 +65,9 @@ function getVendorChunk(id: string): string | undefined {
     return "vendor-state";
   }
 
-  if (id.includes("@radix-ui")) {
-    return "vendor-radix";
-  }
-
+  // Radix fica fora dos manual chunks de proposito: juntar todos os
+  // primitivos num vendor unico fazia o toast global puxar ~306 KB de
+  // componentes de rotas lazy para a entrada. O Rollup separa por rota.
   if (id.includes("framer-motion")) {
     return "vendor-motion";
   }

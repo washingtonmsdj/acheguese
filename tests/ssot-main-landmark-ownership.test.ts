@@ -7,6 +7,7 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 const appShell = read("src/app/components/AppLayoutSidebar.tsx");
 const appRoutes = read("src/app/routes/sections/AppLayoutRoutes.tsx");
+const rootRoutes = read("src/app/routes/AppRoutes.tsx");
 const platformSettings = read("src/core/routing/config/platformSettings.ts");
 const protectedRoute = read("src/core/routing/components/ProtectedRoute.tsx");
 const messagingPage = read("src/modules/messaging/pages/MensagensPage.tsx");
@@ -27,15 +28,18 @@ describe("main landmark ownership SSOT", () => {
     expect(ownedRoutes).toContain("MESSAGING_INBOX_PATH");
     expect(appRoutes).toContain("path={messagingRoutes.inbox()}");
 
+    // Institucionais (termos/privacidade/DPO) vivem nas rotas raiz publicas
+    // desde a onda 201: fora do layout do app, sem gate de sessao/perfil.
     for (const routeOwner of [
       "TERMS_OF_SERVICE_PATH",
       "PRIVACY_POLICY_PATH",
-      "OFFLINE_SETTINGS_PATH",
       "DATA_PROTECTION_CONTACT_PATH",
     ]) {
       expect(ownedRoutes, routeOwner).toContain(routeOwner);
-      expect(appRoutes, routeOwner).toContain(`path={${routeOwner}}`);
+      expect(rootRoutes, routeOwner).toContain(`path={${routeOwner}}`);
     }
+    expect(ownedRoutes).toContain("OFFLINE_SETTINGS_PATH");
+    expect(appRoutes).toContain("path={OFFLINE_SETTINGS_PATH}");
 
     expect(platformSettings).toContain(
       'export const OFFLINE_SETTINGS_PATH = "/offline-settings";',

@@ -29,8 +29,8 @@ describe("auth route runtime isolation", () => {
       expect(shell).toContain(pathOwner);
     }
 
-    expect(shell).toContain("AUTH_SESSION_ONLY_PATHS.has(pathname)");
-    expect(shell).toContain("sessionOnlyRoute ? (");
+    expect(shell).toContain("AUTH_SESSION_ONLY_PATHS.has(location.pathname)");
+    expect(shell).toContain("isPublicRuntimeRoute(location.pathname)");
     expect(shell).not.toMatch(/AUTH_SESSION_ONLY_PATHS[\s\S]*AUTH_PATHS\.firstAccess/);
   });
 
@@ -74,7 +74,7 @@ describe("auth route runtime isolation", () => {
 
   it("keeps SessionProvider above the route split so auth-to-app navigation does not restart session ownership", () => {
     const sessionProvider = shell.indexOf("<SessionProvider>");
-    const routeSplit = shell.indexOf("{sessionOnlyRoute ? (");
+    const routeSplit = shell.indexOf("<SessionAwareRuntimeBranch />");
     const sessionProviderClose = shell.indexOf("</SessionProvider>");
 
     expect(sessionProvider).toBeGreaterThanOrEqual(0);

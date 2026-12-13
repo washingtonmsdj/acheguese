@@ -77,7 +77,7 @@ export default function ContactPage() {
                   {contactEmailUrl ? (
                     <SafeLink
                       href={contactEmailUrl}
-                      className="mt-3 inline-flex break-all text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                      className="mt-3 inline-flex break-all min-h-11 items-center rounded-md text-sm font-medium text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
                     >
                       {contactEmail}
                     </SafeLink>
@@ -140,19 +140,19 @@ export default function ContactPage() {
               <div className="mt-4 flex flex-col gap-3">
                 <Link
                   to="/dpo"
-                  className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
                 >
                   Falar com o encarregado de dados
                 </Link>
                 <Link
                   to="/sobre"
-                  className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
                 >
                   Sobre o Achegue-se
                 </Link>
                 <Link
                   to="/privacidade"
-                  className="text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-territory-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
                 >
                   Política de privacidade
                 </Link>

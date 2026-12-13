@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+
+import type { PlaceMenu } from "@/app/pages/nordeste/foodMenus";
+import {
+  engineToPlaceMenu,
+  FULFILLMENT_TO_ENGINE,
+  placeMenuToEngine,
+} from "@/app/pages/nordeste/gastronomyBridge";
+
+const MENU: PlaceMenu = {
+  updatedAt: "2026-12-11",
+  delivery: { feeCents: 500, minOrderCents: 2000, estimate: "30–45 min" },
+  pickup: true,
+  payments: ["Pix", "Dinheiro"],
+  sections: [
+    {
+      id: "pratos",
+      title: "Pratos",
+      items: [
+        {
+          id: "p1",
+          name: "Prato",
+          description: "Descrição",
+          priceCents: 2200,
+          tag: "Mais pedido",
+          groups: [
+            { id: "tam", title: "Tamanho", min: 1, max: 1, options: [{ id: "m", name: "Médio", priceCents: 0 }, { id: "g", name: "Grande", priceCents: 400 }] },
+            { id: "extras", title: "Extras", min: 0, max: 2, options: [{ id: "ovo", name: "Ovo", priceCents: 300 }] },
+          ],
+        },
+        { id: "p2", name: "Simples", priceCents: 1800 },
+      ],
+    },
+  ],
+};
+
+describe("ponte portal ↔ motor de Gastronomia", () => {
+  it("converte centavos em reais e projeta grupos em variantes/adicionais", () => {
+    const { menu, operation } = placeMenuToEngine("biz-1", MENU);
+    const item = menu.categories[0].items[0];
+    expect(item.base_price).toBe(22);
+    expect(item.variants?.map((v) => v.price_adjustment)).toEqual([0, 4]);
+    expect(item.variants?.[0].is_default).toBe(true);
+    expect(item.addons?.[0]).toMatchObject({ name: "Ovo", price: 3, max_quantity: 1 });
+    expect(operation).toMatchObject({
+      delivery_enabled: true,
+      takeout_enabled: true,
+      delivery_fee: 5,
+      minimum_order: 20,
+      delivery_time_min: 30,
+      delivery_time_max: 45,
+    });
+  });
+
+  it("volta exatamente ao mesmo cardápio (ida e volta)", () => {
+    const back = engineToPlaceMenu(placeMenuToEngine("biz-1", MENU), MENU.payments);
+    expect(back).toEqual(MENU);
+  });
+
+  it("sem entrega e sem taxa informada", () => {
+    const noDelivery = placeMenuToEngine("b", { ...MENU, delivery: null, pickup: false });
+    expect(noDelivery.operation.delivery_enabled).toBe(false);
+    expect(engineToPlaceMenu(noDelivery, []).delivery).toBeNull();
+
+    const combine = placeMenuToEngine("b", { ...MENU, delivery: { feeCents: null } });
+    expect(combine.operation.delivery_fee).toBeUndefined();
+    expect(engineToPlaceMenu(combine, []).delivery?.feeCents).toBeNull();
+  });
+
+  it("cardápio do motor sem metadados do portal vira grupos a partir de variantes e adicionais", () => {
+    const bundle = placeMenuToEngine("b", MENU);
+    for (const item of bundle.menu.categories[0].items) item.metadata = {};
+    const menu = engineToPlaceMenu(bundle, []);
+    const groups = menu.sections[0].items[0].groups ?? [];
+    expect(groups.map((g) => [g.title, g.min, g.max])).toEqual([["Opção", 1, 1], ["Adicionais", 0, 1]]);
+    expect(groups[0].options.map((o) => o.priceCents)).toEqual([0, 400]);
+  });
+
+  it("não mostra categoria nem item indisponível", () => {
+    const bundle = placeMenuToEngine("b", MENU);
+    bundle.menu.categories[0].items[1].is_available = false;
+    expect(engineToPlaceMenu(bundle, []).sections[0].items.map((i) => i.id)).toEqual(["p1"]);
+    bundle.menu.categories[0].is_available = false;
+    expect(engineToPlaceMenu(bundle, []).sections).toEqual([]);
+  });
+
+  it("modos de atendimento têm correspondência no motor", () => {
+    expect(FULFILLMENT_TO_ENGINE).toEqual({ entrega: "delivery", retirada: "takeout" });
+  });
+});

@@ -495,7 +495,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isBusy || !turnstile.isReady}
-                className="flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun px-4 text-[15px] font-extrabold text-territory-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
+                className="flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun px-4 text-[15px] font-extrabold text-territory-sun-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {pendingAction === "login" ? "Entrando…" : "Entrar"}
               </button>

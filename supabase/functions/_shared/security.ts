@@ -401,19 +401,61 @@ export async function checkRateLimit(
   };
 }
 
+function isValidIpv4Address(value: string): boolean {
+  const octets = value.split('.');
+  if (octets.length !== 4) return false;
+
+  return octets.every((octet) => {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(octet)) return false;
+    const numeric = Number(octet);
+    return numeric >= 0 && numeric <= 255;
+  });
+}
+
+function isValidIpv6Address(value: string): boolean {
+  if (!value.includes(':') || value.includes('%')) return false;
+
+  const parts = value.split('::');
+  if (parts.length > 2) return false;
+  const groups = parts.flatMap((part) => part.length > 0 ? part.split(':') : []);
+  let groupCount = 0;
+
+  for (const [index, group] of groups.entries()) {
+    if (group.includes('.')) {
+      if (index !== groups.length - 1 || !isValidIpv4Address(group)) return false;
+      groupCount += 2;
+      continue;
+    }
+    if (!/^[0-9a-f]{1,4}$/i.test(group)) return false;
+    groupCount += 1;
+  }
+
+  return parts.length === 2 ? groupCount < 8 : groupCount === 8;
+}
+
+function normalizeSingleIpAddress(value: string | null | undefined): string | null {
+  const candidate = value?.trim();
+  if (!candidate || candidate.includes(',')) return null;
+  if (isValidIpv4Address(candidate)) return candidate;
+  if (isValidIpv6Address(candidate)) return candidate.toLowerCase();
+  return null;
+}
+
 /**
  * Precedência canônica para metadados de auditoria e identificação de origem.
- * O último x-forwarded-for é o hop acrescentado pelo proxy mais próximo.
+ * Apenas um endereço IPv4/IPv6 validado pode alcançar colunas do tipo inet.
  */
 export function getTrustedClientIp(req: Request): string | null {
-  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  const forwardedFor = req.headers.get('x-forwarded-for');
-  const lastForwardedIp = forwardedFor
-    ? forwardedFor.split(',').at(-1)?.trim() ?? null
-    : null;
+  const cfIp = normalizeSingleIpAddress(req.headers.get('cf-connecting-ip'));
+  if (cfIp) return cfIp;
 
-  return cfIp || realIp || lastForwardedIp || null;
+  const realIp = normalizeSingleIpAddress(req.headers.get('x-real-ip'));
+  if (realIp) return realIp;
+
+  const forwardedFor = req.headers.get('x-forwarded-for');
+  return forwardedFor
+    ? normalizeSingleIpAddress(forwardedFor.split(',').at(-1))
+    : null;
 }
 
 function getRateLimitIdentifier(req: Request): string {
@@ -561,7 +603,7 @@ export interface AuditLogEntry {
   resource: string;
   status: 'success' | 'failure';
   details?: Record<string, unknown>;
-  ip?: string;
+  ip?: string | null;
   userAgent?: string;
 }
 
@@ -610,7 +652,7 @@ export function getAuditInfo(
   req: Request,
 ): Pick<AuditLogEntry, 'ip' | 'userAgent'> {
   return {
-    ip: getTrustedClientIp(req) ?? 'unknown',
+    ip: getTrustedClientIp(req),
     userAgent: req.headers.get('user-agent') || 'unknown',
   };
 }

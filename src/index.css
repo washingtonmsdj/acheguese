@@ -115,6 +115,7 @@
     --territory-brand-strong: 178 55% 12%;
     --territory-warm: var(--semantic-warning);
     --territory-sun: var(--brand-solar);
+    --territory-sun-ink: var(--brand-text);
     --territory-border: 150 12% 84%;
     --territory-focus: var(--semantic-focus);
     --territory-error: var(--semantic-error);
@@ -235,6 +236,7 @@
     --territory-brand-strong: 178 55% 12%;
     --territory-warm: var(--semantic-warning);
     --territory-sun: var(--brand-solar);
+    --territory-sun-ink: var(--brand-text);
     --territory-border: 150 12% 84%;
     --territory-focus: var(--semantic-focus);
     --territory-error: var(--semantic-error);
@@ -294,6 +296,31 @@
     --category-neutral: 220 9% 45%;
     --category-neutral-foreground: 0 0% 100%;
     --category-neutral-text: 220 9% 41.2%;
+  }
+
+  /* Tema escuro global: os tokens territory do :root sao claros;
+     sem este bloco, .dark escurecia o fundo mas as superficies
+     territory seguiam claras (site claro com dark medido). */
+  .dark {
+    color-scheme: dark;
+    --territory-canvas: 178 32% 8%;
+    --territory-surface: 178 24% 12%;
+    --territory-surface-raised: 178 22% 16%;
+    --territory-raised: var(--territory-surface-raised);
+    --territory-ink: 75 25% 92%;
+    --territory-muted: 156 12% 68%;
+    --territory-muted-strong: 155 14% 78%;
+    --territory-brand: 171 65% 58%;
+    --territory-brand-strong: 171 70% 68%;
+    --territory-border: 178 18% 26%;
+    --territory-focus: 179 74% 58%;
+    --semantic-focus: 179 74% 58%;
+    --brand-text-secondary: 156 12% 68%;
+    --brand-text-secondary-strong: 155 14% 78%;
+  }
+
+  .light {
+    color-scheme: light;
   }
 }
 

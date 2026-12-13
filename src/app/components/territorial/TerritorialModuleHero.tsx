@@ -21,6 +21,7 @@ export interface TerritorialModuleHeroProps {
   description: string;
   breadcrumbs: readonly TerritorialHeroBreadcrumb[];
   backgroundImage: string;
+  backgroundImageSrcSet?: string;
   navItems: readonly TerritoryModuleNavItem[];
 }
 
@@ -35,6 +36,7 @@ export function TerritorialModuleHero({
   description,
   breadcrumbs,
   backgroundImage,
+  backgroundImageSrcSet,
   navItems,
 }: TerritorialModuleHeroProps) {
   const TitleIcon = Icon && iconPlacement === "title" ? Icon : null;
@@ -48,7 +50,7 @@ export function TerritorialModuleHero({
 
   return (
     <section className={`tmh tmh--${module}`} data-module={module} aria-labelledby="territorial-module-hero-title">
-      <img className="tmh__image" src={backgroundImage} alt={`Vista e moradores de ${territory}`} width="1536" height="1024" />
+      <img className="tmh__image" src={backgroundImage} srcSet={backgroundImageSrcSet} sizes="100vw" fetchpriority="high" alt={`Vista e moradores de ${territory}`} width="1536" height="1024" />
       <div className="tmh__overlay" aria-hidden="true" />
       <div className="tmh__inner">
         <nav className="tmh__breadcrumbs" aria-label="Navegação estrutural">

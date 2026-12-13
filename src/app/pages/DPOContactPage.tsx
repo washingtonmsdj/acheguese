@@ -112,7 +112,7 @@ const RELATED_LINKS = [
 ] as const;
 
 const FIELD_CLASS =
-  "border-territory-border bg-territory-canvas text-territory-ink placeholder:text-territory-muted focus-visible:ring-territory-brand";
+  "min-h-11 border-territory-border bg-territory-canvas text-territory-ink placeholder:text-territory-muted focus-visible:ring-territory-brand";
 
 export default function DPOContactPage() {
   const navigate = useNavigate();
@@ -316,7 +316,7 @@ export default function DPOContactPage() {
                             <SelectItem
                               key={option.value}
                               value={option.value}
-                              className="focus:bg-territory-raised focus:text-territory-ink"
+                              className="min-h-11 focus:bg-territory-raised focus:text-territory-ink"
                             >
                               <div className="flex flex-col items-start">
                                 <span>{option.label}</span>
@@ -395,7 +395,7 @@ export default function DPOContactPage() {
 
                 <Button
                   type="submit"
-                  className="w-full justify-center bg-territory-sun text-territory-ink hover:bg-territory-sun/90 focus-visible:ring-territory-brand"
+                  className="min-h-11 w-full justify-center bg-territory-sun text-territory-sun-ink hover:bg-territory-sun/90 focus-visible:ring-territory-brand"
                   disabled={contactMutation.isPending || !turnstileSatisfied}
                 >
                   {contactMutation.isPending ? (
@@ -438,7 +438,7 @@ export default function DPOContactPage() {
                     {dpoEmail ? (
                       <a
                         href={buildMailtoUrl(dpoEmail) ?? undefined}
-                        className="text-territory-brand underline-offset-4 hover:underline"
+                        className="inline-flex min-h-11 items-center break-all rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-territory-brand underline-offset-4 hover:underline"
                       >
                         {dpoEmail}
                       </a>
@@ -465,7 +465,7 @@ export default function DPOContactPage() {
                       href="https://www.gov.br/anpd/pt-br"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-territory-brand underline-offset-4 hover:underline"
+                      className="inline-flex min-h-11 items-center break-all rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-territory-brand underline-offset-4 hover:underline"
                     >
                       ANPD - Autoridade Nacional de Proteção de Dados
                     </a>
@@ -497,7 +497,7 @@ export default function DPOContactPage() {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className="flex items-center justify-between rounded-2xl border border-territory-border/60 bg-territory-canvas/60 px-3 py-3 text-sm text-territory-ink transition-colors hover:bg-territory-raised"
+                    className="flex min-h-11 items-center justify-between rounded-2xl border border-territory-border/60 bg-territory-canvas/60 px-3 py-3 text-sm text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
                   >
                     <span>{item.label}</span>
                     <ChevronRight className="h-4 w-4 text-territory-muted" />

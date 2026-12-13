@@ -44,8 +44,9 @@ describe("public launch scope SSOT", () => {
   });
 
   it("keeps launch consumers on the canonical flag", () => {
+    // Merge PC x VM (13/12/2026): AppRuntime nao consome mais a flag (a
+    // raiz enxuta saiu); o consumidor da raiz e o RootRouteEntry.
     const consumers = [
-      "src/app/components/AppRuntime.tsx",
       "src/app/routes/RootRouteEntry.tsx",
       "src/app/routes/AppRoutes.tsx",
       "src/app/components/privacy/ConsentBannerContent.tsx",

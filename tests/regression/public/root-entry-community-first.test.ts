@@ -8,7 +8,11 @@ const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8");
 describe("root business discovery MVP entry", () => {
   it("keeps the launch entry authoritative", () => {
     const source = read("src/app/routes/RootRouteEntry.tsx");
-    expect(source).toContain("return <TerritoryEntryPage />");
+    // Merge PC x VM (13/12/2026): a raiz e o portal do Nordeste; a antiga
+    // TerritoryEntryPage segue no repo, mas nao e mais a entrada roteada.
+    expect(source).toContain('import("@/app/pages/NordesteHomePage")');
+    expect(source).toContain("LazyNordesteHomePage");
+    expect(source).not.toContain("return <TerritoryEntryPage />");
     expect(source).not.toContain("<Navigate");
     expect(source).not.toContain("lastTerritoryStore");
     expect(source).not.toContain("useUserTerritory");
@@ -19,7 +23,7 @@ describe("root business discovery MVP entry", () => {
     expect(source).toContain(
       'import { PRELAUNCH_LOCKDOWN_ENABLED } from "@/app/config/releaseMode";',
     );
-    expect(source).toContain("if (PRELAUNCH_LOCKDOWN_ENABLED)");
+    expect(source).toContain("PRELAUNCH_LOCKDOWN_ENABLED\n    ? LazyPreLaunchLandingPage");
     expect(source).not.toContain("VITE_PRELAUNCH_LOCKDOWN");
     expect(source).toContain('import("@/app/pages/PreLaunchLandingPage")');
   });
@@ -71,17 +75,21 @@ describe("root business discovery MVP entry", () => {
 
     expect(source).toContain('className="ag-footer"');
     expect(source).toContain("href={PRIVACY_POLICY_PATH}");
-    expect(source).toContain('href="/conta/preferencias#acessibilidade"');
+    expect(source).toContain("href={ACCOUNT_PATHS.accessibility}");
     expect(source).toContain("Disponível inicialmente no");
     expect(source).not.toContain('href="/indicar-comunidade"');
     expect(source).not.toContain('href={AUTH_PATHS.signup}');
   });
 
-  it("keeps the normal root outside the routed/full app runtime", () => {
+  it("keeps every route inside the unified routed runtime", () => {
+    // Merge PC x VM (13/12/2026): a raiz enxuta fora do Router foi removida
+    // porque o portal do Nordeste usa Link/useNavigate; AppRuntime so monta
+    // o runtime roteado, e os providers vivem no FullAppRuntimeShell.
     const runtime = read("src/app/components/AppRuntime.tsx");
-    expect(runtime).toContain('import RootRouteEntry from "@/app/routes/RootRouteEntry"');
-    expect(runtime).toContain("<RootRouteEntry />");
     expect(runtime).toContain('import("@/app/components/RoutedAppRuntime")');
+    expect(runtime).toContain("<RoutedAppRuntime />");
+    expect(runtime).not.toContain("RootRouteEntry");
+    expect(runtime).not.toContain("LeanPublicRoot");
     expect(runtime).not.toContain('from "react-router-dom"');
     expect(runtime).not.toContain("BrowserRouter");
     expect(runtime).not.toContain("SessionProvider");

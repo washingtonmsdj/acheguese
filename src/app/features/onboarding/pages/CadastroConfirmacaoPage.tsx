@@ -201,7 +201,7 @@ export default function CadastroConfirmacaoPage() {
               <button
                 type="button"
                 onClick={handleChangeEmail}
-                className="mt-6 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="mt-6 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 {startedFromLogin ? "Voltar para entrar" : "Voltar para criar conta"}
               </button>

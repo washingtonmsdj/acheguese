@@ -166,9 +166,7 @@ export default function ComoFuncionaPage() {
             <div className="ag-guide-hero-visual">
               <figure className="ag-guide-photo">
                 <img
-                  src="/images/home/achegue-se-community-hero-v1.webp"
-                  srcSet="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w"
-                  sizes="(max-width: 768px) 100vw, 50vw"
+                  src="/images/home/achegue-se-community-hero-v1.webp" srcSet="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w" sizes="100vw"
                   alt={`Moradores conversando no ${COMMUNITY_NAME}`}
                   width="1536"
                   height="1024"

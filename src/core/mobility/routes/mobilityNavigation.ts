@@ -28,12 +28,12 @@ export function getMobilityServiceContext(pathname: string): {
   section: string;
 } {
   if (pathname.startsWith(mobilityRoutes.motorista.home)) {
-    const section = Object.entries(mobilityRoutes.motorista).find(([, path]) => pathname.startsWith(path))?.[0] ?? "home";
+    const section = Object.entries(mobilityRoutes.motorista).filter(([, path]) => pathname === path || pathname.startsWith(`${path}/`)).sort(([, a], [, b]) => b.length - a.length)[0]?.[0] ?? "home";
     return { service: "motorista", section };
   }
 
   if (pathname.startsWith(mobilityRoutes.motoboy.home)) {
-    const section = Object.entries(mobilityRoutes.motoboy).find(([, path]) => pathname.startsWith(path))?.[0] ?? "home";
+    const section = Object.entries(mobilityRoutes.motoboy).filter(([, path]) => pathname === path || pathname.startsWith(`${path}/`)).sort(([, a], [, b]) => b.length - a.length)[0]?.[0] ?? "home";
     return { service: "motoboy", section };
   }
 

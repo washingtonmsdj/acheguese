@@ -3,16 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#123E3D" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#123E3D" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1F1E" />
     <script src="/theme-init.js" data-theme-bootstrap></script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/icon-192x192.png" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
-    <link rel="dns-prefetch" href="//tiles.openfreemap.org" />
-    <link rel="preload" as="image" type="image/webp" fetchpriority="high"
-      imagesrcset="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w"
-      imagesizes="(max-width: 768px) 100vw, 50vw" />
+    <!-- Preload espelha srcSet/sizes do hero: o navegador escolhe o candidato por largura x DPR (celular 390@3x usa 1536w). Preload por media de largura baixava o 768w sem uso e nao preloadava o candidato real. -->
+    <link rel="preload" as="image" imagesrcset="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w" imagesizes="100vw" fetchpriority="high" />
 
     <meta
       data-public-font-stylesheet
