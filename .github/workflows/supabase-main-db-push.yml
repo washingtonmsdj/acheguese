@@ -353,7 +353,7 @@ jobs:
         working-directory: gate
         run: |
           $ErrorActionPreference = "Stop"
-          $poolerHost = "aws-0-sa-east-1.pooler.supabase.com"
+          $poolerHost = "aws-0-us-west-2.pooler.supabase.com"
           $dbUser = "postgres.$env:SUPABASE_PROJECT_REF"
           $dbPass = [System.Uri]::EscapeDataString($env:SUPABASE_DB_PASSWORD)
           $dbUrl = "postgresql://${dbUser}:${dbPass}@${poolerHost}:5432/postgres"
