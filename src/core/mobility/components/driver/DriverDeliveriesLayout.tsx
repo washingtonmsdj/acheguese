@@ -11,6 +11,7 @@ import { useMotoristaPage } from "@/core/mobility/hooks/useMotoristaPage";
 import { getMobilityServicePath } from "@/core/mobility/routes/mobilityNavigation";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { formatBrl } from "@/shared/utils/currency";
+import { normalizeTrustRiskLevel } from "@/core/mobility/services/trustDecision";
 
 type DeliveryLike = {
   id: string;
@@ -35,9 +36,11 @@ const TRUST_RISK_LABELS: Record<string, string> = {
 };
 
 function getTrustRiskLabel(delivery: DeliveryLike): string | null {
-  const risk = delivery?.customer_trust_risk_level;
-  if (typeof risk !== "string" || risk === "trusted") return null;
-  return getRecordValue(TRUST_RISK_LABELS, risk) ?? risk;
+  // Fail-closed: so literal exato do contrato vira selo; desconhecido/sujo
+  // (alias legado, maiusculas, texto livre) = sem selo, nunca a string crua.
+  const risk = normalizeTrustRiskLevel(delivery?.customer_trust_risk_level);
+  if (!risk || risk === "trusted") return null;
+  return getRecordValue(TRUST_RISK_LABELS, risk) ?? null;
 }
 
 /**

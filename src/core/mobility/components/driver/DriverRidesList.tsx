@@ -26,6 +26,8 @@ import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import type { MobilityRide } from "@/core/mobility/types/ride";
 import { getDriverRideActionAvailability } from "@/core/mobility/core/DriverRideActionPolicy";
+import { normalizeTrustRiskLevel } from "@/core/mobility/services/trustDecision";
+import type { TrustRiskLevel } from "@/core/trust";
 import { useSessionContext } from "@/core/session";
 import { RIDE_STATUS, PAYMENT_METHOD } from "@/shared/types/constants";
 import { DriverTrustFeedbackPanel } from "./DriverTrustFeedbackPanel";
@@ -60,14 +62,17 @@ function getPassengerTrustInfo(ride: MobilityRide): PassengerTrustInfo {
   return (ride.passenger as PassengerTrustInfo | null) ?? {};
 }
 
-function getTrustRiskValue(ride: MobilityRide): string | null {
-  const risk =
+function getTrustRiskValue(ride: MobilityRide): TrustRiskLevel | null {
+  const raw =
     typeof ride.passenger_trust_risk_level === "string"
       ? ride.passenger_trust_risk_level
       : typeof ride.customer_trust_risk_level === "string"
         ? ride.customer_trust_risk_level
         : null;
 
+  // Fail-closed: so literal exato do contrato e nivel provado; string
+  // desconhecida/suja = sem selo, nunca exibida crua como risco oficial.
+  const risk = normalizeTrustRiskLevel(raw);
   return risk && risk !== "trusted" ? risk : null;
 }
 
@@ -254,7 +259,7 @@ export function DriverRidesList({
                     )}
                   {trustRisk && (
                     <Badge variant="outline" className="text-[0.6rem]">
-                      {getRecordValue(TRUST_RISK_LABELS, trustRisk) ?? trustRisk}
+                      {getRecordValue(TRUST_RISK_LABELS, trustRisk) ?? null}
                     </Badge>
                   )}
                 </div>
