@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { logger } from "@/shared/utils/logger";
+import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { toast } from "sonner";
 import {
   notificationService,
@@ -152,7 +153,7 @@ export function useUnifiedNotifications(
       } catch (err) {
         if (fetchRequestRef.current !== requestId) return;
         const message =
-          err instanceof Error ? err.message : "Erro ao carregar notificacoes";
+          extractErrorMessage(err, "Erro ao carregar notificacoes");
         setError(message);
         logger.error("Erro ao buscar notificacoes:", err);
       } finally {
