@@ -8,6 +8,7 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 const authFlow = read("src/core/auth/constants/authFlow.ts");
 const authJourney = read("src/core/auth/utils/authJourney.ts");
 const authMessages = read("src/core/auth/utils/authMessages.ts");
+const friendlyError = read("src/shared/utils/friendlyError.ts");
 const authService = read("src/core/auth/services/AuthService.ts");
 const authHook = read("src/core/auth/hooks/useAuth.ts");
 const confirmationPage = read(
@@ -136,7 +137,8 @@ describe("signup confirmation resend Turnstile contract", () => {
 
   it("honors a server rate limit by renewing the local blocking window", () => {
     expect(authMessages).toContain("export function isAuthRateLimitError");
-    expect(authMessages).toContain("status === 429");
+    expect(authMessages).toContain("isRateLimitError(error)");
+    expect(friendlyError).toContain("status === 429");
     expect(authMessages).toContain("over[_\\s-]*email[_\\s-]*send");
     expect(confirmationPage).toContain("if (isAuthRateLimitError(error)) {");
 
