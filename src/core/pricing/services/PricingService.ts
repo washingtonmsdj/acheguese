@@ -303,11 +303,19 @@ export class PricingService {
 
       if (Object.keys(updateData).length > 0) {
         updateData.updated_by = performedBy;
-        const { error } = await this.db
+        // Sem .select(), RLS filtrando a linha devolve error=null e 0
+        // linhas: sucesso falso. Confirmar a linha afetada (onda 12).
+        const { data, error } = await this.db
           .from<PricingRuleRow>("pricing_rules")
           .update(updateData)
-          .eq("id", ruleId);
+          .eq("id", ruleId)
+          .select("id");
         if (error) throw error;
+        if (!data?.length) {
+          throw PricingError.notFound(
+            `Pricing rule not found: ${ruleId}`,
+          );
+        }
       }
 
       this.rulesCache.clear();

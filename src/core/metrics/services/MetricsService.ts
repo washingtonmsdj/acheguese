@@ -4,8 +4,8 @@
  * Centralizes metric reads and realtime subscriptions.
  */
 
+import { MobilityAdminQueryService } from "@/core/admin/services/MobilityAdminQueryService";
 import { BusinessService } from "@/core/business/services/BusinessService";
-import { QUERYABLE_OPEN_RIDE_STATUSES } from "@/core/mobility/core/RideLifecycleStatus";
 import { postService } from "@/core/posts/services/PostService";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { ReviewsService } from "@/core/reviews/services/ReviewsService";
@@ -77,18 +77,17 @@ export interface ReputationStats {
 export class MetricsService {
   static async getRealtimeMetrics(): Promise<RealtimeMetrics> {
     try {
-      const [users, sessions, rides, posts, businesses] = await Promise.all([
+      const [users, sessions, openRides, posts, businesses] = await Promise.all([
         profileService.getTotalProfilesCount(),
         metricsDb
           .from("user_sessions")
           .select("id", { count: "exact", head: true })
           .eq("is_active", true),
-        // Nao existe tabela rides nem status 'active': corridas ativas sao as
-        // de ride_requests com status no conjunto aberto canonico.
-        metricsDb
-          .from("ride_requests")
-          .select("id", { count: "exact", head: true })
-          .in("status", QUERYABLE_OPEN_RIDE_STATUSES),
+        // Nao existe tabela rides nem status 'active': corridas ativas sao
+        // as de ride_requests com status no conjunto aberto canonico — e a
+        // leitura dessa tabela pertence ao MobilityAdminQueryService
+        // (trava ssot/no-direct-mobility-access).
+        MobilityAdminQueryService.countOpenRideRequests(),
         postService.getTotalPostsCount(),
         BusinessService.getTotalBusinessesCount(),
       ]);
@@ -96,7 +95,7 @@ export class MetricsService {
       return {
         activeUsers: users || 0,
         activeSessions: sessions.count || 0,
-        activeRides: rides.count || 0,
+        activeRides: openRides || 0,
         totalPosts: posts || 0,
         totalBusinesses: businesses || 0,
       };

@@ -15,7 +15,8 @@ import { parseFareMoney } from '@/core/mobility/services/fareMoney';
 import { logger } from '@/shared/utils/logger';
 import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import { supabase } from '@/integrations/supabase';
-import { buildSafeILikePattern, buildSafeOrILikeFilter } from '@/shared/utils/sqlSanitization';
+import { buildSafeILikePattern } from '@/shared/utils/sqlSanitization';
+import { profileService } from '@/core/profiles/services/ProfileService';
 import type { Tables } from '@/integrations/supabase';
 import { AdminMotoboyReadService } from '@/core/admin/services/AdminMotoboyReadService';
 import { BusinessService } from '@/core/business/services/BusinessService';
@@ -97,14 +98,6 @@ export interface AuditLog {
   changes: Record<string, unknown>;
   created_at: string;
 }
-
-type ProfileListRow = {
-  id: string;
-  username: string | null;
-  name: string | null;
-  contact_email: string | null;
-  created_at: string;
-};
 
 type BusinessNameRow = {
   business_name?: string | null;
@@ -273,41 +266,18 @@ export const AdminService = {
     limit?: number;
   }): Promise<ServiceResult<ProfileSummary[]>> {
     try {
-      // A antiga view de perfis completos nao existe na linhagem nem nos
-      // tipos gerados: a leitura usa a tabela profiles (name/contact_email
-      // sao as colunas reais de nome e e-mail) e o resumo expoe
-      // full_name/email a partir delas.
-      let query = db
-        .from<ProfileListRow>('profiles')
-        .select(`
-          id,
-          username,
-          name,
-          contact_email,
-          created_at
-        `)
-        .order('created_at', { ascending: false });
-
-      if (filters?.search) {
-        const searchFilter = buildSafeOrILikeFilter(['username', 'name'], filters.search);
-        if (searchFilter) {
-          query = query.or(searchFilter);
-        }
-      }
-
-      if (filters?.limit) {
-        query = query.limit(filters.limit);
-      }
-
-      const { data: profiles, error } = await query;
-
-      if (error) {
-        logger.error('[AdminService] listProfiles error', error);
-        return { data: null, error: error.message };
-      }
+      // SSOT de perfis: a leitura da tabela profiles pertence ao
+      // ProfileService (trava ssot/no-direct-profile-access). A antiga
+      // view de perfis completos nao existe na linhagem nem nos tipos
+      // gerados; o resumo expoe full_name/email a partir de
+      // name/contact_email, as colunas reais de nome e e-mail.
+      const profiles = await profileService.getAdminProfilesList({
+        search: filters?.search,
+        limit: filters?.limit,
+      });
 
       const profilesWithStats = await Promise.all(
-        (profiles ?? []).map(async (profile) => {
+        profiles.map(async (profile) => {
           // profile_links nao tem profile_id/entity_type: o vinculo de posse
           // de empresa e from_profile_id + link_type = 'owns'.
           const { data: businesses } = await db
@@ -320,8 +290,8 @@ export const AdminService = {
             id: profile.id,
             username: profile.username || '',
             full_name: profile.name || '',
-            email: profile.contact_email || '',
-            created_at: profile.created_at,
+            email: profile.email || '',
+            created_at: profile.createdAt,
             total_businesses: businesses?.length || 0,
           };
         }),
@@ -330,6 +300,7 @@ export const AdminService = {
       return { data: profilesWithStats as ProfileSummary[], error: null };
     } catch (err) {
       const msg = extractErrorMessage(err);
+      logger.error('[AdminService] listProfiles error', err);
       return { data: null, error: msg };
     }
   },
@@ -422,9 +393,12 @@ export const AdminService = {
         .select('*', { count: 'exact', head: true })
         .eq('status', 'active');
 
-      const { count: totalUsers } = await db
-        .from<ProfileListRow>('profiles')
-        .select('*', { count: 'exact', head: true });
+      // SSOT de perfis: contagem total via ProfileService
+      // (trava ssot/no-direct-profile-access). Em erro de leitura, a
+      // estatistica degrada para 0 como fazia a contagem direta.
+      const totalUsers = await profileService
+        .getTotalProfilesCount()
+        .catch(() => 0);
 
       const { data: orders } = await db
         .from<OrderTotalRow>('orders')

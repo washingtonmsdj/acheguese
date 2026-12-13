@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   featureBusinessEq: vi.fn(),
   featurePhotoEq: vi.fn(),
+  featureSelect: vi.fn(),
   siblingBusinessEq: vi.fn(),
   siblingPhotoNeq: vi.fn(),
 }));
@@ -36,7 +37,13 @@ describe("BusinessGalleryService", () => {
       .mockReturnValueOnce({ eq: mocks.siblingBusinessEq });
 
     mocks.featureBusinessEq.mockReturnValue({ eq: mocks.featurePhotoEq });
-    mocks.featurePhotoEq.mockResolvedValue({ error: null });
+    // O servico confirma a linha afetada com .select("id") apos os filtros
+    // (padrao onda 12): o mock precisa modelar essa etapa da cadeia.
+    mocks.featurePhotoEq.mockReturnValue({ select: mocks.featureSelect });
+    mocks.featureSelect.mockResolvedValue({
+      data: [{ id: PHOTO_ID }],
+      error: null,
+    });
 
     mocks.siblingBusinessEq.mockReturnValue({ neq: mocks.siblingPhotoNeq });
     mocks.siblingPhotoNeq.mockResolvedValue({ error: null });
@@ -54,6 +61,7 @@ describe("BusinessGalleryService", () => {
       BUSINESS_DATA_ID,
     );
     expect(mocks.featurePhotoEq).toHaveBeenCalledWith("id", PHOTO_ID);
+    expect(mocks.featureSelect).toHaveBeenCalledWith("id");
 
     expect(mocks.update).toHaveBeenNthCalledWith(2, { is_featured: false });
     expect(mocks.siblingBusinessEq).toHaveBeenCalledWith(

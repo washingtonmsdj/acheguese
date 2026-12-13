@@ -103,8 +103,8 @@ function parseTypesBlock(blockName: string): Map<string, Set<string>> {
   if (start < 0) return out;
   const open = genSrc.indexOf("{", start);
   const block = genSrc.slice(open, balancedText(genSrc, open, "{", "}") + 1);
-  for (const m of block.matchAll(/\n      ([a-z0-9_]+): \{\n        Row: \{([\s\S]*?)\n        \}/g)) {
-    out.set(m[1], new Set([...m[2].matchAll(/\n          ([a-z0-9_]+)\??:/g)].map((x) => x[1])));
+  for (const m of block.matchAll(/\n {6}([a-z0-9_]+): \{\n {8}Row: \{([\s\S]*?)\n {8}\}/g)) {
+    out.set(m[1], new Set([...m[2].matchAll(/\n {10}([a-z0-9_]+)\??:/g)].map((x) => x[1])));
   }
   return out;
 }
@@ -334,7 +334,7 @@ for (const file of prodFiles) {
         EVENT_RE.lastIndex = Math.max(EVENT_RE.lastIndex, end + 1);
       }
     } else {
-      let j = i;
+      const j = i;
       if (src[j] === "[") {
         const bEnd = balancedText(src, j, "[", "]");
         const inner = src.slice(j, bEnd);

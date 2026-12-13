@@ -296,8 +296,16 @@ class AdminCouponsServiceClass {
 
   async deleteCoupon(id: string): Promise<boolean> {
     try {
-      const { error } = await db.from<CouponRow>("coupons").delete().eq("id", id);
+      // Confirmar a linha afetada (onda 12): sem .select(), 0 linhas com
+      // error=null fingia cupom excluido.
+      const { data, error } = await db
+        .from<CouponRow>("coupons")
+        .delete()
+        .eq("id", id)
+        .select("id");
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Cupom nao encontrado ou sem permissao para excluir.");
       return true;
     } catch (error) {
       logger.error("Error in AdminCouponsService.deleteCoupon", error);
@@ -307,12 +315,15 @@ class AdminCouponsServiceClass {
 
   async toggleActive(id: string, isActive: boolean): Promise<boolean> {
     try {
-      const { error } = await db
+      const { data, error } = await db
         .from<CouponRow>("coupons")
         .update({ is_active: isActive })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0)
+        throw new Error("Cupom nao encontrado ou sem permissao para alternar.");
       return true;
     } catch (error) {
       logger.error("Error in AdminCouponsService.toggleActive", error);

@@ -4,7 +4,6 @@ import { BusinessService } from "@/core/business/services/BusinessService";
 import { BusinessOwnershipService } from "@/core/business/services/BusinessOwnershipService";
 import type { AccessPermissions } from "@/shared/types/dashboard";
 import { logger } from "@/shared/utils/logger";
-import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const NO_ACCESS: AccessPermissions = {
   isMember: false,
@@ -94,8 +93,11 @@ export function useDashboardAccess(profileId: string | undefined) {
         profileId: checkedProfileId,
         permissions: NO_ACCESS,
         loading: false,
-        error:
-          getFriendlyErrorMessage(err, "Erro ao verificar permissoes"),
+        // O estado de erro carrega a mensagem original da falha (ex.:
+        // "Identity service unavailable" durante uma indisponibilidade):
+        // e o sinal que a UI/testes usam para distinguir outage de
+        // negacao de acesso. Nao trocar por mensagem generica.
+        error: err instanceof Error ? err.message : "Erro ao verificar permissoes",
       });
     }
   }, [currentProfileId, currentUserId, sessionLoading]);

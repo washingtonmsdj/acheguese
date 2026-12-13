@@ -225,13 +225,19 @@ export class SocialGroupInteractionsService {
       assertValidInteractionId(groupId, "Grupo");
       assertValidInteractionId(memberProfileId, "Membro");
       const judgedRole = assertValidGroupMemberRole(role);
-      const { error } = await this.db
+      // Sem .select(), RLS filtrando a linha devolve error=null e 0
+      // linhas: sucesso falso. Confirmar a linha afetada (onda 12).
+      const { data, error } = await this.db
         .from<GroupMemberRow>("group_members_new")
         .update({ role: judgedRole })
         .eq("group_id", groupId)
-        .eq("member_profile_id", memberProfileId);
+        .eq("member_profile_id", memberProfileId)
+        .select("id");
 
       if (error) throw error;
+      if (!data?.length) {
+        return { success: false, error: "Membro do grupo não encontrado" };
+      }
       return { success: true };
     } catch (error) {
       const err = error as Error;
@@ -473,12 +479,19 @@ export class SocialGroupInteractionsService {
   ): Promise<{ success: boolean; error?: string }> {
     try {
       assertValidInteractionId(messageId, "Mensagem");
-      const { error } = await this.db
+      // Confirmar a linha afetada (onda 12): sem .select(), 0 linhas
+      // com error=null fingia mensagem apagada.
+      const { data, error } = await this.db
         .from<GroupMessageRow>("group_messages_new")
         .delete()
-        .eq("id", messageId);
+        .eq("id", messageId)
+        .select("id");
 
       if (error) throw error;
+
+      if (!data?.length) {
+        return { success: false, error: "Mensagem de grupo não encontrada" };
+      }
 
       return { success: true };
     } catch (error) {
@@ -500,11 +513,15 @@ export class SocialGroupInteractionsService {
       assertValidInteractionId(messageId, "Mensagem");
       const judgedContent = assertValidGroupMessageContent(content);
 
-      const { error } = await this.db
+      const { data, error } = await this.db
         .from<GroupMessageRow>("group_messages_new")
         .update({ content: judgedContent })
-        .eq("id", messageId);
+        .eq("id", messageId)
+        .select("id");
       if (error) throw error;
+      if (!data?.length) {
+        return { success: false, error: "Mensagem de grupo não encontrada" };
+      }
       return { success: true };
     } catch (error) {
       trackError(error as Error, {
@@ -645,11 +662,15 @@ export class SocialGroupInteractionsService {
     try {
       assertValidInteractionId(reportId, "Denuncia");
       const judgedStatus = assertValidGroupReportStatus(status);
-      const { error } = await this.db
+      const { data, error } = await this.db
         .from<GroupMessageReportRow>("group_message_reports")
         .update({ status: judgedStatus })
-        .eq("id", reportId);
+        .eq("id", reportId)
+        .select("id");
       if (error) throw error;
+      if (!data?.length) {
+        return { success: false, error: "Denúncia de mensagem não encontrada" };
+      }
       return { success: true };
     } catch (error) {
       trackError(error as Error, {

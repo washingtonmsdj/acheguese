@@ -59,7 +59,7 @@ describe("AuthService recovery password authority", () => {
       AuthService.updateRecoveredPassword("NovaSenha@2026"),
     ).rejects.toMatchObject({
       code: "RECOVERY_SESSION_REQUIRED",
-      statusCode: 401,
+      status: 401,
     });
 
     expect(mocks.checkPasswordCompromise).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("AuthService recovery password authority", () => {
       AuthService.updateRecoveredPassword("SenhaVazada@2026"),
     ).rejects.toMatchObject({
       code: "PASSWORD_COMPROMISED",
-      statusCode: 400,
+      status: 400,
       message: "Senha encontrada em vazamentos.",
     });
 
@@ -124,7 +124,7 @@ describe("AuthService recovery password authority", () => {
       AuthService.updateRecoveredPassword("NovaSenha@2026"),
     ).rejects.toMatchObject({
       code: "RECOVERY_SESSION_DISPOSAL_FAILED",
-      statusCode: 500,
+      status: 500,
     });
 
     expect(mocks.updateUser).toHaveBeenCalledTimes(1);
@@ -182,7 +182,7 @@ describe("AuthService recovery password authority", () => {
       AuthService.updatePassword("SenhaVazada@2026"),
     ).rejects.toMatchObject({
       code: "PASSWORD_COMPROMISED",
-      statusCode: 400,
+      status: 400,
       message: "Senha encontrada em vazamentos.",
     });
 
