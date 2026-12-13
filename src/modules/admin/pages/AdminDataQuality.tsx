@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { useToast } from "@/shared/hooks/use-toast";
-import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { extractErrorMessage, getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const STATUS_LABELS: Record<BusinessProfileCorrectionStatus, string> = {
   pending: "Pendentes",
@@ -83,7 +83,7 @@ function RecaptureSourceForm({ entry }: { entry: RecaptureQueueEntry }) {
     },
     onError: (error) =>
       setFeedback(
-        error instanceof Error ? error.message : "Nao foi possivel registrar a fonte.",
+        extractErrorMessage(error, "Nao foi possivel registrar a fonte."),
       ),
   });
 
@@ -231,7 +231,7 @@ function MenuItemSourceForm({ entry }: { entry: MenuReadinessEntry }) {
     },
     onError: (error) =>
       setFeedback(
-        error instanceof Error ? error.message : "Nao foi possivel registrar a fonte.",
+        extractErrorMessage(error, "Nao foi possivel registrar a fonte."),
       ),
   });
 
