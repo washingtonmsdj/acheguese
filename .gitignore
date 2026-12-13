@@ -54,7 +54,11 @@ dist-ssr
 !.env.remote.example
 !.env.e2e.network.example
 
-# IMPORTANTE: .env.production é template; nunca preencher/commitar segredos reais.
+# .env.production é config pública versionada (flags VITE_* do build):
+# .gitignore não protege arquivo rastreado. Segredo preenchido nele é
+# reprovado pelo gate tools/security/validate-env-production-placeholders.mjs
+# (workflow security-check). Segredos reais: secret store do provider/.env.local.
+.env.production.local
 
 # Editor directories and files
 .vscode/*

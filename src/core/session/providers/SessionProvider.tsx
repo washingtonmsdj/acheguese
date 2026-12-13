@@ -1,11 +1,27 @@
 import { logger } from '@/shared/utils/logger';
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SessionState } from "../state/SessionState";
 import { SessionService } from "../services/SessionService";
 import { SessionReactContext } from "./SessionReactContext";
 import type { SessionContext } from "../types";
 
 const AUTH_INIT_TIMEOUT_MS = 7000;
+
+/**
+ * Contrato de erro único do provider: toda falha vira um `Error` (instâncias
+ * existentes são preservadas; valores desconhecidos ganham mensagem legível
+ * e mantêm o valor original em `cause`). Quem chama switchProfile/
+ * refreshSession recebe rejeição com o MESMO Error publicado em `error`
+ * quando a operação ainda é a mais recente — nenhum handler engole falha.
+ */
+function normalizeError(cause: unknown): Error {
+  if (cause instanceof Error) return cause;
+  const message =
+    typeof cause === "string" && cause.trim()
+      ? cause
+      : "Erro inesperado na sessão. Tente novamente.";
+  return new Error(message, { cause });
+}
 /**
  * SessionProvider - React provider that reads from SessionState (SSOT).
  *
@@ -54,14 +70,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     syncLoading();
   }, [syncLoading]);
 
-  const publishOperationError = useCallback((operationId: number, cause: unknown) => {
+  const publishOperationError = useCallback((operationId: number, error: Error) => {
     if (
       !mountedRef.current ||
       operationId !== latestOperationIdRef.current
     ) {
       return;
     }
-    setError(cause instanceof Error ? cause : new Error(String(cause)));
+    setError(error);
   }, []);
 
   useEffect(() => {
@@ -118,7 +134,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       clearTimeout(timeout);
       setSessionData(SessionState.getState());
-      setError(null);
+      // Não apagar erro de operação do usuário ainda em curso: o bootstrap
+      // só limpa o próprio estado quando nenhuma operação está ativa.
+      if (activeOperationIdsRef.current.size === 0) setError(null);
       finishBootstrap();
     }).catch((cause: unknown) => {
       if (
@@ -132,7 +150,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // perfis falhar. Mantemos essa identidade, mas expomos o bootstrap
       // degradado em vez de fabricar uma sessão vazia como sucesso.
       setSessionData(SessionState.getState());
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      if (activeOperationIdsRef.current.size === 0) {
+        setError(normalizeError(cause));
+      }
       finishBootstrap();
     });
 
@@ -154,8 +174,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try {
       await SessionService.switchProfile(profileId);
     } catch (cause) {
-      publishOperationError(operationId, cause);
-      throw cause instanceof Error ? cause : new Error(String(cause));
+      const error = normalizeError(cause);
+      publishOperationError(operationId, error);
+      throw error;
     } finally {
       endOperation(operationId);
     }
@@ -166,21 +187,37 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try {
       await SessionService.refreshSession();
     } catch (cause) {
-      publishOperationError(operationId, cause);
+      const error = normalizeError(cause);
+      publishOperationError(operationId, error);
+      throw error;
     } finally {
       endOperation(operationId);
     }
   }, [beginOperation, endOperation, publishOperationError]);
 
-  const value: SessionContext = {
-    user: sessionData.user,
-    activeProfile: sessionData.activeProfile,
-    profiles: sessionData.profiles,
-    isLoading,
-    error,
-    switchProfile,
-    refreshSession,
-  };
+  // Memo por campo: sem isso, cada render do provider criava um objeto novo
+  // e re-renderizava TODOS os consumidores de useSessionContext, mesmo
+  // quando user/perfis/loading/erro não mudaram.
+  const value = useMemo<SessionContext>(
+    () => ({
+      user: sessionData.user,
+      activeProfile: sessionData.activeProfile,
+      profiles: sessionData.profiles,
+      isLoading,
+      error,
+      switchProfile,
+      refreshSession,
+    }),
+    [
+      sessionData.user,
+      sessionData.activeProfile,
+      sessionData.profiles,
+      isLoading,
+      error,
+      switchProfile,
+      refreshSession,
+    ],
+  );
 
   return (
     <SessionReactContext.Provider value={value}>

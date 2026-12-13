@@ -11,6 +11,7 @@ import {
   APP_MODULE_SLUGS,
   buildAppModulePath,
   isAppModulePath,
+  type AppModuleSlug,
 } from "@/shared/config/moduleSlugs";
 import {
   isPlatformCapabilityEnabled,
@@ -20,6 +21,7 @@ import {
 type PrefetchLifecycleGate = () => boolean;
 
 interface PrefetchEntry {
+  slug: AppModuleSlug;
   test: (path: string) => boolean;
   load: () => Promise<unknown>;
   enabled: PrefetchLifecycleGate;
@@ -27,28 +29,34 @@ interface PrefetchEntry {
 
 const PREFETCHERS: PrefetchEntry[] = [
   {
+    slug: APP_MODULE_SLUGS.business,
     test: (path) => isAppModulePath(path, APP_MODULE_SLUGS.business),
     load: () => import("@/app/pages/EmpresasLandingPage"),
     enabled: () => isProductModuleEnabled("business"),
   },
   {
+    slug: APP_MODULE_SLUGS.map,
     test: (path) => isAppModulePath(path, APP_MODULE_SLUGS.map),
     load: () => import("@/app/pages/MapaPage"),
     enabled: () => isPlatformCapabilityEnabled("map"),
   },
   {
+    slug: APP_MODULE_SLUGS.nearby,
     test: (path) => isAppModulePath(path, APP_MODULE_SLUGS.nearby),
     load: () => import("@/app/pages/NearbyPage"),
     enabled: () => isPlatformCapabilityEnabled("nearby"),
   },
   {
+    slug: APP_MODULE_SLUGS.search,
     test: (path) => isAppModulePath(path, APP_MODULE_SLUGS.search),
     load: () => import("@/app/pages/BuscaPage"),
     enabled: () => isPlatformCapabilityEnabled("search"),
   },
 ];
 
-const prefetchedPaths = new Set<string>();
+// Dedupe pela superfície, não pela grafia do href: /empresas,
+// /empresas/#lista e a variante territorial apontam para o mesmo chunk.
+const prefetchedSurfaces = new Set<AppModuleSlug>();
 let idleWarmupScheduled = false;
 
 const IDLE_WARMUP_ROUTES: Array<{
@@ -79,21 +87,33 @@ export function getActiveWarmupHrefs(): string[] {
   );
 }
 
-function normalizePath(href: string): string {
-  const [path] = href.split("?");
-  return path.trim();
+/** Query e hash não fazem parte da rota: /empresas#lista é /empresas. */
+export function normalizePrefetchPath(href: string): string {
+  return href.trim().split(/[?#]/, 1)[0].trim();
+}
+
+export function getPrefetchSurfaceForHref(
+  href: string,
+): AppModuleSlug | null {
+  const path = normalizePrefetchPath(href);
+  if (!path) return null;
+
+  const candidate = PREFETCHERS.find(
+    (entry) => entry.test(path) && entry.enabled(),
+  );
+  return candidate?.slug ?? null;
 }
 
 export function prefetchRouteByHref(href: string): void {
-  const path = normalizePath(href);
-  if (!path || prefetchedPaths.has(path)) return;
+  const surface = getPrefetchSurfaceForHref(href);
+  if (!surface || prefetchedSurfaces.has(surface)) return;
 
-  const candidate = PREFETCHERS.find((entry) => entry.test(path));
-  if (!candidate || !candidate.enabled()) return;
+  const candidate = PREFETCHERS.find((entry) => entry.slug === surface);
+  if (!candidate) return;
 
-  prefetchedPaths.add(path);
+  prefetchedSurfaces.add(surface);
   void candidate.load().catch(() => {
-    prefetchedPaths.delete(path);
+    prefetchedSurfaces.delete(surface);
   });
 }
 

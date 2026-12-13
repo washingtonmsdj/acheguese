@@ -49,11 +49,24 @@ describe("isPublicRuntimeRoute", () => {
     "/gastronomia/pizzaria-x",
     "/home-nordeste",
     "/home-nordeste/comercio",
+    "/home-nordeste/gastronomia/pizzaria-x",
   ])("publico sem runtime contextual %s", (pathname) => {
     expect(isPublicRuntimeRoute(pathname)).toBe(true);
   });
 
-  it.each(["/conta", "/central", "/empresas", "/mapa", "/login"])(
+  it.each([
+    "/gastronomia/favoritos",
+    "/gastronomia/pedidos",
+    "/gastronomia/pedidos/order-1",
+    "/gastronomia/pizzaria-x/cardapio",
+    "/home-nordeste/gastronomia/favoritos",
+    "/home-nordeste/lixo/profundo",
+    "/conta",
+    "/central",
+    "/empresas",
+    "/mapa",
+    "/login",
+  ])(
     "fora do ramo publico %s",
     (pathname) => {
       expect(isPublicRuntimeRoute(pathname)).toBe(false);

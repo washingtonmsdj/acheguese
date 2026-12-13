@@ -120,6 +120,12 @@
   transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
 }
 
+.ag-nav a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+}
+
 .ag-nav a:hover,
 .ag-nav a:focus-visible {
   color: hsl(var(--territory-brand));
@@ -133,7 +139,7 @@
 
 .ag-location-pill {
   display: inline-flex;
-  min-height: 2.65rem;
+  min-height: 2.75rem;
   align-items: center;
   gap: 0.45rem;
   max-width: 20rem;
@@ -165,8 +171,8 @@
 
 .ag-theme-toggle {
   display: inline-flex;
-  width: 2.65rem;
-  min-height: 2.65rem;
+  width: 2.75rem;
+  min-height: 2.75rem;
   align-items: center;
   justify-content: center;
   border: 1px solid hsl(var(--territory-border));
@@ -190,7 +196,7 @@
 
 .ag-account-link {
   display: inline-flex;
-  min-height: 2.65rem;
+  min-height: 2.75rem;
   align-items: center;
   gap: 0.55rem;
   border-radius: 999px;
@@ -401,6 +407,9 @@
 }
 
 .ag-quick-links a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
   border-bottom: 1px solid hsl(var(--territory-ink) / 0.38);
   font-weight: 700;
 }
@@ -1144,8 +1153,8 @@
   .ag-header-inner { min-height: 4.25rem; }
   .ag-brand { gap: 0.5rem; font-size: 1.25rem; }
   .ag-brand-mark { width: 1.9rem; height: 1.9rem; }
-  .ag-account-link { min-height: 2.45rem; padding-inline: 0.85rem; font-size: 0.75rem; }
-  .ag-theme-toggle { width: 2.45rem; min-height: 2.45rem; }
+  .ag-account-link { min-height: 2.75rem; padding-inline: 0.85rem; font-size: 0.75rem; }
+  .ag-theme-toggle { width: 2.75rem; min-height: 2.75rem; }
   .ag-account-link svg { display: none; }
   .ag-hero-grid { gap: 1.6rem; padding-block: 2.75rem 2.25rem; }
   .ag-kicker { font-size: 0.7rem; }
@@ -1228,29 +1237,29 @@
   .ag-explore-cta { min-height: 3rem; font-size: 0.8rem; }
   .ag-search label { margin-bottom: 0.45rem; font-size: 0.78rem; }
   .ag-search-control { min-height: 3.25rem; }
-  .ag-search-control button { min-width: 2.75rem; min-height: 2.55rem; }
+  .ag-search-control button { min-width: 2.75rem; min-height: 2.75rem; }
   .ag-quick-links { margin-top: 0.55rem; font-size: 0.72rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .ag-hero-copy > * {
-    animation: ag-rise 620ms both;
+    animation: ag-rise 360ms both;
   }
 
-  .ag-hero-copy > :nth-child(2) { animation-delay: 70ms; }
-  .ag-hero-copy > :nth-child(3) { animation-delay: 120ms; }
-  .ag-hero-copy > :nth-child(4) { animation-delay: 170ms; }
-  .ag-hero-copy > :nth-child(5) { animation-delay: 210ms; }
-  .ag-hero-visual { animation: ag-appear 760ms 120ms both; }
+  .ag-hero-copy > :nth-child(2) { animation-delay: 30ms; }
+  .ag-hero-copy > :nth-child(3) { animation-delay: 60ms; }
+  .ag-hero-copy > :nth-child(4) { animation-delay: 90ms; }
+  .ag-hero-copy > :nth-child(5) { animation-delay: 120ms; }
+  .ag-hero-visual { animation: ag-appear 420ms 60ms both; }
 }
 
 @keyframes ag-rise {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0.72; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes ag-appear {
-  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  from { opacity: 0.55; transform: translateY(6px) scale(0.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -1261,6 +1270,7 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
   }
 }
@@ -1308,6 +1318,8 @@
    proprios, o hero com letter-spacing -0.085em e line-height 0.9
    espremia/sobrepunha as letras (barreira onda 168). */
 @media (forced-colors: active) {
+  .ag-hero-copy > *,
+  .ag-hero-visual { animation: none; opacity: 1; }
   .ag-hero::before { display: none; }
   .ag-hero h1 {
     letter-spacing: -0.02em;
