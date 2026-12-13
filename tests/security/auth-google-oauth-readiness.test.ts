@@ -8,6 +8,7 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 const authService = read("src/core/auth/services/AuthService.ts");
 const authHook = read("src/core/auth/hooks/useAuth.ts");
 const messages = read("src/core/auth/utils/authMessages.ts");
+const friendlyError = read("src/shared/utils/friendlyError.ts");
 
 describe("Google OAuth fast-start contract", () => {
   it("does not block the Google button on a preliminary Auth settings request", () => {
@@ -54,8 +55,9 @@ describe("Google OAuth fast-start contract", () => {
     expect(
       existsSync(resolve(root, "src/core/auth/services/AuthBackendAvailability.ts")),
     ).toBe(false);
-    expect(messages).toContain("gateway timeout|connection timeout");
-    expect(messages).toContain("timed out|timeout");
-    expect(messages).toContain("failed to fetch|networkerror");
+    expect(messages).toContain("isServiceUnavailableError(error)");
+    expect(friendlyError).toContain("gateway timeout|connection timeout");
+    expect(friendlyError).toContain("timed out|timeout");
+    expect(friendlyError).toContain("failed to fetch|networkerror");
   });
 });

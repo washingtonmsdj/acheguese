@@ -17,7 +17,9 @@ describe("password recovery CAPTCHA propagation", () => {
     expect(authService).toContain(
       "static async resetPassword(email: string, captchaToken?: string)",
     );
-    expect(authService).toContain("resetPasswordForEmail(email, {");
+    expect(authService).toContain(
+      "resetPasswordForEmail(AuthService.normalizeEmail(email), {",
+    );
     expect(authService).toContain("captchaToken: normalizedCaptchaToken");
     expect(authService).toContain(
       "await AuthService.resetPassword(parsedIdentifier.value, captchaToken)",
