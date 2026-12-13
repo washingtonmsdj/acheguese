@@ -25,7 +25,12 @@ describe("profile links failure semantics", () => {
     expect(privateRead).not.toContain("catch (");
 
     expect(hook).toContain("catch (error: unknown)");
-    expect(hook).toContain("setError(getErrorMessage(error, 'Failed to load links'))");
+    expect(hook).toContain(
+      "setError(getFriendlyErrorMessage(error, 'Não foi possível carregar os vínculos.'))",
+    );
+    expect(hook).toContain(
+      'import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";',
+    );
 
     expect(manager).toContain("error && links.length === 0");
     expect(manager).toContain("Não foi possível carregar os vínculos.");
