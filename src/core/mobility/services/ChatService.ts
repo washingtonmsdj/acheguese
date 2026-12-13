@@ -7,6 +7,7 @@
 
 import * as chatMutations from "./chat.mutations";
 import * as chatQueries from "./chat.queries";
+import { resolveChatMessageRow } from "./chatMessage";
 import type { ChatMessage, RideChat, SendMessageInput } from "./chat.types";
 import { realtimeService, type RealtimeSubscription } from "@/core/realtime";
 
@@ -48,7 +49,14 @@ export class ChatService {
   ): RealtimeSubscription {
     return realtimeService.subscribe("mobility.ride-chat-messages", {
       filterValues: { chatId },
-      onEvent: ({ row }) => onMessage(row as unknown as ChatMessage),
+      onEvent: ({ row }) => {
+        // The realtime row is an untyped record: it only becomes a chat
+        // message through the fail-closed barrier, and only when it is
+        // proven to belong to the chat this subscription is bound to.
+        const message = resolveChatMessageRow(row);
+        if (!message || message.chat_id !== chatId) return;
+        onMessage(message);
+      },
     });
   }
 }

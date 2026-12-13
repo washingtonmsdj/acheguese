@@ -4,6 +4,7 @@ import { useSessionContext } from "@/core/session";
 import type { DriverDataRecord } from "@/core/mobility/types/DriverDataRecord";
 import { DriverAvailabilityService } from "@/core/mobility/services/DriverAvailabilityService";
 import { MobilityRpcService } from "@/core/mobility/services/MobilityRpcService";
+import { resolveDriverDataRecord } from "@/core/mobility/services/driverDataRecord";
 
 interface UseDriverProfileIdentityOptions {
   allowAdminBootstrap?: boolean;
@@ -65,9 +66,12 @@ export function useDriverProfileIdentity({
         throw new Error(result.error || "Falha ao preparar perfil operacional de motorista");
       }
 
-      return withCanonicalAvailability(
-        result.data as unknown as DriverDataRecord,
-      );
+      const driverData = resolveDriverDataRecord(result.data);
+      if (!driverData) {
+        throw new Error("Resposta invalida ao preparar perfil operacional de motorista");
+      }
+
+      return withCanonicalAvailability(driverData);
     },
     enabled: enabled && !!user,
     retry: false,
