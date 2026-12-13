@@ -70,7 +70,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     await installTerritoryHomeFixtures(page);
   });
 
-  test("raiz apresenta somente o núcleo público ativo", async ({
+  test("raiz apresenta a home do portal do Complexo", async ({
     page,
   }) => {
     const health = observeBrowserHealth(page);
@@ -78,35 +78,53 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     await gotoApp(page, "/");
 
     await expect(
-      page.getByRole("heading", { name: "Tudo que importa, logo ali." }),
+      page.getByRole("heading", {
+        name: "O bairro que conecta. Nordeste de Amaralina",
+      }),
     ).toBeVisible({ timeout: 30_000 });
 
     const main = page.getByRole("main").first();
+    const portalNav = page
+      .getByRole("navigation", { name: "Navegação principal" })
+      .first();
 
-    for (const pausedLabel of [
-      "Comunidade",
-      "Classificados",
-      "Serviços",
-      "Gastronomia",
-      "Eventos",
-      "Vagas",
-      "Educação",
-    ]) {
-      await expect(main.getByText(pausedLabel, { exact: true })).toHaveCount(0);
+    for (const [label, href] of [
+      ["Serviços", "/servicos"],
+      ["Comércio", "/comercio"],
+      ["Gastronomia", "/gastronomia"],
+      ["Agenda", "/agenda"],
+      ["Cultura", "/cultura"],
+      ["Oportunidades", "/oportunidades"],
+    ] as const) {
+      await expect(
+        portalNav.getByRole("link", { name: label, exact: true }),
+      ).toHaveAttribute("href", href);
     }
 
     await expect(
-      main.getByRole("link", { name: /^Explorar empresas:/ }),
-    ).toBeVisible();
+      main.getByRole("link", { name: "Serviços do bairro", exact: true }).first(),
+    ).toHaveAttribute("href", "/servicos");
     await expect(
-      main.getByRole("link", { name: /^Abrir o mapa:/ }),
-    ).toBeVisible();
-    await expect(
-      main.getByRole("link", { name: /^Ver perto de mim:/ }),
-    ).toBeVisible();
-    await expect(
-      main.getByRole("link", { name: /^Buscar no território:/ }),
-    ).toBeVisible();
+      main.getByRole("link", { name: "Ver no mapa", exact: true }).first(),
+    ).toHaveAttribute(
+      "href",
+      "/ba/salvador/complexo-do-nordeste-de-amaralina/mapa",
+    );
+
+    // Superficies de modulos que o portal nao serve ficam fora da home.
+    for (const pausedSurface of [
+      "/classificados",
+      "/vagas",
+      "/eventos",
+      "/educacao",
+      "/comunidade",
+      "/cupons",
+      "/mobilidade",
+    ]) {
+      await expect(
+        main.locator('a[href^="' + pausedSurface + '"]'),
+      ).toHaveCount(0);
+    }
 
     await expectNoHorizontalOverflow(page);
 
