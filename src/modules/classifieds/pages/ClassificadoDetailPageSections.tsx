@@ -5,6 +5,7 @@ import { Button } from "@/shared/components/ui/button";
 import { CLASSIFIED_STATUS, type ClassifiedStatusValue } from "@/core/classifieds/constants/statuses";
 import type { ClassificadoWithVendedor } from "@/core/classifieds/hooks/useClassificados";
 import { cn } from "@/shared/utils/cn";
+import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
 import { getClassifiedStatusLabel } from "./ClassificadoDetailStatus";
 
 type Seller = NonNullable<ClassificadoWithVendedor["vendedor"]>;

@@ -405,7 +405,7 @@ export async function getTotalClassifiedsCount(): Promise<number> {
  *  SSOT para atividade recente de classificados
  */
 export async function getRecentClassifieds(
-  limit = CLASSIFIED_QUERY_LIMITS.RECENT_DEFAULT_LIMIT,
+  limit: number = CLASSIFIED_QUERY_LIMITS.RECENT_DEFAULT_LIMIT,
 ): Promise<ClassifiedData[]> {
   const safeLimit = normalizeClassifiedQueryLimit(limit, CLASSIFIED_QUERY_LIMITS.RECENT_DEFAULT_LIMIT);
   try {
