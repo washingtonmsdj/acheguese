@@ -203,13 +203,19 @@ CREATE TABLE public.promotions (
 );
 SQL
 
-# Historico sujo anterior as CHECKs: desconto negativo, percentual
-# acima de 100, compra minima e desconto maximo negativos e uso
-# acima do limite. NOT VALID precisa aceitar a criacao das
-# constraints com essas linhas presentes.
+# Historico sujo anterior as CHECKs: desconto negativo, compra
+# minima e desconto maximo negativos e uso acima do limite numa
+# linha (...995); percentual acima de 100 noutra (...996) -- nenhuma
+# linha sozinha viola desconto >= 0 e teto <= 100 ao mesmo tempo
+# (correcao da prova no CI, run 49068736315: a auditoria esperava 1
+# violacao de percentual e a linha unica, com -10, nao violava o
+# teto). NOT VALID precisa aceitar a criacao das constraints com
+# essas linhas presentes.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.promotions (id, type, discount_value, min_purchase, max_discount, usage_limit, usage_count)
 VALUES ('99999999-9999-9999-9999-999999999995', 'percentage', -10, -5, -1, 10, 11);
+INSERT INTO public.promotions (id, type, discount_value, min_purchase, max_discount, usage_limit, usage_count)
+VALUES ('99999999-9999-9999-9999-999999999996', 'percentage', 150, 0, NULL, NULL, 0);
 SQL
 
 echo "applying supabase/migrations/20261212210000_promotions_money_check_constraints.sql"
@@ -236,8 +242,8 @@ if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
   exit 1
 fi
 
-# Auditoria historica somente-leitura enxerga cada violacao da linha
-# suja (a linha semeada viola as 5 regras de uma vez).
+# Auditoria historica somente-leitura enxerga cada violacao semeada
+# (a linha ...995 viola 4 regras; a ...996, o teto de percentual).
 promotions_audit_output="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -t -A \
   -f tools/supabase/audit-promotions-money-constraints.sql)"
 echo "$promotions_audit_output"
@@ -286,6 +292,9 @@ UPDATE public.promotions
    SET discount_value = 10, min_purchase = 0, max_discount = NULL,
        usage_count = 10
  WHERE id = '99999999-9999-9999-9999-999999999995';
+UPDATE public.promotions
+   SET discount_value = 50
+ WHERE id = '99999999-9999-9999-9999-999999999996';
 SQL
 echo "applying supabase/migrations/20261212220000_validate_promotions_money_constraints.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
