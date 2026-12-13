@@ -147,6 +147,7 @@ const SERVICE_ROLE_GATES: Record<string, string> = {
   "community-rpc": "token-actor",
   "contact-rpc": "token-actor",
   "delivery-rpc": "token-actor",
+  "driver-document-upload": "token-actor",
   "event-rpc": "token-actor",
   "location-rpc": "token-actor",
   "media-assets": "token-actor",

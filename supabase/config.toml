@@ -207,6 +207,9 @@ verify_jwt = false
 [functions.delivery-rpc]
 verify_jwt = true
 
+[functions.driver-document-upload]
+verify_jwt = true
+
 [functions.event-rpc]
 verify_jwt = true
 

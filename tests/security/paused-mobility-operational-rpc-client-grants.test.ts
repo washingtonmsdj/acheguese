@@ -71,7 +71,18 @@ describe("paused Mobility operational RPC exposure", () => {
   it("requires an explicit ratchet update before a later migration can reopen the client surface", () => {
     const migrationTail = migrationsFromPauseBoundary();
 
+    // RATCHET EXPLICITO (onda-pc-1, frente security, 13/12/2026):
+    // 20261212661000_driver_document_verification_gate.sql reabre SOMENTE
+    // append_driver_moderation_event para `authenticated` porque o fluxo
+    // admin de verificacao de documentos chama a RPC direto do navegador
+    // (DriverModerationEventsService). A propria funcao impoe autoridade
+    // admin internamente (auth.uid() + private.is_admin_from_roles, senao
+    // levanta driver_moderation_admin_required) e PUBLIC/anon seguem
+    // revogados. As outras 8 RPCs operacionais continuam fechadas.
+    const RATCHETED_CLIENT_RPC_NAMES = ["append_driver_moderation_event"];
+
     for (const functionName of CLIENT_RPC_NAMES) {
+      if (RATCHETED_CLIENT_RPC_NAMES.includes(functionName)) continue;
       const regrantToClient = new RegExp(
         `GRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.${escapeRegExp(functionName)}\\s*\\([^;]*?\\)\\s+TO\\s+(?:PUBLIC|anon|authenticated)\\b`,
         "i",
