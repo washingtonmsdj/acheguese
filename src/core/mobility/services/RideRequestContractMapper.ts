@@ -113,12 +113,12 @@ export function toRideRequestContract(ride: RideRequestContractSource): RideRequ
     estimated_price: parseFareMoney(ride.suggested_price) ?? undefined,
     suggested_price: parseFareMoney(ride.suggested_price) ?? undefined,
     final_price: parseFareMoney(ride.final_price) ?? undefined,
-    share_token: null,
-    share_expires_at: null,
-    share_is_active: null,
+    // Sem share_token/share_expires_at/share_is_active nem carimbos
+    // driver_on_the_way_at/driver_arrived_at: o contrato RideRequest
+    // os proibe expressamente (compartilhamento vive em ride_shares;
+    // carimbos sem coluna nao se fabricam — onda12). Emiti-los aqui
+    // era resquicio pre-contrato e quebrava o tsc (TS2353).
     driver_assigned_at: ride.driver_assigned_at ?? null,
-    driver_on_the_way_at: null,
-    driver_arrived_at: null,
     passenger_on_board_at: ride.passenger_boarded_at ?? null,
     payment_method: ride.payment_method ?? "",
     departure_time: ride.departure_time ?? null,
