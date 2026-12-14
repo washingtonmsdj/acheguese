@@ -88,7 +88,7 @@ export function EventsListResults({
               <p className="mb-4 max-w-md text-sm text-muted-foreground">
                 {activeFiltersCount > 0
                   ? 'Tente ajustar os filtros ou buscar por outros termos.'
-                  : 'No momento não há eventos publicados nesta região. Volte em breve.'}
+                  : 'No momento não há eventos publicados nesta região.'}
               </p>
               {activeFiltersCount > 0 && (
                 <Button onClick={onClearFilters} variant="outline" size="sm">
