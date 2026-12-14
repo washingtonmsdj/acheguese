@@ -8,15 +8,21 @@ const read = (filePath: string) => fs.readFileSync(path.join(ROOT, filePath), "u
 describe("public root auth-return runtime boundary", () => {
   it("delegates root callback classification to the canonical auth utility", () => {
     const runtime = read("src/app/components/AppRuntime.tsx");
+    const routedRuntime = read("src/app/components/RoutedAppRuntime.tsx");
 
-    expect(runtime).toContain(
+    // Since the unified-runtime merge, AppRuntime is only the lazy
+    // bootstrap; the callback classification lives in the routed runtime
+    // it loads, driven by the router location instead of window.location.
+    expect(runtime).toContain('import("@/app/components/RoutedAppRuntime")');
+    expect(routedRuntime).toContain(
       'import { hasAuthCallbackMarker } from "@/core/auth/utils/authCallback";',
     );
-    expect(runtime).toContain("!hasAuthCallbackMarker(");
-    expect(runtime).toContain("window.location.search");
-    expect(runtime).toContain("window.location.hash");
-    expect(runtime).not.toContain("function hasRootAuthReturnMarkers");
-    expect(runtime).not.toContain("window.location.hash.length > 1");
+    expect(routedRuntime).toContain("hasAuthCallbackMarker(");
+    expect(routedRuntime).toContain("location.search");
+    expect(routedRuntime).toContain("location.hash");
+    expect(routedRuntime).toContain("!shouldCheckAuthRedirect");
+    expect(routedRuntime).not.toContain("function hasRootAuthReturnMarkers");
+    expect(routedRuntime).not.toContain("window.location.hash.length > 1");
   });
 
   it("keeps ordinary anchors distinct from real callback markers in the canonical utility", () => {
@@ -32,10 +38,14 @@ describe("public root auth-return runtime boundary", () => {
 
   it("keeps auth detection dependency-light on the lean bootstrap", () => {
     const runtime = read("src/app/components/AppRuntime.tsx");
+    const routedRuntime = read("src/app/components/RoutedAppRuntime.tsx");
 
     expect(runtime).not.toContain("AuthService");
     expect(runtime).not.toContain("@/integrations/supabase");
     expect(runtime).not.toContain("SessionService");
+    expect(routedRuntime).not.toContain("AuthService");
+    expect(routedRuntime).not.toContain("@/integrations/supabase");
+    expect(routedRuntime).not.toContain("SessionService");
   });
 
   it("reuses canonical auth paths for public root account actions", () => {

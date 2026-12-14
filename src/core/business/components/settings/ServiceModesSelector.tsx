@@ -12,7 +12,12 @@ import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { toast } from "sonner";
-import { SERVICE_MODES } from "@/core/business/constants";
+import {
+  SERVICE_MODES,
+  normalizeServiceModeSelection,
+  serviceModeSupportAreas,
+  toggleServiceModeSelection,
+} from "@/core/business/constants";
 
 interface ServiceModesSelectorProps {
   selected: string[];
@@ -32,11 +37,12 @@ export function ServiceModesSelector({
   const [newArea, setNewArea] = useState("");
   const [showAreaInput, setShowAreaInput] = useState(false);
 
+  // Selecao normalizada pela SSOT (onda32): rotulo/variante gravada
+  // aparece marcada e o toggle nunca duplica id + rotulo.
+  const normalizedSelected = normalizeServiceModeSelection(selected);
+
   const handleToggle = (modeId: string) => {
-    const newSelected = selected.includes(modeId)
-      ? selected.filter((m) => m !== modeId)
-      : [...selected, modeId];
-    onChange(newSelected);
+    onChange(toggleServiceModeSelection(selected, modeId));
   };
 
   const handleAddArea = () => {
@@ -65,8 +71,8 @@ export function ServiceModesSelector({
     }
   };
 
-  const hasDeliveryMode = selected.some((mode) =>
-    SERVICE_MODES.find((m) => m.id === mode && m.hasAreas)
+  const hasDeliveryMode = normalizedSelected.some((mode) =>
+    serviceModeSupportAreas(mode),
   );
 
   return (
@@ -83,7 +89,7 @@ export function ServiceModesSelector({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {SERVICE_MODES.map((mode) => {
           const Icon = mode.icon;
-          const isSelected = selected.includes(mode.id);
+          const isSelected = normalizedSelected.includes(mode.id);
 
           return (
             <button
@@ -204,12 +210,12 @@ export function ServiceModesSelector({
       )}
 
       {/* Summary */}
-      {selected.length > 0 && (
+      {normalizedSelected.length > 0 && (
         <div className="bg-territory-brand/5 rounded-lg p-3 text-xs text-muted-foreground">
           <span className="font-semibold text-territory-brand">
-            {selected.length} {selected.length === 1 ? "modo" : "modos"}
+            {normalizedSelected.length} {normalizedSelected.length === 1 ? "modo" : "modos"}
           </span>{" "}
-          de atendimento selecionado{selected.length !== 1 ? "s" : ""}
+          de atendimento selecionado{normalizedSelected.length !== 1 ? "s" : ""}
           {hasDeliveryMode && deliveryAreas.length > 0 && (
             <>
               {" · "}

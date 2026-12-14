@@ -13,6 +13,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { getRecordValue } from "@/shared/utils/recordLookup";
+import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
 import { getRelativeTime } from "../../utils";
 import { STATUS_CONFIG } from "../../sections/types";
 import type { Classificado } from "../../sections/types";

@@ -260,3 +260,6 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION private.process_notification_outbox(INTEGER, TEXT)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.process_notification_outbox(INTEGER, TEXT)
+  TO service_role;

@@ -70,7 +70,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     await installTerritoryHomeFixtures(page);
   });
 
-  test("raiz apresenta somente o núcleo público ativo", async ({
+  test("raiz apresenta a home do portal do Complexo", async ({
     page,
   }) => {
     const health = observeBrowserHealth(page);
@@ -78,35 +78,53 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     await gotoApp(page, "/");
 
     await expect(
-      page.getByRole("heading", { name: "Tudo que importa, logo ali." }),
+      page.getByRole("heading", {
+        name: "O bairro que conecta. Nordeste de Amaralina",
+      }),
     ).toBeVisible({ timeout: 30_000 });
 
     const main = page.getByRole("main").first();
+    const portalNav = page
+      .getByRole("navigation", { name: "Navegação principal" })
+      .first();
 
-    for (const pausedLabel of [
-      "Comunidade",
-      "Classificados",
-      "Serviços",
-      "Gastronomia",
-      "Eventos",
-      "Vagas",
-      "Educação",
-    ]) {
-      await expect(main.getByText(pausedLabel, { exact: true })).toHaveCount(0);
+    for (const [label, href] of [
+      ["Serviços", "/servicos"],
+      ["Comércio", "/comercio"],
+      ["Gastronomia", "/gastronomia"],
+      ["Agenda", "/agenda"],
+      ["Cultura", "/cultura"],
+      ["Oportunidades", "/oportunidades"],
+    ] as const) {
+      await expect(
+        portalNav.getByRole("link", { name: label, exact: true }),
+      ).toHaveAttribute("href", href);
     }
 
     await expect(
-      main.getByRole("link", { name: /^Explorar empresas:/ }),
-    ).toBeVisible();
+      main.getByRole("link", { name: "Serviços do bairro", exact: true }).first(),
+    ).toHaveAttribute("href", "/servicos");
     await expect(
-      main.getByRole("link", { name: /^Abrir o mapa:/ }),
-    ).toBeVisible();
-    await expect(
-      main.getByRole("link", { name: /^Ver perto de mim:/ }),
-    ).toBeVisible();
-    await expect(
-      main.getByRole("link", { name: /^Buscar no território:/ }),
-    ).toBeVisible();
+      main.getByRole("link", { name: "Ver no mapa", exact: true }).first(),
+    ).toHaveAttribute(
+      "href",
+      "/ba/salvador/complexo-do-nordeste-de-amaralina/mapa",
+    );
+
+    // Superficies de modulos que o portal nao serve ficam fora da home.
+    for (const pausedSurface of [
+      "/classificados",
+      "/vagas",
+      "/eventos",
+      "/educacao",
+      "/comunidade",
+      "/cupons",
+      "/mobilidade",
+    ]) {
+      await expect(
+        main.locator('a[href^="' + pausedSurface + '"]'),
+      ).toHaveCount(0);
+    }
 
     await expectNoHorizontalOverflow(page);
 
@@ -139,6 +157,8 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
       territorialShortcuts.getByRole("link", { name: "Buscar", exact: true }),
     ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/busca");
 
+    // A home territorial compoe so o nucleo (Empresas/Mapa/Perto/Busca);
+    // as areas do portal (/servicos, /gastronomia, /agenda) vivem na raiz.
     for (const staleSurface of [
       "/comunidade",
       "/classificados",
@@ -155,7 +175,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     health.assertHealthy();
   });
 
-  test("Busca fica ativa e não expõe categorias pausadas", async ({ page }) => {
+  test("Busca expõe categorias dos módulos ativos e não as pausadas", async ({ page }) => {
     const health = observeBrowserHealth(page);
 
     await gotoApp(page, "/ba/salvador/nordeste-de-amaralina/busca");
@@ -170,15 +190,26 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
       page.getByRole("button", { name: "restaurantes", exact: true }),
     ).toBeVisible();
 
-    for (const paused of ["Comunidades", "Serviços", "Classificados", "Eventos", "Oportunidades", "Posts"]) {
+    // Servicos, gastronomia e eventos sao modulos ativos do portal
+    // (decisao do dono 2026-12-13): categorias e colecoes aparecem.
+    for (const active of ["Serviços", "Gastronomia", "Eventos"]) {
+      await expect(page.getByText(active, { exact: true }).first()).toBeVisible();
+    }
+
+    for (const paused of ["Comunidades", "Classificados", "Oportunidades", "Posts"]) {
       await expect(page.getByText(paused, { exact: true })).toHaveCount(0);
+    }
+
+    for (const activeSuggestion of ["pedreiro pituba", "eventos hoje"]) {
+      await expect(
+        page.getByRole("button", { name: activeSuggestion, exact: true }),
+      ).toBeVisible();
     }
 
     for (const pausedSuggestion of [
       "comunidade nordeste de amaralina",
       "pedreiro nordeste de amaralina",
       "bicicleta usada",
-      "eventos hoje",
       "vagas perto de mim",
     ]) {
       await expect(
@@ -242,6 +273,8 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
       relatedModules.getByRole("link", { name: "Perto de mim" }),
     ).toHaveAttribute("href", "/ba/salvador/nordeste-de-amaralina/perto-de-mim");
 
+    // Atalhos do territorio sao o nucleo do MVP (TerritoryModuleNav);
+    // areas do portal nao entram aqui mesmo com os modulos ativos.
     for (const paused of ["Gastronomia", "Serviços", "Classificados", "Eventos"]) {
       await expect(relatedModules.getByText(paused, { exact: true })).toHaveCount(
         0,

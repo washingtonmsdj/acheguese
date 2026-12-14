@@ -125,6 +125,7 @@ export default function ClassificadosPage({
     handlePriceMaxChange,
     handleConditionChange,
     handleHasPhotoChange,
+    handleOnlyDonationsChange,
     handleStateSlugChange,
     handleCitySlugChange,
     handleLocationSlugChange,
@@ -223,6 +224,7 @@ export default function ClassificadosPage({
         onPriceMaxChange={handlePriceMaxChange}
         onConditionChange={handleConditionChange}
         onHasPhotoChange={handleHasPhotoChange}
+        onOnlyDonationsChange={handleOnlyDonationsChange}
         onStateSlugChange={handleStateSlugChange}
         onCitySlugChange={handleCitySlugChange}
         onLocationSlugChange={handleLocationSlugChange}

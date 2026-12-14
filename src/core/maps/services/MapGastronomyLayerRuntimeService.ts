@@ -57,7 +57,6 @@ interface PublicBusinessGastronomyRow {
   category: string | null;
   location_id: string | null;
   status: string;
-  has_active_gastronomy_profile: boolean;
 }
 
 interface GastronomyProfileRow {
@@ -100,10 +99,9 @@ class MapGastronomyLayerRuntimeService {
       let businessQuery = mapGastronomyDb
         .from<PublicBusinessGastronomyRow>("public_business_search")
         .select(
-          "id, profile_id, business_name, slug, latitude, longitude, rating, is_premium, is_verified, category, location_id, status, has_active_gastronomy_profile",
+          "id, profile_id, business_name, slug, latitude, longitude, rating, is_premium, is_verified, category, location_id, status",
         )
         .eq("status", "active")
-        .eq("has_active_gastronomy_profile", true)
         .gte("longitude", west)
         .lte("longitude", east)
         .gte("latitude", south)

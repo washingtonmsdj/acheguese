@@ -21,6 +21,10 @@ import { supabase as supabaseClient } from '@/integrations/supabase';
 import { getDriverOfferCapabilities } from './MobilityServiceDriverQueries';
 import { MobilityRpcService } from './MobilityRpcService';
 import { normalizeCoordinatePair } from './coordinatePair';
+import {
+  normalizeAvailableDriver,
+  normalizeDriverAvailability,
+} from './driverAvailability';
 import { resolveDriverLicenseExpiryState } from '../utils/driverRegistration';
 
 // No browser, sempre usa o cliente público com RLS.
@@ -313,38 +317,10 @@ export class DriverAvailabilityService {
       if (error) throw error;
       if (!data) return null;
 
-      let status: AvailabilityStatus;
-      if (!data.is_online) {
-        status = 'offline';
-      } else if (data.is_available) {
-        status = 'online_available';
-      } else if (data.active_ride_id) {
-        status = 'busy';
-      } else {
-        status = 'online_warming_up';
-      }
-
-      const currentCoords = normalizeCoordinatePair(
-        data.current_lat,
-        data.current_lng,
-      );
-
-      return {
-        profileId: data.profile_id,
-        isOnline: data.is_online,
-        isAvailable: data.is_available,
-        status,
-        currentLocation:
-          currentCoords.lat != null && currentCoords.lng != null
-            ? { lat: currentCoords.lat, lng: currentCoords.lng }
-            : undefined,
-        lastLocationUpdate: data.last_location_update || undefined,
-        lastSeenAt: data.last_seen_at || undefined,
-        activeRideId: data.active_ride_id || undefined,
-        busySince: data.busy_since || undefined,
-        activeRideMode: (data.active_ride_mode as 'ride' | 'motoboy' | null) || undefined,
-        updatedAt: data.updated_at,
-      };
+      // Fail-closed presence barrier (driverAvailability.ts): only the
+      // literal boolean proves online/available, an active ride wins over
+      // availability, and mode/timestamps only survive inside contract.
+      return normalizeDriverAvailability(data);
     } catch (error) {
       logger.error('DriverAvailabilityService.getStatus', error as Error, { driverProfileId });
       return null;
@@ -429,29 +405,12 @@ export class DriverAvailabilityService {
 
       const availableDrivers: AvailableDriver[] = [];
       for (const driver of result.drivers ?? []) {
-        // RPC values may arrive as numeric strings; null must never become
-        // 0,0 (an invented location), so absent values convert to NaN and
-        // the shared pair barrier decides what is a real location.
-        const driverCoords = normalizeCoordinatePair(
-          driver.current_lat == null ? Number.NaN : Number(driver.current_lat),
-          driver.current_lng == null ? Number.NaN : Number(driver.current_lng),
-        );
-        const distance = Number(driver.distance_km);
-        if (
-          driverCoords.lat == null ||
-          driverCoords.lng == null ||
-          !Number.isFinite(distance) ||
-          distance < 0
-        ) {
-          continue;
-        }
-        availableDrivers.push({
-          profileId: driver.profile_id,
-          distance,
-          rating: Number(driver.rating ?? 0),
-          currentLocation: { lat: driverCoords.lat, lng: driverCoords.lng },
-          lastSeenAt: driver.last_seen_at,
-        });
+        // Same fail-closed barrier as getStatus: profile, real coordinate
+        // pair, finite non-negative distance and a provable last-seen are
+        // required; rating passes the shared 0-5 normalization instead of
+        // a raw Number() that let 99/NaN through as reputation.
+        const candidate = normalizeAvailableDriver(driver);
+        if (candidate) availableDrivers.push(candidate);
       }
       return availableDrivers;
     } catch (error) {

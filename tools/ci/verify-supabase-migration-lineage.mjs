@@ -13,9 +13,14 @@ const MIGRATION_FILE = /^(\d{14})_[^/]+\.sql$/;
 
 export function parseMigrationTable(output) {
   if (typeof output !== "string") throw new Error("migration output must be text");
+  // O CLI pode emitir sequências de cor ANSI (SGR) na captura quando não
+  // detecta um pipe (ex.: runner Windows). SGR não carrega semântica e a
+  // leitura estrita das versões o rejeitaria como versão malformada; remover
+  // somente as sequências SGR antes de analisar, sem afrouxar mais nada.
+  const text = output.replace(/\[[0-9;]*m/g, "");
   const rows = [];
   let sawHeader = false;
-  for (const line of output.split(/\r?\n/)) {
+  for (const line of text.split(/\r?\n/)) {
     // Contrato do CLI versionado: LOCAL | REMOTE | TIME (UTC).
     // Um texto parcial na coluna de migração não pode ser reinterpretado
     // como uma versão aprovada. Nenhum parse de prefixo é permitido.
@@ -43,8 +48,18 @@ export function parseMigrationTable(output) {
     if (!sawHeader || columns.length !== 3) {
       throw new Error(`Colunas inesperadas na listagem de migrations: ${line.trim()}`);
     }
-    const localCell = columns[0].trim();
-    const remoteCell = columns[1].trim();
+    // O CLI 2.x renderiza a tabela em markdown quando a saída não é um TTY
+    // (captura em runner): cada célula vem embrulhada em crases, inclusive a
+    // célula vazia ("` `"). Desembrulhar um par de crases por célula antes da
+    // leitura estrita; o conteúdo continua tendo que ser a versão exata.
+    const unwrapCell = (cell) => {
+      const trimmed = cell.trim();
+      return trimmed.length >= 2 && trimmed.startsWith("`") && trimmed.endsWith("`")
+        ? trimmed.slice(1, -1).trim()
+        : trimmed;
+    };
+    const localCell = unwrapCell(columns[0]);
+    const remoteCell = unwrapCell(columns[1]);
     // Linhas de dados após o cabeçalho com strings inesperadas não são
     // cabeçalhos ou warnings. Rejeitar inclusive células sem algarismos.
     if ((localCell && !VERSION.test(localCell)) ||

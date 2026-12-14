@@ -9,6 +9,8 @@
  * agregado de verificacao e o portao da onda 3 leem.
  */
 
+import type { VerificationStatus } from "@/core/verification/types";
+
 export const DRIVER_DOCUMENT_KINDS = ["cnh", "crlv"] as const;
 
 export type DriverDocumentKind = (typeof DRIVER_DOCUMENT_KINDS)[number];
@@ -156,4 +158,40 @@ export function parseDriverDocumentVerificationNotes(
     notes,
   );
   return { crlvReference: match ? match[1] : null };
+}
+
+export type DriverDocumentResubmissionState =
+  | "none"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "revoked";
+
+export interface DriverDocumentResubmissionView {
+  state: DriverDocumentResubmissionState;
+  canResubmit: boolean;
+}
+
+/**
+ * Visao do reenvio de documentos (motoboy onda 5): a RPC de reenvio so
+ * troca o documento sobre `rejected`/`revoked` (ou sem linha); sobre
+ * `pending`/`approved` ela devolve a linha existente sem trocar nada —
+ * entao o reenvio impossivel e recusado ANTES de qualquer upload.
+ * (Restaurado pela frente tipos-37: o servico importava este helper e
+ * a integracao o perdeu — TS2305.)
+ */
+export function resolveDriverDocumentResubmissionView(
+  current: { status: VerificationStatus } | null | undefined,
+): DriverDocumentResubmissionView {
+  if (!current) return { state: "none", canResubmit: true };
+  switch (current.status) {
+    case "rejected":
+      return { state: "rejected", canResubmit: true };
+    case "revoked":
+      return { state: "revoked", canResubmit: true };
+    case "approved":
+      return { state: "approved", canResubmit: false };
+    default:
+      return { state: "pending", canResubmit: false };
+  }
 }

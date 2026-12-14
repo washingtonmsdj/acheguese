@@ -6,6 +6,7 @@
 
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { resolveChatMessageRow, resolveRideChatRow } from "./chatMessage";
 import type { ChatMessage, RideChat } from "./chat.types";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
@@ -42,7 +43,7 @@ const RIDE_CHAT_MESSAGE_SELECT =
 export async function getChatByRideId(rideId: string): Promise<RideChat | null> {
   try {
     const { data, error } = await chatQueriesDb
-      .from<RideChat>("ride_chats")
+      .from<Record<string, unknown>>("ride_chats")
       .select(RIDE_CHAT_SELECT)
       .eq("ride_id", rideId)
       .maybeSingle();
@@ -52,7 +53,14 @@ export async function getChatByRideId(rideId: string): Promise<RideChat | null> 
       throw error;
     }
 
-    return data;
+    // The row only becomes the official chat after proving the stored
+    // contract and its binding to the requested ride. An unproven or
+    // mismatched row is treated as absent: the caller falls back to the
+    // server-owned ensure RPC, whose answer is proven as well (onda38).
+    const chat = resolveRideChatRow(data);
+    if (!chat || chat.ride_id !== rideId) return null;
+
+    return chat;
   } catch (error) {
     logger.error("chat.queries.getChatByRideId", error);
     throw error;
@@ -62,7 +70,7 @@ export async function getChatByRideId(rideId: string): Promise<RideChat | null> 
 export async function getMessages(chatId: string): Promise<ChatMessage[]> {
   try {
     const { data, error } = await chatQueriesDb
-      .from<ChatMessage>("ride_chat_messages")
+      .from<Record<string, unknown>>("ride_chat_messages")
       .select(RIDE_CHAT_MESSAGE_SELECT)
       .eq("chat_id", chatId)
       .order("created_at", { ascending: true });
@@ -72,7 +80,14 @@ export async function getMessages(chatId: string): Promise<ChatMessage[]> {
       throw error;
     }
 
-    return data ?? [];
+    // Every row has to prove the stored contract and its binding to the
+    // requested chat before it becomes an official message — the same
+    // barrier the realtime path applies (onda37). Unproven rows are
+    // dropped, never cast (onda38).
+    return (data ?? []).flatMap((row) => {
+      const message = resolveChatMessageRow(row);
+      return message && message.chat_id === chatId ? [message] : [];
+    });
   } catch (error) {
     logger.error("chat.queries.getMessages", error);
     throw error;

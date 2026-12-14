@@ -11,6 +11,7 @@ import { logger } from "@/shared/utils/logger";
 import { sanitizeDriverSelfServiceUpdate } from "./driverDataSelfService";
 import { DriverEarningsReadService } from "./DriverEarningsReadService";
 import { MobilityRpcService } from "./MobilityRpcService";
+import { resolveDriverDataRecord } from "./driverDataRecord";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -160,7 +161,19 @@ class MobilityServiceInstance {
         .maybeSingle();
 
       if (error) throw error;
-      return data || null;
+      // The row was typed only by the generic declared at this call
+      // site — a declared type is not a proof. It resolves through the
+      // same fail-closed barrier as the admin bootstrap (onda39,
+      // driverDataRecord.ts) before becoming driver identity: a field
+      // outside the stored contract of driver_data becomes absence,
+      // never a coerced value — a string "false" in can_do_delivery is
+      // truthy and decided the delivery authorization in
+      // MotoboyAuthorizationService. The cast only reaffirms this
+      // service's declared row type over the barrier's proven record
+      // (the identity select is a partial projection by design; the
+      // presence fields it does not fetch resolve as absence and the
+      // caller overwrites them canonically).
+      return resolveDriverDataRecord(data) as DriverDataRecord | null;
     } catch (error) {
       logger.error("mobilityService.getDriverData", error as Error);
       return null;
@@ -193,7 +206,17 @@ class MobilityServiceInstance {
       );
 
       if (error) throw error;
-      return data;
+      // The RPC response was typed only by the generic declared at
+      // this call site — a declared type is not a proof. It resolves
+      // through the same fail-closed barrier as the admin bootstrap
+      // (onda39) and the common read (onda40) before becoming driver
+      // identity: a field outside the stored contract of driver_data
+      // becomes absence, never a coerced value — a string "false" in
+      // can_do_delivery is truthy and would decide the delivery
+      // authorization on an unproven field. The cast only reaffirms
+      // this service's declared row type over the barrier's proven
+      // record.
+      return resolveDriverDataRecord(data) as DriverDataRecord | null;
     } catch (error) {
       logger.error("mobilityService.updateDriverData", error as Error, {
         identifier,

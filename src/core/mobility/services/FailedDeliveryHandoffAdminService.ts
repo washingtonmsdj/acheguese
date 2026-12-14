@@ -1,12 +1,10 @@
 import { MobilityRpcService } from "./MobilityRpcService";
+import {
+  normalizeHandoffCandidates,
+  type FailedDeliveryHandoffCandidate,
+} from "./failedDeliveryHandoffCandidate";
 
-export interface FailedDeliveryHandoffCandidate {
-  profileId: string;
-  distanceKm: number;
-  rating: number | null;
-  riskLevel: string | null;
-  dispatchPolicy: string | null;
-}
+export type { FailedDeliveryHandoffCandidate } from "./failedDeliveryHandoffCandidate";
 
 export interface FailedDeliveryHandoffRequestResult {
   updated: true;
@@ -33,13 +31,9 @@ export class FailedDeliveryHandoffAdminService {
       limit: safeLimit,
     });
 
-    return data.drivers.map((driver) => ({
-      profileId: driver.profile_id,
-      distanceKm: driver.distance_km,
-      rating: driver.rating,
-      riskLevel: driver.risk_level,
-      dispatchPolicy: driver.dispatch_policy,
-    }));
+    // The broker row never reaches the admin raw: distance/rating/risk/
+    // policy go through the fail-closed candidate barrier (onda25).
+    return normalizeHandoffCandidates(data.drivers);
   }
 
   static async request(

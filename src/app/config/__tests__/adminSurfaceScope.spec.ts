@@ -12,11 +12,11 @@ describe("adminSurfaceScope", () => {
     expect(isAdminSurfaceEnabled("mapa")).toBe(true);
     expect(isAdminSurfaceEnabled("notifications")).toBe(true);
 
-    expect(isAdminSurfaceEnabled("gastronomia")).toBe(false);
-    expect(isAdminSurfaceEnabled("services")).toBe(false);
+    expect(isAdminSurfaceEnabled("gastronomia")).toBe(true);
+    expect(isAdminSurfaceEnabled("services")).toBe(true);
     expect(isAdminSurfaceEnabled("classificados")).toBe(false);
     expect(isAdminSurfaceEnabled("vagas")).toBe(false);
-    expect(isAdminSurfaceEnabled("eventos")).toBe(false);
+    expect(isAdminSurfaceEnabled("eventos")).toBe(true);
     expect(isAdminSurfaceEnabled("motoristas")).toBe(false);
     expect(isAdminSurfaceEnabled("pontos-turisticos")).toBe(false);
     expect(isAdminSurfaceEnabled("assinaturas")).toBe(false);
@@ -35,13 +35,13 @@ describe("adminSurfaceScope", () => {
     expect(visibleIds).toContain("empresas");
     expect(visibleIds).toContain("mapa");
     expect(visibleIds).toContain("notifications");
+    expect(visibleIds).toContain("gastronomia");
+    expect(visibleIds).toContain("services");
+    expect(visibleIds).toContain("eventos");
 
     for (const pausedId of [
-      "gastronomia",
-      "services",
       "classificados",
       "vagas",
-      "eventos",
       "motoristas",
       "reports-passageiros",
       "pontos-embarque",

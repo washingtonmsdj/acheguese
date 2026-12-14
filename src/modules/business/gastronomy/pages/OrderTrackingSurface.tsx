@@ -1288,9 +1288,9 @@ export default function OrderTrackingSurface({
         ? sourceMetadata.stale_estimate_note
         : "A previsão será atualizada quando o sinal voltar."
       : null;
-  const driverName = rideRequest && "driver" in rideRequest ? rideRequest.driver?.name ?? null : null;
-  const driverPhone = rideRequest && "driver" in rideRequest ? rideRequest.driver?.phone ?? null : null;
-  const driverAvatarUrl = rideRequest && "driver" in rideRequest ? rideRequest.driver?.profile?.avatar_url ?? null : null;
+  const driverName = rideRequest?.driver?.name ?? null;
+  const driverPhone = rideRequest?.driver?.phone ?? null;
+  const driverAvatarUrl = rideRequest?.driver?.profile?.avatar_url ?? null;
   const hasDriver = Boolean(rideRequest?.driver_profile_id);
   const storeName =
     typeof sourceMetadata.business_name === "string" && sourceMetadata.business_name.trim()

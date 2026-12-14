@@ -102,11 +102,12 @@ export function DriverRegistrationForm({
       declaredType: file.type,
       header,
     });
-    if (!validation.ok) {
+    if (validation.ok === false) {
+      const validationError = validation.error;
       setDocuments((current) => ({ ...current, [kind]: undefined }));
       setDocumentErrors((current) => ({
         ...current,
-        [kind]: validation.error,
+        [kind]: validationError,
       }));
       return;
     }

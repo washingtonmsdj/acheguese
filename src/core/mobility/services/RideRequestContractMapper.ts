@@ -6,6 +6,7 @@ import {
 } from "../core/RideLifecycleStatus";
 import type { RideRequest } from "../types/types";
 import { parseFareMoney } from "./fareMoney";
+import { normalizeCoordinatePair } from "./coordinatePair";
 
 export type RideRequestContractSource = Pick<
   Tables<"ride_requests">,
@@ -85,6 +86,13 @@ export function toRideRequestContract(ride: RideRequestContractSource): RideRequ
   const rideMode = normalizeRideMode(ride.ride_mode);
   const originAddress = ride.origin ?? "";
   const destinationAddress = ride.destination ?? "";
+  // Fail-closed (onda20): par fora do globo/NaN/meia-pareja vira ausencia
+  // (null), nunca a coordenada inventada 0,0 do `?? 0` anterior.
+  const originCoords = normalizeCoordinatePair(ride.origin_lat, ride.origin_lng);
+  const destinationCoords = normalizeCoordinatePair(
+    ride.destination_lat,
+    ride.destination_lng,
+  );
 
   return {
     id: ride.id,
@@ -105,20 +113,20 @@ export function toRideRequestContract(ride: RideRequestContractSource): RideRequ
     dropoff_address: destinationAddress || null,
     origin_address: originAddress,
     destination_address: destinationAddress,
-    origin_lat: ride.origin_lat ?? 0,
-    origin_lng: ride.origin_lng ?? 0,
-    destination_lat: ride.destination_lat ?? 0,
-    destination_lng: ride.destination_lng ?? 0,
+    origin_lat: originCoords.lat,
+    origin_lng: originCoords.lng,
+    destination_lat: destinationCoords.lat,
+    destination_lng: destinationCoords.lng,
     status: normalizeRideStatus(ride.status),
     estimated_price: parseFareMoney(ride.suggested_price) ?? undefined,
     suggested_price: parseFareMoney(ride.suggested_price) ?? undefined,
     final_price: parseFareMoney(ride.final_price) ?? undefined,
-    share_token: null,
-    share_expires_at: null,
-    share_is_active: null,
+    // Sem share_token/share_expires_at/share_is_active nem carimbos
+    // driver_on_the_way_at/driver_arrived_at: o contrato RideRequest
+    // os proibe expressamente (compartilhamento vive em ride_shares;
+    // carimbos sem coluna nao se fabricam — onda12). Emiti-los aqui
+    // era resquicio pre-contrato e quebrava o tsc (TS2353).
     driver_assigned_at: ride.driver_assigned_at ?? null,
-    driver_on_the_way_at: null,
-    driver_arrived_at: null,
     passenger_on_board_at: ride.passenger_boarded_at ?? null,
     payment_method: ride.payment_method ?? "",
     departure_time: ride.departure_time ?? null,

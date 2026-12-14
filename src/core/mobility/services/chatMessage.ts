@@ -1,4 +1,4 @@
-import type { ChatMessage } from "./chat.types";
+import type { ChatMessage, RideChat } from "./chat.types";
 
 /**
  * Ride chat realtime message normalization (fail-closed).
@@ -82,5 +82,41 @@ export function resolveChatMessageRow(row: unknown): ChatMessage | null {
     is_system_message: row.is_system_message,
     read_at: nullableDateString(row.read_at),
     created_at: createdAt,
+  };
+}
+
+/**
+ * Ride chat row normalization (fail-closed) — the chat itself.
+ *
+ * The message barrier above closes the realtime path; the chat row had
+ * the same class of hole on the query/mutation paths (onda38):
+ * `getChatByRideId` returned the PostgREST row typed only by the local
+ * client generic, and `createChat` returned the `ensure_ride_chat` RPC
+ * payload (jsonb) typed only by the RPC generic — no field was ever
+ * proven before the row became the official `RideChat` whose `id` keys
+ * the message subscription and the message query in `useRideChat`.
+ *
+ * A row only resolves when every field matches the stored contract of
+ * `ride_chats` (migration 20260909152243): `id` and `ride_id` are
+ * non-empty strings and `created_at`/`updated_at` are non-empty strings
+ * that parse as dates (all four columns are NOT NULL; the RPC builds
+ * exactly these four keys). Anything else does not become a chat (null);
+ * each surface decides what null means there — absence on the read,
+ * an honest error on the mutation.
+ */
+export function resolveRideChatRow(row: unknown): RideChat | null {
+  if (!isRecord(row)) return null;
+
+  const id = nonEmptyString(row.id);
+  const rideId = nonEmptyString(row.ride_id);
+  const createdAt = parseableDateString(row.created_at);
+  const updatedAt = parseableDateString(row.updated_at);
+  if (!id || !rideId || !createdAt || !updatedAt) return null;
+
+  return {
+    id,
+    ride_id: rideId,
+    created_at: createdAt,
+    updated_at: updatedAt,
   };
 }

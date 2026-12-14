@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Layers, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
+import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
 
 interface SimilarAd {
   id: string;
