@@ -16,7 +16,7 @@ test.describe('public launch scope', () => {
     for (const [path, heading] of [
       ['/servicos', 'Serviços do bairro'],
       ['/comercio', 'Comércio local'],
-      ['/gastronomia', 'Onde comer'],
+      ['/gastronomia', 'Sabores daqui'],
       ['/agenda', 'Agenda do bairro'],
       ['/cultura', 'Cultura e história'],
       ['/populacao', 'Quem vive aqui'],
