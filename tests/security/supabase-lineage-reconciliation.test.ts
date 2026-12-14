@@ -142,7 +142,13 @@ describe("Supabase lineage reconciliation contract", () => {
     expect(workflow).toContain("acheguese-heavy-windows");
     expect(workflow).toContain("verify-supabase-lineage-reconciliation.mjs");
     expect(workflow).toContain("migration repair @versions --status applied");
-    expect(workflow).toContain("db push --linked --dry-run");
+    expect(workflow).toContain("db push --db-url $env:SUPABASE_DB_URL --dry-run");
+    expect(workflow).not.toContain("db push --linked");
+    expect(
+      workflow.indexOf("db push --db-url $env:SUPABASE_DB_URL --dry-run"),
+    ).toBeLessThan(
+      workflow.indexOf("db push --db-url $env:SUPABASE_DB_URL\n"),
+    );
     expect(workflow).toContain("functions deploy profile-rpc");
     expect(workflow).toContain("profile-rpc must remain verify_jwt=true");
 
