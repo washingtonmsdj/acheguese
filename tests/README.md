@@ -17,15 +17,16 @@ tests/
 ├── regression/     # regressões funcionais/estruturais já corrigidas
 ├── scripts/        # testes de scripts e tooling
 ├── security/       # autorização, LGPD, secrets e hardening
+├── ssot-*.test.ts  # suíte SSOT transversal (contratos visuais/de fronteira)
 ├── setup.ts        # setup global do Vitest
 └── README.md
 ```
 
 ## Regra para a raiz de `tests/`
 
-Arquivos `*.test.*` ou `*.spec.*` **não são permitidos diretamente em `tests/`**.
+A raiz de `tests/` é reservada à **suíte SSOT transversal**: os arquivos `ssot-*.test.ts` (contratos visuais e de fronteira que cruzam módulos), executados por `npm run test:ssot` e pelo job Runtime Tests do CI. Nenhum outro `*.test.*` ou `*.spec.*` é permitido diretamente em `tests/`.
 
-O guard `tests/architecture/test-root-layout-ratchet.test.ts` exige que a raiz tenha **zero implementações de teste**. Toda a dívida histórica de testes soltos foi removida em 2026-08-26.
+O guard `tests/architecture/test-root-layout-ratchet.test.ts` trava a lista exata dos arquivos `ssot-*.test.ts` da raiz: teste novo da suíte entra na lista do guard no mesmo PR, e qualquer arquivo fora do padrão reprova. A dívida histórica de testes soltos fora dessa suíte foi removida em 2026-08-26.
 
 O último legado, `mobility-integration.test.ts`, foi movido para `tests/integration/mobility/mobility-integration.test.ts`; seus imports dinâmicos de `src` foram normalizados de `../src/...` para o alias `@/...`.
 
