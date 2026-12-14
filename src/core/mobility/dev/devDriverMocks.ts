@@ -27,6 +27,12 @@ export const DEV_DRIVER_DATA: DriverDataRecord = {
   is_available: true,
   is_verified: true,
   background_check_status: "approved",
+  // In production this field is overwritten by `withCanonicalAvailability`
+  // from driver_availability.last_location_update; the dev gate returns
+  // this fixture untouched, so the fixture is the only source — computed
+  // at module load so the availability page's GPS tile always shows a
+  // fresh timestamp (~4 minutes ago).
+  last_location_update: new Date(Date.now() - 4 * 60_000).toISOString(),
   is_suspended: false,
   license_number: "DEV-CNH-00000000000",
   vehicle_model: "Fiat Cronos 1.3",

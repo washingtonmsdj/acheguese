@@ -40,6 +40,11 @@ export const DEV_MOTOBOY_DATA: DriverDataRecord = {
   is_available: true,
   is_verified: true,
   background_check_status: "approved",
+  // Same note as devDriverMocks: in production this comes from
+  // driver_availability via `withCanonicalAvailability`; under the dev
+  // gate the fixture is the source — fresh at module load (~7 minutes
+  // ago) so the availability page's GPS tile renders a real timestamp.
+  last_location_update: new Date(Date.now() - 7 * 60_000).toISOString(),
   is_suspended: false,
   license_number: "DEV-CNH-00000000001",
   vehicle_model: "Honda CG 160 Titan",

@@ -6,11 +6,34 @@ import {
 } from "../services/ServiceAreasService";
 import { toast } from "sonner";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  isDevAuthBypassEnabled,
+  DEV_BYPASS_DRIVER_PROFILE_ID,
+  DEV_BYPASS_MOTOBOY_PROFILE_ID,
+} from "@/core/session/dev/devAuthBypass";
+import { buildDevServiceAreas } from "@/core/mobility/dev/devServiceAreaMocks";
 
 export function useServiceAreas(profileId: string) {
   return useQuery({
     queryKey: ["service-areas", profileId],
-    queryFn: () => serviceAreasService.getServiceAreas(profileId),
+    queryFn: () => {
+      // DEV-ONLY bypass (onda-pc-1, frente dev-disponibilidade): the two
+      // stub driver personas have no rows in the coverage SSOT, so their
+      // service areas come from fixtures. Keyed on BOTH the gate and the
+      // stub profile ids — any other profile using this same hook
+      // (business, professional) keeps the real path even with the flag
+      // on, and with the gate off this branch is dead code in production
+      // builds. Mutations below are NOT mocked, like every other action
+      // in the dev-bypass packages.
+      if (
+        isDevAuthBypassEnabled() &&
+        (profileId === DEV_BYPASS_DRIVER_PROFILE_ID ||
+          profileId === DEV_BYPASS_MOTOBOY_PROFILE_ID)
+      ) {
+        return Promise.resolve(buildDevServiceAreas(profileId));
+      }
+      return serviceAreasService.getServiceAreas(profileId);
+    },
     enabled: !!profileId,
   });
 }
