@@ -476,7 +476,7 @@ describe("MVP core module boundary", () => {
     }
     expect(prefetch).toContain('APP_MODULE_SLUGS.nearby');
     expect(prefetch).toContain('import("@/app/pages/NearbyPage")');
-    expect(prefetch).toContain("if (!candidate || !candidate.enabled()) return;");
+    expect(prefetch).toContain("entry.test(path) && entry.enabled()");
     expect(prefetch).toContain("IDLE_WARMUP_ROUTES.filter((entry) => entry.enabled())");
     expect(prefetch).not.toContain('href: "/notificacoes"');
     expect(prefetch).not.toContain('import("@/app/pages/NotificationsPage")');
