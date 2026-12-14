@@ -26,6 +26,7 @@ const steps = [
   // territorial data plane (#305); it only validates the snapshot.
   ["node", ["tools/release/validate-production-sitemap.mjs", "public"]],
   ["npm", ["run", "build:vercel"]],
+  ["node", ["tools/release/validate-bundle-budget.mjs", "dist"]],
   ["node", ["tools/release/generate-release-identity.mjs"]],
   ["node", ["tools/release/validate-production-sitemap.mjs", "dist"]],
 ];

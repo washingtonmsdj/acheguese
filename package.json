@@ -74,6 +74,7 @@
     "test:free-release-governance": "vitest --run --environment=node --pool=vmThreads --maxWorkers=1 tests/security/free-release-governance.test.ts",
     "validate:security-authority": "npm run validate:free-release-governance && npm run validate:free-release-governance:remote && npm run validate:poll:advisor-mappings && vitest --run --environment=node --pool=vmThreads --maxWorkers=1 tests/security/security-authority-migrations.test.ts tests/security/free-release-governance.test.ts tests/security/community-poll-territorial-hardening.test.ts tests/security/poll-rpc-advisor-mappings.test.ts",
     "validate:upload:ssot": "tsx tools/architecture/validate-upload-ssot.ts",
+    "validate:bundle:budget": "node tools/release/validate-bundle-budget.mjs dist",
     "bench:economic:before": "node tools/release/economic-benchmark-ssot.mjs before",
     "bench:economic:after": "node tools/release/economic-benchmark-ssot.mjs after",
     "bench:economic:compare": "node tools/release/economic-benchmark-ssot.mjs compare",
