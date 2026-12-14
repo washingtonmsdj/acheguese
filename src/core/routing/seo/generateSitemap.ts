@@ -79,6 +79,20 @@ export interface GenerateAndSaveSitemapOptions {
    * Schema/auth/application errors remain fatal.
    */
   allowTransientSourceFallback?: boolean;
+  /**
+   * Snapshot refresh guard: refuse to overwrite the committed snapshot
+   * when the inventory did not come from the remote source. The build
+   * never generates; it validates the committed snapshot instead.
+   */
+  requireRemoteSource?: boolean;
+}
+
+export interface GenerateAndSaveSitemapSummary {
+  source: 'remote' | 'static-fallback';
+  files: string[];
+  urls: number;
+  locations: number;
+  groups: number;
 }
 
 interface SitemapInventory {
@@ -565,8 +579,14 @@ async function removeStaleSitemapChunks(outputDirectory: string): Promise<void> 
 
 export async function generateAndSaveSitemap(
   options: GenerateAndSaveSitemapOptions,
-) {
+): Promise<GenerateAndSaveSitemapSummary> {
   const inventory = await loadSitemapInventory(options);
+  if (options.requireRemoteSource && inventory.source !== 'remote') {
+    throw new Error(
+      'Sitemap snapshot refresh refused: inventory source is ' +
+        `${inventory.source}, not remote. Committed snapshot left untouched.`,
+    );
+  }
   const outputDirectory = resolve(process.cwd(), 'public');
   const artifacts = generateSitemapArtifacts(
     inventory.locations,
@@ -593,12 +613,17 @@ export async function generateAndSaveSitemap(
     'utf8',
   );
 
-  logger.info('generateAndSaveSitemap.success', {
-    outputDirectory,
-    files: artifacts.length,
+  const summary: GenerateAndSaveSitemapSummary = {
+    source: inventory.source,
+    files: artifacts.map((artifact) => artifact.filename),
     urls: artifacts.reduce((total, artifact) => total + artifact.urlCount, 0),
     locations: inventory.locations.length,
     groups: inventory.groups.length,
-    source: inventory.source,
+  };
+  logger.info('generateAndSaveSitemap.success', {
+    outputDirectory,
+    ...summary,
+    files: summary.files.length,
   });
+  return summary;
 }

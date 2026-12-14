@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -238,6 +239,52 @@ if (
 }
 if (/localhost|127\.0\.0\.1|ordax/i.test(robots)) {
   throw new Error("robots.txt contains a non-production host or legacy marker");
+}
+
+// Committed snapshot integrity: the build consumes public/sitemap.xml as a
+// versioned snapshot refreshed outside the build (#305). The manifest must
+// describe exactly the files being validated, from the remote source.
+const manifestPath = path.resolve("tools/release/sitemap-snapshot.json");
+if (fs.existsSync(manifestPath)) {
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  if (manifest.source !== "remote") {
+    throw new Error(
+      `sitemap snapshot manifest source is ${manifest.source}, not remote; ` +
+        "refusing to publish a fallback snapshot",
+    );
+  }
+  if (manifest.urlCount !== urls.length && indexedFiles === 0) {
+    throw new Error(
+      `sitemap snapshot manifest urlCount ${manifest.urlCount} != ${urls.length} URLs; ` +
+        "run npm run refresh:sitemap-snapshot and commit both files",
+    );
+  }
+  for (const file of manifest.files ?? []) {
+    const filename = path.basename(file.path);
+    const localPath = path.resolve(targetRoot, filename);
+    if (!fs.existsSync(localPath)) {
+      throw new Error(`sitemap snapshot file missing in ${target}: ${filename}`);
+    }
+    const digest = createHash("sha256")
+      .update(fs.readFileSync(localPath))
+      .digest("hex");
+    if (digest !== file.sha256) {
+      throw new Error(
+        `sitemap snapshot hash drift for ${filename}; ` +
+          "run npm run refresh:sitemap-snapshot and commit both files",
+      );
+    }
+  }
+  const generatedAt = Date.parse(manifest.generatedAt);
+  const ageDays = Number.isFinite(generatedAt)
+    ? (Date.now() - generatedAt) / 86_400_000
+    : Number.NaN;
+  if (!Number.isFinite(ageDays) || ageDays > 14) {
+    console.warn(
+      `::warning title=Sitemap snapshot stale::generatedAt=${manifest.generatedAt}; ` +
+        "refresh outside the build with npm run refresh:sitemap-snapshot",
+    );
+  }
 }
 
 console.log(
