@@ -22,20 +22,75 @@ type LocationWithChildren = LocationRecord & { children?: LocationWithChildren[]
 const COMPLETE_READ_PAGE_SIZE = 1000;
 const PUBLIC_ROUTING_LOCATION_SELECT =
   "id,type,status,geographic_path,metadata" as const;
+/** Projeção enxuta do read model interativo: só os campos de LocationRecord. */
+const LOCATION_RECORD_SELECT =
+  "id,name,type,parent_id,slug,created_at" as const;
+
+type LeanPageResult = {
+  data: LocationRecord[] | null;
+  error: { message: string } | null;
+};
 
 export class LocationsReadService {
+  /**
+   * @deprecated Catálogo inteiro em superfície interativa amplifica a rota
+   * degradada (#305) e a leitura antiga truncava em 1000 linhas. Prefira
+   * getByParent/getRoots (por nível) ou getByType. Mantido só para
+   * compatibilidade, agora paginado e com projeção enxuta.
+   */
   static async getAll(): Promise<LocationRecord[]> {
-    const { data, error } = await supabase
-      .from("locations")
-      .select("*")
-      .order("name");
+    return this.getAllComplete();
+  }
 
-    if (error) {
-      logger.error("LocationsReadService.getAll", error);
-      throw error;
+  /** Raízes da hierarquia (parent_id nulo): primeira tela do seletor. */
+  static async getRoots(): Promise<LocationRecord[]> {
+    return this.getByParent(null);
+  }
+
+  /**
+   * Filhos diretos de um pai (ou raízes, com null), projeção enxuta e
+   * paginação completa — seletor territorial lê nível a nível, sem varrer
+   * o catálogo inteiro nem truncar em 1000.
+   */
+  static async getByParent(
+    parentId: string | null,
+  ): Promise<LocationRecord[]> {
+    return this.fetchLeanPages("getByParent", (from, to) => {
+      const base = supabase
+        .from("locations")
+        .select(LOCATION_RECORD_SELECT)
+        .order("name")
+        .order("id")
+        .range(from, to);
+      return (
+        parentId === null
+          ? base.is("parent_id", null)
+          : base.eq("parent_id", parentId)
+      ) as PromiseLike<LeanPageResult>;
+    });
+  }
+
+  private static async fetchLeanPages(
+    label: string,
+    fetchPage: (from: number, to: number) => PromiseLike<LeanPageResult>,
+  ): Promise<LocationRecord[]> {
+    const rows: LocationRecord[] = [];
+    let offset = 0;
+    while (true) {
+      const { data, error } = await fetchPage(
+        offset,
+        offset + COMPLETE_READ_PAGE_SIZE - 1,
+      );
+      if (error) {
+        logger.error(`LocationsReadService.${label}`, error, { offset });
+        throw error;
+      }
+      const page = data || [];
+      rows.push(...page);
+      if (page.length < COMPLETE_READ_PAGE_SIZE) break;
+      offset += page.length;
     }
-
-    return (data as LocationRecord[]) || [];
+    return rows;
   }
 
   /**
@@ -54,7 +109,7 @@ export class LocationsReadService {
     while (expectedTotal === null || offset < expectedTotal) {
       const { data, error, count } = await supabase
         .from("locations")
-        .select("*", { count: "exact" })
+        .select(LOCATION_RECORD_SELECT, { count: "exact" })
         .order("name")
         .order("id")
         .range(offset, offset + COMPLETE_READ_PAGE_SIZE - 1);
@@ -146,7 +201,7 @@ export class LocationsReadService {
   static async getById(id: string): Promise<LocationRecord | null> {
     const { data, error } = await supabase
       .from("locations")
-      .select("*")
+      .select(LOCATION_RECORD_SELECT)
       .eq("id", id)
       .single();
 
@@ -159,22 +214,23 @@ export class LocationsReadService {
   }
 
   static async getByType(type: LocationRecord["type"]): Promise<LocationRecord[]> {
-    const { data, error } = await supabase
-      .from("locations")
-      .select("*")
-      .eq("type", type)
-      .order("name");
-
-    if (error) {
-      logger.error("LocationsReadService.getByType", error);
-      throw error;
-    }
-
-    return (data as LocationRecord[]) || [];
+    return this.fetchLeanPages("getByType", (from, to) =>
+      supabase
+        .from("locations")
+        .select(LOCATION_RECORD_SELECT)
+        .eq("type", type)
+        .order("name")
+        .order("id")
+        .range(from, to) as PromiseLike<LeanPageResult>,
+    );
   }
 
+  /**
+   * @deprecated Árvore completa exige o catálogo inteiro; navegação
+   * interativa deve descer por getByParent nível a nível (#305).
+   */
   static async getTree(): Promise<LocationWithChildren[]> {
-    const locations = await this.getAll();
+    const locations = await this.getAllComplete();
     const tree: LocationWithChildren[] = [];
     const map = new Map<string, LocationWithChildren>();
 

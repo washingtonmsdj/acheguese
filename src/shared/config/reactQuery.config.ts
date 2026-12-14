@@ -74,6 +74,8 @@ export const QUERY_KEYS = {
     tree: ['locations', 'tree'] as const,
     byId: (id: string) => ['locations', id] as const,
     byType: (type: string) => ['locations', 'type', type] as const,
+    children: (parentId: string | null) =>
+      ['locations', 'children', parentId ?? 'root'] as const,
   },
   
   // Categories (static)

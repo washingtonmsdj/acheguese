@@ -31,10 +31,21 @@ export interface Location {
  * Location Service
  */
 /**
- * Hook para buscar todas as locations
- * 
- * Usa estratégia STATIC (24h cache)
- * Ideal para dropdowns e seletores
+ * Filhos diretos de um pai (null = raízes), leitura por nível (#305).
+ * Seletor territorial desce a hierarquia sem varrer o catálogo inteiro.
+ */
+export function useLocationChildren(parentId: string | null) {
+  return useQuery({
+    ...createQueryOptions(
+      QUERY_KEYS.locations.children(parentId),
+      () => LocationsReadService.getByParent(parentId),
+      'STATIC'
+    ),
+  });
+}
+
+/**
+ * @deprecated Catálogo inteiro; prefira useLocationChildren por nível.
  */
 export function useLocations() {
   return useQuery({
@@ -80,10 +91,7 @@ export function useLocationsByType(type: Location['type']) {
 }
 
 /**
- * Hook para buscar árvore de locations
- * 
- * Usa estratégia STATIC (24h cache)
- * Ideal para navegação hierárquica
+ * @deprecated Árvore completa; prefira useLocationChildren por nível.
  */
 export function useLocationTree() {
   return useQuery({
@@ -105,20 +113,13 @@ export function usePrefetchLocations() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    // Prefetch all locations
+    // Uma leitura enxuta só: raízes do seletor. Antes eram duas varreduras
+    // completas duplicadas (getAll + getTree, que chamava getAll de novo),
+    // amplificando a rota degradada do #305 em toda sessão fria.
     queryClient.prefetchQuery({
       ...createQueryOptions(
-        QUERY_KEYS.locations.all,
-        () => LocationsReadService.getAll(),
-        'STATIC'
-      ),
-    });
-
-    // Prefetch location tree
-    queryClient.prefetchQuery({
-      ...createQueryOptions(
-        QUERY_KEYS.locations.tree,
-        () => LocationsReadService.getTree(),
+        QUERY_KEYS.locations.children(null),
+        () => LocationsReadService.getRoots(),
         'STATIC'
       ),
     });
