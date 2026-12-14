@@ -2,9 +2,10 @@
 
 Sprint TERRITORY.2 — padronização de nomenclatura das páginas para refletir a arquitetura baseada em Territory.
 
-> Atualização 2026-09-22: o MVP público possui **Empresas + Mapa + Perto de mim
-> + Busca**. Home/Território e Conta são plataforma. Community e demais módulos
-> pós-MVP permanecem `paused`. O lifecycle executável em
+> Atualização 2026-12-14: o portal público possui **Comércio + Gastronomia +
+> Serviços + Eventos + Mapa + Perto de mim + Busca** (decisão do dono de
+> 2026-12-13). Home/Território e Conta são plataforma. Community, mobilidade e
+> demais módulos pós-MVP permanecem `paused`. O lifecycle executável em
 > `productModuleRegistry.ts` prevalece sobre descrições históricas deste mapa.
 
 Escopo desta etapa:
