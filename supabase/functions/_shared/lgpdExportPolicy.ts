@@ -1,6 +1,52 @@
 export type JsonRecord = Record<string, unknown>;
 
 export const MAX_ROWS_PER_SECTION = 50_000;
+// Whole-export ceilings: the per-section bound alone would let ~70 sections
+// accumulate millions of rows in memory before JSON.stringify. These caps
+// fail closed (never truncate) well before the Edge response is built.
+export const MAX_TOTAL_ROWS = 200_000;
+export const MAX_EXPORT_BYTES = 25 * 1024 * 1024;
+
+export class ExportRowBudget {
+  private total = 0;
+
+  constructor(private readonly maxTotalRows: number = MAX_TOTAL_ROWS) {}
+
+  get totalRows(): number {
+    return this.total;
+  }
+
+  add(section: string, rowCount: number): void {
+    if (!Number.isInteger(rowCount) || rowCount < 0) {
+      throw new Error(`EXPORT_TOTAL_TOO_LARGE:rows:${section}`);
+    }
+    this.total += rowCount;
+    if (this.total > this.maxTotalRows) {
+      throw new Error(`EXPORT_TOTAL_TOO_LARGE:rows:${section}`);
+    }
+  }
+}
+
+export function assertExportByteLimit(
+  sizeBytes: number,
+  maxExportBytes: number = MAX_EXPORT_BYTES,
+): void {
+  if (!Number.isFinite(sizeBytes) || sizeBytes < 0 || sizeBytes > maxExportBytes) {
+    throw new Error("EXPORT_TOTAL_TOO_LARGE:bytes");
+  }
+}
+
+/**
+ * Stable pagination order: primary column plus unique-ish tiebreakers,
+ * de-duplicated. A single non-unique column (created_at, joined_at, ...)
+ * can repeat or skip rows across range() pages when values tie.
+ */
+export function normalizeOrderColumns(
+  orderColumns: string | string[],
+): string[] {
+  const columns = Array.isArray(orderColumns) ? orderColumns : [orderColumns];
+  return [...new Set(columns.filter((column) => column.length > 0))];
+}
 
 export function safeArray(value: unknown): JsonRecord[] {
   return Array.isArray(value)

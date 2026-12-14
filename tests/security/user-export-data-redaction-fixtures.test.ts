@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ExportRowBudget,
+  MAX_EXPORT_BYTES,
   MAX_ROWS_PER_SECTION,
+  MAX_TOTAL_ROWS,
+  assertExportByteLimit,
   enforceSectionLimit,
   mapAuthUser,
+  normalizeOrderColumns,
   redactUserMetadata,
   sanitizeEvidenceUrls,
   sanitizeOrders,
@@ -235,5 +240,34 @@ describe("user-export-data pure LGPD policy fixtures", () => {
     expect(() => enforceSectionLimit("fixture", rows)).toThrow(
       "EXPORT_SECTION_TOO_LARGE:fixture",
     );
+  });
+
+  it("fails closed on the whole-export row ceiling across sections", () => {
+    const budget = new ExportRowBudget(10);
+    budget.add("posts", 6);
+    budget.add("comments", 4);
+    expect(budget.totalRows).toBe(10);
+    expect(() => budget.add("notifications", 1)).toThrow(
+      "EXPORT_TOTAL_TOO_LARGE:rows:notifications",
+    );
+    expect(MAX_TOTAL_ROWS).toBe(200_000);
+    expect(() => new ExportRowBudget(1).add("x", -1)).toThrow(
+      "EXPORT_TOTAL_TOO_LARGE:rows:x",
+    );
+  });
+
+  it("fails closed on the whole-export byte ceiling", () => {
+    expect(() => assertExportByteLimit(MAX_EXPORT_BYTES)).not.toThrow();
+    expect(() => assertExportByteLimit(MAX_EXPORT_BYTES + 1)).toThrow(
+      "EXPORT_TOTAL_TOO_LARGE:bytes",
+    );
+    expect(MAX_EXPORT_BYTES).toBe(25 * 1024 * 1024);
+  });
+
+  it("normalizes pagination order with de-duplicated tiebreakers", () => {
+    expect(normalizeOrderColumns("id")).toEqual(["id"]);
+    expect(
+      normalizeOrderColumns(["created_at", "event_id", "created_at", ""]),
+    ).toEqual(["created_at", "event_id"]);
   });
 });
