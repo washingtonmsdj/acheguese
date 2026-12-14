@@ -673,7 +673,7 @@ function PlaceJsonLd({ place, hasMenuOnline }: { place: FoodPlace; hasMenuOnline
     .replace(/&/g, "\\u0026")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
-  // JSON-LD como filho de texto (padrão do TerritorialSEO), sem dangerouslySetInnerHTML:
+  // JSON-LD como filho de texto (padrão do TerritorialSEO), sem HTML injetado:
   // <, >, & e U+2028/U+2029 já escapados acima, sem HTML de usuário.
   return <script type="application/ld+json">{json}</script>;
 }
