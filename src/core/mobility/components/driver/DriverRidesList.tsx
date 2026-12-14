@@ -40,16 +40,21 @@ const TRUST_RISK_LABELS: Record<string, string> = {
   critical: "Revisao admin",
 };
 
-function resolvePaymentBadgeLabel(paymentMethod: string): string {
-  if (paymentMethod === "pix" || paymentMethod === PAYMENT_METHOD.PIX) return "Pix";
-  if (paymentMethod === "dinheiro" || paymentMethod === "cash") return "Dinheiro";
-  if (paymentMethod === "cartao" || paymentMethod === "card_on_delivery") {
+function resolvePaymentBadgeLabel(paymentMethod: string): string | null {
+  const method = paymentMethod.trim().toLowerCase();
+  if (method === "pix" || method === PAYMENT_METHOD.PIX) return "Pix";
+  if (method === "dinheiro" || method === "cash") return "Dinheiro";
+  if (method === "cartao" || method === "card_on_delivery") {
     return "Cartao na entrega";
   }
-  if (paymentMethod === "link" || paymentMethod === "payment_link") {
+  if (method === "credito") return "Crédito";
+  if (method === "debito") return "Débito";
+  if (method === "link" || method === "payment_link") {
     return "Link de pagamento";
   }
-  return paymentMethod;
+  // Fail-closed: metodo fora do contrato = sem selo, nunca a string crua
+  // exibida como forma de pagamento oficial.
+  return null;
 }
 
 type PassengerTrustInfo = {
@@ -219,6 +224,9 @@ export function DriverRidesList({
           type === "history" &&
           (ride.status === RIDE_STATUS.COMPLETED || ride.status === RIDE_STATUS.DELIVERED);
         const trustRisk = type === "available" ? getTrustRiskValue(ride) : null;
+        const paymentBadgeLabel = ride.payment_method
+          ? resolvePaymentBadgeLabel(String(ride.payment_method))
+          : null;
         return (
           <div
             key={ride.id}
@@ -320,9 +328,9 @@ export function DriverRidesList({
                   {formatBrl(parseFareMoney(ride.final_price) ?? parseFareMoney(ride.actual_fare) ?? parseFareMoney(ride.suggested_price) ?? 0)}
                 </span>
               </div>
-              {ride.payment_method && (
+              {paymentBadgeLabel && (
                 <Badge className="bg-secondary/50 text-muted-foreground text-[0.6rem] px-2 rounded-full border border-border">
-                  {resolvePaymentBadgeLabel(String(ride.payment_method))}
+                  {paymentBadgeLabel}
                 </Badge>
               )}
             </div>

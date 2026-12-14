@@ -18,6 +18,9 @@ export {
   getFacilityIcon,
   getFacilityLabel,
   getFacilityColor,
+  normalizeFacilitySelection,
+  isFacilitySelected,
+  toggleFacilitySelection,
   type Facility,
   type FacilityId,
 } from './facilities';
@@ -30,6 +33,9 @@ export {
   getServiceModeIcon,
   getServiceModeColor,
   serviceModeSupportAreas,
+  normalizeServiceModeSelection,
+  isServiceModeSelected,
+  toggleServiceModeSelection,
   type ServiceMode,
   type ServiceModeId,
 } from './serviceModes';

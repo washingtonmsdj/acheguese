@@ -5,14 +5,24 @@ import type { FacilitiesCardProps } from '../../sections/types';
 export function FacilitiesCard({ facilidades }: FacilitiesCardProps) {
   if (!facilidades || facilidades.length === 0) return null;
 
+  // Toda facilidade exibida passa pelos resolvedores SSOT (onda31): id ou
+  // rotulo gravado vira o rotulo/icone do catalogo; entrada vazia nao vira
+  // linha e o id cru nunca vira rotulo via replace de sublinhado.
+  const resolvedFacilities = facilidades
+    .map((facility) => ({
+      facility,
+      label: getFacilityLabel(facility),
+      Icon: getFacilityIcon(facility) || Store,
+    }))
+    .filter((entry) => entry.label.length > 0);
+
+  if (resolvedFacilities.length === 0) return null;
+
   return (
     <div className="rounded-[24px] border border-territory-on-image/10 bg-territory-on-image/[0.03] p-4 sm:p-5">
       <h2 className="mb-3 text-base font-semibold text-territory-on-image">Facilidades</h2>
       <div className="space-y-2">
-        {facilidades.map((facility, index) => {
-          const Icon = getFacilityIcon(facility) || Store;
-          const label = getFacilityLabel(facility) || facility.replace(/_/g, ' ');
-
+        {resolvedFacilities.map(({ facility, label, Icon }, index) => {
           return (
             <div
               key={`${facility}-${index}`}

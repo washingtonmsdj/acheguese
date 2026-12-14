@@ -1,5 +1,12 @@
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import {
+  normalizeBoardingPointLimit,
+  resolveBoardingPointLocationId,
+  resolveRecentPickupLocationRows,
+  type ResolvedPickupLocation,
+  type ResolvedRecentPickupLocation,
+} from "./boardingPoint";
 
 export interface BoardingPointSuggestionInput {
   name: string;
@@ -13,18 +20,6 @@ export interface BoardingPointSummary {
   type: "mercado" | "praca" | "padaria" | "escola" | "igreja" | "cafe" | "outro";
   address: string;
   rides_count: number;
-}
-
-interface PickupLocationJoin {
-  id?: string;
-  name?: string;
-  full_name?: string;
-  type?: string;
-}
-
-interface RecentPickupLocationRow {
-  pickup_location_id: string | null;
-  pickup_location?: PickupLocationJoin | PickupLocationJoin[] | null;
 }
 
 const RECENT_BOARDING_POINT_SAMPLE_LIMIT = 300;
@@ -44,7 +39,7 @@ function classifyLocationType(locationName: string, locationType?: string): Boar
 // de ride_requests so pickup_location_id; do join de locations so id
 // (fallback do locationId), name, full_name (endereco) e type (classificacao).
 // A coluna de caminho geografico da location nao tem nenhum leitor e nao e baixada.
-async function listRecentPickupLocations(): Promise<RecentPickupLocationRow[]> {
+async function listRecentPickupLocations(): Promise<ResolvedRecentPickupLocation[]> {
   const { data, error } = await supabase
     .from("ride_requests")
     .select(`
@@ -61,7 +56,9 @@ async function listRecentPickupLocations(): Promise<RecentPickupLocationRow[]> {
     .limit(RECENT_BOARDING_POINT_SAMPLE_LIMIT);
 
   if (error) throw error;
-  return (data ?? []) as unknown as RecentPickupLocationRow[];
+  // Fail-closed read barrier (onda36): every row is proven field by field
+  // by boardingPoint.ts — no integral cast over the raw query result.
+  return resolveRecentPickupLocationRows(data);
 }
 
 export class BoardingPointService {
@@ -69,18 +66,17 @@ export class BoardingPointService {
     try {
       const data = await listRecentPickupLocations();
 
-      const aggregate = new Map<string, { location: PickupLocationJoin; ridesCount: number }>();
+      const aggregate = new Map<string, { location: ResolvedPickupLocation; ridesCount: number }>();
       for (const row of data) {
-        const location = Array.isArray(row.pickup_location) ? row.pickup_location[0] : row.pickup_location;
-        const locationId = row.pickup_location_id ?? location?.id;
-        if (!locationId || !location?.name) continue;
+        const locationId = resolveBoardingPointLocationId(row);
+        if (!locationId) continue;
 
         const existing = aggregate.get(locationId);
         if (existing) {
           existing.ridesCount += 1;
         } else {
           aggregate.set(locationId, {
-            location,
+            location: row.location,
             ridesCount: 1,
           });
         }
@@ -88,8 +84,8 @@ export class BoardingPointService {
 
       return Array.from(aggregate.entries())
         .map(([id, value]) => {
-          const locationName = value.location.name ?? "Ponto sem nome";
-          const address = value.location.full_name ?? locationName;
+          const locationName = value.location.name;
+          const address = value.location.fullName ?? locationName;
           return {
             id,
             name: locationName,
@@ -100,7 +96,7 @@ export class BoardingPointService {
           } satisfies BoardingPointSummary;
         })
         .sort((left, right) => right.rides_count - left.rides_count)
-        .slice(0, limit);
+        .slice(0, normalizeBoardingPointLimit(limit));
     } catch (error) {
       logger.error("[BoardingPointService] Unexpected error listing boarding points:", error);
       return [];

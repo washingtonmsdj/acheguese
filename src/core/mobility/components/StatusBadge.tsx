@@ -40,7 +40,10 @@ export function StatusBadge({ status, size = "md" }: StatusBadgeProps) {
   const colorClass =
     getRecordValue(statusColorClasses, status) ??
     "bg-muted text-muted-foreground border-border";
-  const label = getRecordValue(RIDE_STATUS_LABELS, status) ?? status;
+  // Fail-closed: status fora do contrato vira o rotulo neutro (mesmo
+  // precedente de MobilityHelpers.getRideStatusLabel) — a string crua da
+  // fronteira de leitura nunca e exibida como selo oficial de status.
+  const label = getRecordValue(RIDE_STATUS_LABELS, status) ?? "Status desconhecido";
   const sizeClass = getRecordValue(sizeClasses, size) ?? sizeClasses.md;
 
   return (

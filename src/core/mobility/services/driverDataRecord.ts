@@ -42,6 +42,21 @@ import type { DriverDataRecord } from "@/core/mobility/types/DriverDataRecord";
  * contract (`id`, `current_location`, `vehicle`, ...) pass through under
  * the open index signature of `DriverDataRecord`, exactly as the typed
  * `getDriverData` path returns them.
+ *
+ * Since onda42 the partial summary resolves here too, under its own
+ * decided contract: `MobilityQueries.getDriverData` selects exactly
+ * six fields (`profile_id`, `rating`, `total_rides`, `is_verified`,
+ * `created_at`, `updated_at`), returns `unknown`, and
+ * `DriverService.getDriverProfile` adopted that payload with an
+ * integral cast (`as DriverDataRecord | null`) — the declared type
+ * promised the whole stored record while no field was proven:
+ * `is_verified` as the string "false" is truthy and slipped through
+ * the mapper's `?? false` as the profile's boolean badge, raw
+ * `created_at`/`updated_at` became the official dates, and a row of
+ * another profile was never refused. `resolveDriverDataSummary`
+ * proves exactly the six projected fields — no field outside the
+ * projection is born in the summary — and the row only resolves when
+ * its proven `profile_id` is the requested profile.
  */
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -121,6 +136,46 @@ export function resolveDriverDataRecord(
     documents_verified_at: nullableDateString(data.documents_verified_at),
     background_check_date: nullableDateString(data.background_check_date),
     last_location_update: nullableDateString(data.last_location_update),
+    created_at: nullableDateString(data.created_at),
+    updated_at: nullableDateString(data.updated_at),
+  };
+}
+
+/**
+ * The partial contract of the narrow projection of
+ * `MobilityQueries.getDriverData` (onda42): exactly the six selected
+ * fields, each proven per field; a field that does not match the
+ * stored contract becomes null (absence), never a coerced value.
+ */
+export interface DriverDataSummary {
+  profile_id: string;
+  rating: number | null;
+  total_rides: number | null;
+  is_verified: boolean | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export function resolveDriverDataSummary(
+  data: unknown,
+  expectedProfileId: string,
+): DriverDataSummary | null {
+  if (!isRecord(data)) return null;
+
+  const profileId = data.profile_id;
+  if (
+    typeof profileId !== "string" ||
+    profileId.length === 0 ||
+    profileId !== expectedProfileId
+  ) {
+    return null;
+  }
+
+  return {
+    profile_id: profileId,
+    rating: nullableRating(data.rating),
+    total_rides: nullableRideCount(data.total_rides),
+    is_verified: nullableBoolean(data.is_verified),
     created_at: nullableDateString(data.created_at),
     updated_at: nullableDateString(data.updated_at),
   };

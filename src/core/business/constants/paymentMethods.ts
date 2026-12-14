@@ -78,8 +78,26 @@ const getPaymentMethodById = (id: string): PaymentMethod | undefined => {
   return PAYMENT_METHODS.find(m => m.id === id);
 };
 
+/**
+ * Resolve o rotulo exibido de uma forma de pagamento gravada.
+ *
+ * `formas_pagamento` e uma lista ABERTA declarada pela empresa: o seletor
+ * grava ids do catalogo, o criar/editar grava rotulos do catalogo e o
+ * seletor aceita metodo personalizado em texto livre. Por isso o contrato
+ * aqui NAO e o fail-closed do passageiro (onda29): canoniza o que e
+ * provadamente do catalogo (por id ou por rotulo, sem caixa/espacos) e
+ * preserva o texto declarado pela empresa; vazio vira "" (ausencia).
+ */
 export const getPaymentMethodLabel = (id: string): string => {
-  return getPaymentMethodById(id)?.label || id;
+  const normalized = id.trim().toLowerCase();
+  if (!normalized) return "";
+  const byId = getPaymentMethodById(normalized);
+  if (byId) return byId.label;
+  const byLabel = PAYMENT_METHODS.find(
+    (m) => m.label.toLowerCase() === normalized,
+  );
+  if (byLabel) return byLabel.label;
+  return id.trim();
 };
 const resolveCatalogPaymentMethod = (entry: string): PaymentMethod | undefined => {
   const normalized = entry.trim().toLowerCase();
