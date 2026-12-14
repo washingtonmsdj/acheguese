@@ -3,11 +3,13 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { LocationStatus, LocationType } from "../types";
 
 const findAllMock = vi.fn();
+const findActiveByTypesMock = vi.fn();
 const findChildrenMock = vi.fn();
 
 vi.mock("../repositories/createLocationRepository", () => ({
   createLocationRepository: () => ({
     findAll: findAllMock,
+    findActiveByTypes: findActiveByTypesMock,
     findChildren: findChildrenMock,
   }),
 }));
@@ -46,6 +48,7 @@ function makeLocation(overrides: Partial<Record<string, unknown>>) {
 
 beforeEach(() => {
   findAllMock.mockReset();
+  findActiveByTypesMock.mockReset();
   findChildrenMock.mockReset();
 });
 
@@ -118,8 +121,8 @@ describe("useLocationCascade - normalizacao de encoding", () => {
     expect(result[0].type).toBe(LocationType.DISTRICT);
   });
 
-  it("useLocationCascade normaliza estados carregados via findAll", async () => {
-    findAllMock.mockResolvedValueOnce([
+  it("useLocationCascade normaliza estados via findActiveByTypes, sem findAll", async () => {
+    findActiveByTypesMock.mockResolvedValueOnce([
       makeLocation({
         type: LocationType.STATE,
         name: MOJIBAKE_STATE,
@@ -147,6 +150,8 @@ describe("useLocationCascade - normalizacao de encoding", () => {
     const names = result.current.states.map((s) => s.name);
     expect(names).toEqual(["Bahia", EXPECTED_STATE]);
     names.forEach((n) => expect(n).not.toContain("\u00c3"));
+    expect(findActiveByTypesMock).toHaveBeenCalledWith([LocationType.STATE]);
+    expect(findAllMock).not.toHaveBeenCalled();
   });
 
   it("useCityLocalities normaliza os localities carregados", async () => {

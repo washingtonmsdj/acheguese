@@ -6,7 +6,7 @@ const calls: Array<[string, ...unknown[]]> = [];
 
 function builder() {
   const chain: Record<string, unknown> = {};
-  for (const method of ["select", "order", "eq", "in"]) {
+  for (const method of ["select", "order", "eq", "in", "like"]) {
     chain[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return chain;
@@ -100,6 +100,24 @@ describe("LocationRepositorySupabase leitura do seletor (#305)", () => {
     expect(result.map((r) => r.id)).toEqual(["anchor"]);
     expect(calls).toContainEqual(["in", "id", ["anchor"]]);
     expect(calls.some((c) => c[1] === "*")).toBe(false);
+  });
+
+  it("findActiveByTypesAndPathPrefix filtra tipo+status+prefixo no servidor", async () => {
+    pages.push([row("salvador")]);
+    const repo = new LocationRepositorySupabase();
+    const result = await repo.findActiveByTypesAndPathPrefix([LocationType.CITY], "/br/ba/");
+    expect(result.map((r) => r.id)).toEqual(["salvador"]);
+    expect(calls).toContainEqual(["eq", "status", "active"]);
+    expect(calls).toContainEqual(["in", "type", [LocationType.CITY]]);
+    expect(calls).toContainEqual(["like", "geographic_path", "/br/ba/%"]);
+    expect(calls.some((c) => c[1] === "*")).toBe(false);
+  });
+
+  it("findActiveByTypesAndPathPrefix vazio não consulta", async () => {
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findActiveByTypesAndPathPrefix([], "/br/ba/")).resolves.toEqual([]);
+    await expect(repo.findActiveByTypesAndPathPrefix([LocationType.CITY], "")).resolves.toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it("findAll também usa projeção enxuta (sem select *)", async () => {
