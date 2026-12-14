@@ -17,45 +17,20 @@ const validator = readFileSync(
   join(ROOT, "tools/security/validate-npm-audit-residuals.mjs"),
   "utf8",
 );
+const packageJson = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
 describe("dependency audit governed residuals", () => {
-  it("keeps the exceptions exact, temporary and dev-only", () => {
+  it("keeps zero governed residuals after the parser, glob and minimatch fixes", () => {
     expect(manifest.schemaVersion).toBe("dependency-audit-residuals/v2");
-    expect(manifest.expectedVulnerabilitySeverities).toEqual({
-      "@sentry/bundler-plugins": "moderate",
-      "@sentry/vite-plugin": "moderate",
-      "@typescript-eslint/eslint-plugin": "moderate",
-      "@typescript-eslint/parser": "moderate",
-      "@typescript-eslint/type-utils": "moderate",
-      "@typescript-eslint/typescript-estree": "moderate",
-      "@typescript-eslint/utils": "moderate",
-      glob: "moderate",
-      minimatch: "moderate",
-      "typescript-eslint": "moderate",
-    });
-    expect(manifest.residuals).toHaveLength(2);
-    expect(manifest.residuals[0]).toMatchObject({
-      id: "EXC-2026-11-13-SENTRY-GLOB-DEV-ONLY",
-      package: "glob",
-      installedVersions: ["13.0.6"],
-      advisory: "GHSA-3g3m-2fjr-6pw4",
-      severity: "moderate",
-      scope: "development-only",
-      productionAuditMustPass: true,
-      breakingFixRequired: true,
-      validUntil: "2027-01-11",
-    });
-    expect(manifest.residuals[1]).toMatchObject({
-      id: "EXC-2026-11-13-TYPESCRIPT-ESLINT-MINIMATCH-DEV-ONLY",
-      package: "minimatch",
-      installedVersions: ["10.2.4", "10.2.6", "3.1.5"],
-      advisory: "GHSA-g3hv-75wg-m249",
-      severity: "moderate",
-      scope: "development-only",
-      productionAuditMustPass: true,
-      breakingFixRequired: true,
-      validUntil: "2027-01-11",
-    });
+    expect(manifest.expectedVulnerabilitySeverities).toEqual({});
+    expect(manifest.residuals).toEqual([]);
+    // Fixes that eliminated the former residuals, pinned so they cannot regress silently:
+    // postcss-selector-parser GHSA-rj75-hqrm-r3gf (<6.1.5), glob GHSA-3g3m-2fjr-6pw4 /
+    // GHSA-qxr8-q827-836c / GHSA-c6wh-w8c3-cv3g (<=14.0.5). Minimatch cleared via
+    // typescript-eslint 8.75 (minimatch 11) and glob 14 (minimatch 11); the remaining
+    // minimatch 3.1.5 under eslint is outside the advisory ranges.
+    expect(packageJson.overrides["postcss-selector-parser"]).toBe("6.1.6");
+    expect(packageJson.overrides.glob).toBe("14.0.6");
   });
 
   it("preserves a strict production audit and makes full-tree residual validation authoritative", () => {
@@ -73,5 +48,6 @@ describe("dependency audit governed residuals", () => {
     expect(validator).toContain("is not present on residual root");
     expect(validator).toContain("Dependency audit residual expired");
     expect(validator).toContain("Governed residual coverage drifted");
+    expect(validator).toContain("governed residuals are stale and must be removed");
   });
 });
