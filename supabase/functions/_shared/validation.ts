@@ -559,14 +559,27 @@ export const authUsernameLoginSchema: Schema<AuthUsernameLoginBody> = {
 
 /** Schema para tracking publico de visualizacoes nao criticas */
 export interface PublicViewEventBody {
-  entityType: "business" | "professional" | "vaga";
+  entityType:
+    | "business"
+    | "professional"
+    | "vaga"
+    | "ride"
+    | "banner"
+    | "banner-click";
   entityId: string;
 }
 
 export const publicViewEventSchema: Schema<PublicViewEventBody> = {
   entityType: {
     required: true,
-    validator: v.enum(["business", "professional", "vaga"] as const),
+    validator: v.enum([
+      "business",
+      "professional",
+      "vaga",
+      "ride",
+      "banner",
+      "banner-click",
+    ] as const),
   },
   entityId: { required: true, validator: v.uuid() },
 };

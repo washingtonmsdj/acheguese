@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { DriverAvailabilityService } from "@/core/mobility/services/DriverAvailabilityService";
+import { PublicViewTrackingService } from "@/core/analytics/services/PublicViewTrackingService";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -54,11 +55,9 @@ const mobilityDb = supabase as unknown as MobilityMutationsDbClient;
  * Incrementar contador de visualizações
  */
 export async function incrementRideViewCount(rideId: string): Promise<void> {
-  try {
-    await mobilityDb.rpc("increment_ride_view_count", { ride_id: rideId });
-  } catch (error) {
-    logger.warn("MobilityMutations.incrementRideViewCount", error);
-  }
+  // Contador público via broker track-public-view: a RPC é
+  // service_role-only desde 20261212675000.
+  await PublicViewTrackingService.track("ride", rideId);
 }
 
 /**

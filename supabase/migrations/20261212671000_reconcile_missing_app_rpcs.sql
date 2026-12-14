@@ -38,6 +38,8 @@ END $$;
 -- UPDATE nas tabelas; search_path travado e ACL explícita.
 -- ---------------------------------------------------------------------------
 
+-- security-authority: public-rpc public.increment_ride_view_count
+-- Justificativa: contador público de visualização de corrida compartilhada; escrita limitada a +1 no contador, sem leitura de dados.
 CREATE OR REPLACE FUNCTION public.increment_ride_view_count(ride_id UUID)
 RETURNS VOID
 LANGUAGE sql
@@ -57,6 +59,8 @@ COMMENT ON FUNCTION public.increment_ride_view_count(UUID) IS
 
 -- available_seats tem CHECK (available_seats > 0) desde a fundação: o
 -- decremento para no piso 1 em vez de violar a CHECK ou inventar 0.
+-- security-authority: public-rpc public.decrement_ride_seats
+-- Justificativa: decremento de assentos chamado pelo fluxo de reserva; guarda de autenticação e ACL estreitada na migration 20261212675000.
 CREATE OR REPLACE FUNCTION public.decrement_ride_seats(ride_id UUID)
 RETURNS VOID
 LANGUAGE sql
@@ -75,6 +79,8 @@ GRANT EXECUTE ON FUNCTION public.decrement_ride_seats(UUID) TO anon, authenticat
 COMMENT ON FUNCTION public.decrement_ride_seats(UUID) IS
   'Onda 12: decrementa available_seats da corrida respeitando a CHECK (available_seats > 0); no piso, é no-op. A função não existia e o chamador lançava o erro.';
 
+-- security-authority: public-rpc public.increment_banner_views
+-- Justificativa: contador público de visualização de banner; escrita limitada a +1 no contador, sem leitura de dados.
 CREATE OR REPLACE FUNCTION public.increment_banner_views(banner_id UUID)
 RETURNS VOID
 LANGUAGE sql
@@ -92,6 +98,8 @@ GRANT EXECUTE ON FUNCTION public.increment_banner_views(UUID) TO anon, authentic
 COMMENT ON FUNCTION public.increment_banner_views(UUID) IS
   'Onda 12: incrementa view_count do banner (colunas do contrato do app). A função não existia; o app engolia o erro e o CTR nascia de contadores mortos.';
 
+-- security-authority: public-rpc public.increment_banner_clicks
+-- Justificativa: contador público de clique de banner; escrita limitada a +1 no contador, sem leitura de dados.
 CREATE OR REPLACE FUNCTION public.increment_banner_clicks(banner_id UUID)
 RETURNS VOID
 LANGUAGE sql
@@ -112,6 +120,8 @@ COMMENT ON FUNCTION public.increment_banner_clicks(UUID) IS
 -- Limite: com usage_limit positivo gravado, o incremento para no limite
 -- (a CHECK usage_count <= usage_limit das ondas de pagamentos não é
 -- violada pela própria RPC); limite ausente/0 = sem teto conhecido.
+-- security-authority: public-rpc public.increment_promotion_usage
+-- Justificativa: incremento de uso de promoção chamado pela administração; guarda de admin e ACL estreitada na migration 20261212675000.
 CREATE OR REPLACE FUNCTION public.increment_promotion_usage(promotion_id UUID)
 RETURNS VOID
 LANGUAGE sql
@@ -146,6 +156,8 @@ COMMENT ON FUNCTION public.increment_promotion_usage(UUID) IS
 -- RETURNS TABLE. O app passava location_type no payload — chamador
 -- corrigido nesta onda, porque o PostgREST casa argumento por nome e a
 -- chamada falharia mesmo com a função existindo.
+-- security-authority: public-rpc public.resolve_point_to_location
+-- Justificativa: leitura pública invoker de território ativo por contenção de ponto, RLS vale.
 CREATE OR REPLACE FUNCTION public.resolve_point_to_location(
   lat DOUBLE PRECISION,
   lng DOUBLE PRECISION,
@@ -198,6 +210,8 @@ COMMENT ON FUNCTION public.resolve_point_to_location(DOUBLE PRECISION, DOUBLE PR
 -- Fallback: contenção primeiro; sem contenção, o território ativo do tipo
 -- pedido com canonical_lat/canonical_lng mais próximo (confidence 0.5,
 -- como documenta o GeospatialService), com a distância em metros.
+-- security-authority: public-rpc public.resolve_point_to_location_with_fallback
+-- Justificativa: leitura pública invoker de território ativo por contenção/proximidade, RLS vale.
 CREATE OR REPLACE FUNCTION public.resolve_point_to_location_with_fallback(
   lat DOUBLE PRECISION,
   lng DOUBLE PRECISION,

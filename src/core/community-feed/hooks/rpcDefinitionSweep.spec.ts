@@ -7,6 +7,9 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 const MIGRATION = "20261212671000_reconcile_missing_app_rpcs.sql";
 const migrationSql = read(`supabase/migrations/${MIGRATION}`);
+const GUARD_MIGRATION =
+  "20261212675000_phase_core_counter_rpc_broker_and_auth_guards.sql";
+const guardMigrationSql = read(`supabase/migrations/${GUARD_MIGRATION}`);
 const geospatialRepository = read(
   "src/core/geospatial/repositories/GeospatialRepositorySupabase.ts",
 );
@@ -116,15 +119,48 @@ describe("varredura de RPCs app x banco (onda 12)", () => {
   );
 
   it(
-    "as 8 RPCs reconciliadas são definidas exatamente uma vez, nesta migration",
+    "as RPCs reconciliadas nascem nesta migration; só as duas escritas com guarda são redefinidas na delta Phase Core",
     () => {
       const defined = collectDefinedRpcs();
+      const redefinedWithGuard = new Set([
+        "decrement_ride_seats",
+        "increment_promotion_usage",
+      ]);
       for (const name of RECONCILED) {
-        expect(defined.get(name), name).toEqual([MIGRATION]);
+        expect(defined.get(name), name).toEqual(
+          redefinedWithGuard.has(name)
+            ? [MIGRATION, GUARD_MIGRATION]
+            : [MIGRATION],
+        );
       }
     },
     180_000,
   );
+
+  it("Phase Core: contadores só via broker e escritas sensíveis com guarda", () => {
+    for (const name of [
+      "increment_ride_view_count",
+      "increment_banner_views",
+      "increment_banner_clicks",
+    ]) {
+      expect(guardMigrationSql).toContain(
+        `REVOKE ALL ON FUNCTION public.${name}(UUID) FROM anon;`,
+      );
+      expect(guardMigrationSql).toContain(
+        `GRANT EXECUTE ON FUNCTION public.${name}(UUID) TO service_role;`,
+      );
+    }
+    expect(guardMigrationSql).toContain("auth.uid() IS NULL");
+    expect(guardMigrationSql).toContain(
+      "public.is_admin(auth.uid())",
+    );
+    expect(guardMigrationSql).toContain(
+      "REVOKE ALL ON FUNCTION public.decrement_ride_seats(UUID) FROM anon;",
+    );
+    expect(guardMigrationSql).toContain(
+      "REVOKE ALL ON FUNCTION public.increment_promotion_usage(UUID) FROM anon;",
+    );
+  });
 
   it("contadores: colunas provadas, piso da CHECK de assentos e limite da promoção", () => {
     expect(migrationSql).toContain("share_view_count = share_view_count + 1");
