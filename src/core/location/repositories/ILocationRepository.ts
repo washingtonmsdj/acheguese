@@ -77,4 +77,10 @@ export interface ILocationRepository {
    * sem carregar a árvore territorial.
    */
   findByIds?(ids: string[]): Promise<Location[]>;
+
+  /**
+   * Ativas dos tipos informados sob um prefixo de geographic_path
+   * (ex.: cidades de /br/ba/), filtradas no servidor (#305).
+   */
+  findActiveByTypesAndPathPrefix?(types: LocationType[], pathPrefix: string): Promise<Location[]>;
 }

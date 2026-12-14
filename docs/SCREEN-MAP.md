@@ -1,16 +1,19 @@
 # SCREEN-MAP
 
-> **MVP atual — atualizado em 2026-10-05:** **Business/Empresas** é o domínio público ativo. **Mapa, Perto de mim, Busca, Mensagens e Notificações** são capabilities horizontais ativas.
+> **Portal Nordeste — atualizado em 2026-12-14:** **Comércio, Gastronomia, Serviços e Eventos** são os domínios públicos ativos. **Mapa, Perto de mim, Busca, Mensagens e Notificações** são capabilities horizontais ativas.
 >
 > Lifecycle canônico: `productModuleRegistry.ts` + `platformCapabilityRegistry.ts`, avaliados por `lifecycleRegistry.ts`. `launchScope.ts` é projeção de superfície.
 >
-> Flags efetivas do corte: `map=true`, `nearby=true`, `business=true`, `search=true`, `messaging=true`, `notifications=true`; verticais pós-MVP permanecem `false/paused`.
+> Flags efetivas do corte: `map=true`, `nearby=true`, `business=true`, `gastronomy=true`, `services=true`, `events=true`, `search=true`, `messaging=true`, `notifications=true`; mobilidade, comunidade, classificados, vagas, educação, pontos turísticos, cupons e gamificação permanecem `false/paused`.
 
 ## Superfícies ativas
 
 | Superfície | Rotas principais | Owner | Estado |
 | --- | --- | --- | --- |
-| Empresas | `/empresas`, `/:uf/:cidade[/:territorio]/empresas`, detalhe `.../empresas/:slug` | `core/business` | ativo |
+| Comércio/Empresas | `/comercio`, `/empresas`, `/:uf/:cidade[/:territorio]/empresas`, detalhe `.../empresas/:slug` | `core/business` | ativo |
+| Gastronomia | `/gastronomia`, `/gastronomia/:slug`, territorial `.../gastronomia` | vitrine Nordeste + `modules/business/gastronomy` | ativo |
+| Serviços | `/servicos`, territorial `.../servicos` | `modules/professionals` | ativo |
+| Eventos | `/agenda`, territorial `.../eventos` | `modules/community-events` | ativo |
 | Mapa | `/mapa`, `/:uf/:cidade[/:territorio]/mapa` | `core/maps` | ativo |
 | Perto de mim | `/perto-de-mim`, `/:uf/:cidade[/:territorio]/perto-de-mim` | `core/nearby` | ativo |
 | Busca | `/busca`, `/buscar`, `/:uf/:cidade[/:territorio]/busca` | `core/search` | ativo |

@@ -16,6 +16,7 @@ export function useCities() {
   return useQuery<Location[]>({
     queryKey: ['locations', 'cities'],
     queryFn: async () => {
+      if (repo.findActiveByTypes) return repo.findActiveByTypes([LocationType.CITY]);
       const result = await repo.findAll();
       return result.filter((l) => l.type === 'city' && l.status === LocationStatus.ACTIVE);
     },
