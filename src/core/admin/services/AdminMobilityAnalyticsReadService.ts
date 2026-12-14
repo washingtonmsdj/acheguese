@@ -2,6 +2,8 @@ import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { parseFareMoney } from "@/core/mobility/services/fareMoney";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import { buildDevAdminAnalyticsWindowRides } from "@/core/admin/dev/devAdminMobilityMocks";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -63,6 +65,8 @@ function assertValidStartIso(startIso: string): void {
 export class AdminMobilityAnalyticsReadService {
   static async listWindowRides(startIso: string): Promise<AdminMobilityAnalyticsRide[]> {
     assertValidStartIso(startIso);
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminAnalyticsWindowRides(startIso);
 
     try {
       const { data, error } = await analyticsRideDb

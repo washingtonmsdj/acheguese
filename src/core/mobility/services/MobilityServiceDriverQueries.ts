@@ -6,12 +6,11 @@ import { DriverEarningsReadService } from "./DriverEarningsReadService";
 import { RideRatingService } from "./RideRatingService";
 import { normalizeDriverRating } from "./driverRating";
 import { resolveDriverLicenseExpiryState } from "../utils/driverRegistration";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 import {
-  DEV_BYPASS_PASSENGER_PROFILE_ID,
-  DEV_BYPASS_USER_ID,
-  isDevAuthBypassEnabled,
-} from "@/core/session/dev/devAuthBypass";
-import { DEV_PASSENGER_RATING } from "@/core/mobility/dev/devPassengerMocks";
+  buildDevAdminDriverProfiles,
+  buildDevAdminMobilityStats,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -164,6 +163,10 @@ const DRIVER_DIRECTORY_PAGE_SIZE = 1000;
  * read here. AdminMobilityRuntimeService overlays driver_availability separately.
  */
 export async function getDriverProfiles(): Promise<{ data: unknown[]; error: unknown }> {
+  // DEV vitrine (dev-admin-mobilidade): diretório de motoristas das fixtures.
+  if (isDevAuthBypassEnabled()) {
+    return { data: buildDevAdminDriverProfiles(), error: null };
+  }
   try {
     // Pagina ate esgotar: uma consulta unica e cortada pelo
     // PostgREST em 1000 linhas e o diretorio de motoristas do
@@ -248,6 +251,8 @@ export async function getTopDrivers(
 }
 
 export async function getMobilityStats(): Promise<{ total_drivers: number; total_rides: number }> {
+  // DEV vitrine (dev-admin-mobilidade): contagens derivadas das fixtures.
+  if (isDevAuthBypassEnabled()) return buildDevAdminMobilityStats();
   try {
     const [driversResult, ridesResult] = await Promise.all([
       mobilityDriverQueriesDb.from<{ id: string }>("driver_data").select("id", { count: "exact", head: true }),
@@ -343,18 +348,6 @@ async function resolvePassengerRatingProfileId(userOrProfileId: string): Promise
  * fabricated perfect 5.0 score.
  */
 export async function getPassengerRating(userOrProfileId: string): Promise<number> {
-  // DEV-ONLY bypass (frente dev-bypass-passageiro): the stub user's
-  // reputation is a fixture constant; any real identity follows the real
-  // path. (This is showcase data behind the dev gate — the production rule
-  // below, "no ratings = 0, never a fabricated 5.0", is untouched.)
-  if (
-    isDevAuthBypassEnabled() &&
-    (userOrProfileId === DEV_BYPASS_USER_ID ||
-      userOrProfileId === DEV_BYPASS_PASSENGER_PROFILE_ID)
-  ) {
-    return DEV_PASSENGER_RATING;
-  }
-
   try {
     const profileId = await resolvePassengerRatingProfileId(userOrProfileId);
     if (!profileId) {

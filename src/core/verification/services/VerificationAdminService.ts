@@ -8,6 +8,11 @@ import type {
   VerificationStats,
   VerificationStatus,
 } from "@/core/verification/types";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevAdminVerificationItems,
+  buildDevAdminVerificationStats,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 
 interface AdminVerificationResponse {
   items?: VerificationReviewItem[];
@@ -58,6 +63,17 @@ export class VerificationAdminService {
     status: VerificationStatus,
     options: { limit?: number; offset?: number } = {},
   ): Promise<VerificationReviewItem[]> {
+    // DEV vitrine (dev-admin-mobilidade): a fila de revisão vem das
+    // fixtures — a leitura real passa pela edge function admin-verify-
+    // profile, que o usuário stub não pode invocar. As AÇÕES de revisão
+    // (review/verifyProfile) seguem reais e falham com toast.
+    if (isDevAuthBypassEnabled()) {
+      const offset = options.offset ?? 0;
+      const limit = options.limit ?? 100;
+      return buildDevAdminVerificationItems()
+        .filter((item) => item.status === status)
+        .slice(offset, offset + limit);
+    }
     const response = await invokeAdminVerification({
       action: "list",
       status,
@@ -73,6 +89,8 @@ export class VerificationAdminService {
   }
 
   static async getStats(): Promise<VerificationStats> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminVerificationStats();
     const response = await invokeAdminVerification({ action: "stats" });
     const { pending, approved, rejected, revoked } = response;
 

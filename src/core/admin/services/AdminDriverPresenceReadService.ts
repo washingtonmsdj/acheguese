@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import { buildDevAdminPresenceRows } from "@/core/admin/dev/devAdminMobilityMocks";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -53,6 +55,13 @@ export interface AdminDriverPresenceRow {
 export class AdminDriverPresenceReadService {
   static async list(profileIds?: readonly string[]): Promise<AdminDriverPresenceRow[]> {
     if (profileIds && profileIds.length === 0) return [];
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) {
+      const rows = buildDevAdminPresenceRows();
+      return profileIds
+        ? rows.filter((row) => profileIds.includes(row.profile_id))
+        : rows;
+    }
 
     try {
       const rows: AdminDriverPresenceRow[] = [];
@@ -89,6 +98,10 @@ export class AdminDriverPresenceReadService {
   }
 
   static async listOnline(): Promise<AdminDriverPresenceRow[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) {
+      return buildDevAdminPresenceRows().filter((row) => row.is_online);
+    }
     try {
       const rows: AdminDriverPresenceRow[] = [];
 

@@ -1,6 +1,8 @@
 import { RIDE_STATUS } from "@/core/mobility/constants";
 import { supabase } from "@/integrations/supabase";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import { buildDevAdminLifecycleMetrics } from "@/core/admin/dev/devAdminMobilityMocks";
 
 const PAGE_SIZE = 1000;
 
@@ -93,6 +95,13 @@ export class AdminDriverLifecycleMetricsService {
   static async load(
     profileIds: readonly string[],
   ): Promise<Map<string, AdminDriverLifecycleMetrics>> {
+    // DEV vitrine (dev-admin-mobilidade): sob o gate, as métricas são
+    // computadas das fixtures canônicas com as mesmas regras de contagem
+    // (a leitura real lançaria erro contra o backend com o usuário stub).
+    if (isDevAuthBypassEnabled()) {
+      return buildDevAdminLifecycleMetrics(profileIds);
+    }
+
     const uniqueProfileIds = [...new Set(profileIds.filter(Boolean))];
     const metrics = new Map<string, AdminDriverLifecycleMetrics>();
 

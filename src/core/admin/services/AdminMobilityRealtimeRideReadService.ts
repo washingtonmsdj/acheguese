@@ -3,6 +3,11 @@ import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { parseFareMoney } from "@/core/mobility/services/fareMoney";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevAdminRealtimeMetricRides,
+  buildDevAdminRealtimeOpenRides,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -66,6 +71,8 @@ export type AdminMobilityRealtimeOpenRide = Pick<
  */
 export class AdminMobilityRealtimeRideReadService {
   static async listMetricRows(): Promise<AdminMobilityRealtimeMetricRide[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminRealtimeMetricRides();
     try {
       const { data, error } = await realtimeRideDb
         .from<AdminMobilityRealtimeMetricRide>("ride_requests")
@@ -87,6 +94,8 @@ export class AdminMobilityRealtimeRideReadService {
   }
 
   static async listOpenRideRows(): Promise<AdminMobilityRealtimeOpenRide[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminRealtimeOpenRides();
     try {
       const { data, error } = await realtimeRideDb
         .from<AdminMobilityRealtimeOpenRide>("ride_requests")

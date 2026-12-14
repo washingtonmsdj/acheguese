@@ -4,6 +4,7 @@ import { SessionState } from "../state/SessionState";
 import { SessionService } from "../services/SessionService";
 import { SessionReactContext } from "./SessionReactContext";
 import {
+  DEV_BYPASS_ADMIN_PROFILE,
   DEV_BYPASS_DRIVER_PROFILE,
   DEV_BYPASS_PASSENGER_PROFILE,
   DEV_BYPASS_USER,
@@ -94,8 +95,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         activeProfile:
           area === "passageiro"
             ? DEV_BYPASS_PASSENGER_PROFILE
-            : DEV_BYPASS_DRIVER_PROFILE,
-        profiles: [DEV_BYPASS_DRIVER_PROFILE, DEV_BYPASS_PASSENGER_PROFILE],
+            : area === "admin"
+              ? DEV_BYPASS_ADMIN_PROFILE
+              : DEV_BYPASS_DRIVER_PROFILE,
+        profiles: [
+          DEV_BYPASS_DRIVER_PROFILE,
+          DEV_BYPASS_PASSENGER_PROFILE,
+          DEV_BYPASS_ADMIN_PROFILE,
+        ],
       });
       return () => {
         mountedRef.current = false;
@@ -217,8 +224,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         activeProfile:
           devArea === "passageiro"
             ? DEV_BYPASS_PASSENGER_PROFILE
-            : DEV_BYPASS_DRIVER_PROFILE,
-        profiles: [DEV_BYPASS_DRIVER_PROFILE, DEV_BYPASS_PASSENGER_PROFILE],
+            : devArea === "admin"
+              ? DEV_BYPASS_ADMIN_PROFILE
+              : DEV_BYPASS_DRIVER_PROFILE,
+        profiles: [
+          DEV_BYPASS_DRIVER_PROFILE,
+          DEV_BYPASS_PASSENGER_PROFILE,
+          DEV_BYPASS_ADMIN_PROFILE,
+        ],
         isLoading: false,
         error: null,
         switchProfile: async () => {},

@@ -2,6 +2,11 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { DriverModerationEventsService } from "@/core/mobility/services/runtime";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  DEV_ADMIN_FIXTURE_DRIVER_IDS,
+  buildDevAdminModerationRows,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 
 export interface DriverModerationRow {
   id: string;
@@ -40,6 +45,16 @@ export class AdminDriverModerationService {
 
   static async getModerationRows(profileIds: string[]): Promise<Map<string, DriverModerationRow>> {
     if (profileIds.length === 0) return new Map<string, DriverModerationRow>();
+
+    // DEV vitrine (dev-admin-mobilidade): sob o gate, quando TODOS os ids
+    // pedidos são motoristas das fixtures, as linhas de moderação vêm das
+    // fixtures; conjuntos mistos seguem o caminho real.
+    if (
+      isDevAuthBypassEnabled() &&
+      profileIds.every((profileId) => DEV_ADMIN_FIXTURE_DRIVER_IDS.has(profileId))
+    ) {
+      return buildDevAdminModerationRows(profileIds);
+    }
 
     try {
       const [decisions, profileRows] = await Promise.all([

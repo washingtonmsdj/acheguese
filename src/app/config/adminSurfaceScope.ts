@@ -2,6 +2,7 @@ import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
 } from "./lifecycleRegistry";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 import type { PlatformCapabilityKey } from "./platformCapabilityRegistry";
 import type { ProductModuleKey } from "./productModuleRegistry";
 
@@ -123,6 +124,18 @@ export const ADMIN_SURFACE_SCOPE: Record<AdminSurfaceKey, AdminSurfacePolicy> = 
 
 export function isAdminSurfaceEnabled(surface: AdminSurfaceKey): boolean {
   const policy = ADMIN_SURFACE_SCOPE[surface];
+
+  // DEV vitrine (dev-admin-mobilidade): sob o gate duplo do bypass, as
+  // superfícies administrativas DO MÓDULO MOBILIDADE renderizam com as
+  // fixtures de exemplo. Nenhuma outra superfície muda; fora do gate,
+  // este ramo não existe no bundle de produção.
+  if (
+    isDevAuthBypassEnabled() &&
+    policy.kind === "product" &&
+    policy.module === "mobility"
+  ) {
+    return true;
+  }
 
   switch (policy.kind) {
     case "platform":

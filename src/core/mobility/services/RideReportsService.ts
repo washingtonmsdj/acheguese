@@ -1,6 +1,11 @@
 import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase, type Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevAdminReportStats,
+  filterDevAdminRideReports,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 
 export type ReportType =
   | "safety_concern"
@@ -147,6 +152,8 @@ export class RideReportsService {
     limit?: number;
     offset?: number;
   }): Promise<RideReport[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return filterDevAdminRideReports(filters);
     try {
       let query = supabase
         .from("ride_reports")
@@ -235,6 +242,8 @@ export class RideReportsService {
     bySeverity: Record<ReportSeverity, number>;
     byType: Record<ReportType, number>;
   }> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminReportStats();
     try {
       const { data, error } = await supabase
         .from("ride_reports")

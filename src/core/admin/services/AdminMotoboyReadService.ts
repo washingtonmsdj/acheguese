@@ -2,6 +2,13 @@ import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { parseFareMoney } from "@/core/mobility/services/fareMoney";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevAdminDeliveries,
+  buildDevAdminDeliveryStatsRows,
+  countDevAdminDeliveredBySource,
+  countDevAdminDeliveredTotal,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 
 type RideRequestRow = Tables<"ride_requests">;
 
@@ -57,6 +64,8 @@ export class AdminMotoboyReadService {
     sourceType?: string;
     limit?: number;
   }): Promise<AdminMotoboyDelivery[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminDeliveries(filters);
     try {
       let query = supabase
         .from("ride_requests")
@@ -90,6 +99,8 @@ export class AdminMotoboyReadService {
   }
 
   static async listStatsRows(): Promise<AdminMotoboyStatsRow[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminDeliveryStatsRows();
     try {
       // Pagina ate esgotar: uma consulta unica e cortada pelo
       // PostgREST em 1000 linhas e os cartoes de estatistica da
@@ -121,6 +132,8 @@ export class AdminMotoboyReadService {
     sourceType: string,
     sourceId: string,
   ): Promise<number> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return countDevAdminDeliveredBySource(sourceType, sourceId);
     try {
       const { count, error } = await supabase
         .from("ride_requests")
@@ -142,6 +155,8 @@ export class AdminMotoboyReadService {
   }
 
   static async countDeliveredTotal(): Promise<number> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return countDevAdminDeliveredTotal();
     try {
       const { count, error } = await supabase
         .from("ride_requests")

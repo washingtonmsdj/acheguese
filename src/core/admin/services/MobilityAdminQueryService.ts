@@ -1,6 +1,15 @@
 import { AdminDriverPresenceReadService } from "@/core/admin/services/AdminDriverPresenceReadService";
 import { QUERYABLE_OPEN_RIDE_STATUSES } from "@/core/mobility/core/RideLifecycleStatus";
 import { parseFareMoney } from "@/core/mobility/services/fareMoney";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevAdminActiveDriversForMap,
+  buildDevAdminActiveRidesForMap,
+  buildDevAdminDriversRaw,
+  buildDevAdminRideRatings,
+  buildDevAdminRideStatsRows,
+  countDevAdminOpenRideRequests,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
@@ -217,6 +226,8 @@ export class MobilityAdminQueryService {
   }
 
   static async getDriversRaw(): Promise<RawDriverProfile[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminDriversRaw();
     try {
       const { data, error } = await mobilityDb
         .from<DriverDataWithProfileRow>("driver_data")
@@ -246,6 +257,8 @@ export class MobilityAdminQueryService {
   static async getRideStats(): Promise<
     { status: string; final_price: number | null; actual_fare: number | null }[]
   > {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminRideStatsRows();
     try {
       // actual_fare (legado) fora do snapshot de tipos gerado; explicito
       // como em AdminMobilityAnalyticsReadService. Sem ele, corrida
@@ -270,6 +283,8 @@ export class MobilityAdminQueryService {
   }
 
   static async getAllRideRatings(): Promise<{ rating: number }[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminRideRatings();
     try {
       const { data, error } = await mobilityDb
         .from<RideRatingRow>("ride_ratings")
@@ -284,6 +299,9 @@ export class MobilityAdminQueryService {
   }
 
   static async getActiveDriversForMap(): Promise<RawActiveDriver[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate (a leitura
+    // real consultaria driver_data direto, fora do alcance da presença).
+    if (isDevAuthBypassEnabled()) return buildDevAdminActiveDriversForMap();
     try {
       const presence = await AdminDriverPresenceReadService.listOnline();
       if (presence.length === 0) return [];
@@ -319,6 +337,8 @@ export class MobilityAdminQueryService {
   }
 
   static async getActiveRidesForMap(): Promise<RawActiveRide[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminActiveRidesForMap();
     try {
       const { data, error } = await mobilityDb
         .from<
@@ -356,6 +376,10 @@ export class MobilityAdminQueryService {
   }
 
   static async countOpenRideRequests(): Promise<number> {
+    // DEV vitrine (dev-admin-mobilidade): a contagem fecha por construção
+    // — as fixtures abertas são filtradas pelo mesmo conjunto canônico
+    // QUERYABLE_OPEN_RIDE_STATUSES que esta consulta usa.
+    if (isDevAuthBypassEnabled()) return countDevAdminOpenRideRequests();
     try {
       // Contagem de corridas abertas (conjunto canonico de status) para
       // consumidores fora do dominio de mobilidade (ex.: MetricsService):

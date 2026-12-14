@@ -1,6 +1,11 @@
 import { supabase } from "@/integrations/supabase";
 import type { Tables } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevAdminOnlineDriverDirectory,
+  buildDevAdminRealtimeDriverMetricRows,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -82,6 +87,8 @@ function normalizeIdentity(
  */
 export class AdminMobilityRealtimeDriverReadService {
   static async listMetricRows(): Promise<AdminMobilityRealtimeDriverMetricRow[]> {
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminRealtimeDriverMetricRows();
     try {
       const rows: AdminMobilityRealtimeDriverMetricRow[] = [];
 
@@ -110,6 +117,8 @@ export class AdminMobilityRealtimeDriverReadService {
     profileIds: readonly string[],
   ): Promise<AdminMobilityRealtimeOnlineDriverRow[]> {
     if (profileIds.length === 0) return [];
+    // DEV vitrine (dev-admin-mobilidade): fixtures sob o gate.
+    if (isDevAuthBypassEnabled()) return buildDevAdminOnlineDriverDirectory(profileIds);
 
     try {
       const rows: DriverOnlineDirectoryDbRow[] = [];

@@ -7,6 +7,7 @@ import { RoleService } from "@/core/authorization/services/RoleService";
 import { buildLoginPath } from "@/core/auth/constants/authFlow";
 import { classifiedReportService } from "@/core/classifieds/services";
 import { useSessionContext } from "@/core/session";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 import { AdminPageLoader } from "@/shared/components/loading/PageLoader";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
@@ -39,8 +40,13 @@ export default function AdminLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
+  // A vitrine dev da mobilidade (dev-admin-mobilidade) entra pelo MESMO
+  // ponto do escape hatch histórico, sob o gate compartilhado das vitrines
+  // (DEV + VITE_DEV_BYPASS_AUTH=1): é o que concede o papel de admin ao
+  // usuário stub nesta casca — o papel real continua vindo do role-rpc.
   const adminBypassEnabled =
-    import.meta.env.DEV && import.meta.env.VITE_ADMIN_BYPASS === "true";
+    (import.meta.env.DEV && import.meta.env.VITE_ADMIN_BYPASS === "true") ||
+    isDevAuthBypassEnabled();
 
   const { data: pendingReportsCount = 0 } = useQuery({
     queryKey: ["admin-pending-reports-count"],

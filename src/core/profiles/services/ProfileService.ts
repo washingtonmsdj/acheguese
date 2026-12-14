@@ -18,6 +18,11 @@ import {
 import { callRPC } from "@/integrations/supabase";
 import { PROFILE_VERIFICATION_STATUS } from "@/core/profiles/constants/verificationStatus";
 import { getSocialInteractionStatsByProfile } from "@/core/social/services/socialInteractionStats.queries";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevAdminProfileSummaries,
+  isDevAdminFixtureProfileId,
+} from "@/core/admin/dev/devAdminMobilityMocks";
 import type {
   AdminFilters,
   AdminProfileListItem,
@@ -387,6 +392,17 @@ export class ProfileService {
     return profiles;
   }
   async getProfilesSummary(ids: string[]): Promise<ProfileSummary[]> {
+    // DEV vitrine (dev-admin-mobilidade): sob o gate, os ids das fixtures
+    // são respondidos pelas fixtures e os demais seguem para a consulta
+    // real — é o que permite às composições do admin nomear as personas
+    // sem quebrar para ids de verdade.
+    if (isDevAuthBypassEnabled()) {
+      const fixtureSummaries = buildDevAdminProfileSummaries(ids);
+      const realIds = ids.filter((id) => !isDevAdminFixtureProfileId(id));
+      if (realIds.length === 0) return fixtureSummaries;
+      const realSummaries = await getProfilesSummaryQuery(realIds);
+      return [...fixtureSummaries, ...realSummaries];
+    }
     return getProfilesSummaryQuery(ids);
   }
   async getProfilesSummaryExtended(
