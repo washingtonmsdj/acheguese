@@ -1,8 +1,8 @@
 # HOME-INVENTORY
 
-> **MVP atual:** **Empresas + Mapa + Perto de mim + Busca**, com **Mensagens + Notificações** como capabilities horizontais ativas da plataforma.
+> **Portal Nordeste (2026-12-14):** **Comércio + Gastronomia + Serviços + Eventos + Mapa + Perto de mim + Busca**, com **Mensagens + Notificações** como capabilities horizontais ativas da plataforma.
 >
-> Flags do corte: `map=true`, `nearby=true`, `business=true`, `search=true`, `messaging=true`, `notifications=true`, `billing=false`, `gastronomy=false`, `services=false`, `touristPoints=false`, `education=false`, `jobs=false`, `events=false`, `communityEventsPreview=false`, `communication=false`, `mobility=false`, `coupons=false`, `gamification=false`, `communityCommunication=false`.
+> Flags do corte: `map=true`, `nearby=true`, `business=true`, `search=true`, `messaging=true`, `notifications=true`, `billing=false`, `gastronomy=true`, `services=true`, `touristPoints=false`, `education=false`, `jobs=false`, `events=true`, `communityEventsPreview=false`, `communication=false`, `mobility=false`, `coupons=false`, `gamification=false`, `communityCommunication=false`.
 
 ## Papel da Home
 
@@ -11,7 +11,7 @@ Home/Território é infraestrutura de entrada e contexto, não um módulo de pro
 A Home deve ser pequena e derivada do lifecycle. Ela pode:
 
 - mostrar o território atual;
-- oferecer CTA para **Empresas**;
+- oferecer CTA para **Comércio, Gastronomia, Serviços e Eventos**;
 - oferecer CTA para **Mapa**;
 - oferecer CTA para **Perto de mim**;
 - oferecer CTA para **Busca**;
@@ -33,7 +33,7 @@ Mensagens e Notificações não pertencem à Home nem à vertical Empresas; pode
 
 ## Conteúdo proibido enquanto pausado
 
-Não renderizar previews, contadores ou CTAs que reativem Comunidade, Gastronomia, Serviços, Classificados, Turismo, Educação, Vagas, Eventos, Mobilidade, Cupons, Analytics ou Gamificação.
+Não renderizar previews, contadores ou CTAs que reativem Comunidade, Classificados, Turismo, Educação, Vagas, Mobilidade, Cupons, Analytics ou Gamificação. Gastronomia, Serviços e Eventos estão ativos no portal e podem aparecer.
 
 Pausar uma vertical remove apenas suas próprias contribuições. Mensagens e Notificações permanecem ativas como owners horizontais da plataforma.
 

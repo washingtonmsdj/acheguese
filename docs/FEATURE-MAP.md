@@ -1,8 +1,8 @@
 # FEATURE-MAP
 
-> **MVP 2026-10-05**
+> **Portal Nordeste — atualizado em 2026-12-14** (decisão do dono de 2026-12-13: o portal é a verdade)
 >
-> **Domínio de produto ativo:** Empresas (`business`).
+> **Domínios de produto ativos:** Comércio/Empresas (`business` → `/comercio`), Gastronomia (`gastronomy` → `/gastronomia`), Serviços (`services` → `/servicos`) e Eventos (`events` → `/agenda`).
 >
 > **Capacidades horizontais ativas:** Mapa, Perto de mim, Busca, Mensagens,
 > Auth, Conta/Perfis, Território, Localização, Notificações e Central.
@@ -12,9 +12,17 @@
 > - `src/app/config/platformCapabilityRegistry.ts`;
 > - `src/app/config/lifecycleRegistry.ts`.
 
-## Domínio ativo
+## Domínios ativos
 
-### Empresas
+### Gastronomia, Serviços e Eventos
+
+Superfícies públicas do portal, com certificação offline em
+`07-modules/GASTRONOMY_PUBLIC_FLOW_CERTIFICATION.md` e
+`07-modules/EVENTS_PUBLIC_FLOW_CERTIFICATION.md`; Serviços (`professionals`)
+tem suíte própria de specs. Aceite live depende da linhagem de migrações
+certificada (issue #660) — não declarar certificação live antes disso.
+
+### Empresas / Comércio
 
 Responsabilidade: catálogo institucional público de Business, detalhe canônico,
 contato, localização, gestão da empresa e integrações horizontais.
