@@ -8,6 +8,7 @@
 import { motion } from "framer-motion";
 import { ArrowRight, MapPin, Camera, Zap } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
+import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
 import type { Classificado } from "../../sections/types";
 
 // ============================================

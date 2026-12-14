@@ -20717,18 +20717,11 @@ export type Database = {
           updated_at: string
         }[]
       }
-      list_business_provenance_recapture_queue: {
-        Args: { p_limit?: number }
-        Returns: {
-          business_id: string
-          business_name: string
-          fact_sources: Json
-          is_verified: boolean
-          metadata: Json
-          profile_id: string
-          updated_at: string
-        }[]
-      }
+      // NOTA (frente tipos-37): a geracao via Supabase CLI emitiu esta funcao
+      // em duplicidade (dois blocos identicos); o bloco repetido foi removido
+      // a mao porque o identificador duplicado quebrava o tsc (TS2300). A
+      // correcao definitiva e regenerar via Types Sync com o catalogo do
+      // banco sem a funcao duplicada.
       list_classified_conversation_previews: {
         Args: {
           p_cursor_id?: string

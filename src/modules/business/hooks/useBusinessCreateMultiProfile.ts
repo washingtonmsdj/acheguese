@@ -131,6 +131,7 @@ export function useBusinessCreateMultiProfile(
         profile_id: profileId,
         business_data_id: businessDataId,
         mediaSetupIncomplete,
+        provenance: createdBusiness.provenance,
       };
     },
 
