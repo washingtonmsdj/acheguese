@@ -101,7 +101,7 @@ function sanitizeEntitlements(
         Number.isSafeInteger(candidate) &&
         candidate >= 0)
     ) {
-      sanitized[key] = candidate;
+      sanitized[key] = candidate as number | null;
     }
   }
   return sanitized as Partial<PlanEntitlements>;
