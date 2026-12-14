@@ -35,7 +35,7 @@ test.describe('Education Leads Management', () => {
     const currentUrl = page.url();
     console.log('Current URL:', currentUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 
@@ -43,7 +43,7 @@ test.describe('Education Leads Management', () => {
     await gotoAndWait(page, leadsUrl);
 
     const hasHeading = await page.getByRole('heading').first().isVisible({ timeout: 5000 }).catch(() => false);
-    const hasText = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasText = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
 
     expect(hasHeading || hasText).toBe(true);
   });
@@ -53,7 +53,7 @@ test.describe('Education Leads Management', () => {
 
     const hasColumns = await page.getByText(/novo|contatado|matriculado|lead/i).first().isVisible({ timeout: 5000 }).catch(() => false);
     const hasEmptyState = await page.getByText(/nenhum|sem leads|pipeline/i).first().isVisible({ timeout: 5000 }).catch(() => false);
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
 
     expect(hasColumns || hasEmptyState || hasContent).toBe(true);
   });
@@ -63,7 +63,7 @@ test.describe('Education Leads Management', () => {
 
     await gotoAndWait(page, leadsUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 
@@ -71,7 +71,7 @@ test.describe('Education Leads Management', () => {
     await gotoAndWait(page, leadsUrl);
 
     const hasMetrics = await page.getByText(/total|conversão|leads|novo|contatado/i).first().isVisible({ timeout: 5000 }).catch(() => false);
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
 
     expect(hasMetrics || hasContent).toBe(true);
   });
@@ -96,7 +96,7 @@ test.describe('Education Leads Management', () => {
 
     await gotoAndWait(page, leadsUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 
@@ -108,14 +108,14 @@ test.describe('Education Leads Management', () => {
 
     await gotoAndWait(page, leadsUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 
   test('should respect niche limits for leads per month', async ({ page }) => {
     await gotoAndWait(page, leadsUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 });

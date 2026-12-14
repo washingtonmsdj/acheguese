@@ -190,14 +190,20 @@ type EdgeFunctionBrokerBoundaryModule = {
 type SupabaseAuthHibpModule = {
   createHibpStatus: (input: {
     action: string;
-    enabled: boolean;
-    projectRef: string;
+    blocker?: string;
+    enabled: boolean | null;
+    message?: string;
+    projectRef: string | null;
+    status?: string;
     tokenEnv: string;
   }) => {
     action: string;
+    blocker?: string;
     checkedAt: string;
-    enabled: boolean;
-    projectRef: string;
+    enabled: boolean | null;
+    message?: string;
+    projectRef: string | null;
+    status: string;
     tokenEnv: string;
   };
   parseArgs: (args: string[]) => {
@@ -210,45 +216,43 @@ type SupabaseAuthHibpModule = {
   validateTokenEnvName: (envName: string) => void;
 };
 
+type PostgisOwnerPreflightSnapshot = {
+  roleContext: {
+    current_user: string | null;
+    current_user_is_superuser: boolean;
+  };
+  extensions: Array<{
+    extname: string;
+    extension_owner: string | null;
+    extension_schema: string;
+  }>;
+  spatialRefSys: Array<{
+    rls_enabled: boolean;
+    table_name: string;
+    table_owner: string | null;
+    table_schema: string;
+  }>;
+  stEstimatedExtent: Array<{
+    anon_execute: boolean;
+    authenticated_execute: boolean;
+    function_owner: string | null;
+    signature: string;
+  }>;
+};
+
 type SupabasePostgisOwnerPreflightModule = {
   buildPostgisOwnerPreflightSql: () => string;
-  evaluatePostgisOwnerPreflight: (snapshot: {
-    roleContext: {
-      current_user: string | null;
-      current_user_is_superuser: boolean;
-    };
-    extensions: Array<{
-      extname: string;
-      extension_owner: string | null;
-      extension_schema: string;
-    }>;
-    spatialRefSys: Array<{
-      rls_enabled: boolean;
-      table_name: string;
-      table_owner: string | null;
-      table_schema: string;
-    }>;
-    stEstimatedExtent: Array<{
-      anon_execute: boolean;
-      authenticated_execute: boolean;
-      function_owner: string | null;
-      signature: string;
-    }>;
-  }) => {
+  evaluatePostgisOwnerPreflight: (
+    snapshot: PostgisOwnerPreflightSnapshot,
+  ) => {
     exceptionId: string;
     findings: Array<{ object: string; ready: boolean; risk: string }>;
     ready: boolean;
     status: "blocked" | "ready" | "resolved";
   };
-  normalizePostgisPreflightRow: (row: unknown) => {
-    roleContext: {
-      current_user: string | null;
-      current_user_is_superuser: boolean;
-    };
-    extensions: unknown[];
-    spatialRefSys: unknown[];
-    stEstimatedExtent: unknown[];
-  };
+  normalizePostgisPreflightRow: (
+    row: unknown,
+  ) => PostgisOwnerPreflightSnapshot;
   parseArgs: (args: string[]) => { failIfBlocked: boolean; json: boolean };
   parseSupabaseQueryJson: (output: string) => unknown;
 };

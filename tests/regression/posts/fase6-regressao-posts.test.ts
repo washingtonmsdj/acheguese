@@ -17,12 +17,10 @@ function getLocationName(location: UnifiedPost['location']): string | null {
   return null;
 }
 
-function formattedLocation(
-  location?: { name: string } | string,
-  street?: string,
-  neighborhood?: string,
-  city?: string,
-): string {
+// Espelha a logica atual do UnifiedPostCard: location.name do JOIN tem
+// prioridade, location string e usada como esta e o fallback e unico,
+// sem montar street/bairro/cidade.
+function formattedLocation(location?: { name: string } | string): string {
   if (location && typeof location === 'object' && 'name' in location) {
     return location.name;
   }
@@ -31,12 +29,7 @@ function formattedLocation(
     return location;
   }
 
-  const parts: string[] = [];
-  if (street) parts.push(street);
-  if (neighborhood) parts.push(neighborhood);
-  if (city) parts.push(city);
-
-  return parts.join(', ') || 'Localizacao nao informada';
+  return 'Localizacao nao informada';
 }
 
 describe('FASE 6 - Regressao Posts SSOT', () => {
@@ -46,9 +39,9 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
         id: 'p1',
         author_profile_id: 'prof1',
         content: 'Test',
-        type: 'text',
+        type: 'post',
         location_id: 'loc1',
-        location: { id: 'loc1', name: 'Barra', type: 'district' },
+        location: { name: 'Barra', type: 'district' },
         author_profile: { name: 'User' },
         likes_count: 0,
         comments_count: 0,
@@ -64,7 +57,7 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
         id: 'p1',
         author_profile_id: 'prof1',
         content: 'Test',
-        type: 'text',
+        type: 'post',
         location_id: 'loc1',
         reach: 'city',
         author_profile: { name: 'User' },
@@ -82,7 +75,7 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'p1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'a',
           author_name: 'A',
           content: 'X',
@@ -93,7 +86,7 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
         },
         {
           id: 'p2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'b',
           author_name: 'B',
           content: 'Y',
@@ -108,30 +101,28 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
       expect(sorted[0].id).toBe('p1');
     });
 
-    it('different location_id keeps priority at zero even with matching city and neighborhood', () => {
+    it('different location_id keeps priority at zero even with matching location name', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'p1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'a',
           author_name: 'A',
           content: 'X',
           location_id: 'loc-1',
-          neighborhood: 'Barra',
-          city: 'Salvador',
+          location: { name: 'Barra', type: 'district' },
           likes_count: 0,
           comments_count: 0,
           created_at: '2026-04-05T10:00:00Z',
         },
         {
           id: 'p2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'b',
           author_name: 'B',
           content: 'Y',
           location_id: 'loc-2',
-          neighborhood: 'Barra',
-          city: 'Salvador',
+          location: { name: 'Barra', type: 'district' },
           likes_count: 0,
           comments_count: 0,
           created_at: '2026-04-05T10:00:00Z',
@@ -147,7 +138,7 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
     it('accepts location as an object with name', () => {
       const post: UnifiedPost = {
         id: 'p1',
-        type: 'text',
+        type: 'post',
         author_profile_id: 'a',
         author_name: 'A',
         content: 'X',
@@ -168,7 +159,7 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
       values.forEach((reach) => {
         const post: UnifiedPost = {
           id: 'p1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'a',
           author_name: 'A',
           content: 'X',
@@ -184,16 +175,12 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
   });
 
   describe('Fase 5 - formattedLocation prioritizes location.name', () => {
-    it('location.name wins over city and neighborhood', () => {
-      expect(formattedLocation({ name: 'Barra' }, undefined, 'Pelourinho', 'Salvador')).toBe(
-        'Barra',
-      );
+    it('location.name wins as the formatted location', () => {
+      expect(formattedLocation({ name: 'Barra' })).toBe('Barra');
     });
 
-    it('uses the residual fallback when there is no location object', () => {
-      expect(formattedLocation(undefined, undefined, 'Barra', 'Salvador')).toBe(
-        'Barra, Salvador',
-      );
+    it('uses the string location when there is no location object', () => {
+      expect(formattedLocation('Salvador')).toBe('Salvador');
     });
 
     it('returns Localizacao nao informada when there is no data', () => {
@@ -218,7 +205,7 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
     const posts: UnifiedPost[] = [
       {
         id: 'p1',
-        type: 'text',
+        type: 'post',
         author_profile_id: 'a',
         author_name: 'A',
         content: 'X',
@@ -228,7 +215,7 @@ describe('FASE 6 - Regressao Posts SSOT', () => {
       },
       {
         id: 'p2',
-        type: 'text',
+        type: 'post',
         author_profile_id: 'b',
         author_name: 'B',
         content: 'Y',

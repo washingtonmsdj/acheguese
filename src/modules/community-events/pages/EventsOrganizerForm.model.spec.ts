@@ -4,6 +4,7 @@ import {
   buildCommunityEventInput,
   buildEventsOrganizerFormData,
   getEventsOrganizerValidationIssues,
+  type EventsOrganizerField,
   type EventsOrganizerFormData,
 } from './EventsOrganizerForm.model';
 
@@ -22,7 +23,7 @@ function validForm(overrides: Partial<EventsOrganizerFormData> = {}): EventsOrga
   };
 }
 
-function fieldsOf(form: EventsOrganizerFormData): string[] {
+function fieldsOf(form: EventsOrganizerFormData): EventsOrganizerField[] {
   return getEventsOrganizerValidationIssues(form).map((issue) => issue.field);
 }
 

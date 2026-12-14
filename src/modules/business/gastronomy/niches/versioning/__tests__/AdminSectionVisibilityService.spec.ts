@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ProfileNicheConfig } from '@/core/business/niches/versioning/types';
 import { AdminSectionVisibilityService } from '../AdminSectionVisibilityService';
-import type { AdminSection, NicheCapability } from '../../types';
+import type { AdminSection, NicheCapability } from '@/core/business/niches/types';
 
 describe('AdminSectionVisibilityService', () => {
   describe('isSectionVisible', () => {

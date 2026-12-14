@@ -37,6 +37,7 @@ interface UsernameLoginResponse {
   error?: string;
 }
 
+export const AUTH_USERNAME_LOGIN_TIMEOUT_MS = 30_000;
 const SIGN_OUT_TIMEOUT_MS = 8_000;
 const GOOGLE_IDENTITY_SCOPES = [
   "openid",
@@ -237,6 +238,7 @@ export class AuthService {
         password: data.password,
         ...(captchaToken ? { captchaToken } : {}),
       }),
+      signal: AbortSignal.timeout(AUTH_USERNAME_LOGIN_TIMEOUT_MS),
     });
 
     const payload = await AuthService.readAuthFunctionResponse(response);

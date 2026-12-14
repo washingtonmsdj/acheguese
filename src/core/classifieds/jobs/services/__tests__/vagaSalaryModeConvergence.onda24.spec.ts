@@ -10,6 +10,7 @@ import {
   normalizeVagaSalaryMode,
   VAGA_SALARY_MODE_CANONICAL,
 } from "../vagaEnums";
+import type { VagaSalaryMode } from "../../types/vagas.types";
 
 /**
  * Onda 24 — salaryMode convergido pra implementacao unica de
@@ -158,10 +159,10 @@ describe("vagaEnums onda24 — escrita julga antes de gravar", () => {
     expect(() =>
       assertValidVagaWrite({ salaryMode: "fixed", salarioMin: 1500, salarioMax: 1500 }),
     ).not.toThrow();
-    expect(() => assertValidVagaWrite({ salaryMode: "milhoes" })).toThrow(
+    expect(() => assertValidVagaWrite({ salaryMode: "milhoes" as unknown as VagaSalaryMode })).toThrow(
       /modo salarial/,
     );
-    expect(() => assertValidVagaWrite({ salaryMode: "Fixed" })).toThrow(
+    expect(() => assertValidVagaWrite({ salaryMode: "Fixed" as unknown as VagaSalaryMode })).toThrow(
       /modo salarial/,
     );
     expect(() => assertValidVagaWrite({})).not.toThrow();
@@ -177,7 +178,10 @@ describe("vagaEnums onda24 — escrita julga antes de gravar", () => {
       assertValidVagaWrite({ salaryMode: "a_combinar", salarioMin: 1500 }, complete),
     ).toThrow(/a combinar/);
     expect(() =>
-      assertValidVagaWrite({ salaryMode: "milhoes", salarioMin: 1500 }, complete),
+      assertValidVagaWrite(
+        { salaryMode: "milhoes" as unknown as VagaSalaryMode, salarioMin: 1500 },
+        complete,
+      ),
     ).toThrow(/modo salarial/);
   });
 

@@ -85,10 +85,7 @@ describe("PremiumBusinessCheckoutPage", () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter
-        initialEntries={["/p/restaurante/checkout"]}
-        future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
-      >
+      <MemoryRouter initialEntries={["/p/restaurante/checkout"]}>
         <PremiumBusinessCheckoutPage />
       </MemoryRouter>,
     );
@@ -102,10 +99,7 @@ describe("PremiumBusinessCheckoutPage", () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter
-        initialEntries={["/p/restaurante/checkout"]}
-        future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
-      >
+      <MemoryRouter initialEntries={["/p/restaurante/checkout"]}>
         <PremiumBusinessCheckoutPage />
       </MemoryRouter>,
     );

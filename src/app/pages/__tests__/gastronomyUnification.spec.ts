@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { areaPath } from "@/app/pages/nordeste/areas";
-import { FOOD_KINDS, FOOD_PLACES, openStatus, telHref, whatsappNumber } from "@/app/pages/nordeste/foodCatalog";
+import {
+  FOOD_KINDS,
+  FOOD_PLACES,
+  openStatus,
+  telHref,
+  whatsappNumber,
+  type OpeningHours,
+} from "@/app/pages/nordeste/foodCatalog";
 import { CUISINE_TYPES } from "@/core/verticals/gastronomy";
 import {
   GASTRONOMY_PUBLIC_ROUTE_SEGMENTS,
@@ -32,7 +39,7 @@ describe("Gastronomia: portal e motor do site numa estrutura só", () => {
 
   it("horario que vira a meia-noite segue aberto na madrugada seguinte", () => {
     // 2026-12-12 e sabado; faixa de sexta 18:00-02:00.
-    const hours = { 5: [["18:00", "02:00"]] } as const;
+    const hours: OpeningHours = { 5: [["18:00", "02:00"]] };
     expect(openStatus(hours, new Date(2026, 11, 12, 1, 0))).toBe("aberto");
     expect(openStatus(hours, new Date(2026, 11, 12, 3, 0))).toBe("fechado");
     expect(openStatus({ 6: [["00:00", "00:00"]] }, new Date(2026, 11, 12, 3, 0))).toBe("aberto");

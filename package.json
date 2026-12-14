@@ -26,6 +26,7 @@
     "typecheck:diagnose": "node tools/architecture/diagnose-typecheck.mjs",
     "typecheck:clean": "node -e \"require('fs').rmSync('.tmp', {recursive: true, force: true})\"",
     "typecheck:app": "tsc -p tsconfig.app.json --noEmit",
+    "typecheck:test": "tsc -p tsconfig.test.json --noEmit",
     "preview": "vite preview",
     "security:validate": "node tools/security/validate-security.mjs",
     "validate:csp": "tsx tools/security/validate-csp.ts",

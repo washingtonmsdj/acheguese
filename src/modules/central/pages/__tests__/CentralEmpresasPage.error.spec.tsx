@@ -48,12 +48,11 @@ describe("Central empresas read truthfulness", () => {
     render(<CentralEmpresasPage billingEnabled={false} />);
 
     expect(
-      screen.getByRole("heading", { name: "Minhas empresas", exact: true }),
+      screen.getByRole("heading", { name: "Minhas empresas" }),
     ).toBeVisible();
     expect(
       screen.getByRole("heading", {
         name: "Não foi possível carregar suas empresas",
-        exact: true,
       }),
     ).toBeVisible();
     expect(

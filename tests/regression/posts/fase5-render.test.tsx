@@ -9,50 +9,31 @@ import { describe, it, expect } from 'vitest';
 import { PostAdapter } from '@/core/posts/adapters/PostAdapter';
 import type { UnifiedPost } from '@/shared/types/posts';
 
+// Espelha a logica atual do UnifiedPostCard: location.name do JOIN tem
+// prioridade, location string e usada como esta e o fallback e unico
+// (COMMUNITY_POST_CARD_COPY.locationFallback), sem montar street/bairro/cidade.
+function formatLocation(location: UnifiedPost['location']): string {
+  if (location && typeof location === 'object' && 'name' in location) {
+    return location.name;
+  }
+  if (location && typeof location === 'string') {
+    return location;
+  }
+  return 'Localização não informada';
+}
+
 describe('FASE 5 - Lógica de Componentes', () => {
-  describe('usePostCard - Lógica de formattedLocation', () => {
+  describe('UnifiedPostCard - Lógica de formattedLocation', () => {
     it('deve priorizar location.name do JOIN', () => {
-      const location = {
-        name: 'Barra',
-        type: 'district',
-      };
-
-      let formattedLocation = "Localização não informada";
-      
-      if (location && typeof location === 'object' && 'name' in location) {
-        formattedLocation = location.name;
-      }
-
-      expect(formattedLocation).toBe('Barra');
+      expect(formatLocation({ name: 'Barra', type: 'district' })).toBe('Barra');
     });
 
     it('deve usar location como string quando não for objeto', () => {
-      const location = 'Salvador';
-
-      let formattedLocation = "Localização não informada";
-      
-      if (location && typeof location === 'object' && 'name' in location) {
-        formattedLocation = location.name;
-      } else if (location && typeof location === 'string') {
-        formattedLocation = location;
-      }
-
-      expect(formattedLocation).toBe('Salvador');
+      expect(formatLocation('Salvador')).toBe('Salvador');
     });
 
-    it('deve usar fallback temporário quando location.name não existe', () => {
-      const street = undefined;
-      const neighborhood = 'Barra';
-      const city = 'Salvador';
-
-      const parts = [];
-      if (street) parts.push(street);
-      if (neighborhood) parts.push(neighborhood);
-      if (city) parts.push(city);
-
-      const formattedLocation = parts.length > 0 ? parts.join(", ") : "Localização não informada";
-
-      expect(formattedLocation).toBe('Barra, Salvador');
+    it('deve usar o fallback padronizado quando não há location', () => {
+      expect(formatLocation(undefined)).toBe('Localização não informada');
     });
   });
 
@@ -62,7 +43,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         id: 'post-1',
         author_profile_id: 'profile-1',
         content: 'Test post',
-        type: 'text',
+        type: 'post',
         location_id: 'location-1',
         location: {
           id: 'location-1',
@@ -92,7 +73,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         id: 'post-1',
         author_profile_id: 'profile-1',
         content: 'Test post',
-        type: 'text',
+        type: 'post',
         location_id: 'location-1',
         author_profile: {
           name: 'Test User',
@@ -113,7 +94,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
@@ -124,7 +105,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',
@@ -135,7 +116,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         },
         {
           id: 'post-3',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-3',
           author_name: 'User 3',
           content: 'Post 3',
@@ -159,7 +140,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post sem location_id',
@@ -169,7 +150,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post com location_id',
@@ -192,7 +173,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
@@ -203,7 +184,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',
@@ -226,7 +207,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
     it('UnifiedPost deve suportar location como objeto do JOIN', () => {
       const post: UnifiedPost = {
         id: 'post-1',
-        type: 'text',
+        type: 'post',
         author_profile_id: 'profile-1',
         author_name: 'User 1',
         content: 'Post 1',
@@ -250,7 +231,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
@@ -260,7 +241,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',
@@ -280,7 +261,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
@@ -290,7 +271,7 @@ describe('FASE 5 - Lógica de Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',

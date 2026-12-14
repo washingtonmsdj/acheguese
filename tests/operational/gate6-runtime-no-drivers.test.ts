@@ -215,7 +215,7 @@ describeOperational('Gate 6 - Bloco B: Runtime Real SEM Motoristas', {
     console.log('✅ Timeline validada:', auditTrail.map(t => 
       `${t.from_state} → ${t.to_state} (${t.changed_by})`
     ).join(' | '));
-  }, 30000);
+  });
 
   it('B.2. Múltiplas corridas sem motoristas → todas expiram', { timeout: 30000 }, async () => {
     const preCondition = await validateNoDriversAvailable(allDriverIds);

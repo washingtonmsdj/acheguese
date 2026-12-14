@@ -38,7 +38,7 @@ test('debug - access business dashboard', async ({ page }) => {
   console.log('Supabase requests:', supabaseRequests.slice(0, 10));
   console.log('Supabase errors:', supabaseErrors);
 
-  const bodyText = await page.locator('body').evaluate(el => el.innerText.substring(0, 300));
+  const bodyText = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.substring(0, 300));
   console.log('Page text:', bodyText);
 
   // Verificar se está na página correta

@@ -68,9 +68,9 @@ describe("professionalCategories", () => {
   });
 
   it("opções de formulário excluem 'todos' e cobrem as categorias do core", () => {
-    expect(
-      SERVICE_FORM_CATEGORY_OPTIONS.some((c) => c.id === "todos"),
-    ).toBe(false);
+    expect(SERVICE_FORM_CATEGORY_OPTIONS.map((c) => c.id)).not.toContain(
+      "todos",
+    );
     expect(SERVICE_FORM_CATEGORY_OPTIONS).toHaveLength(
       SERVICE_CATEGORY_OPTIONS.length - 1,
     );

@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isVagaActive, canApplyToVaga } from "../../types/vagas.types";
-import { assertValidVagaWrite, mapRowToCandidatura, mapRowToVaga, mergeVagaSalaryWrite } from "../vagas.mapper";
+import {
+  assertValidVagaWrite,
+  mapRowToCandidatura,
+  mapRowToVaga,
+  mergeVagaSalaryWrite,
+  type VagaSalaryWrite,
+} from "../vagas.mapper";
+import type { VagaSalaryMode } from "../../types/vagas.types";
 
 const base = { id: "1", slug: "vaga", titulo: "Vaga", descricao: "d" };
 
@@ -84,14 +91,17 @@ describe("vagas.mapper fail-closed", () => {
   });
   it("escrita completa: modo sem salario (ou a_combinar com salario) nao grava", () => {
     const complete = { completeSalary: true } as const;
-    for (const bad of [
+    const badWrites: VagaSalaryWrite[] = [
       { salaryMode: "fixed" }, { salaryMode: "fixed", salarioMin: null },
       { salaryMode: "fixed", salarioMin: 1500, salarioMax: 2000 },
       { salaryMode: "range", salarioMin: 1500 },
       { salaryMode: "range", salarioMax: 2000 },
       { salaryMode: "a_combinar", salarioMin: 1500 },
-      { salaryMode: "milhoes", salarioMin: 1500 },
-    ] as const) expect(() => assertValidVagaWrite(bad, complete)).toThrow(/invalid|exige|nao grava/);
+      // modo fora do ENUM: entrada suja intencional, cast estreito no campo
+      { salaryMode: "milhoes" as unknown as VagaSalaryMode, salarioMin: 1500 },
+    ];
+    for (const bad of badWrites)
+      expect(() => assertValidVagaWrite(bad, complete)).toThrow(/invalid|exige|nao grava/);
     expect(() => assertValidVagaWrite({ salaryMode: "fixed", salarioMin: 1500, salarioMax: 1500 }, complete)).not.toThrow();
     expect(() => assertValidVagaWrite({ salaryMode: "range", salarioMin: 1500, salarioMax: 2500 }, complete)).not.toThrow();
     expect(() => assertValidVagaWrite({ salaryMode: "a_combinar" }, complete)).not.toThrow();

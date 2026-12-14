@@ -180,7 +180,7 @@ export default function PreLaunchLandingPage() {
               alt="Ilustração de uma comunidade litorânea, com casas coloridas e ruas próximas ao mar"
               width="1920"
               height="1080"
-              fetchpriority="high"
+              fetchPriority="high"
             />
             <div className="prelaunch-photo-top">
               <span>

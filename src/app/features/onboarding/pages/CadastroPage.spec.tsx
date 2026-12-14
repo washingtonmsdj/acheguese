@@ -77,7 +77,7 @@ vi.mock("@/shared/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
 
-function renderPage(path = AUTH_PATHS.signup) {
+function renderPage(path: string = AUTH_PATHS.signup) {
   return render(
     <HelmetProvider>
       <MemoryRouter initialEntries={[path]}>

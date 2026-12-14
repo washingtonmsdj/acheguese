@@ -9,7 +9,14 @@ import {
   installBusinessRouteFixtures,
 } from "./support/businessRouteFixtures";
 
-const MOBILE_PUBLIC_ROUTES = [
+type MobilePublicRoute = {
+  path: string;
+  readyPattern: RegExp;
+  // Ausente = landmark padrão "main" de expectMobilePublicSurface.
+  mainSelector?: string;
+};
+
+const MOBILE_PUBLIC_ROUTES: readonly MobilePublicRoute[] = [
   {
     path: "/",
     readyPattern: /Tudo que importa|Empresas, mapa, busca|Achegue-se/i,
@@ -55,7 +62,7 @@ const MOBILE_PUBLIC_ROUTES = [
       /Contato com o encarregado de dados|Solicite acesso, correção, exclusão ou reporte uma violação/i,
     mainSelector: "main#main-content",
   },
-] as const;
+];
 
 const TABLET_PUBLIC_ROUTES = [
   MOBILE_PUBLIC_ROUTES[0],

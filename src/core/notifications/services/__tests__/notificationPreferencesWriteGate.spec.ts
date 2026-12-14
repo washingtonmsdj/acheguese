@@ -94,22 +94,25 @@ describe("NotificationPreferencesService write gate (onda 9)", () => {
   });
 
   it.each([
-    [[], "empty"],
-    [[0], "below range"],
-    [[8], "above range"],
-    [[1.5], "fractional"],
-    [[1, 2, 3, 4, 5, 6, 7, 1], "too many"],
-    [["seg"], "not a number"],
-  ])("rejects invalid quiet hours days %j (%s) before the RPC", async (days) => {
-    await expect(
-      NotificationPreferencesService.patchQuietHours({
-        start: "22:00",
-        end: "07:00",
-        days: days as number[],
-      }),
-    ).rejects.toThrow("Dias do horário de silêncio inválidos");
-    expect(rpcMock).not.toHaveBeenCalled();
-  });
+    { days: [] as Array<number | string>, label: "empty" },
+    { days: [0], label: "below range" },
+    { days: [8], label: "above range" },
+    { days: [1.5], label: "fractional" },
+    { days: [1, 2, 3, 4, 5, 6, 7, 1], label: "too many" },
+    { days: ["seg"], label: "not a number" },
+  ])(
+    "rejects invalid quiet hours days $days ($label) before the RPC",
+    async ({ days }) => {
+      await expect(
+        NotificationPreferencesService.patchQuietHours({
+          start: "22:00",
+          end: "07:00",
+          days: days as number[],
+        }),
+      ).rejects.toThrow("Dias do horário de silêncio inválidos");
+      expect(rpcMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("accepts valid quiet hours with a subset of days", async () => {
     await expect(

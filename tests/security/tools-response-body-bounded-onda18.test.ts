@@ -18,11 +18,31 @@ import { join, relative } from "node:path";
 // tools/ inteira pra classe não reabrir em silêncio.
 const read = (path: string) => readFileSync(path, "utf8");
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const helperPromise: Promise<any> = import(
-  // @ts-expect-error helper .mjs sem tipos no grafo de testes
+// O helper aceita Response real e dublês estruturais (headers.get + body
+// stream/async-iterável), como os fakes abaixo.
+interface BoundedResponseLike {
+  headers: { get(name: string): string | null };
+  body?: unknown;
+}
+
+interface BoundedResponseHelper {
+  readResponseTextBounded(
+    response: BoundedResponseLike,
+    maxBytes: number,
+  ): Promise<string>;
+  readResponseJsonBounded(
+    response: BoundedResponseLike,
+    maxBytes: number,
+  ): Promise<unknown>;
+  discardResponseBodyBounded(
+    response: BoundedResponseLike,
+    maxBytes: number,
+  ): Promise<number>;
+}
+
+const helperPromise = import(
   "../../tools/_shared/bounded-response.mjs"
-);
+) as Promise<BoundedResponseHelper>;
 
 function toolsSources(): { path: string; source: string }[] {
   const root = "tools";

@@ -86,13 +86,11 @@ function category(id: string, name: string): MenuCategory {
     id,
     menu_id: "menu-1",
     name,
-    description: null,
     display_order: 0,
-    is_active: true,
+    is_available: true,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
-    items: [],
-  } as MenuCategory;
+  };
 }
 
 const categories = [

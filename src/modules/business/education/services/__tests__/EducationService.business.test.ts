@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { EducationService } from '../EducationService';
-import type { EducationProfile, EducationProgram, EducationLead } from '../../types';
+import type { EducationProfile, EducationProgram, EducationLead } from '@/core/education';
 
 describe('EducationService - Business Logic', () => {
   describe('Profile Operations', () => {
