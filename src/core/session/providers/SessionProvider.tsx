@@ -20,7 +20,16 @@ function normalizeError(cause: unknown): Error {
     typeof cause === "string" && cause.trim()
       ? cause
       : "Erro inesperado na sessão. Tente novamente.";
-  return new Error(message, { cause });
+  // lib ES2020 não declara Error(message, { cause }) (ES2022): anexa a
+  // causa com a mesma semântica nativa (não enumerável, gravável,
+  // configurável) sem afrouxar o tipo nem mudar o contrato acima.
+  const error = new Error(message) as Error & { cause: unknown };
+  Object.defineProperty(error, "cause", {
+    value: cause,
+    writable: true,
+    configurable: true,
+  });
+  return error;
 }
 /**
  * SessionProvider - React provider that reads from SessionState (SSOT).

@@ -20,7 +20,10 @@ const steps = [
   ["npm", ["audit", "--omit=dev", "--audit-level=moderate"]],
   ["npm", ["run", "validate:upload:ssot"]],
   ["npm", ["run", "validate:architecture:core-platform"]],
-  ["npm", ["run", "generate:sitemap"]],
+  // Sitemap is a committed snapshot (public/sitemap.xml +
+  // tools/release/sitemap-snapshot.json), refreshed outside the build by
+  // `npm run refresh:sitemap-snapshot`. The build must not depend on the
+  // territorial data plane (#305); it only validates the snapshot.
   ["node", ["tools/release/validate-production-sitemap.mjs", "public"]],
   ["npm", ["run", "build:vercel"]],
   ["node", ["tools/release/generate-release-identity.mjs"]],

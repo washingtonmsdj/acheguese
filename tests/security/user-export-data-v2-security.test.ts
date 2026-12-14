@@ -63,6 +63,9 @@ describe("user-export-data v2", () => {
     expect(source).toContain("EXPORT_SECTION_FAILED:${section}");
     expect(policy).toContain("EXPORT_SECTION_TOO_LARGE:${section}");
     expect(source).toContain('overflow_behavior: "fail-closed"');
+    expect(source).toContain(
+      'reports_submitted: enforceSectionLimit("reports_submitted", [',
+    );
     expect(source).toContain("EXPORT_AUTH_USER_UNAVAILABLE");
     expect(source).toContain("EXPORT_AUDIT_FAILED");
   });
@@ -110,6 +113,8 @@ describe("user-export-data v2", () => {
       ".from('application_logs')",
       "app_metadata:",
       "identity_data:",
+      "content_payload",
+      "removed_reason",
     ]) {
       expect(implementation).not.toContain(marker);
     }

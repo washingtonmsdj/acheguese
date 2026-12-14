@@ -15,10 +15,24 @@ describe("production sitemap release boundary", () => {
     );
   });
 
-  it("generates and validates sitemap before and after the production build", () => {
+  it("validates the committed sitemap snapshot before and after the build, without generating it", () => {
     const runner = read("tools/release/run-vercel-production-build.mjs");
+    const manifest = JSON.parse(read("tools/release/sitemap-snapshot.json")) as {
+      source?: string;
+      urlCount?: number;
+      files?: Array<{ path: string; sha256: string }>;
+    };
 
-    const generate = runner.indexOf('["npm", ["run", "generate:sitemap"]]');
+    // Decoupled from the territorial data plane (#305): generation happens
+    // outside the build via refresh:sitemap-snapshot; the build only
+    // validates the versioned snapshot it is about to publish.
+    expect(runner).not.toContain('"generate:sitemap"');
+    expect(runner).not.toContain('"refresh:sitemap-snapshot"');
+    expect(manifest.source).toBe("remote");
+    expect(manifest.urlCount).toBeGreaterThan(0);
+    expect(manifest.files?.[0]?.path).toBe("public/sitemap.xml");
+    expect(manifest.files?.[0]?.sha256).toMatch(/^[0-9a-f]{64}$/);
+
     const validatePublic = runner.indexOf(
       '["node", ["tools/release/validate-production-sitemap.mjs", "public"]]',
     );
@@ -30,8 +44,7 @@ describe("production sitemap release boundary", () => {
       '["node", ["tools/release/validate-production-sitemap.mjs", "dist"]]',
     );
 
-    expect(generate).toBeGreaterThanOrEqual(0);
-    expect(validatePublic).toBeGreaterThan(generate);
+    expect(validatePublic).toBeGreaterThanOrEqual(0);
     expect(build).toBeGreaterThan(validatePublic);
     expect(releaseIdentity).toBeGreaterThan(build);
     expect(validateDist).toBeGreaterThan(releaseIdentity);
@@ -93,6 +106,24 @@ describe("production sitemap release boundary", () => {
     expect(securityConfig).toContain("pattern: '/release.json'");
     expect(vercel).toContain('"source": "/release.json"');
     expect(vercel).toContain('"no-cache, no-store, must-revalidate"');
+  });
+
+  it("keeps snapshot refresh bounded, remote-only and alarmed outside the build", () => {
+    const refresh = read("tools/release/generate-sitemap.ts");
+    const generator = read("src/core/routing/seo/generateSitemap.ts");
+    const pkg = JSON.parse(read("package.json")) as {
+      scripts?: Record<string, string>;
+    };
+
+    expect(pkg.scripts?.["refresh:sitemap-snapshot"]).toContain(
+      "tools/release/generate-sitemap.ts",
+    );
+    expect(refresh).toContain("MAX_ATTEMPTS = 3");
+    expect(refresh).toContain("requireRemoteSource: !allowFallback");
+    expect(refresh).toContain("::error title=Sitemap snapshot refresh::");
+    expect(refresh).not.toContain('process.env.VERCEL === "1"');
+    expect(generator).toContain("requireRemoteSource");
+    expect(generator).toContain("Committed snapshot left untouched");
   });
 
   it("keeps canonical CI release build aligned with Vercel transient sitemap resilience", () => {
