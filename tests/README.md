@@ -83,6 +83,7 @@ Playwright e gates especializados devem ser executados pelos scripts versionados
 | `npm run test:smoke` | `test:ssot` + `test:regression` + `test:e2e:mvp` (seleção pública determinística) | Checagem rápida antes de abrir PR |
 | `npm run test:e2e:mvp` / `test:e2e:ci` | Seleção E2E pública determinística usada pelo CI | Reproduzir o gate E2E do CI |
 | `npm run test:e2e:tourist-points` | Somente `tests/e2e/tourist-points.spec.ts` | Spec isolado (era o antigo `test:e2e`) |
+| `npm run test:coverage` | Seleção unitária pura dos roots ativos do MVP (82 arquivos) com coverage v8 incluindo todo o código desses roots | Medir cobertura real; pisos medidos em 2026-12-14 (statements 23, branches 20, functions 27, lines 24) travados em `tools/release/run-coverage.mjs` |
 
 Nenhum workflow de PR chama `test:all` ou `test:e2e`: o CI usa seleções curadas (`test:e2e:ci`, `test:mvp:unit`, gates SSOT/Heavy). Ampliar os agregadores não aumenta o custo do CI; só torna o nome honesto para quem roda localmente. O guard `tests/architecture/test-scripts-coherence.test.ts` trava essa semântica.
 

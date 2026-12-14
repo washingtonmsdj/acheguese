@@ -170,7 +170,8 @@
     "test:mvp:unit": "node tools/release/run-mvp-unit-tests.mjs",
     "test:mvp:regression": "node tools/release/run-mvp-regression-tests.mjs",
     "test:e2e:tourist-points": "playwright test tests/e2e/tourist-points.spec.ts --project=chromium --reporter=list",
-    "test:smoke": "npm run test:ssot && npm run test:regression && npm run test:e2e:mvp"
+    "test:smoke": "npm run test:ssot && npm run test:regression && npm run test:e2e:mvp",
+    "test:coverage": "node tools/release/run-coverage.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
