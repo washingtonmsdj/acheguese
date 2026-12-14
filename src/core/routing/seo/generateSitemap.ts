@@ -142,6 +142,25 @@ const TERRITORY_SITEMAP_MODULES: readonly TerritorySitemapModule[] = [
   },
 ];
 
+/**
+ * Portal top-level surfaces (decisao do dono 2026-12-13: o portal e a
+ * verdade). These paths are the portal's own routes, not module slugs
+ * (business -> /comercio, events -> /agenda), so they are declared here
+ * and gated by the same lifecycle predicate as the territorial URLs.
+ * Portal-native areas without a lifecycle key (cultura, populacao,
+ * oportunidades) stay out until they get an activation surface.
+ */
+const PORTAL_TOP_LEVEL_PAGES: readonly {
+  surface: SitemapSurfaceKey;
+  path: string;
+  priority: number;
+}[] = [
+  { surface: 'business', path: '/comercio', priority: 0.8 },
+  { surface: 'gastronomy', path: '/gastronomia', priority: 0.8 },
+  { surface: 'services', path: '/servicos', priority: 0.8 },
+  { surface: 'events', path: '/agenda', priority: 0.7 },
+];
+
 function normalizeBaseUrl(value: string): string {
   return value.trim().replace(/\/+$/, '');
 }
@@ -358,6 +377,13 @@ function collectSitemapUrls(
           },
         ]
       : []),
+    ...PORTAL_TOP_LEVEL_PAGES.filter((page) =>
+      isSurfaceEnabled(page.surface),
+    ).map((page) => ({
+      path: page.path,
+      priority: page.priority,
+      changefreq: 'weekly' as const,
+    })),
     { path: '/como-funciona', priority: 0.7, changefreq: 'monthly' as const },
     { path: '/sobre', priority: 0.6, changefreq: 'monthly' as const },
     { path: SUPPORT_PATH, priority: 0.6, changefreq: 'monthly' as const },
