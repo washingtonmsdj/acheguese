@@ -155,10 +155,12 @@ vi.mock("@/shared/utils/logger", () => ({
   },
 }));
 
-import { adminStatsService } from "../AdminStatsService";
+import { adminStatsService, type ActivityData } from "../AdminStatsService";
 
-const sum = (rows: Array<Record<string, number | string>>, field: string) =>
-  rows.reduce((acc, row) => acc + (row[field] as number), 0);
+const sum = (
+  rows: ActivityData[],
+  field: Exclude<keyof ActivityData, "date">,
+) => rows.reduce((acc, row) => acc + row[field], 0);
 
 describe("AdminStatsService.getActivity (onda 6b)", () => {
   beforeEach(() => {

@@ -7,6 +7,7 @@
  */
 
 import { type Page } from '@playwright/test';
+import type { User } from '@supabase/supabase-js';
 import { createOptionalOperationalAdminClient } from './operational-env';
 
 export const admin = createOptionalOperationalAdminClient();
@@ -109,7 +110,7 @@ async function resolveTechnicalBusiness(
   return business;
 }
 
-async function findAuthUserByEmail(email: string) {
+async function findAuthUserByEmail(email: string): Promise<User | null> {
   if (!admin) return null;
 
   let page = 1;
@@ -121,7 +122,8 @@ async function findAuthUserByEmail(email: string) {
 
     if (error) throw error;
 
-    const found = data.users.find((user) => user.email === email);
+    const users = data.users as User[];
+    const found = users.find((user) => user.email === email);
     if (found) return found;
     if (data.users.length < 200) return null;
     page += 1;

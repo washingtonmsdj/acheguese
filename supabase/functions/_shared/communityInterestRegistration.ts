@@ -196,7 +196,8 @@ export async function executeCommunityInterestRegistration(
   if (!parsed.turnstileToken) return { status: "turnstile_failed" };
 
   const verification = await dependencies.verifyTurnstile(parsed.turnstileToken);
-  if (!verification.ok) {
+  // === false (não !ok): estreita a união discriminada sem strictNullChecks.
+  if (verification.ok === false) {
     if (verification.reason === "configuration") return { status: "configuration_unavailable" };
     if (verification.reason === "unavailable") return { status: "verification_unavailable" };
     return { status: "turnstile_failed" };

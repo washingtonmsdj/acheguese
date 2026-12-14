@@ -67,7 +67,13 @@ function mergeRecord(value: unknown, addition: JsonRecord): JsonRecord {
   };
 }
 
-export function withE2EBusinessFixtureProvenance<T>(payload: T): T {
+type WithE2EBusinessFixtureProvenance<T> = T extends readonly (infer Row)[]
+  ? Array<Row & { metadata: JsonRecord }>
+  : T & { metadata: JsonRecord };
+
+export function withE2EBusinessFixtureProvenance<T>(
+  payload: T,
+): WithE2EBusinessFixtureProvenance<T> {
   const enrich = (row: unknown): unknown => {
     if (!isRecord(row)) return row;
 
@@ -77,7 +83,9 @@ export function withE2EBusinessFixtureProvenance<T>(payload: T): T {
     } satisfies BusinessDataFixturePayload;
   };
 
-  return (Array.isArray(payload) ? payload.map(enrich) : enrich(payload)) as T;
+  return (Array.isArray(payload)
+    ? payload.map(enrich)
+    : enrich(payload)) as WithE2EBusinessFixtureProvenance<T>;
 }
 
 export function isE2EAuthFixtureUser(user: {

@@ -16,7 +16,7 @@ describe('FASE 5 - Componentes', () => {
         id: 'post-1',
         author_profile_id: 'profile-1',
         content: 'Test post',
-        type: 'text',
+        type: 'post',
         location_id: 'location-1',
         location: {
           id: 'location-1',
@@ -46,7 +46,7 @@ describe('FASE 5 - Componentes', () => {
         id: 'post-1',
         author_profile_id: 'profile-1',
         content: 'Test post',
-        type: 'text',
+        type: 'post',
         location_id: 'location-1',
         author_profile: {
           name: 'Test User',
@@ -67,7 +67,7 @@ describe('FASE 5 - Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
@@ -78,7 +78,7 @@ describe('FASE 5 - Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',
@@ -89,7 +89,7 @@ describe('FASE 5 - Componentes', () => {
         },
         {
           id: 'post-3',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-3',
           author_name: 'User 3',
           content: 'Post 3',
@@ -113,7 +113,7 @@ describe('FASE 5 - Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post sem location_id',
@@ -123,7 +123,7 @@ describe('FASE 5 - Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post com location_id',
@@ -148,26 +148,24 @@ describe('FASE 5 - Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
           location_id: 'location-1',
-          neighborhood: 'Barra',
-          city: 'Salvador',
+          location: { name: 'Barra', type: 'district' },
           likes_count: 0,
           comments_count: 0,
           created_at: '2026-04-05T10:00:00Z',
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',
           location_id: 'location-2',
-          neighborhood: 'Barra',
-          city: 'Salvador',
+          location: { name: 'Barra', type: 'district' },
           likes_count: 0,
           comments_count: 0,
           created_at: '2026-04-05T10:00:00Z',
@@ -176,8 +174,6 @@ describe('FASE 5 - Componentes', () => {
 
       const sorted = PostAdapter.sortPosts(posts, 'nearby', {
         location_id: 'location-1',
-        neighborhood: 'Pelourinho',
-        city: 'Salvador',
       });
 
       expect(sorted[0].id).toBe('post-1');
@@ -186,7 +182,7 @@ describe('FASE 5 - Componentes', () => {
     it('UnifiedPost deve suportar location como objeto do JOIN', () => {
       const post: UnifiedPost = {
         id: 'post-1',
-        type: 'text',
+        type: 'post',
         author_profile_id: 'profile-1',
         author_name: 'User 1',
         content: 'Post 1',
@@ -210,7 +206,7 @@ describe('FASE 5 - Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
@@ -220,7 +216,7 @@ describe('FASE 5 - Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',
@@ -240,7 +236,7 @@ describe('FASE 5 - Componentes', () => {
       const posts: UnifiedPost[] = [
         {
           id: 'post-1',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-1',
           author_name: 'User 1',
           content: 'Post 1',
@@ -250,7 +246,7 @@ describe('FASE 5 - Componentes', () => {
         },
         {
           id: 'post-2',
-          type: 'text',
+          type: 'post',
           author_profile_id: 'profile-2',
           author_name: 'User 2',
           content: 'Post 2',

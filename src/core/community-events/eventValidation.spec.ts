@@ -34,8 +34,10 @@ describe("eventValidation intervalo", () => {
 
   it("recusa término anterior ao início", () => {
     const result = validateEventDateInterval({ date: END, end_date: START });
-    expect(result.valid).toBe(false);
-    if (!result.valid) expect(result.message).toContain("posterior");
+    expect(result).toMatchObject({
+      valid: false,
+      message: expect.stringContaining("posterior"),
+    });
   });
 
   it("recusa datas inválidas em qualquer ponta", () => {

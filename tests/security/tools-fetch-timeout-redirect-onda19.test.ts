@@ -22,11 +22,16 @@ import { join, relative } from "node:path";
 // de tools/ que chama fetch.
 const read = (path: string) => readFileSync(path, "utf8");
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const helperPromise: Promise<any> = import(
-  // @ts-expect-error helper .mjs sem tipos no grafo de testes
+interface BoundedFetchHelper {
+  boundedFetchInit(
+    init: RequestInit,
+    timeoutMs: number,
+  ): RequestInit & { redirect: "error"; signal: AbortSignal };
+}
+
+const helperPromise = import(
   "../../tools/_shared/bounded-fetch.mjs"
-);
+) as Promise<BoundedFetchHelper>;
 
 function toolsSources(): { path: string; source: string }[] {
   const root = "tools";

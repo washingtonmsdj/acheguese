@@ -72,7 +72,7 @@ test.describe('Education Programs Management', () => {
     const currentUrl = page.url();
     console.log('Current URL:', currentUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 
@@ -80,7 +80,7 @@ test.describe('Education Programs Management', () => {
     await gotoAndWait(page, programsUrl);
 
     const hasHeading = await page.getByRole('heading').first().isVisible({ timeout: 5000 }).catch(() => false);
-    const hasText = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasText = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
 
     expect(hasHeading || hasText).toBe(true);
   });
@@ -90,7 +90,7 @@ test.describe('Education Programs Management', () => {
 
     await gotoAndWait(page, programsUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 
@@ -98,7 +98,7 @@ test.describe('Education Programs Management', () => {
     await gotoAndWait(page, programsUrl);
 
     // Log page content for debugging
-    const bodyText = await page.locator('body').evaluate(el => el.innerText.substring(0, 500));
+    const bodyText = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.substring(0, 500));
     console.log('[debug] Page text:', bodyText.substring(0, 200));
     
     const buttons = await page.getByRole('button').allTextContents();
@@ -167,7 +167,7 @@ test.describe('Education Programs Management', () => {
 
     await gotoAndWait(page, programsUrl);
 
-    const hasContent = await page.locator('body').evaluate(el => el.innerText.trim().length > 10).catch(() => false);
+    const hasContent = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.trim().length > 10).catch(() => false);
     expect(hasContent).toBe(true);
   });
 

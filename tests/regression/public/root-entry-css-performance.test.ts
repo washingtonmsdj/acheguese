@@ -1,13 +1,13 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
-import postcss from "postcss";
+import postcss, { type AcceptedPlugin } from "postcss";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const require = createRequire(import.meta.url);
 const postcssConfig = require(path.join(ROOT, "postcss.config.cjs")) as {
-  plugins: Array<{ postcssPlugin?: string }>;
+  plugins: Array<AcceptedPlugin & { postcssPlugin?: string }>;
 };
 
 const read = (relativePath: string) =>

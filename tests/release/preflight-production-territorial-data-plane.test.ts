@@ -9,7 +9,7 @@ const okResponse = () =>
 
 describe("production territorial data-plane preflight", () => {
   it("requires repeated successful reads for both territorial authorities", async () => {
-    const fetchImpl = vi.fn(async () => okResponse()) as typeof fetch;
+    const fetchImpl = vi.fn<typeof fetch>(async () => okResponse());
     const sleep = vi.fn(async () => undefined);
 
     const results = await probeProductionTerritorialDataPlane({
@@ -39,14 +39,14 @@ describe("production territorial data-plane preflight", () => {
   });
 
   it("fails immediately on a real Data API 5xx instead of falling back", async () => {
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
       if (String(input).includes("/rest/v1/locations?")) {
         return new Response(JSON.stringify({ message: "timeout" }), {
           status: 504,
         });
       }
       return okResponse();
-    }) as typeof fetch;
+    });
 
     await expect(
       probeProductionTerritorialDataPlane({
@@ -63,12 +63,12 @@ describe("production territorial data-plane preflight", () => {
   });
 
   it("fails closed when an active territorial authority returns an empty set", async () => {
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
       if (String(input).includes("/rest/v1/territorial_groups?")) {
         return new Response(JSON.stringify([]), { status: 200 });
       }
       return okResponse();
-    }) as typeof fetch;
+    });
 
     await expect(
       probeProductionTerritorialDataPlane({

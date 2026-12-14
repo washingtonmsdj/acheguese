@@ -284,12 +284,14 @@ describeOperational('GATE 2: Pipeline de Publicação de Localização', {
     });
 
     it('deve lidar com dados GPS parciais', async () => {
-      // Arrange - Apenas lat/lng, sem dados GPS extras
+      // Arrange - Apenas lat/lng e accuracy zerada (obrigatória no tipo
+      // atual), sem heading/speed/altitude
       await trackingService.updatePosition(
         testDriverId,
         {
           latitude: -13.000,
           longitude: -38.500,
+          accuracy: 0,
         },
         'driver',
       );

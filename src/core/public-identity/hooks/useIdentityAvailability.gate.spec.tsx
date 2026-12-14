@@ -51,7 +51,7 @@ describe("useIdentityAvailability — portão anti-obsoleto (onda 11)", () => {
       .mockReturnValueOnce(fast.promise);
 
     const { result } = renderHook(() =>
-      useIdentityAvailability({ entityType: "user" }),
+      useIdentityAvailability({ entityType: "profile" }),
     );
 
     let pSlow!: Promise<AvailabilityResult | null>;
@@ -87,7 +87,7 @@ describe("useIdentityAvailability — portão anti-obsoleto (onda 11)", () => {
       .mockReturnValueOnce(fast.promise);
 
     const { result } = renderHook(() =>
-      useIdentityAvailability({ entityType: "user" }),
+      useIdentityAvailability({ entityType: "profile" }),
     );
 
     let pSlow!: Promise<AvailabilityResult | null>;
@@ -112,7 +112,7 @@ describe("useIdentityAvailability — portão anti-obsoleto (onda 11)", () => {
     checkAvailability.mockReturnValueOnce(pending.promise);
 
     const { result } = renderHook(() =>
-      useIdentityAvailability({ entityType: "user" }),
+      useIdentityAvailability({ entityType: "profile" }),
     );
 
     let p!: Promise<AvailabilityResult | null>;
@@ -135,7 +135,7 @@ describe("useIdentityAvailability — portão anti-obsoleto (onda 11)", () => {
     checkAvailability.mockReturnValueOnce(pending.promise);
 
     const { result } = renderHook(() =>
-      useIdentityAvailability({ entityType: "user" }),
+      useIdentityAvailability({ entityType: "profile" }),
     );
 
     let p!: Promise<AvailabilityResult | null>;
@@ -158,7 +158,7 @@ describe("useIdentityAvailability — portão anti-obsoleto (onda 11)", () => {
     checkAvailability.mockResolvedValueOnce(available("elena"));
 
     const { result } = renderHook(() =>
-      useIdentityAvailability({ entityType: "user" }),
+      useIdentityAvailability({ entityType: "profile" }),
     );
 
     await act(async () => {

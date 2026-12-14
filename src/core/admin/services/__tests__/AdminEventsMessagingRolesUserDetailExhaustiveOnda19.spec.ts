@@ -45,6 +45,12 @@ type QueryPayload = {
   count?: number | null;
 };
 
+type SingleQueryPayload = {
+  data: Row | null;
+  error: QueryPayload["error"];
+  count?: number | null;
+};
+
 const POSTGREST_DEFAULT_MAX_ROWS = 1000;
 
 const store = vi.hoisted(() => ({
@@ -185,15 +191,16 @@ class FakeBuilder implements PromiseLike<QueryPayload> {
     return { data: projected, error: null, count: filtered.length };
   }
 
-  maybeSingle(): Promise<QueryPayload> {
+  maybeSingle(): Promise<SingleQueryPayload> {
     const payload = this.execute();
     return Promise.resolve({
-      ...payload,
-      data: (payload.data?.[0] ?? null) as Row | null,
-    } as QueryPayload);
+      data: payload.data?.[0] ?? null,
+      error: payload.error,
+      count: payload.count,
+    });
   }
 
-  single(): Promise<QueryPayload> {
+  single(): Promise<SingleQueryPayload> {
     return this.maybeSingle();
   }
 

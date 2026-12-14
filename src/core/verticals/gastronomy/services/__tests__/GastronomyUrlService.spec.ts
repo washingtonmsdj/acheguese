@@ -25,14 +25,17 @@ describe('GastronomyUrlService', () => {
       }),
     ).toBe('/ba/salvador/rio-vermelho/empresas/cafe-central');
 
-    expect(
-      GastronomyUrlService.getCanonicalUrl({
-        id: 'biz-1',
-        slug: 'cafe-central',
-        geographic_path: '/br/ba/salvador/rio-vermelho',
-        community_alias: 'rio-vermelho',
-      }),
-    ).toBe('/ba/salvador/rio-vermelho/empresas/cafe-central');
+    // Linha legada com community_alias (fora do BusinessUrlContext atual):
+    // o territorio canonico vem do geographic_path, nunca do alias.
+    const legacyRow = {
+      id: 'biz-1',
+      slug: 'cafe-central',
+      geographic_path: '/br/ba/salvador/rio-vermelho',
+      community_alias: 'rio-vermelho',
+    };
+    expect(GastronomyUrlService.getCanonicalUrl(legacyRow)).toBe(
+      '/ba/salvador/rio-vermelho/empresas/cafe-central',
+    );
   });
 
   it('rejeita slugs com separadores para evitar path injection', () => {

@@ -25,7 +25,7 @@ describe("Business photos removal confirmation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remover foto 1" }));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Foto: Fachada");
     expect(fixture.remove).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Remover foto", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover foto" }));
     expect(fixture.remove).toHaveBeenCalledExactlyOnceWith("photo-test");
   });
 

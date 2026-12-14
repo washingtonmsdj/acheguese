@@ -171,7 +171,7 @@ class CookieManager {
 export class BrowserCookieStorage implements SupportedStorage {
   private readonly prefix: string;
 
-  constructor(prefix = AUTH_COOKIE_PREFIX) {
+  constructor(prefix: string = AUTH_COOKIE_PREFIX) {
     this.prefix = prefix;
   }
 

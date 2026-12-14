@@ -51,7 +51,8 @@ const profile = {
 } as ProfileRow;
 
 function contextFor(
-  getActiveProfile: ReturnType<typeof vi.fn> = vi.fn().mockResolvedValue(profile),
+  getActiveProfile: (userId: string) => Promise<ProfileRow | null> = async () =>
+    profile,
 ) {
   return getProfileContextAggregate({ userId: "user-1", getActiveProfile });
 }

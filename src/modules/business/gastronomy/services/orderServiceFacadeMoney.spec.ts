@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { OrderService, sanitizeFacadeMoney } from './OrderService';
+import { OrderService } from './OrderService';
+import { isValidMoney } from '@/core/mobility/delivery/order/sourceMetadata';
 import { OrderDeliverySSOTService } from '@/core/mobility/delivery/services/OrderDeliverySSOTService';
 import { OrderDeliveryLinkReadService } from '@/core/mobility/delivery/services/OrderDeliveryLinkReadService';
-import type { OrderRecord } from '@/core/mobility/delivery/order/types';
+import type {
+  OrderItemAddonSnapshot,
+  OrderRecord,
+} from '@/core/mobility/delivery/order/types';
 
 vi.mock('@/core/mobility/delivery/services/OrderDeliverySSOTService', () => ({
   OrderDeliverySSOTService: {
@@ -23,7 +27,7 @@ const mockedPricing = vi.mocked(OrderDeliveryLinkReadService.getLatestPricingByO
 
 function makeOrderRecord(
   sourceMetadata: Record<string, unknown>,
-  addons: Array<Record<string, unknown>>,
+  addons: OrderItemAddonSnapshot[],
 ): OrderRecord {
   return {
     id: 'order-1',
@@ -49,7 +53,18 @@ function makeOrderRecord(
       merchant_net_amount: null,
       courier_amount: null,
     },
-    settlement_context: {},
+    settlement_context: {
+      payment_mode: 'direct_to_merchant',
+      delivery_mode: 'merchant_own_fleet',
+      breakdown: {
+        items_total: 50,
+        delivery_fee: 7,
+        discount_total: 0,
+        order_total: 57,
+      },
+      settlement_execution_enabled: false,
+      settlement_reason: 'direct_to_merchant',
+    },
     items: [
       {
         id: 'item-1',
@@ -59,7 +74,7 @@ function makeOrderRecord(
         unit_price: 50,
         addons_total: 0,
         line_total: 50,
-        item_snapshot: { addons: addons as never },
+        item_snapshot: { addons },
         metadata: {},
         created_at: '2026-12-01T10:00:00.000Z',
         updated_at: '2026-12-01T10:00:00.000Z',
@@ -69,23 +84,26 @@ function makeOrderRecord(
     notes: null,
     created_at: '2026-12-01T10:00:00.000Z',
     updated_at: '2026-12-01T10:00:00.000Z',
-  } as OrderRecord;
+  };
 }
 
-describe('sanitizeFacadeMoney (onda 22)', () => {
+// sanitizeFacadeMoney (onda 22) nao existe mais no facade: o gate de
+// dinheiro de leitura atual e isValidMoney, SSOT em sourceMetadata
+// (finito, >= 0, no maximo 2 casas; string nao e dinheiro provado).
+describe('isValidMoney (gate atual do dinheiro de leitura)', () => {
   it('aceita numero finito >= 0 (zero e preco provado)', () => {
-    expect(sanitizeFacadeMoney(0)).toBe(0);
-    expect(sanitizeFacadeMoney(12.5)).toBe(12.5);
+    expect(isValidMoney(0)).toBe(true);
+    expect(isValidMoney(12.5)).toBe(true);
   });
 
-  it('rejeita negativo, NaN, infinito e nao-numero como ausencia (null)', () => {
-    expect(sanitizeFacadeMoney(-5)).toBeNull();
-    expect(sanitizeFacadeMoney(Number.NaN)).toBeNull();
-    expect(sanitizeFacadeMoney(Number.POSITIVE_INFINITY)).toBeNull();
-    expect(sanitizeFacadeMoney('12')).toBeNull();
-    expect(sanitizeFacadeMoney(null)).toBeNull();
-    expect(sanitizeFacadeMoney(undefined)).toBeNull();
-    expect(sanitizeFacadeMoney({})).toBeNull();
+  it('rejeita negativo, NaN, infinito e nao-numero', () => {
+    expect(isValidMoney(-5)).toBe(false);
+    expect(isValidMoney(Number.NaN)).toBe(false);
+    expect(isValidMoney(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(isValidMoney('12')).toBe(false);
+    expect(isValidMoney(null)).toBe(false);
+    expect(isValidMoney(undefined)).toBe(false);
+    expect(isValidMoney({})).toBe(false);
   });
 });
 
@@ -94,7 +112,7 @@ describe('OrderService facade — dinheiro de leitura (onda 22)', () => {
     mockedGetOrderById.mockReset();
     mockedListTimeline.mockReset();
     mockedPricing.mockReset();
-    mockedListTimeline.mockResolvedValue({ success: true, data: [] } as never);
+    mockedListTimeline.mockResolvedValue({ success: true, data: [] });
   });
 
   it('metadata negativa/NaN vira ausencia; custo negativo da corrida cai pro proximo candidato provado', async () => {
@@ -105,13 +123,20 @@ describe('OrderService facade — dinheiro de leitura (onda 22)', () => {
           delivery_items_subtotal: -50,
           delivery_fee_customer: Number.NaN,
           delivery_order_total: 57,
-          delivery_pricing: { courier_cost: -9, margin: -3 },
+          delivery_pricing: {
+            items_subtotal: 50,
+            fee_charged_to_customer: 7,
+            order_total: 57,
+            courier_cost: -9,
+            margin: -3,
+            currency: 'BRL',
+          },
         },
-        [{ name: 'Borda', unit_price: -4, quantity: 0 }],
+        [{ name: 'Borda', unit_price: -4, quantity: 0, total_price: 0 }],
       ),
-    } as never);
+    });
     // final_price negativo nao e custo provado; suggested_price valido e.
-    mockedPricing.mockResolvedValue({ final_price: -30, suggested_price: 12 } as never);
+    mockedPricing.mockResolvedValue({ final_price: -30, suggested_price: 12 });
 
     const result = await OrderService.getOrder('order-1');
 
@@ -133,11 +158,18 @@ describe('OrderService facade — dinheiro de leitura (onda 22)', () => {
       data: makeOrderRecord(
         {
           delivery_fee_customer: 10,
-          delivery_pricing: { courier_cost: null, margin: -3 },
+          delivery_pricing: {
+            items_subtotal: 50,
+            fee_charged_to_customer: 10,
+            order_total: 60,
+            courier_cost: null,
+            margin: -3,
+            currency: 'BRL',
+          },
         },
         [],
       ),
-    } as never);
+    });
     mockedPricing.mockResolvedValue(null);
 
     const result = await OrderService.getOrder('order-1');
@@ -155,12 +187,19 @@ describe('OrderService facade — dinheiro de leitura (onda 22)', () => {
           delivery_items_subtotal: 50,
           delivery_fee_customer: 10,
           delivery_order_total: 60,
-          delivery_pricing: { courier_cost: 8, margin: 2 },
+          delivery_pricing: {
+            items_subtotal: 50,
+            fee_charged_to_customer: 10,
+            order_total: 60,
+            courier_cost: 8,
+            margin: 2,
+            currency: 'BRL',
+          },
         },
-        [{ name: 'Queijo extra', unit_price: 5, quantity: 2 }],
+        [{ name: 'Queijo extra', unit_price: 5, quantity: 2, total_price: 10 }],
       ),
-    } as never);
-    mockedPricing.mockResolvedValue({ final_price: 9, suggested_price: 11 } as never);
+    });
+    mockedPricing.mockResolvedValue({ final_price: 9, suggested_price: 11 });
 
     const result = await OrderService.getOrder('order-1');
 

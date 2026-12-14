@@ -85,7 +85,6 @@ describe('MotoboyAuthorizationService', () => {
         sourceType: 'business',
         sourceId: 'business-id',
         locationId: 'valid-location-id',
-        planTier: 'business',
         userId: 'valid-user-id',
       });
 
@@ -98,7 +97,6 @@ describe('MotoboyAuthorizationService', () => {
       const result = await MotoboyAuthorizationService.canRequestDelivery({
         sourceType: 'business',
         locationId: 'valid-location-id',
-        planTier: 'business',
         userId: 'valid-user-id',
       });
 
@@ -111,7 +109,6 @@ describe('MotoboyAuthorizationService', () => {
         sourceType: 'business',
         sourceId: 'business-id',
         locationId: 'valid-location-id',
-        planTier: 'free',
         userId: 'valid-user-id',
       });
 
@@ -126,7 +123,6 @@ describe('MotoboyAuthorizationService', () => {
         sourceType: 'gastronomy',
         sourceId: 'gastronomy-id',
         locationId: 'valid-location-id',
-        planTier: 'gastronomy',
         userId: 'valid-user-id',
       });
 
@@ -137,7 +133,6 @@ describe('MotoboyAuthorizationService', () => {
       const result = await MotoboyAuthorizationService.canRequestDelivery({
         sourceType: 'gastronomy',
         locationId: 'valid-location-id',
-        planTier: 'gastronomy',
         userId: 'valid-user-id',
       });
 

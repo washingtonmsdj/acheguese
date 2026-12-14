@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { postService } from '@/core/posts/services';
+import { createOptionalOperationalAdminClient } from '../../helpers/operational-env';
 
 type JoinedLocation = {
   id: string;
@@ -41,17 +42,41 @@ function getLocationName(location: { name?: string } | null | undefined): string
   return location?.name ?? null;
 }
 
+// O cliente operacional nao tem o schema tipado, entao o embed de locations
+// e inferido como array; em runtime o many-to-one retorna objeto. Normaliza
+// os dois formatos com checagem real, sem cast.
+function normalizeJoinedLocation(value: unknown): JoinedLocation | null {
+  const candidate: unknown = Array.isArray(value) ? value[0] : value;
+  if (typeof candidate !== 'object' || candidate === null) return null;
+
+  const record: Record<string, unknown> = { ...candidate };
+  if (
+    typeof record.id !== 'string' ||
+    typeof record.name !== 'string' ||
+    typeof record.type !== 'string'
+  ) {
+    return null;
+  }
+
+  return {
+    id: record.id,
+    name: record.name,
+    type: record.type,
+    parent_id: typeof record.parent_id === 'string' ? record.parent_id : null,
+  };
+}
+
 afterAll(async () => {
   if (createdPostIds.length === 0) return;
 
-  const { supabaseAdmin } = await import('@/integrations/supabase');
+  const supabaseAdmin = createOptionalOperationalAdminClient();
   if (!supabaseAdmin) return;
 
   await supabaseAdmin.from('posts').delete().in('id', createdPostIds);
 });
 
 async function getValidProfileId(): Promise<string | null> {
-  const { supabaseAdmin } = await import('@/integrations/supabase');
+  const supabaseAdmin = createOptionalOperationalAdminClient();
   if (!supabaseAdmin) return null;
 
   const { data } = await supabaseAdmin
@@ -70,15 +95,15 @@ async function createTestPost(params: {
   location_id: string;
   reach?: 'street' | 'neighborhood' | 'city';
 }): Promise<CreatedPostRow> {
-  const { supabaseAdmin } = await import('@/integrations/supabase');
-  if (!supabaseAdmin) throw new Error('supabaseAdmin nao disponivel');
+  const supabaseAdmin = createOptionalOperationalAdminClient();
+  if (!supabaseAdmin) throw new Error('cliente admin operacional nao disponivel');
 
   const { data, error } = await supabaseAdmin
     .from('posts')
     .insert({
       author_profile_id: params.author_profile_id,
       content: params.content,
-      type: 'text',
+      type: 'post',
       location_id: params.location_id,
       reach: params.reach ?? 'neighborhood',
       images: [],
@@ -104,8 +129,19 @@ async function createTestPost(params: {
     .single();
 
   if (error) throw new Error(error.message);
+  if (!data) throw new Error('insert de post de teste nao retornou linha');
 
-  return data as CreatedPostRow;
+  return {
+    id: data.id,
+    author_profile_id: data.author_profile_id,
+    content: data.content,
+    type: data.type,
+    location_id: data.location_id,
+    reach: data.reach,
+    is_published: data.is_published,
+    created_at: data.created_at,
+    location: normalizeJoinedLocation(data.location),
+  };
 }
 
 describe('FASE 6 - SSOT Posts Runtime', () => {
@@ -273,7 +309,7 @@ describe('FASE 6 - SSOT Posts Runtime', () => {
 
   describe('location embed without hint - duplicated FK regression', () => {
     it('resolves the simple embed without ambiguity after FK cleanup', async () => {
-      const { supabaseAdmin } = await import('@/integrations/supabase');
+      const supabaseAdmin = createOptionalOperationalAdminClient();
       if (!supabaseAdmin) return;
 
       const { data, error } = await supabaseAdmin
@@ -295,7 +331,7 @@ describe('FASE 6 - SSOT Posts Runtime', () => {
       expect(data).toBeDefined();
 
       if (data && data.length > 0) {
-        expect(getLocationName(data[0].location as JoinedLocation | null)).toBe('Barra Teste Fase2');
+        expect(getLocationName(normalizeJoinedLocation(data[0].location))).toBe('Barra Teste Fase2');
       }
     }, 15000);
   });

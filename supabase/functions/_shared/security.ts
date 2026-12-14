@@ -259,7 +259,8 @@ export async function readJsonBody<T = unknown>(
   }
 
   const body = await readBodyText(req, options);
-  if (!body.ok) return body;
+  // === false (não !ok): estreita a união discriminada sem strictNullChecks.
+  if (body.ok === false) return body;
 
   try {
     return { ok: true, data: JSON.parse(body.data) as T };

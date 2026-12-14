@@ -13,7 +13,7 @@ test('debug - capture programs page content', async ({ page }) => {
   console.log('URL:', url);
 
   // Capturar todo o texto da página
-  const bodyText = await page.locator('body').evaluate(el => el.innerText.substring(0, 1000));
+  const bodyText = await page.locator('body').evaluate((el: HTMLElement) => el.innerText.substring(0, 1000));
   console.log('Page text:', bodyText);
 
   // Verificar headings

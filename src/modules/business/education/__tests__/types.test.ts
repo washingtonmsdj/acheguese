@@ -7,7 +7,7 @@ import type {
   EducationEvent,
   EducationLeadStatus,
   EducationProfileStatus,
-} from '../types';
+} from '@/core/education';
 
 describe('Education Types', () => {
   it('EducationProfile should accept valid data', () => {

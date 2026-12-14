@@ -19,7 +19,7 @@ export async function expectNoSeriousA11yViolations(
   await page
     .waitForFunction(
       () =>
-        document
+        document.documentElement
           .getAnimations({ subtree: true })
           .every(
             (animation) =>
