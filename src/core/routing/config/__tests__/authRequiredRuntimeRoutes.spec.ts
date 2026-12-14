@@ -47,14 +47,30 @@ describe("isPublicRuntimeRoute", () => {
     "/comercio",
     "/gastronomia",
     "/gastronomia/pizzaria-x",
+    "/agenda",
+    "/cultura",
+    "/populacao",
+    "/oportunidades",
     "/home-nordeste",
     "/home-nordeste/comercio",
   ])("publico sem runtime contextual %s", (pathname) => {
     expect(isPublicRuntimeRoute(pathname)).toBe(true);
   });
 
-  it.each(["/conta", "/central", "/empresas", "/mapa", "/login"])(
+  it.each(["/conta", "/central", "/empresas", "/mapa", "/login", "/ba/salvador"])(
     "fora do ramo publico %s",
+    (pathname) => {
+      expect(isPublicRuntimeRoute(pathname)).toBe(false);
+    },
+  );
+
+  // Causa raiz do crash da URL aposentada (2026-12-13): o prefixo aberto
+  // "/gastronomia/" classificava /gastronomia/:state/:city como superficie
+  // enxuta (sem SessionProvider), mas essa URL nao e rota do portal — ela
+  // cai na arvore AppLayout e quebrava no ErrorBoundary. So a pagina de
+  // estabelecimento do portal (um segmento) e superficie enxuta.
+  it.each(["/gastronomia/ba/salvador", "/gastronomia/ba/salvador/extra"])(
+    "URL aposentada module-first fora do ramo publico %s",
     (pathname) => {
       expect(isPublicRuntimeRoute(pathname)).toBe(false);
     },

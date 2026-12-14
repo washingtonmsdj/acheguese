@@ -25,17 +25,23 @@ const featureMap = read("docs/FEATURE-MAP.md");
 const homeInventory = read("docs/05-ux/HOME-INVENTORY.md");
 
 describe("MVP launch-scope alignment", () => {
-  it("keeps Business active with horizontal platform capabilities independent", () => {
-    expect(PRODUCT_MODULE_REGISTRY.business.status).toBe("active");
+  it("keeps the portal modules active with horizontal platform capabilities independent", () => {
+    // Decisao do dono 2026-12-13: o portal e a verdade - gastronomia,
+    // servicos e eventos sao servidos ao vivo pelo portal.
+    for (const moduleKey of [
+      "business",
+      "gastronomy",
+      "services",
+      "events",
+    ] as const) {
+      expect(PRODUCT_MODULE_REGISTRY[moduleKey].status, moduleKey).toBe("active");
+    }
 
     for (const moduleKey of [
       "community",
-      "gastronomy",
-      "services",
       "classifieds",
       "touristPoints",
       "jobs",
-      "events",
       "communityCommunication",
     ] as const) {
       expect(PRODUCT_MODULE_REGISTRY[moduleKey].status, moduleKey).toBe("paused");

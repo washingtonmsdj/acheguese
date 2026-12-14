@@ -14,6 +14,11 @@ describe("notification action lifecycle scope", () => {
     ["/ba/salvador/busca?q=cafe", "search"],
     ["/u/washington", "profiles"],
     ["/mensagens/business/thread-1", "messaging"],
+    ["/gastronomia/pedidos/order-1", "gastronomy"],
+    ["/central/empresas/business-1/gastronomia/pedidos/order-1", "gastronomy"],
+    ["/servicos/orcamentos/lead-1", "services"],
+    ["/central/profissional", "services"],
+    ["/eventos/event-1", "events"],
   ])("keeps active surface destination %s", (href, surface) => {
     expect(resolveNotificationActionTarget(href, "Abrir")).toEqual({
       href,
@@ -23,15 +28,10 @@ describe("notification action lifecycle scope", () => {
   });
 
   it.each([
-    ["/gastronomia/pedidos/order-1", "gastronomy"],
-    ["/central/empresas/business-1/gastronomia/pedidos/order-1", "gastronomy"],
-    ["/servicos/orcamentos/lead-1", "services"],
-    ["/central/profissional", "services"],
     ["/mobilidade/buscando/ride-1", "mobility"],
     ["/central/motorista/corridas", "mobility"],
     ["/central/motoboy/entregas", "mobility"],
     ["/classificados/item-1", "classifieds"],
-    ["/eventos/event-1", "events"],
     ["/planos", "billing"],
   ])("falls back to Notifications for paused surface destination %s (%s)", (href, surface) => {
     expect(resolveNotificationActionTarget(href, "Abrir")).toEqual({

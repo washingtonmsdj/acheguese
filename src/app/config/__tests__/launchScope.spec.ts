@@ -14,8 +14,13 @@ import {
 } from "../launchScope";
 
 describe("launchScope", () => {
-  it("keeps Business active as domain and certified horizontal capabilities active", () => {
-    expect(getActiveProductModules()).toEqual(["business"]);
+  it("keeps the portal-served modules active and certified horizontal capabilities active", () => {
+    expect(getActiveProductModules()).toEqual([
+      "business",
+      "gastronomy",
+      "services",
+      "events",
+    ]);
     expect(getActivePlatformCapabilities()).toEqual(
       expect.arrayContaining([
         "auth",
@@ -39,11 +44,18 @@ describe("launchScope", () => {
     expect(PLATFORM_CAPABILITY_REGISTRY.notifications.status).toBe("active");
     expect(PLATFORM_CAPABILITY_REGISTRY.messaging.status).toBe("active");
     expect(PRODUCT_MODULE_REGISTRY.business.status).toBe("active");
+    expect(PRODUCT_MODULE_REGISTRY.gastronomy.status).toBe("active");
+    expect(PRODUCT_MODULE_REGISTRY.services.status).toBe("active");
+    expect(PRODUCT_MODULE_REGISTRY.events.status).toBe("active");
 
     for (const enabled of [
       "home",
       "profiles",
       "business",
+      "gastronomy",
+      "services",
+      "events",
+      "communityEventsPreview",
       "map",
       "nearby",
       "search",
@@ -55,14 +67,10 @@ describe("launchScope", () => {
     for (const paused of [
       "community",
       "billing",
-      "gastronomy",
-      "services",
       "classifieds",
       "touristPoints",
       "education",
       "jobs",
-      "events",
-      "communityEventsPreview",
       "communication",
       "mobility",
       "coupons",
@@ -81,7 +89,15 @@ describe("launchScope", () => {
   it("keeps presentation metadata aligned without duplicating lifecycle ownership", () => {
     const activeIds = ACTIVE_MODULES.map((module) => module.id);
 
-    for (const activeId of ["business", "map", "nearby", "search"]) {
+    for (const activeId of [
+      "business",
+      "services",
+      "community-events",
+      "gastronomy",
+      "map",
+      "nearby",
+      "search",
+    ]) {
       expect(activeIds).toContain(activeId);
     }
 
@@ -89,11 +105,8 @@ describe("launchScope", () => {
       "community-feed",
       "community-groups",
       "community-recommendations",
-      "services",
       "classifieds",
-      "community-events",
       "jobs",
-      "gastronomy",
       "touristPoints",
       "mobility",
       "education",
@@ -113,11 +126,15 @@ describe("launchScope", () => {
     expect(getContextMessageFromPath("/ba/salvador/mapa")).toBe("Mapa de");
     expect(getContextMessageFromPath("/perto-de-mim")).toBe("Perto de");
     expect(getContextMessageFromPath("/ba/salvador/busca")).toBe("Buscar em");
+    expect(getContextMessageFromPath("/ba/salvador/servicos")).toBe(
+      "Exibindo serviços de",
+    );
+    expect(getContextMessageFromPath("/ba/salvador/gastronomia")).toBe(
+      "Gastronomia de",
+    );
 
-    expect(getContextMessageFromPath("/ba/salvador/servicos")).toBeNull();
     expect(getContextMessageFromPath("/ba/salvador/classificados")).toBeNull();
     expect(getContextMessageFromPath("/ba/salvador/comunidade")).toBeNull();
-    expect(getContextMessageFromPath("/ba/salvador/gastronomia")).toBeNull();
   });
 
   it("fails closed for helpers owned by paused parent modules", () => {
@@ -129,9 +146,12 @@ describe("launchScope", () => {
     ).toBe(false);
   });
 
-  it("keeps specialized vertical lifecycle independent from Business", () => {
+  it("aligns specialized verticals with the portal the owner shipped", () => {
     expect(isLaunchSurfaceEnabled("business")).toBe(true);
+    expect(isLaunchSurfaceEnabled("gastronomy")).toBe(true);
+    expect(isLaunchSurfaceEnabled("services")).toBe(true);
+    expect(isLaunchSurfaceEnabled("events")).toBe(true);
     expect(isLaunchSurfaceEnabled("education")).toBe(false);
-    expect(isLaunchSurfaceEnabled("gastronomy")).toBe(false);
+    expect(isLaunchSurfaceEnabled("jobs")).toBe(false);
   });
 });

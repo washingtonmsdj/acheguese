@@ -36,6 +36,19 @@ export interface ProductModuleLifecycle {
  * Horizontal capabilities (Search, Messaging, Map, Nearby, Auth, Profile,
  * Territory, Location, Notifications and Central) live in
  * platformCapabilityRegistry.ts.
+ *
+ * Launch alignment (decisao do dono, 2026-12-13): o portal do Complexo do
+ * Nordeste e a verdade publica. Estao ativos os modulos cujas superficies o
+ * portal serve hoje:
+ *   business   -> /comercio
+ *   gastronomy -> /gastronomia e /gastronomia/:slug
+ *   services   -> /servicos
+ *   events     -> /agenda
+ * As demais areas do portal (cultura, populacao, oportunidades) sao areas
+ * nativas do portal, sem chave de lifecycle propria. Seguem pausados os
+ * modulos cujas superficies o portal NAO serve (/classificados, /vagas,
+ * /educacao, /pontos-turisticos, /comunidade etc.): ativar um deles
+ * ligaria superficies de modulo que nao sao a realidade publica atual.
  */
 export const PRODUCT_MODULE_REGISTRY: Record<
   ProductModuleKey,
@@ -45,10 +58,10 @@ export const PRODUCT_MODULE_REGISTRY: Record<
 
   community: { status: "paused" },
   gastronomy: {
-    status: "paused",
+    status: "active",
     dependsOnProductModules: ["business"],
   },
-  services: { status: "paused" },
+  services: { status: "active" },
   classifieds: { status: "paused" },
   touristPoints: {
     status: "paused",
@@ -62,7 +75,7 @@ export const PRODUCT_MODULE_REGISTRY: Record<
     status: "paused",
     dependsOnProductModules: ["classifieds"],
   },
-  events: { status: "paused" },
+  events: { status: "active" },
   communication: {
     status: "paused",
     dependsOnProductModules: ["community"],

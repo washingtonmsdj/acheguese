@@ -33,13 +33,12 @@ const NON_INDEXABLE_PREFIXES = [
   "/busca",
   "/buscar",
 ];
+// Gastronomia, servicos e eventos (agenda) sao modulos ativos do portal
+// (decisao do dono 2026-12-13); so segmentos de modulos pausados vazam aqui.
 const DISABLED_ROUTE_SEGMENTS = new Set([
   "mobilidade",
   "comunidade",
-  "gastronomia",
-  "servicos",
   "classificados",
-  "eventos",
   "vagas",
   "educacao",
   "pontos-turisticos",
