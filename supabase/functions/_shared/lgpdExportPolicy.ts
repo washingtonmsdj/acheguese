@@ -39,10 +39,15 @@ export function redactUserMetadata(value: unknown): JsonRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
 
   const blockedKey =
-    /(token|secret|password|credential|authorization|api[_-]?key|refresh)/i;
+    /(token|secret|password|passwd|credential|authorization|api[_-]?key|refresh|session|cookie|bearer|private[_-]?key|(^|[_-])(auth|otp|pin)([_-]|$))/i;
+  const credentialValue =
+    /^(bearer\s+\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+)$/i;
   const result: JsonRecord = {};
   for (const [key, entry] of Object.entries(value as JsonRecord)) {
     if (blockedKey.test(key)) continue;
+    if (typeof entry === "string" && credentialValue.test(entry.trim())) {
+      continue;
+    }
     if (
       entry === null ||
       typeof entry === "string" ||
@@ -196,6 +201,28 @@ export function sanitizeOrders(
   });
 }
 
+export function sanitizeEvidenceUrls(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const urls: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string" || entry.length === 0) continue;
+    try {
+      const url = new URL(entry);
+      if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+      // Signed storage URLs carry credentials in the query string; the
+      // export keeps only the stable origin + path reference.
+      url.search = "";
+      url.hash = "";
+      url.username = "";
+      url.password = "";
+      urls.push(url.toString());
+    } catch {
+      continue;
+    }
+  }
+  return urls;
+}
+
 export function sanitizeReports(
   kind: string,
   rows: JsonRecord[],
@@ -208,7 +235,7 @@ export function sanitizeReports(
     severity: row.severity,
     title: row.title,
     description: row.description ?? row.details,
-    evidence_urls: row.evidence_urls,
+    evidence_urls: sanitizeEvidenceUrls(row.evidence_urls),
     status: row.status,
     reported_at: row.reported_at,
     reviewed_at: row.reviewed_at,

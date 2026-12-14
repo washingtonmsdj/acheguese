@@ -578,7 +578,7 @@ async function collectExport(
     "posts",
     supabaseAdmin,
     "posts",
-    "id,author_profile_id,content,type,image_url,video_url,images,location_id,likes_count,comments_count,tags,confirmations_count,is_verified,is_published,created_at,updated_at,reach,content_intent,display_format,distribution_channels,content_payload,is_hidden,is_removed,removed_reason,removed_at,shares_count",
+    "id,author_profile_id,content,type,image_url,video_url,images,location_id,likes_count,comments_count,tags,confirmations_count,is_verified,is_published,created_at,updated_at,reach,content_intent,display_format,distribution_channels,is_hidden,is_removed,removed_at,shares_count",
     "author_profile_id",
     profileIds,
   );
@@ -586,7 +586,7 @@ async function collectExport(
     "comments",
     supabaseAdmin,
     "comments",
-    "id,post_id,author_profile_id,content,parent_id,likes_count,replies_count,created_at,updated_at,is_best_answer,is_hidden,is_removed,removed_reason,removed_at",
+    "id,post_id,author_profile_id,content,parent_id,likes_count,replies_count,created_at,updated_at,is_best_answer,is_hidden,is_removed,removed_at",
     "author_profile_id",
     profileIds,
   );
@@ -691,7 +691,7 @@ async function collectExport(
     "direct_messages_sent",
     supabaseAdmin,
     "community_direct_messages",
-    "id,thread_id,sender_profile_id,body,is_removed,removed_at,removed_reason,created_at",
+    "id,thread_id,sender_profile_id,body,is_removed,removed_at,created_at",
     "sender_profile_id",
     profileIds,
   );
@@ -1181,14 +1181,14 @@ async function collectExport(
     orders: sanitizeOrders(ordersRaw, profileIdSet),
     billing: { subscriptions, transactions: billingTransactions },
     notifications: { in_app: notifications, email: emailLogs },
-    reports_submitted: [
+    reports_submitted: enforceSectionLimit("reports_submitted", [
       ...sanitizeReports("community", communityReports),
       ...sanitizeReports("direct_message", directMessageReports),
       ...sanitizeReports("review", reviewReports),
       ...sanitizeReports("ride", rideReports),
       ...sanitizeReports("vaga", vagaReports),
       ...sanitizeReports("group_message", groupMessageReports),
-    ],
+    ]),
     ai_activity: {
       image_generations: aiImageGenerations,
       tryon_generations: tryonGenerations,

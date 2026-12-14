@@ -5,7 +5,9 @@ import {
   enforceSectionLimit,
   mapAuthUser,
   redactUserMetadata,
+  sanitizeEvidenceUrls,
   sanitizeOrders,
+  sanitizeReports,
   sanitizeRides,
   type JsonRecord,
 } from "../../supabase/functions/_shared/lgpdExportPolicy";
@@ -146,6 +148,12 @@ describe("user-export-data pure LGPD policy fixtures", () => {
         refresh_token: "secret",
         apiKey: "secret",
         credential_hint: "secret",
+        session_id: "secret",
+        cookie: "secret",
+        otp_code: "123456",
+        auth_provider: "secret",
+        note: "Bearer abc.def.ghi",
+        jwt_like: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature",
         nested: { should: "not serialize" },
       }),
     ).toEqual({
@@ -192,6 +200,31 @@ describe("user-export-data pure LGPD policy fixtures", () => {
     ]);
     expect(JSON.stringify(mapped)).not.toContain("do-not-export");
     expect(JSON.stringify(mapped)).not.toContain("third-party@example.test");
+  });
+
+  it("strips signed-url credentials from report evidence urls", () => {
+    expect(
+      sanitizeEvidenceUrls([
+        "https://storage.example.test/evidence/a.png?token=signed-secret#frag",
+        "https://user:pass@storage.example.test/evidence/b.png?x=1",
+        "javascript:alert(1)",
+        "not-a-url",
+        42,
+      ]),
+    ).toEqual([
+      "https://storage.example.test/evidence/a.png",
+      "https://storage.example.test/evidence/b.png",
+    ]);
+    const [report] = sanitizeReports("community", [
+      {
+        reason: "spam",
+        evidence_urls: ["https://storage.example.test/e.png?token=secret"],
+      },
+    ]);
+    expect(report.evidence_urls).toEqual([
+      "https://storage.example.test/e.png",
+    ]);
+    expect(JSON.stringify(report)).not.toContain("secret");
   });
 
   it("fails closed when a section exceeds the canonical row bound", () => {
