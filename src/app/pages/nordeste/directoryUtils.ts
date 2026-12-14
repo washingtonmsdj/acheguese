@@ -1,4 +1,4 @@
-import { BUS_LINES, BUSINESSES, HOOD_LABELS, PLACES, type HoodSlug, type PlaceType, type TerritoryBusLine } from "./territoryContent";
+import { BUSINESSES, BUSINESS_GROUP_LABELS, BUS_LINES, HOOD_LABELS, PLACES, type BusinessGroup, type HoodSlug, type PlaceType, type TerritoryBusiness, type TerritoryBusLine } from "./territoryContent";
 
 /** Utilidades e contagens do diretório (fora do arquivo de componentes, por causa do fast refresh). */
 export function normalizeText(value: string): string {
@@ -79,4 +79,45 @@ export function groupBusLinesByHood(lines: readonly TerritoryBusLine[]): BusLine
     group.lines.sort((a, b) => a.code.localeCompare(b.code, "pt-BR", { numeric: true }));
   }
   return [...groups.values()];
+}
+
+export type BusinessHoodFilter = HoodSlug | "todos";
+export type BusinessGroupFilter = BusinessGroup | "todos";
+
+/**
+ * Filtro do diretorio de comercio (/comercio): busca sem acento por nome,
+ * categoria, grupo e endereco, combinada com bairro e grupo. Empresa do
+ * Complexo inteiro (hood "complexo") aparece em qualquer bairro. Grupo
+ * "comer" e "educacao" sao recortes do diretorio, nao as superficies
+ * /gastronomia (cardapio/pedido) nem /educacao (modulo pausado).
+ */
+export function filterBusinesses(
+  businesses: readonly TerritoryBusiness[],
+  query: string,
+  hood: BusinessHoodFilter,
+  group: BusinessGroupFilter,
+): TerritoryBusiness[] {
+  const terms = normalizeText(query).split(/\s+/).filter(Boolean);
+  return businesses.filter((business) => {
+    if (group !== "todos" && business.group !== group) return false;
+    if (hood !== "todos" && business.hood !== hood && business.hood !== "complexo") return false;
+    if (terms.length === 0) return true;
+    const haystack = normalizeText(
+      `${business.name} ${business.category} ${BUSINESS_GROUP_LABELS[business.group]} ${business.address}`,
+    );
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+/** Acoes de contato do card: so dado verificado vira link; vazio nao inventa canal. */
+export function businessContactHrefs(business: Pick<TerritoryBusiness, "phone" | "instagram" | "website">): {
+  phone?: string;
+  instagram?: string;
+  website?: string;
+} {
+  const hrefs: { phone?: string; instagram?: string; website?: string } = {};
+  if (business.phone) hrefs.phone = `tel:+55${business.phone.replace(/\D/g, "")}`;
+  if (business.instagram) hrefs.instagram = `https://www.instagram.com/${business.instagram.replace(/^@/, "")}/`;
+  if (business.website) hrefs.website = business.website;
+  return hrefs;
 }
