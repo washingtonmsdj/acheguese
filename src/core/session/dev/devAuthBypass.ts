@@ -24,6 +24,30 @@ export function isDevAuthBypassEnabled(): boolean {
 export const DEV_BYPASS_USER_ID = "00000000-0000-4000-8000-000000000001";
 export const DEV_BYPASS_DRIVER_PROFILE_ID =
   "00000000-0000-4000-8000-000000000002";
+export const DEV_BYPASS_MOTOBOY_PROFILE_ID =
+  "00000000-0000-4000-8000-000000000003";
+
+/**
+ * Which preserved mobility area the current page belongs to.
+ *
+ * The Central driver/motoboy subtrees share the same data seams
+ * (`useDriverProfileIdentity`, `useDriverDashboardBase`), and the seams
+ * cannot tell the areas apart by query scope alone — the entregas/ganhos
+ * layouts of BOTH areas run through the motorista-scoped dashboard hook.
+ * The route is the only uniform signal, so the dev gate resolves the area
+ * from the pathname (same prefixes as `core/mobility/routes/mobilityRoutes`).
+ * Pages remount on navigation, so resolving at render time is stable per
+ * page. Anything outside `/central/motoboy` keeps the original driver
+ * showcase behavior of the dev-bypass package.
+ */
+export type DevBypassArea = "motorista" | "motoboy";
+
+export function resolveDevBypassArea(): DevBypassArea {
+  if (typeof window === "undefined") return "motorista";
+  return window.location.pathname.startsWith("/central/motoboy")
+    ? "motoboy"
+    : "motorista";
+}
 
 export const DEV_BYPASS_USER: User = {
   id: DEV_BYPASS_USER_ID,

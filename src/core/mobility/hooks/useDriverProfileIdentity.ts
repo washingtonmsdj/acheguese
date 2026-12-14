@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin } from "@/core/auth/hooks/useIsAdmin";
 import { useSessionContext } from "@/core/session";
-import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  isDevAuthBypassEnabled,
+  resolveDevBypassArea,
+} from "@/core/session/dev/devAuthBypass";
 import { DEV_DRIVER_DATA } from "@/core/mobility/dev/devDriverMocks";
+import { DEV_MOTOBOY_DATA } from "@/core/mobility/dev/devMotoboyMocks";
 import type { DriverDataRecord } from "@/core/mobility/types/DriverDataRecord";
 import { DriverAvailabilityService } from "@/core/mobility/services/DriverAvailabilityService";
 import { MobilityRpcService } from "@/core/mobility/services/MobilityRpcService";
@@ -84,10 +88,16 @@ export function useDriverProfileIdentity({
   const driverProfileId = query.data?.profile_id ?? sessionDriverProfile?.id ?? null;
 
   if (devBypass) {
+    // The fixture persona follows the area being showcased: the motoboy
+    // subtree gets the delivery persona, everything else the driver one.
+    // Each persona carries its own profile id, which also partitions the
+    // dashboard react-query caches per area.
+    const devData =
+      resolveDevBypassArea() === "motoboy" ? DEV_MOTOBOY_DATA : DEV_DRIVER_DATA;
     return {
       user,
-      driverData: DEV_DRIVER_DATA,
-      driverProfileId: DEV_DRIVER_DATA.profile_id,
+      driverData: devData,
+      driverProfileId: devData.profile_id,
       sessionDriverProfile,
       isRegistered: true,
       isLoading: false,

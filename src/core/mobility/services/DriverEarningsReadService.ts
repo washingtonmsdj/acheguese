@@ -2,8 +2,12 @@ import {
   invokeSupabaseBroker,
   type SupabaseBrokerClient,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
-import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  DEV_BYPASS_MOTOBOY_PROFILE_ID,
+  isDevAuthBypassEnabled,
+} from "@/core/session/dev/devAuthBypass";
 import { buildDevDriverEarningRows } from "@/core/mobility/dev/devDriverMocks";
+import { buildDevMotoboyEarningRows } from "@/core/mobility/dev/devMotoboyMocks";
 import { parseFareMoney, sumFareAmounts } from "./fareMoney";
 
 export interface DriverEarningReadRow {
@@ -47,14 +51,19 @@ export class DriverEarningsReadService {
    * converge. mobility-rpc derives the driver from the authenticated user.
    */
   static async list(
-    _driverProfileId: string,
+    driverProfileId: string,
     options: { sinceIso?: string; limit?: number } = {},
     client?: SupabaseBrokerClient,
   ): Promise<DriverEarningReadRow[]> {
-    // DEV-ONLY bypass: weekly chart reads the same fixture rides as the
-    // dashboard history, so its sums close with the displayed totals.
+    // DEV-ONLY bypass: weekly chart reads the same fixture rides/deliveries
+    // as the dashboard history, so its sums close with the displayed
+    // totals. The profile id selects the persona's fixtures (motoboy vs
+    // driver); the production path below keeps ignoring it, as documented
+    // in the method comment above.
     if (isDevAuthBypassEnabled()) {
-      return buildDevDriverEarningRows(options.sinceIso);
+      return driverProfileId === DEV_BYPASS_MOTOBOY_PROFILE_ID
+        ? buildDevMotoboyEarningRows(options.sinceIso)
+        : buildDevDriverEarningRows(options.sinceIso);
     }
 
     const data = await invokeSupabaseBroker<EarningsPayload, DriverEarningsAction>({

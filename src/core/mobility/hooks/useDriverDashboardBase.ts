@@ -4,11 +4,18 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/core/auth/hooks/useIsAdmin";
-import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  isDevAuthBypassEnabled,
+  resolveDevBypassArea,
+} from "@/core/session/dev/devAuthBypass";
 import {
   buildDevDriverOffers,
   buildDevDriverRides,
 } from "@/core/mobility/dev/devDriverMocks";
+import {
+  buildDevMotoboyDeliveries,
+  buildDevMotoboyOffers,
+} from "@/core/mobility/dev/devMotoboyMocks";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { useDriverOperationalStatus } from "@/core/mobility/hooks/useDriverOperationalStatus";
 import { useDriverProfileIdentity } from "@/core/mobility/hooks/useDriverProfileIdentity";
@@ -170,7 +177,11 @@ export function useDriverDashboardBase({
     ],
     queryFn: async (): Promise<MobilityRide[]> => {
       if (!driverProfileId) return [];
-      if (devBypass) return buildDevDriverRides();
+      if (devBypass) {
+        return resolveDevBypassArea() === "motoboy"
+          ? buildDevMotoboyDeliveries()
+          : buildDevDriverRides();
+      }
       return (await getRidesByDriverProfile(driverProfileId)) as MobilityRide[];
     },
     enabled: !!user && !!driverProfileId,
@@ -189,7 +200,11 @@ export function useDriverDashboardBase({
     ],
     queryFn: async (): Promise<MobilityRide[]> => {
       if (!driverProfileId) return [];
-      if (devBypass) return buildDevDriverOffers();
+      if (devBypass) {
+        return resolveDevBypassArea() === "motoboy"
+          ? buildDevMotoboyOffers()
+          : buildDevDriverOffers();
+      }
       if (!canAcceptRideOffers && !canAcceptDeliveryOffers) return [];
 
       const { MobilityOfferService } = await import(

@@ -12,11 +12,12 @@ import { getActiveTerritoryNavigationModeIds } from "@/app/config/territoryNavig
 
 import * as P from "../activeCentralLazyImports";
 
-// DEV-ONLY (frente/dev-bypass): the driver subtree below is preserved code
-// that the active MVP tree deliberately does not route. It is wired here
-// only while the dev auth bypass gate is on (DEV + VITE_DEV_BYPASS_AUTH=1 in
-// an unversioned .env.local); with the gate off, none of these routes exist
-// and this tree is exactly the production one.
+// DEV-ONLY (frente/dev-bypass + dev-bypass-motoboy): the driver and motoboy
+// subtrees below are preserved code that the active MVP tree deliberately
+// does not route. They are wired here only while the dev auth bypass gate
+// is on (DEV + VITE_DEV_BYPASS_AUTH=1 in an unversioned .env.local); with
+// the gate off, none of these routes exist and this tree is exactly the
+// production one.
 const DevDriverGuard = lazy(
   () => import("@/modules/central/guards/DriverGuard"),
 );
@@ -39,6 +40,26 @@ const DevCentralMotoristaGanhosPage = lazy(
 const DevCentralMotoristaConfiguracoesPage = lazy(
   () =>
     import("@/modules/central/pages/motorista/CentralMotoristaConfiguracoesPage"),
+);
+const DevCentralMotoboyPage = lazy(
+  () => import("@/modules/central/pages/CentralMotoboyPage"),
+);
+const DevCentralMotoboyCadastroPage = lazy(
+  () => import("@/modules/central/pages/motoboy/CentralMotoboyCadastroPage"),
+);
+const DevCentralMotoboyDisponibilidadePage = lazy(
+  () =>
+    import("@/modules/central/pages/motoboy/CentralMotoboyDisponibilidadePage"),
+);
+const DevCentralMotoboyEntregasPage = lazy(
+  () => import("@/modules/central/pages/motoboy/CentralMotoboyEntregasPage"),
+);
+const DevCentralMotoboyGanhosPage = lazy(
+  () => import("@/modules/central/pages/motoboy/CentralMotoboyGanhosPage"),
+);
+const DevCentralMotoboyConfiguracoesPage = lazy(
+  () =>
+    import("@/modules/central/pages/motoboy/CentralMotoboyConfiguracoesPage"),
 );
 
 /**
@@ -173,6 +194,32 @@ export function CentralRoutes() {
               <Route
                 path="motorista/configuracoes"
                 element={<DevCentralMotoristaConfiguracoesPage />}
+              />
+            </Route>
+          ) : null}
+
+          {devBypass ? (
+            <Route element={<DevDriverGuard service="motoboy" />}>
+              <Route path="motoboy" element={<DevCentralMotoboyPage />} />
+              <Route
+                path="motoboy/cadastro"
+                element={<DevCentralMotoboyCadastroPage />}
+              />
+              <Route
+                path="motoboy/disponibilidade"
+                element={<DevCentralMotoboyDisponibilidadePage />}
+              />
+              <Route
+                path="motoboy/entregas"
+                element={<DevCentralMotoboyEntregasPage />}
+              />
+              <Route
+                path="motoboy/ganhos"
+                element={<DevCentralMotoboyGanhosPage />}
+              />
+              <Route
+                path="motoboy/configuracoes"
+                element={<DevCentralMotoboyConfiguracoesPage />}
               />
             </Route>
           ) : null}
