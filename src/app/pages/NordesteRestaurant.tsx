@@ -667,8 +667,13 @@ function PlaceJsonLd({ place, hasMenuOnline }: { place: FoodPlace; hasMenuOnline
     sameAs: place.instagram ? [instagramHref(place.instagram)] : undefined,
     hasMenu: hasMenuOnline ? url : undefined,
   };
-  const json = JSON.stringify(data).replace(/</g, "\\u003c");
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+  const json = JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />; // SAFE: JSON-LD serializado com <, >, & e U+2028/U+2029 escapados; sem HTML de usuário
 }
 
 /** Mede a altura do cabeçalho fixo para as barras sticky da página ficarem logo abaixo dele. */
