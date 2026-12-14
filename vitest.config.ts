@@ -45,14 +45,10 @@ export default defineConfig(({ mode }) => ({
         "**/*.config.*",
         "**/dist/**",
       ],
-      thresholds: {
-        global: {
-          branches: 80,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-      },
+      // Sem thresholds aqui: o gate real é `npm run test:coverage`
+      // (tools/release/run-coverage.mjs), com seleção unitária pura dos
+      // roots ativos e pisos medidos. Os antigos 80% globais nunca foram
+      // executados por script nenhum e reprovariam qualquer seleção real.
     },
   },
   resolve: {
