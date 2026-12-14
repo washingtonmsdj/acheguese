@@ -298,7 +298,7 @@ export function GastronomyPage() {
               <aside className="nh-fd-soon" aria-label="Aviso sobre cardápios">
                 <span className="nh-fd-soon-icon" aria-hidden="true"><Line d={I.book} size={22} /></span>
                 <p>
-                  <strong>Cardápios online chegando.</strong> Cada estabelecimento terá o seu, com pedido pronto para o WhatsApp.
+                  <strong>Nenhum cardápio online publicado ainda.</strong> Quando um estabelecimento publicar o seu, ele aparece aqui com pedido pronto para o WhatsApp.
                   Por enquanto, chame o lugar e peça direto.
                 </p>
               </aside>
@@ -500,7 +500,7 @@ function FilterGroups({ kind, hood, onlyWhats, onlyInsta, onlyOpen, onlyMenu, on
           </button>
           <button type="button" className="nh-fd-opt" aria-pressed={onlyMenu} disabled={MENU_COUNT === 0} onClick={() => set({ cardapio: onlyMenu ? null : "1" })}>
             <span className="nh-fd-opt-icon"><Line d={I.book} size={16} /></span>
-            <span className="nh-fd-opt-label">Cardápio online{MENU_COUNT === 0 ? " · em breve" : ""}</span>
+            <span className="nh-fd-opt-label">Cardápio online{MENU_COUNT === 0 ? " · nenhum ainda" : ""}</span>
           </button>
           <button type="button" className="nh-fd-opt" aria-pressed={onlyWhats} onClick={() => set({ whats: onlyWhats ? null : "1" })}>
             <span className="nh-fd-opt-icon"><Line d={I.whats} size={16} /></span>
@@ -512,7 +512,7 @@ function FilterGroups({ kind, hood, onlyWhats, onlyInsta, onlyOpen, onlyMenu, on
           </button>
           <button type="button" className="nh-fd-opt" aria-pressed={onlyOpen} disabled={!HAS_HOURS} onClick={() => set({ aberto: onlyOpen ? null : "1" })}>
             <span className="nh-fd-opt-icon"><Line d={I.clock} size={16} /></span>
-            <span className="nh-fd-opt-label">Aberto agora{HAS_HOURS ? "" : " · em breve"}</span>
+            <span className="nh-fd-opt-label">Aberto agora{HAS_HOURS ? "" : " · sem horários ainda"}</span>
           </button>
         </div>
       </div>
