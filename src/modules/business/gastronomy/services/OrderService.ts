@@ -14,6 +14,7 @@ import { parseFareMoney } from '@/core/mobility/services/fareMoney';
 import {
   asDeliveryOrderSourceMetadata,
   buildDeliveryPricingSnapshot,
+  isValidMoney,
 } from '@/core/mobility/delivery/order/sourceMetadata';
 import { LOGISTICS_STATUS, type LogisticsStatus } from '@/core/mobility/delivery/logistics/types';
 import { FINANCIAL_STATUS } from '@/core/mobility/delivery/payment-context/types';
@@ -243,7 +244,16 @@ function getDeliveryPricingNumber(
   const pricing = metadata.delivery_pricing;
   if (!pricing) return null;
   const value = key === 'courier_cost' ? pricing.courier_cost : pricing.margin;
+  // Custo negativo/corrompido nao e custo provado: vira ausencia e o
+  // enrich cai para o proximo candidato. Margem negativa e legitima.
+  if (key === 'courier_cost') return isValidMoney(value) ? value : null;
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function sanitizeAddonQuantity(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : 1;
 }
 
 function mapOrderItem(item: OrderItemRecord): OrderItem & { addons: OrderItemAddon[] } {
@@ -268,8 +278,9 @@ function mapOrderItem(item: OrderItemRecord): OrderItem & { addons: OrderItemAdd
       order_item_id: item.id,
       addon_id: addon.addon_id ?? null,
       addon_name: addon.name,
-      addon_price: addon.unit_price,
-      quantity: addon.quantity,
+      // Snapshot corrompido nao vaza dinheiro/quantidade invalidos pra tela.
+      addon_price: isValidMoney(addon.unit_price) ? addon.unit_price : 0,
+      quantity: sanitizeAddonQuantity(addon.quantity),
       created_at: item.created_at,
     })),
   };

@@ -152,6 +152,24 @@ describe('OrderService facade — dinheiro de leitura (onda 22)', () => {
     expect(addon?.quantity).toBe(1);
   });
 
+  it('addon com preco >2 casas/NaN e quantidade fracionaria e sanitizado', async () => {
+    mockedGetOrderById.mockResolvedValue({
+      success: true,
+      data: makeOrderRecord({}, [
+        { name: 'X', unit_price: 1.234, quantity: 1.9, total_price: 0 },
+        { name: 'Y', unit_price: Number.NaN, quantity: -2, total_price: 0 },
+      ]),
+    });
+    mockedPricing.mockResolvedValue(null);
+
+    const result = await OrderService.getOrder('order-1');
+
+    expect(result.data?.items[0].addons[0].addon_price).toBe(0);
+    expect(result.data?.items[0].addons[0].quantity).toBe(1);
+    expect(result.data?.items[0].addons[1].addon_price).toBe(0);
+    expect(result.data?.items[0].addons[1].quantity).toBe(1);
+  });
+
   it('margem negativa legitima do pricing e preservada quando nao ha custo de corrida', async () => {
     mockedGetOrderById.mockResolvedValue({
       success: true,
