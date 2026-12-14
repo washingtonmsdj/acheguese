@@ -7,6 +7,7 @@
  */
 
 import { logger } from '@/shared/utils/logger';
+import { formatCurrencyFromCents } from '@/shared/utils/currency';
 import {
   readSupabaseFunctionHttpErrorBody,
   resolveSupabaseFunctionErrorMessage,
@@ -399,10 +400,13 @@ export class EmailService {
     nextBillingDate: string;
   }): EmailTemplate {
     const invoiceUrl = requireHttpsUrl(payment.invoiceUrl);
-    const formattedAmount = new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: payment.currency,
-    }).format(payment.amount / 100);
+    const formattedAmount = formatCurrencyFromCents(
+      payment.amount,
+      payment.currency,
+    );
+    if (formattedAmount === null) {
+      throw new Error('Valor de pagamento inválido para confirmação.');
+    }
 
     return {
       subject: 'Pagamento confirmado',

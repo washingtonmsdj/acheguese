@@ -42,12 +42,6 @@ export interface PostDraftSnapshot {
 
 export type PostDraftPayload = Omit<PostDraftSnapshot, "updatedAt">;
 
-type PersistedPostDraftSnapshot = PostDraftPayload & {
-  updatedAt?: number;
-  /** Legacy v1 timestamp. Never expose this outside the storage parser. */
-  savedAt?: number;
-};
-
 function keyFor(profileId: string): string {
   return `${STORAGE_PREFIX}${profileId}`;
 }
@@ -60,26 +54,103 @@ function isBrowser(): boolean {
   return typeof window !== "undefined" && !!window.localStorage;
 }
 
+const DISTRIBUTION_LEVELS = ["street", "neighborhood", "region", "city"] as const;
+const PROBLEM_SEVERITIES = ["baixa", "media", "alta", "critica"] as const;
+const PROBLEM_RECURRENCES = ["pontual", "frequente", "constante"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function textField(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function enumField<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+): T | null {
+  return typeof value === "string" && (allowed as readonly string[]).includes(value)
+    ? (value as T)
+    : null;
+}
+
+/**
+ * O snapshot vem de localStorage (JSON.parse): o cast antigo deixava campo
+ * corrompido atravessar e quebrar hasMeaningfulDraft/composer (.trim em
+ * nao-string, pollOptions nao-array). Construcao explicita: campo sem tipo
+ * provado descarta o rascunho inteiro em vez de inventar texto; chave
+ * desconhecida nao atravessa.
+ */
 function canonicalizePersistedSnapshot(
-  parsed: PersistedPostDraftSnapshot,
+  parsed: unknown,
 ): PostDraftSnapshot | null {
+  if (!isRecord(parsed)) return null;
+
   const updatedAt =
     typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt)
       ? parsed.updatedAt
       : typeof parsed.savedAt === "number" && Number.isFinite(parsed.savedAt)
         ? parsed.savedAt
         : null;
-
   if (updatedAt === null) return null;
 
-  const {
-    updatedAt: _persistedUpdatedAt,
-    savedAt: _legacySavedAt,
-    ...payload
-  } = parsed;
+  const intent = textField(parsed.intent);
+  const distributionLevel = enumField(parsed.distributionLevel, DISTRIBUTION_LEVELS);
+  const genericDescription = textField(parsed.genericDescription);
+  const pollQuestion = textField(parsed.pollQuestion);
+  const pollOptions =
+    Array.isArray(parsed.pollOptions) &&
+    parsed.pollOptions.every((option) => typeof option === "string")
+      ? (parsed.pollOptions as string[])
+      : null;
+  const problemLocation = textField(parsed.problemLocation);
+  const problemCategory = textField(parsed.problemCategory);
+  const problemSeverity = enumField(parsed.problemSeverity, PROBLEM_SEVERITIES);
+  const problemRecurrence = enumField(parsed.problemRecurrence, PROBLEM_RECURRENCES);
+  const problemDescription = textField(parsed.problemDescription);
+  const eventDate = textField(parsed.eventDate);
+  const eventTime = textField(parsed.eventTime);
+  const eventPlace = textField(parsed.eventPlace);
+  const eventLimit = textField(parsed.eventLimit);
+  const eventDescription = textField(parsed.eventDescription);
+
+  if (
+    intent === null ||
+    distributionLevel === null ||
+    genericDescription === null ||
+    pollQuestion === null ||
+    pollOptions === null ||
+    problemLocation === null ||
+    problemCategory === null ||
+    problemSeverity === null ||
+    problemRecurrence === null ||
+    problemDescription === null ||
+    eventDate === null ||
+    eventTime === null ||
+    eventPlace === null ||
+    eventLimit === null ||
+    eventDescription === null
+  ) {
+    return null;
+  }
 
   return {
-    ...payload,
+    intent,
+    distributionLevel,
+    genericDescription,
+    pollQuestion,
+    pollOptions: [...pollOptions],
+    problemLocation,
+    problemCategory,
+    problemSeverity,
+    problemRecurrence,
+    problemDescription,
+    eventDate,
+    eventTime,
+    eventPlace,
+    eventLimit,
+    eventDescription,
     updatedAt,
   };
 }
@@ -122,8 +193,8 @@ export async function loadPostDraft(
     const plaintext = await decryptString(scope, raw);
     if (!plaintext) return null;
 
-    const parsed = JSON.parse(plaintext) as PersistedPostDraftSnapshot;
-    if (!parsed || typeof parsed !== "object") return null;
+    const parsed: unknown = JSON.parse(plaintext);
+    if (!isRecord(parsed)) return null;
 
     const canonical = canonicalizePersistedSnapshot(parsed);
     if (!canonical) return null;

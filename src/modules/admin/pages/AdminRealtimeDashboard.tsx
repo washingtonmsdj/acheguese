@@ -246,7 +246,9 @@ export default function AdminRealtimeDashboard() {
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-bold text-success">
-                        {formatCurrency(ride.current_price)}
+                        {ride.current_price != null
+                          ? formatCurrency(ride.current_price)
+                          : "Sem valor"}
                       </p>
                     </div>
                   </div>

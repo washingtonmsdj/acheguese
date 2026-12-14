@@ -22,6 +22,7 @@ import {
   AdminErrorState,
 } from "@/core/admin/components";
 import { Badge } from "@/shared/components/ui/badge";
+import { formatBrl } from "@/shared/utils/currency";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import {
@@ -498,7 +499,7 @@ export default function AdminMotoboyOperations() {
                     </TableCell>
                     <TableCell>
                       {parseFareMoney(delivery.suggested_price) != null
-                        ? `R$ ${(parseFareMoney(delivery.suggested_price) as number).toFixed(2)}`
+                        ? formatBrl(parseFareMoney(delivery.suggested_price) as number)
                         : "—"}
                     </TableCell>
                     <TableCell>{slaBadge(sla, delivery.status) ?? <span className="text-xs text-muted-foreground">{sla}min</span>}</TableCell>

@@ -37,6 +37,7 @@ import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBu
 import { LazyMiniMap } from "@/core/maps/components/LazyMiniMap";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
 import { SafeLink } from "@/shared/components/security/SafeLink";
+import { formatBrl } from "@/shared/utils/currency";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import {
   buildFacebookUrl,
@@ -98,12 +99,7 @@ function SectionTitle({
   );
 }
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(price);
-}
+const formatPrice = formatBrl;
 
 function humanizeLabel(value: string) {
   return value

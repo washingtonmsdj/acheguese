@@ -72,28 +72,38 @@ describe("buildDeliveryPricingSnapshot (onda 23)", () => {
   });
 
   it("courier_cost sem prova vira ausencia (null), nunca custo negativo nem NaN", () => {
+    // A margem afirmada nasceu do custo corrompido: cai junto, senao
+    // sobreviveria inflada (fee - custo negativo) sem custo que a prove.
+    for (const courierCost of [-5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const snapshot = buildDeliveryPricingSnapshot({ ...validInput, courierCost });
+      expect(snapshot.courier_cost).toBeNull();
+      expect(snapshot.margin).toBeNull();
+    }
     expect(
-      buildDeliveryPricingSnapshot({ ...validInput, courierCost: -5 }).courier_cost,
-    ).toBeNull();
-    expect(
-      buildDeliveryPricingSnapshot({ ...validInput, courierCost: Number.NaN }).courier_cost,
-    ).toBeNull();
-    expect(
-      buildDeliveryPricingSnapshot({ ...validInput, courierCost: Number.POSITIVE_INFINITY })
-        .courier_cost,
-    ).toBeNull();
-    expect(
-      buildDeliveryPricingSnapshot({ ...validInput, courierCost: 0 }).courier_cost,
+      buildDeliveryPricingSnapshot({ ...validInput, courierCost: 0, margin: 10 }).courier_cost,
     ).toBe(0);
   });
 
   it("margin negativa finita e prejuizo real e segue valendo; sem prova vira null", () => {
-    expect(buildDeliveryPricingSnapshot({ ...validInput, margin: -3.333 }).margin).toBe(-3.33);
+    // Prejuizo real fecha a conta: fee 10 - courier 13.33 = -3.33.
     expect(
-      buildDeliveryPricingSnapshot({ ...validInput, margin: Number.NaN }).margin,
-    ).toBeNull();
+      buildDeliveryPricingSnapshot({ ...validInput, courierCost: 13.333, margin: -3.333 })
+        .margin,
+    ).toBe(-3.33);
+    // Margem sem prova cai sozinha; o custo provado fica.
+    for (const margin of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      const snapshot = buildDeliveryPricingSnapshot({ ...validInput, margin });
+      expect(snapshot.margin).toBeNull();
+      expect(snapshot.courier_cost).toBe(5.55);
+    }
+  });
+
+  it("courier ausente nao derruba margem provada; margem divergente lanca", () => {
     expect(
-      buildDeliveryPricingSnapshot({ ...validInput, margin: Number.POSITIVE_INFINITY }).margin,
-    ).toBeNull();
+      buildDeliveryPricingSnapshot({ ...validInput, courierCost: null, margin: 4.45 }).margin,
+    ).toBe(4.45);
+    expect(() =>
+      buildDeliveryPricingSnapshot({ ...validInput, margin: 99 }),
+    ).toThrow(/margin/);
   });
 });

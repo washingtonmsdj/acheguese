@@ -188,3 +188,98 @@ describe('EntitlementResolver - Contract Tests', () => {
     });
   });
 });
+
+describe('EntitlementResolver - contract_snapshot cast audit', () => {
+  beforeEach(() => {
+    maybeSingle.mockReset();
+  });
+
+  function subscriptionWith(contractSnapshot: unknown) {
+    // 1a leitura: assinatura; 2a: catalogo publicado ausente (snapshot decide).
+    maybeSingle
+      .mockResolvedValueOnce({
+        data: {
+          id: 'sub-1',
+          plan_code: 'free',
+          status_v2: 'active',
+          subscription_scope: 'user',
+          current_period_end: null,
+          contract_snapshot: contractSnapshot,
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: null });
+  }
+
+  it('campo corrompido nao concede entitlement nem vaza chave', async () => {
+    subscriptionWith({
+      catalog_item: {
+        entitlements: {
+          canUsePromotions: 'false',
+          canUseCoupons: true,
+          maxMenuItems: -1,
+          injected: true,
+        },
+      },
+      overrides: {
+        canUseAdvancedAnalytics: 'yes',
+        maxImages: '999',
+        canUsePremiumSite: true,
+        planTier: 'delivery',
+        isActive: false,
+      },
+    });
+
+    const resolved = await EntitlementResolver.resolve({
+      user_id: TEST_USER_ID,
+      subscription_scope: 'user',
+    });
+
+    expect(resolved.canUsePromotions).toBe(false);
+    expect(resolved.canUseCoupons).toBe(true);
+    expect(resolved.maxMenuItems).toBe(20);
+    expect(resolved.canUseAdvancedAnalytics).toBe(false);
+    expect(resolved.maxImages).toBe(5);
+    expect(resolved.canUsePremiumSite).toBe(resolved.canUsePremiumPublicPage);
+    expect(resolved.planTier).toBe('free');
+    expect(resolved.isActive).toBe(true);
+    expect(resolved).not.toHaveProperty('injected');
+  });
+
+  it('policy snake_case corrompida cai para o baseline do tier', async () => {
+    subscriptionWith({
+      catalog_item: {
+        catalog_entitlement_policy: [
+          {
+            can_use_promotions: 'false',
+            max_menu_items: -5,
+            additional_entitlements: {
+              canUseCoupons: 'false',
+              maxCombos: 2.5,
+            },
+          },
+        ],
+      },
+    });
+
+    const resolved = await EntitlementResolver.resolve({
+      user_id: TEST_USER_ID,
+      subscription_scope: 'user',
+    });
+
+    expect(resolved.canUsePromotions).toBe(false);
+    expect(resolved.maxMenuItems).toBe(20);
+    expect(resolved.canUseCoupons).toBe(false);
+    expect(resolved.maxCombos).toBe(0);
+  });
+
+  it('snapshot nao-objeto nao quebra nem concede', async () => {
+    subscriptionWith('delivery');
+    const resolved = await EntitlementResolver.resolve({
+      user_id: TEST_USER_ID,
+      subscription_scope: 'user',
+    });
+    expect(resolved.planTier).toBe('free');
+    expect(resolved.canUseMotoboyNetwork).toBe(false);
+  });
+});

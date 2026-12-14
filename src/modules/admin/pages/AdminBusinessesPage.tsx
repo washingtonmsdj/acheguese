@@ -26,7 +26,8 @@ import {
   TableRow,
 } from '@/shared/components/ui/table';
 import { useBusinesses, useToggleBusinessStatus } from '@/modules/admin/hooks/useAdmin';
-import { Search, Building2, DollarSign, ShoppingCart, Bike } from 'lucide-react';
+import { Search, Building2, ShoppingCart, Bike } from 'lucide-react';
+import { formatBrl } from '@/shared/utils/currency';
 import { Skeleton } from '@/shared/components/ui/skeleton';
 import { format } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
@@ -169,8 +170,7 @@ export function AdminBusinessesPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <DollarSign className="h-3 w-3 text-muted-foreground" />
-                        {business.total_revenue.toFixed(2)}
+                        {formatBrl(business.total_revenue)}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">

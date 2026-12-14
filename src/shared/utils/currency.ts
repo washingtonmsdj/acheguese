@@ -1,8 +1,14 @@
 /**
- * SSOT para formatação monetária (BRL) no sistema.
+ * SSOT para formatação monetária no sistema.
  *
  * Todos os módulos devem consumir formatBrl/formatBrlCompact daqui.
- * Nunca duplicar Intl.NumberFormat em componentes ou módulos.
+ * Nunca duplicar Intl.NumberFormat de moeda em componentes ou módulos
+ * (travado por tests/architecture/money-ssot.test.ts).
+ *
+ * Fail-closed: valor não-finito nunca vira "R$ NaN"/"R$ ∞" exibido
+ * como verdade — formatBrl* lança RangeError e quem exibe ausência
+ * decide o rótulo antes (parseFareMoney/menuMoney viram null).
+ * Centavos precisam ser inteiro seguro: 123.4 centavos não é dinheiro.
  */
 
 const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', {
@@ -24,26 +30,109 @@ const BRL_NO_CENTS_FORMATTER = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 0,
 });
 
+function assertFiniteAmount(value: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new RangeError(`Valor monetário inválido: ${String(value)}`);
+  }
+  // -0 não é dívida de zero: nunca "-R$ 0,00".
+  return value === 0 ? 0 : value;
+}
+
+function assertCents(valueInCents: number): number {
+  if (!Number.isSafeInteger(valueInCents)) {
+    throw new RangeError(
+      `Centavos inválidos (inteiro seguro esperado): ${String(valueInCents)}`,
+    );
+  }
+  return valueInCents === 0 ? 0 : valueInCents;
+}
+
 export function formatBrl(value: number): string {
-  return BRL_FORMATTER.format(value);
+  return BRL_FORMATTER.format(assertFiniteAmount(value));
 }
 
 export function formatBrlNoCents(value: number): string {
-  return BRL_NO_CENTS_FORMATTER.format(value);
+  return BRL_NO_CENTS_FORMATTER.format(assertFiniteAmount(value));
 }
 
 export function formatBrlFromCents(valueInCents: number): string {
-  return formatBrl(valueInCents / 100);
+  return formatBrl(assertCents(valueInCents) / 100);
 }
 
 export function formatBrlFromCentsNoCents(valueInCents: number): string {
-  return formatBrlNoCents(valueInCents / 100);
+  return formatBrlNoCents(assertCents(valueInCents) / 100);
 }
 
 export function formatBrlCompact(value: number): string {
-  if (value >= 1000) {
-    return BRL_COMPACT_FORMATTER.format(value);
+  const amount = assertFiniteAmount(value);
+  if (Math.abs(amount) >= 1000) {
+    return BRL_COMPACT_FORMATTER.format(amount);
   }
 
-  return formatBrl(value);
+  return formatBrl(amount);
+}
+
+/**
+ * Moeda dinâmica (catálogo/billing/engagement): centavos inteiros
+ * seguros + código ISO de 3 letras. Código inválido, centavo
+ * fracionado ou não-finito vira null (ausência declarada de quem
+ * chama), nunca RangeError derrubando a tela nem "XYZ 12.34"
+ * fabricado. Código ausente/vazio é BRL, contrato dos chamadores.
+ */
+export function formatCurrencyFromCents(
+  amountCents: unknown,
+  currencyCode?: unknown,
+): string | null {
+  if (!Number.isSafeInteger(amountCents)) return null;
+  const code =
+    currencyCode === null || currencyCode === undefined || currencyCode === ''
+      ? 'BRL'
+      : typeof currencyCode === 'string'
+        ? currencyCode.trim().toUpperCase()
+        : '';
+  if (!/^[A-Z]{3}$/.test(code)) return null;
+  try {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: code,
+    }).format((amountCents as number) / 100);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Arredondamento canônico para 2 casas (cálculo interno de carrinho/
+ * pedido). Não-finito lança; -0 normaliza para 0. Não valida sinal
+ * nem teto: quem chama decide a regra de negócio antes.
+ */
+export function roundBrlAmount(value: number, fieldName = 'value'): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new RangeError(`${fieldName} must be a valid number.`);
+  }
+  const rounded = Number(value.toFixed(2));
+  return rounded === 0 ? 0 : rounded;
+}
+
+/**
+ * Conversão canônica reais → centavos inteiros (valor já calculado ou
+ * vindo do banco, ex.: DECIMAL(10,2); não é parser de texto digitado —
+ * quem recebe entrada do usuário valida casas antes). Não-finito ou
+ * centavos fora do inteiro seguro lança em vez de virar NaN exibido;
+ * -0 normaliza para 0. Sinal é de quem chama (ajuste pode ser negativo).
+ */
+export function brlAmountToCents(value: number, fieldName = 'value'): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new RangeError(`${fieldName} must be a valid number.`);
+  }
+  const cents = Math.round(value * 100);
+  if (!Number.isSafeInteger(cents)) {
+    throw new RangeError(`${fieldName} must be a valid number.`);
+  }
+  return cents === 0 ? 0 : cents;
+}
+
+/** Centavos inteiros seguros → reais (inverso exato de brlAmountToCents). */
+export function centsToBrlAmount(valueInCents: number): number {
+  return assertCents(valueInCents) / 100;
 }

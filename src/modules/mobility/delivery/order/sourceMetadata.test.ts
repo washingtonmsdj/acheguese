@@ -86,14 +86,18 @@ describe("delivery_pricing fail-closed (pagamentos/mappers onda10)", () => {
     expect(parsed.delivery_order_total).toBe(112.5);
     expect(parsed.delivery_pricing).toBeNull();
   });
-  it("builder rejeita dinheiro negativo e margem divergente", () => {
+  it("builder rejeita obrigatorio negativo e margem divergente; opcional sem prova vira null", () => {
     expect(() => buildDeliveryPricingSnapshot({
       itemsSubtotal: 100, feeChargedToCustomer: -1, orderTotal: 99,
     })).toThrow(/fee_charged_to_customer/);
-    expect(() => buildDeliveryPricingSnapshot({
+    // Opcional corrompido nao derruba o snapshot nem vira valor: custo
+    // e margem (que nasceu dele) caem para ausencia declarada.
+    const snapshot = buildDeliveryPricingSnapshot({
       itemsSubtotal: 100, feeChargedToCustomer: 10, orderTotal: 110,
       courierCost: -5, margin: 15,
-    })).toThrow(/courier_cost/);
+    });
+    expect(snapshot.courier_cost).toBeNull();
+    expect(snapshot.margin).toBeNull();
     expect(() => buildDeliveryPricingSnapshot({
       itemsSubtotal: 100, feeChargedToCustomer: 10, orderTotal: 110,
       courierCost: 8, margin: 99,

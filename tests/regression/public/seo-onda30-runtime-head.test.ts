@@ -95,10 +95,8 @@ describe("SEO onda 30 — snapshot publico sem contato (privacidade)", () => {
     "utf8",
   );
 
-  it("normalizacao publica zera phone/whatsapp/email", () => {
-    expect(rpc).toContain("phone: undefined");
-    expect(rpc).toContain("whatsapp: undefined");
-    expect(rpc).toContain("email: undefined");
+  it("parser publico nao le phone/whatsapp/email da RPC", () => {
+    expect(rpc).not.toMatch(/value\.(phone|whatsapp|email)/);
   });
 
   it("contato volta so pelo canal de visibilidade autenticada", () => {

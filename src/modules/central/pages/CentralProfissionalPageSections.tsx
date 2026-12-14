@@ -20,6 +20,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { getRecordValue, setRecordValue } from "@/shared/utils/recordLookup";
+import { formatCurrencyFromCents } from "@/shared/utils/currency";
 import type {
   Professional,
   ProfessionalLeadRecord,
@@ -742,10 +743,8 @@ function EngagementCard({
         <Badge>{engagement.status}</Badge>
       </div>
       <p className="mt-2 text-lg font-semibold">
-        {(engagement.amount_cents / 100).toLocaleString("pt-BR", {
-          style: "currency",
-          currency: engagement.currency || "BRL",
-        })}
+        {formatCurrencyFromCents(engagement.amount_cents, engagement.currency) ??
+          "Valor indisponível"}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {engagement.status === "scheduled" && (

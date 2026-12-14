@@ -221,7 +221,7 @@ export default function AdminPromocoes() {
         />
         <AdminStatsCard
           title="Valor Total"
-          value={`R$ ${(stats?.totalDiscountValue || 0).toFixed(2)}`}
+          value={formatBrl(stats?.totalDiscountValue || 0)}
           subtitle="Em descontos"
           icon={Trophy}
           iconColor="text-yellow-600"
@@ -315,7 +315,7 @@ export default function AdminPromocoes() {
                             {promo.type === "percentage"
                               ? `${promo.discount_value}%`
                               : promo.type === "fixed"
-                              ? `R$ ${promo.discount_value}`
+                              ? formatBrl(promo.discount_value)
                               : "Brinde"}
                           </TableCell>
                           <TableCell>

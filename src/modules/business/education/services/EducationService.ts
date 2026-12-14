@@ -38,6 +38,7 @@ import type {
 } from '@/core/education';
 import * as queries from '@/core/education/services/education.queries';
 import * as mutations from '@/core/education/services/education.mutations';
+import { formatBrl } from '@/shared/utils/currency';
 
 // ============================================================
 // TIPOS
@@ -632,9 +633,11 @@ export const EducationService = {
 
   /** Formata preço do programa */
   formatProgramPrice(price: number | null): string {
-    if (price === null || price === undefined) return 'Consultar';
+    if (price === null || price === undefined || !Number.isFinite(price) || price < 0) {
+      return 'Consultar';
+    }
     if (price === 0) return 'Gratuito';
-    return `R$ ${price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+    return formatBrl(price);
   },
 
   /** Ordena programas por display_order */

@@ -1,5 +1,7 @@
 /** Filtros puros de classificados: busca sem acento e faixa de preço válida. */
 
+import { formatBrlNoCents } from "@/shared/utils/currency";
+
 export function normalizeClassifiedSearchText(value: string): string {
   return value
     .normalize("NFD")
@@ -101,11 +103,7 @@ export function classifiedPriceLabel(price: number | null): string {
     return "Sob consulta";
   }
   if (price === 0) return "Grátis";
-  return price.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    maximumFractionDigits: 0,
-  });
+  return formatBrlNoCents(price);
 }
 
 export interface SellerSearchable {

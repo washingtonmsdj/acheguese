@@ -14,6 +14,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { cn } from "@/shared/utils/cn";
+import { formatBrl } from "@/shared/utils/currency";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface DeliveryBusinessContext {
@@ -61,9 +62,7 @@ function nextAction(order: OrderRecord): { label: string; kind: "accept" | "prep
   }
 }
 
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-}
+const formatCurrency = formatBrl;
 
 function OrderDeliveryCard({ order, onRefresh }: { order: OrderRecord; onRefresh: () => Promise<void> }) {
   const { acceptOrder, startPreparing, markReadyForPickup, markPickedUp, markDelivered } = useOrderDelivery();

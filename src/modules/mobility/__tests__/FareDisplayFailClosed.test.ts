@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 describe("fare display fail-closed (onda 13)", () => {
   it("RideHistoryUnified filtra, soma e exibe pelo SSOT", () => {
     const src = read("src/modules/mobility/components/RideHistoryUnified.tsx");
-    expect(src).toContain("parseFareMoney(ride.final_price) ?? 0");
+    expect(src).not.toContain("parseFareMoney(ride.final_price) ?? 0");
     expect(src).toContain("totalSpent: sumFareAmounts(completed)");
     expect(src).not.toContain("ride.final_price ?? 0");
     expect(src).not.toContain("formatBrl(ride.final_price)");
@@ -18,9 +18,11 @@ describe("fare display fail-closed (onda 13)", () => {
 
   it("DriverRidesList resolve final -> actual -> suggested pelo SSOT", () => {
     const src = read("src/core/mobility/components/driver/DriverRidesList.tsx");
-    expect(src).toContain("parseFareMoney(ride.final_price)");
-    expect(src).toContain("parseFareMoney(ride.actual_fare)");
-    expect(src).toContain("parseFareMoney(ride.suggested_price)");
+    expect(src).toMatch(/resolveFareAmountOrNull\s*\(/);
+    expect(src).toContain("ride.final_price");
+    expect(src).toContain("ride.actual_fare");
+    expect(src).toContain("ride.suggested_price");
+    expect(src).toContain("Sem valor");
     expect(src).not.toContain("ride.final_price ?? ride.suggested_price");
   });
 

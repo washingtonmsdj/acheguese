@@ -26,6 +26,7 @@ import {
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { isOrderDeliveryLinkSourceType } from "./orderDeliveryLinkSource";
 import type { OrderDeliveryLinkRide } from "./OrderDeliveryLinkReadService";
+import { parseFareMoney } from "../../services/fareMoney";
 
 export interface OrderTrackingRealtimeRow {
   source_id?: unknown;
@@ -99,12 +100,6 @@ export interface OrderDeliveryTrackingView {
   createdAt: string | null;
 }
 
-function validPrice(value: number | null | undefined): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? value
-    : null;
-}
-
 function cleanText(value: string | null | undefined): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -135,7 +130,8 @@ export function resolveOrderDeliveryTrackingView(
     hasDriver: Boolean(cleanText(ride.driver_profile_id)),
     origin: cleanText(ride.origin),
     destination: cleanText(ride.destination),
-    price: validPrice(ride.final_price) ?? validPrice(ride.suggested_price),
+    // SSOT fareMoney: >2 casas tambem e preco sujo, nao exibicao.
+    price: parseFareMoney(ride.final_price) ?? parseFareMoney(ride.suggested_price),
     hasProofOfDelivery: ride.proof_of_delivery != null,
     createdAt: cleanText(ride.created_at),
   };

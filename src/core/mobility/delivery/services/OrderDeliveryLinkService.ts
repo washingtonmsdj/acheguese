@@ -8,6 +8,8 @@
  */
 
 import { logger } from "@/shared/utils/logger";
+import { parseFareMoney } from "../../services/fareMoney";
+import { roundBrlAmount } from "@/shared/utils/currency";
 import { isOpenRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
 import { OrderDeliverySSOTService } from "./OrderDeliverySSOTService";
 import {
@@ -386,20 +388,20 @@ export class OrderDeliveryLinkService {
 
     // Fail-closed (onda 10): preco de corrida negativo/corrompido nao
     // vira courier_cost nem margem inflada no snapshot persistido.
-    const validRidePrice = (value: unknown): number | null =>
-      typeof value === "number" && Number.isFinite(value) && value >= 0
-        ? value
-        : null;
+    // SSOT fareMoney: a copia local aceitava >2 casas (10.999 virava
+    // custo arredondado em silencio) e recusava DECIMAL string.
     const rawCourierCost =
-      validRidePrice(params.ride.final_price) ??
-      validRidePrice(params.ride.suggested_price);
+      parseFareMoney(params.ride.final_price) ??
+      parseFareMoney(params.ride.suggested_price);
 
     if (rawCourierCost === null) {
       return;
     }
 
-    const courierCost = Number(rawCourierCost.toFixed(2));
-    const margin = Number((feeCharged - courierCost).toFixed(2));
+    // rawCourierCost já vem do parseFareMoney (<=2 casas); margem é
+    // valor calculado, arredonda pelo SSOT.
+    const courierCost = roundBrlAmount(rawCourierCost, "courier_cost");
+    const margin = roundBrlAmount(feeCharged - courierCost, "margin");
 
     const patch = {
       delivery_pricing: buildDeliveryPricingSnapshot({

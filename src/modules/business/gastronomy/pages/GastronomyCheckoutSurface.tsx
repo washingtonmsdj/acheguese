@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/shared/components/ui/button";
+import { formatBrl } from "@/shared/utils/currency";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { cn } from "@/shared/utils/cn";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
@@ -63,11 +64,7 @@ type DeliveryOption = "store" | "platform";
 type CheckoutStage = "address" | "delivery" | "review" | "fallback";
 type DeliveryEligibilityState = "unknown" | "eligible" | "ineligible";
 
-const currency = (value: number) =>
-  new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(value);
+const currency = formatBrl;
 
 type CheckoutDisplayItem = {
   id: string;

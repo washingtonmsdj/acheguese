@@ -76,7 +76,7 @@ describe('EducationService - Business Logic', () => {
     });
 
     it('formatProgramPrice returns formatted price', () => {
-      expect(EducationService.formatProgramPrice(199.99)).toBe('R$ 199,99');
+      expect(EducationService.formatProgramPrice(199.99)).toBe('R$\xa0199,99');
       expect(EducationService.formatProgramPrice(0)).toBe('Gratuito');
       expect(EducationService.formatProgramPrice(null)).toBe('Consultar');
     });
