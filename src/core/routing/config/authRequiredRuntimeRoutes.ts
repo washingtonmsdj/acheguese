@@ -76,7 +76,8 @@ const PUBLIC_RUNTIME_EXACT_PATHS = new Set<string>([
  * `/gastronomia/:slug` (um segmento, fora os reservados favoritos/pedidos)
  * e `/home-nordeste/<area real>` (mais o lugar legado de gastronomia).
  * Um prefixo aberto em `/gastronomia/` classificava a URL aposentada
- * module-first `/gastronomia/:state/:city` como superficie enxuta: ela nao
+ * module-first de gastronomia (modulo antes de estado/cidade) como
+ * superficie enxuta: ela nao
  * casa com a rota do portal, cai na arvore AppLayout — que exige sessao
  * (BottomNav -> useSessionContext) — e quebrava no ErrorBoundary em vez de
  * responder o 404 canonico das demais URLs aposentadas.
