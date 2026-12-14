@@ -70,6 +70,46 @@ describe("user-export-data v2", () => {
     expect(source).toContain("EXPORT_AUDIT_FAILED");
   });
 
+  it("caps the whole export by total rows and bytes, fail-closed with 413", () => {
+    expect(policy).toContain("export const MAX_TOTAL_ROWS = 200_000;");
+    expect(policy).toContain(
+      "export const MAX_EXPORT_BYTES = 25 * 1024 * 1024;",
+    );
+    expect(policy).toContain("EXPORT_TOTAL_TOO_LARGE:rows:${section}");
+    expect(policy).toContain("EXPORT_TOTAL_TOO_LARGE:bytes");
+    expect(source).toContain("const budget = new ExportRowBudget();");
+    expect(source).toContain("budget.add(section, page.length);");
+    expect(source).toContain("assertExportByteLimit(sizeBytes);");
+    expect(source).toContain("max_total_rows: MAX_TOTAL_ROWS");
+    expect(source).toContain("max_export_bytes: MAX_EXPORT_BYTES");
+    expect(source).toContain('code: "EXPORT_TOO_LARGE"');
+    expect(source).toContain("tooLarge ? 413 : 500");
+    // Every section query threads the shared budget: no uncounted source.
+    const budgetArgs = source.match(/\n {4,6}budget,\n {4,6}supabaseAdmin,/g);
+    expect(budgetArgs?.length).toBeGreaterThanOrEqual(85);
+  });
+
+  it("paginates non-unique order columns with stable tiebreakers", () => {
+    expect(policy).toContain("export function normalizeOrderColumns(");
+    expect(source).toContain(
+      "for (const column of normalizeOrderColumns(orderColumns))",
+    );
+    for (const order of [
+      '["changed_at", "profile_id", "old_username", "new_username"]',
+      '["performed_at", "role", "action"]',
+      '["created_at", "classified_id", "updated_at"]',
+      '["joined_at", "event_id"]',
+      '["accessed_at", "table_name", "field_name", "operation"]',
+      '["submitted_at", "verification_type", "created_at"]',
+    ]) {
+      expect(source).toContain(order);
+    }
+    // No section paginates by a bare non-unique timestamp anymore.
+    expect(source).not.toMatch(
+      /\n {4}"(created_at|changed_at|joined_at|performed_at|accessed_at|submitted_at)",\n {2}\);/,
+    );
+  });
+
   it("covers every non-excluded canonical matrix section and public source", () => {
     expect(matrix.schemaVersion).toBe("lgpd-export-matrix/v1");
 

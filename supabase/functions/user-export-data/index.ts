@@ -20,10 +20,15 @@ import {
   requireHttpMethod,
 } from "../_shared/security.ts";
 import {
+  ExportRowBudget,
+  MAX_EXPORT_BYTES,
   MAX_ROWS_PER_SECTION,
+  MAX_TOTAL_ROWS,
+  assertExportByteLimit,
   dedupeRows,
   enforceSectionLimit,
   mapAuthUser,
+  normalizeOrderColumns,
   safeArray,
   sanitizeOrders,
   sanitizeReports,
@@ -229,6 +234,7 @@ function selectExportTable(
 
 async function requireAllRows(
   section: string,
+  budget: ExportRowBudget,
   pageFactory: PageFactory,
 ): Promise<JsonRecord[]> {
   const rows: JsonRecord[] = [];
@@ -245,6 +251,9 @@ async function requireAllRows(
     }
 
     const page = safeArray(data);
+    // Count before accumulating the page so the whole-export ceiling
+    // fails closed early instead of after every section is in memory.
+    budget.add(section, page.length);
     rows.push(...page);
     enforceSectionLimit(section, rows);
     if (page.length < PAGE_SIZE) break;
@@ -255,17 +264,18 @@ async function requireAllRows(
 
 async function requireTableRows(
   section: string,
+  budget: ExportRowBudget,
   supabaseAdmin: SupabaseClient,
   table: ExportTable,
   columns: string,
   filter: FilterFactory,
-  orderColumn = "id",
+  orderColumns: string | string[] = "id",
 ): Promise<JsonRecord[]> {
-  return requireAllRows(section, (from, to) => {
+  return requireAllRows(section, budget, (from, to) => {
     let query = selectExportTable(supabaseAdmin, table, columns);
     query = filter(query);
-    if (orderColumn) {
-      query = query.order(orderColumn, { ascending: true });
+    for (const column of normalizeOrderColumns(orderColumns)) {
+      query = query.order(column, { ascending: true });
     }
     return query.range(from, to);
   });
@@ -273,45 +283,50 @@ async function requireTableRows(
 
 async function requireUserRows(
   section: string,
+  budget: ExportRowBudget,
   supabaseAdmin: SupabaseClient,
   table: ExportTable,
   columns: string,
   userId: string,
   userColumn = "user_id",
-  orderColumn = "id",
+  orderColumns: string | string[] = "id",
 ): Promise<JsonRecord[]> {
   return requireTableRows(
     section,
+    budget,
     supabaseAdmin,
     table,
     columns,
     (query) => query.eq(userColumn, userId),
-    orderColumn,
+    orderColumns,
   );
 }
 
 async function requireProfileRows(
   section: string,
+  budget: ExportRowBudget,
   supabaseAdmin: SupabaseClient,
   table: ExportTable,
   columns: string,
   profileColumn: string,
   profileIds: string[],
-  orderColumn = "id",
+  orderColumns: string | string[] = "id",
 ): Promise<JsonRecord[]> {
   if (profileIds.length === 0) return [];
   return requireTableRows(
     section,
+    budget,
     supabaseAdmin,
     table,
     columns,
     (query) => query.in(profileColumn, profileIds),
-    orderColumn,
+    orderColumns,
   );
 }
 
 async function requireRowsByAnyProfileColumn(
   section: string,
+  budget: ExportRowBudget,
   supabaseAdmin: SupabaseClient,
   table: ExportTable,
   columns: string,
@@ -323,6 +338,7 @@ async function requireRowsByAnyProfileColumn(
     profileColumns.map((column) =>
       requireProfileRows(
         `${section}:${column}`,
+        budget,
         supabaseAdmin,
         table,
         columns,
@@ -344,8 +360,10 @@ async function collectExport(
     throw new Error("EXPORT_AUTH_USER_UNAVAILABLE");
   }
 
+  const budget = new ExportRowBudget();
   const profiles = await requireUserRows(
     "profiles",
+    budget,
     supabaseAdmin,
     "profiles",
     "id,profile_type,name,display_name,username,bio,avatar_url,neighborhood,city,location_id,phone,whatsapp,is_active,verified_at,is_suspended,suspended,suspended_at,suspension_reason,suspended_until,reputation,pontos,street,created_at,updated_at,verified,handle,show_contact_email,show_phone,show_linked_profiles,show_business_links,show_professional_links,is_public,contact_email,website,location,state,country,reputation_score,trust_score,slug,public_location_visibility,short_bio,main_territory_location_id,community_reputation_score",
@@ -356,6 +374,7 @@ async function collectExport(
 
   const personalSocialProfiles = await requireUserRows(
     "personal_social_profiles",
+    budget,
     supabaseAdmin,
     "personal_social_profiles",
     "profile_id,name,display_name,username,avatar_url,short_bio,bio,main_territory_location_id,community_reputation_score,groups_count,created_at,updated_at",
@@ -365,6 +384,7 @@ async function collectExport(
   );
   const profileMembers = await requireUserRows(
     "profile_memberships",
+    budget,
     supabaseAdmin,
     "profile_members",
     "profile_id,role,joined_at,is_active",
@@ -372,6 +392,7 @@ async function collectExport(
   );
   const activeProfiles = await requireUserRows(
     "active_profile_selection",
+    budget,
     supabaseAdmin,
     "user_active_profiles",
     "profile_id,created_at,updated_at",
@@ -381,6 +402,7 @@ async function collectExport(
   );
   const roles = await requireUserRows(
     "roles",
+    budget,
     supabaseAdmin,
     "user_roles",
     "role_enum,is_active,granted_at,expires_at,revoked_at,reason,created_at,updated_at",
@@ -389,34 +411,38 @@ async function collectExport(
 
   const usernameHistory = await requireProfileRows(
     "profile_identity_history:usernames",
+    budget,
     supabaseAdmin,
     "profile_username_history",
     "old_username,new_username,changed_at",
     "profile_id",
     profileIds,
-    "changed_at",
+    ["changed_at", "profile_id", "old_username", "new_username"],
   );
   const slugHistory = await requireProfileRows(
     "profile_identity_history:slugs",
+    budget,
     supabaseAdmin,
     "profile_slug_history",
     "old_slug,new_slug,changed_at",
     "profile_id",
     profileIds,
-    "changed_at",
+    ["changed_at", "profile_id", "old_slug", "new_slug"],
   );
   const roleHistory = await requireUserRows(
     "role_history",
+    budget,
     supabaseAdmin,
     "role_history",
     "role,action,performed_at",
     userId,
     "user_id",
-    "performed_at",
+    ["performed_at", "role", "action"],
   );
 
   const residences = await requireUserRows(
     "residences",
+    budget,
     supabaseAdmin,
     "user_residences",
     "id,country,is_primary,is_verified,verification_requested_at,created_at,updated_at,address_id,location_id",
@@ -427,6 +453,7 @@ async function collectExport(
     ? []
     : await requireTableRows(
       "addresses",
+      budget,
       supabaseAdmin,
       "addresses",
       "id,location_id,postal_code,street,number,complement,address_type,latitude,longitude,geocoded_at,geocoding_source,geocoding_confidence,is_verified,verified_at,created_at,updated_at,precision,verification_status,verified_reason",
@@ -435,6 +462,7 @@ async function collectExport(
 
   const consents = await requireUserRows(
     "consents",
+    budget,
     supabaseAdmin,
     "user_consents",
     "id,consent_type,granted,granted_at,revoked_at,revoke_reason,terms_version,privacy_policy_version,created_at,updated_at",
@@ -442,25 +470,28 @@ async function collectExport(
   );
   const notificationPreferences = await requireUserRows(
     "notification_preferences",
+    budget,
     supabaseAdmin,
     "notification_preferences",
     "email_enabled,push_enabled,inapp_enabled,transactional_enabled,social_enabled,system_enabled,marketing_enabled,frequency,quiet_hours_start,quiet_hours_end,quiet_hours_days,created_at,updated_at",
     userId,
     "user_id",
-    "created_at",
+    ["created_at", "updated_at"],
   );
   const mfaStatus = await requireUserRows(
     "mfa_status",
+    budget,
     supabaseAdmin,
     "user_mfa_status",
     "mfa_enabled,mfa_method,enrolled_at,last_verified_at,backup_codes_generated,backup_codes_count,grace_period_expires_at,is_exempt,exemption_reason,exemption_granted_at,created_at,updated_at",
     userId,
     "user_id",
-    "created_at",
+    ["created_at", "updated_at"],
   );
 
   const businessData = await requireProfileRows(
     "business_data",
+    budget,
     supabaseAdmin,
     "business_data",
     "id,profile_id,business_name,description,category,subcategory,website,instagram,facebook,opening_hours,payment_methods,specialties,facilities,is_premium,is_verified,status,rating,total_reviews,total_products,slug,location_id,created_at,updated_at,legal_name,cnpj,tax_id,company_type,industry,employee_count,founded_year,business_address,business_city,business_state,business_zip,business_hours,address_id,business_role,is_headquarters,unit_name,latitude,longitude",
@@ -469,6 +500,7 @@ async function collectExport(
   );
   const businessProducts = await requireProfileRows(
     "business_products",
+    budget,
     supabaseAdmin,
     "business_products",
     "id,profile_id,nome,descricao,preco,preco_promocional,imagem,categoria,estoque,ativo,destaque,promocao,created_at,updated_at",
@@ -477,6 +509,7 @@ async function collectExport(
   );
   const businessStats = await requireProfileRows(
     "business_stats",
+    budget,
     supabaseAdmin,
     "business_stats",
     "id,profile_id,views_count,favorites_count,shares_count,updated_at,business_id",
@@ -486,16 +519,18 @@ async function collectExport(
 
   const businessClaims = await requireUserRows(
     "business_claim_requests",
+    budget,
     supabaseAdmin,
     "business_claims",
     "business_id,status,notes,created_at,updated_at,reviewed_at",
     userId,
     "claimer_id",
-    "created_at",
+    ["created_at", "business_id", "updated_at"],
   );
 
   const professionalByProfile = await requireProfileRows(
     "professional_profiles:profile",
+    budget,
     supabaseAdmin,
     "professional_data",
     "id,profile_id,professional_name,service_category,service_subcategory,description,certifications,experience_years,education,price_range,available_hours,is_accepting_clients,is_verified,verified_at,rating,location_id,created_at,updated_at,profession,specialties,years_experience,services_offered,service_area,hourly_rate,accepts_remote,address_id,slug,price_type,visibility,availability_notes,portfolio_items,owner_user_id",
@@ -504,6 +539,7 @@ async function collectExport(
   );
   const professionalByUser = await requireUserRows(
     "professional_profiles:owner",
+    budget,
     supabaseAdmin,
     "professional_data",
     "id,profile_id,professional_name,service_category,service_subcategory,description,certifications,experience_years,education,price_range,available_hours,is_accepting_clients,is_verified,verified_at,rating,location_id,created_at,updated_at,profession,specialties,years_experience,services_offered,service_area,hourly_rate,accepts_remote,address_id,slug,price_type,visibility,availability_notes,portfolio_items,owner_user_id",
@@ -522,6 +558,7 @@ async function collectExport(
     ? []
     : await requireTableRows(
       "professional_coverage",
+      budget,
       supabaseAdmin,
       "service_areas",
       "id,entity_type,entity_id,coverage_type,location_id,radius_km,is_primary,status,created_at,updated_at",
@@ -533,6 +570,7 @@ async function collectExport(
     );
   const professionalStats = await requireProfileRows(
     "professional_stats",
+    budget,
     supabaseAdmin,
     "professional_stats",
     "id,profile_id,views_count,contacts_count,favorites_count,shares_count,jobs_completed,response_rate,average_response_time,updated_at",
@@ -542,6 +580,7 @@ async function collectExport(
 
   const driverData = await requireProfileRows(
     "driver_data",
+    budget,
     supabaseAdmin,
     "driver_data",
     "id,profile_id,is_verified,subscription_active,vehicle,rating,total_rides,total_rides_completed,total_rides_cancelled,acceptance_rate,cancellation_rate,created_at,updated_at,license_number,license_category,license_expiry,license_state,vehicle_type,vehicle_plate,vehicle_model,vehicle_year,vehicle_color,documents_verified,documents_verified_at,background_check_status,background_check_date,can_do_delivery,can_do_rides",
@@ -550,6 +589,7 @@ async function collectExport(
   );
   const driverProfiles = await requireProfileRows(
     "driver_profiles",
+    budget,
     supabaseAdmin,
     "driver_profiles",
     "id,profile_id,rating,total_rides,total_earnings,is_verified,created_at,updated_at",
@@ -558,6 +598,7 @@ async function collectExport(
   );
   const driverAvailability = await requireProfileRows(
     "driver_availability",
+    budget,
     supabaseAdmin,
     "driver_availability",
     "profile_id,is_online,is_available,last_location_update,updated_at,last_seen_at,active_ride_id,busy_since,active_ride_mode",
@@ -567,6 +608,7 @@ async function collectExport(
   );
   const driverRoutes = await requireProfileRows(
     "driver_routes",
+    budget,
     supabaseAdmin,
     "driver_routes",
     "id,driver_profile_id,origin,destination,waypoints,departure_time,available_seats,price_per_seat,status,recurrence,created_at,updated_at",
@@ -576,6 +618,7 @@ async function collectExport(
 
   const posts = await requireProfileRows(
     "posts",
+    budget,
     supabaseAdmin,
     "posts",
     "id,author_profile_id,content,type,image_url,video_url,images,location_id,likes_count,comments_count,tags,confirmations_count,is_verified,is_published,created_at,updated_at,reach,content_intent,display_format,distribution_channels,is_hidden,is_removed,removed_at,shares_count",
@@ -584,6 +627,7 @@ async function collectExport(
   );
   const comments = await requireProfileRows(
     "comments",
+    budget,
     supabaseAdmin,
     "comments",
     "id,post_id,author_profile_id,content,parent_id,likes_count,replies_count,created_at,updated_at,is_best_answer,is_hidden,is_removed,removed_at",
@@ -592,6 +636,7 @@ async function collectExport(
   );
   const communityPosts = await requireProfileRows(
     "community_posts",
+    budget,
     supabaseAdmin,
     "community_posts",
     "id,author_profile_id,type,content,tags,location_id,confirmations_count,is_verified,created_at,updated_at",
@@ -600,6 +645,7 @@ async function collectExport(
   );
   const communityQuestions = await requireProfileRows(
     "community_questions",
+    budget,
     supabaseAdmin,
     "community_questions",
     "id,author_profile_id,type,content,tags,location_id,confirmations_count,is_verified,created_at,updated_at,title,description,category,resolved,answers_count",
@@ -608,6 +654,7 @@ async function collectExport(
   );
   const questionAnswers = await requireProfileRows(
     "question_answers",
+    budget,
     supabaseAdmin,
     "question_answers",
     "id,question_id,author_profile_id,content,likes_count,is_best_answer,created_at,updated_at",
@@ -616,6 +663,7 @@ async function collectExport(
   );
   const classifieds = await requireRowsByAnyProfileColumn(
     "classifieds",
+    budget,
     supabaseAdmin,
     "classifieds",
     "id,seller_id,title,description,price,category,condition,photos,location_id,status,created_at,updated_at,is_active,slug,public_id,category_id,subcategory_id,reach,is_featured,profile_id",
@@ -624,16 +672,18 @@ async function collectExport(
   );
   const classifiedComments = await requireProfileRows(
     "classified_comments",
+    budget,
     supabaseAdmin,
     "classified_comments",
     "classified_id,content,created_at,updated_at,deleted_at",
     "author_profile_id",
     profileIds,
-    "created_at",
+    ["created_at", "classified_id", "updated_at"],
   );
 
   const events = await requireProfileRows(
     "events",
+    budget,
     supabaseAdmin,
     "events",
     "id,organizer_profile_id,title,description,date,end_date,location,location_id,category,image_url,max_participants,current_participants,status,is_free,price,created_at,updated_at,event_date,subtitle,tags,duration_minutes,timezone,location_type,venue_name,address,neighborhood,city,state,zipcode,online_url,online_platform,location_instructions,waitlist_enabled,requirements,what_to_bring,age_restriction,dress_code,accessibility_info,published_at",
@@ -642,16 +692,18 @@ async function collectExport(
   );
   const eventReviews = await requireProfileRows(
     "event_reviews",
+    budget,
     supabaseAdmin,
     "event_reviews",
     "event_id,comment,rating,helpful_count,status,created_at,updated_at",
     "reviewer_profile_id",
     profileIds,
-    "created_at",
+    ["created_at", "event_id", "updated_at"],
   );
 
   const vagas = await requireProfileRows(
     "vagas",
+    budget,
     supabaseAdmin,
     "vagas",
     "id,titulo,empresa,descricao,location_id,contrato,modalidade,nivel,tags,salario_texto,salario_min,salario_max,beneficios,status,urgencia,destaque,created_at,updated_at,expires_at,categoria,vagas_quantidade,slug,contrato_tipo,salary_mode,application_channel,view_count,application_count,published_at,owner_profile_id",
@@ -660,6 +712,7 @@ async function collectExport(
   );
   const opportunitiesByUser = await requireUserRows(
     "work_opportunities:user",
+    budget,
     supabaseAdmin,
     "work_opportunities",
     "id,author_profile_id,opportunity_type,headline,description,professional_category,territory_location_id,reach,urgency,availability_notes,availability_start_at,availability_end_at,compensation_notes,visibility,status,is_feed_distributed,post_id,created_at,updated_at,published_at,closed_at",
@@ -668,6 +721,7 @@ async function collectExport(
   );
   const opportunitiesByProfile = await requireProfileRows(
     "work_opportunities:profile",
+    budget,
     supabaseAdmin,
     "work_opportunities",
     "id,author_profile_id,opportunity_type,headline,description,professional_category,territory_location_id,reach,urgency,availability_notes,availability_start_at,availability_end_at,compensation_notes,visibility,status,is_feed_distributed,post_id,created_at,updated_at,published_at,closed_at",
@@ -680,6 +734,7 @@ async function collectExport(
   );
   const communicationPublications = await requireProfileRows(
     "communication_publications",
+    budget,
     supabaseAdmin,
     "communication_publications",
     "id,author_profile_id,location_id,publication_type,title,summary,body,source_url,status,trust_label,published_at,expires_at,created_at,updated_at,content_format",
@@ -689,6 +744,7 @@ async function collectExport(
 
   const directMessages = await requireProfileRows(
     "direct_messages_sent",
+    budget,
     supabaseAdmin,
     "community_direct_messages",
     "id,thread_id,sender_profile_id,body,is_removed,removed_at,created_at",
@@ -697,6 +753,7 @@ async function collectExport(
   );
   const messages = await requireProfileRows(
     "messages_sent",
+    budget,
     supabaseAdmin,
     "messages",
     "id,conversation_id,sender_profile_id,text,read_at,created_at",
@@ -705,6 +762,7 @@ async function collectExport(
   );
   const groupMessages = await requireProfileRows(
     "group_messages_sent",
+    budget,
     supabaseAdmin,
     "group_messages_new",
     "id,group_id,sender_profile_id,content,created_at,message_type,media_url,media_mime_type,audio_duration_seconds",
@@ -714,6 +772,7 @@ async function collectExport(
 
   const communityMemberships = await requireUserRows(
     "community_memberships",
+    budget,
     supabaseAdmin,
     "community_memberships",
     "id,community_id,profile_id,role,status,join_method,verified_by_residence,requested_at,approved_at,joined_at,last_seen_at,created_at,updated_at",
@@ -721,6 +780,7 @@ async function collectExport(
   );
   const groupMemberships = await requireProfileRows(
     "group_memberships",
+    budget,
     supabaseAdmin,
     "group_members_new",
     "id,group_id,member_profile_id,role,joined_at",
@@ -729,6 +789,7 @@ async function collectExport(
   );
   const pollVotes = await requireUserRows(
     "community_poll_votes",
+    budget,
     supabaseAdmin,
     "community_poll_votes",
     "id,poll_id,option_id,created_at,profile_id",
@@ -736,6 +797,7 @@ async function collectExport(
   );
   const issueSupports = await requireProfileRows(
     "community_issue_supports",
+    budget,
     supabaseAdmin,
     "community_issue_supports",
     "id,issue_id,profile_id,created_at",
@@ -745,52 +807,58 @@ async function collectExport(
 
   const classifiedLikes = await requireUserRows(
     "community_actions:classified_likes",
+    budget,
     supabaseAdmin,
     "classified_likes",
     "classified_id,created_at",
     userId,
     "user_id",
-    "created_at",
+    ["created_at", "classified_id"],
   );
   const questionAnswerLikes = await requireUserRows(
     "community_actions:question_answer_likes",
+    budget,
     supabaseAdmin,
     "question_answer_likes",
     "answer_id,created_at",
     userId,
     "user_id",
-    "created_at",
+    ["created_at", "answer_id"],
   );
   const eventParticipants = await requireProfileRows(
     "community_actions:event_participants",
+    budget,
     supabaseAdmin,
     "event_participants",
     "event_id,joined_at,checked_in_at",
     "profile_id",
     profileIds,
-    "joined_at",
+    ["joined_at", "event_id"],
   );
   const eventReviewHelpfulness = await requireProfileRows(
     "community_actions:event_review_helpfulness",
+    budget,
     supabaseAdmin,
     "event_review_helpfulness",
     "review_id,created_at",
     "profile_id",
     profileIds,
-    "created_at",
+    ["created_at", "review_id"],
   );
   const eventReminders = await requireProfileRows(
     "community_actions:event_reminders",
+    budget,
     supabaseAdmin,
     "event_reminders",
     "event_id,reminder_time,created_at",
     "profile_id",
     profileIds,
-    "created_at",
+    ["created_at", "event_id", "reminder_time"],
   );
 
   const classifiedFavorites = await requireProfileRows(
     "classified_favorites",
+    budget,
     supabaseAdmin,
     "classified_favorites",
     "id,classified_id,profile_id,created_at",
@@ -799,6 +867,7 @@ async function collectExport(
   );
   const professionalFavorites = await requireProfileRows(
     "professional_favorites",
+    budget,
     supabaseAdmin,
     "professional_favorites",
     "id,professional_id,profile_id,created_at",
@@ -807,6 +876,7 @@ async function collectExport(
   );
   const touristSaved = await requireProfileRows(
     "tourist_point_saved_items",
+    budget,
     supabaseAdmin,
     "tourist_point_saved_items",
     "id,tourist_point_id,profile_id,created_at",
@@ -815,6 +885,7 @@ async function collectExport(
   );
   const vagaSaved = await requireProfileRows(
     "vaga_saved_items",
+    budget,
     supabaseAdmin,
     "vaga_saved_items",
     "id,vaga_id,profile_id,created_at",
@@ -823,6 +894,7 @@ async function collectExport(
   );
   const favoriteBusinesses = await requireUserRows(
     "user_favorite_businesses",
+    budget,
     supabaseAdmin,
     "user_favorite_businesses",
     "id,business_id,notify_on_promotions,notify_on_new_items,notes,tags,created_at,updated_at",
@@ -831,16 +903,18 @@ async function collectExport(
 
   const businessRecommendations = await requireUserRows(
     "business_recommendations",
+    budget,
     supabaseAdmin,
     "user_recommended_businesses",
     "business_id,source_module,created_at,updated_at",
     userId,
     "user_id",
-    "created_at",
+    ["created_at", "business_id", "updated_at"],
   );
 
   const ridesRaw = await requireRowsByAnyProfileColumn(
     "mobility",
+    budget,
     supabaseAdmin,
     "ride_requests",
     "id,passenger_profile_id,driver_profile_id,route_id,status,suggested_price,final_price,available_seats,created_at,updated_at,pickup_location_id,dropoff_location_id,origin,destination,departure_time,payment_method,ride_mode,source_type,pickup_confirmed_at,delivered_at,started_at,completed_at,cancelled_at",
@@ -849,6 +923,7 @@ async function collectExport(
   );
   const routeReservations = await requireProfileRows(
     "route_reservations",
+    budget,
     supabaseAdmin,
     "route_reservations",
     "id,route_id,passenger_profile_id,seats,status,created_at,updated_at",
@@ -857,6 +932,7 @@ async function collectExport(
   );
   const ordersRaw = await requireRowsByAnyProfileColumn(
     "orders",
+    budget,
     supabaseAdmin,
     "orders",
     "id,customer_profile_id,merchant_profile_id,courier_profile_id,payment_mode,delivery_mode,logistics_status,financial_status,items_total,delivery_fee,discount_total,order_total,platform_fee_amount,merchant_net_amount,courier_amount,currency,payment_method,paid_at,refunded_at,accepted_at,preparing_at,ready_for_pickup_at,picked_up_at,delivered_at,canceled_at,failed_at,created_at,updated_at,source_type",
@@ -866,6 +942,7 @@ async function collectExport(
 
   const subscriptions = await requireUserRows(
     "subscriptions",
+    budget,
     supabaseAdmin,
     "user_subscriptions",
     "id,plan_type,status,active,amount_cents,started_at,expires_at,created_at,updated_at,plan_code,canceled_at,trial_start,entity_family,vertical,subscription_scope,status_v2,price_cents,billing_period,trial_ends_at,current_period_start,current_period_end,cancel_at_period_end",
@@ -873,6 +950,7 @@ async function collectExport(
   );
   const billingTransactions = await requireUserRows(
     "billing_transactions",
+    budget,
     supabaseAdmin,
     "billing_transactions",
     "id,transaction_type,amount_cents,currency,status,created_at",
@@ -881,6 +959,7 @@ async function collectExport(
 
   const notifications = await requireUserRows(
     "notifications",
+    budget,
     supabaseAdmin,
     "notifications",
     "id,type,title,message,is_read,created_at,priority,read,deleted_at,updated_at,category,action_label,read_at",
@@ -888,6 +967,7 @@ async function collectExport(
   );
   const emailLogs = await requireUserRows(
     "email_logs",
+    budget,
     supabaseAdmin,
     "email_logs",
     "id,template,subject,status,created_at",
@@ -904,6 +984,7 @@ async function collectExport(
   ] = await Promise.all([
     requireProfileRows(
       "community_reports_submitted",
+      budget,
       supabaseAdmin,
       "community_reports",
       "id,target_type,reporter_profile_id,reason,description,evidence_urls,status,reviewed_at,created_at,updated_at",
@@ -912,6 +993,7 @@ async function collectExport(
     ),
     requireProfileRows(
       "direct_message_reports_submitted",
+      budget,
       supabaseAdmin,
       "community_direct_message_reports",
       "id,reporter_profile_id,reason,description,status,reviewed_at,created_at,updated_at",
@@ -920,6 +1002,7 @@ async function collectExport(
     ),
     requireProfileRows(
       "review_reports_submitted",
+      budget,
       supabaseAdmin,
       "review_reports",
       "id,reporter_profile_id,reason,description,status,reviewed_at,created_at,updated_at",
@@ -928,6 +1011,7 @@ async function collectExport(
     ),
     requireProfileRows(
       "ride_reports_submitted",
+      budget,
       supabaseAdmin,
       "ride_reports",
       "id,reporter_profile_id,reporter_type,report_type,severity,status,title,description,evidence_urls,reported_at,reviewed_at,created_at,updated_at",
@@ -936,6 +1020,7 @@ async function collectExport(
     ),
     requireProfileRows(
       "vaga_reports_submitted",
+      budget,
       supabaseAdmin,
       "vaga_reports",
       "id,reporter_profile_id,reason,description,status,reviewed_at,created_at,updated_at",
@@ -944,6 +1029,7 @@ async function collectExport(
     ),
     requireProfileRows(
       "group_message_reports_submitted",
+      budget,
       supabaseAdmin,
       "group_message_reports",
       "id,reporter_profile_id,reason,details,status,reviewed_at,created_at",
@@ -954,6 +1040,7 @@ async function collectExport(
 
   const aiImageGenerations = await requireUserRows(
     "ai_image_generations",
+    budget,
     supabaseAdmin,
     "ai_image_generations",
     "id,feature,mode,prompt,negative_prompt,model,reference_urls,generated_urls,selected_url,status,created_at,updated_at",
@@ -961,6 +1048,7 @@ async function collectExport(
   );
   const tryonGenerations = await requireUserRows(
     "tryon_generations",
+    budget,
     supabaseAdmin,
     "tryon_generations",
     "id,product_image_url,category,target_gender,style,status,generated_urls,selected_url,created_at,updated_at",
@@ -968,6 +1056,7 @@ async function collectExport(
   );
   const aiUsage = await requireUserRows(
     "ai_usage",
+    budget,
     supabaseAdmin,
     "ai_usage_log",
     "id,feature,capability,model,status,tokens_in,tokens_out,latency_ms,created_at",
@@ -975,6 +1064,7 @@ async function collectExport(
   );
   const aiModeration = await requireUserRows(
     "ai_moderation",
+    budget,
     supabaseAdmin,
     "ai_moderation_log",
     "id,feature,input_type,blocked,reason,severity,created_at",
@@ -983,6 +1073,7 @@ async function collectExport(
 
   const analyticsEvents = await requireUserRows(
     "analytics_events",
+    budget,
     supabaseAdmin,
     "analytics_events",
     "id,entity_type,event_type,event_source,session_id,ip_address,user_agent,referrer,latitude,longitude,city,state,country,created_at,event",
@@ -990,6 +1081,7 @@ async function collectExport(
   );
   const analyticsSessions = await requireUserRows(
     "analytics_sessions",
+    budget,
     supabaseAdmin,
     "analytics_sessions",
     "id,session_id,ip_address,user_agent,first_seen_at,last_seen_at",
@@ -998,16 +1090,18 @@ async function collectExport(
 
   const piiAccess = await requireUserRows(
     "pii_access_summary",
+    budget,
     supabaseAdmin,
     "pii_access_log",
     "table_name,field_name,operation,access_reason,access_reason_category,accessed_at,source,retention_until",
     userId,
     "subject_user_id",
-    "accessed_at",
+    ["accessed_at", "table_name", "field_name", "operation"],
   );
 
   const mediaByUser = await requireUserRows(
     "media_assets:user",
+    budget,
     supabaseAdmin,
     "media_assets",
     "id,preset,mime_type,byte_size,width,height,state,attached_at,deleted_at,created_at,updated_at",
@@ -1016,6 +1110,7 @@ async function collectExport(
   );
   const mediaByProfile = await requireProfileRows(
     "media_assets:profile",
+    budget,
     supabaseAdmin,
     "media_assets",
     "id,preset,mime_type,byte_size,width,height,state,attached_at,deleted_at,created_at,updated_at",
@@ -1029,16 +1124,18 @@ async function collectExport(
 
   const verification = await requireProfileRows(
     "verification",
+    budget,
     supabaseAdmin,
     "verification",
     "verification_type,submitted_at,reviewed_at,status,review_reason,created_at,updated_at",
     "profile_id",
     profileIds,
-    "submitted_at",
+    ["submitted_at", "verification_type", "created_at"],
   );
 
   const bannedUsers = await requireUserRows(
     "security:banned_users",
+    budget,
     supabaseAdmin,
     "banned_users",
     "id,reason,banned_at,expires_at,is_active",
@@ -1046,6 +1143,7 @@ async function collectExport(
   );
   const sessionAnomalies = await requireUserRows(
     "security:session_anomalies",
+    budget,
     supabaseAdmin,
     "session_anomalies",
     "id,anomaly_type,severity,action_taken,auto_resolved,resolved_at,detected_at,created_at",
@@ -1053,6 +1151,7 @@ async function collectExport(
   );
   const profileAudit = await requireProfileRows(
     "security:profile_audit",
+    budget,
     supabaseAdmin,
     "profile_audit_log",
     "id,action,reason,performed_at",
@@ -1062,21 +1161,23 @@ async function collectExport(
 
   const emergencyContacts = await requireProfileRows(
     "emergency_contacts",
+    budget,
     supabaseAdmin,
     "emergency_contacts",
     "relationship,is_primary,is_active,created_at,updated_at",
     "profile_id",
     profileIds,
-    "created_at",
+    ["created_at", "relationship", "updated_at"],
   );
   const pushDevices = await requireUserRows(
     "push_credentials",
+    budget,
     supabaseAdmin,
     "push_subscriptions",
     "device_name,user_agent,is_active,created_at,last_used_at",
     userId,
     "user_id",
-    "created_at",
+    ["created_at", "device_name", "last_used_at"],
   );
 
   const authUser = mapAuthUser(
@@ -1241,6 +1342,9 @@ async function collectExport(
         pagination: {
           page_size: PAGE_SIZE,
           max_rows_per_section: MAX_ROWS_PER_SECTION,
+          max_total_rows: MAX_TOTAL_ROWS,
+          max_export_bytes: MAX_EXPORT_BYTES,
+          total_rows_collected: budget.totalRows,
           overflow_behavior: "fail-closed",
         },
         sections: Object.keys(sections),
@@ -1285,6 +1389,7 @@ serve(async (req: Request) => {
     const { payload, sectionCount } = await collectExport(supabaseAdmin, userId);
     const json = JSON.stringify(payload, null, 2);
     const sizeBytes = new TextEncoder().encode(json).length;
+    assertExportByteLimit(sizeBytes);
 
     const { error: piiAuditError } = await supabaseAdmin.rpc("log_pii_access", {
       p_subject_user_id: userId,
@@ -1340,9 +1445,16 @@ serve(async (req: Request) => {
       details: { code },
       ...getAuditInfo(req),
     });
+    const tooLarge = code.startsWith("EXPORT_TOTAL_TOO_LARGE") ||
+      code.startsWith("EXPORT_SECTION_TOO_LARGE");
     return jsonResponse(
-      { error: "Export failed" },
-      500,
+      {
+        error: tooLarge
+          ? "Export too large for a single download. Contact support to receive your data through an assisted channel."
+          : "Export failed",
+        ...(tooLarge ? { code: "EXPORT_TOO_LARGE" } : {}),
+      },
+      tooLarge ? 413 : 500,
       ALLOWED_METHODS,
       req,
     );
