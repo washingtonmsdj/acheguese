@@ -11,13 +11,15 @@ import { getRecordValue } from '@/shared/utils/recordLookup';
 import { OrderDeliverySSOTService } from '@/core/mobility/delivery/services/OrderDeliverySSOTService';
 import { OrderDeliveryLinkReadService } from '@/core/mobility/delivery/services/OrderDeliveryLinkReadService';
 import { parseFareMoney } from '@/core/mobility/services/fareMoney';
+import { roundBrlAmount } from '@/shared/utils/currency';
 import {
   asDeliveryOrderSourceMetadata,
   buildDeliveryPricingSnapshot,
+  isValidMoney,
 } from '@/core/mobility/delivery/order/sourceMetadata';
 import { LOGISTICS_STATUS, type LogisticsStatus } from '@/core/mobility/delivery/logistics/types';
 import { FINANCIAL_STATUS } from '@/core/mobility/delivery/payment-context/types';
-import { ORDER_SOURCE_TYPE, type OrderItemRecord, type OrderRecord } from '@/core/mobility/delivery/order/types';
+import { ORDER_SOURCE_TYPE, type ParsedOrderItemAddonSnapshot, type OrderItemRecord, type OrderRecord } from '@/core/mobility/delivery/order/types';
 import type { OrderTimelineEvent } from '@/core/mobility/delivery/audit-timeline/types';
 import type { DeliveryProof } from '@/core/mobility/delivery/proof-of-delivery/types';
 
@@ -121,8 +123,10 @@ export interface OrderItemAddon {
   order_item_id: string;
   addon_id: string | null;
   addon_name: string;
-  addon_price: number;
-  quantity: number;
+  // null = snapshot sem preco/quantidade provados (ver mapOrderItemAddon):
+  // ausencia declarada, nunca zero nem quantidade fingidos.
+  addon_price: number | null;
+  quantity: number | null;
   created_at: string;
 }
 
@@ -227,7 +231,7 @@ function getMetadataNumber(order: OrderRecord, key: string): number | null {
   return typeof value === 'number' &&
     Number.isFinite(value) &&
     value >= 0 &&
-    Math.abs(Number(value.toFixed(2)) - value) <= 1e-9
+    Math.abs(roundBrlAmount(value) - value) <= 1e-9
     ? value
     : null;
 }
@@ -243,7 +247,41 @@ function getDeliveryPricingNumber(
   const pricing = metadata.delivery_pricing;
   if (!pricing) return null;
   const value = key === 'courier_cost' ? pricing.courier_cost : pricing.margin;
+  // Custo negativo/corrompido nao e custo provado: vira ausencia e o
+  // enrich cai para o proximo candidato. Margem negativa e legitima.
+  if (key === 'courier_cost') return isValidMoney(value) ? value : null;
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+// O snapshot ja sai saneado da origem (parseOrderItem fecha o cast:
+// nome provado fica, dinheiro do detalhe sem prova ou divergente do
+// addons_total cobrado vira null). Este gate segue como defesa para
+// record montado fora do parser: trio que nao fecha nao prova nem
+// preco nem quantidade -- ausencia (null), nunca zero/1 fingidos,
+// que a spec antiga da onda 22 esperava.
+function mapOrderItemAddon(
+  item: OrderItemRecord,
+  addon: ParsedOrderItemAddonSnapshot,
+  index: number,
+): OrderItemAddon {
+  const { unit_price, quantity, total_price } = addon;
+  const proven =
+    isValidMoney(unit_price) &&
+    quantity !== null &&
+    Number.isInteger(quantity) &&
+    quantity >= 1 &&
+    quantity <= 1_000 &&
+    isValidMoney(total_price) &&
+    total_price === roundBrlAmount(unit_price * quantity);
+  return {
+    id: `${item.id}:addon:${index}`,
+    order_item_id: item.id,
+    addon_id: addon.addon_id ?? null,
+    addon_name: addon.name,
+    addon_price: proven ? addon.unit_price : null,
+    quantity: proven ? addon.quantity : null,
+    created_at: item.created_at,
+  };
 }
 
 function mapOrderItem(item: OrderItemRecord): OrderItem & { addons: OrderItemAddon[] } {
@@ -263,15 +301,9 @@ function mapOrderItem(item: OrderItemRecord): OrderItem & { addons: OrderItemAdd
     total: item.line_total,
     notes: item.notes ?? item.item_snapshot.special_instructions ?? null,
     created_at: item.created_at,
-    addons: (item.item_snapshot.addons ?? []).map((addon, index) => ({
-      id: `${item.id}:addon:${index}`,
-      order_item_id: item.id,
-      addon_id: addon.addon_id ?? null,
-      addon_name: addon.name,
-      addon_price: addon.unit_price,
-      quantity: addon.quantity,
-      created_at: item.created_at,
-    })),
+    addons: (item.item_snapshot.addons ?? []).map((addon, index) =>
+      mapOrderItemAddon(item, addon, index),
+    ),
   };
 }
 

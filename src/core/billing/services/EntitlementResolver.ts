@@ -70,8 +70,104 @@ type ContractSnapshot = {
     entitlements?: Partial<PlanEntitlements> | null;
     catalog_entitlement_policy?: SnapshotPolicy | SnapshotPolicy[] | null;
   } | null;
-  overrides?: Partial<ResolvedEntitlements> | null;
+  overrides?: Partial<PlanEntitlements> | null;
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * O contract_snapshot e JSONB/RPC: o cast antigo deixava string "false"
+ * (truthy), limite negativo/texto e chave desconhecida atravessarem como
+ * entitlement provado. So campo com tipo provado entra; o resto cai para o
+ * baseline do tier, nunca concede. Aliases nao sao aceitos do snapshot:
+ * sao derivados do campo canonico em withAliases.
+ */
+function sanitizeEntitlements(
+  value: unknown,
+  tier: PlanTier,
+): Partial<PlanEntitlements> {
+  if (!isRecord(value)) return {};
+  const baseline = getBaselineEntitlements(tier);
+  const sanitized: Record<string, boolean | number | null> = {};
+  for (const [key, baselineValue] of Object.entries(baseline)) {
+    const candidate = value[key];
+    if (typeof baselineValue === 'boolean') {
+      if (typeof candidate === 'boolean') sanitized[key] = candidate;
+    } else if (
+      candidate === null ||
+      (typeof candidate === 'number' &&
+        Number.isSafeInteger(candidate) &&
+        candidate >= 0)
+    ) {
+      sanitized[key] = candidate;
+    }
+  }
+  return sanitized as Partial<PlanEntitlements>;
+}
+
+function sanitizePolicyBoolean(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+function sanitizePolicyLimit(
+  value: unknown,
+): number | null | undefined {
+  if (value === null) return null;
+  return typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+    ? value
+    : undefined;
+}
+
+/** Parser unico do snapshot cru (tabela e broker); forma divergente = ausencia. */
+function parseContractSnapshot(value: unknown, tier: PlanTier): ContractSnapshot | null {
+  if (!isRecord(value)) return null;
+  const catalogItem = isRecord(value.catalog_item) ? value.catalog_item : null;
+  const rawPolicy = catalogItem?.catalog_entitlement_policy;
+  const policyRecord = Array.isArray(rawPolicy)
+    ? isRecord(rawPolicy[0])
+      ? rawPolicy[0]
+      : null
+    : isRecord(rawPolicy)
+      ? rawPolicy
+      : null;
+  const policy: SnapshotPolicy | null = policyRecord
+    ? {
+        can_use_premium_public_page: sanitizePolicyBoolean(policyRecord.can_use_premium_public_page),
+        can_use_short_premium_link: sanitizePolicyBoolean(policyRecord.can_use_short_premium_link),
+        can_use_custom_qr_code: sanitizePolicyBoolean(policyRecord.can_use_custom_qr_code),
+        can_use_advanced_menu: sanitizePolicyBoolean(policyRecord.can_use_advanced_menu),
+        can_receive_internal_orders: sanitizePolicyBoolean(policyRecord.can_receive_internal_orders),
+        can_use_motoboy_network: sanitizePolicyBoolean(policyRecord.can_use_motoboy_network),
+        can_use_promotions: sanitizePolicyBoolean(policyRecord.can_use_promotions),
+        can_use_basic_analytics: sanitizePolicyBoolean(policyRecord.can_use_basic_analytics),
+        can_use_advanced_analytics: sanitizePolicyBoolean(policyRecord.can_use_advanced_analytics),
+        max_menu_items: sanitizePolicyLimit(policyRecord.max_menu_items),
+        max_promotions: sanitizePolicyLimit(policyRecord.max_promotions),
+        max_images: sanitizePolicyLimit(policyRecord.max_images),
+        max_categories: sanitizePolicyLimit(policyRecord.max_categories),
+        max_orders_per_day: sanitizePolicyLimit(policyRecord.max_orders_per_day),
+        additional_entitlements: sanitizeEntitlements(
+          policyRecord.additional_entitlements,
+          tier,
+        ),
+      }
+    : null;
+  return {
+    catalog_item: catalogItem
+      ? {
+          entitlements: isRecord(catalogItem.entitlements)
+            ? sanitizeEntitlements(catalogItem.entitlements, tier)
+            : null,
+          catalog_entitlement_policy: policy,
+        }
+      : null,
+    overrides: sanitizeEntitlements(value.overrides, tier),
+  };
+}
 
 interface SubscriptionData {
   id: string;
@@ -79,7 +175,7 @@ interface SubscriptionData {
   status_v2: string;
   subscription_scope: string;
   current_period_end: string | null;
-  contract_snapshot: ContractSnapshot | null;
+  contract_snapshot: unknown;
 }
 
 function toPlanTier(value: string | null | undefined): PlanTier {
@@ -114,7 +210,7 @@ function snapshotEntitlements(
   tier: PlanTier,
 ): PlanEntitlements | null {
   const direct = snapshot?.catalog_item?.entitlements;
-  if (direct) {
+  if (direct && Object.keys(direct).length > 0) {
     return withAliases({ ...getBaselineEntitlements(tier), ...direct });
   }
 
@@ -166,11 +262,10 @@ function buildResolved(
   isActive: boolean,
   subscriptionStatus: string,
   currentPeriodEnd: string | null,
-  overrides?: Partial<ResolvedEntitlements> | null,
+  overrides?: Partial<PlanEntitlements> | null,
 ): ResolvedEntitlements {
   return {
-    ...withAliases(entitlements),
-    ...(overrides ?? {}),
+    ...withAliases({ ...entitlements, ...(overrides ?? {}) }),
     planTier,
     planName,
     isActive,
@@ -193,10 +288,14 @@ export class EntitlementResolver {
       }
 
       const tier = toPlanTier(subscription.plan_code);
+      const contractSnapshot = parseContractSnapshot(
+        subscription.contract_snapshot,
+        tier,
+      );
       const plan = await CatalogService.getPublishedPlanByCode(subscription.plan_code);
       const entitlements =
         plan?.entitlements ??
-        snapshotEntitlements(subscription.contract_snapshot, tier) ??
+        snapshotEntitlements(contractSnapshot, tier) ??
         getBaselineEntitlements(tier);
 
       return buildResolved(
@@ -206,7 +305,7 @@ export class EntitlementResolver {
         true,
         subscription.status_v2,
         subscription.current_period_end,
-        subscription.contract_snapshot?.overrides,
+        contractSnapshot?.overrides,
       );
     } catch (error) {
       logger.error('[EntitlementResolver] Erro ao resolver entitlements:', error);
@@ -261,8 +360,7 @@ export class EntitlementResolver {
           status_v2: snapshot.status_v2,
           subscription_scope: snapshot.subscription_scope,
           current_period_end: snapshot.current_period_end,
-          contract_snapshot:
-            snapshot.contract_snapshot as ContractSnapshot | null,
+          contract_snapshot: snapshot.contract_snapshot,
         };
       }
 

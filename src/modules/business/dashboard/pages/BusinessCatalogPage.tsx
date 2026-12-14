@@ -25,6 +25,7 @@ import {
 } from "@/core/business/services/businessCatalogService";
 import { businessGalleryService } from "@/core/business/services/BusinessGalleryService";
 import { Button } from "@/shared/components/ui/button";
+import { formatBrl } from "@/shared/utils/currency";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Switch } from "@/shared/components/ui/switch";
@@ -64,16 +65,12 @@ const EMPTY_ITEM: CatalogInput = {
   category: "",
   image: null,
 };
-const currency = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
 function catalogPrice(price: number | null) {
-  return price === null
+  return price === null || !Number.isFinite(price) || price < 0
     ? "Consultar preço"
     : price === 0
       ? "Gratuito"
-      : currency.format(price);
+      : formatBrl(price);
 }
 
 export default function BusinessCatalogPage() {

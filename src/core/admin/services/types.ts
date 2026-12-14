@@ -37,7 +37,8 @@ export interface ActiveRide {
   origin: string;
   destination: string;
   created_at: string;
-  current_price: number;
+  /** Null = sem preco provado; nunca R$ 0,00 fingido. */
+  current_price: number | null;
 }
 
 /**

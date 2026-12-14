@@ -6,6 +6,7 @@ import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
 import { adminCouponsService } from "@/core/admin";
 import type { CouponData } from "@/core/admin";
 import { Button } from "@/shared/components/ui/button";
+import { formatBrl } from "@/shared/utils/currency";
 import { Input } from "@/shared/components/ui/input";
 import {
   Table,
@@ -344,7 +345,7 @@ export default function AdminCupons() {
                     label="Valor mínimo"
                     value={
                       selectedCoupon.valor_minimo
-                        ? `R$ ${selectedCoupon.valor_minimo}`
+                        ? formatBrl(selectedCoupon.valor_minimo)
                         : "-"
                     }
                   />

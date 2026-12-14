@@ -114,9 +114,12 @@ export function RideHistoryUnified({
         return false;
       }
 
-      const realizedPrice = parseFareMoney(ride.final_price) ?? 0;
-      if (filterPriceMin && realizedPrice < Number.parseFloat(filterPriceMin)) return false;
-      if (filterPriceMax && realizedPrice > Number.parseFloat(filterPriceMax)) return false;
+      // Sem preco provado nao entra em faixa de preco: ?? 0 fazia
+      // ausencia passar como corrida gratuita no filtro.
+      const realizedPrice = parseFareMoney(ride.final_price);
+      if ((filterPriceMin || filterPriceMax) && realizedPrice == null) return false;
+      if (filterPriceMin && realizedPrice != null && realizedPrice < Number.parseFloat(filterPriceMin)) return false;
+      if (filterPriceMax && realizedPrice != null && realizedPrice > Number.parseFloat(filterPriceMax)) return false;
 
       const rideDate = new Date(ride.updated_at);
       if (filterDateStart && rideDate < new Date(filterDateStart)) return false;

@@ -25,6 +25,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { useToast } from "@/shared/hooks/use-toast";
 import { extractErrorMessage } from "@/shared/utils/friendlyError";
+import { formatCurrencyFromCents } from "@/shared/utils/currency";
 
 const STATUS_LABELS: Record<string, string> = {
   new: "Recebido",
@@ -37,10 +38,9 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 function currency(amountCents: number, currencyCode?: string | null) {
-  return (amountCents / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: currencyCode || "BRL",
-  });
+  return (
+    formatCurrencyFromCents(amountCents, currencyCode) ?? "Valor indisponível"
+  );
 }
 
 export default function ProfessionalLeadTrackingPage() {

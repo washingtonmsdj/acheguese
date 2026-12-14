@@ -8,6 +8,7 @@
 
 import { supabase } from '@/integrations/supabase';
 import { logger } from '@/shared/utils/logger';
+import { formatCurrencyFromCents } from '@/shared/utils/currency';
 import { PlanTier, type PlanEntitlements } from '../types';
 import { getBaselineEntitlements } from '../entitlementBaselines';
 
@@ -244,14 +245,8 @@ function formatPublishedPrice(priceCents: number | null, currency: string): stri
   if (priceCents === null) return 'Valor no checkout';
   if (priceCents === 0) return 'Grátis';
 
-  try {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency,
-    }).format(priceCents / 100);
-  } catch {
-    return `${currency} ${(priceCents / 100).toFixed(2)}`;
-  }
+  // Moeda inválida vira ausência declarada, nunca "XYZ 12.34" fabricado.
+  return formatCurrencyFromCents(priceCents, currency) ?? 'Valor no checkout';
 }
 
 function mergeCatalogEntitlements(

@@ -13,7 +13,13 @@
  * o valor realizado é `final_price` (preço fechado) com fallback para
  * `actual_fare` (legado), nessa ordem, em todo lugar.
  */
-export function parseFareMoney(value: unknown): number | null {
+/**
+ * Centavos inteiros do valor, ou null. É a forma canônica interna:
+ * somar em float e arredondar no fim acumula erro e, acima de
+ * 2^53 centavos, o float nem representa o centavo — valor assim é
+ * corrupção, não dinheiro, e vira ausência como o resto do inválido.
+ */
+export function parseFareMoneyCents(value: unknown): number | null {
   let amount: number;
   if (typeof value === "number") {
     amount = value;
@@ -26,8 +32,33 @@ export function parseFareMoney(value: unknown): number | null {
 
   if (!Number.isFinite(amount) || amount < 0) return null;
   // Mais de 2 casas decimais não é dinheiro BRL válido.
-  if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) return null;
-  return Math.round(amount * 100) / 100;
+  const cents = Math.round(amount * 100);
+  if (Math.abs(amount * 100 - cents) > 1e-6) return null;
+  if (!Number.isSafeInteger(cents)) return null;
+  return cents + 0; // -0 vira 0
+}
+
+export function parseFareMoney(value: unknown): number | null {
+  const cents = parseFareMoneyCents(value);
+  // "-R$ 0,00" não é preço: -0 já normalizou nos centavos.
+  return cents === null ? null : cents / 100;
+}
+
+/**
+ * Valor de exibição: final, depois legado, depois sugerido.
+ * Ausência continua null — quem exibe mostra "sem valor", nunca
+ * R$ 0,00 fingido (zero válido continua zero).
+ */
+export function resolveFareAmountOrNull(
+  finalPrice: unknown,
+  actualFare: unknown,
+  suggestedPrice?: unknown,
+): number | null {
+  return (
+    parseFareMoney(finalPrice) ??
+    parseFareMoney(actualFare) ??
+    parseFareMoney(suggestedPrice)
+  );
 }
 
 export function resolveFareAmount(
@@ -40,9 +71,14 @@ export function resolveFareAmount(
 export function sumFareAmounts(
   rows: ReadonlyArray<{ final_price?: unknown; actual_fare?: unknown }>,
 ): number {
-  const total = rows.reduce(
-    (sum, row) => sum + resolveFareAmount(row.final_price, row.actual_fare),
+  // Soma em centavos inteiros: float só volta na divisão final.
+  const totalCents = rows.reduce(
+    (sum, row) =>
+      sum +
+      (parseFareMoneyCents(row.final_price) ??
+        parseFareMoneyCents(row.actual_fare) ??
+        0),
     0,
   );
-  return Math.round(total * 100) / 100;
+  return totalCents / 100;
 }

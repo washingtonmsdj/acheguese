@@ -21,11 +21,55 @@ export interface ProfessionalReputationSnapshot {
   negative_feedback: number;
 }
 
-function asReputation(value: unknown): ProfessionalReputationSnapshot {
+function countField(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+    ? value
+    : null;
+}
+
+/**
+ * A RPC devolve JSONB: o cast antigo aceitava avg_rating texto/fora da
+ * faixa (quebrava .toFixed na tela) e contagem negativa/fracionaria como
+ * reputacao provada. Construcao explicita, conferindo o profissional
+ * pedido; forma divergente e indisponibilidade declarada, nao numero fingido.
+ */
+function asReputation(
+  value: unknown,
+  professionalId: string,
+): ProfessionalReputationSnapshot {
+  const unavailable = () => new Error("Reputacao profissional indisponivel.");
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Reputacao profissional indisponivel.");
+    throw unavailable();
   }
-  return value as ProfessionalReputationSnapshot;
+  const record = value as Record<string, unknown>;
+  const total = countField(record.total_feedback);
+  const positive = countField(record.positive_feedback);
+  const neutral = countField(record.neutral_feedback);
+  const negative = countField(record.negative_feedback);
+  const avg = record.avg_rating;
+  if (
+    record.professional_id !== professionalId ||
+    total === null ||
+    positive === null ||
+    neutral === null ||
+    negative === null ||
+    typeof avg !== "number" ||
+    !Number.isFinite(avg) ||
+    avg < 0 ||
+    avg > 5
+  ) {
+    throw unavailable();
+  }
+  return {
+    professional_id: professionalId,
+    total_feedback: total,
+    avg_rating: avg,
+    positive_feedback: positive,
+    neutral_feedback: neutral,
+    negative_feedback: negative,
+  };
 }
 
 class WorkOpportunityTrustServiceClass {
@@ -46,7 +90,7 @@ class WorkOpportunityTrustServiceClass {
     );
 
     if (error) throw error;
-    return asReputation(data);
+    return asReputation(data, professionalId);
   }
 }
 

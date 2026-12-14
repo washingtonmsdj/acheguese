@@ -98,9 +98,9 @@ describe("Entity private-data SSOT", () => {
     const snapshots = read(
       "src/core/business/services/PublicSnapshotRpcService.ts",
     );
-    expect(snapshots).toContain("phone: undefined");
-    expect(snapshots).toContain("whatsapp: undefined");
-    expect(snapshots).toContain("email: undefined");
+    // Parser profundo: contato da RPC nem e lido (construcao explicita
+    // sem phone/whatsapp/email), mais forte que zerar depois do spread.
+    expect(snapshots).not.toMatch(/value\.(phone|whatsapp|email)/);
     expect(snapshots).toContain("attachAuthenticatedBusinessContact");
     expect(snapshots).toContain("EntityContactService.getVisibleForEntity");
   });
