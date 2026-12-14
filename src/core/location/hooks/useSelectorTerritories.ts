@@ -27,10 +27,32 @@ export interface SelectorTerritory {
 
 async function listSelectorTerritories(): Promise<SelectorTerritory[]> {
   const locationRepository = createLocationRepository();
-  const [allLocations, allGroups] = await Promise.all([
-    locationRepository.findAll(),
+  // #305: leitura filtrada no servidor (só tipos do seletor, ativos,
+  // projeção enxuta paginada) em vez de varrer a tabela inteira.
+  // Fallback para findAll se a implementação não oferecer o método.
+  const selectorTypes = [
+    LocationType.CITY,
+    LocationType.DISTRICT,
+    LocationType.NEIGHBORHOOD,
+  ];
+  const [candidateLocations, allGroups] = await Promise.all([
+    locationRepository.findActiveByTypes
+      ? locationRepository.findActiveByTypes(selectorTypes)
+      : locationRepository.findAll(),
     territorialGroupService.listAllGroups(),
   ]);
+
+  // Cidades-âncora de grupo podem estar fora dos candidatos (ex.: inativa);
+  // busca só as que faltam, por ID, sem carregar a árvore.
+  const candidateIds = new Set(candidateLocations.map((location) => location.id));
+  const missingAnchorIds = allGroups
+    .map((group) => group.anchor_city_id)
+    .filter((id) => id && !candidateIds.has(id));
+  const anchorLocations =
+    missingAnchorIds.length > 0 && locationRepository.findByIds
+      ? await locationRepository.findByIds(missingAnchorIds)
+      : [];
+  const allLocations = [...candidateLocations, ...anchorLocations];
 
   const locationResults: SelectorTerritory[] = allLocations
     .filter(

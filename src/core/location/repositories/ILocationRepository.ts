@@ -63,4 +63,18 @@ export interface ILocationRepository {
    * Busca todas as localizações (para construir árvore)
    */
   findAll(): Promise<Location[]>;
+
+  /**
+   * Busca localizações ativas dos tipos informados, com projeção enxuta
+   * e paginação completa no servidor (#305). O seletor público usa isto
+   * em vez de varrer a tabela inteira via findAll. Opcional: consumidores
+   * caem para findAll quando a implementação não oferece.
+   */
+  findActiveByTypes?(types: LocationType[]): Promise<Location[]>;
+
+  /**
+   * Busca localizações por IDs (ex.: cidades-âncora de grupos do seletor),
+   * sem carregar a árvore territorial.
+   */
+  findByIds?(ids: string[]): Promise<Location[]>;
 }

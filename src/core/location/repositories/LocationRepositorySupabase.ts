@@ -14,6 +14,13 @@ import type { Location, LocationType, LocationStatus } from '../types/index';
 import { LOCATION_PAGINATION } from '../types/index';
 const TABLE = 'locations';
 
+/**
+ * Projeção enxuta (#305): só as colunas do tipo Location do domínio.
+ * Nenhuma leitura deste repositório usa select('*').
+ */
+const LOCATION_COLUMNS =
+  'id,parent_id,type,slug,name,full_name,geographic_path,status,metadata,created_at,updated_at';
+
 /** Converte row do banco para o tipo Location do domínio */
 function rowToLocation(row: Record<string, unknown>): Location {
   return {
@@ -35,7 +42,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
   async findById(id: string): Promise<Location | null> {
     const { data, error } = await supabase
       .from(TABLE)
-      .select('*')
+      .select(LOCATION_COLUMNS)
       .eq('id', id)
       .maybeSingle();
 
@@ -47,7 +54,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
   async findByPath(path: string): Promise<Location | null> {
     const { data, error } = await supabase
       .from(TABLE)
-      .select('*')
+      .select(LOCATION_COLUMNS)
       .eq('geographic_path', path)
       .maybeSingle();
 
@@ -59,7 +66,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
   async findActiveStateByName(name: string): Promise<Location | null> {
     const { data, error } = await supabase
       .from(TABLE)
-      .select('*')
+      .select(LOCATION_COLUMNS)
       .eq('type', 'state')
       .eq('status', 'active')
       .ilike('name', name.trim())
@@ -73,7 +80,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
   async findBySlugWithinParent(slug: string, parent_id: string): Promise<Location | null> {
     const { data, error } = await supabase
       .from(TABLE)
-      .select('*')
+      .select(LOCATION_COLUMNS)
       .eq('slug', slug)
       .eq('parent_id', parent_id)
       .maybeSingle();
@@ -126,7 +133,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
 
     let query = supabase
       .from(TABLE)
-      .select('*', { count: 'exact' })
+      .select(LOCATION_COLUMNS, { count: 'exact' })
       .like('geographic_path', `${pathPrefix}%`)
       .order('geographic_path', { ascending: true })
       .range(offset, offset + page_size - 1);
@@ -135,7 +142,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
       // Inclui o próprio nó: path = pathPrefix sem trailing slash OU começa com pathPrefix
       query = supabase
         .from(TABLE)
-        .select('*', { count: 'exact' })
+        .select(LOCATION_COLUMNS, { count: 'exact' })
         .or(`geographic_path.eq.${self.geographic_path},geographic_path.like.${pathPrefix}%`)
         .order('geographic_path', { ascending: true })
         .range(offset, offset + page_size - 1);
@@ -172,7 +179,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
 
     let query = supabase
       .from(TABLE)
-      .select('*', { count: 'exact' })
+      .select(LOCATION_COLUMNS, { count: 'exact' })
       .eq('parent_id', location_id)
       .order('name', { ascending: true })
       .range(offset, offset + page_size - 1);
@@ -202,7 +209,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
     while (true) {
       const { data, error } = await supabase
         .from(TABLE)
-        .select('*')
+        .select(LOCATION_COLUMNS)
         .order('geographic_path', { ascending: true })
         .range(from, from + pageSize - 1);
 
@@ -215,5 +222,51 @@ export class LocationRepositorySupabase implements ILocationRepository {
     }
 
     return rows.map(rowToLocation);
+  }
+
+  /**
+   * Ativas dos tipos informados, filtradas e paginadas no servidor (#305).
+   * O seletor público lê só city/district/neighborhood ativos em vez de
+   * varrer as ~16 mil linhas da tabela via findAll.
+   */
+  async findActiveByTypes(types: LocationType[]): Promise<Location[]> {
+    if (types.length === 0) return [];
+    const pageSize = 1000;
+    let from = 0;
+    const rows: Record<string, unknown>[] = [];
+
+    while (true) {
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select(LOCATION_COLUMNS)
+        .eq('status', 'active')
+        .in('type', types)
+        .order('geographic_path', { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+
+      const page = (data ?? []) as Record<string, unknown>[];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      from += pageSize;
+    }
+
+    return rows.map(rowToLocation);
+  }
+
+  /** Localizações por IDs, projeção enxuta (#305). */
+  async findByIds(ids: string[]): Promise<Location[]> {
+    const unique = [...new Set(ids)].filter(Boolean);
+    if (unique.length === 0) return [];
+
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select(LOCATION_COLUMNS)
+      .in('id', unique);
+
+    if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+
+    return ((data ?? []) as Record<string, unknown>[]).map(rowToLocation);
   }
 }

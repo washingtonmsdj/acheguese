@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Row = Record<string, unknown>;
+const pages: Row[][] = [];
+const calls: Array<[string, ...unknown[]]> = [];
+
+function builder() {
+  const chain: Record<string, unknown> = {};
+  for (const method of ["select", "order", "eq", "in"]) {
+    chain[method] = (...args: unknown[]) => {
+      calls.push([method, ...args]);
+      return chain;
+    };
+  }
+  // findActiveByTypes/findAll terminam em range; findByIds aguarda a chain.
+  chain.range = (...args: unknown[]) => {
+    calls.push(["range", ...args]);
+    return Promise.resolve({ data: pages.shift() ?? [], error: null });
+  };
+  chain.then = (resolve: (value: unknown) => unknown) =>
+    Promise.resolve({ data: pages.shift() ?? [], error: null }).then(resolve);
+  return chain;
+}
+
+vi.mock("@/integrations/supabase", () => ({
+  supabase: { from: (table: string) => (calls.push(["from", table]), builder()) },
+}));
+vi.mock("@/shared/utils/logger", () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+}));
+
+import { LocationRepositorySupabase } from "./LocationRepositorySupabase";
+import { LocationType } from "../types";
+
+const row = (id: string): Row => ({
+  id,
+  parent_id: "state-1",
+  type: "city",
+  slug: id,
+  name: id,
+  full_name: id,
+  geographic_path: `/br/ba/${id}`,
+  status: "active",
+  metadata: {},
+  created_at: "2026-01-01",
+  updated_at: "2026-01-01",
+});
+
+beforeEach(() => {
+  pages.length = 0;
+  calls.length = 0;
+});
+
+describe("LocationRepositorySupabase leitura do seletor (#305)", () => {
+  it("findActiveByTypes filtra status+tipos no servidor, projeção enxuta, sem select *", async () => {
+    pages.push([row("salvador")]);
+    const repo = new LocationRepositorySupabase();
+    const result = await repo.findActiveByTypes([
+      LocationType.CITY,
+      LocationType.DISTRICT,
+      LocationType.NEIGHBORHOOD,
+    ]);
+    expect(result.map((r) => r.id)).toEqual(["salvador"]);
+    expect(calls).toContainEqual(["eq", "status", "active"]);
+    expect(calls).toContainEqual([
+      "in",
+      "type",
+      [LocationType.CITY, LocationType.DISTRICT, LocationType.NEIGHBORHOOD],
+    ]);
+    const select = calls.find((c) => c[0] === "select");
+    expect(select?.[1]).toContain("geographic_path");
+    expect(select?.[1]).toContain("metadata");
+    expect(calls.some((c) => c[1] === "*")).toBe(false);
+  });
+
+  it("findActiveByTypes pagina além de 1000 sem truncar", async () => {
+    pages.push(
+      Array.from({ length: 1000 }, (_, i) => row(`c${i}`)),
+      [row("extra")],
+    );
+    const repo = new LocationRepositorySupabase();
+    const result = await repo.findActiveByTypes([LocationType.CITY]);
+    expect(result).toHaveLength(1001);
+    expect(calls.filter((c) => c[0] === "range")).toEqual([
+      ["range", 0, 999],
+      ["range", 1000, 1999],
+    ]);
+  });
+
+  it("findActiveByTypes com lista vazia não consulta o banco", async () => {
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findActiveByTypes([])).resolves.toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it("findByIds deduplica, ignora vazios e usa projeção enxuta", async () => {
+    pages.push([row("anchor")]);
+    const repo = new LocationRepositorySupabase();
+    const result = await repo.findByIds(["anchor", "anchor", ""]);
+    expect(result.map((r) => r.id)).toEqual(["anchor"]);
+    expect(calls).toContainEqual(["in", "id", ["anchor"]]);
+    expect(calls.some((c) => c[1] === "*")).toBe(false);
+  });
+
+  it("findAll também usa projeção enxuta (sem select *)", async () => {
+    pages.push([row("a")]);
+    const repo = new LocationRepositorySupabase();
+    await repo.findAll();
+    expect(calls.some((c) => c[1] === "*")).toBe(false);
+  });
+});
