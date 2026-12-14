@@ -255,6 +255,30 @@ export class LocationRepositorySupabase implements ILocationRepository {
     return rows.map(rowToLocation);
   }
 
+  /** Ativas dos tipos sob prefixo de path, servidor + projeção enxuta (#305). */
+  async findActiveByTypesAndPathPrefix(types: LocationType[], pathPrefix: string): Promise<Location[]> {
+    if (types.length === 0 || !pathPrefix) return [];
+    const pageSize = 1000;
+    let from = 0;
+    const rows: Record<string, unknown>[] = [];
+    while (true) {
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select(LOCATION_COLUMNS)
+        .eq('status', 'active')
+        .in('type', types)
+        .like('geographic_path', `${pathPrefix}%`)
+        .order('geographic_path', { ascending: true })
+        .range(from, from + pageSize - 1);
+      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+      const page = (data ?? []) as Record<string, unknown>[];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      from += pageSize;
+    }
+    return rows.map(rowToLocation);
+  }
+
   /** Localizações por IDs, projeção enxuta (#305). */
   async findByIds(ids: string[]): Promise<Location[]> {
     const unique = [...new Set(ids)].filter(Boolean);

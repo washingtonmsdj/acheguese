@@ -128,8 +128,9 @@ export function useLocationCascade(
   useEffect(() => {
     setLoadingStates(true);
     const repo = createLocationRepository();
-    repo
-      .findAll()
+    (repo.findActiveByTypes
+      ? repo.findActiveByTypes([LocationType.STATE])
+      : repo.findAll())
       .then((all) =>
         setStates(
           all
