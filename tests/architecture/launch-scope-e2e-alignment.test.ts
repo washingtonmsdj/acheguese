@@ -142,8 +142,8 @@ describe("MVP launch-scope alignment", () => {
       }
     }
 
-    expect(featureMap).toContain("Domínio de produto ativo");
-    expect(featureMap).toContain("Empresas (`business`)");
+    expect(featureMap).toContain("Domínios de produto ativos:");
+    expect(featureMap).toContain("Comércio/Empresas (`business` → `/comercio`)");
     expect(featureMap).toContain("Capacidades horizontais ativas");
     expect(featureMap).toContain("`messaging=true`");
     expect(featureMap).toContain("`notifications=true`");

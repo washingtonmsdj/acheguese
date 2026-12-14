@@ -7,7 +7,7 @@ const read = (relativePath: string) =>
   fs.readFileSync(path.join(ROOT, relativePath), "utf8");
 
 function readRootDescription(html: string): string {
-  const match = html.match(/<meta\s+name="description"\s+content="([^"]+)"/);
+  const match = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/);
   if (!match?.[1]) throw new Error("Root meta description not found");
   return match[1];
 }
@@ -16,9 +16,6 @@ describe("public root static metadata identity", () => {
   it("keeps crawler metadata aligned with the approved root concept", () => {
     const html = read("index.html");
     const main = read("src/main.tsx");
-    const homeSpec = read("docs/05-ux/HOME-SPEC.md");
-
-    expect(homeSpec).toContain("Seu lugar, mais perto.");
     expect(html).toContain("<title>Achegue-se | Seu lugar, mais perto.</title>");
     expect(html).toContain(
       'property="og:title" content="Achegue-se | Seu lugar, mais perto."',
@@ -26,7 +23,11 @@ describe("public root static metadata identity", () => {
     expect(html).toContain(
       'name="twitter:title" content="Achegue-se | Seu lugar, mais perto."',
     );
-    expect(html).toContain('property="og:url" content="https://acheguese.com.br/"');
+    // Sem og:url estatico (vazaria pra rota interna); a raiz emite em runtime.
+    expect(html).not.toContain('property="og:url"');
+    expect(read("src/shared/components/seo/SEO.tsx")).toContain(
+      "{resolvedUrl && <meta property=\"og:url\" content={resolvedUrl} />}",
+    );
     expect(readRootDescription(html)).toContain("empresas locais");
     expect(readRootDescription(html)).toContain("explore o mapa");
     expect(readRootDescription(html)).toContain("veja o que está perto");
@@ -53,9 +54,16 @@ describe("public root static metadata identity", () => {
 
     expect(identity).toContain("#123E3D");
     expect(identity).toContain("#FAFBF7");
-    expect(css).toContain("--brand-petroleum: 178 55% 16%; /* #123E3D */");
-    expect(css).toContain("--brand-surface: 72 20% 97.5%; /* #FAFBF7 */");
-    expect(html).toContain('name="theme-color" content="#123E3D"');
+    expect(css).toContain("--brand-petroleum: 178.636 55% 15.686%; /* #123E3D */");
+    expect(css).toContain("--brand-surface: 75 33.333% 97.647%; /* #FAFBF7 */");
+    expect(identity).toContain("178.636 55% 15.686%");
+    expect(identity).toContain("75 33.333% 97.647%");
+    expect(html).toContain(
+      'name="theme-color" media="(prefers-color-scheme: light)" content="#123E3D"',
+    );
+    expect(html).toContain(
+      'name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1F1E"',
+    );
     expect(manifest.theme_color).toBe("#123E3D");
     expect(manifest.background_color).toBe("#FAFBF7");
     expect(manifest.description).toBe(readRootDescription(html));

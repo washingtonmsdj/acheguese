@@ -42,6 +42,6 @@ describe("G6 Education program management visibility", () => {
 
     expect(management).toContain("includeInactive: true");
     expect(management).toContain("!program.is_active");
-    expect(management).toContain("isActive: formData.isActive");
+    expect(management).toContain("is_active: formData.isActive");
   });
 });

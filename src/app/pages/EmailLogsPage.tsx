@@ -9,6 +9,7 @@ import {
 
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { useEmail } from "@/core/notifications/hooks/useEmail";
+import { OperationalSeo } from "@/shared/components/seo/OperationalSeo";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -97,6 +98,7 @@ export default function EmailLogsPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 text-territory-ink sm:px-6">
+      <OperationalSeo title="Registros de e-mail" />
       <header className="mb-6 flex flex-col gap-4 rounded-3xl border border-territory-border bg-territory-surface p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <div className="flex items-center gap-3">

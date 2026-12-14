@@ -23,7 +23,10 @@ describe("profile public RPC contract", () => {
     ]) {
       expect(contract).toContain(`DROP FUNCTION IF EXISTS ${signature}`);
     }
-    expect(contract).not.toContain("CASCADE");
+    // "CASCADE" appears only in the header comment ("No CASCADE: ... fail
+    // closed"); the DROP statements themselves must stay cascade-free.
+    expect(contract).toContain("No CASCADE");
+    expect(contract).not.toMatch(/DROP FUNCTION[^;]*\bCASCADE\b/);
 
     expect(validator).not.toContain("supabase.rpc('create_profile_with_extension'");
     expect(validator).toContain("profile_rpc_create_personal");

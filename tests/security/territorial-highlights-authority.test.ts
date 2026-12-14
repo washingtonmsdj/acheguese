@@ -120,7 +120,12 @@ describe("territorial highlights authority", () => {
     expect(broker).toContain("isValidUUID(value)");
     expect(broker).toContain("Highlight CTA label and URL must be provided together");
     expect(broker).toContain("Highlight start must be before highlight end");
-    expect(broker).toContain('const table = territoryType === "location" ? "locations" : "territorial_groups"');
+    // Territory existence is validated via a ternary query builder
+    // (locations vs territorial_groups), not a dynamic table name.
+    expect(broker).toContain('territoryType === "location"');
+    expect(broker).toContain('.from("locations")');
+    expect(broker).toContain('.from("territorial_groups")');
+    expect(broker).toContain("Territory not found");
   });
 
   it("prevents later migrations from reopening browser DML or broad public reads", () => {

@@ -93,21 +93,30 @@ describe("G5 public insert payload contracts", () => {
   });
 
   it("preserves anonymous lead submission without requiring RETURNING visibility", () => {
-    const anonymousBranchStart = professionalLeadService.indexOf("if (!user) {");
-    const authenticatedInsertStart = professionalLeadService.indexOf(
-      "const { data, error } = await professionalLeadDb",
-      anonymousBranchStart,
+    // Lead creation moved out of ProfessionalLeadService into the
+    // create-professional-lead Edge broker (Turnstile + server-resolved
+    // identity). The browser no longer inserts into professional_leads
+    // directly, so anonymous submission needs no RETURNING visibility.
+    const intakeService = read(
+      "src/core/professional/services/ProfessionalLeadIntakeService.ts",
     );
-    const anonymousBranch = professionalLeadService.slice(
-      anonymousBranchStart,
-      authenticatedInsertStart,
-    );
+    const intakeEdge = read("supabase/functions/create-professional-lead/index.ts");
 
-    expect(anonymousBranchStart).toBeGreaterThanOrEqual(0);
-    expect(anonymousBranch).toContain(".insert(insertPayload)");
-    expect(anonymousBranch).not.toContain(".select(");
-    expect(anonymousBranch).not.toContain(".single(");
-    expect(anonymousBranch).toContain("return { success: true }");
+    expect(professionalLeadService).not.toContain("createLead");
+    expect(intakeService).toContain('"create-professional-lead"');
+    expect(intakeService).not.toContain('.from("professional_leads")');
+    expect(intakeService).not.toContain(".insert(");
+    // No bearer token means anonymous: identity stays null server-side,
+    // and a presented token is validated instead of trusted from payload.
+    expect(intakeEdge).toContain("verify_jwt = false");
+    expect(intakeEdge).toContain(
+      "return { ok: true, userId: null, profileId: null }",
+    );
+    expect(intakeEdge).toContain("supabaseAdmin.auth.getUser(token)");
+    expect(intakeEdge).toContain("requesterUserId: requesterIdentity.userId");
+    expect(intakeEdge).toContain(
+      "requesterProfileId: requesterIdentity.profileId",
+    );
   });
 
   it("validates Education analytics relational provenance in the database", () => {
@@ -124,13 +133,19 @@ describe("G5 public insert payload contracts", () => {
     expect(educationAnalyticsIdentityRepair).toContain(
       "bd.profile_id = ep.business_id",
     );
-    expect(educationAnalyticsIdentityRepair).toContain(
+    // The repair migration line-wraps these equalities; compare on
+    // whitespace-normalized SQL so formatting cannot hide a dropped check.
+    const normalizedRepair = educationAnalyticsIdentityRepair.replace(
+      /\s+/g,
+      " ",
+    );
+    expect(normalizedRepair).toContain(
       "p.education_profile_id = education_analytics_events.education_profile_id",
     );
-    expect(educationAnalyticsIdentityRepair).toContain(
+    expect(normalizedRepair).toContain(
       "e.education_profile_id = education_analytics_events.education_profile_id",
     );
-    expect(educationAnalyticsIdentityRepair).toContain(
+    expect(normalizedRepair).toContain(
       "l.education_profile_id = education_analytics_events.education_profile_id",
     );
     expect(educationAnalyticsIdentityRepair).toContain(

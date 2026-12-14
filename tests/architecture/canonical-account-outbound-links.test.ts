@@ -27,13 +27,21 @@ describe("canonical outbound account links", () => {
   });
 
   it("keeps active push actions canonical and paused destinations fail-closed", () => {
+    // Mensagens/notificacoes sao capacidades horizontais ativas: destinos
+    // proprios canonicos, fora do padrao de rotas pausadas.
     expect(sw).toContain("case 'security':\n      return '/conta/seguranca';");
-    expect(sw).toContain("case 'settings':\n      return '/conta';");
+    expect(sw).toContain("case 'settings':\n      return '/conta/notificacoes';");
+    expect(account).toContain('notifications: "/conta/notificacoes"');
     expect(sw).toContain("const PAUSED_NOTIFICATION_ROUTE_PATTERN =");
-    expect(sw).toContain("notificacoes|mensagens|community|comunidade");
-    expect(sw).toContain("^\\/conta\\/notificacoes");
-    expect(sw).toContain("case 'message':\n      return '/';");
-    expect(sw).toContain("case 'reply':\n      return '/';");
+    expect(sw).toContain("community|comunidade");
+    expect(sw).not.toContain("notificacoes|mensagens");
+    expect(sw).toContain(
+      "case 'message':\n      return getLaunchSafeNotificationUrl(data.url, '/mensagens');",
+    );
+    expect(sw).toContain(
+      "case 'reply':\n      return getLaunchSafeNotificationUrl(data?.url, '/mensagens');",
+    );
+    expect(sw).toContain("default:\n      return '/notificacoes';");
     expect(sw).toContain("case 'order':");
     expect(sw).toContain("getLaunchSafeNotificationUrl(");
     expect(sw).toContain("`/gastronomia/pedidos/${data.orderId || ''}`");
@@ -41,8 +49,6 @@ describe("canonical outbound account links", () => {
     expect(sw).toContain("getLaunchSafeNotificationUrl('/settings/subscription')");
     expect(sw).not.toContain("return '/settings/sessions';");
     expect(sw).not.toContain("return '/settings/notifications';");
-    expect(sw).not.toContain("return '/conta/notificacoes';");
-    expect(sw).not.toContain("return '/notificacoes';");
     expect(sw).not.toContain("return `/gastronomia/pedidos/${data.orderId || ''}`;");
     expect(sw).not.toContain("`/orders/${data.orderId || ''}`");
   });

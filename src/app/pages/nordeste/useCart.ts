@@ -23,6 +23,8 @@ const MAX_PICK_GROUPS = 20;
 const MAX_PICK_IDS = 50;
 const MAX_STORED_SCAN = 500;
 const MAX_CHANGE_CENTS = 10_000_000;
+/** Identidade estável: deps de effect/memo não mudam a cada render. */
+const EMPTY_CART_LINES: CartLine[] = [];
 
 function cleanId(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -218,7 +220,7 @@ export function useCart(placeId: number, menu: PlaceMenu | null) {
   // carrinho do anterior: estado e sempre amarrado ao placeId dele.
   const [state, setState] = useState(() => ({ placeId, lines: readStored(placeId) }));
   if (state.placeId !== placeId) setState({ placeId, lines: readStored(placeId) });
-  const stored = state.placeId === placeId ? state.lines : [];
+  const stored = state.placeId === placeId ? state.lines : EMPTY_CART_LINES;
   const setStored = useCallback(
     (updater: CartLine[] | ((prev: CartLine[]) => CartLine[])) => {
       setState((prev) => {

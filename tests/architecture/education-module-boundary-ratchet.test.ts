@@ -13,6 +13,11 @@ const RETIRED_EDUCATION_BRIDGES = [
   "src/modules/business/education/constants/schoolStageOptions.ts",
   "src/modules/business/education/services/EducationTrackingService.ts",
   "src/modules/business/education/services/EducationObservabilityService.ts",
+] as const;
+
+// Arquivos de limites aposentados sem equivalente-bridge: ausencia guardada
+// aqui; o validator so lista os bridges de core acima.
+const RETIRED_EDUCATION_LIMIT_FILES = [
   "src/modules/business/education/services/EducationLimitValidationService.ts",
   "src/modules/business/education/hooks/useEducationLimits.ts",
 ] as const;
@@ -46,7 +51,10 @@ describe("Education module hardening ratchet", () => {
     );
 
     expect(observability).not.toContain("@/integrations/supabase");
-    expect(observability).not.toContain("education_analytics_events");
+    // A tabela so e citada no comentario que declara a nao-persistencia;
+    // escrita/leitura dela continua exclusiva do tracking.
+    expect(observability).not.toContain(".from('education_analytics_events')");
+    expect(observability).not.toContain('.from("education_analytics_events")');
     expect(tracking).toContain("@/integrations/supabase");
     expect(tracking).toContain("@/core/education/contracts");
     expect(tracking).toContain(".from('education_analytics_events')");
@@ -178,7 +186,7 @@ describe("Education module hardening ratchet", () => {
       "src/modules/business/education/components/analytics/EducationAnalyticsConversionCard.tsx",
     );
     expect(conversionCard).toContain("avgDaysToFirstContact");
-    expect(conversionCard).toContain("dias ate o 1º contato");
+    expect(conversionCard).toContain("dias até o 1º contato");
     expect(conversionCard).not.toContain("avgDaysToConversion");
 
     const queries = read(
@@ -238,6 +246,9 @@ describe("Education module hardening ratchet", () => {
     for (const path of RETIRED_EDUCATION_BRIDGES) {
       expect(exists(path), path).toBe(false);
       expect(validator).toContain(path);
+    }
+    for (const path of RETIRED_EDUCATION_LIMIT_FILES) {
+      expect(exists(path), path).toBe(false);
     }
 
     expect(validator).toContain("RETIRED_CORE_BRIDGES");

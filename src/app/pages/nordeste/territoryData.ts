@@ -1,4 +1,3 @@
-/* eslint-disable */
 /**
  * Dados do território — GERADO, não editar à mão.
  * Origem: exportação do space achegue-se-complexo-do-nordeste-de-amaralina (10/12/2026).

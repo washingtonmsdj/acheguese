@@ -11,10 +11,13 @@ describe("Entity private-data SSOT", () => {
     const queries = read("src/core/business/services/business.queries.ts");
     const mapper = read("src/core/business/services/business.mappers.ts");
     const profileRpc = read("supabase/functions/profile-rpc/index.ts");
+    const contactRpc = read("supabase/functions/contact-rpc/index.ts");
 
     expect(mutations).toContain("EntityContactService.buildPatch");
     expect(mutations).not.toContain("EntityContactService.patchOwnedChannels");
-    expect(profileRpc).toContain("contact_rpc_patch_owned_channels");
+    // O broker de contato ganhou funcao propria; profile-rpc nao o duplica.
+    expect(contactRpc).toContain("contact_rpc_patch_owned_channels");
+    expect(profileRpc).not.toContain("contact_rpc_patch_owned_channels");
     expect(queries).toContain("EntityContactService.getVisibleForEntity");
     expect(mapper).not.toMatch(/profile\?\.(?:phone|whatsapp|email)/);
     expect(mapper).not.toMatch(/metadata\.(?:phone|whatsapp|email)/);
@@ -84,7 +87,10 @@ describe("Entity private-data SSOT", () => {
     expect(professional).not.toMatch(/createProfessionalWithProfile\([\s\S]{0,120}userId:\s*string/);
 
     expect(profileMutations).toContain("SessionService.getCurrentUser()");
-    expect(profileMutations).toContain("buildCreateProfileInsert(user.id, profile)");
+    // Criacao pessoal vai pelo broker (ator derivado no servidor), sem
+    // insert local montado com user.id do cliente.
+    expect(profileMutations).toContain("ProfileRpcService.createPersonal");
+    expect(profileMutations).not.toContain("buildCreateProfileInsert(");
     expect(businessAdmin).not.toContain("createBusinessProfile(");
   });
 

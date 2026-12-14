@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { buildTerritorialBreadcrumbItems } from "@/core/routing/seo/TerritorialSEO";
+import { buildTerritorialBreadcrumbItems } from "@/core/routing/seo/territorialBreadcrumb";
 import type { ResolvedTerritory } from "@/core/routing/types/territoryResolution";
 
 const read = (p: string) => readFileSync(p, "utf8");

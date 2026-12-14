@@ -13,7 +13,13 @@ describe("paused Edge runtime rollout", () => {
       "supabase/functions/billing-create-checkout/index.ts",
     );
 
-    expect(launchScope).toContain("billing: false");
+    // Billing surface now resolves through the lifecycle registry, where
+    // the module is paused and any non-active status fails closed.
+    expect(launchScope).toContain('billing: isProductModuleEnabled("billing")');
+    const productModules = read("src/app/config/productModuleRegistry.ts");
+    const lifecycle = read("src/app/config/lifecycleRegistry.ts");
+    expect(productModules).toContain('billing: { status: "paused" }');
+    expect(lifecycle).toContain('if (config.status !== "active") return false;');
     expect(productionEnv).toMatch(
       /^BILLING_CHECKOUT_ROLLOUT_ENABLED=false$/m,
     );
@@ -45,9 +51,13 @@ describe("paused Edge runtime rollout", () => {
       "Virtual Try-On is temporarily unavailable",
     );
 
-    const gate = tryOn.indexOf("if (!TRYON_ROLLOUT_ENABLED)");
-    const providerCall = tryOn.indexOf('replicateRequest("/predictions"');
-    expect(gate).toBeGreaterThanOrEqual(0);
+    // The provider helper is defined before the handler; the gate must
+    // precede its invocation inside Deno.serve.
+    const handler = tryOn.indexOf("Deno.serve(");
+    const gate = tryOn.indexOf("if (!TRYON_ROLLOUT_ENABLED)", handler);
+    const providerCall = tryOn.indexOf("await callReplicateTryOn(", handler);
+    expect(handler).toBeGreaterThanOrEqual(0);
+    expect(gate).toBeGreaterThan(handler);
     expect(providerCall).toBeGreaterThan(gate);
   });
 });

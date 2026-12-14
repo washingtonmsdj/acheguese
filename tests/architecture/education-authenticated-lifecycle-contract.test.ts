@@ -62,7 +62,7 @@ describe("G6 Education authenticated lifecycle gate", () => {
       "utf8",
     );
 
-    expect(launchScope).toContain("education: false");
+    expect(launchScope).toContain('education: isProductModuleEnabled("education")');
     expect(activeLazy).not.toContain("EducationExplorerPage");
     expect(activeLazy).not.toContain("EducationDetailPage");
     expect(

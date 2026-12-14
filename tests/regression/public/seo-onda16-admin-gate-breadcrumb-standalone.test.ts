@@ -47,11 +47,11 @@ describe("SEO admin gate + BreadcrumbList standalone (onda 16)", () => {
   it("classificado e vendedor emitem BreadcrumbList atrás do gate do módulo", () => {
     const detail = read("src/modules/classifieds/pages/ClassificadoDetailPage.tsx");
     expect(detail).toContain("generateBreadcrumbSchema");
-    expect(detail).toContain('isProductModuleEnabled("classifieds")');
+    expect(detail).toContain('isLaunchSurfaceEnabled("classifieds")');
     expect(detail).toContain("classificado.status === CLASSIFIED_STATUS.ACTIVE");
     const seller = read("src/modules/classifieds/pages/VendedorPerfilPage.tsx");
     expect(seller).toContain("generateBreadcrumbSchema");
-    expect(seller).toContain('isProductModuleEnabled("classifieds")');
+    expect(seller).toContain('isLaunchSurfaceEnabled("classifieds")');
   });
 
   it("vaga emite BreadcrumbList junto do JobPosting, schema calculado uma vez", () => {

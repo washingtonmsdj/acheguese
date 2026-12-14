@@ -8,6 +8,12 @@ describe("MVP persistent fixture quarantine", () => {
     "supabase/migrations/20260921103540_quarantine_synthetic_public_business_professional_fixtures.sql",
   );
   const launchScope = read("src/app/config/launchScope.ts");
+  const businessVerticalScope = read(
+    "src/app/config/businessVerticalScope.ts",
+  );
+  const productModuleRegistry = read(
+    "src/app/config/productModuleRegistry.ts",
+  );
   const profileMigration = read(
     "supabase/migrations/20260921103912_quarantine_synthetic_public_profiles_mvp.sql",
   );
@@ -35,8 +41,14 @@ describe("MVP persistent fixture quarantine", () => {
 
   it("keeps schools in Business without activating the Education vertical", () => {
     expect(launchScope).toContain('education: isProductModuleEnabled("education")');
-    expect(launchScope).toContain("const BUSINESS_CATEGORY_SURFACES");
-    expect(launchScope).toContain("= {};");
+    // BUSINESS_CATEGORY_SURFACES={} saiu: verticais de Business agora derivam
+    // do registry de módulos, e education segue pausada nele.
+    expect(businessVerticalScope).toContain(
+      "VERTICAL_KEYS.filter((vertical) => isProductModuleEnabled(vertical))",
+    );
+    expect(productModuleRegistry).toContain(
+      'education: {\n    status: "paused",',
+    );
   });
 
   it("keeps the remote proof data-agnostic and rollback-only", () => {

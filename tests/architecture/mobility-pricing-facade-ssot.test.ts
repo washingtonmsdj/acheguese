@@ -15,8 +15,10 @@ function exportedFunctionNames(source: string): Set<string> {
 }
 
 function mobilityHelperReexports(source: string): string[] {
+  // [^{}] impede o match de atravessar os blocos de re-export anteriores
+  // (queries/mutations) até o bloco de mobility.helpers.
   const block = source.match(
-    /export\s*\{([\s\S]*?)\}\s*from\s*["']\.\/mobility\.helpers["'];?/m,
+    /export\s*\{([^{}]*)\}\s*from\s*["']\.\/mobility\.helpers["'];?/m,
   );
 
   if (!block?.[1]) return [];
@@ -80,7 +82,12 @@ describe("Mobility pricing facade SSOT", () => {
     expect(pricingRepository).not.toContain("AVERAGE_SPEED_KMH");
     expect(quoteService).toContain('const FUNCTION_NAME = "mobility-pricing-rpc"');
     expect(quoteService).toContain('action: "quote"');
-    expect(quoteBroker).toContain("mobility_price_quotes");
+    // O broker não toca a tabela de quotes direto: emite via RPC
+    // server-owned mobility_issue_price_quote (dona do INSERT).
+    expect(quoteBroker).toContain(
+      'supabaseAdmin.rpc("mobility_issue_price_quote"',
+    );
+    expect(quoteBroker).not.toContain('"mobility_price_quotes"');
     expect(helpers).not.toMatch(/baseFare\s*[=:+]/);
     expect(helpers).not.toMatch(/pricePerKm\s*[=:+]/);
     expect(helpers).not.toMatch(/perKmRate\s*[=:+]/);
