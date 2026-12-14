@@ -10,9 +10,17 @@ import {
 } from "../lifecycleRegistry";
 
 describe("productModuleRegistry", () => {
-  it("keeps Business as the only active domain module in the MVP", () => {
-    expect(getActiveProductModules()).toEqual(["business"]);
+  it("keeps the portal modules active (decisao do dono 2026-12-13: o portal e a verdade)", () => {
+    expect(getActiveProductModules()).toEqual([
+      "business",
+      "gastronomy",
+      "services",
+      "events",
+    ]);
     expect(isProductModuleEnabled("business")).toBe(true);
+    expect(isProductModuleEnabled("gastronomy")).toBe(true);
+    expect(isProductModuleEnabled("services")).toBe(true);
+    expect(isProductModuleEnabled("events")).toBe(true);
   });
 
   it("keeps cross-domain dependencies explicit without treating platform capabilities as product modules", () => {
@@ -61,13 +69,10 @@ describe("productModuleRegistry", () => {
   it("fails closed for paused post-MVP domain modules", () => {
     for (const module of [
       "community",
-      "gastronomy",
-      "services",
       "classifieds",
       "touristPoints",
       "education",
       "jobs",
-      "events",
       "communication",
       "mobility",
       "coupons",
