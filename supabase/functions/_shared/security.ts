@@ -619,13 +619,16 @@ export function auditLog(entry: AuditLogEntry): void {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!supabaseUrl || !serviceKey) return;
 
-  fetchWithoutRedirect(
+  // Authorization Bearer service_role e obrigatorio: so apikey autentica
+  // como anon no PostgREST e a RLS de function_audit rejeita o insert.
+  const persist = fetchWithoutRedirect(
     `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/function_audit`,
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
         Prefer: 'return=minimal',
       },
       body: JSON.stringify({
@@ -643,9 +646,22 @@ export function auditLog(entry: AuditLogEntry): void {
     },
     fetch,
     { timeoutMs: 5_000 },
-  ).catch((error) => {
-    console.error('[AUDIT] Falha ao persistir no banco:', error);
-  });
+  )
+    .then((response) => {
+      if (!response.ok) {
+        console.error(
+          `[AUDIT] Falha ao persistir no banco: HTTP ${response.status}`,
+        );
+      }
+    })
+    .catch((error) => {
+      console.error('[AUDIT] Falha ao persistir no banco:', error);
+    });
+
+  // Sem waitUntil o isolate pode encerrar ao responder e a auditoria
+  // some em silencio; registrar a promessa mantem a funcao viva ate o fim.
+  // @ts-ignore EdgeRuntime is available in Supabase Edge Functions.
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(persist);
 }
 
 export function getAuditInfo(

@@ -39,6 +39,15 @@ export interface ValidationResult<T> {
   errors: Record<string, string>;
 }
 
+export interface ValidateBodyOptions {
+  /**
+   * Quando true, campos fora do schema viram erro de validação.
+   * Padrão (false): campos desconhecidos são removidos de `data`
+   * (strip), nunca repassados ao chamador — anti mass-assignment.
+   */
+  rejectUnknown?: boolean;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ENGINE DE VALIDAÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
@@ -48,12 +57,13 @@ export interface ValidationResult<T> {
  * Retorna { ok, data, errors }.
  *
  * O tipo T não precisa satisfazer Record<string, unknown> — o schema
- * valida a estrutura em runtime. O cast final é seguro porque todos
- * os campos foram validados.
+ * valida a estrutura em runtime. `data` traz só os campos do schema
+ * (strip de desconhecidos; `rejectUnknown` os transforma em erro).
  */
 export function validateBody<T>(
   body: unknown,
   schema: Schema<T>,
+  options: ValidateBodyOptions = {},
 ): ValidationResult<T> {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { ok: false, errors: { _root: "Body must be a JSON object" } };
@@ -79,13 +89,33 @@ export function validateBody<T>(
     }
   }
 
+  if (options.rejectUnknown) {
+    for (const field of Object.keys(obj)) {
+      if (!Object.prototype.hasOwnProperty.call(schema, field)) {
+        errorEntries.push([field, `Unknown field '${field}'`]);
+      }
+    }
+  }
+
   const errors = Object.fromEntries(errorEntries) as Record<string, string>;
 
   if (Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }
 
-  return { ok: true, data: obj as T, errors: {} };
+  // Strip: `data` contém somente campos declarados no schema.
+  // Campos extras do corpo (ex.: role/is_admin injetados) não vazam
+  // para update/RPC/spread do chamador.
+  const dataEntries: Array<[string, unknown]> = [];
+  for (const field of Object.keys(schema)) {
+    if (Object.prototype.hasOwnProperty.call(obj, field)) {
+      const value = Reflect.get(obj, field);
+      if (value !== undefined) dataEntries.push([field, value]);
+    }
+  }
+  const data = Object.fromEntries(dataEntries) as T;
+
+  return { ok: true, data, errors: {} };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

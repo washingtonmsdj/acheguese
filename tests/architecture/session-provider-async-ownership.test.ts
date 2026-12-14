@@ -31,9 +31,9 @@ describe("session provider async ownership", () => {
     expect(provider).toContain(
       "operationId !== latestOperationIdRef.current",
     );
-    expect(provider).toContain(
-      "setError(cause instanceof Error ? cause : new Error(String(cause)));",
-    );
+    expect(provider).toContain("function normalizeError(cause: unknown): Error {");
+    expect(provider).toContain("setError(error);");
+    expect(provider).not.toContain("new Error(String(cause))");
   });
 
   it("invalidates bootstrap and state publication after provider unmount", () => {
@@ -57,7 +57,7 @@ describe("session provider async ownership", () => {
       catchBlock,
     );
     const publishError = provider.indexOf(
-      "setError(cause instanceof Error ? cause : new Error(String(cause)));",
+      "setError(normalizeError(cause));",
       snapshot,
     );
     const finish = provider.indexOf("finishBootstrap();", publishError);
@@ -84,7 +84,32 @@ describe("session provider async ownership", () => {
     expect(provider).toContain("const operationId = beginOperation();");
     expect(provider).toContain("await SessionService.switchProfile(profileId);");
     expect(provider).toContain("await SessionService.refreshSession();");
-    expect(provider).toContain("publishOperationError(operationId, cause);");
+    expect(provider).toContain("publishOperationError(operationId, error);");
     expect(provider).toContain("endOperation(operationId);");
+  });
+});
+
+describe("session provider memo and error contract", () => {
+  it("memoizes the context value by field so consumers do not re-render on identity churn", () => {
+    expect(provider).toContain("const value = useMemo<SessionContext>(");
+    expect(provider).toContain("sessionData.user,");
+    expect(provider).toContain("sessionData.activeProfile,");
+    expect(provider).toContain("sessionData.profiles,");
+    expect(provider).not.toContain("const value: SessionContext = {");
+  });
+
+  it("rejects switch and refresh with the same normalized Error it publishes", () => {
+    expect(provider.match(/throw error;/g)).toHaveLength(2);
+    expect(provider).toContain("if (cause instanceof Error) return cause;");
+    expect(provider).toContain("return new Error(message, { cause });");
+  });
+
+  it("does not let bootstrap clear or overwrite an active operation error", () => {
+    expect(provider).toContain(
+      "if (activeOperationIdsRef.current.size === 0) setError(null);",
+    );
+    expect(provider).toContain(
+      "if (activeOperationIdsRef.current.size === 0) {",
+    );
   });
 });

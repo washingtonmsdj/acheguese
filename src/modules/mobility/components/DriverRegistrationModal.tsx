@@ -28,7 +28,13 @@ export function DriverRegistrationModal({
 
   const { createDriver, isLoading } = useDriverCreateMultiProfile({
     onSuccess: async (result) => {
-      await refreshSession();
+      // refreshSession passou a rejeitar em falha (contrato do provider):
+      // o cadastro ja foi criado, entao nao travar troca de perfil/fechar.
+      try {
+        await refreshSession();
+      } catch (error) {
+        logger.error("Error refreshing session after driver registration", error);
+      }
       await switchProfile(result.profile_id);
       onRegister();
       onOpenChange(false);
