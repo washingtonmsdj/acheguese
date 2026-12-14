@@ -10,22 +10,35 @@ function read(relativePath: string): string {
 
 describe("Territory entry map group boundary", () => {
   it("resolves the launch Complexo through the territorial group owner", () => {
-    const source = read("src/app/pages/TerritoryEntryPage.tsx");
+    // A resolucao do grupo saiu da pagina de entrada para o hook de rota;
+    // a pagina so le o fallback estatico p/ membros/labels, sem servico.
+    const hook = read("src/core/routing/hooks/useResolveTerritoryFromUrl.ts");
+    expect(hook).toContain("territorialGroupService");
+    expect(hook).toContain("territorialGroupService.getGroupBySlugAndCity(");
+    expect(hook).toContain(
+      "territorialGroupService.getGroupWithMembers(groupCandidate.id)",
+    );
+    expect(hook).toContain('resolved: { kind: "group", group: withMembers }');
 
-    expect(source).toContain("territorialGroupService");
-    expect(source).toContain("getGroupBySlugAndCity");
-    expect(source).toContain("getGroupWithMembers");
-    expect(source).toContain('return { kind: "group", group: fullGroup }');
-    expect(source).toContain("resolvedTerritory={previewTerritory}");
+    const entry = read("src/app/pages/TerritoryEntryPage.tsx");
+    expect(entry).toContain("const launchTerritory = resolvePublicTerritoryFallback({");
+    expect(entry).not.toContain("territorialGroupService");
+
+    const portal = read("src/app/pages/TerritoryPortalPage.tsx");
+    expect(portal).toContain("resolvedTerritory={resolvedTerritory}");
   });
 
   it("passes the resolved group to the polygon owner and fits the map to its bounds", () => {
-    const source = read(
+    const wrapper = read(
       "src/app/components/territory-vivo/TerritoryEntryMap.tsx",
     );
+    expect(wrapper).toContain("resolvedTerritory={resolvedTerritory}");
 
+    const source = read(
+      "src/app/components/territory-vivo/TerritoryEntryMapRuntime.tsx",
+    );
     expect(source).toContain("resolvedTerritory ??");
-    expect(source).toContain("useTerritoryPolygon(resolved)");
+    expect(source).toContain("useTerritoryPolygon(resolved, {");
     expect(source).toContain("territoryPolygons={entryPolygons}");
     expect(source).toContain("fitTerritoryBounds={entryPolygons.length > 0}");
     expect(source).toContain("lineWidth: 4");

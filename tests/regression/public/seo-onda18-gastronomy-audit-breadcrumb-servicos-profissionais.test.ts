@@ -53,7 +53,7 @@ describe("SEO gastronomy audit + breadcrumb servicos/profissionais (onda 18)", (
     );
     expect(landing).toContain("name: 'Serviços'");
     // JSON-LD Service pre-existente segue atras do gate do registry
-    expect(landing).toContain('isProductModuleEnabled("services")');
+    expect(landing).toContain('isLaunchSurfaceEnabled("services")');
     expect(landing).toContain('"@type": "Service"');
   });
 

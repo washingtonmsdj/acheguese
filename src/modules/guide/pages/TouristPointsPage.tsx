@@ -17,6 +17,7 @@ import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import touristHeroBg from '@/assets/tourist-points-hero-bg.jpg';
 import { CanonicalHero } from '@/shared/components/hero/CanonicalHero';
+import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { useTerritorialContext } from '@/core/routing/components/TerritorialLayout';
 import { useModuleTerritoryFilter } from '@/core/location';
 import { useTouristPoints } from '../hooks/useTouristPoints';
@@ -244,6 +245,7 @@ export default function TouristPointsPage() {
           content={`Descubra os melhores pontos turísticos de ${territoryName}. Praias, museus, mirantes, parques e experiências culturais.`}
         />
         <link rel="canonical" href={guideUrls.touristPoints} />
+        <meta name="robots" content={moduleSeoRobots('touristPoints')} />
       </Helmet>
 
       <div className="min-h-screen bg-background">

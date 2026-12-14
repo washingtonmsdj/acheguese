@@ -91,6 +91,9 @@ describe("Professional legacy retirement", () => {
     expect(readme).toContain("address_id");
     expect(readme).not.toContain("Script de Migração");
     expect(readme).not.toContain("isProfessionalMigrated");
-    expect(readme).not.toContain("metadata.location");
+    // A menção atual é a proibição explícita, não instrução de migração.
+    expect(readme).toContain(
+      "`metadata.location`, `metadata.latitude` e `metadata.longitude` não são fontes canônicas",
+    );
   });
 });

@@ -29,6 +29,7 @@ describe("accessibility preferences SSOT", () => {
       }))
       .filter(({ relative, source }) =>
         relative !== OWNER &&
+        !relative.includes("__tests__") &&
         STORAGE_KEY_LITERALS.some((literal) => source.includes(literal)),
       )
       .map(({ relative }) => relative);
@@ -36,9 +37,9 @@ describe("accessibility preferences SSOT", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps lean root and full provider on the same pure owner", () => {
+  it("keeps full shell and provider on the same pure owner", () => {
     const runtime = fs.readFileSync(
-      path.join(ROOT, "src/app/components/AppRuntime.tsx"),
+      path.join(ROOT, "src/app/components/FullAppRuntimeShell.tsx"),
       "utf8",
     );
     const provider = fs.readFileSync(
@@ -50,8 +51,7 @@ describe("accessibility preferences SSOT", () => {
     );
     const owner = fs.readFileSync(path.join(ROOT, OWNER), "utf8");
 
-    expect(runtime).toContain("readAccessibilityPreferences");
-    expect(runtime).toContain("applyAccessibilityPreferences");
+    expect(runtime).toContain("<AccessibilityProvider>");
     expect(provider).toContain("readAccessibilityPreferences");
     expect(provider).toContain("applyAccessibilityPreferences");
     expect(provider).toContain("persistAccessibilityHighContrast");

@@ -24,7 +24,12 @@ describe("map runtime bounded reads", () => {
     expect(gastronomy).toContain(
       '.from<PublicBusinessGastronomyRow>("public_business_search")',
     );
-    expect(gastronomy).toContain('.eq("has_active_gastronomy_profile", true)');
+    // has_active_gastronomy_profile saiu da projeção (sweep de tabelas):
+    // o recorte é negócio ativo + perfil de gastronomia ativo, e negócio
+    // sem perfil ativo é descartado na montagem da camada.
+    expect(gastronomy).not.toContain("has_active_gastronomy_profile");
+    expect(gastronomy).toContain('.eq("status", "active")');
+    expect(gastronomy).toContain("if (!profile) return [];");
     expect(gastronomy).toContain('.gte("longitude", west)');
     expect(gastronomy).toContain('.lte("longitude", east)');
     expect(gastronomy).toContain('.gte("latitude", south)');

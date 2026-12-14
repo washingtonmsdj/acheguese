@@ -543,6 +543,9 @@ export class MobilityOfferService {
         reasons.push('Driver not verified');
       }
       if (driverData.is_suspended) reasons.push('Driver is suspended');
+      if (!driverData.license_currently_valid) {
+        reasons.push('Driver license expired or missing');
+      }
       if (!availability.isOnline) reasons.push('Driver is offline');
       if (!availability.isAvailable) reasons.push('Driver is not available');
       if (availability.activeRideId) reasons.push('Driver has active ride');

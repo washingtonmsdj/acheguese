@@ -41,7 +41,12 @@ describe("Mobility ride chat server authority", () => {
     expect(migration).toContain(
       "CREATE OR REPLACE FUNCTION public.send_ride_chat_message",
     );
-    expect(migration).toContain("v_actor_profile_id := private.current_active_profile_id()");
+    // Actor is declared+initialised server-side in each command function.
+    expect(
+      migration.match(
+        /v_actor_profile_id uuid := private\.current_active_profile_id\(\)/g,
+      )?.length,
+    ).toBeGreaterThanOrEqual(3);
     expect(migration).toContain("ride_chat_participant_required");
     expect(migration).toContain("ride_chat_not_writable_in_current_state");
     expect(migration).toContain("FOR SHARE");
@@ -80,6 +85,6 @@ describe("Mobility ride chat server authority", () => {
     expect(chatList).not.toContain("getUnreadCount");
     expect(chatList).not.toContain("getRideBasicInfo");
     expect(chatList).toContain("rideId={selectedRideId}");
-    expect(chatList).toContain("c.ride_id === selectedRideId");
+    expect(chatList).toContain("conversation.ride_id === selectedRideId");
   });
 });

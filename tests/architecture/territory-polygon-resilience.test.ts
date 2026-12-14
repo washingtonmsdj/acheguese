@@ -23,11 +23,15 @@ describe("territory polygon loading resilience", () => {
       "src/core/geospatial/data/officialFeatureServerBoundary.ts",
     );
 
+    const boundedFetch = read("src/shared/utils/boundedJsonFetch.ts");
+
     expect(source).toContain("const OFFICIAL_BOUNDARY_FETCH_TIMEOUT_MS = 7_000;");
-    expect(source).toContain("const controller = new AbortController();");
-    expect(source).toContain("() => controller.abort()");
-    expect(source).toContain("signal: controller.signal");
-    expect(source).toContain("clearTimeout(timeoutId)");
+    // O abort manual migrou para o fetch bounded compartilhado: o boundary
+    // passa o timeout e o helper aplica AbortSignal.timeout.
+    expect(source).toContain(
+      "timeoutMs: OFFICIAL_BOUNDARY_FETCH_TIMEOUT_MS,",
+    );
+    expect(boundedFetch).toContain("AbortSignal.timeout(timeoutMs)");
     expect(source).toContain("not negative-cached");
   });
 
@@ -49,7 +53,10 @@ describe("territory polygon loading resilience", () => {
     expect(source).toContain("const boundaryCache = new Map");
     expect(source).toContain("const pendingBatches = new Map");
     expect(source).toContain("function getOfficialSource(location: Location)");
-    expect(source).toContain("const response = await fetch(url.toString(), {");
+    expect(source).toContain(
+      "const response = await fetchJsonBounded<GeoJsonFeatureCollection>(",
+    );
+    expect(source).not.toContain("await fetch(");
   });
 
   it("keeps the public root slow-boundary state non-blocking while the shared load is bounded", () => {

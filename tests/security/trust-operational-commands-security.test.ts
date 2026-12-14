@@ -72,7 +72,16 @@ describe("Trust operational command boundary", () => {
     );
     expect(commandService).toContain("submit_ride_trust_feedback");
     expect(commandService).toContain("p_subject_role: input.subjectRole");
-    expect(commandService).not.toContain("p_subject_profile_id: input.subjectProfileId");
+    // p_subject_profile_id remains legitimate for classified/order
+    // feedback; only the ride command must use the semantic role instead
+    // of a client-supplied subject profile id.
+    const rideFeedback = commandService.slice(
+      commandService.indexOf("static async submitRideFeedback"),
+      commandService.indexOf("static async submitWorkOpportunityFeedback"),
+    );
+    expect(rideFeedback).toContain("p_subject_role: input.subjectRole");
+    expect(rideFeedback).not.toContain("p_subject_profile_id");
+    expect(rideFeedback).not.toContain("subjectProfileId");
     expect(commandService).toContain(
       "supabase as unknown as RideTrustFeedbackRpcClient",
     );
@@ -113,7 +122,20 @@ describe("Trust operational command boundary", () => {
       "CREATE TRIGGER trg_enforce_order_courier_trust_gate",
     );
     expect(policyService).toContain('"get_current_trust_policy_decision"');
-    expect(policyService).toContain('"get_ride_offer_trust_decisions"');
+    // G10 brokered the driver-offer read model and revoked direct browser
+    // execution of get_ride_offer_trust_decisions (it could inspect
+    // arbitrary unassigned rides); the client must not call it directly.
+    expect(policyService).not.toContain('"get_ride_offer_trust_decisions"');
+    const offerBrokerMigration = readProjectFile(
+      "supabase/migrations/20260909163814_broker_driver_offer_read_model_g10.sql",
+    );
+    expect(offerBrokerMigration).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.get_ride_offer_trust_decisions(uuid[])",
+    );
+    expect(offerBrokerMigration).toContain("FROM authenticated");
+    expect(offerBrokerMigration).toContain(
+      "public.mobility_list_driver_offers(",
+    );
     expect(policyService).not.toContain('.from("trust_events")');
   });
 

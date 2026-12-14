@@ -47,7 +47,7 @@ describe("G6 business profile factual corrections", () => {
     const routes = read("src/app/routes/sections/AdminRoutes.tsx");
     const nav = read("src/modules/admin/config/adminNavigation.config.ts");
 
-    expect(sidebar).toContain("Sugerir correcao");
+    expect(sidebar).toContain("Sugerir correção");
     expect(sidebar).toContain("BusinessProfileCorrectionDialog");
     expect(admin).toContain("Aplicar ao SSOT");
     expect(admin).toContain("Revisao manual");

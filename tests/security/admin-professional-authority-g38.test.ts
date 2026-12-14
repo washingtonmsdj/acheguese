@@ -40,7 +40,10 @@ describe("Professional admin authority G38", () => {
 
     expect(page).toContain('type AvailabilityFilter = "all" | "active" | "inactive";');
     expect(page).toContain('updateAvailability(professional.id, "active")');
-    expect(page).toContain('updateAvailability(professional.id, "inactive")');
+    // A chamada "inactive" é multilinha (prettier); o vocabulário é o mesmo.
+    expect(page).toMatch(
+      /updateAvailability\(\s*professional\.id,\s*"inactive",?\s*\)/,
+    );
     expect(page).not.toContain('"aprovado"');
     expect(page).not.toContain('"rejeitado"');
     expect(page).not.toContain('"pendente"');

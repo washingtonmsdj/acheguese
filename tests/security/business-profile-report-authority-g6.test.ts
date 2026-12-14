@@ -71,7 +71,7 @@ describe("G6 business profile report authority", () => {
     expect(sidebar).toContain("Denunciar este perfil");
     expect(sidebar).toContain("'privacy_or_safety'");
     expect(sidebar).toContain(
-      "Privacidade ou seguranca de aluno/menor",
+      "Privacidade ou segurança de aluno/menor",
     );
     expect(sidebar).toContain("BusinessProfileReportService.report");
   });

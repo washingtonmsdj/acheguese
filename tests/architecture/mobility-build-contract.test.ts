@@ -24,10 +24,19 @@ describe("mobility production build boundaries", () => {
 
   it("keeps the bounded ride projection explicit at the canonical adapter boundary", () => {
     const readModel = read("src/core/mobility/services/RideRequestReadModel.ts");
-
-    expect(readModel).toContain(
-      'row as unknown as Tables<"ride_requests">',
+    const contractMapper = read(
+      "src/core/mobility/services/RideRequestContractMapper.ts",
     );
+
+    // A projeção limitada é tipada (Pick da tabela no mapper + campo extra
+    // do read model), sem cast para a linha completa de ride_requests.
+    expect(contractMapper).toContain("export type RideRequestContractSource = Pick<");
+    expect(contractMapper).toContain('Tables<"ride_requests">');
+    expect(readModel).toContain(
+      "export type RideRequestReadRow = RideRequestContractSource & {",
+    );
+    expect(readModel).toContain("...toRideRequestContract(row)");
+    expect(readModel).not.toContain('as unknown as Tables<"ride_requests">');
     expect(readModel).not.toContain('row as Tables<"ride_requests">');
   });
 

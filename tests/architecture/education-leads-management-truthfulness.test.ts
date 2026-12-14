@@ -26,7 +26,7 @@ describe("G6 Education leads management truthfulness", () => {
     );
 
     expect(page).toContain("const pageSize = 25");
-    expect(page).toContain("Pagina {page} de {totalPages}");
+    expect(page).toContain("Página {page} de {totalPages}");
     expect(page).toContain("statusCounts={summary?.byStatus}");
     expect(view).toContain("statusCounts?.[stage.status] ?? stageLeads.length");
     expect(service).toContain("queries.countLeadsByStatus(profileId)");

@@ -17,12 +17,15 @@ describe("territory entry progressive map performance", () => {
     expect(hook).toContain("options: { enabled?: boolean } = {}");
   });
 
-  it("never hides the passive map canvas while territory data arrives", () => {
+  it("never hides the interactive map canvas while territory data arrives", () => {
     const runtime = read("src/app/components/territory-vivo/TerritoryEntryMapRuntime.tsx");
     expect(runtime).not.toContain("setMapReady(false)");
     expect(runtime).not.toContain('mapReady ? "opacity-100" : "opacity-0"');
     expect(runtime).not.toContain("duration-500");
-    expect(runtime).toContain('className="pointer-events-none h-full min-h-[12rem] w-full');
+    expect(runtime).toContain(
+      'className="h-full min-h-[12rem] w-full md:min-h-[18rem] lg:min-h-[24rem]"',
+    );
+    expect(runtime).toMatch(/\binteractive\b/);
   });
 
   it("does not replay the arrival skeleton after a terminal timeout recovers late", () => {
@@ -74,7 +77,7 @@ describe("territory entry progressive map performance", () => {
     expect(runtime).not.toContain("isLoading: boolean");
   });
 
-  it("preloads style and TileJSON before React while runtime, engine and workers start together", () => {
+  it("keeps tile networking off the shared root while runtime, engine and workers start together", () => {
     const main = read("src/main.tsx");
     const defaults = read("src/shared/config/mapDefaults.ts");
     const wrapper = read("src/app/components/territory-vivo/TerritoryEntryMap.tsx");
@@ -86,26 +89,20 @@ describe("territory entry progressive map performance", () => {
 
     expect(defaults).toContain('styleUrl: "https://tiles.openfreemap.org/styles/positron"');
     expect(defaults).toContain('OPENFREEMAP_TILEJSON_URL = "https://tiles.openfreemap.org/planet"');
-    expect(main).toContain("DEFAULT_TILE_STYLE");
-    expect(main).toContain("OPENFREEMAP_TILEJSON_URL");
-    expect(main).toContain('mapStylePreload.rel = "preload"');
-    expect(main).toContain('mapStylePreload.as = "fetch"');
-    expect(main).toContain('mapStylePreload.setAttribute("fetchpriority", "high")');
-    expect(main).toContain('tileJsonPreload.rel = "preload"');
-    expect(main).toContain('tileJsonPreload.as = "fetch"');
-    expect(main).toContain('tileJsonPreload.setAttribute("fetchpriority", "high")');
-    expect(main.indexOf("data-entry-map-style-preload")).toBeLessThan(
-      main.indexOf("root.render(<App />)"),
-    );
-    expect(main.indexOf("data-entry-map-tilejson-preload")).toBeLessThan(
-      main.indexOf("root.render(<App />)"),
-    );
+    // Sem preload de tile na raiz compartilhada: style/TileJSON so nascem
+    // quando o runtime do mapa monta (superficie com mapa paga, raiz nao).
+    expect(main).not.toContain("DEFAULT_TILE_STYLE");
+    expect(main).not.toContain("OPENFREEMAP_TILEJSON_URL");
+    expect(main).not.toContain("data-entry-map-style-preload");
+    expect(main).not.toContain("data-entry-map-tilejson-preload");
+    expect(runtime).toContain("styleUrl={DEFAULT_TILE_STYLE.styleUrl}");
     expect(wrapper).not.toContain("preloadEntryMapStyle");
     expect(wrapper).toContain("const loadTerritoryEntryMapRuntime = async () =>");
     expect(wrapper).toContain("const [runtimeModule] = await Promise.all([");
     expect(wrapper).toContain('import("./TerritoryEntryMapRuntime")');
     expect(wrapper).toContain('import("@/core/maps/components/v3/MapLibreAdapterPreload")');
-    expect(wrapper).toContain("preloadPassiveMapLibreAdapterRuntime");
+    expect(wrapper).toContain("preloadFullMapLibreAdapterRuntime");
+    expect(wrapper).not.toContain("preloadPassiveMapLibreAdapterRuntime");
     expect(wrapper).not.toContain("preloadEntryMapEngine");
     expect(wrapper).not.toContain("void loadTerritoryEntryMapRuntime()");
 
@@ -136,8 +133,10 @@ describe("territory entry progressive map performance", () => {
 
     expect(passive).toContain('data-maplibre-runtime="passive"');
     expect(passive).toContain('from "@/core/maps/runtime/mapRuntimeState"');
-    expect(passive).toContain('import("@/shared/utils/logger")');
-    expect(passive).not.toContain('import { logger } from "@/shared/utils/logger"');
+    // Logger estatico so alcanca a bridge leve; SDK do Sentry fora do passive.
+    expect(passive).toContain('import { logger } from "@/shared/utils/logger";');
+    expect(passive).not.toContain("sentry.config");
+    expect(passive).not.toContain("@sentry");
     expect(passive).not.toContain("MapLibreAdapter.helpers");
     expect(passive).not.toContain("useRobustGeolocation");
     expect(passive).not.toContain("useMapClustering");

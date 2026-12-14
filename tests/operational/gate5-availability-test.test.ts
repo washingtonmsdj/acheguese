@@ -33,7 +33,6 @@ const TEST_DRIVER_2_ID = 'e114b313-3d76-452b-8dca-3bb8079ca59e';
 const TEST_DRIVER_3_ID = 'a1f45031-5fee-4f16-85c0-8d73356fc830';
 const TEST_PASSENGER_ID = '6fb6aa61-7b40-4deb-867a-72688d1bccc1';
 const TEST_OTHER_PASSENGER_ID = 'd2028c2e-4ed8-4898-bd0a-030a0743c283';
-const ORIGINAL_TEST_RIDE_PASSENGER_ID = '2357467c-4f5e-4285-bf6b-39628c6a44ad';
 const TEST_PICKUP_LOCATION_ID = '54261f4a-03ba-47f8-8733-c031163e7535';
 const TEST_RIDE_ID = '00000000-0000-0000-0000-000000000101';
 const TEST_RIDE_2_ID = '00000000-0000-0000-0000-000000000102';
@@ -74,7 +73,9 @@ async function cleanupTestData() {
     .from('ride_requests')
     .update({
       status: 'pending',
-      passenger_profile_id: ORIGINAL_TEST_RIDE_PASSENGER_ID,
+      // Reset to the technical Gate 6 passenger; never restore a retired
+      // non-technical profile id into the fixture rides.
+      passenger_profile_id: TEST_PASSENGER_ID,
       driver_profile_id: null,
       origin_lat: null,
       origin_lng: null,

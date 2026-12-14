@@ -137,7 +137,7 @@ describe("Community Poll authoritative contract", () => {
 
   it("19. returns a zero-vote Poll without relying on legacy counters", () => {
     expect(additiveMigration).toContain("'[]'::jsonb");
-    expect(pollQueries).toContain("total_votes: requiredNumber");
+    expect(pollQueries).toContain("total_votes: sanitizeVoteCount(requiredNumber");
     expect(pollQueries).not.toContain("community_poll_options(*)");
   });
 

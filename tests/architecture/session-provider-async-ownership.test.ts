@@ -101,7 +101,7 @@ describe("session provider memo and error contract", () => {
   it("rejects switch and refresh with the same normalized Error it publishes", () => {
     expect(provider.match(/throw error;/g)).toHaveLength(2);
     expect(provider).toContain("if (cause instanceof Error) return cause;");
-    expect(provider).toContain("return new Error(message, { cause });");
+    expect(provider).toContain('Object.defineProperty(error, "cause"');
   });
 
   it("does not let bootstrap clear or overwrite an active operation error", () => {

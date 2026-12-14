@@ -36,7 +36,7 @@ describe("community Events canonical owner", () => {
     }
   });
 
-  it("preserves Events ownership while paused routes stay outside the active graph", () => {
+  it("preserves Events ownership while the legacy /eventos route stays unmounted", () => {
     const activeLazy = read("src/app/routes/activeLazyImports.ts");
     const appRoutes = read("src/app/routes/sections/AppLayoutRoutes.tsx");
 
@@ -46,11 +46,11 @@ describe("community Events canonical owner", () => {
     expect(appRoutes).not.toContain("@/features/events");
   });
 
-  it("keeps paused Events out of MVP deploy readiness", () => {
+  it("keeps active Events registry status without legacy deploy placeholders", () => {
     const deployGuard = read("tools/release/verify-deploy-ready.mjs");
     const registry = read("src/app/config/productModuleRegistry.ts");
 
-    expect(registry).toContain('events: { status: "paused" }');
+    expect(registry).toContain('events: { status: "active" }');
     expect(deployGuard).not.toContain(
       "collectRuntimeSourceFiles('src/modules/community-events')",
     );
@@ -223,8 +223,13 @@ describe("community Events canonical owner", () => {
     expect(readService).toContain("getPublicEventById");
     expect(readService).toContain("isEventCurrentOrFuture(event)");
     expect(runtime).toContain("getPublicEventById");
-    expect(detail).toContain("getPublicEventById(eventId)");
-    expect(favorites).toContain("getPublicEventById(eventId)");
+    expect(detail).toContain(
+      "eventRuntimeService.getPublicEventByIdStrict(eventId)",
+    );
+    // Favoritos leem o evento salvo e particionam ativo/encerrado em vez de
+    // esconder encerrados atras do filtro publico de frescor.
+    expect(favorites).toContain("eventRuntimeService.getEventById(eventId)");
+    expect(favorites).toContain("partitionFavoriteEvents(favoriteEvents)");
     expect(calendar).toContain("Nenhum evento publicado neste período");
   });
 

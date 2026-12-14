@@ -153,7 +153,7 @@ describe('LGPD destructive purge readiness gate', () => {
       'const LGPD_PURGE_IMPLEMENTATION_COMPLETE = true;',
     );
     expect(deleteHandler).toContain(".from('user_deletion_schedule')");
-    expect(deleteHandler).toContain(".eq('owner_id', userId)");
-    expect(deleteHandler).toContain(".eq('passenger_id', userId)");
+    expect(deleteHandler).toContain(".in('profile_id', profileIds)");
+    expect(deleteHandler).toContain(".in('passenger_profile_id', profileIds)");
   });
 });

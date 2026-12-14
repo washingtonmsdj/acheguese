@@ -96,7 +96,7 @@ describe("G4 profile membership SSOT", () => {
       "ProfileMembersService.getProfileMembersResult(profileId)",
     );
     expect(hook).toContain(
-      "setError(result.error || 'Failed to load members')",
+      "setError(getFriendlyErrorMessage(result.error,",
     );
     expect(ui).toContain("Não foi possível carregar pessoas e acessos");
     expect(ui).toContain("A lista não será tratada como vazia");
@@ -143,8 +143,13 @@ describe("G4 profile membership SSOT", () => {
       "utf8",
     );
 
-    expect(network).toContain("ProfileMembersService.addMember(");
-    expect(network).toContain("ProfileMembersService.removeMember(");
+    // NetworkService não escreve membership: quem delega ao owner é o hook.
+    const hook = fs.readFileSync(
+      path.join(ROOT, "src/core/profiles/hooks/useProfileMembers.ts"),
+      "utf8",
+    );
+    expect(hook).toContain("ProfileMembersService.addMember(");
+    expect(hook).toContain("ProfileMembersService.removeMember(");
     expect(network).not.toMatch(DIRECT_PROFILE_MEMBERS_RE);
   });
 

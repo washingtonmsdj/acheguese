@@ -13,21 +13,28 @@ const read = (p: string) => readFileSync(p, "utf8");
 // territorial já emite og completo (imagem genérica honesta).
 describe("SEO JobPosting/LocalBusiness/og/robots pausado (onda 11)", () => {
   it("robots: módulo pausado noindex, ativo e capacidade indexáveis", () => {
+    // Portal ativo (decisao 2026-12-13): gastronomia/eventos/servicos
+    // indexaveis; seguem pausados mobilidade/vagas/classificados/etc.
     for (const slug of [
-      "gastronomia",
       "mobilidade",
       "vagas",
-      "eventos",
       "classificados",
       "educacao",
-      "servicos",
       "comunidade",
     ]) {
       expect(
         resolveSeoPolicy(`/ba/salvador/pituba/${slug}`).robots,
       ).toBe("noindex, follow");
     }
-    for (const slug of ["empresas", "mapa", "perto-de-mim", "busca"]) {
+    for (const slug of [
+      "empresas",
+      "gastronomia",
+      "eventos",
+      "servicos",
+      "mapa",
+      "perto-de-mim",
+      "busca",
+    ]) {
       expect(
         resolveSeoPolicy(`/ba/salvador/pituba/${slug}`).robots,
       ).toContain("index, follow");
@@ -45,7 +52,7 @@ describe("SEO JobPosting/LocalBusiness/og/robots pausado (onda 11)", () => {
     );
     expect(src).toContain('"@type": "JobPosting"');
     expect(src).toContain(
-      'if (!isVagaActive(vaga) || !isProductModuleEnabled("jobs")) return undefined;',
+      'if (!isVagaActive(vaga) || !isLaunchSurfaceEnabled("jobs")) return undefined;',
     );
     expect(src).toContain('jobLocationType: "TELECOMMUTE"');
     expect(src).toContain("applicantLocationRequirements");
@@ -57,7 +64,7 @@ describe("SEO JobPosting/LocalBusiness/og/robots pausado (onda 11)", () => {
       "image={vaga.ogImageUrl || vaga.empresaLogoUrl || undefined}",
     );
     expect(src).toContain(
-      'noIndex={!isVagaActive(vaga) || !isProductModuleEnabled("jobs")}',
+      'noIndex={!isVagaActive(vaga) || !isLaunchSurfaceEnabled("jobs")}',
     );
   });
 

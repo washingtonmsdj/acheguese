@@ -8,16 +8,20 @@ const read = (relativePath: string) =>
 
 describe("accessibility presentation boundary", () => {
   it("applies persisted accessibility classes on the document root", () => {
-    const leanRuntime = read("src/app/components/AppRuntime.tsx");
+    // A raiz publica enxuta foi removida: o runtime unico delega ao shell,
+    // que monta o AccessibilityProvider em toda rota.
+    const runtime = read("src/app/components/AppRuntime.tsx");
+    const shell = read("src/app/components/FullAppRuntimeShell.tsx");
     const provider = read(
       "src/shared/components/accessibility/AccessibilityProvider.tsx",
     );
 
-    expect(leanRuntime).toContain("document.documentElement");
+    expect(runtime).toContain("RoutedAppRuntime");
+    expect(shell).toContain("<AccessibilityProvider>");
     expect(provider).toContain(
       "applyAccessibilityPreferences(document.documentElement",
     );
-    expect(leanRuntime).not.toContain("document.body,\n      readAccessibilityPreferences()");
+    expect(runtime).not.toContain("document.body");
     expect(provider).not.toContain(
       "applyAccessibilityPreferences(document.body",
     );

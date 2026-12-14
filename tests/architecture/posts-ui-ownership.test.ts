@@ -19,12 +19,16 @@ describe("Posts UI ownership", () => {
 
   it("owns profile-only post card in the Profile module", () => {
     const card = read("src/modules/profile/components/ProfilePostCard.tsx");
-    const userGrid = read("src/modules/profile/components/UserPostsGrid.tsx");
-    const savedGrid = read("src/modules/profile/components/SavedPostsGrid.tsx");
 
     expect(card).toContain("export function ProfilePostCard");
-    expect(userGrid).toContain('from "./ProfilePostCard"');
-    expect(savedGrid).toContain('from "./ProfilePostCard"');
+    // UserPostsGrid/SavedPostsGrid foram aposentadas com o hub legacy
+    // (retired-profile-hub-legacy): não voltam como consumidoras do card.
+    for (const retiredGrid of [
+      "src/modules/profile/components/UserPostsGrid.tsx",
+      "src/modules/profile/components/SavedPostsGrid.tsx",
+    ]) {
+      expect(existsSync(resolve(ROOT, retiredGrid))).toBe(false);
+    }
     expect(
       existsSync(resolve(ROOT, "src/core/community/components/cards/PostCard.tsx")),
     ).toBe(false);

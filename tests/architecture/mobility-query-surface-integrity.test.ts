@@ -43,13 +43,25 @@ describe("Mobility query surface integrity", () => {
 
   it("keeps user ride reads on the typed query owner", () => {
     expect(queries).toContain("export async function getUserRides(");
+    expect(queries).toContain("export async function getActiveRide(");
+    expect(queries).toContain("export async function getUserRideHistory(");
+    expect(queries).toContain("export async function getUserDeliveries(");
     expect(mobilityService).not.toContain("static getUserRides");
     expect(runtimeService).not.toContain("async getUserRides(");
     expect(runtimeService).not.toContain("RideRequestReadModel");
-    expect(useActiveRide).toContain("getUserRides(user.id)");
-    expect(useRideHistory).toContain("getUserRides(user.id)");
-    expect(useDelivery).toContain("getUserRides(user.id)");
-    expect(rideHistoryUnified).toContain("getUserRides(user.id)");
+    // Recortes no servidor (ondas entregas-12/17 e corrida ativa): cada
+    // consumidor usa a leitura tipada do seu recorte, não o getUserRides
+    // genérico filtrado no cliente.
+    expect(useActiveRide).toContain("getActiveRide(activeProfile.id)");
+    expect(useRideHistory).toContain("getUserRideHistory(user.id)");
+    expect(useDelivery).toContain(
+      "getUserDeliveries(user.id, sourceType, sourceId)",
+    );
+    expect(rideHistoryUnified).toContain("getUserRideHistory(user.id)");
+    expect(useActiveRide).not.toContain("getUserRides(");
+    expect(useRideHistory).not.toContain("getUserRides(");
+    expect(useDelivery).not.toContain("getUserRides(");
+    expect(rideHistoryUnified).not.toContain("getUserRides(");
     expect(useActiveRide).not.toContain("MobilityFacade.getUserRides");
     expect(useRideHistory).not.toContain("MobilityFacade.getUserRides");
     expect(useDelivery).not.toContain("mobilityService.getUserRides");
@@ -66,6 +78,10 @@ describe("Mobility query surface integrity", () => {
     expect(rideReads).toContain('.select("available_seats")');
     expect(runtimeService).not.toContain("async getRideBasicInfo(");
     expect(runtimeService).not.toContain("async getRideAvailableSeats(");
-    expect(runtimeService).toContain("return readRideSearchSnapshot(rideId)");
+    // readRideSearchSnapshot nunca existiu (onda 22/G140): o snapshot é
+    // getRideWithAddresses no dono de leitura; o runtime não o recria.
+    expect(rideReads).toContain("export async function getRideWithAddresses(");
+    expect(runtimeService).not.toContain("getRideWithAddresses");
+    expect(runtimeService).not.toContain("readRideSearchSnapshot");
   });
 });
