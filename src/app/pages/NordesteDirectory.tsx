@@ -14,8 +14,8 @@ import {
   type TerritoryBusiness,
   type TerritoryPlace,
 } from "./nordeste/territoryContent";
-import { countBusLinesByHood,
-  filterBusLines, filterBusLinesByHood, groupBusLinesByHood, normalizeText, type BusHoodFilter } from "./nordeste/directoryUtils";
+import { businessContactHrefs, countBusLinesByHood, filterBusinesses,
+  filterBusLines, filterBusLinesByHood, groupBusLinesByHood, type BusHoodFilter } from "./nordeste/directoryUtils";
 import { areaPath } from "./nordeste/areas";
 import { StoreCard } from "./NordesteGastronomia";
 import { KindIcon } from "./NordesteFoodUi";
@@ -23,15 +23,6 @@ import { SeeAll } from "./NordesteUi";
 import { FOOD_CATEGORIES, FOOD_PLACES, foodKind } from "./nordeste/foodCatalog";
 
 /* ── utilidades ─────────────────────────────────────────────── */
-function telHref(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  return `tel:+55${digits}`;
-}
-
-function instagramHref(handle: string): string {
-  return `https://www.instagram.com/${handle.replace(/^@/, "")}/`;
-}
-
 function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
@@ -65,25 +56,26 @@ const CloseIcon = () => <Svg><path d="M6 6l12 12M18 6 6 18" /></Svg>;
 function ContactActions({ phone, instagram, website, name }: {
   phone: string; instagram: string; website: string; name: string;
 }) {
-  if (!phone && !instagram && !website) {
+  const hrefs = businessContactHrefs({ phone, instagram, website });
+  if (!hrefs.phone && !hrefs.instagram && !hrefs.website) {
     return <p className="nh-card-nocontact">Contato ainda não verificado.</p>;
   }
   return (
     <div className="nh-card-actions">
       {phone ? (
-        <a className="nh-action nh-action--primary" href={telHref(phone)} aria-label={`Ligar para ${name}: ${phone}`}>
+        <a className="nh-action nh-action--primary" href={hrefs.phone} aria-label={`Ligar para ${name}: ${phone}`}>
           <PhoneIcon />
           <span>{phone}</span>
         </a>
       ) : null}
       {instagram ? (
-        <a className="nh-action" href={instagramHref(instagram)} target="_blank" rel="noopener noreferrer" aria-label={`Instagram de ${name} (abre em nova aba)`} title="Instagram">
+        <a className="nh-action" href={hrefs.instagram} target="_blank" rel="noopener noreferrer" aria-label={`Instagram de ${name} (abre em nova aba)`} title="Instagram">
           <InstaIcon />
           <span>Instagram</span>
         </a>
       ) : null}
       {website ? (
-        <a className="nh-action" href={website} target="_blank" rel="noopener noreferrer" aria-label={`Site de ${name} (abre em nova aba)`} title="Site">
+        <a className="nh-action" href={hrefs.website} target="_blank" rel="noopener noreferrer" aria-label={`Site de ${name} (abre em nova aba)`} title="Site">
           <GlobeIcon />
           <span>Site</span>
         </a>
@@ -282,11 +274,6 @@ const PAGE_SIZE = 12;
 const GROUP_ORDER: readonly BusinessGroup[] = ["comer", "mercado", "saude", "beleza", "casa", "educacao", "servicos"];
 const HOOD_ORDER: readonly HoodSlug[] = ["nordeste-de-amaralina", "santa-cruz", "vale-das-pedrinhas", "chapada-do-rio-vermelho"];
 
-const SEARCH_INDEX = BUSINESSES.map((b) => ({
-  business: b,
-  haystack: normalizeText(`${b.name} ${b.category} ${BUSINESS_GROUP_LABELS[b.group]} ${b.address}`),
-}));
-
 function BusinessCard({ business }: { business: TerritoryBusiness }) {
   return (
     <li className="nh-card nh-card--biz">
@@ -316,14 +303,10 @@ export function BusinessDirectory({ query, onQueryChange, hood, onHoodChange, gr
   const inputId = useId();
   const listId = useId();
 
-  const results = useMemo(() => {
-    const terms = normalizeText(query).split(/\s+/).filter(Boolean);
-    return SEARCH_INDEX.filter(({ business, haystack }) => {
-      if (group !== "todos" && business.group !== group) return false;
-      if (hood !== "todos" && business.hood !== hood && business.hood !== "complexo") return false;
-      return terms.every((t) => haystack.includes(t));
-    }).map((r) => r.business);
-  }, [query, group, hood]);
+  const results = useMemo(
+    () => filterBusinesses(BUSINESSES, query, hood, group),
+    [query, group, hood],
+  );
 
   const visible = results.slice(0, limit);
   const hasFilters = query.trim() !== "" || group !== "todos" || hood !== "todos";
