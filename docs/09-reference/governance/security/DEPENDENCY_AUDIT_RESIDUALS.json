@@ -4,7 +4,6 @@
   "expectedVulnerabilitySeverities": {
     "@sentry/bundler-plugins": "moderate",
     "@sentry/vite-plugin": "moderate",
-    "@tailwindcss/typography": "moderate",
     "@typescript-eslint/eslint-plugin": "moderate",
     "@typescript-eslint/parser": "moderate",
     "@typescript-eslint/type-utils": "moderate",
@@ -12,7 +11,6 @@
     "@typescript-eslint/utils": "moderate",
     "glob": "moderate",
     "minimatch": "moderate",
-    "postcss-selector-parser": "moderate",
     "typescript-eslint": "moderate"
   },
   "residuals": [
@@ -25,7 +23,7 @@
       "advisory": "GHSA-3g3m-2fjr-6pw4",
       "severity": "moderate",
       "scope": "development-only",
-      "validUntil": "2026-11-27",
+      "validUntil": "2027-01-11",
       "productionAuditMustPass": true,
       "breakingFixRequired": true,
       "affectedPackages": [
@@ -39,7 +37,7 @@
         "any affected package becomes production-reachable",
         "the advisory id, severity, installed version set or dependency path changes"
       ],
-      "rationale": "The remaining Sentry finding is confined to development/build tooling. The current audit requires a semver-major @sentry/vite-plugin change to clear this path; production npm audit is clean."
+      "rationale": "The remaining Sentry finding is confined to development/build tooling. The current audit requires a semver-major @sentry/vite-plugin change to clear this path; production npm audit is clean. Renewed 2026-12-14 after expiry: still development-only with a clean production audit; re-check for a non-breaking fix by 2027-01-11 and remove or renew consciously before expiry."
     },
     {
       "id": "EXC-2026-11-13-TYPESCRIPT-ESLINT-MINIMATCH-DEV-ONLY",
@@ -52,7 +50,7 @@
       "advisory": "GHSA-g3hv-75wg-m249",
       "severity": "moderate",
       "scope": "development-only",
-      "validUntil": "2026-11-27",
+      "validUntil": "2027-01-11",
       "productionAuditMustPass": true,
       "breakingFixRequired": true,
       "affectedPackages": [
@@ -70,32 +68,7 @@
         "any affected package becomes production-reachable",
         "the advisory id, severity, installed version set or dependency path changes"
       ],
-      "rationale": "The affected minimatch nodes are reachable only through development lint tooling. The current audit exposes only a breaking/root-replacement fix path for typescript-eslint; production npm audit is clean."
-    },
-    {
-      "id": "EXC-2026-11-13-POSTCSS-SELECTOR-TAILWIND3-DEV-ONLY",
-      "package": "postcss-selector-parser",
-      "installedVersions": [
-        "6.0.10",
-        "6.1.4"
-      ],
-      "advisory": "GHSA-rj75-hqrm-r3gf",
-      "severity": "moderate",
-      "scope": "development-only",
-      "validUntil": "2026-11-27",
-      "productionAuditMustPass": true,
-      "breakingFixRequired": true,
-      "affectedPackages": [
-        "@tailwindcss/typography",
-        "postcss-selector-parser"
-      ],
-      "removalTriggers": [
-        "a non-breaking Tailwind 3 or typography update resolves postcss-selector-parser to a patched version",
-        "the project completes a deliberate Tailwind major migration",
-        "any affected package becomes production-reachable",
-        "the advisory id, severity, installed version set or dependency path changes"
-      ],
-      "rationale": "The remaining PostCSS selector parser finding is confined to Tailwind development tooling. npm currently offers a breaking/downgrade-style typography fix rather than a compatible repair; production npm audit is clean."
+      "rationale": "The affected minimatch nodes are reachable only through development lint tooling. The current audit exposes only a breaking/root-replacement fix path for typescript-eslint; production npm audit is clean. Renewed 2026-12-14 after expiry: still development-only with a clean production audit; re-check for a non-breaking fix by 2027-01-11 and remove or renew consciously before expiry."
     }
   ]
 }
