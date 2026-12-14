@@ -1,4 +1,5 @@
 ﻿import { GASTRONOMY_PUBLIC_ROUTE_SEGMENTS } from "@/core/verticals/gastronomy/routes/gastronomyPublicRoutes";
+import { LAUNCH_COMMUNITY_CENTERS } from "@/core/routing/utils/publicTerritoryFallbacks";
 import type { CuisineType } from "@/core/verticals/gastronomy";
 import { normalizeText } from "./directoryUtils";
 import { DEMO_PLACE_ID, getMenuById, type PlaceMenu } from "./foodMenus";
@@ -59,12 +60,8 @@ export type GeoPoint = { lat: number; lng: number };
  * ver core/routing/utils/publicTerritoryFallbacks.ts). Enquanto as empresas não têm
  * coordenadas próprias, a distÃ¢ncia é medida até o centro do bairro delas.
  */
-export const HOOD_CENTERS: Partial<Record<HoodSlug, GeoPoint>> = {
-  "nordeste-de-amaralina": { lat: -13.00912935, lng: -38.47367582 },
-  "santa-cruz": { lat: -13.00369176, lng: -38.47539865 },
-  "vale-das-pedrinhas": { lat: -13.00852241, lng: -38.4803529 },
-  "chapada-do-rio-vermelho": { lat: -13.00516291, lng: -38.48064788 },
-};
+export const HOOD_CENTERS: Partial<Record<HoodSlug, GeoPoint>> =
+  LAUNCH_COMMUNITY_CENTERS;
 
 export function distanceMeters(a: GeoPoint, b: GeoPoint): number {
   const R = 6371000;

@@ -21,6 +21,9 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+
+/** Schema.org Offer de evento gratuito: preco zero e semantica, nao preco de catalogo. */
+const SCHEMA_FREE_OFFER_PRICE = 0;
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -460,7 +463,7 @@ export default function EventDetailPage() {
               ? {
                   offers: {
                     '@type': 'Offer',
-                    price: 0,
+                    price: SCHEMA_FREE_OFFER_PRICE,
                     priceCurrency: 'BRL',
                     availability:
                       event.status === 'cancelado' || event.status === 'finalizado'
