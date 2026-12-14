@@ -21,7 +21,14 @@ function read(filePath: string): string {
 
 describe("Territory Home launch-scope regression", () => {
   it("keeps Business active with horizontal Map/Nearby/Search capabilities", () => {
-    expect(getActiveProductModules()).toEqual(["business"]);
+    // Portal e a verdade (decisao do dono 2026-12-13): gastronomia,
+    // servicos e eventos ativos junto do business.
+    expect(getActiveProductModules()).toEqual([
+      "business",
+      "gastronomy",
+      "services",
+      "events",
+    ]);
     expect(getActivePlatformCapabilities()).toEqual(
       expect.arrayContaining(["map", "nearby", "search"]),
     );
