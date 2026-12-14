@@ -73,7 +73,7 @@ function getTemplateBadge(template: string) {
   return (
     <Badge
       variant="outline"
-      className="border-territory-border bg-territory-raised text-territory-muted"
+      className="border-territory-border bg-territory-info/12 text-territory-info"
     >
       {template}
     </Badge>
