@@ -1,14 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { expectNotFoundPublicRoute } from './support/publicRouteAssertions';
+import { installTerritoryHomeFixtures } from './support/territoryHomeFixtures';
 
 test.describe('public launch scope', () => {
   test.setTimeout(180_000);
+
+  // CI aponta o Supabase para ci-fixtures.invalid: sem interceptacao as
+  // areas novas e a busca dependeriam de rede morta. A fixture responde
+  // auth/rest/storage localmente, como no spec da home territorial.
+  test.beforeEach(async ({ page }) => {
+    await installTerritoryHomeFixtures(page);
+  });
 
   test('portal areas are live at their official root paths', async ({ page }) => {
     for (const [path, heading] of [
       ['/servicos', 'Serviços do bairro'],
       ['/comercio', 'Comércio local'],
-      ['/gastronomia', 'Sabores daqui'],
+      ['/gastronomia', 'Onde comer'],
       ['/agenda', 'Agenda do bairro'],
       ['/cultura', 'Cultura e história'],
       ['/populacao', 'Quem vive aqui'],
