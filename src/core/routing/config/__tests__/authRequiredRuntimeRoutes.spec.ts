@@ -53,16 +53,29 @@ describe("isPublicRuntimeRoute", () => {
     "/oportunidades",
     "/home-nordeste",
     "/home-nordeste/comercio",
+    "/home-nordeste/gastronomia/pizzaria-x",
+    "//gastronomia/pizzaria-x",
   ])("publico sem runtime contextual %s", (pathname) => {
     expect(isPublicRuntimeRoute(pathname)).toBe(true);
   });
 
-  it.each(["/conta", "/central", "/empresas", "/mapa", "/login", "/ba/salvador"])(
-    "fora do ramo publico %s",
-    (pathname) => {
-      expect(isPublicRuntimeRoute(pathname)).toBe(false);
-    },
-  );
+  it.each([
+    "/gastronomia/favoritos",
+    "/gastronomia/pedidos",
+    "/gastronomia/pedidos/order-1",
+    "/gastronomia/pizzaria-x/cardapio",
+    "/home-nordeste/gastronomia/favoritos",
+    "/home-nordeste/lixo/profundo",
+    "/conta",
+    "/central",
+    "//central",
+    "/empresas",
+    "/mapa",
+    "/login",
+    "/ba/salvador",
+  ])("fora do ramo publico %s", (pathname) => {
+    expect(isPublicRuntimeRoute(pathname)).toBe(false);
+  });
 
   // Causa raiz do crash da URL aposentada (2026-12-13): o prefixo aberto
   // "/gastronomia/" classificava /gastronomia/:state/:city como superficie

@@ -15,7 +15,7 @@ const AUTH_REQUIRED_RUNTIME_EXACT_PATHS = new Set<string>([
 
 function normalizePathname(pathname: string): string {
   if (pathname === "/") return pathname;
-  return pathname.replace(/\/+$/, "");
+  return pathname.replace(/\/{2,}/g, "/").replace(/\/+$/, "");
 }
 
 function isSameOrDescendantPath(pathname: string, basePath: string): boolean {
@@ -66,17 +66,6 @@ const PUBLIC_RUNTIME_EXACT_PATHS = new Set<string>([
 ]);
 
 /**
- * Pagina de um estabelecimento do portal: `/gastronomia/:slug`, com UM
- * segmento depois da area. E o unico descendente publico da gastronomia —
- * qualquer caminho mais fundo nao e rota do portal.
- */
-function isPortalRestaurantPath(normalized: string): boolean {
-  if (!normalized.startsWith("/gastronomia/")) return false;
-  const slug = normalized.slice("/gastronomia/".length);
-  return slug.length > 0 && !slug.includes("/");
-}
-
-/**
  * Superficies publicas que nao consomem perfil/territorio contextual.
  * A home do Complexo e as institucionais so leem sessao sob demanda
  * (useIsAuthenticated); faze-las esperar o chunk de perfil/territorio
@@ -84,19 +73,41 @@ function isPortalRestaurantPath(normalized: string): boolean {
  * pages/nordeste/areas.ts (importar de la inverteria routing -> pages).
  *
  * Os descendentes aceitos sao apenas os que o portal realmente roteia:
- * `/gastronomia/:slug` (um segmento) e o prefixo legado `/home-nordeste/*`,
- * que o AppRoutes sempre redireciona antes de qualquer arvore de layout.
+ * `/gastronomia/:slug` (um segmento, fora os reservados favoritos/pedidos)
+ * e `/home-nordeste/<area real>` (mais o lugar legado de gastronomia).
  * Um prefixo aberto em `/gastronomia/` classificava a URL aposentada
  * module-first `/gastronomia/:state/:city` como superficie enxuta: ela nao
  * casa com a rota do portal, cai na arvore AppLayout — que exige sessao
  * (BottomNav -> useSessionContext) — e quebrava no ErrorBoundary em vez de
  * responder o 404 canonico das demais URLs aposentadas.
  */
+const PUBLIC_RUNTIME_AREAS = new Set<string>([
+  "servicos",
+  "comercio",
+  "gastronomia",
+  "agenda",
+  "cultura",
+  "populacao",
+  "oportunidades",
+]);
+
+// Segmentos do motor de Gastronomia (favoritos/pedidos) sao telas de conta,
+// nao slug de estabelecimento: fora do runtime publico.
+const GASTRONOMY_RESERVED_SEGMENTS = new Set<string>(["favoritos", "pedidos"]);
+
+function isPublicGastronomyPlacePath(normalized: string): boolean {
+  const match = normalized.match(/^\/gastronomia\/([^/]+)$/);
+  return match !== null && !GASTRONOMY_RESERVED_SEGMENTS.has(match[1].toLowerCase());
+}
+
 export function isPublicRuntimeRoute(pathname: string): boolean {
   const normalized = normalizePathname(pathname);
   if (PUBLIC_RUNTIME_EXACT_PATHS.has(normalized)) return true;
-  return (
-    isPortalRestaurantPath(normalized) ||
-    normalized.startsWith("/home-nordeste/")
-  );
+  // Profundidade exata da rota real (/gastronomia/:slug): prefixo livre
+  // liberava favoritos/pedidos e qualquer lixo profundo sem runtime.
+  if (isPublicGastronomyPlacePath(normalized)) return true;
+  const legacyArea = normalized.match(/^\/home-nordeste\/([^/]+)$/);
+  if (legacyArea) return PUBLIC_RUNTIME_AREAS.has(legacyArea[1].toLowerCase());
+  const legacyPlace = normalized.match(/^\/home-nordeste(\/gastronomia\/[^/]+)$/);
+  return legacyPlace !== null && isPublicGastronomyPlacePath(legacyPlace[1]);
 }

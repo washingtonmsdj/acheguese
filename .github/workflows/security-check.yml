@@ -9,6 +9,8 @@ on:
       - "tools/**"
       - "supabase/**"
       - ".env"
+      - ".env.production"
+      - "tools/security/validate-env-production-placeholders.mjs"
       - "package.json"
       - "package-lock.json"
       - "tsconfig*.json"
@@ -24,6 +26,8 @@ on:
       - "tools/**"
       - "supabase/**"
       - ".env"
+      - ".env.production"
+      - "tools/security/validate-env-production-placeholders.mjs"
       - "package.json"
       - "package-lock.json"
       - "tsconfig*.json"
@@ -54,6 +58,9 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
+
+      - name: Gate .env.production placeholders (sem segredos)
+        run: node tools/security/validate-env-production-placeholders.mjs .env.production
 
       - name: Install dependencies
         run: npm ci

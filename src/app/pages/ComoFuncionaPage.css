@@ -22,7 +22,7 @@
 .ag-guide-brand-mark path:nth-of-type(4) { fill: hsl(var(--territory-brand) / 0.72); }
 .ag-guide-brand-mark circle { fill: hsl(var(--territory-canvas)); stroke: none; }
 .ag-guide-nav { display: flex; align-items: center; justify-content: center; gap: clamp(1.25rem, 2.5vw, 2.75rem); font-size: 0.875rem; font-weight: 700; }
-.ag-guide-nav a { position: relative; padding-block: 0.65rem; transition: color 160ms ease; }
+.ag-guide-nav a { position: relative; display: inline-flex; min-height: 2.75rem; align-items: center; padding-block: 0.65rem; transition: color 160ms ease; }
 .ag-guide-nav a:hover, .ag-guide-nav a:focus-visible { color: hsl(var(--territory-brand)); }
 .ag-guide-nav .is-active::after { position: absolute; right: 0; bottom: 0.25rem; left: 0; height: 0.18rem; border-radius: 999px; background: hsl(var(--territory-sun)); content: ""; }
 
@@ -179,19 +179,25 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ag-guide-hero-copy > * { animation: ag-guide-rise 620ms both; }
-  .ag-guide-hero-copy > :nth-child(2) { animation-delay: 70ms; }
-  .ag-guide-hero-copy > :nth-child(3) { animation-delay: 120ms; }
-  .ag-guide-hero-copy > :nth-child(4) { animation-delay: 170ms; }
-  .ag-guide-hero-visual { animation: ag-guide-appear 760ms 120ms both; }
+  .ag-guide-hero-copy > * { animation: ag-guide-rise 360ms both; }
+  .ag-guide-hero-copy > :nth-child(2) { animation-delay: 30ms; }
+  .ag-guide-hero-copy > :nth-child(3) { animation-delay: 60ms; }
+  .ag-guide-hero-copy > :nth-child(4) { animation-delay: 90ms; }
+  .ag-guide-hero-visual { animation: ag-guide-appear 420ms 60ms both; }
 }
 
-@keyframes ag-guide-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes ag-guide-appear { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes ag-guide-rise { from { opacity: 0.72; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ag-guide-appear { from { opacity: 0.55; transform: translateY(6px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ag-guide *, .ag-guide *::before, .ag-guide *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .ag-guide *, .ag-guide *::before, .ag-guide *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
 /* Escuro: fundo --territory-ink clareia; texto do Entrar acompanha (onda 175). */
 .dark .ag-guide-account { color: hsl(155 35% 10%) !important; }
+
+/* Forced-colors: hero nunca esmaecido pela animacao de entrada. */
+@media (forced-colors: active) {
+  .ag-guide-hero-copy > *,
+  .ag-guide-hero-visual { animation: none; opacity: 1; }
+}

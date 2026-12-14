@@ -69,7 +69,7 @@
     --type-label-leading: 1.4;
     --type-caption: 0.75rem;
     --type-caption-leading: 1.35;
-    --type-micro: 0.625rem;
+    --type-micro: 0.75rem; /* piso tipografico 12px (microtipografia) */
     --type-section: 1.25rem;
     --type-section-leading: 1.2;
     --type-profile-mobile: 1.5rem;
@@ -561,7 +561,7 @@
   flex-shrink: 0;
   border-radius: 6px;
   padding: 2px 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .th-card-title {
@@ -693,7 +693,7 @@
   word-break: break-word;
 }
 .th-today-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: hsl(var(--muted-foreground));
   display: -webkit-box;
   -webkit-line-clamp: 2;

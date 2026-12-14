@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         {
           success: false,
-          error: error.message,
+          error: 'Internal server error',
           timestamp: new Date().toISOString(),
           executionTime,
         },
@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(
       {
         success: false,
-        error: err instanceof Error ? err.message : 'Unexpected error',
+        error: 'Internal server error',
         timestamp: new Date().toISOString(),
       },
       500,

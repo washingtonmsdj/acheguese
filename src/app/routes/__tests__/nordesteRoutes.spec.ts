@@ -13,6 +13,14 @@ describe("rotas do portal do Nordeste", () => {
     );
   });
 
+  it("colapsa barras duplicadas sem gerar URL protocol-relative", () => {
+    expect(toOfficialNordestePath("/home-nordeste//gastronomia")).toBe("/gastronomia");
+    expect(toOfficialNordestePath("/home-nordeste/gastronomia//exemplo/")).toBe(
+      "/gastronomia/exemplo",
+    );
+    expect(toOfficialNordestePath("/home-nordeste//", "?a=1", "#x")).toBe("/?a=1#x");
+  });
+
   it("preserva query e hash no redirecionamento", () => {
     expect(
       toOfficialNordestePath("/home-nordeste/comercio", "?q=farm%C3%A1cia&bairro=santa-cruz", "#lista"),
