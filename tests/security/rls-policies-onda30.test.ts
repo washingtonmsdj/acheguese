@@ -11,13 +11,13 @@ import { join } from "node:path";
 // sempre verdadeiros — inclusive por OMISSÃO: no Postgres, USING
 // omitido vale true e WITH CHECK omitido herda o USING).
 //
-// Resultado da auditoria (742 migrations, 217 tabelas public
-// vigentes, 512 policies vigentes): nenhuma tabela public sem RLS;
+// Resultado da auditoria (819 migrations, 217 tabelas public
+// vigentes, 468 policies vigentes): nenhuma tabela public sem RLS;
 // nenhuma policy de escrita sempre-verdadeira pra papéis de
 // navegador (as INSERT sem USING da linhagem carregam WITH CHECK
-// restritivo — dono/admin/helper — conferido um a um); as 21
+// restritivo — dono/admin/helper — conferido um a um); as 14
 // policies de LEITURA sempre-verdadeiras são conteúdo público por
-// desenho (vitrine de empresas, comunidade, território); as 13
+// desenho (vitrine de empresas, comunidade, território); as 15
 // tabelas com RLS e zero policies são fail-closed deliberado
 // (hardening que removeu a policy, remoção de policy redundante de
 // service_role — que bypassa RLS — ou tabela server-owned desde o
@@ -31,6 +31,14 @@ import { join } from "node:path";
 //   bloco DO (IF EXISTS/NOT EXISTS) e a linhagem posterior segue
 //   operando community_posts: não é declaração incondicional e NÃO
 //   é aplicado ao modelo.
+// - Os loops dinâmicos DROP POLICY via pg_policies (EXECUTE
+//   format('DROP POLICY %I ON ...') sobre SELECT em pg_policies,
+//   com tablename literal, IN (...) ou FOREACH ARRAY) são aplicados
+//   na posição do arquivo: derrubam 46 policies do modelo, das
+//   quais 44 eram fantasmas no inventário anterior (512 -> 468;
+//   7 select-true e trust_events/trust_admin_actions sem policy
+//   saem das listas antigas). Loop novo em padrão não parseado
+//   quebra a suíte (dynamicUnparsed) até ser modelado.
 // - Os drops dinâmicos das migrations de dedupe de policies
 //   (20260818...) são aplicados a partir das tuplas
 //   (tabela, drop, keep) dos próprios arquivos: 5 casam com o
@@ -110,9 +118,13 @@ function sweepMigrations(): {
   policies: Map<string, Policy>;
   dedupeApplied: string[];
   dedupeUnmatched: string[];
+  dynamicDropped: string[];
+  dynamicUnparsed: string[];
 } {
   const tables = new Map<string, TableState>();
   const policies = new Map<string, Policy>();
+  const dynamicDropped: string[] = [];
+  const dynamicUnparsed: string[] = [];
   const tableOf = (k: string): TableState => {
     const t = tables.get(k) ?? { rls: null, force: false };
     tables.set(k, t);
@@ -216,6 +228,67 @@ function sweepMigrations(): {
         run: () => policies.delete(`${k}|${name}`),
       });
     }
+    // Loops dinâmicos DROP POLICY via pg_policies: o EXECUTE
+    // format('DROP POLICY %I ON ...') apaga TODAS as policies das
+    // tabelas da consulta em pg_policies imediatamente anterior
+    // (tablename literal, IN (...) ou variável de FOREACH ARRAY).
+    // As migrations de dedupe ficam fora: lá o drop é por tupla
+    // (tabela, drop, keep), aplicado abaixo.
+    if (!DEDUPE_FILES.includes(file)) {
+      for (const m of sql.matchAll(
+        /EXECUTE\s+format\(\s*'DROP POLICY[^']*'/gi,
+      )) {
+        const at = m.index ?? 0;
+        const window = sql.slice(Math.max(0, at - 1500), at);
+        const q = window.toLowerCase().lastIndexOf("pg_policies");
+        if (q === -1) continue;
+        const seg = window.slice(q);
+        const schema =
+          seg.match(/schemaname\s*=\s*'([a-z_]+)'/i)?.[1] ?? "public";
+        let targets: string[] | null = null;
+        const inM = seg.match(/tablename\s+IN\s*\(([^)]*)\)/i);
+        const eqM = seg.match(/tablename\s*=\s*'([a-z0-9_]+)'/i);
+        const varM = seg.match(/tablename\s*=\s*([a-z_][a-z0-9_]*)\b/i);
+        if (inM) {
+          targets = [...(inM[1] ?? "").matchAll(/'([a-z0-9_]+)'/g)].map(
+            (x) => x[1] ?? "",
+          );
+        } else if (eqM) {
+          targets = [eqM[1] ?? ""];
+        } else if (varM) {
+          const arrays = [
+            ...window.matchAll(
+              new RegExp(
+                `FOREACH\\s+${varM[1]}\\s+IN\\s+ARRAY\\s+ARRAY\\s*\\[([\\s\\S]*?)\\]`,
+                "gi",
+              ),
+            ),
+          ];
+          const last = arrays[arrays.length - 1];
+          if (last) {
+            targets = [...(last[1] ?? "").matchAll(/'([a-z0-9_]+)'/g)].map(
+              (x) => x[1] ?? "",
+            );
+          }
+        }
+        if (!targets || targets.length === 0) {
+          dynamicUnparsed.push(file);
+          continue;
+        }
+        const keys = targets.map((t) => `${schema}.${t}`);
+        events.push({
+          at,
+          run: () => {
+            for (const [pk, pol] of policies) {
+              if (keys.includes(pol.table)) {
+                dynamicDropped.push(`${file}|${pol.table}|${pol.name}`);
+                policies.delete(pk);
+              }
+            }
+          },
+        });
+      }
+    }
     for (const event of events.sort((a, b) => a.at - b.at)) event.run();
   }
 
@@ -244,7 +317,7 @@ function sweepMigrations(): {
     }
   }
 
-  return { tables, policies, dedupeApplied, dedupeUnmatched };
+  return { tables, policies, dedupeApplied, dedupeUnmatched, dynamicDropped, dynamicUnparsed };
 }
 
 const BROWSER_ROLES = ["public", "anon", "authenticated"];
@@ -523,6 +596,8 @@ const NO_POLICY_TABLES = [
   "public.profile_members",
   "public.review_helpfulness",
   "public.stripe_webhook_events",
+  "public.trust_admin_actions",
+  "public.trust_events",
   "public.user_active_profiles",
 ];
 
@@ -532,19 +607,12 @@ const SELECT_TRUE_POLICIES = [
   "public.business_hours|Public can view business hours",
   "public.business_operation_config|Public can view operation config",
   "public.business_premium_links|Links premium são públicos",
-  "public.comments|Comments viewable",
-  "public.community_issue_supports|Supports viewable",
-  "public.community_issues|Issues viewable",
   "public.community_poll_options|Poll options viewable",
   "public.community_polls|Polls viewable",
   "public.community_posts|Community posts viewable",
-  "public.group_members_new|Group members viewable",
   "public.location_boundaries|Public can read location boundaries",
-  "public.lost_found_comments|Comments viewable",
-  "public.lost_found_posts|Lost found posts viewable",
   "public.lost_found_posts|lost_found_posts_public_read",
   "public.menu_item_availability|Availability viewable",
-  "public.post_likes_new|Likes viewable",
   "public.service_areas|public_read_service_areas",
   "public.territory_ai_content|territory_ai_content_public_read",
   "public.territory_communities|territory_communities_public_select",
@@ -608,20 +676,26 @@ const DEDUPE_UNMATCHED = [
 ];
 
 describe("onda 30 — RLS e policies da linhagem", () => {
-  const { tables, policies, dedupeApplied, dedupeUnmatched } =
-    sweepMigrations();
+  const {
+    tables,
+    policies,
+    dedupeApplied,
+    dedupeUnmatched,
+    dynamicDropped,
+    dynamicUnparsed,
+  } = sweepMigrations();
 
   it("inventário de tabelas public vigentes é exatamente o classificado", () => {
     const pub = [...tables.keys()].filter((k) => k.startsWith("public.")).sort();
     expect(pub).toEqual([...PUBLIC_TABLES].sort());
-    expect(policies.size).toBe(512);
+    expect(policies.size).toBe(468);
   });
 
   it("toda tabela public vigente tem RLS habilitado (classe RLS not enabled vazia)", () => {
     expect(publicTablesWithoutRls(tables)).toEqual([]);
   });
 
-  it("tabelas com RLS e zero policies são exatamente as 13 fail-closed classificadas", () => {
+  it("tabelas com RLS e zero policies são exatamente as 15 fail-closed classificadas", () => {
     const withPolicy = new Set([...policies.values()].map((p) => p.table));
     const zero = [...tables.keys()]
       .filter((k) => k.startsWith("public.") && !withPolicy.has(k))
@@ -633,7 +707,7 @@ describe("onda 30 — RLS e policies da linhagem", () => {
     expect(writeOffenders(policies)).toEqual([]);
   });
 
-  it("policies de leitura sempre-verdadeiras são exatamente as 21 de conteúdo público", () => {
+  it("policies de leitura sempre-verdadeiras são exatamente as 14 de conteúdo público", () => {
     expect(selectTruePolicies(policies)).toEqual(
       [...SELECT_TRUE_POLICIES].sort(),
     );
@@ -655,6 +729,23 @@ describe("onda 30 — RLS e policies da linhagem", () => {
       .filter((t) => !tables.has(t))
       .sort();
     expect(drift).toEqual([...DRIFT_POLICY_TABLES].sort());
+  });
+
+  it("loops dinâmicos pg_policies aplicados: 46 drops, nenhum padrão novo sem modelo", () => {
+    expect(dynamicUnparsed).toEqual([]);
+    expect(dynamicDropped.length).toBe(46);
+    // Fantasmas que o inventário anterior congelava como vigentes:
+    for (const ghost of [
+      "public.comments|Comments viewable",
+      "public.community_issues|Issues viewable",
+      "public.group_members_new|Group members viewable",
+      "public.lost_found_posts|Lost found posts viewable",
+      "public.post_likes_new|Likes viewable",
+      "public.trust_events|Participants can read related trust events",
+      "public.trust_admin_actions|Admins can manage trust admin actions",
+    ]) {
+      expect(policies.has(ghost), ghost).toBe(false);
+    }
   });
 
   it("drops dinâmicos de dedupe: 5 aplicados e 5 não-casados congelados", () => {

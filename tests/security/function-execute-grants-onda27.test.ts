@@ -426,6 +426,31 @@ const CLASSIFIED_OPEN = [
   "upsert_profile_review",
 ];
 
+// Classificação das 12 funções do inventário sem chamador no
+// cliente/Edge (só aparecem em types.generated.ts; conferido em
+// src/ + supabase/functions). Nenhum grant é revogado aqui: é o
+// mapa para a decisão futura de cada família.
+// - helper-interno: chamada por outra função/trigger no banco; o
+//   EXECUTE de navegador não é o caminho de uso.
+// - wrapper-publico: boundary public que delega para private.*;
+//   desenho de RPC intencional, ainda sem chamador no cliente.
+// - boundary-publica-declarada: security-authority public-rpc ou
+//   contrato de criação explícito, ainda sem chamador no cliente.
+const NO_CLIENT_CALLER_CLASSIFIED: Record<string, string> = {
+  apply_community_user_moderation_action: "wrapper-publico",
+  communication_slugify: "helper-interno",
+  count_lost_found_posts_by_type: "boundary-publica-declarada",
+  education_jsonb_array_allowed: "helper-interno",
+  find_similar_lost_found_posts: "boundary-publica-declarada",
+  generate_unique_slug: "helper-interno",
+  get_active_promotions: "boundary-publica-declarada",
+  get_featured_menu_items: "boundary-publica-declarada",
+  get_profile_by_slug: "boundary-publica-declarada",
+  moderate_business_profile_report: "wrapper-publico",
+  profile_public_territory_projection: "helper-interno",
+  submit_professional_engagement_review: "boundary-publica-declarada",
+};
+
 describe("banco: classificação de grants de EXECUTE (onda 27)", () => {
   it("a varredura enxerga a linhagem (não é verde vazio)", () => {
     const publics = [...withFix.keys()].filter((k) => k.startsWith("public."));
@@ -482,6 +507,15 @@ describe("banco: classificação de grants de EXECUTE (onda 27)", () => {
     );
     expect(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION/i.test(codeOnly)).toBe(false);
     expect(/DROP\s+FUNCTION/i.test(codeOnly)).toBe(false);
+  });
+
+  it("12 sem chamador no cliente estão classificadas e seguem no inventário", () => {
+    const names = Object.keys(NO_CLIENT_CALLER_CLASSIFIED).sort();
+    expect(names.length).toBe(12);
+    for (const name of names) {
+      expect(CLASSIFIED_OPEN, name).toContain(name);
+      expect(browserOpenNames(withFix), name).toContain(name);
+    }
   });
 
   it("desenhos provados seguem intactos (amostra por família)", () => {
