@@ -108,7 +108,7 @@ export function EventTickets({
                 )}
                 {isComingSoon && (
                   <div className="absolute right-4 top-4">
-                    <Badge variant="secondary">Em breve</Badge>
+                    <Badge variant="secondary">Nao abertas ainda</Badge>
                   </div>
                 )}
                 {isAlmostSoldOut && (
@@ -177,7 +177,7 @@ export function EventTickets({
                       ) : isSoldOut ? (
                         'Esgotado'
                       ) : (
-                        'Em breve'
+                        'Inscricoes nao abertas ainda'
                       )}
                     </span>
                   </div>
@@ -242,7 +242,7 @@ export function EventTickets({
                   ) : isSoldOut ? (
                     'Esgotado'
                   ) : isComingSoon ? (
-                    'Em breve'
+                    'Inscricoes nao abertas ainda'
                   ) : ticket.is_free ? (
                     <>
                       <Check className="h-4 w-4" />
