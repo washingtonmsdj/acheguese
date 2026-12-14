@@ -6,8 +6,13 @@
     <priority>1</priority>
   </url>
   <url>
-    <loc>https://acheguese.com.br/servicos</loc>
-    <changefreq>weekly</changefreq>
+    <loc>https://acheguese.com.br/ba/salvador</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/perto-de-mim</loc>
+    <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
@@ -21,34 +26,14 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://acheguese.com.br/servicos</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://acheguese.com.br/agenda</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/cultura</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/populacao</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/oportunidades</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/ba/salvador</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.95</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/perto-de-mim</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://acheguese.com.br/como-funciona</loc>
@@ -81,6 +66,21 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://acheguese.com.br/ba/salvador/gastronomia</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/servicos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/eventos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://acheguese.com.br/ba/salvador/mapa</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
@@ -92,6 +92,21 @@
   </url>
   <url>
     <loc>https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/empresas</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/gastronomia</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/servicos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/eventos</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -111,6 +126,21 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://acheguese.com.br/ba/salvador/nordeste-de-amaralina/gastronomia</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/nordeste-de-amaralina/servicos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/nordeste-de-amaralina/eventos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://acheguese.com.br/ba/salvador/nordeste-de-amaralina/mapa</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
@@ -122,6 +152,21 @@
   </url>
   <url>
     <loc>https://acheguese.com.br/ba/salvador/santa-cruz/empresas</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/santa-cruz/gastronomia</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/santa-cruz/servicos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/santa-cruz/eventos</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -141,6 +186,21 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://acheguese.com.br/ba/salvador/vale-das-pedrinhas/gastronomia</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/vale-das-pedrinhas/servicos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/vale-das-pedrinhas/eventos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://acheguese.com.br/ba/salvador/vale-das-pedrinhas/mapa</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
@@ -152,6 +212,21 @@
   </url>
   <url>
     <loc>https://acheguese.com.br/ba/salvador/complexo-do-nordeste-de-amaralina/empresas</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/complexo-do-nordeste-de-amaralina/gastronomia</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/complexo-do-nordeste-de-amaralina/servicos</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://acheguese.com.br/ba/salvador/complexo-do-nordeste-de-amaralina/eventos</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>

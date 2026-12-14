@@ -84,7 +84,7 @@ export function isBlockedPublicHost(hostname: string): boolean {
   const normalized = hostname.toLowerCase().replace(/\.$/, '');
   if (!normalized || normalized === 'localhost') return true;
   if (BLOCKED_PUBLIC_HOST_SUFFIXES.some((suffix) => normalized.endsWith(suffix))) return true;
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(normalized)) return true;
+  if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(normalized)) return true;
   if (normalized.includes(':')) return true; // IPv6 literal (hostname sem [])
   return false;
 }

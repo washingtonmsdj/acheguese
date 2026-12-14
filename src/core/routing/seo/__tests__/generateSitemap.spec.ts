@@ -97,6 +97,31 @@ describe("generateSitemap", () => {
     expect(paused).not.toContain("/mobilidade");
   });
 
+  it("inclui top-level do portal somente com a superficie ativa", () => {
+    const enabled = generateSitemap(
+      [] as never,
+      [],
+      "https://acheguese.com.br",
+      (surface) =>
+        ["business", "gastronomy", "services", "events"].includes(surface),
+      launchCityPath,
+    );
+    for (const path of ["/comercio", "/gastronomia", "/servicos", "/agenda"]) {
+      expect(enabled).toContain(`https://acheguese.com.br${path}</loc>`);
+    }
+
+    const paused = generateSitemap(
+      [] as never,
+      [],
+      "https://acheguese.com.br",
+      () => false,
+      launchCityPath,
+    );
+    for (const path of ["/comercio", "/gastronomia", "/servicos", "/agenda"]) {
+      expect(paused).not.toContain(`https://acheguese.com.br${path}</loc>`);
+    }
+  });
+
   it("inclui eventos, vagas e educacao somente quando as superficies estao ativas", () => {
     const locations = [
       {

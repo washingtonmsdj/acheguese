@@ -29,7 +29,7 @@ export function parsePriceAdjustment(value: unknown): number | null {
     amount = value;
   } else if (
     typeof value === "string" &&
-    /^-?\d+(\.\d{1,2})?$/.test(value.trim())
+    /^-?(\d+\.\d{1,2}|\d+)$/.test(value.trim())
   ) {
     amount = Number(value.trim());
   } else {

@@ -22,6 +22,14 @@ export default [
       "scripts/**",
       "tests/**",
       "e2e/**",
+      // Test code that lives inside src/ is out of scope for this gate, the
+      // same way tests/** and e2e/** already are: specs run at test time
+      // over the repo's own files, never over untrusted input at runtime.
+      "**/*.spec.ts",
+      "**/*.spec.tsx",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/__tests__/**",
       "eslint-rules/**",
       "public/**",
       "*.cjs",
@@ -71,6 +79,36 @@ export default [
     files: ["**/SafeHtml.tsx", "**/safeSvg.ts"],
     rules: {
       "no-unsanitized/property": "off",
+    },
+  },
+  {
+    // Governed exceptions for security/detect-unsafe-regex, audited one by
+    // one (onda-pc-1, frente varreduras). The rule's star-height heuristic
+    // flags any quantifier over a group that itself contains a quantifier;
+    // in each file below the quantified classes are disjoint from the
+    // literal separators (dots, colons, hyphens, slashes), so the parse is
+    // deterministic and matching is linear — there is no exponential
+    // backtracking path. Inputs are short and bounded (URL hostnames, a
+    // user-typed price, a slug, an HH:MM time). The rule stays "error" for
+    // every other file; a new file or a new pattern elsewhere still fails
+    // the gate. Revisit an entry only with the same per-pattern analysis.
+    files: [
+      // BR price: ^(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?$ — thousands
+      // groups separated by literal dots; digits cannot feed the dot group.
+      "src/app/pages/nordeste/useCart.ts",
+      // Google host suffix, source URL form and dotted-quad IPv4 — dots,
+      // colons and slashes are outside the quantified character classes.
+      "src/core/business/dataProvenance.ts",
+      // Slug: ^[a-z0-9]+(?:-[a-z0-9]+)*$ — hyphens are not in the segment
+      // class, so each segment boundary is forced.
+      "src/core/classifieds/jobs/services/vagaQuantityExpiry.ts",
+      // Quiet-hours time HH:MM[:SS] (client mirror and Edge source) —
+      // colons are literal separators outside \d.
+      "src/core/notifications/services/NotificationPreferencesService.ts",
+      "supabase/functions/_shared/quietHours.ts",
+    ],
+    rules: {
+      "security/detect-unsafe-regex": "off",
     },
   },
 ];

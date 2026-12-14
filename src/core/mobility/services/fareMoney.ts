@@ -17,7 +17,7 @@ export function parseFareMoney(value: unknown): number | null {
   let amount: number;
   if (typeof value === "number") {
     amount = value;
-  } else if (typeof value === "string" && /^\d+(\.\d{1,2})?$/.test(value.trim())) {
+  } else if (typeof value === "string" && /^(\d+\.\d{1,2}|\d+)$/.test(value.trim())) {
     // DECIMAL do Postgres pode chegar como string via PostgREST/broker.
     amount = Number(value.trim());
   } else {
