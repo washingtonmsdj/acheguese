@@ -48,6 +48,9 @@ describe("Business Central navigation certification", () => {
       "produtos-servicos",
       "dados",
       "configuracoes",
+      // Gated by mobilityEnabled: not a certified management navigation
+      // item, only reachable while the mobility module is active.
+      "pedidos",
       "*",
     ]);
   });

@@ -87,7 +87,10 @@ export function normalizeDriverAvailability(
         ? "online_available"
         : "online_warming_up";
 
-  const coords = normalizeCoordinatePair(row.current_lat, row.current_lng);
+  const coords = normalizeCoordinatePair(
+    typeof row.current_lat === "number" ? row.current_lat : undefined,
+    typeof row.current_lng === "number" ? row.current_lng : undefined,
+  );
 
   return {
     profileId,

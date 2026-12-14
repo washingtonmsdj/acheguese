@@ -21,6 +21,12 @@ describe("resolveSeoPolicy", () => {
       "/ba/salvador/pituba/mapa",
       "/ba/salvador/pituba/perto-de-mim",
       "/ba/salvador/pituba/busca",
+      // Ativos desde 2026-12-13 (decisao do dono: o portal Nordeste e a
+      // verdade; gastronomia/servicos/eventos sao areas publicas do portal).
+      "/ba/salvador/pituba/gastronomia",
+      "/ba/salvador/pituba/gastronomia/pizzaria-x",
+      "/ba/salvador/pituba/servicos",
+      "/ba/salvador/pituba/eventos",
     ]) {
       expect(resolveSeoPolicy(path)).toEqual({
         canonicalPath: path,
@@ -30,19 +36,15 @@ describe("resolveSeoPolicy", () => {
   });
 
   it("keeps paused product modules noindex, same gate as the sitemap", () => {
-    // gastronomia/mobilidade/comunidade/vagas/eventos/classificados/
-    // educacao/servicos/pontos-turisticos seguem paused no registry:
+    // mobilidade/comunidade/vagas/classificados/educacao/
+    // pontos-turisticos seguem paused no registry:
     // banner dentro do layout territorial nao pode sair indexavel.
     // Ao ativar no registry, a mesma rota volta a index sem editar SEO.
     for (const path of [
-      "/ba/salvador/pituba/gastronomia",
-      "/ba/salvador/pituba/gastronomia/pizzaria-x",
       "/ba/salvador/pituba/mobilidade",
       "/ba/salvador/pituba/vagas",
-      "/ba/salvador/pituba/eventos",
       "/ba/salvador/pituba/classificados",
       "/ba/salvador/pituba/educacao",
-      "/ba/salvador/pituba/servicos",
       "/ba/salvador/pituba/pontos-turisticos",
       "/ba/salvador/pituba/alertas",
       "/ba/salvador/pituba/achados-perdidos",

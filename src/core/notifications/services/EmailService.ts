@@ -33,18 +33,18 @@ export interface SendEmailParams {
   category?: 'transactional' | 'social' | 'system' | 'marketing';
 }
 
+// Espelha public.email_logs da linhagem (20260418170001): a tabela nao tem
+// sent_at, recipient_email nem category -- o registro do envio e created_at
+// e o destinatario e a coluna email (correcao da onda 15, restaurada).
 export interface EmailLog {
   id: string;
   user_id: string | null;
-  recipient_email?: string;
-  email?: string;
+  email: string;
   subject: string;
-  category?: string;
-  template?: string;
+  template: string;
   status: 'sent' | 'failed' | 'bounced';
   error_message: string | null;
-  sent_at?: string;
-  created_at?: string;
+  created_at: string;
 }
 
 export interface EmailDeliveryReceipt {
@@ -328,7 +328,7 @@ export class EmailService {
       .from('email_logs')
       .select('*')
       .eq('user_id', userId)
-      .order('sent_at', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(50);
 
     if (error) {

@@ -1,5 +1,8 @@
 import { MobilityRpcService } from "./MobilityRpcService";
-import { normalizeHandoffCandidates } from "./failedDeliveryHandoffCandidate";
+import {
+  normalizeHandoffCandidates,
+  type FailedDeliveryHandoffCandidate,
+} from "./failedDeliveryHandoffCandidate";
 
 export type { FailedDeliveryHandoffCandidate } from "./failedDeliveryHandoffCandidate";
 
