@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseFareMoney, resolveFareAmount, sumFareAmounts } from "../fareMoney";
+import {
+  parseFareMoney,
+  parseFareMoneyCents,
+  resolveFareAmount,
+  resolveFareAmountOrNull,
+  sumFareAmounts,
+} from "../fareMoney";
 import { toRideRequestContract } from "../RideRequestContractMapper";
 
 describe("fare fail-closed (pagamentos/mappers onda11)", () => {
@@ -35,6 +41,31 @@ describe("fare fail-closed (pagamentos/mappers onda11)", () => {
         { final_price: null, actual_fare: null },
       ]),
     ).toBe(30.3);
+  });
+
+  it("centavos inteiros: -0 normaliza e valor sem centavo representavel e ausencia", () => {
+    expect(parseFareMoneyCents("25.50")).toBe(2550);
+    expect(Object.is(parseFareMoney(-0), 0)).toBe(true);
+    // Acima de 2^53 centavos o float nao representa o centavo:
+    // antes passava como verdade imprecisa (1e21, string gigante).
+    expect(parseFareMoney(1e21)).toBeNull();
+    expect(parseFareMoney("99999999999999999999")).toBeNull();
+    expect(parseFareMoney(Number.MAX_SAFE_INTEGER / 100)).not.toBeNull();
+  });
+
+  it("exibicao: ausencia e null, zero valido continua zero", () => {
+    expect(resolveFareAmountOrNull(null, null, null)).toBeNull();
+    expect(resolveFareAmountOrNull(-5, "lixo", 10.999)).toBeNull();
+    expect(resolveFareAmountOrNull(null, null, "12.30")).toBe(12.3);
+    expect(resolveFareAmountOrNull(0, 99, 99)).toBe(0);
+  });
+
+  it("soma em centavos nao acumula erro de float", () => {
+    const rows = Array.from({ length: 1000 }, () => ({
+      final_price: 0.07,
+      actual_fare: null,
+    }));
+    expect(sumFareAmounts(rows)).toBe(70);
   });
 
   it("mapper da corrida sanitiza suggested/final na raiz", () => {

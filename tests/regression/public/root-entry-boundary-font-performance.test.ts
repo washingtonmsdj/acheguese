@@ -54,11 +54,20 @@ describe("root boundary and font performance", () => {
     expect(main).not.toContain("data-entry-map-tilejson-preload");
   });
 
-  it("keeps monitoring out of the deferred bootstrap utility", () => {
+  it("keeps monitoring SDK out of the deferred bootstrap utility", () => {
     const deferred = read("src/shared/utils/deferredInit.ts");
+    const logger = read("src/shared/utils/logger.ts");
+    const sentryClient = read("src/shared/config/sentryClient.ts");
 
-    expect(deferred).not.toContain('import { logger } from "@/shared/utils/logger"');
-    expect(deferred).toContain('import("@/shared/utils/logger")');
+    // O logger e estatico, mas so alcanca a bridge leve; o SDK do Sentry
+    // continua fora do grafo do bootstrap, carregado sob demanda.
+    expect(deferred).toContain('import { logger } from "@/shared/utils/logger"');
+    expect(deferred).not.toContain("sentry.config");
+    expect(deferred).not.toContain("@sentry");
     expect(deferred).toContain("reportDeferredError");
+    expect(logger).toContain('from "@/shared/config/sentryClient"');
+    expect(logger).not.toContain("sentry.config");
+    expect(logger).not.toContain("@sentry");
+    expect(sentryClient).toContain('import("./sentry.config")');
   });
 });

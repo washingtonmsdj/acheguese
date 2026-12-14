@@ -56,24 +56,17 @@ describe("Business extension identity boundary (G6)", () => {
 
     expect(rowType).toContain("id: string");
     expect(rowType).toContain("profile_id: string");
-    expect(externalQueries).toMatch(/\nid,\s*\n\s*profile_id,/);
+    expect(externalQueries).toMatch(/^\s*id,\s*\n\s*profile_id,/m);
     expect(mapper).toContain("id: business.profile_id");
     expect(mapper).toContain("business_data_id: business.id");
-    expect(aggregate).toContain(
-      "EntitlementResolver.resolve({",
-    );
-    expect(aggregate).toContain(
-      "business_id: business.business_data_id",
-    );
-    expect(aggregate).toContain(
-      'subscription_scope: "business"',
-    );
-    expect(aggregate).toContain(
-      "current_period_end: resolvedEntitlements.currentPeriodEnd",
-    );
-    expect(aggregate).toContain(
-      "getGastronomyProfileByBusinessId(business.business_data_id)",
-    );
+    // O aggregate da conta nao resolve extensao (billing/gastronomia) no
+    // caminho critico: snapshot nasce com entitlements desabilitados e sem
+    // perfil de gastronomia, preservando business_data_id no snapshot.
+    expect(aggregate).toContain("buildBusinessModuleSnapshot({");
+    expect(aggregate).toContain("entitlements: MVP_DISABLED_ENTITLEMENTS");
+    expect(aggregate).toContain("gastronomyProfile: null");
+    expect(aggregate).not.toContain("EntitlementResolver.resolve(");
+    expect(aggregate).not.toContain("getGastronomyProfileByBusinessId(");
     expect(snapshotBuilder).toContain(
       "businessDataId: business.business_data_id",
     );
@@ -141,7 +134,10 @@ describe("Business extension identity boundary (G6)", () => {
       "export function useBusinessSubscription(\n  businessDataId: string | undefined",
     );
     expect(billingHook).toContain("EntitlementResolver.resolve({");
-    expect(billingHook).toContain("type PlanEntitlements");
+    // O tipo dos entitlements vem do resolver; o hook so projeta o resultado
+    // (fallback free via EntitlementsService).
+    expect(billingHook).toContain("entitlements: resolved");
+    expect(billingHook).toContain("EntitlementsService.getAll(PlanTier.FREE)");
     expect(billingHook).toContain("business_id: businessDataId");
     expect(billingHook).toContain("subscription_scope: 'business'");
 
@@ -203,15 +199,15 @@ describe("Business extension identity boundary (G6)", () => {
       "static async resolveManagementRole",
     );
     expect(ownership).toContain("return 'owner'");
-    expect(ownership).toContain("activeRole === 'admin' ? 'admin' : null");
+    expect(ownership).toContain("membership.data === 'admin' ? 'admin' : null");
     expect(ownership).toContain("static async isDirectOwner");
 
     expect(dashboardAccess).toContain(
       "BusinessOwnershipService.resolveManagementRole",
     );
-    expect(dashboardAccess).toContain(
-      'let role: "owner" | "admin" | null = null',
-    );
+    // Sem business_data_id o papel e null sem consultar ownership.
+    expect(dashboardAccess).toContain("const role = businessDataId");
+    expect(dashboardAccess).toContain(": null;");
     expect(dashboardAccess).toContain("role: role ?? undefined");
   });
 

@@ -10,6 +10,7 @@
  */
 
 import { LOGISTICS_STATUS, type LogisticsStatus } from "../logistics/types";
+import { parseFareMoney } from "../../services/fareMoney";
 import { FINANCIAL_STATUS, type FinancialStatus } from "../payment-context/types";
 import type { OrderRecord } from "../order/types";
 
@@ -45,12 +46,6 @@ export function isOpenBusinessOrderStatus(status: string): boolean {
   return !CLOSED_LOGISTICS.has(status);
 }
 
-function sanitizeMoney(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? value
-    : null;
-}
-
 export interface BusinessOrderListItem {
   id: string;
   shortId: string;
@@ -81,7 +76,8 @@ export function resolveBusinessOrderListItem(
     financialLabel:
       BUSINESS_ORDER_FINANCIAL_LABELS[order.financial_status] ??
       "Pagamento pendente",
-    total: sanitizeMoney(order.financial_breakdown?.order_total),
+    // SSOT fareMoney: >2 casas e DECIMAL string seguem a mesma regra.
+    total: parseFareMoney(order.financial_breakdown?.order_total),
     itemCount: Array.isArray(order.items) ? order.items.length : 0,
     isOpen: isOpenBusinessOrderStatus(logisticsStatus),
     isDelivered: logisticsStatus === LOGISTICS_STATUS.DELIVERED,

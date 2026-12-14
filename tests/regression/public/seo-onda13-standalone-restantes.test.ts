@@ -12,7 +12,11 @@ const read = (p: string) => readFileSync(p, "utf8");
 // pro moduleSeoRobots preservando robots do snapshot quando ativo.
 describe("SEO standalone restantes + GastronomyDetailSeo (onda 13)", () => {
   it("activeRobots só vale com módulo ativo e sem entidade noindex", () => {
+    // Gastronomy ativa no portal: activeRobots vale; entidade noindex vence.
     expect(moduleSeoRobots("gastronomy", false, "index, follow")).toBe(
+      "index, follow",
+    );
+    expect(moduleSeoRobots("gastronomy", true, "index, follow")).toBe(
       "noindex, follow",
     );
     expect(moduleSeoRobots("business", true, "index, follow")).toBe(
@@ -22,7 +26,7 @@ describe("SEO standalone restantes + GastronomyDetailSeo (onda 13)", () => {
       "noindex, nofollow",
     );
     expect(moduleSeoRobots("business")).toContain("index, follow");
-    for (const m of ["services", "touristPoints", "communication"] as const) {
+    for (const m of ["touristPoints", "communication"] as const) {
       expect(moduleSeoRobots(m)).toBe("noindex, follow");
     }
   });

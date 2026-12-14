@@ -236,12 +236,15 @@ function validateFinancialBreakdown(breakdown: {
   merchantNetAmount: number | null;
   courierAmount: number | null;
 }): void {
-  const cents = (value: number) => Math.round(value * 100);
-  const orderTotal = cents(breakdown.orderTotal);
+  // moneyCents (não Math.round cru): breakdown com >2 casas recusa
+  // aqui como já recusava nos itens — antes arredondava na conferência
+  // e o DECIMAL do banco gravava outro valor em silêncio.
+  const cents = (value: number, field: string) => moneyCents(value, field);
+  const orderTotal = cents(breakdown.orderTotal, "orderTotal");
   const expectedTotal =
-    cents(breakdown.itemsTotal) +
-    cents(breakdown.deliveryFee) -
-    cents(breakdown.discountTotal);
+    cents(breakdown.itemsTotal, "itemsTotal") +
+    cents(breakdown.deliveryFee, "deliveryFee") -
+    cents(breakdown.discountTotal, "discountTotal");
   if (orderTotal !== expectedTotal) {
     throw new RequestValidationError(
       "Invalid orderTotal: must equal itemsTotal + deliveryFee - discountTotal",
@@ -254,7 +257,7 @@ function validateFinancialBreakdown(breakdown: {
     ["courierAmount", breakdown.courierAmount],
   ];
   for (const [field, value] of parts) {
-    if (value !== null && cents(value) > orderTotal) {
+    if (value !== null && cents(value, field) > orderTotal) {
       throw new RequestValidationError(
         `Invalid ${field}: cannot exceed orderTotal`,
       );
@@ -265,26 +268,27 @@ function validateFinancialBreakdown(breakdown: {
   const merchantNet = breakdown.merchantNetAmount;
   const courier = breakdown.courierAmount;
   if (platformFee !== null && courier !== null &&
-    cents(platformFee) + cents(courier) > orderTotal) {
+    cents(platformFee, "platformFeeAmount") + cents(courier, "courierAmount") > orderTotal) {
     throw new RequestValidationError(
       "Invalid platformFeeAmount/courierAmount: sum cannot exceed orderTotal",
     );
   }
   if (merchantNet !== null && platformFee !== null &&
-    cents(merchantNet) + cents(platformFee) > orderTotal) {
+    cents(merchantNet, "merchantNetAmount") + cents(platformFee, "platformFeeAmount") > orderTotal) {
     throw new RequestValidationError(
       "Invalid merchantNetAmount: inconsistent with orderTotal - platformFeeAmount - courierAmount",
     );
   }
   if (merchantNet !== null && courier !== null &&
-    cents(merchantNet) + cents(courier) > orderTotal) {
+    cents(merchantNet, "merchantNetAmount") + cents(courier, "courierAmount") > orderTotal) {
     throw new RequestValidationError(
       "Invalid merchantNetAmount: inconsistent with orderTotal - platformFeeAmount - courierAmount",
     );
   }
   if (merchantNet !== null && platformFee !== null && courier !== null &&
-    cents(merchantNet) !==
-      orderTotal - cents(platformFee) - cents(courier)) {
+    cents(merchantNet, "merchantNetAmount") !==
+      orderTotal - cents(platformFee, "platformFeeAmount") -
+        cents(courier, "courierAmount")) {
     throw new RequestValidationError(
       "Invalid merchantNetAmount: inconsistent with orderTotal - platformFeeAmount - courierAmount",
     );

@@ -69,7 +69,9 @@ describe("SEO og:url vazamento + vagas canonical (onda 8)", () => {
     );
     expect(detail).toContain("jobPublicRoutes.detail({");
     expect(detail).toContain("url={pageUrl}");
-    expect(detail).toContain("noIndex={!isVagaActive(vaga)}");
+    expect(detail).toContain(
+      'noIndex={!isVagaActive(vaga) || !isLaunchSurfaceEnabled("jobs")}',
+    );
     // estado não-encontrada também fora do índice
     expect(detail).toContain('title="Vaga não encontrada"');
   });

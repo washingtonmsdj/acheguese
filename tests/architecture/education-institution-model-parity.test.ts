@@ -39,10 +39,15 @@ describe("G6 Education institution model parity", () => {
       "['regular_school', 'daycare', 'technical_school']",
     );
     expect(setup).not.toContain("value: 'university'");
-    expect(sections).toContain('title="Instalacoes"');
-    expect(detail).not.toContain(
-      "profile.niche_key === 'regular_school' &&",
+    expect(sections).toContain('title="Instalações"');
+    // Infraestrutura nao e gated por nicho/ownership (o gate regular_school
+    // existente e so do badge de tipo de evento escolar).
+    const infrastructure = detail.slice(
+      detail.indexOf('id="infrastructure"'),
+      detail.indexOf('id="gallery"'),
     );
+    expect(infrastructure).toContain('title: \'Instalações\'');
+    expect(infrastructure).not.toContain("regular_school");
   });
 
   it("supports structured subjects/modules for every education program", () => {

@@ -17,7 +17,8 @@ describe("territory entry map arrival", () => {
     expect(wrapper).toContain("Promise.all([");
     expect(wrapper).toContain('import("./TerritoryEntryMapRuntime")');
     expect(wrapper).toContain('import("@/core/maps/components/v3/MapLibreAdapterPreload")');
-    expect(wrapper).toContain("preloadPassiveMapLibreAdapterRuntime");
+    expect(wrapper).toContain("preloadFullMapLibreAdapterRuntime");
+    expect(wrapper).not.toContain("preloadPassiveMapLibreAdapterRuntime");
     expect(wrapper).toContain("LazyTerritoryEntryMapRuntime");
     expect(wrapper).toContain("<Suspense");
     expect(wrapper).not.toContain("shouldMountRuntime");
@@ -41,19 +42,17 @@ describe("territory entry map arrival", () => {
     expect(wrapper).not.toContain("Preparando o mapa oficial do território");
   });
 
-  it("keeps one accessible name for the non-interactive map region", () => {
+  it("keeps one accessible name for the interactive map region", () => {
     expect(runtime).toContain('aria-labelledby="territory-entry-map-title"');
     expect(runtime).toContain('id="territory-entry-map-title"');
     expect(runtime).toContain('className="sr-only"');
     expect(runtime).not.toContain("Mapa territorial de {territoryName}");
   });
 
-  it("discovers style before render and starts official boundary only after map readiness", () => {
-    expect(main).toContain("DEFAULT_TILE_STYLE");
-    expect(main).toContain('mapStylePreload.setAttribute("fetchpriority", "high")');
-    expect(main.indexOf("data-entry-map-style-preload")).toBeLessThan(
-      main.indexOf("root.render(<App />)"),
-    );
+  it("keeps tile networking off the shared root and starts official boundary only after map readiness", () => {
+    expect(main).not.toContain("DEFAULT_TILE_STYLE");
+    expect(main).not.toContain("data-entry-map-style-preload");
+    expect(runtime).toContain("styleUrl={DEFAULT_TILE_STYLE.styleUrl}");
     expect(wrapper).not.toContain("preloadEntryMapStyle");
     expect(wrapper).not.toContain("preloadEntryOfficialBoundary");
     expect(wrapper).not.toContain("loadOfficialFeatureServerBoundaries");
@@ -66,7 +65,10 @@ describe("territory entry map arrival", () => {
   });
 
   it("never hides the canvas while MapLibre is progressively rendering", () => {
-    expect(runtime).toContain('className="pointer-events-none h-full min-h-[12rem] w-full');
+    expect(runtime).toContain(
+      'className="h-full min-h-[12rem] w-full md:min-h-[18rem] lg:min-h-[24rem]"',
+    );
+    expect(runtime).toMatch(/\binteractive\b/);
     expect(runtime).not.toContain('mapReady ? "opacity-100" : "opacity-0"');
     expect(runtime).not.toContain("duration-500");
     expect(runtime).not.toContain("const mapPresented = mapReady && !isBoundaryLoading");

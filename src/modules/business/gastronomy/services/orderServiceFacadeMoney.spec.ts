@@ -147,9 +147,45 @@ describe('OrderService facade — dinheiro de leitura (onda 22)', () => {
     expect(result.data?.delivery_courier_cost).toBe(12);
     // margem = taxa do breakdown (7, ja provada na onda 21) - custo provado (12)
     expect(result.data?.delivery_margin).toBe(-5);
+    // Adicional corrompido vira ausencia declarada (null), nao zero/1
+    // fingidos; o nome segue para a cozinha saber o que foi pedido.
     const addon = result.data?.items[0].addons[0];
-    expect(addon?.addon_price).toBe(0);
-    expect(addon?.quantity).toBe(1);
+    expect(addon?.addon_name).toBe('Borda');
+    expect(addon?.addon_price).toBeNull();
+    expect(addon?.quantity).toBeNull();
+  });
+
+  it('adicional so sai provado como conjunto: total divergente, >2 casas e quantity fracionaria viram ausencia; zero provado fica', async () => {
+    mockedGetOrderById.mockResolvedValue({
+      success: true,
+      data: makeOrderRecord({}, [
+        // total_price nao fecha com unit_price * quantity
+        { name: 'Divergente', unit_price: 5, quantity: 2, total_price: 999 },
+        // preco com mais de 2 casas nao e dinheiro BRL provado
+        { name: 'TresCasas', unit_price: 4.999, quantity: 1, total_price: 5 },
+        // quantity fracionaria nao e contagem de unidades
+        { name: 'Fracionado', unit_price: 3, quantity: 1.5, total_price: 4.5 },
+        // NaN/negativo (casos do #717 adaptados): ausencia, nunca 0/1 fingidos
+        { name: 'NaN', unit_price: Number.NaN, quantity: 1, total_price: 0 },
+        { name: 'Negativo', unit_price: 3, quantity: -2, total_price: -6 },
+        // gratis provado: zero e preco, nao ausencia
+        { name: 'Cortesia', unit_price: 0, quantity: 1, total_price: 0 },
+      ]),
+    });
+    mockedPricing.mockResolvedValue(null);
+
+    const result = await OrderService.getOrder('order-1');
+
+    expect(result.error).toBeNull();
+    const addons = result.data?.items[0].addons ?? [];
+    expect(addons.map((addon) => [addon.addon_name, addon.addon_price, addon.quantity])).toEqual([
+      ['Divergente', null, null],
+      ['TresCasas', null, null],
+      ['Fracionado', null, null],
+      ['NaN', null, null],
+      ['Negativo', null, null],
+      ['Cortesia', 0, 1],
+    ]);
   });
 
   it('margem negativa legitima do pricing e preservada quando nao ha custo de corrida', async () => {

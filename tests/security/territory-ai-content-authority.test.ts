@@ -77,7 +77,15 @@ describe("territory AI content authority", () => {
     expect(adminPage).not.toContain("territory_name:");
     expect(adminPage).not.toContain("members:");
 
-    expect(service).not.toContain("territory_name:");
+    // territory_name: is the public read type/projection in the service;
+    // it must never be a field the client sends to the broker. The update
+    // input type and every params payload stay identity-free.
+    const updateInput = service.slice(
+      service.indexOf("interface TerritoryAIContentUpdateInput"),
+      service.indexOf("const TERRITORY_AI_FUNCTION"),
+    );
+    expect(updateInput).not.toContain("territory_name");
+    expect(service).not.toMatch(/params:\s*\{[^}]*territory_name\s*:/);
     expect(service).not.toContain("members:");
 
     expect(edge).toContain("resolveTerritoryContext(");

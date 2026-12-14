@@ -22,11 +22,11 @@ describe("public root head resource budget", () => {
     expect(fs.statSync(fullLogo).size).toBeLessThanOrEqual(60_000);
   });
 
-  it("keeps the initial connection budget focused on OpenFreeMap", () => {
+  it("keeps the initial connection budget free of map and font origins", () => {
     const html = read("index.html");
 
-    expect(html).toContain('rel="preconnect" href="https://tiles.openfreemap.org" crossorigin');
-    expect(html).toContain('rel="dns-prefetch" href="//tiles.openfreemap.org"');
+    // A raiz nao monta mapa; o head compartilhado nao paga conexao de tile.
+    expect(html).not.toContain("tiles.openfreemap.org");
     expect(html).not.toContain("services6.arcgis.com");
     expect(html).not.toContain('rel="preconnect" href="https://fonts.googleapis.com"');
     expect(html).not.toContain('rel="preconnect" href="https://fonts.gstatic.com"');
@@ -36,7 +36,7 @@ describe("public root head resource budget", () => {
     const sw = read("public/sw.js");
     const staticAssetsBlock = sw.match(/const STATIC_ASSETS = \[([\s\S]*?)\];/)?.[1] ?? "";
 
-    expect(sw).toContain("const SW_VERSION = '2.0.7'");
+    expect(sw).toContain("const SW_VERSION = '2.0.9'");
     expect(staticAssetsBlock).not.toContain("/images/logo-icon.png");
     expect(staticAssetsBlock).toContain("/icon-192x192.png");
     expect(staticAssetsBlock).toContain("/icon-512x512.png");

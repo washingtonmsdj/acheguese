@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -14,7 +14,6 @@ describe("MVP Professional public flow", () => {
   const serviceUrls = read("src/core/professional/hooks/useServiceUrls.ts");
   const queries = read("src/core/professional/services/professional.queries.ts");
   const centralModel = read("src/modules/central/pages/CentralProfissionalPage.model.ts");
-  const profileServices = read("src/modules/profile/components/UserServicesSection.tsx");
   const searchProviders = read("src/core/search/providers/searchProviders.ts");
   const mapServices = read("src/core/maps/services/MapServicesLayerRuntimeService.ts");
   const mapProjection = read("src/core/maps/services/MapEntityProjectionService.ts");
@@ -45,7 +44,11 @@ describe("MVP Professional public flow", () => {
     expect(serviceUrls).not.toContain('typeof target === "string"');
     expect(landing).toContain("if (!detailUrl) return;");
     expect(centralModel).not.toContain("professionalPublicRoutes.home()");
-    expect(profileServices).not.toContain("professionalPublicRoutes.home()");
+    // UserServicesSection foi aposentada com o hub legacy
+    // (retired-profile-hub-legacy): não volta com fallback para a home.
+    expect(
+      existsSync("src/modules/profile/components/UserServicesSection.tsx"),
+    ).toBe(false);
     expect(searchProviders).toContain("if");
     expect(searchProviders).toContain("target_url: targetUrl");
     expect(mapServices).toContain("if (!url) return [];");

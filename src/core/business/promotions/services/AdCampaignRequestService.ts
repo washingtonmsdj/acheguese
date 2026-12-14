@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase";
+import { roundBrlAmount } from "@/shared/utils/currency";
 import type {
   AdCampaignBillingStatus,
   AdCampaignReviewStatus,
@@ -178,7 +179,14 @@ function normalizeBudget(value: number | null | undefined): number | undefined {
   if (!Number.isFinite(value) || value < 0) {
     throw new Error("Orcamento invalido.");
   }
-  return Number(value.toFixed(2));
+  // >2 casas não arredonda em silêncio: orçamento digitado errado
+  // (10.999) recusava virar 11 sem o anunciante ver. Poeira de float
+  // dentro da tolerância normaliza pelo SSOT.
+  const rounded = roundBrlAmount(value, "Orcamento");
+  if (Math.abs(rounded - value) > 1e-9) {
+    throw new Error("Orcamento invalido.");
+  }
+  return rounded;
 }
 
 function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {

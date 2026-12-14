@@ -9,6 +9,9 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 const appRoutes = read("src/app/routes/sections/AppLayoutRoutes.tsx");
 const activeLazyImports = read("src/app/routes/activeLazyImports.ts");
+const notificationRoutes = read(
+  "src/core/notifications/routes/notificationRoutes.ts",
+);
 
 describe("Messaging and Notifications architecture ownership", () => {
   it("keeps horizontal owners distinct in the architecture registry", () => {
@@ -45,7 +48,10 @@ describe("Messaging and Notifications architecture ownership", () => {
     expect(appRoutes).toContain('isPlatformCapabilityEnabled("messaging")');
     expect(appRoutes).toContain('isPlatformCapabilityEnabled("notifications")');
     expect(appRoutes).toContain("messagingRoutes.inbox()");
-    expect(appRoutes).toContain('path="/notificacoes"');
+    // A rota literal mora no owner de notificações (como messagingRoutes);
+    // o shell só consome notificationRoutes.inbox().
+    expect(appRoutes).toContain("path={notificationRoutes.inbox()}");
+    expect(notificationRoutes).toContain('inbox: () => "/notificacoes"');
     expect(appRoutes).toContain("ACCOUNT_PATHS.notifications");
     expect(activeLazyImports).toContain("MessagingInboxPage");
     expect(activeLazyImports).toContain("NotificationsPage");

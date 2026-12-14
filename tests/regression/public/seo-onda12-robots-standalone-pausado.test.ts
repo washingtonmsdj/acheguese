@@ -18,16 +18,17 @@ const read = (p: string) => readFileSync(p, "utf8");
 describe("SEO robots standalone pausado + gastronomia premium/landing (onda 12)", () => {
   it("moduleSeoRobots: pausado e entidade noindex, ativo indexável", () => {
     for (const module of [
-      "events",
       "classifieds",
       "education",
-      "gastronomy",
       "jobs",
       "community",
       "mobility",
     ] as const) {
       expect(moduleSeoRobots(module)).toBe("noindex, follow");
     }
+    // Portal ativo (2026-12-13): events/gastronomy indexaveis.
+    expect(moduleSeoRobots("events")).toContain("index, follow");
+    expect(moduleSeoRobots("gastronomy")).toContain("index, follow");
     expect(moduleSeoRobots("business")).toContain("index, follow");
     // Entidade encerrada/inativa vence mesmo com módulo ativo.
     expect(moduleSeoRobots("business", true)).toBe("noindex, follow");
@@ -52,10 +53,10 @@ describe("SEO robots standalone pausado + gastronomia premium/landing (onda 12)"
 
   it("classificado e vendedor: noIndex com classifieds pausado", () => {
     const detail = read("src/modules/classifieds/pages/ClassificadoDetailPage.tsx");
-    expect(detail).toContain('!isProductModuleEnabled("classifieds")');
+    expect(detail).toContain('!isLaunchSurfaceEnabled("classifieds")');
     expect(detail).toContain("classificado.status !== CLASSIFIED_STATUS.ACTIVE");
     const seller = read("src/modules/classifieds/pages/VendedorPerfilPage.tsx");
-    expect(seller).toContain('noIndex={!isProductModuleEnabled("classifieds")}');
+    expect(seller).toContain('noIndex={!isLaunchSurfaceEnabled("classifieds")}');
   });
 
   it("educação standalone: detalhe e explorador com gate education", () => {

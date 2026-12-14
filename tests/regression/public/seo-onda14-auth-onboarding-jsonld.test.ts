@@ -47,7 +47,7 @@ describe("SEO auth/onboarding + JSON-LD guia/serviços (onda 14)", () => {
     const page = read("src/modules/guide/pages/TouristPointDetailPage.tsx");
     expect(page).toContain("buildTouristAttractionSchema");
     expect(page).toContain("'TouristAttraction'");
-    expect(page).toContain("isProductModuleEnabled('touristPoints')");
+    expect(page).toContain("isLaunchSurfaceEnabled('touristPoints')");
     expect(page).toContain("point.status !== 'published'");
     expect(page).toContain("Math.abs(point.latitude) <= 90");
     expect(page).toContain("rating >= 1 && rating <= 5 && reviewCount > 0");
@@ -58,7 +58,7 @@ describe("SEO auth/onboarding + JSON-LD guia/serviços (onda 14)", () => {
     const page = read(
       "src/modules/professionals/services/pages/ServicosLandingPage.tsx",
     );
-    expect(page).toContain('isProductModuleEnabled("services")');
+    expect(page).toContain('isLaunchSurfaceEnabled("services")');
     expect(page).toContain('"@type": "Service"');
     expect(page).toContain("SERVICE_CATEGORY_OPTIONS");
     expect(page).toContain('type="application/ld+json"');

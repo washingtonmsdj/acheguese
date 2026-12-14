@@ -99,7 +99,7 @@ describe("G6 business claim authority", () => {
     expect(claimService).toContain("documents,");
 
     expect(educationSidebar).toContain(
-      "Solicitar administracao institucional",
+      "Solicitar administração institucional",
     );
     expect(educationSidebar).toContain(
       "Fonte oficial para comprovar autoridade institucional",

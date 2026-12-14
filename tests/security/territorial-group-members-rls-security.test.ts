@@ -20,8 +20,13 @@ const semantics = readProjectFile(
 
 describe("territorial group security boundaries", () => {
   it("keeps inactive groups hidden by product contract", () => {
-    expect(semantics).toContain("`inactive`: Grupo oculto");
-    expect(semantics).toContain("URLs retornam 404");
+    // Semantics doc v2 dropped the 404 wording; the hidden-inactive
+    // contract is now stated as active-only public surface.
+    expect(semantics).toContain(
+      "`inactive` → não deve aparecer como grupo público utilizável",
+    );
+    expect(semantics).toContain("público recebe somente grupos ativos");
+    expect(semantics).toContain("somente\n  grupos ativos");
   });
 
   it("removes the legacy public SELECT true membership shadow", () => {

@@ -17,6 +17,7 @@ import type { TerritoryFilter } from "@/core/location/types";
 import type { CommunityEntityType } from "@/core/community-experience/types";
 import type { GastronomyBusiness } from "@/core/business/types";
 import { normalizeNearbyRating } from "@/core/nearby/utils/nearbyRating";
+import { formatBrl } from "@/shared/utils/currency";
 
 type ErrorLike = {
   message?: string | null;
@@ -244,8 +245,13 @@ function mapGastronomyBusinessToFeaturedBusiness(
 function mapFeaturedServiceRow(row: FeaturedServiceRow): FeaturedService {
   let priceDisplay = "A combinar";
 
-  if (row.price_type === "hourly" && row.hourly_rate) {
-    priceDisplay = `R$ ${row.hourly_rate}/h`;
+  if (
+    row.price_type === "hourly" &&
+    row.hourly_rate !== null &&
+    Number.isFinite(row.hourly_rate) &&
+    row.hourly_rate > 0
+  ) {
+    priceDisplay = `${formatBrl(row.hourly_rate)}/h`;
   } else if (row.price_type === "fixed" && row.price_range) {
     priceDisplay = row.price_range;
   } else if (row.price_type === "free") {

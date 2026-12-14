@@ -43,6 +43,13 @@ import type {
   UpdateOrderNotesInput,
 } from "../order/types";
 import { OrderDraftService } from "../order/OrderDraftService";
+import { isValidMoney } from "../order/sourceMetadata";
+import { normalizeStructuredItem } from "../order/structuredItem";
+import type {
+  ParsedOrderItemAddonSnapshot,
+  ParsedOrderItemSnapshot,
+  ParsedOrderItemVariantSnapshot,
+} from "../order/types";
 import { PaymentContextService } from "../payment-context/PaymentContextService";
 import {
   FINANCIAL_STATUS,
@@ -206,10 +213,146 @@ function asSourceContext(row: Record<string, unknown>): OrderSourceContext {
   };
 }
 
+// Cast do item_snapshot fechado na origem: o snapshot e detalhe
+// opcional (cozinha/recibo) e o cobrado vive nas colunas ja validadas
+// acima, entao detalhe corrompido nao derruba o pedido inteiro -- mas
+// tambem nao atravessa cru (objeto onde a tela espera texto, entrada
+// nao-objeto derrubando o mapper, chave desconhecida vazando) nem
+// sai fingido. Espelha as invariantes da escrita (OrderDraftService)
+// como conjunto provado: nome provado de variante/addon fica, o
+// dinheiro do detalhe so fica se fechar com o cobrado; sem prova,
+// ausencia declarada (null).
+function snapshotText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+function snapshotId(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== ""
+    ? value.trim()
+    : null;
+}
+
+function parseSnapshotAddon(
+  entry: unknown,
+): ParsedOrderItemAddonSnapshot | null {
+  const addon = asRecord(entry);
+  const name = snapshotText(addon.name)?.trim();
+  if (!name) return null;
+  const proven =
+    isValidMoney(addon.unit_price) &&
+    Number.isInteger(addon.quantity) &&
+    (addon.quantity as number) >= 1 &&
+    (addon.quantity as number) <= 1_000 &&
+    isValidMoney(addon.total_price) &&
+    addon.total_price ===
+      roundMoney(
+        (addon.unit_price as number) * (addon.quantity as number),
+        "item_snapshot.addons.total_price",
+      );
+  return {
+    addon_id: snapshotId(addon.addon_id),
+    name,
+    unit_price: proven ? (addon.unit_price as number) : null,
+    quantity: proven ? (addon.quantity as number) : null,
+    total_price: proven ? (addon.total_price as number) : null,
+  };
+}
+
+function parseItemSnapshot(
+  value: unknown,
+  charged: {
+    quantity: number;
+    unitPrice: number;
+    addonsTotal: number;
+    lineTotal: number;
+  },
+): ParsedOrderItemSnapshot {
+  const snapshot = asRecord(value);
+
+  const addons = (Array.isArray(snapshot.addons) ? snapshot.addons : [])
+    .map(parseSnapshotAddon)
+    .filter(
+      (addon): addon is ParsedOrderItemAddonSnapshot => addon !== null,
+    );
+  // Detalhe provado item a item mas divergente do addons_total
+  // cobrado nao prova nenhum: recibo/cozinha nao mostra addon nao
+  // cobrado (nem cobra mais que o detalhe). Snapshot vazio com
+  // addons_total > 0 segue valido (extra generico sem detalhe).
+  if (
+    addons.length > 0 &&
+    addons.every((addon) => addon.total_price !== null) &&
+    roundMoney(
+      addons.reduce((total, addon) => total + (addon.total_price ?? 0), 0),
+      "item_snapshot.addons_total",
+    ) !== charged.addonsTotal
+  ) {
+    for (const addon of addons) {
+      addon.unit_price = null;
+      addon.quantity = null;
+      addon.total_price = null;
+    }
+  }
+
+  const variantRecord = asRecord(snapshot.variant);
+  const variantName = snapshotText(variantRecord.name)?.trim();
+  const rawAdjustment = variantRecord.price_adjustment;
+  const adjustment =
+    typeof rawAdjustment === "number" &&
+    Number.isFinite(rawAdjustment) &&
+    Math.abs(
+      roundMoney(rawAdjustment, "item_snapshot.variant.price_adjustment") -
+        rawAdjustment,
+    ) <= 1e-9
+      ? roundMoney(rawAdjustment, "item_snapshot.variant.price_adjustment")
+      : null;
+  const base = isValidMoney(snapshot.base_unit_price)
+    ? snapshot.base_unit_price
+    : undefined;
+  // base + ajuste tem que fechar com o unit_price cobrado (variante
+  // sem base nao tem como conferir, como na escrita); base sozinha
+  // tem que ser o proprio unit_price.
+  const baseProven =
+    base !== undefined &&
+    (variantName
+      ? adjustment !== null &&
+        roundMoney(base + adjustment, "item_snapshot.unit_price") ===
+          charged.unitPrice
+      : base === charged.unitPrice);
+  const variant: ParsedOrderItemVariantSnapshot | null = variantName
+    ? {
+        variant_id: snapshotId(variantRecord.variant_id),
+        name: variantName,
+        price_adjustment: baseProven ? adjustment : null,
+      }
+    : null;
+
+  let structuredItem: unknown = null;
+  try {
+    structuredItem = normalizeStructuredItem(
+      snapshot.structured_item,
+      charged,
+      0,
+    );
+  } catch {
+    // structured_item corrompido/divergente do cobrado: ausencia,
+    // nunca detalhe de cozinha que nao fecha com o cobrado.
+    structuredItem = null;
+  }
+
+  return {
+    base_unit_price: baseProven ? base : undefined,
+    image_url: snapshotText(snapshot.image_url),
+    variant,
+    addons,
+    special_instructions: snapshotText(snapshot.special_instructions),
+    description: snapshotText(snapshot.description),
+    structured_item: structuredItem,
+  };
+}
+
 export function parseOrderItem(
   row: Record<string, unknown>,
 ): OrderItemRecord {
-  const itemSnapshot = asRecord(row.item_snapshot);
   const quantity =
     typeof row.quantity === "string" && row.quantity.trim() !== ""
       ? Number(row.quantity)
@@ -244,12 +387,12 @@ export function parseOrderItem(
     addons_total: addonsTotal,
     line_total: lineTotal,
     notes: (row.notes as string | null) ?? null,
-    item_snapshot: {
-      ...itemSnapshot,
-      addons: Array.isArray(itemSnapshot.addons)
-        ? (itemSnapshot.addons as unknown[])
-        : [],
-    } as OrderItemRecord["item_snapshot"],
+    item_snapshot: parseItemSnapshot(row.item_snapshot, {
+      quantity,
+      unitPrice,
+      addonsTotal,
+      lineTotal,
+    }),
     metadata: asRecord(row.metadata),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),

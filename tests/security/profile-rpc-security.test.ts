@@ -48,7 +48,8 @@ describe("profile rpc broker security", () => {
     expect(broker).toContain('this.invoke<TResult>("createPersonal"');
     expect(broker).toContain('this.invoke<TResult>("createBusiness"');
     expect(broker).toContain('this.invoke<TResult>("updateBusiness"');
-    expect(broker).toContain('this.invoke<TResult>("getBusinessOperation"');
+    // getBusinessOperation invoke is line-wrapped in the broker source.
+    expect(broker).toMatch(/this\.invoke<TResult>\(\s*"getBusinessOperation"/);
     expect(broker).toContain('this.invoke<TResult>("deactivateBusiness"');
     expect(broker).toContain('this.invoke<TResult>("createProfessional"');
     expect(broker).toContain('this.invoke<TResult>("updateProfessionalData"');
@@ -322,7 +323,8 @@ describe("profile rpc broker security", () => {
 
     expect(broker).toContain('this.invoke<TResult>("createBusiness"');
     expect(broker).toContain('this.invoke<TResult>("updateBusiness"');
-    expect(broker).toContain('this.invoke<TResult>("getBusinessOperation"');
+    // getBusinessOperation invoke is line-wrapped in the broker source.
+    expect(broker).toMatch(/this\.invoke<TResult>\(\s*"getBusinessOperation"/);
     expect(broker).toContain('this.invoke<TResult>("deactivateBusiness"');
 
     expect(business).toContain("ProfileRpcService.createBusiness");
@@ -389,7 +391,9 @@ describe("profile rpc broker security", () => {
     expect(migration).toContain("public.mobility_rpc_ensure_admin_driver_profile");
     expect(migration).toContain("private.is_admin_from_roles(p_actor_user_id)");
     expect(migration).toContain("ON CONFLICT (profile_id) DO NOTHING");
-    expect(migration).toContain("Compatibility window");
+    // This migration has no compatibility window: the shared creator is
+    // declared an internal primitive only (revokes asserted below).
+    expect(migration).toContain("internal primitive only");
 
     for (const signature of [
       "public.profile_rpc_create_personal",

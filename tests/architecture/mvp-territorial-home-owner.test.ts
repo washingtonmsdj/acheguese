@@ -14,12 +14,17 @@ describe("MVP territorial home ownership", () => {
     expect(routes).not.toContain("TerritorialIndexPage");
 
     const owner = read("src/app/pages/TerritoryHomePage.tsx");
-    expect(owner).toContain(
-      'import TerritoryPortalPage from "@/app/pages/TerritoryPortalPage"',
-    );
+    // Import virou multiline (type TerritoryPortalView junto).
+    expect(owner).toContain("import TerritoryPortalPage, {");
+    expect(owner).toContain('from "@/app/pages/TerritoryPortalPage"');
     expect(owner).toContain("<TerritoryPortalPage");
     expect(owner).toContain("useTerritorialContext()");
-    expect(owner).not.toContain("TERRITORY_CONFIG");
+    // TERRITORY_CONFIG só rotula cidade/UF do launch; a identidade do
+    // território exibido vem do contexto resolvido, não de config estática.
+    expect(owner).toContain("TERRITORY_CONFIG.launch.name");
+    expect(owner).toContain(
+      'resolved.kind === "group" ? resolved.group.name : resolved.location.name',
+    );
   });
 
   it("keeps the retired multi-domain territorial landing out of runtime", () => {

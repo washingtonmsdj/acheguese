@@ -152,7 +152,7 @@ export default function AdminAssinaturas() {
         />
         <AdminStatsCard
           title="MRR"
-          value={`R$ ${(stats?.monthlyRecurringRevenue || 0).toFixed(2)}`}
+          value={formatBrl(stats?.monthlyRecurringRevenue || 0)}
           subtitle="Receita recorrente mensal"
           icon={DollarSign}
           iconColor="text-green-600"
@@ -160,7 +160,7 @@ export default function AdminAssinaturas() {
         />
         <AdminStatsCard
           title="Receita Total"
-          value={`R$ ${(stats?.totalRevenue || 0).toFixed(2)}`}
+          value={formatBrl(stats?.totalRevenue || 0)}
           subtitle="Histórico materializado"
           icon={TrendingUp}
           iconColor="text-blue-600"

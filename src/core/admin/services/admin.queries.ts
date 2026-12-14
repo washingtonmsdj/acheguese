@@ -117,7 +117,7 @@ function toActiveRide(raw: RawRecord, namesByProfileId: Map<string, string>): Ac
     destination: getString(raw.destination) || "Destino não informado",
     created_at: getString(raw.created_at),
     current_price:
-      parseFareMoney(raw.final_price) ?? parseFareMoney(raw.suggested_price) ?? 0,
+      parseFareMoney(raw.final_price) ?? parseFareMoney(raw.suggested_price),
   };
 }
 

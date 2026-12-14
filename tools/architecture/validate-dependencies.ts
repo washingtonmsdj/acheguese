@@ -35,6 +35,9 @@ const ALLOWED_DEPENDENCIES: Record<string, string[]> = {
 const NORMALIZED_LAYER_ALIASES: Record<string, string> = {
   'assets': 'shared',
   'config': 'shared',
+  // CSS global (accessibility-core/extensions) e ativo compartilhado, como assets;
+  // o orcamento lazy e travado por root-entry-accessibility-css-performance.
+  'styles': 'shared',
 };
 
 const ALLOWED_IMPORT_PATH_EXCEPTIONS: Array<{

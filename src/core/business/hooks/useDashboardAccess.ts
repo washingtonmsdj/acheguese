@@ -104,9 +104,12 @@ export function useDashboardAccess(profileId: string | undefined) {
 
   useEffect(() => {
     void checkAccess();
+    // Captura o objeto ref (estável), não o valor: o cleanup precisa
+    // incrementar a sequência vigente para invalidar a requisição em voo.
+    const sequenceRef = requestSequenceRef;
     return () => {
       // A previous user, profile or component lifecycle cannot publish a grant.
-      ++requestSequenceRef.current;
+      ++sequenceRef.current;
     };
   }, [checkAccess]);
 

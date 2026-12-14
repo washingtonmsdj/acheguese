@@ -12,17 +12,17 @@ describe("profile hub launch copy", () => {
   const source = read("src/core/profiles/hooks/useProfileHub.ts");
 
   it("does not advertise Billing in business onboarding while billing is paused", () => {
-    expect(source).toContain("const showBilling = isLaunchSurfaceEnabled('billing')");
-    expect(source).toContain("description: showBilling");
+    // A copy de billing/verticalização foi removida (não apenas gated):
+    // o onboarding só promete empresa e dashboard.
     expect(source).toContain(
-      "Este perfil já pode entrar no fluxo de empresa, dashboard e verticalização.",
+      "Este perfil já pode entrar no fluxo de empresa e dashboard.",
     );
+    expect(source.toLowerCase()).not.toContain("billing");
+    expect(source).not.toContain("verticalização");
   });
 
-  it("preserves the future Billing copy behind the canonical gate", () => {
-    expect(source).toContain(
-      "Este perfil já pode entrar no fluxo de empresa, dashboard, billing e verticalização.",
-    );
-    expect(source).toContain("showBilling,");
+  it("keeps business onboarding behind its canonical gate", () => {
+    expect(source).toContain("const showBusinessOnboarding =");
+    expect(source).toContain("showBusinessOnboarding,");
   });
 });

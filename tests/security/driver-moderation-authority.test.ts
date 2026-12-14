@@ -51,8 +51,11 @@ describe("Driver moderation authority", () => {
     expect(migration).toContain(
       "pg_catalog.clock_timestamp()",
     );
-    expect(service).not.toContain("admin_profile_id:");
-    expect(service).not.toContain("adminProfileId");
+    // Read-side type/hydration names admin_profile_id; the write path must
+    // never supply the moderator identity (server derives it from auth.uid()).
+    expect(service).not.toContain("p_admin_profile_id");
+    expect(service).not.toMatch(/admin_profile_id:\s*input/);
+    expect(service).not.toMatch(/\badminProfileId\s*:/);
     expect(adminRuntime).not.toContain("adminProfileId");
     expect(adminHook).not.toContain("adminProfileId");
   });

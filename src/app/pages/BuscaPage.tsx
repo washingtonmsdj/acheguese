@@ -69,6 +69,11 @@ import { useGlobalSearch } from "@/core/search/hooks/useGlobalSearch";
 import { useSessionContext } from "@/core/session";
 import { useBusinessNavigation } from "@/modules/business/hooks/useBusinessNavigation";
 import { BusinessLogo } from "@/shared/components/ui/business-logo";
+import { SEO } from "@/shared/components/seo/SEO";
+import {
+  APP_MODULE_SLUGS,
+  buildAppModulePath,
+} from "@/shared/config/moduleSlugs";
 import { EntityStatus } from "@/shared/types/enums";
 import { cn } from "@/shared/utils/cn";
 
@@ -535,6 +540,9 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
 
   return (
     <div className="min-h-[100dvh] text-territory-ink">
+      {!embedded ? (
+        <SEO title="Busca" url={buildAppModulePath(APP_MODULE_SLUGS.search)} />
+      ) : null}
       {!embedded ? (
         <TerritoryTopbar
           territoryName={territoryName}

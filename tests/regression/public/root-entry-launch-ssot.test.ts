@@ -18,9 +18,11 @@ describe("public root launch territory SSOT", () => {
       "const LAUNCH_COMMUNITY_NAME = TERRITORY_CONFIG.launch.community.name;",
     );
     expect(entry).toContain("TERRITORY_CONFIG.launch.name");
+    expect(entry).toContain("const LAUNCH_STATE_LABEL =");
     expect(entry).toContain(
-      'const LAUNCH_STATE_LABEL = LAUNCH_STATE === "ba" ? "Bahia" : LAUNCH_STATE.toUpperCase();',
+      'getStateByCode(LAUNCH_STATE)?.name ?? LAUNCH_STATE.toLocaleUpperCase("pt-BR")',
     );
+    expect(entry).not.toContain('"Bahia"');
     expect(entry).toContain("const launchBusinessUrl = LAUNCH_URLS.business");
     expect(entry).toContain("const launchMapUrl = LAUNCH_URLS.map");
     expect(entry).toContain("const launchNearbyUrl = LAUNCH_URLS.nearby");
@@ -41,7 +43,8 @@ describe("public root launch territory SSOT", () => {
     expect(entry).toContain("const launchCommunityMembers =");
     expect(entry).toContain('launchTerritory?.kind === "group"');
     expect(entry).toContain("launchTerritory.group.members");
-    expect(entry).toContain("launchCommunityMembers.map((member) => (");
+    expect(entry).toContain("launchCommunityMembers.map((member, index) => (");
+    expect(entry).toContain('String(index + 1).padStart(2, "0")');
     expect(entry).toContain("getPublicTerritoryLocationLabel(member)");
 
     expect(entry).not.toContain("<span>Nordeste de Amaralina</span>");

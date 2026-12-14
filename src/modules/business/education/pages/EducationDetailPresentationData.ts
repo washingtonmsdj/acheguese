@@ -25,6 +25,7 @@ import type {
   SchoolFacilityFeatureKey,
 } from "@/core/education";
 import { buildWhatsAppUrl } from "@/shared/utils/contactLinks";
+import { formatBrl } from "@/shared/utils/currency";
 
 export const NICHE_ICONS: Record<string, LucideIcon> = {
   regular_school: School,
@@ -159,8 +160,8 @@ export const FACILITY_LABELS: Record<SchoolFacilityFeatureKey, string> = {
 };
 
 export function formatPrice(value: number | null) {
-  if (!value) return null;
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  if (value === null || !Number.isFinite(value) || value < 0) return null;
+  return formatBrl(value);
 }
 
 export function formatDate(iso: string) {

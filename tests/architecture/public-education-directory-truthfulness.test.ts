@@ -24,11 +24,14 @@ describe("G6 public Education directory truthfulness", () => {
     expect(detail).toContain("Infraestrutura ainda não confirmada por fonte confiável");
     expect(detail).toContain("Modalidades ainda não informadas por fonte confiável");
 
-    expect(sidebar).toContain("isPublicDirectoryProfile");
+    // Renomeado: o gate atual é o perfil de diretório ainda sem dono (is_claimable).
+    expect(sidebar).toContain("const isUnclaimedDirectoryProfile = profile.is_claimable;")
     expect(sidebar).toContain("não coleta dados de responsável ou aluno");
     expect(presentation).not.toContain("oferecemos periodo de adaptacao");
+    expect(presentation).not.toContain("oferecemos período de adaptação");
+    // Acentuação corrigida na copy; o contrato (ausência != fato) é o mesmo.
     expect(presentation).toContain(
-      "A ausencia de um item significa apenas que ele ainda nao foi confirmado",
+      "A ausência de um item significa apenas que ele ainda não foi confirmado",
     );
   });
 
@@ -37,7 +40,11 @@ describe("G6 public Education directory truthfulness", () => {
     const publicReadModelCalls =
       queries.match(/\.from\('public_business_search'\)/g) ?? [];
 
-    expect(publicReadModelCalls).toHaveLength(3);
+    // Lista/distritos públicos migraram para RPCs server-side sanitizadas;
+    // resta 1 leitura direta do read model (resolução de rota pública).
+    expect(publicReadModelCalls).toHaveLength(1);
+    expect(queries).toContain("'list_public_education_profiles'");
+    expect(queries).toContain("'list_public_education_districts'");
     expect(queries).not.toContain(".from('business_data')");
   });
 
@@ -49,7 +56,12 @@ describe("G6 public Education directory truthfulness", () => {
       "supabase/migrations/20260906080244_expand_education_parking_facilities_g6.sql",
     );
     const contracts = read("src/core/education/contracts.ts");
+    // O filtro de infraestrutura (incl. parking) migrou de explorerFilters.ts
+    // para os controles do explorer; explorerFilters só guarda o estado.
     const filters = read(
+      "src/modules/business/education/pages/explorerFilterControls.tsx",
+    );
+    const filterState = read(
       "src/modules/business/education/pages/explorerFilters.ts",
     );
 
@@ -63,6 +75,8 @@ describe("G6 public Education directory truthfulness", () => {
     expect(parkingMigration).toContain("'accessible_parking'");
     expect(contracts).toContain("| 'parking'");
     expect(contracts).toContain("| 'accessible_parking'");
-    expect(filters).toContain("facilities.includes('parking')");
+    expect(filters).toContain("{ key: 'parking', label: 'Estacionamento' }");
+    expect(filters).toContain("filters.infrastructure.includes(infrastructure.key)");
+    expect(filterState).toContain("infrastructure: string[];");
   });
 });

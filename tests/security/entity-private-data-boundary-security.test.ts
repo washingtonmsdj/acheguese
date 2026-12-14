@@ -56,11 +56,13 @@ describe("Business and Professional private-data boundary", () => {
     expect(contactUpsertFix).toContain(
       "channels.professional_id = p_entity_id",
     );
-    expect(contactUpsertFix).not.toContain(
-      "ON CONFLICT (business_id, channel_type)",
+    // The forbidden literals survive only inside the migration's own
+    // DO $verify$ LIKE self-check; no executable clause may use them.
+    expect(contactUpsertFix).not.toMatch(
+      /^\s*ON CONFLICT \(business_id, channel_type\)/m,
     );
-    expect(contactUpsertFix).not.toContain(
-      "ON CONFLICT (professional_id, channel_type)",
+    expect(contactUpsertFix).not.toMatch(
+      /^\s*ON CONFLICT \(professional_id, channel_type\)/m,
     );
     expect(contactUpsertFix).toContain(
       "member.is_active = true AND member.role IN ('owner', 'admin')",

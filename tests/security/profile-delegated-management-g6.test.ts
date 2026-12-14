@@ -78,7 +78,13 @@ describe("G6 delegated profile management authority", () => {
     const page = read(
       "src/modules/business/dashboard/pages/BusinessSettingsPage.tsx",
     );
-    expect(page).toContain("Pessoas e acesso");
+    const manager = read(
+      "src/core/profiles/components/ProfileMembersManager.tsx",
+    );
+    // Heading lives in ProfileMembersManager; the settings section is
+    // labelled "Equipe e acessos".
+    expect(page).toContain('aria-label="Equipe e acessos"');
+    expect(manager).toContain("Pessoas e acesso");
     expect(page).toContain("profileId={business.profile_id}");
     expect(page).toContain("ProfileMembersManager");
   });

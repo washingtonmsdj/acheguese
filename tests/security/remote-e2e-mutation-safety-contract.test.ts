@@ -83,10 +83,18 @@ describe('Remote E2E mutation safety integration', () => {
       'business-lifecycle-authenticated\\.spec\\.ts$/',
     );
     expect(authenticatedBusinessLifecycle).toContain('client.auth.getUser()');
+    // Cleanup no longer writes business/profile rows directly: it goes
+    // through the authenticated profile-rpc deactivateBusiness broker.
     expect(authenticatedBusinessLifecycle).toContain(
-      '.update({ status: "deleted" })',
+      'action: "deactivateBusiness"',
     );
     expect(authenticatedBusinessLifecycle).toContain(
+      'functionName: "profile-rpc"',
+    );
+    expect(authenticatedBusinessLifecycle).not.toContain(
+      '.update({ status: "deleted" })',
+    );
+    expect(authenticatedBusinessLifecycle).not.toContain(
       '.update({ is_active: false })',
     );
     expect(authenticatedBusinessLifecycle).not.toContain(
@@ -96,7 +104,7 @@ describe('Remote E2E mutation safety integration', () => {
       'createOptionalOperationalAdminClient',
     );
     expect(ssotWorkflow).toContain(
-      'No service-role key is exposed to the browser job.',
+      'no service-role key is exposed to the browser job.',
     );
   });
 

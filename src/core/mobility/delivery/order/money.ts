@@ -1,7 +1,6 @@
-export function roundMoney(value: number, fieldName = "value"): number {
-  if (!Number.isFinite(value)) {
-    throw new Error(`${fieldName} must be a valid number.`);
-  }
+import { roundBrlAmount } from "@/shared/utils/currency";
 
-  return Number(value.toFixed(2));
+/** Arredondamento de pedido: delega ao SSOT monetário compartilhado. */
+export function roundMoney(value: number, fieldName = "value"): number {
+  return roundBrlAmount(value, fieldName);
 }

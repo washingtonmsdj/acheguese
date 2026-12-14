@@ -23,6 +23,7 @@ import type {
 } from "@/core/business/types/gastronomyMenu";
 import type { GastronomyProfile } from "@/core/business/types/gastronomy";
 import type { MenuItem, MenuOptionGroup, PlaceMenu } from "./foodMenus";
+import { brlAmountToCents, centsToBrlAmount } from "@/shared/utils/currency";
 
 export type EngineOperation = Pick<
   GastronomyProfile,
@@ -42,8 +43,10 @@ export type EngineMenuBundle = {
 /** Modos do portal ↔ modos do motor (`GastronomyFulfillmentMode`). */
 export const FULFILLMENT_TO_ENGINE = { entrega: "delivery", retirada: "takeout" } as const;
 
-const toReais = (cents: number) => Number((cents / 100).toFixed(2));
-const toCents = (reais: number) => Math.round(reais * 100);
+// Conversão centavos↔reais pelo SSOT: preço corrompido (NaN/fora do
+// inteiro seguro) lança em vez de virar priceCents NaN na vitrine.
+const toReais = (cents: number) => centsToBrlAmount(cents);
+const toCents = (reais: number) => brlAmountToCents(reais);
 const toJson = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json;
 
 function stamp(updatedAt: string): string {

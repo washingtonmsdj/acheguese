@@ -41,9 +41,12 @@ describe('compatibility surface cleanup', () => {
     const appRoutes = read('src/app/routes/sections/AppLayoutRoutes.tsx');
 
     expect(exists('src/core/verticals/guide')).toBe(false);
-    expect(appRoutes).toContain(
-      '@/core/guide/tourist-points/routes/touristPointPublicRoutes',
-    );
+    // touristPoints esta pausado: o dono canonico segue em core/guide, mas
+    // as rotas publicas nao sao montadas no grafo ativo.
+    expect(
+      exists('src/core/guide/tourist-points/routes/touristPointPublicRoutes.ts'),
+    ).toBe(true);
+    expect(appRoutes).not.toContain('touristPointPublicRoutes');
     expect(appRoutes).not.toContain('@/core/verticals/guide/');
   });
 

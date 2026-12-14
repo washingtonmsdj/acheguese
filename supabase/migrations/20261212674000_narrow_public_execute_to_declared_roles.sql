@@ -24,4 +24,6 @@
 REVOKE EXECUTE ON FUNCTION public.get_profile_by_slug(text) FROM PUBLIC;
 
 REVOKE EXECUTE ON FUNCTION public.rpc_get_location_descendants_ids(uuid) FROM PUBLIC;
+-- security-authority: public-rpc public.rpc_get_location_descendants_ids
+-- Justificativa: leitura pública de descendentes de território declarada na postcondition da G5 (anon/authenticated/service_role).
 GRANT EXECUTE ON FUNCTION public.rpc_get_location_descendants_ids(uuid) TO anon, authenticated;

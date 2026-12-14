@@ -1,3 +1,5 @@
+import { roundBrlAmount } from "@/shared/utils/currency";
+
 type DeliveryOrderSourceType = "manual" | "business" | "gastronomy" | "service";
 
 export interface DeliveryPricingSnapshot {
@@ -51,8 +53,10 @@ export interface BuildDeliveryPricingInput {
   finalizedAt?: string;
 }
 
+// Arredondamento de valor calculado (margem = fee - custo, poeira de
+// float) delega ao SSOT; validação de casas é do isValidMoney abaixo.
 function round2(value: number): number {
-  return Number(value.toFixed(2));
+  return roundBrlAmount(value);
 }
 
 /** Dinheiro valido: finito, >= 0 e no maximo 2 casas (onda 10). */
@@ -72,22 +76,42 @@ function assertBuildMoney(value: number, field: string): number {
   return round2(value);
 }
 
+/**
+ * Contrato do builder (ondas 10/23 reconciliadas): campo obrigatorio
+ * invalido e erro de quem chama e lanca — snapshot sem subtotal/taxa/
+ * total provados nao nasce. Campo opcional sem prova (courier_cost
+ * negativo/NaN/infinito, margin nao finita) vira ausencia declarada
+ * (null), nunca valor fingido nem derruba a leitura do pedido. Margem
+ * depende do custo: courier sem prova derruba a margem junto, senao
+ * margem calculada sobre custo corrompido (ex.: negativo) sobreviveria
+ * inflada. Margem finita que nao fecha com fee - courier_cost segue
+ * lancando: os dois valores foram afirmados e um deles esta errado.
+ */
 export function buildDeliveryPricingSnapshot(
   input: BuildDeliveryPricingInput,
 ): DeliveryPricingSnapshot {
   const fee = assertBuildMoney(input.feeChargedToCustomer, "fee_charged_to_customer");
+  const courierUnproven =
+    input.courierCost !== null &&
+    input.courierCost !== undefined &&
+    !(
+      typeof input.courierCost === "number" &&
+      Number.isFinite(input.courierCost) &&
+      input.courierCost >= 0
+    );
   const courierCost =
-    input.courierCost === null || input.courierCost === undefined
-      ? null
-      : assertBuildMoney(input.courierCost, "courier_cost");
+    !courierUnproven && typeof input.courierCost === "number"
+      ? round2(input.courierCost)
+      : null;
+  // Courier ausente (null) nao derruba margem provada por outra via
+  // (ex.: margem gravada lida no enriquecimento); courier presente mas
+  // corrompido derruba, porque a margem afirmada nasceu dele.
   const margin =
-    input.margin === null || input.margin === undefined
+    courierUnproven ||
+    typeof input.margin !== "number" ||
+    !Number.isFinite(input.margin)
       ? null
-      : typeof input.margin === "number" && Number.isFinite(input.margin)
-        ? round2(input.margin)
-        : (() => {
-            throw new Error("delivery_pricing invalido: margin deve ser finita.");
-          })();
+      : round2(input.margin);
   if (
     courierCost !== null &&
     margin !== null &&

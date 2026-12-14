@@ -15,7 +15,10 @@ describe("SEO canonical eventos/classificados/educação (onda 9)", () => {
     expect(src).toContain("event.cover_image_url || buildPublicAbsoluteUrl('/og-image.png')");
     expect(src).toContain("event.status === 'finalizado'");
     expect(src).toContain("event.status === 'cancelado'");
-    expect(src).toContain('content="noindex, follow"');
+    expect(src).toContain(
+      "const eventSeoRobots = moduleSeoRobots(\n    'events',\n    event.status === 'finalizado' || event.status === 'cancelado',\n  );",
+    );
+    expect(src).toContain('<meta name="robots" content={eventSeoRobots} />');
   });
 
   it("lista de eventos: canonical/og:url/og:image próprios", () => {
@@ -29,7 +32,9 @@ describe("SEO canonical eventos/classificados/educação (onda 9)", () => {
     const src = read("src/modules/classifieds/pages/ClassificadoDetailPage.tsx");
     expect(src).toContain("classifiedUrlService.buildPublicUrl(classificado)");
     expect(src).toContain("image={photos[0]}");
-    expect(src).toContain("noIndex={classificado.status !== CLASSIFIED_STATUS.ACTIVE}");
+    expect(src).toContain(
+      "noIndex={\n          !isLaunchSurfaceEnabled(\"classifieds\") ||\n          classificado.status !== CLASSIFIED_STATUS.ACTIVE\n        }",
+    );
     expect(src).toContain('<SEO title="Anúncio não encontrado" noIndex />');
   });
 

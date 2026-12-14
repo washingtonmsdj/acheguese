@@ -30,10 +30,10 @@ describe("Ride rating and Trust authority", () => {
     expect(trustBaseline).toContain("public.submit_ride_rating");
     expect(trustBaseline).toContain("public.submit_ride_trust_feedback");
     expect(trustBaseline).toContain(
-      "REVOKE ALL ON TABLE public.trust_events FROM anon, authenticated",
+      "REVOKE ALL ON TABLE public.trust_events FROM PUBLIC, anon, authenticated",
     );
     expect(trustBaseline).toContain(
-      "REVOKE ALL ON TABLE public.trust_admin_actions FROM anon, authenticated",
+      "REVOKE ALL ON TABLE public.trust_admin_actions FROM PUBLIC, anon, authenticated",
     );
 
     expect(privacyGate).toContain(

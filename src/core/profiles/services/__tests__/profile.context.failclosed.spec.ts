@@ -11,10 +11,18 @@ const mocks = vi.hoisted(() => ({
   logError: vi.fn(),
   warn: vi.fn(),
   trackError: vi.fn(),
+  rpc: vi.fn(),
+  invokeBroker: vi.fn(),
 }));
 
+// Qualquer caminho real (RPC has_current_active_ban, broker role-rpc)
+// falha fechado aqui em vez de bater rede/backend de verdade.
 vi.mock("@/integrations/supabase", () => ({
-  supabase: { from: mocks.from },
+  supabase: { from: mocks.from, rpc: mocks.rpc },
+}));
+
+vi.mock("@/core/infrastructure/edge-functions/edgeFunctionBroker", () => ({
+  invokeSupabaseBroker: mocks.invokeBroker,
 }));
 
 vi.mock("@/core/trust/services/ActiveBanReader", () => ({
@@ -69,6 +77,17 @@ describe("Contexto da Conta: estado conhecido versus falha de backend", () => {
     mocks.select.mockReturnValue({ eq: mocks.eq });
     mocks.from.mockReturnValue({ select: mocks.select });
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.rpc.mockRejectedValue(new Error("real RPC must not run in spec"));
+    mocks.invokeBroker.mockRejectedValue(
+      new Error("real role-rpc broker must not run in spec"),
+    );
+  });
+
+  it("nunca chama RPC/broker reais (ban e roles sao mocks de fronteira)", async () => {
+    await contextFor();
+
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.invokeBroker).not.toHaveBeenCalled();
   });
 
   it("retorna null somente quando o owner confirma que nao ha perfil", async () => {

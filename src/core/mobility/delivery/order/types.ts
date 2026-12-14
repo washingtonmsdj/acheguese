@@ -55,6 +55,36 @@ export interface OrderItemSnapshot {
   structured_item?: unknown;
 }
 
+/**
+ * Snapshot como sai da leitura (parseOrderItem): detalhe opcional sem
+ * prova vira ausencia declarada (null), nunca valor fingido nem cast
+ * cru do JSONB. Nome provado de variante/addon fica para a cozinha
+ * mesmo quando o dinheiro do detalhe nao fecha com o cobrado.
+ */
+export interface ParsedOrderItemVariantSnapshot {
+  variant_id?: string | null;
+  name: string;
+  price_adjustment: number | null;
+}
+
+export interface ParsedOrderItemAddonSnapshot {
+  addon_id?: string | null;
+  name: string;
+  unit_price: number | null;
+  quantity: number | null;
+  total_price: number | null;
+}
+
+export interface ParsedOrderItemSnapshot {
+  base_unit_price?: number;
+  image_url?: string | null;
+  variant?: ParsedOrderItemVariantSnapshot | null;
+  addons: ParsedOrderItemAddonSnapshot[];
+  special_instructions?: string | null;
+  description?: string | null;
+  structured_item?: unknown;
+}
+
 export interface OrderItemRecord {
   id: string;
   order_id: string;
@@ -66,7 +96,7 @@ export interface OrderItemRecord {
   addons_total: number;
   line_total: number;
   notes?: string | null;
-  item_snapshot: OrderItemSnapshot;
+  item_snapshot: ParsedOrderItemSnapshot;
   metadata: Record<string, unknown>;
   created_at: string;
   updated_at: string;

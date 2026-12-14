@@ -77,3 +77,33 @@ describe("post draft timestamp contract", () => {
     expect(rewritten).not.toHaveProperty("savedAt");
   });
 });
+describe("post draft snapshot cast audit", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ["pollOptions nao-array", { pollOptions: "sim" }],
+    ["texto nao-string", { genericDescription: 42 }],
+    ["enum desconhecido", { distributionLevel: "planet" }],
+    ["severidade desconhecida", { problemSeverity: "urgentissima" }],
+    ["pollOptions com nao-string", { pollOptions: ["ok", 7] }],
+  ])("descarta snapshot corrompido: %s", async (_label, corrupt) => {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...payload, ...corrupt, updatedAt: 123456789 }),
+    );
+    await expect(loadPostDraft(PROFILE_ID)).resolves.toBeNull();
+  });
+
+  it("descarta chave desconhecida sem atravessar o cast", async () => {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...payload, updatedAt: 123456789, injected: "x" }),
+    );
+    const loaded = await loadPostDraft(PROFILE_ID);
+    expect(loaded?.genericDescription).toBe(payload.genericDescription);
+    expect(loaded).not.toHaveProperty("injected");
+  });
+});

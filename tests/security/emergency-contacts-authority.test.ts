@@ -50,7 +50,10 @@ describe("Emergency contact authority", () => {
     expect(migration).toContain("metadata");
     expect(migration).toContain("created_at");
     expect(service).not.toContain("created_at: new Date()");
-    expect(service).not.toContain("metadata:");
+    // `metadata:` only appears in the read-side row mapping; it must stay
+    // out of the patch builder and RPC write surface.
+    expect(service).not.toContain("updates.metadata");
+    expect(service).not.toMatch(/patch\.metadata|metadata:\s*input|p_metadata/);
   });
 
   it("enforces one active primary at the database layer", () => {

@@ -1,4 +1,5 @@
 import { parseFareMoney } from "@/core/mobility/services/fareMoney";
+import { brlAmountToCents, roundBrlAmount } from "@/shared/utils/currency";
 
 /**
  * Dinheiro de cardápio (menu) fail-closed — onda 25 da lane de pagamentos.
@@ -36,8 +37,10 @@ export function parsePriceAdjustment(value: unknown): number | null {
     return null;
   }
   if (!Number.isFinite(amount)) return null;
-  if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) return null;
-  return Math.round(amount * 100) / 100;
+  // >2 casas ou centavos inseguros: ausência, nunca arredondar calado.
+  if (Math.abs(amount) > Number.MAX_SAFE_INTEGER / 100) return null;
+  if (Math.abs(amount * 100 - brlAmountToCents(amount)) > 1e-6) return null;
+  return roundBrlAmount(amount);
 }
 
 export function isValidMenuPrice(value: unknown): boolean {

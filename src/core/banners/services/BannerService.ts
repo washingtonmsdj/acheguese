@@ -11,6 +11,7 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { mediaService } from "@/core/media/services/MediaService";
+import { PublicViewTrackingService } from "@/core/analytics/services/PublicViewTrackingService";
 
 type QueryError = {
   message?: string | null;
@@ -275,22 +276,16 @@ export class BannerService {
    * Incrementar visualizações
    */
   static async incrementViews(id: string): Promise<void> {
-    try {
-      await supabaseTyped.rpc('increment_banner_views', { banner_id: id });
-    } catch (error: unknown) {
-      logger.error('Error incrementing banner views:', error);
-    }
+    // Contador público via broker track-public-view: a RPC é
+    // service_role-only desde 20261212675000.
+    await PublicViewTrackingService.track("banner", id);
   }
 
   /**
    * Incrementar cliques
    */
   static async incrementClicks(id: string): Promise<void> {
-    try {
-      await supabaseTyped.rpc('increment_banner_clicks', { banner_id: id });
-    } catch (error: unknown) {
-      logger.error('Error incrementing banner clicks:', error);
-    }
+    await PublicViewTrackingService.track("banner-click", id);
   }
 
   /**

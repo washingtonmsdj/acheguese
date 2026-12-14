@@ -10,6 +10,10 @@ import {
   formatBrlFromCents,
   formatBrlFromCentsNoCents,
   formatBrlNoCents,
+  formatCurrencyFromCents,
+  brlAmountToCents,
+  centsToBrlAmount,
+  roundBrlAmount,
 } from './currency';
 
 describe('currency', () => {
@@ -78,6 +82,81 @@ describe('currency', () => {
   describe('formatBrlFromCentsNoCents', () => {
     it('deve formatar centavos como reais sem centavos', () => {
       expect(formatBrlFromCentsNoCents(12345)).toBe('R$\xa0123');
+    });
+  });
+
+  describe('fail-closed', () => {
+    it('não-finito nunca vira R$ NaN/∞ exibido', () => {
+      expect(() => formatBrl(Number.NaN)).toThrow(RangeError);
+      expect(() => formatBrl(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+      expect(() => formatBrlNoCents(Number.NaN)).toThrow(RangeError);
+      expect(() => formatBrlCompact(Number.NaN)).toThrow(RangeError);
+    });
+
+    it('-0 não é dívida de zero', () => {
+      expect(formatBrl(-0)).toBe('R$\xa00,00');
+      expect(formatBrlFromCents(-0)).toBe('R$\xa00,00');
+    });
+
+    it('centavo fracionado ou inseguro não é dinheiro', () => {
+      expect(() => formatBrlFromCents(123.4)).toThrow(RangeError);
+      expect(() => formatBrlFromCents(Number.MAX_SAFE_INTEGER + 1)).toThrow(
+        RangeError,
+      );
+      expect(() => formatBrlFromCentsNoCents(Number.NaN)).toThrow(RangeError);
+    });
+
+    it('compacto vale também para negativo grande', () => {
+      expect(formatBrlCompact(-1500)).toContain('mil');
+    });
+  });
+
+  describe('formatCurrencyFromCents', () => {
+    it('formata moeda dinâmica a partir de centavos inteiros', () => {
+      expect(formatCurrencyFromCents(12345, 'BRL')).toBe('R$\xa0123,45');
+      expect(formatCurrencyFromCents(12345, 'usd')).toContain('123,45');
+      expect(formatCurrencyFromCents(12345, null)).toBe('R$\xa0123,45');
+      expect(formatCurrencyFromCents(0, 'BRL')).toBe('R$\xa00,00');
+    });
+
+    it('código inválido ou centavo quebrado vira ausência, não exceção', () => {
+      expect(formatCurrencyFromCents(12345, 'BR')).toBeNull();
+      expect(formatCurrencyFromCents(12345, 'reais')).toBeNull();
+      expect(formatCurrencyFromCents(123.4, 'BRL')).toBeNull();
+      expect(formatCurrencyFromCents(Number.NaN, 'BRL')).toBeNull();
+      expect(formatCurrencyFromCents('12345', 'BRL')).toBeNull();
+    });
+  });
+
+  describe('roundBrlAmount', () => {
+    it('arredonda para 2 casas e normaliza -0', () => {
+      expect(roundBrlAmount(10.999)).toBe(11);
+      expect(roundBrlAmount(-0.001)).toBe(0);
+      expect(Object.is(roundBrlAmount(-0.001), -0)).toBe(false);
+    });
+
+    it('não-finito lança com o nome do campo', () => {
+      expect(() => roundBrlAmount(Number.NaN, 'total')).toThrow(
+        'total must be a valid number.',
+      );
+    });
+  });
+
+  describe('brlAmountToCents/centsToBrlAmount', () => {
+    it('converte nos dois sentidos, inclusive ajuste negativo', () => {
+      expect(brlAmountToCents(22)).toBe(2200);
+      expect(brlAmountToCents(-4.5)).toBe(-450);
+      expect(centsToBrlAmount(2200)).toBe(22);
+      expect(centsToBrlAmount(-450)).toBe(-4.5);
+      expect(Object.is(brlAmountToCents(-0.001), 0)).toBe(true);
+    });
+
+    it('não-finito e centavos inseguros lançam, nunca NaN', () => {
+      expect(() => brlAmountToCents(Number.NaN, 'price')).toThrow(
+        'price must be a valid number.',
+      );
+      expect(() => brlAmountToCents(1e21)).toThrow(RangeError);
+      expect(() => centsToBrlAmount(123.4)).toThrow(RangeError);
     });
   });
 });
