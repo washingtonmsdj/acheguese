@@ -47,6 +47,17 @@ export const DEV_MOTOBOY_DATA: DriverDataRecord = {
   last_location_update: new Date(Date.now() - 7 * 60_000).toISOString(),
   is_suspended: false,
   license_number: "DEV-CNH-00000000001",
+  // Same completion as the driver fixture (onda-pc-1, frente
+  // dev-cadastro): production records carry the CNH expiry and the
+  // documents-verified timestamp, and the Cadastro page renders the
+  // expiry — computed at module load so it never ages into an expired
+  // license in the showcase.
+  license_expiry: new Date(Date.now() + 520 * 86_400_000)
+    .toISOString()
+    .slice(0, 10),
+  documents_verified_at: new Date(
+    Date.now() - 45 * 86_400_000,
+  ).toISOString(),
   vehicle_model: "Honda CG 160 Titan",
   vehicle_plate: "PLQ8D31",
   vehicle_year: 2023,

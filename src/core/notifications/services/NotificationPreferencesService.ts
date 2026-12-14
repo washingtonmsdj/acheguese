@@ -1,4 +1,5 @@
 import { supabase, type Database } from "@/integrations/supabase";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 
 type NotificationPreferencesRow =
   Database["public"]["Tables"]["notification_preferences"]["Row"];
@@ -141,6 +142,17 @@ function toPreferences(row: NotificationPreferencesRow): NotificationPreferences
 
 class NotificationPreferencesServiceClass {
   async get(): Promise<NotificationPreferences> {
+    // DEV-ONLY showcase (onda-pc-1, frente dev-cadastro): under the dev
+    // auth bypass gate there is no real account behind the stub session,
+    // so this RPC fails and the driver settings panel renders its error
+    // card. Under the gate, serve the product's own defaults — the same
+    // values a fresh account starts with. The writes (patch*) stay real
+    // and keep failing honestly with the panel's error toast, like every
+    // other action in the dev packages.
+    if (isDevAuthBypassEnabled()) {
+      return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+    }
+
     const { data, error } = await supabase.rpc(
       "get_current_notification_preferences",
     );

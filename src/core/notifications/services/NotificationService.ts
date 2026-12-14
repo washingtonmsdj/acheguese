@@ -2,6 +2,15 @@ import { logger } from "@/shared/utils/logger";
 import { supabase, type Tables } from "@/integrations/supabase";
 import { SessionService } from "@/core/session/services/SessionService";
 import { realtimeService } from "@/core/realtime";
+import {
+  DEV_BYPASS_USER_ID,
+  isDevAuthBypassEnabled,
+  resolveDevBypassArea,
+} from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevNotifications,
+  selectDevNotifications,
+} from "../dev/devNotificationMocks";
 import type { Notification, NotificationFilters } from "../types";
 import { normalizeNotification } from "../utils/normalizeNotification";
 import { normalizeNotificationListLimit } from "../utils/notificationListLimit";
@@ -25,6 +34,21 @@ export class NotificationService {
     const user = await SessionService.getCurrentUser();
     if (!user) {
       throw new Error("User not authenticated");
+    }
+
+    // DEV-ONLY showcase (onda-pc-1, frente dev-cadastro): under the dev
+    // auth bypass gate, the stub account has no rows in the real
+    // notifications table, so the settings page's notifications card
+    // rendered its error/empty state. Under the gate AND for the stub
+    // user only, serve the per-area example list with the same filter
+    // semantics as the query below. Writes (mark as read, delete) stay
+    // real and keep failing honestly, like every other action in the
+    // dev packages; realtime simply never fires for the stub user.
+    if (isDevAuthBypassEnabled() && user.id === DEV_BYPASS_USER_ID) {
+      return selectDevNotifications(
+        buildDevNotifications(resolveDevBypassArea()),
+        filters,
+      );
     }
 
     const limit = normalizeNotificationListLimit(filters.limit);
@@ -143,6 +167,16 @@ export class NotificationService {
     const user = await SessionService.getCurrentUser();
     if (!user) return 0;
 
+    // DEV-ONLY showcase (onda-pc-1, frente dev-cadastro): same stub-user
+    // branch as getUserNotifications, so the header badge agrees with
+    // the example list instead of querying a table the stub has no
+    // rows in.
+    if (isDevAuthBypassEnabled() && user.id === DEV_BYPASS_USER_ID) {
+      return buildDevNotifications(resolveDevBypassArea()).filter(
+        (notification) => !notification.read,
+      ).length;
+    }
+
     const { count, error } = await supabase
       .from("notifications")
       .select("id", { count: "exact", head: true })
@@ -160,6 +194,18 @@ export class NotificationService {
 
   static async getStats(userId: string): Promise<{ total: number; unread: number }> {
     try {
+      // DEV-ONLY showcase (onda-pc-1, frente dev-cadastro): counts
+      // derived from the same example list getUserNotifications serves
+      // under the gate, so list and stats never disagree.
+      if (isDevAuthBypassEnabled() && userId === DEV_BYPASS_USER_ID) {
+        const devNotifications = buildDevNotifications(resolveDevBypassArea());
+        return {
+          total: devNotifications.length,
+          unread: devNotifications.filter((notification) => !notification.read)
+            .length,
+        };
+      }
+
       const user = await SessionService.getCurrentUser();
       if (!user || user.id !== userId) {
         return { total: 0, unread: 0 };

@@ -101,6 +101,20 @@ export const DEV_BYPASS_DRIVER_PROFILE: SessionProfileView = {
  * lookup the passenger flow itself performs (`getProfileByType(user.id,
  * "personal")` in `useMobilidade.createRide`).
  */
+/**
+ * Profile-photo stand-in for the driver persona (onda-pc-1, frente
+ * dev-cadastro). The stub session profile carries `avatarUrl: null`, so
+ * the Cadastro page rendered its "Foto: Pendente" state in both areas.
+ * The identity hook's dev branch presents this inline SVG (initials of
+ * the persona, no external request — it also works offline) as the
+ * driver area's photo, while the motoboy area keeps the pending state:
+ * the two real states of that page, one per area. Display-only fixture
+ * choice, declared in the front report — in production the photo is a
+ * single account-wide upload.
+ */
+export const DEV_BYPASS_DRIVER_AVATAR_URL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect width='96' height='96' fill='%232563eb'/%3E%3Ctext x='48' y='61' font-family='Arial, sans-serif' font-size='34' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3ECM%3C/text%3E%3C/svg%3E";
+
 export const DEV_BYPASS_PASSENGER_PROFILE: SessionProfileView = {
   id: DEV_BYPASS_PASSENGER_PROFILE_ID,
   userId: DEV_BYPASS_USER_ID,

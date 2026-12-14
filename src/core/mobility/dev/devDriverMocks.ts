@@ -35,6 +35,18 @@ export const DEV_DRIVER_DATA: DriverDataRecord = {
   last_location_update: new Date(Date.now() - 4 * 60_000).toISOString(),
   is_suspended: false,
   license_number: "DEV-CNH-00000000000",
+  // Production records carry the CNH expiry and the documents-verified
+  // timestamp (driverDataRecord maps both); the Cadastro page renders
+  // the expiry in its "Conferencia de dados" card, where the fixture
+  // fell back to "Nao informado" without it. Computed at module load
+  // (far-future expiry, verification in the recent past) so the
+  // showcase never ages into an expired license.
+  license_expiry: new Date(Date.now() + 860 * 86_400_000)
+    .toISOString()
+    .slice(0, 10),
+  documents_verified_at: new Date(
+    Date.now() - 45 * 86_400_000,
+  ).toISOString(),
   vehicle_model: "Fiat Cronos 1.3",
   vehicle_plate: "BRA2E19",
   vehicle_year: 2022,

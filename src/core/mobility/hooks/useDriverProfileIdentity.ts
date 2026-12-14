@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin } from "@/core/auth/hooks/useIsAdmin";
 import { useSessionContext } from "@/core/session";
 import {
+  DEV_BYPASS_DRIVER_AVATAR_URL,
   isDevAuthBypassEnabled,
   resolveDevBypassArea,
 } from "@/core/session/dev/devAuthBypass";
@@ -92,13 +93,24 @@ export function useDriverProfileIdentity({
     // subtree gets the delivery persona, everything else the driver one.
     // Each persona carries its own profile id, which also partitions the
     // dashboard react-query caches per area.
-    const devData =
-      resolveDevBypassArea() === "motoboy" ? DEV_MOTOBOY_DATA : DEV_DRIVER_DATA;
+    const devArea = resolveDevBypassArea();
+    const devData = devArea === "motoboy" ? DEV_MOTOBOY_DATA : DEV_DRIVER_DATA;
+    // Photo state per area (onda-pc-1, frente dev-cadastro): the session
+    // profile photo is account-wide in production and the stub carries
+    // none, so the Cadastro page only ever showed its "Foto: Pendente"
+    // state. Under the gate, the driver area presents the photo as sent
+    // (inline stand-in avatar) and the motoboy area keeps it pending —
+    // the page's two real states, one per area. Display only: the stub
+    // session itself is never mutated.
+    const devSessionDriverProfile =
+      devArea === "motoboy" || !sessionDriverProfile
+        ? sessionDriverProfile
+        : { ...sessionDriverProfile, avatarUrl: DEV_BYPASS_DRIVER_AVATAR_URL };
     return {
       user,
       driverData: devData,
       driverProfileId: devData.profile_id,
-      sessionDriverProfile,
+      sessionDriverProfile: devSessionDriverProfile,
       isRegistered: true,
       isLoading: false,
       error: null,
