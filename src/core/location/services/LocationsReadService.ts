@@ -60,13 +60,12 @@ export class LocationsReadService {
         .from("locations")
         .select(LOCATION_RECORD_SELECT)
         .order("name")
-        .order("id")
-        .range(from, to);
-      return (
+        .order("id");
+      const filtered =
         parentId === null
           ? base.is("parent_id", null)
-          : base.eq("parent_id", parentId)
-      ) as PromiseLike<LeanPageResult>;
+          : base.eq("parent_id", parentId);
+      return filtered.range(from, to) as PromiseLike<LeanPageResult>;
     });
   }
 
