@@ -178,6 +178,21 @@ export const LAUNCH_COMMUNITY_MEMBER_LABELS: readonly string[] =
   complexoNordesteGroup.members.map((member) =>
     getPublicTerritoryLocationLabel(member),
   );
+/**
+ * Centro oficial de cada bairro membro, derivado da mesma definicao acima.
+ * Consumidores de distancia usam este mapa em vez de copiar coordenadas.
+ */
+export const LAUNCH_COMMUNITY_CENTERS: Readonly<
+  Record<string, { lat: number; lng: number }>
+> = Object.fromEntries(
+  complexoNordesteGroup.members.map((member) => [
+    member.slug,
+    {
+      lat: Number(member.metadata?.center_latitude),
+      lng: Number(member.metadata?.center_longitude),
+    },
+  ]),
+);
 
 export function getPublicTerritoryLocationLabel(location: Location): string {
   return readPublicLabel(

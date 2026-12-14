@@ -10,7 +10,7 @@ const CANONICAL_BRAND_TOKENS = [
   '--brand-solar: 45.629 87.435% 62.549%; /* #F3CB4C */',
   '--brand-surface: 75 33.333% 97.647%; /* #FAFBF7 */',
   '--brand-text: 177.143 24.706% 16.667%; /* #203534 */',
-  '--brand-text-secondary: 156.667 8.491% 41.569%; /* #61736C */',
+  '--brand-text-secondary: 156.667 8.491% 38%;',
 ] as const;
 
 const MIGRATED_RUNTIME_FILES = [
@@ -356,7 +356,8 @@ function main(): void {
       'class="light" data-theme-storage-key="acheguese-theme"',
       '<script src="/theme-init.js" data-theme-bootstrap></script>',
       'family=Plus+Jakarta+Sans:wght@400;500;600;700;800',
-      '<meta name="theme-color" content="#123E3D"',
+      '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#123E3D"',
+      '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1F1E"',
     ],
     violations,
   );
