@@ -17,6 +17,7 @@ import {
 import { logger } from "@/shared/utils/logger";
 import { formatBrl } from "@/shared/utils/currency";
 import { useRideRealtime } from "./useRideRealtime";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 import { MOBILITY_QUERY_KEYS, TIMEOUTS } from "@/core/mobility/constants";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
@@ -74,6 +75,10 @@ function parseReportSeverity(value: string): ReportSeverity {
 
 export function useMobilidade(options: UseMobilidadeOptions = {}) {
   const { realtimeEnabled = false } = options;
+  // DEV-ONLY bypass (frente dev-bypass-passageiro): fixture rides have no
+  // realtime backend; the subscription stays off while the gate is on (the
+  // reads themselves are served from fixtures in mobility.queries).
+  const devBypass = isDevAuthBypassEnabled();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeRide, setActiveRide] = useState<RideRequest | null>(null);
@@ -99,7 +104,7 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
   useRideRealtime({
     rideId: activeRide?.id,
     userType: "passenger",
-    enabled: realtimeEnabled && Boolean(activeRide),
+    enabled: realtimeEnabled && Boolean(activeRide) && !devBypass,
     onEvent: (event) => {
       logger.info("useMobilidade - realtime event", event);
       queryClient.invalidateQueries({ queryKey: MOBILITY_QUERY_KEYS.rides(user?.id) });

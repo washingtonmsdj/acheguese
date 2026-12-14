@@ -4,6 +4,11 @@ import { supabase } from "@/integrations/supabase";
 import type { Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { SAFETY_RIDE_SHARE_POLICY } from "../config/rideSharePolicy";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  DEV_PASSENGER_SHARE_TOKEN,
+  buildDevSharedRideData,
+} from "@/core/mobility/dev/devPassengerMocks";
 import type {
   CreateRideShareInput,
   RideShare,
@@ -105,6 +110,16 @@ export class SafetyRideShareService {
   }
 
   async getSharedRideData(shareToken: string): Promise<SharedRideData | null> {
+    // DEV-ONLY bypass (frente dev-bypass-passageiro): the showcase share
+    // link (token "dev-exemplo") is served from fixtures; every other token
+    // follows the real RPC path, including the G122 exposure boundary below.
+    if (
+      isDevAuthBypassEnabled() &&
+      shareToken === DEV_PASSENGER_SHARE_TOKEN
+    ) {
+      return buildDevSharedRideData();
+    }
+
     try {
       const { data: rows, error } = await safetyRideShareDb.rpc<
         SharedRideRpcRow[]

@@ -13,6 +13,7 @@ import {
 } from '@/core/mobility/core/RideLifecycleStatus';
 import { RIDE_STATE } from '@/core/mobility/core/RideStateMachine';
 import { getRideById } from '@/core/mobility/services/mobility.queries';
+import { isDevAuthBypassEnabled } from '@/core/session/dev/devAuthBypass';
 import { useRideRealtime } from './useRideRealtime';
 
 export interface RideSearchStatus {
@@ -126,7 +127,10 @@ export function useRideSearch(options: UseRideSearchOptions) {
   useRideRealtime({
     rideId,
     userType: 'passenger',
-    enabled: enabled && !!rideId,
+    // DEV-ONLY bypass (frente dev-bypass-passageiro): the initial status
+    // load below resolves from fixtures (getRideById); there is no realtime
+    // backend behind them, so the subscription stays off under the gate.
+    enabled: enabled && !!rideId && !isDevAuthBypassEnabled(),
     onEvent: (event) => {
       updateFromRideState(event.newState, event.driverProfileId);
     },

@@ -10,9 +10,10 @@ import type { User } from "../types";
  *  2. `VITE_DEV_BYPASS_AUTH=1` — set in an unversioned `.env.local`
  *     (git-ignored: `.env.local` / `.env.*.local`), never in a committed file.
  *
- * When active, the app runs with a local stub session (driver profile) and
- * the route guards let the driver area render with example fixtures instead
- * of a real login. When inactive, every consumer behaves exactly as before.
+ * When active, the app runs with a local stub session and the route guards
+ * let the preserved mobility areas (driver, motoboy, passenger) render with
+ * example fixtures instead of a real login. When inactive, every consumer
+ * behaves exactly as before.
  */
 export function isDevAuthBypassEnabled(): boolean {
   return (
@@ -26,6 +27,8 @@ export const DEV_BYPASS_DRIVER_PROFILE_ID =
   "00000000-0000-4000-8000-000000000002";
 export const DEV_BYPASS_MOTOBOY_PROFILE_ID =
   "00000000-0000-4000-8000-000000000003";
+export const DEV_BYPASS_PASSENGER_PROFILE_ID =
+  "00000000-0000-4000-8000-000000000004";
 
 /**
  * Which preserved mobility area the current page belongs to.
@@ -37,16 +40,27 @@ export const DEV_BYPASS_MOTOBOY_PROFILE_ID =
  * The route is the only uniform signal, so the dev gate resolves the area
  * from the pathname (same prefixes as `core/mobility/routes/mobilityRoutes`).
  * Pages remount on navigation, so resolving at render time is stable per
- * page. Anything outside `/central/motoboy` keeps the original driver
- * showcase behavior of the dev-bypass package.
+ * page. The passenger flow lives outside the Central (`/mobilidade/*` plus
+ * the public `/track/:token` share page); the standalone `/mobilidade/
+ * motorista|motoboy` pages keep resolving to their own areas. Anything else
+ * keeps the original driver showcase behavior of the dev-bypass package.
  */
-export type DevBypassArea = "motorista" | "motoboy";
+export type DevBypassArea = "motorista" | "motoboy" | "passageiro";
 
 export function resolveDevBypassArea(): DevBypassArea {
   if (typeof window === "undefined") return "motorista";
-  return window.location.pathname.startsWith("/central/motoboy")
-    ? "motoboy"
-    : "motorista";
+  const { pathname } = window.location;
+  if (pathname.startsWith("/central/motoboy")) return "motoboy";
+  if (pathname.startsWith("/mobilidade/motorista")) return "motorista";
+  if (pathname.startsWith("/mobilidade/motoboy")) return "motoboy";
+  if (
+    pathname === "/mobilidade" ||
+    pathname.startsWith("/mobilidade/") ||
+    pathname.startsWith("/track/")
+  ) {
+    return "passageiro";
+  }
+  return "motorista";
 }
 
 export const DEV_BYPASS_USER: User = {
@@ -65,6 +79,37 @@ export const DEV_BYPASS_DRIVER_PROFILE: SessionProfileView = {
   avatarUrl: null,
   bio: null,
   profileType: "driver",
+  city: "Salvador",
+  neighborhood: "Nordeste de Amaralina",
+  state: "BA",
+  street: null,
+  phone: null,
+  whatsapp: null,
+  locationId: null,
+  isActive: true,
+  verified: true,
+  createdAt: "2026-01-05T12:00:00.000Z",
+};
+
+/**
+ * Passenger persona of the same stub account (onda-pc-1, frente
+ * dev-bypass-passageiro). One stub user, several profiles — the same shape
+ * a real account has (a person can ride and drive). Her own profile id
+ * (`...0004`) is what partitions the passenger fixtures: the ride read
+ * model is keyed by the stub user id, and every fixture ride carries this
+ * profile as `passenger_profile_id`. `profileType: "personal"` matches the
+ * lookup the passenger flow itself performs (`getProfileByType(user.id,
+ * "personal")` in `useMobilidade.createRide`).
+ */
+export const DEV_BYPASS_PASSENGER_PROFILE: SessionProfileView = {
+  id: DEV_BYPASS_PASSENGER_PROFILE_ID,
+  userId: DEV_BYPASS_USER_ID,
+  displayName: "Mariana Duarte (DEV)",
+  name: "Mariana Duarte",
+  username: "mariana.duarte.dev",
+  avatarUrl: null,
+  bio: null,
+  profileType: "personal",
   city: "Salvador",
   neighborhood: "Nordeste de Amaralina",
   state: "BA",

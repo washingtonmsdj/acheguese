@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { AppLayoutSidebar } from "@/app/components/AppLayoutSidebar";
@@ -12,6 +12,7 @@ import TerritoryHomePage from "@/app/pages/TerritoryHomePage";
 import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
 import { notificationRoutes } from "@/core/notifications/routes/notificationRoutes";
 import { ProtectedRoute } from "@/core/routing/components/ProtectedRoute";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { OFFLINE_SETTINGS_PATH } from "@/core/routing/config/platformSettings";
 import {
@@ -40,6 +41,28 @@ const protectedElement = (element: ReactNode) => (
   <ProtectedRoute>{element}</ProtectedRoute>
 );
 
+// DEV-ONLY (frente/dev-bypass-passageiro): the passenger subtree below is
+// preserved code that the active MVP tree deliberately does not route
+// (product module "mobility" is paused in the registry). It is wired here
+// only while the dev auth bypass gate is on (DEV + VITE_DEV_BYPASS_AUTH=1
+// in an unversioned .env.local); with the gate off, none of these routes
+// exist and this tree is exactly the production one. The `/mobilidade`
+// landing is NOT wired: it requires a resolved territory handed over by
+// the territorial runtime, which is not part of the session/data seams
+// this package gates — the passenger flow starts at `/mobilidade/passageiro`.
+const DevPassageiroPage = lazy(
+  () => import("@/modules/mobility/pages/PassageiroPage"),
+);
+const DevBuscandoMotoristaPage = lazy(
+  () => import("@/modules/mobility/pages/BuscandoMotoristaPage"),
+);
+const DevHistoricoPage = lazy(
+  () => import("@/modules/mobility/pages/HistoricoPage"),
+);
+const DevTrackRidePage = lazy(
+  () => import("@/modules/mobility/pages/TrackRidePage"),
+);
+
 /**
  * Active MVP route tree.
  *
@@ -48,6 +71,8 @@ const protectedElement = (element: ReactNode) => (
  * independent from whichever product modules currently provide data/events.
  */
 export function AppLayoutRoutes() {
+  // DEV-ONLY bypass: passenger mobility subtree (see the lazy block above).
+  const devBypass = isDevAuthBypassEnabled();
   const businessEnabled = isProductModuleEnabled("business");
   const activeBusinessVerticalKeys = businessEnabled
     ? getActiveBusinessVerticalKeys()
@@ -188,6 +213,28 @@ export function AppLayoutRoutes() {
         ) : null}
 
         <Route path={OFFLINE_SETTINGS_PATH} element={<P.OfflineSettingsPage />} />
+
+        {devBypass ? (
+          <>
+            <Route
+              path="/mobilidade/passageiro"
+              element={<DevPassageiroPage />}
+            />
+            <Route
+              path="/mobilidade/passageiro/corridas"
+              element={<DevPassageiroPage />}
+            />
+            <Route
+              path="/mobilidade/buscando/:rideId"
+              element={<DevBuscandoMotoristaPage />}
+            />
+            <Route
+              path="/mobilidade/historico"
+              element={<DevHistoricoPage />}
+            />
+            <Route path="/track/:token" element={<DevTrackRidePage />} />
+          </>
+        ) : null}
 
         {renderAppLayoutRouteDescriptors(APP_LAYOUT_TERRITORIAL_DOMAIN_ROUTES)}
 

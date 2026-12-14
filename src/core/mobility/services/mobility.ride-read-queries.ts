@@ -5,6 +5,8 @@ import {
   type RideSearchSnapshotRow,
 } from "./RideSearchSnapshotReadModel";
 import { parseFareMoney } from "./fareMoney";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import { buildDevPassengerSearchSnapshot } from "@/core/mobility/dev/devPassengerMocks";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -92,6 +94,14 @@ export async function getMobilityConversations(): Promise<MobilityConversationSu
 export async function getRideWithAddresses(
   rideId: string,
 ): Promise<RideSearchSnapshotRow | null> {
+  // DEV-ONLY bypass (frente dev-bypass-passageiro): the passenger showcase
+  // rides resolve their search snapshot from fixtures; any other id follows
+  // the real path.
+  if (isDevAuthBypassEnabled()) {
+    const devSnapshot = buildDevPassengerSearchSnapshot(rideId);
+    if (devSnapshot) return devSnapshot;
+  }
+
   try {
     const { data, error } = await mobilityRideReadDb
       .from<RideSearchSnapshotRow>("ride_requests")

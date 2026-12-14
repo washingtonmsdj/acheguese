@@ -5,8 +5,10 @@ import { SessionService } from "../services/SessionService";
 import { SessionReactContext } from "./SessionReactContext";
 import {
   DEV_BYPASS_DRIVER_PROFILE,
+  DEV_BYPASS_PASSENGER_PROFILE,
   DEV_BYPASS_USER,
   isDevAuthBypassEnabled,
+  resolveDevBypassArea,
 } from "../dev/devAuthBypass";
 import { DevBypassBanner } from "../dev/DevBypassBanner";
 import type { SessionContext } from "../types";
@@ -78,8 +80,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Stub session is served synchronously below; no auth bootstrap.
       mountedRef.current = true;
       bootstrapLoadingRef.current = false;
+      // DEV-ONLY (frente dev-bypass-passageiro): consumers that read the
+      // session from SessionState instead of the React context — `useAuth`,
+      // and with it the whole passenger flow (`useMobilidade`) — only see a
+      // user if the stub is also seeded into the store. In gate mode no
+      // real session is ever bootstrapped (this branch replaces the real
+      // bootstrap), so seeding on mount and clearing on unmount cannot
+      // clobber a real account. The active profile follows the area being
+      // showcased, resolved from the route like the data seams do.
+      const area = resolveDevBypassArea();
+      SessionState.setState({
+        user: DEV_BYPASS_USER,
+        activeProfile:
+          area === "passageiro"
+            ? DEV_BYPASS_PASSENGER_PROFILE
+            : DEV_BYPASS_DRIVER_PROFILE,
+        profiles: [DEV_BYPASS_DRIVER_PROFILE, DEV_BYPASS_PASSENGER_PROFILE],
+      });
       return () => {
         mountedRef.current = false;
+        SessionState.clear();
       };
     }
 
@@ -190,11 +210,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
   }, [beginOperation, endOperation, publishOperationError]);
 
+  const devArea = devBypass ? resolveDevBypassArea() : null;
   const value: SessionContext = devBypass
     ? {
         user: DEV_BYPASS_USER,
-        activeProfile: DEV_BYPASS_DRIVER_PROFILE,
-        profiles: [DEV_BYPASS_DRIVER_PROFILE],
+        activeProfile:
+          devArea === "passageiro"
+            ? DEV_BYPASS_PASSENGER_PROFILE
+            : DEV_BYPASS_DRIVER_PROFILE,
+        profiles: [DEV_BYPASS_DRIVER_PROFILE, DEV_BYPASS_PASSENGER_PROFILE],
         isLoading: false,
         error: null,
         switchProfile: async () => {},

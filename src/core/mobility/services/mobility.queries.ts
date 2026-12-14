@@ -23,6 +23,15 @@ import {
   type RideRequestReadRow,
 } from "./RideRequestReadModel";
 import { toRideDeliveryGuardContext } from "./RideRequestContractMapper";
+import {
+  DEV_BYPASS_USER_ID,
+  isDevAuthBypassEnabled,
+} from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevPassengerHistory,
+  buildDevPassengerRideById,
+  buildDevPassengerRides,
+} from "@/core/mobility/dev/devPassengerMocks";
 
 export {
   getMobilityConversations,
@@ -117,6 +126,13 @@ function rideSortTimestamp(ride: unknown): number {
 
 /** Buscar corrida por ID no contrato bounded de runtime/UI. */
 export async function getRideById(id: string): Promise<RideRequest | null> {
+  // DEV-ONLY bypass (frente dev-bypass-passageiro): the passenger showcase
+  // rides resolve from fixtures; any other id follows the real path.
+  if (isDevAuthBypassEnabled()) {
+    const devRide = buildDevPassengerRideById(id);
+    if (devRide) return devRide;
+  }
+
   try {
     const { data, error } = await supabaseClient
       .from<RideRequestReadRow>("ride_requests")
@@ -356,6 +372,12 @@ export async function getUserDeliveries(
 
 /** Buscar corridas do usuario (passageiro ou motorista) pelo perfil ativo. */
 export async function getUserRides(userId: string): Promise<RideRequest[]> {
+  // DEV-ONLY bypass (frente dev-bypass-passageiro): only the stub user is
+  // served fixtures; any real user id follows the real path.
+  if (isDevAuthBypassEnabled() && userId === DEV_BYPASS_USER_ID) {
+    return buildDevPassengerRides();
+  }
+
   try {
     const activeProfile = await profileService.getActiveProfile(userId);
     if (!activeProfile?.id) return [];
@@ -393,6 +415,12 @@ export async function getUserRides(userId: string): Promise<RideRequest[]> {
  * getUserRides.
  */
 export async function getUserRideHistory(userId: string): Promise<RideRequest[]> {
+  // DEV-ONLY bypass (frente dev-bypass-passageiro): only the stub user is
+  // served fixtures; any real user id follows the real path.
+  if (isDevAuthBypassEnabled() && userId === DEV_BYPASS_USER_ID) {
+    return buildDevPassengerHistory();
+  }
+
   try {
     const activeProfile = await profileService.getActiveProfile(userId);
     if (!activeProfile?.id) return [];

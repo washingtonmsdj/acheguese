@@ -6,6 +6,12 @@ import { DriverEarningsReadService } from "./DriverEarningsReadService";
 import { RideRatingService } from "./RideRatingService";
 import { normalizeDriverRating } from "./driverRating";
 import { resolveDriverLicenseExpiryState } from "../utils/driverRegistration";
+import {
+  DEV_BYPASS_PASSENGER_PROFILE_ID,
+  DEV_BYPASS_USER_ID,
+  isDevAuthBypassEnabled,
+} from "@/core/session/dev/devAuthBypass";
+import { DEV_PASSENGER_RATING } from "@/core/mobility/dev/devPassengerMocks";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -337,6 +343,18 @@ async function resolvePassengerRatingProfileId(userOrProfileId: string): Promise
  * fabricated perfect 5.0 score.
  */
 export async function getPassengerRating(userOrProfileId: string): Promise<number> {
+  // DEV-ONLY bypass (frente dev-bypass-passageiro): the stub user's
+  // reputation is a fixture constant; any real identity follows the real
+  // path. (This is showcase data behind the dev gate — the production rule
+  // below, "no ratings = 0, never a fabricated 5.0", is untouched.)
+  if (
+    isDevAuthBypassEnabled() &&
+    (userOrProfileId === DEV_BYPASS_USER_ID ||
+      userOrProfileId === DEV_BYPASS_PASSENGER_PROFILE_ID)
+  ) {
+    return DEV_PASSENGER_RATING;
+  }
+
   try {
     const profileId = await resolvePassengerRatingProfileId(userOrProfileId);
     if (!profileId) {
