@@ -339,7 +339,8 @@
     "20261212671000",
     "20261212672000",
     "20261212673000",
-    "20261212674000"
+    "20261212674000",
+    "20261212675000"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -762,6 +763,11 @@
       "version": "20261212674000",
       "file": "20261212674000_narrow_public_execute_to_declared_roles.sql",
       "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de seguranca renumerada para o bloco 2026121267xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
+    },
+    {
+      "version": "20261212675000",
+      "file": "20261212675000_phase_core_counter_rpc_broker_and_auth_guards.sql",
+      "reason": "Phase Core validate:migrations: contadores publicos ride/banner via broker track-public-view (service_role-only), decrement_ride_seats exige autenticacao e increment_promotion_usage exige admin; nunca aplicada em producao - migracao forward."
     }
   ]
 }

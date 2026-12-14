@@ -63,18 +63,36 @@ serve(async (req: Request) => {
     }
 
     const { entityType, entityId } = validation.data!;
-    const functionName =
-      entityType === "business"
-        ? "increment_business_views"
-        : entityType === "professional"
-          ? "increment_professional_views"
-          : "increment_vaga_view_count";
-    const rpcArgs =
-      entityType === "business"
-        ? { business_id: entityId }
-        : entityType === "professional"
-          ? { professional_id: entityId }
-          : { vaga_id: entityId };
+    const counterRpc: Record<
+      typeof entityType,
+      { functionName: string; rpcArgs: Record<string, string> }
+    > = {
+      business: {
+        functionName: "increment_business_views",
+        rpcArgs: { business_id: entityId },
+      },
+      professional: {
+        functionName: "increment_professional_views",
+        rpcArgs: { professional_id: entityId },
+      },
+      vaga: {
+        functionName: "increment_vaga_view_count",
+        rpcArgs: { vaga_id: entityId },
+      },
+      ride: {
+        functionName: "increment_ride_view_count",
+        rpcArgs: { ride_id: entityId },
+      },
+      banner: {
+        functionName: "increment_banner_views",
+        rpcArgs: { banner_id: entityId },
+      },
+      "banner-click": {
+        functionName: "increment_banner_clicks",
+        rpcArgs: { banner_id: entityId },
+      },
+    };
+    const { functionName, rpcArgs } = counterRpc[entityType];
     const supabaseAdmin = createClient(
       getRequiredEnv("SUPABASE_URL"),
       getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY"),

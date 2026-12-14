@@ -1,6 +1,12 @@
 import { logger } from "@/shared/utils/logger";
 
-export type PublicViewEntityType = "business" | "professional" | "vaga";
+export type PublicViewEntityType =
+  | "business"
+  | "professional"
+  | "vaga"
+  | "ride"
+  | "banner"
+  | "banner-click";
 
 interface PublicViewTrackingPayload {
   entityType: PublicViewEntityType;
