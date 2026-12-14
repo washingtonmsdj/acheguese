@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin } from "@/core/auth/hooks/useIsAdmin";
 import { useSessionContext } from "@/core/session";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import { DEV_DRIVER_DATA } from "@/core/mobility/dev/devDriverMocks";
 import type { DriverDataRecord } from "@/core/mobility/types/DriverDataRecord";
 import { DriverAvailabilityService } from "@/core/mobility/services/DriverAvailabilityService";
 import { MobilityRpcService } from "@/core/mobility/services/MobilityRpcService";
@@ -40,6 +42,8 @@ export function useDriverProfileIdentity({
 }: UseDriverProfileIdentityOptions) {
   const { user, profiles } = useSessionContext();
   const { isAdmin } = useIsAdmin();
+  // DEV-ONLY bypass: identity comes from fixtures, never from Supabase.
+  const devBypass = isDevAuthBypassEnabled();
 
   const sessionDriverProfile = profiles.find(
     (profile) => profile.profileType === "driver",
@@ -73,11 +77,24 @@ export function useDriverProfileIdentity({
 
       return withCanonicalAvailability(driverData);
     },
-    enabled: enabled && !!user,
+    enabled: enabled && !!user && !devBypass,
     retry: false,
   });
 
   const driverProfileId = query.data?.profile_id ?? sessionDriverProfile?.id ?? null;
+
+  if (devBypass) {
+    return {
+      user,
+      driverData: DEV_DRIVER_DATA,
+      driverProfileId: DEV_DRIVER_DATA.profile_id,
+      sessionDriverProfile,
+      isRegistered: true,
+      isLoading: false,
+      error: null,
+      refetch: query.refetch,
+    };
+  }
 
   return {
     user,

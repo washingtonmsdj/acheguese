@@ -1,4 +1,7 @@
+import { lazy } from "react";
 import { Link, Route, Routes } from "react-router-dom";
+
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 
 import { BrandMark } from "@/app/components/navigation/PublicBrandHeader";
 import { getActiveBusinessManagementNavigation } from "@/app/config/businessManagementSurfaceScope";
@@ -9,6 +12,35 @@ import { getActiveTerritoryNavigationModeIds } from "@/app/config/territoryNavig
 
 import * as P from "../activeCentralLazyImports";
 
+// DEV-ONLY (frente/dev-bypass): the driver subtree below is preserved code
+// that the active MVP tree deliberately does not route. It is wired here
+// only while the dev auth bypass gate is on (DEV + VITE_DEV_BYPASS_AUTH=1 in
+// an unversioned .env.local); with the gate off, none of these routes exist
+// and this tree is exactly the production one.
+const DevDriverGuard = lazy(
+  () => import("@/modules/central/guards/DriverGuard"),
+);
+const DevCentralMotoristaPage = lazy(
+  () => import("@/modules/central/pages/CentralMotoristaPage"),
+);
+const DevCentralMotoristaCadastroPage = lazy(
+  () => import("@/modules/central/pages/motorista/CentralMotoristaCadastroPage"),
+);
+const DevCentralMotoristaDisponibilidadePage = lazy(
+  () =>
+    import("@/modules/central/pages/motorista/CentralMotoristaDisponibilidadePage"),
+);
+const DevCentralMotoristaCorridasPage = lazy(
+  () => import("@/modules/central/pages/motorista/CentralMotoristaCorridasPage"),
+);
+const DevCentralMotoristaGanhosPage = lazy(
+  () => import("@/modules/central/pages/motorista/CentralMotoristaGanhosPage"),
+);
+const DevCentralMotoristaConfiguracoesPage = lazy(
+  () =>
+    import("@/modules/central/pages/motorista/CentralMotoristaConfiguracoesPage"),
+);
+
 /**
  * Active MVP Central route tree.
  *
@@ -17,6 +49,7 @@ import * as P from "../activeCentralLazyImports";
  * is explicitly reactivated and certified.
  */
 export function CentralRoutes() {
+  const devBypass = isDevAuthBypassEnabled();
   const businessEnabled = isProductModuleEnabled("business");
   const billingEnabled = isProductModuleEnabled("billing");
   const mobilityEnabled = isProductModuleEnabled("mobility");
@@ -116,6 +149,32 @@ export function CentralRoutes() {
                 </Route>
               </Route>
             </>
+          ) : null}
+
+          {devBypass ? (
+            <Route element={<DevDriverGuard service="motorista" />}>
+              <Route path="motorista" element={<DevCentralMotoristaPage />} />
+              <Route
+                path="motorista/cadastro"
+                element={<DevCentralMotoristaCadastroPage />}
+              />
+              <Route
+                path="motorista/disponibilidade"
+                element={<DevCentralMotoristaDisponibilidadePage />}
+              />
+              <Route
+                path="motorista/corridas"
+                element={<DevCentralMotoristaCorridasPage />}
+              />
+              <Route
+                path="motorista/ganhos"
+                element={<DevCentralMotoristaGanhosPage />}
+              />
+              <Route
+                path="motorista/configuracoes"
+                element={<DevCentralMotoristaConfiguracoesPage />}
+              />
+            </Route>
           ) : null}
 
           <Route path="*" element={<P.NotFound />} />

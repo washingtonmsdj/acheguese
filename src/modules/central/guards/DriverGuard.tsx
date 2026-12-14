@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, Outlet } from "react-router-dom";
 import { useDriverProfileIdentity } from "@/core/mobility/hooks";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { Car, Bike, Plus } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -36,6 +37,12 @@ export function DriverGuard({ service }: DriverGuardProps) {
   useEffect(() => {
     // Redirecionamento não é necessário aqui, mostraremos empty state
   }, []);
+
+  // DEV-ONLY bypass: stub driver session + example fixtures render the area
+  // without a real driver profile (see core/session/dev/devAuthBypass).
+  if (isDevAuthBypassEnabled()) {
+    return <Outlet />;
+  }
 
   // Mostrar loading enquanto verifica
   if (isLoading) {

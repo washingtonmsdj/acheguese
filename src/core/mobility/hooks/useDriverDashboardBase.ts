@@ -4,6 +4,11 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/core/auth/hooks/useIsAdmin";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import {
+  buildDevDriverOffers,
+  buildDevDriverRides,
+} from "@/core/mobility/dev/devDriverMocks";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { useDriverOperationalStatus } from "@/core/mobility/hooks/useDriverOperationalStatus";
 import { useDriverProfileIdentity } from "@/core/mobility/hooks/useDriverProfileIdentity";
@@ -101,6 +106,8 @@ export function useDriverDashboardBase({
   const queryClient = useQueryClient();
   const mobilityUrls = useMobilityUrls();
   const { isAdmin } = useIsAdmin();
+  // DEV-ONLY bypass: dashboard reads come from fixtures, never from Supabase.
+  const devBypass = isDevAuthBypassEnabled();
 
   const [activeTab, setActiveTab] = useState("corridas");
   const [isRegOpen, setIsRegOpen] = useState(false);
@@ -141,6 +148,13 @@ export function useDriverDashboardBase({
         return null;
       }
 
+      if (devBypass) {
+        // Only `is_suspended` is consumed from this query by the dashboard.
+        return { is_suspended: false } as unknown as Awaited<
+          ReturnType<typeof profileService.getAccessibleProfileById>
+        >;
+      }
+
       return profileService.getAccessibleProfileById(driverProfileId);
     },
     enabled: !!driverProfileId,
@@ -156,6 +170,7 @@ export function useDriverDashboardBase({
     ],
     queryFn: async (): Promise<MobilityRide[]> => {
       if (!driverProfileId) return [];
+      if (devBypass) return buildDevDriverRides();
       return (await getRidesByDriverProfile(driverProfileId)) as MobilityRide[];
     },
     enabled: !!user && !!driverProfileId,
@@ -174,6 +189,7 @@ export function useDriverDashboardBase({
     ],
     queryFn: async (): Promise<MobilityRide[]> => {
       if (!driverProfileId) return [];
+      if (devBypass) return buildDevDriverOffers();
       if (!canAcceptRideOffers && !canAcceptDeliveryOffers) return [];
 
       const { MobilityOfferService } = await import(
@@ -295,7 +311,7 @@ export function useDriverDashboardBase({
   useRideRealtime({
     userType: "driver",
     userId: driverProfileId,
-    enabled: !!user && !!driverProfileId,
+    enabled: !!user && !!driverProfileId && !devBypass,
     onEvent: (event) => {
       logger.info("useDriverDashboardBase - realtime event", {
         queryScope,

@@ -3,6 +3,12 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { SessionState } from "../state/SessionState";
 import { SessionService } from "../services/SessionService";
 import { SessionReactContext } from "./SessionReactContext";
+import {
+  DEV_BYPASS_DRIVER_PROFILE,
+  DEV_BYPASS_USER,
+  isDevAuthBypassEnabled,
+} from "../dev/devAuthBypass";
+import { DevBypassBanner } from "../dev/DevBypassBanner";
 import type { SessionContext } from "../types";
 
 const AUTH_INIT_TIMEOUT_MS = 7000;
@@ -21,6 +27,9 @@ const AUTH_INIT_TIMEOUT_MS = 7000;
  * Does NOT export useSessionContext — that lives in hooks/useSessionContext.ts.
  */
 export function SessionProvider({ children }: { children: React.ReactNode }) {
+  // DEV-ONLY bypass: with the gate on, the provider serves a local stub
+  // session and never touches the real auth stack (see ../dev/devAuthBypass).
+  const devBypass = isDevAuthBypassEnabled();
   const [sessionData, setSessionData] = useState(() => SessionState.getState());
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -65,6 +74,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (devBypass) {
+      // Stub session is served synchronously below; no auth bootstrap.
+      mountedRef.current = true;
+      bootstrapLoadingRef.current = false;
+      return () => {
+        mountedRef.current = false;
+      };
+    }
+
     const activeOperationIds = activeOperationIdsRef.current;
     mountedRef.current = true;
     bootstrapLoadingRef.current = true;
@@ -147,7 +165,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // agressivo em React StrictMode (dev), que pode gerar disputa de lock
       // no Supabase auth bootstrap.
     };
-  }, [syncLoading]);
+  }, [syncLoading, devBypass]);
 
   const switchProfile = useCallback(async (profileId: string): Promise<void> => {
     const operationId = beginOperation();
@@ -172,18 +190,29 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
   }, [beginOperation, endOperation, publishOperationError]);
 
-  const value: SessionContext = {
-    user: sessionData.user,
-    activeProfile: sessionData.activeProfile,
-    profiles: sessionData.profiles,
-    isLoading,
-    error,
-    switchProfile,
-    refreshSession,
-  };
+  const value: SessionContext = devBypass
+    ? {
+        user: DEV_BYPASS_USER,
+        activeProfile: DEV_BYPASS_DRIVER_PROFILE,
+        profiles: [DEV_BYPASS_DRIVER_PROFILE],
+        isLoading: false,
+        error: null,
+        switchProfile: async () => {},
+        refreshSession: async () => {},
+      }
+    : {
+        user: sessionData.user,
+        activeProfile: sessionData.activeProfile,
+        profiles: sessionData.profiles,
+        isLoading,
+        error,
+        switchProfile,
+        refreshSession,
+      };
 
   return (
     <SessionReactContext.Provider value={value}>
+      {devBypass ? <DevBypassBanner /> : null}
       {children}
     </SessionReactContext.Provider>
   );

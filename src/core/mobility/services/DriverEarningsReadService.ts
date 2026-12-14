@@ -2,6 +2,8 @@ import {
   invokeSupabaseBroker,
   type SupabaseBrokerClient,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
+import { buildDevDriverEarningRows } from "@/core/mobility/dev/devDriverMocks";
 import { parseFareMoney, sumFareAmounts } from "./fareMoney";
 
 export interface DriverEarningReadRow {
@@ -49,6 +51,12 @@ export class DriverEarningsReadService {
     options: { sinceIso?: string; limit?: number } = {},
     client?: SupabaseBrokerClient,
   ): Promise<DriverEarningReadRow[]> {
+    // DEV-ONLY bypass: weekly chart reads the same fixture rides as the
+    // dashboard history, so its sums close with the displayed totals.
+    if (isDevAuthBypassEnabled()) {
+      return buildDevDriverEarningRows(options.sinceIso);
+    }
+
     const data = await invokeSupabaseBroker<EarningsPayload, DriverEarningsAction>({
       action: "getDriverEarningsHistory",
       client,

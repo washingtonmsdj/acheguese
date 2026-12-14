@@ -6,6 +6,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
 import { PrivacySettingsService } from "@/core/privacy/services/PrivacySettingsService";
 import { useSessionContext } from "@/core/session";
+import { isDevAuthBypassEnabled } from "@/core/session/dev/devAuthBypass";
 
 export interface ProtectedRouteProps {
   children?: ReactNode;
@@ -80,6 +81,9 @@ export function ProtectedRoute({
   loadingLabel = "Verificando acesso...",
 }: ProtectedRouteProps) {
   const { user, isLoading } = useSessionContext();
+  // DEV-ONLY bypass: stub session + example data, no real auth (see
+  // core/session/dev/devAuthBypass). Inactive outside DEV + local flag.
+  const devBypass = isDevAuthBypassEnabled();
   const location = useLocation();
   const redirectPath = `${location.pathname}${location.search}${location.hash}`;
   const isPrivacySurface = location.pathname === PRIVACY_ACCOUNT_PATH;
@@ -90,7 +94,7 @@ export function ProtectedRoute({
   const deletionStatusQuery = useQuery({
     queryKey: ["deletion-status", user?.id],
     queryFn: () => PrivacySettingsService.getDeletionStatus(user!.id),
-    enabled: Boolean(user?.id) && !isLoading && !isPrivacySurface,
+    enabled: Boolean(user?.id) && !isLoading && !isPrivacySurface && !devBypass,
     retry: PRIVACY_ACCESS_GATE_RETRIES,
     staleTime: 0,
     refetchOnMount: "always",
@@ -113,6 +117,12 @@ export function ProtectedRoute({
         state={{ redirectTo: redirectPath }}
       />
     );
+  }
+
+  if (devBypass) {
+    // The deletion-status authority is a real-account concept; the stub
+    // session has no account lifecycle to gate on.
+    return <ProtectedContent>{children}</ProtectedContent>;
   }
 
   if (isPrivacySurface) {
