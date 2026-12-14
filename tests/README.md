@@ -73,6 +73,19 @@ npx vitest run caminho/do/teste.test.ts
 
 Playwright e gates especializados devem ser executados pelos scripts versionados do `package.json`, sem inventar comandos paralelos.
 
+### Semântica dos scripts agregadores
+
+| Script | O que roda | Quando usar |
+| --- | --- | --- |
+| `npm run test` | Suíte Vitest geral (unitários co-localizados em `src/**` + `tests/**`, exceto `tests/e2e/**`) | Prova unitária/estrutural completa |
+| `npm run test:e2e` | Todos os specs Playwright de `tests/e2e/**` no projeto `chromium`, respeitando os `testIgnore` do `playwright.config.ts` (lifecycle autenticado só com env explícita; specs mutantes só com alvo de mutação seguro) | Prova E2E completa do ambiente atual |
+| `npm run test:all` | `test` + `test:e2e`, nessa ordem | Fechamento local completo; é longo e serial, não é gate de PR |
+| `npm run test:smoke` | `test:ssot` + `test:regression` + `test:e2e:mvp` (seleção pública determinística) | Checagem rápida antes de abrir PR |
+| `npm run test:e2e:mvp` / `test:e2e:ci` | Seleção E2E pública determinística usada pelo CI | Reproduzir o gate E2E do CI |
+| `npm run test:e2e:tourist-points` | Somente `tests/e2e/tourist-points.spec.ts` | Spec isolado (era o antigo `test:e2e`) |
+
+Nenhum workflow de PR chama `test:all` ou `test:e2e`: o CI usa seleções curadas (`test:e2e:ci`, `test:mvp:unit`, gates SSOT/Heavy). Ampliar os agregadores não aumenta o custo do CI; só torna o nome honesto para quem roda localmente. O guard `tests/architecture/test-scripts-coherence.test.ts` trava essa semântica.
+
 ## Critério de organização
 
 Um move de teste só é considerado concluído quando:
