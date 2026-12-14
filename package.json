@@ -294,6 +294,7 @@
     "js-yaml": "4.3.2",
     "@grpc/grpc-js": "1.13.6",
     "postcss-selector-parser": "6.1.6",
-    "glob": "14.0.6"
+    "glob": "14.0.6",
+    "cross-spawn": "7.1.2"
   }
 }

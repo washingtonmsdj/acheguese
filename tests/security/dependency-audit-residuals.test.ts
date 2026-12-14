@@ -31,6 +31,8 @@ describe("dependency audit governed residuals", () => {
     // minimatch 3.1.5 under eslint is outside the advisory ranges.
     expect(packageJson.overrides["postcss-selector-parser"]).toBe("6.1.6");
     expect(packageJson.overrides.glob).toBe("14.0.6");
+    // cross-spawn GHSA-w3gc-668g-rf8f (high, >=7.0.0 <7.1.2) under eslint.
+    expect(packageJson.overrides["cross-spawn"]).toBe("7.1.2");
   });
 
   it("preserves a strict production audit and makes full-tree residual validation authoritative", () => {
