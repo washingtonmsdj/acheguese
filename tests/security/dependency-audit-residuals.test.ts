@@ -17,21 +17,22 @@ const validator = readFileSync(
   join(ROOT, "tools/security/validate-npm-audit-residuals.mjs"),
   "utf8",
 );
+const packageJson = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-describe("dependency audit governed residual", () => {
-  it("keeps the exception exact, temporary and dev-only", () => {
-    expect(manifest.schemaVersion).toBe("dependency-audit-residuals/v1");
-    expect(manifest.residuals).toHaveLength(1);
-    expect(manifest.residuals[0]).toMatchObject({
-      id: "EXC-2026-10-02-BRACES-TAILWIND3-DEV-ONLY",
-      package: "braces",
-      installedVersion: "3.0.3",
-      advisory: "GHSA-vfj7-8cjw-p6xm",
-      severity: "high",
-      scope: "development-only",
-      productionAuditMustPass: true,
-      validUntil: "2026-10-17",
-    });
+describe("dependency audit governed residuals", () => {
+  it("keeps zero governed residuals after the parser, glob and minimatch fixes", () => {
+    expect(manifest.schemaVersion).toBe("dependency-audit-residuals/v2");
+    expect(manifest.expectedVulnerabilitySeverities).toEqual({});
+    expect(manifest.residuals).toEqual([]);
+    // Fixes that eliminated the former residuals, pinned so they cannot regress silently:
+    // postcss-selector-parser GHSA-rj75-hqrm-r3gf (<6.1.5), glob GHSA-3g3m-2fjr-6pw4 /
+    // GHSA-qxr8-q827-836c / GHSA-c6wh-w8c3-cv3g (<=14.0.5). Minimatch cleared via
+    // typescript-eslint 8.75 (minimatch 11) and glob 14 (minimatch 11); the remaining
+    // minimatch 3.1.5 under eslint is outside the advisory ranges.
+    expect(packageJson.overrides["postcss-selector-parser"]).toBe("6.1.6");
+    expect(packageJson.overrides.glob).toBe("14.0.6");
+    // cross-spawn GHSA-w3gc-668g-rf8f (high, >=7.0.0 <7.1.2) under eslint.
+    expect(packageJson.overrides["cross-spawn"]).toBe("7.1.2");
   });
 
   it("preserves a strict production audit and makes full-tree residual validation authoritative", () => {
@@ -42,9 +43,13 @@ describe("dependency audit governed residual", () => {
   });
 
   it("fails on advisory drift, package drift, expiry or production reachability", () => {
-    expect(validator).toContain("Unexpected high/critical dependency findings");
+    expect(validator).toContain("Dependency audit finding set drifted");
+    expect(validator).toContain("Dependency audit severity drifted");
     expect(validator).toContain("Residual package is not dev-only in lockfile");
-    expect(validator).toContain("Expected braces advisory is not present");
+    expect(validator).toContain("Expected advisory");
+    expect(validator).toContain("is not present on residual root");
     expect(validator).toContain("Dependency audit residual expired");
+    expect(validator).toContain("Governed residual coverage drifted");
+    expect(validator).toContain("governed residuals are stale and must be removed");
   });
 });
