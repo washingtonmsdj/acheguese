@@ -85,6 +85,7 @@
     "bench:community:staging": "node tools/release/community-staging-load-test.mjs",
     "validate:hardcodes": "tsx tools/architecture/validate-ssot-hardcodes.ts",
     "generate:sitemap": "tsx tools/release/generate-sitemap.ts",
+    "refresh:sitemap-snapshot": "tsx tools/release/generate-sitemap.ts",
     "validate:seo:phase": "npm run typecheck && npm run lint && npm run test:e2e:seo",
     "test:e2e:community-territorial": "playwright test tests/e2e/community-territorial-operational.spec.ts --project=chromium --reporter=list",
     "test:e2e:community-feed-resilience": "playwright test tests/e2e/community-feed-resilience.spec.ts --project=chromium --reporter=list",

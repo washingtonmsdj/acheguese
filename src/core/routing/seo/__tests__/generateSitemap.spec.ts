@@ -279,8 +279,9 @@ describe("generateSitemap", () => {
     expect(generator).not.toContain("LocationsReadService.getAllComplete()");
     expect(generator).toContain("allowTransientSourceFallback");
     expect(generator).toContain("static-fallback");
-    expect(releaseScript).toContain('process.env.VERCEL === "1"');
+    expect(releaseScript).not.toContain('process.env.VERCEL === "1"');
     expect(releaseScript).toContain("SITEMAP_ALLOW_TRANSIENT_SOURCE_FALLBACK");
+    expect(releaseScript).toContain("requireRemoteSource: !allowFallback");
     expect(releaseScript).toContain("resolveLaunchTerritoryEnvironment");
     expect(releaseScript).toContain("launchCityPath: launchEnvironment.cityPath");
     expect(generator).toContain("launchCityPath: string");
