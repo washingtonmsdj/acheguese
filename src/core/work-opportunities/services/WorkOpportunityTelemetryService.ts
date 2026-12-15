@@ -1,5 +1,4 @@
 import { AnalyticsService } from "@/core/analytics";
-import { logger } from "@/shared/utils/logger";
 
 export type OpportunityOpenSource = "feed" | "search" | "profile_professions" | "list" | "direct";
 
@@ -20,6 +19,9 @@ class WorkOpportunityTelemetryServiceClass {
     context: OpportunityTelemetryContext,
   ): Promise<void> {
     try {
+      // Best-effort: o resultado (inclusive erro/suspensão do disjuntor de
+      // analytics) é descartado de propósito — nunca vira erro de UI nem
+      // segundo log; quem registra a falha é o AnalyticsService.
       await AnalyticsService.trackEvent({
         entity_type: "work_opportunity",
         entity_id: context.opportunityId,
@@ -28,16 +30,19 @@ class WorkOpportunityTelemetryServiceClass {
         user_id: context.actorUserId ?? undefined,
         session_id: AnalyticsService.getSessionId(),
         metadata: {
+          // Metadata do chamador primeiro: os campos canônicos abaixo não
+          // podem ser sobrescritos por ela (event_name/source/ids).
+          ...(context.metadata ?? {}),
           event_name: eventName,
           source: context.source ?? "direct",
           professional_id: context.professionalId ?? null,
           territory_location_id: context.territoryLocationId ?? null,
           actor_profile_id: context.actorProfileId ?? null,
-          ...(context.metadata ?? {}),
         },
       });
-    } catch (error) {
-      logger.warn("WorkOpportunityTelemetryService.track", error as Error);
+    } catch {
+      // Telemetria nunca propaga: falha aqui não pode quebrar a ação do
+      // usuário que a disparou (clique, contato, feedback).
     }
   }
 

@@ -6,6 +6,7 @@ import {
   auditLog,
   getAllSecurityHeaders,
   getRequiredEnv,
+  getTrustedClientIp,
   jsonResponse,
   rateLimitMiddleware,
   requireCronSecret,
@@ -23,14 +24,9 @@ interface OrphanRow {
 }
 
 function getAuditIp(req: Request): string | undefined {
-  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  const lastForwardedIp = forwardedFor
-    ? forwardedFor.split(",").at(-1)?.trim()
-    : undefined;
-
-  return cfIp || realIp || lastForwardedIp || undefined;
+  // Fonte única fail-closed: sem validação local, um header forjado ou
+  // malformado alcançava a coluna inet da auditoria e derrubava o insert.
+  return getTrustedClientIp(req) ?? undefined;
 }
 
 serve(async (req) => {

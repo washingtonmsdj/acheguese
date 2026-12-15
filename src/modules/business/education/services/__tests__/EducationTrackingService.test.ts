@@ -250,21 +250,36 @@ describe('EducationTrackingService', () => {
     });
 
     it('should log warning on Supabase error', async () => {
+      // Avanca alem da janela de throttle do warn de falha (60s): o teste
+      // anterior ja consumiu o warn da janela atual.
+      vi.useFakeTimers();
+      vi.setSystemTime(Date.now() + 61_000);
       mockInsert.mockReturnValue(Promise.resolve({ 
         error: { message: 'Connection failed' } 
       }));
       
       EducationTrackingService.trackProfileView('11111111-1111-4111-8111-111111111111', 'regular_school');
       
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await vi.advanceTimersByTimeAsync(10);
+      vi.useRealTimers();
       
       expect(logger.warn).toHaveBeenCalledWith(
-        '[EducationTrackingService] Failed to track event:',
+        expect.stringContaining('[EducationTrackingService] Failed to track event:') ,
         expect.any(Object)
       );
     });
 
+    it('should not leak unhandled rejection when insert rejects', async () => {
+      mockInsert.mockReturnValue(Promise.reject(new Error('network down')));
+
+      await expect(
+        EducationTrackingService.trackProfileView('11111111-1111-4111-8111-111111111111', 'regular_school')
+      ).resolves.not.toThrow();
+    });
+
     it('should handle exceptions gracefully', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(Date.now() + 200_000);
       mockInsert.mockImplementation(() => {
         throw new Error('Unexpected error');
       });
@@ -273,8 +288,9 @@ describe('EducationTrackingService', () => {
         EducationTrackingService.trackProfileView('11111111-1111-4111-8111-111111111111', 'regular_school')
       ).resolves.not.toThrow();
       
+      vi.useRealTimers();
       expect(logger.warn).toHaveBeenCalledWith(
-        '[EducationTrackingService] Error tracking event:',
+        expect.stringContaining('[EducationTrackingService] Error tracking event:') ,
         expect.any(Error)
       );
     });

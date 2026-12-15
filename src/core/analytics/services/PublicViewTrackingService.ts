@@ -1,3 +1,4 @@
+import { shouldEmitFirstPartyAnalytics } from "@/core/privacy/firstPartyAnalyticsConsent";
 import { logger } from "@/shared/utils/logger";
 
 export type PublicViewEntityType =
@@ -47,6 +48,11 @@ async function postPublicView(payload: PublicViewTrackingPayload): Promise<void>
 export const PublicViewTrackingService = {
   async track(entityType: PublicViewEntityType, entityId: string): Promise<void> {
     if (!entityId) return;
+
+    // Contador agregado sem payload de usuário/sessão: categoria explícita
+    // fora do gate de eventos identificados (decisão separada no desenho
+    // de consentimento first-party). Hoje sempre emite.
+    if (!shouldEmitFirstPartyAnalytics("aggregate_counter")) return;
 
     try {
       await postPublicView({ entityType, entityId });

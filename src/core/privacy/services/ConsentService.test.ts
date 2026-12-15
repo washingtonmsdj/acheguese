@@ -12,6 +12,7 @@ describe("ConsentService local consent owner", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   it("fails closed to a new choice when persisted JSON is malformed", async () => {
@@ -103,5 +104,61 @@ describe("ConsentService local consent owner", () => {
     removeListener();
     window.dispatchEvent(new Event(CONSENT_PREFERENCES_CHANGED_EVENT));
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("revogar limpa ids first-party antes de notificar; reconceder nao restaura", async () => {
+    window.localStorage.setItem("analytics_session_id", "session_old");
+    window.sessionStorage.setItem("education_session_id", "edu_old");
+    let idsAtNotify: unknown = "not-notified";
+    const remove = ConsentService.subscribeToLocalConsent(() => {
+      idsAtNotify = [
+        window.localStorage.getItem("analytics_session_id"),
+        window.sessionStorage.getItem("education_session_id"),
+      ];
+    });
+    await ConsentService.saveConsentPreferences({
+      preferences: { analytics: false, marketing: true, geolocation: false },
+      userAgent: "vitest",
+    });
+    expect(idsAtNotify).toEqual([null, null]);
+    expect(window.localStorage.getItem("analytics_session_id")).toBeNull();
+    expect(window.sessionStorage.getItem("education_session_id")).toBeNull();
+    remove();
+  });
+
+  it("salvar analytics true ou so marketing nao limpa ids", async () => {
+    window.localStorage.setItem("analytics_session_id", "session_keep");
+    window.sessionStorage.setItem("education_session_id", "edu_keep");
+    await ConsentService.saveConsentPreferences({
+      preferences: { analytics: true, marketing: false, geolocation: false },
+      userAgent: "vitest",
+    });
+    expect(window.localStorage.getItem("analytics_session_id")).toBe("session_keep");
+    expect(window.sessionStorage.getItem("education_session_id")).toBe("edu_keep");
+  });
+
+  it("storage event de revogacao em outra aba limpa education id desta aba", () => {
+    window.sessionStorage.setItem("education_session_id", "edu_tab");
+    const remove = ConsentService.subscribeToLocalConsent(() => undefined);
+    window.dispatchEvent(new StorageEvent("storage", {
+      key: LOCAL_CONSENT_STORAGE_KEY,
+      newValue: JSON.stringify([{ consent_type: "analytics", granted: false }]),
+    }));
+    expect(window.sessionStorage.getItem("education_session_id")).toBeNull();
+    remove();
+  });
+
+  it("removeItem lancando num storage nao impede o outro nem o salvamento", async () => {
+    window.sessionStorage.setItem("education_session_id", "edu_x");
+    const orig = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, k: string) {
+      if (this === window.localStorage) throw new DOMException("blocked", "SecurityError");
+      return orig.call(this, k);
+    });
+    await expect(ConsentService.saveConsentPreferences({
+      preferences: { analytics: false, marketing: false, geolocation: false },
+      userAgent: "vitest",
+    })).resolves.toBeUndefined();
+    expect(window.sessionStorage.getItem("education_session_id")).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import { clearFirstPartyAnalyticsIdentifiers } from "../analyticsIdentifiers";
+
 export interface ConsentPreferenceInput {
   analytics: boolean;
   marketing: boolean;
@@ -50,6 +52,12 @@ function writeLocalConsentRecords(records: ConsentRecord[]): boolean {
       LOCAL_CONSENT_STORAGE_KEY,
       JSON.stringify(records),
     );
+    // Revogacao (ou rejeicao inicial): limpar ids antes de notificar, para
+    // nenhum assinante observar "revogado mas id presente". Reconceder minta
+    // id novo, nunca restaura o antigo.
+    if (!records.some((r) => r.consent_type === "analytics" && r.granted)) {
+      clearFirstPartyAnalyticsIdentifiers();
+    }
     notifyLocalConsentChanged();
     return true;
   } catch {
@@ -75,7 +83,18 @@ export class ConsentService {
     if (typeof window === "undefined") return () => undefined;
 
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === LOCAL_CONSENT_STORAGE_KEY) listener();
+      if (event.key !== LOCAL_CONSENT_STORAGE_KEY) return;
+      // Outra aba revogou: o localStorage ja foi limpo la, mas o
+      // education_session_id e sessionStorage por aba — limpar o desta.
+      let granted = false;
+      try {
+        const parsed = event.newValue ? JSON.parse(event.newValue) : null;
+        granted = Array.isArray(parsed) && parsed.some(
+          (r) => r?.consent_type === "analytics" && r?.granted === true,
+        );
+      } catch { granted = false; }
+      if (!granted) clearFirstPartyAnalyticsIdentifiers();
+      listener();
     };
     const handleConsentChange = () => listener();
 

@@ -16,6 +16,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  getTrustedClientIp,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -138,44 +139,10 @@ function normalizeVersion(value: unknown, fallback: string): string {
 }
 
 function getTrustedIp(req: Request): string | null {
-  const candidate =
-    req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip");
-  if (!candidate) return null;
-
-  const value = candidate.trim();
-  if (isSafeIpv4(value)) return value;
-  if (isSafeIpv6Like(value)) return value;
-  return null;
-}
-
-function isSafeIpv4(value: string): boolean {
-  const parts = value.split(".");
-  if (parts.length !== 4) return false;
-
-  return parts.every((part) => {
-    if (!part || part.length > 3) return false;
-    for (let index = 0; index < part.length; index += 1) {
-      const code = part.charCodeAt(index);
-      if (code < 48 || code > 57) return false;
-    }
-    const octet = Number(part);
-    return Number.isInteger(octet) && octet >= 0 && octet <= 255;
-  });
-}
-
-function isSafeIpv6Like(value: string): boolean {
-  if (!value.includes(":") || value.length < 2 || value.length > 45) return false;
-
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    const isDigit = code >= 48 && code <= 57;
-    const isUpperHex = code >= 65 && code <= 70;
-    const isLowerHex = code >= 97 && code <= 102;
-    const isSeparator = code === 46 || code === 58;
-    if (!isDigit && !isUpperHex && !isLowerHex && !isSeparator) return false;
-  }
-
-  return true;
+  // Fonte única fail-closed (cf-connecting-ip validado). O validador
+  // local anterior aceitava x-real-ip do cliente e IPv6 "parecido"
+  // (ex.: "1:2"), gravando identidade forjável no log de consentimento.
+  return getTrustedClientIp(req);
 }
 
 async function requireUser(

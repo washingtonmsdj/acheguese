@@ -6,6 +6,18 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
  * Hooks and components should consume this service instead of querying Supabase directly.
  */
 import { supabase } from "@/integrations/supabase";
+import {
+  ANALYTICS_TRACKING_SUSPENDED_ERROR,
+  getAnalyticsTrackingBreakerSnapshot,
+  recordAnalyticsTrackingFailure,
+  recordAnalyticsTrackingSuccess,
+  tryAcquireAnalyticsTracking,
+} from "@/core/analytics/analyticsTrackingBreaker";
+import {
+  ANALYTICS_CONSENT_SUPPRESSED_ERROR,
+  shouldEmitFirstPartyAnalytics,
+} from "@/core/privacy/firstPartyAnalyticsConsent";
+import { ANALYTICS_SESSION_STORAGE_KEY } from "@/core/privacy/analyticsIdentifiers";
 import { logger } from "@/shared/utils/logger";
 import { secureRandomString } from "@/shared/utils/secureRandom";
 
@@ -131,6 +143,19 @@ export const AnalyticsService = {
     session_id?: string;
     metadata?: AnalyticsMetadata;
   }): Promise<ServiceResult<string>> {
+    // Gate de consentimento first-party (desligado por desenho; ver
+    // firstPartyAnalyticsConsent). Supressão não é erro, não cria
+    // session_id e não consome o disjuntor: o evento não sai.
+    if (!shouldEmitFirstPartyAnalytics("identified_event")) {
+      return { data: null, error: ANALYTICS_CONSENT_SUPPRESSED_ERROR };
+    }
+
+    // Disjuntor do ingest: aberto, o evento é descartado sem RPC e sem
+    // logger.error por chamada (loop de render não vira flood). Ver
+    // analyticsTrackingBreaker.ts. Leituras não passam por aqui.
+    if (!tryAcquireAnalyticsTracking()) {
+      return { data: null, error: ANALYTICS_TRACKING_SUSPENDED_ERROR };
+    }
     try {
       const sessionId = input.session_id || this.getSessionId() || null;
       const { data, error } = await analyticsDb.rpc<string>("track_analytics_event", {
@@ -144,13 +169,27 @@ export const AnalyticsService = {
       });
 
       if (error) {
-        logger.error("[AnalyticsService] trackEvent error", error);
+        if (recordAnalyticsTrackingFailure(error.message)) {
+          logger.warn("[AnalyticsService] trackEvent suspended by circuit breaker", {
+            ...getAnalyticsTrackingBreakerSnapshot(),
+            cause: error.message ?? null,
+          });
+        } else {
+          logger.error("[AnalyticsService] trackEvent error", error);
+        }
         return { data: null, error: error.message ?? "Não foi possível carregar as métricas agora." };
       }
 
+      recordAnalyticsTrackingSuccess();
       return { data, error: null };
     } catch (err) {
       const message = extractErrorMessage(err);
+      if (recordAnalyticsTrackingFailure(message)) {
+        logger.warn("[AnalyticsService] trackEvent suspended by circuit breaker", {
+          ...getAnalyticsTrackingBreakerSnapshot(),
+          cause: message,
+        });
+      }
       return { data: null, error: message };
     }
   },
@@ -361,7 +400,11 @@ export const AnalyticsService = {
   getSessionId(): string {
     if (typeof window === "undefined") return "";
 
-    const key = "analytics_session_id";
+    // Com o gate ligado e sem consentimento, não mintar nem devolver o
+    // identificador persistente de sessão. Desligado, nada muda.
+    if (!shouldEmitFirstPartyAnalytics("identified_event")) return "";
+
+    const key = ANALYTICS_SESSION_STORAGE_KEY;
     let sessionId = localStorage.getItem(key);
 
     if (!sessionId) {
@@ -374,6 +417,6 @@ export const AnalyticsService = {
 
   clearSessionId(): void {
     if (typeof window === "undefined") return;
-    localStorage.removeItem("analytics_session_id");
+    localStorage.removeItem(ANALYTICS_SESSION_STORAGE_KEY);
   },
 };

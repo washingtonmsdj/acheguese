@@ -142,11 +142,14 @@ class AnalyticsService {
   /**
    * Rastreia erro
    */
-  trackError(error: Error, context?: Record<string, unknown>): void {
+  trackError(error: Error | unknown, context?: Record<string, unknown>): void {
+    // Handler global pode receber event.error nulo (erro de recurso):
+    // telemetria nunca lança de dentro do próprio handler de erro.
+    const errorObj = error instanceof Error ? error : new Error(String(error ?? "unknown"));
     this.trackEvent("error", "error", {
-      message: error.message,
-      stack: error.stack,
       ...context,
+      message: errorObj.message,
+      stack: errorObj.stack,
     });
   }
 
@@ -159,8 +162,8 @@ class AnalyticsService {
     properties?: Record<string, unknown>,
   ): void {
     this.trackEvent(`performance:${metric}`, "performance", {
-      value,
       ...properties,
+      value,
     });
   }
 

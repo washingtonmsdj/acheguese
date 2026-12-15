@@ -539,20 +539,25 @@ function normalizeSingleIpAddress(value: string | null | undefined): string | nu
 }
 
 /**
- * Precedência canônica para metadados de auditoria e identificação de origem.
- * Apenas um endereço IPv4/IPv6 validado pode alcançar colunas do tipo inet.
+ * Identidade de rede do cliente para rate limit, auditoria e Turnstile.
+ *
+ * Fronteira de confiança (docs/contracts/client-ip-trust-boundary.md):
+ * somente `cf-connecting-ip` é aceito, porque é o header que a borda
+ * Cloudflare sobrescreve com o IP do socket TCP antes de a requisição
+ * chegar à função. `x-real-ip` e `x-forwarded-for` NÃO são fallback:
+ * sem garantia documentada de que o gateway os sobrescreve, qualquer
+ * cliente pode escrevê-los e girar o valor a cada requisição para
+ * furar o rate limit por IP e forjar o IP de auditoria. O primeiro
+ * item de `x-forwarded-for` é sempre texto do cliente (proxies só
+ * anexam à direita) e o último é o proxy mais próximo, não o cliente.
+ *
+ * Ausente, múltiplo ou inválido => null (fail-closed): rate limit cai
+ * no balde compartilhado 'unknown', auditoria grava null e Turnstile
+ * vai sem remoteip. Nunca inventar identidade a partir de header que
+ * o cliente controla. Apenas um IPv4/IPv6 validado alcança inet.
  */
 export function getTrustedClientIp(req: Request): string | null {
-  const cfIp = normalizeSingleIpAddress(req.headers.get('cf-connecting-ip'));
-  if (cfIp) return cfIp;
-
-  const realIp = normalizeSingleIpAddress(req.headers.get('x-real-ip'));
-  if (realIp) return realIp;
-
-  const forwardedFor = req.headers.get('x-forwarded-for');
-  return forwardedFor
-    ? normalizeSingleIpAddress(forwardedFor.split(',').at(-1))
-    : null;
+  return normalizeSingleIpAddress(req.headers.get('cf-connecting-ip'));
 }
 
 function expandIpv6Groups(value: string): number[] | null {

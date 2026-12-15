@@ -37,26 +37,23 @@ export function trackError(
   context?: ErrorContext,
 ): void {
   const errorObj = error instanceof Error ? error : new Error(String(error));
-  
-  // Usar logger centralizado
-  logger.error("Error tracked", errorObj, {
-    component: context?.component,
-    action: context?.action,
-    userId: context?.userId,
-    profileId: context?.profileId,
-    severity: context?.severity || "medium",
-    ...context?.metadata,
-  });
 
-  // Integrar com Sentry
-  captureSentryException(errorObj, {
+  // Metadata primeiro: component/action/ids/severity canônicos não podem
+  // ser sobrescritos por ela.
+  const sentryContext = {
+    ...context?.metadata,
     component: context?.component,
     action: context?.action,
     userId: context?.userId,
     profileId: context?.profileId,
     severity: context?.severity || "medium",
-    ...context?.metadata,
-  });
+  };
+
+  // Uma captura só: logger.error em produção já captura no Sentry, então
+  // ele entra com skipMonitoring e quem captura é a chamada explícita
+  // abaixo (antes eram dois eventos Sentry por erro rastreado).
+  logger.error("Error tracked", errorObj, sentryContext, { skipMonitoring: true });
+  captureSentryException(errorObj, sentryContext);
 }
 
 /**
@@ -67,8 +64,8 @@ export function trackEvent(
   properties?: EventProperties,
 ): void {
   logger.info(`Event: ${eventName}`, {
-    action: "track_event",
     ...properties,
+    action: "track_event",
   });
 
   // Adicionar breadcrumb no Sentry
@@ -89,10 +86,10 @@ export function trackPerformance(
   metadata?: PerformanceMetadata,
 ): void {
   logger.info(`Performance: ${metricName}`, {
+    ...metadata,
     action: "track_performance",
     metric: metricName,
     value,
-    ...metadata,
   });
 
   // Adicionar breadcrumb de performance no Sentry
@@ -101,9 +98,9 @@ export function trackPerformance(
     'performance',
     'info',
     {
+      ...metadata,
       metric: metricName,
       value,
-      ...metadata,
     } as Record<string, unknown>
   );
 }

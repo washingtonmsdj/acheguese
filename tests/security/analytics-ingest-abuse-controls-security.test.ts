@@ -10,6 +10,13 @@ const MIGRATION = join(
   "20260926011000_harden_analytics_ingest_abuse_controls.sql",
 );
 const sql = readFileSync(MIGRATION, "utf8");
+const TRUST_BOUNDARY_MIGRATION = join(
+  ROOT,
+  "supabase",
+  "migrations",
+  "20261212687000_analytics_client_ip_trust_boundary.sql",
+);
+const trustBoundarySql = readFileSync(TRUST_BOUNDARY_MIGRATION, "utf8");
 
 describe("analytics public-ingest abuse controls", () => {
   it("keeps rate-limit state private and unreachable by browser roles", () => {
@@ -112,9 +119,25 @@ describe("analytics public-ingest abuse controls", () => {
     expect(trackDefinition).toContain("auth.uid()");
     expect(trackDefinition).toContain("auth.role()");
 
-    expect(trackDefinition).not.toMatch(
-      /\b(?:from|join|insert\s+into|update|delete\s+from)\s+(?!public\.|private\.|auth\.|pg_catalog\.)[a-z_][a-z0-9_]*\b/i,
+    // Scan code only: full-line SQL comments are English prose ("derives the
+    // client network from PostgREST request.headers") and must not trip the
+    // unqualified-relation check. IS DISTINCT FROM and ON CONFLICT DO UPDATE
+    // SET are operators, not relation references. Every other code line is
+    // still scanned for unqualified from/join/insert/update/delete targets.
+    const trackCode = trackDefinition
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("--"))
+      .join("\n")
+      .replace(/\bis\s+distinct\s+from\b/gi, "is distinct")
+      .replace(/\bdo\s+update\s+set\b/gi, "do upsert set");
+    const unqualifiedRelation =
+      /\b(?:from|join|insert\s+into|update|delete\s+from)\s+(?!public\.|private\.|auth\.|pg_catalog\.)[a-z_][a-z0-9_]*\b/i;
+    // The scan must still bite on a genuinely unqualified relation.
+    expect("SELECT * FROM analytics_events").toMatch(unqualifiedRelation);
+    expect("UPDATE analytics_sessions SET last_seen_at = now()").toMatch(
+      unqualifiedRelation,
     );
+    expect(trackCode).not.toMatch(unqualifiedRelation);
   });
 
   it("preserves explicit least-privilege execution grants", () => {
@@ -123,6 +146,20 @@ describe("analytics public-ingest abuse controls", () => {
     );
     expect(sql).toMatch(
       /grant\s+execute\s+on\s+function\s+public\.track_analytics_event[\s\S]*?to\s+anon,\s*authenticated,\s*service_role/i,
+    );
+  });
+
+  it("derives network identity only from cf-connecting-ip, never x-forwarded-for", () => {
+    // O primeiro x-forwarded-for é texto do cliente (proxies anexam à
+    // direita): girá-lo mintava um balde 'network' novo por requisição.
+    expect(trustBoundarySql).toContain("'cf-connecting-ip'");
+    expect(trustBoundarySql).not.toContain("'x-forwarded-for'");
+    expect(trustBoundarySql).not.toContain("'x-real-ip'");
+    expect(trustBoundarySql).toContain("analytics_client_ip_unavailable");
+    expect(trustBoundarySql).toContain("analytics_client_ip_invalid");
+    expect(trustBoundarySql).toMatch(/position\(',' IN v_connecting_ip\) > 0/);
+    expect(trustBoundarySql).toMatch(
+      /revoke\s+all\s+on\s+function\s+private\.enforce_analytics_ingest_rate_limits[\s\S]*from\s+public,\s*anon,\s*authenticated,\s*service_role/i,
     );
   });
 });
