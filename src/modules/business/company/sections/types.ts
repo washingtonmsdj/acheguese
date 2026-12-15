@@ -165,7 +165,7 @@ export interface ProductCardProps {
 
 export interface NearbyBusinessCardProps {
   readonly business: NearbyBusiness;
-  readonly onClick: () => void;
+  readonly onClick?: () => void;
   readonly compact?: boolean;
 }
 

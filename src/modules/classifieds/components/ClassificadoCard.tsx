@@ -21,6 +21,7 @@ import { memo, forwardRef, useMemo } from 'react';
 import { MapPin, Clock, Tag, Eye, Heart } from 'lucide-react';
 import { ViewOnMapButton } from '@/core/maps/components/ViewOnMapButton';
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Badge } from '@/shared/components/ui/badge';
 import { cn } from '@/shared/utils/cn';
 import { getRecordValue } from '@/shared/utils/recordLookup';
@@ -61,7 +62,7 @@ const CARD_ANIMATION = {
   initial: { opacity: 0, y: 16, scale: 0.97 },
   animate: { opacity: 1, y: 0, scale: 1 },
   exit: { opacity: 0, scale: 0.95 },
-  transition: { duration: 0.3 },
+  transition: { duration: MOTION_DURATION_S.slow },
 };
 
 const HOVER_SCALE = 1.02;

@@ -7,6 +7,7 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { 
   Calendar, 
   MapPin, 
@@ -120,7 +121,7 @@ export function EventCard({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         whileHover={{ y: -8 }}
-        transition={{ duration: 0.3 }}
+        transition={{ duration: MOTION_DURATION_S.slow }}
         onClick={handleCardClick}
         className={cn(
           "group relative cursor-pointer overflow-hidden rounded-3xl border border-border bg-card shadow-xl transition-all hover:border-primary/50 hover:shadow-2xl",
@@ -209,7 +210,7 @@ export function EventCard({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         whileHover={{ scale: 1.02 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: MOTION_DURATION_S.normal }}
         onClick={handleCardClick}
         className={cn(
           "group flex cursor-pointer gap-4 overflow-hidden rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/30 hover:shadow-lg",
@@ -274,7 +275,7 @@ export function EventCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       whileHover={{ y: -4 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: MOTION_DURATION_S.slow }}
       onClick={handleCardClick}
       className={cn(
         "group relative cursor-pointer overflow-hidden rounded-2xl border border-border bg-card shadow-lg transition-all hover:border-primary/30 hover:shadow-xl",

@@ -108,6 +108,7 @@ export const THEME = {
     fast: "var(--duration-fast) var(--ease-standard)",
     normal: "var(--duration-normal) var(--ease-standard)",
     slow: "var(--duration-slow) var(--ease-standard)",
+    deliberate: "var(--duration-deliberate) var(--ease-standard)",
   },
 } as const;
 

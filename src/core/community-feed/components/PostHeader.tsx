@@ -71,7 +71,7 @@ export const PostHeader = memo(function PostHeader({
   return (
     <div className="flex items-start gap-3">
       <Avatar className="h-10 w-10 ring-2 ring-white/10">
-        <AvatarImage src={authorAvatar} alt={authorName} />
+        <AvatarImage src={authorAvatar} alt="" />
         <AvatarFallback className="bg-gradient-to-br from-teal-400 to-pink-400 text-white font-semibold">
           {getInitials(authorName)}
         </AvatarFallback>

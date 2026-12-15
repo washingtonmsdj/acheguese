@@ -95,3 +95,13 @@
   .bcr-actions button:last-child svg{display:none}
   .bcr-review>div{grid-template-columns:4.8rem minmax(0,1fr);gap:.5rem}
 }
+
+/* Forced colors: the hero photo/gradient are decorative (title and copy are
+   real text), so drop them and let system colors carry the header instead
+   of on-image white over a stripped background. */
+@media (forced-colors: active) {
+  .bcr-hero { background: Canvas; color: CanvasText; }
+  .bcr-hero:before, .bcr-hero__territory-image { display: none; }
+  .bcr-back, .bcr-hero__inner > p:last-child { color: CanvasText; }
+  .bcr-back { border: 1px solid ButtonText; }
+}

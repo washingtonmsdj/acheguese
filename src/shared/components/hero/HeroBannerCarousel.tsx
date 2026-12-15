@@ -12,6 +12,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 
@@ -123,7 +124,7 @@ export function HeroBannerCarousel({
           exit="exit"
           transition={{
             x: { type: 'spring', stiffness: 300, damping: 30 },
-            opacity: { duration: 0.2 },
+            opacity: { duration: MOTION_DURATION_S.normal },
           }}
           className="absolute inset-0"
         >

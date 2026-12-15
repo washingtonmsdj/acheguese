@@ -7,6 +7,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import {
   MapPin, Camera, Clock, Star, Truck, ChevronRight,
 } from "lucide-react";
@@ -55,7 +56,7 @@ export const ClassifiedCard = React.forwardRef<HTMLDivElement, ClassifiedCardPro
         whileTap={{ scale: 0.98 }}
         transition={{
           delay: Math.min(index, 8) * 0.04,
-          duration: 0.3,
+          duration: MOTION_DURATION_S.slow,
         }}
         onClick={onClick}
         className="group bg-card rounded-xl overflow-hidden border border-border/50 hover:shadow-xl hover:border-primary/30 transition-all duration-300 cursor-pointer flex flex-col h-full"

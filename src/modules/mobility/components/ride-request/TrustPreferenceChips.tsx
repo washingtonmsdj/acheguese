@@ -9,6 +9,7 @@
 
 import React, { memo, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { ShieldCheck, Users, BadgeCheck, Home } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
 import {
@@ -174,7 +175,7 @@ export const TrustPreferenceChips = memo<TrustPreferenceChipsProps>(
                             option.color === 'info' && 'bg-blue-500/5',
                             option.color === 'muted' && 'bg-secondary/20',
                           )}
-                          transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
+                          transition={{ type: 'spring', bounce: 0.2, duration: MOTION_EXPRESSIVE_DURATION_S.extended }}
                         />
                       )}
                     </motion.button>

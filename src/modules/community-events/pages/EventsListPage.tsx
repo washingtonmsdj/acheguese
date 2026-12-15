@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import {
   Search,
   SlidersHorizontal,
@@ -317,14 +318,14 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
               <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
+                transition={{ duration: MOTION_DURATION_S.deliberate }}
                 className="mb-6 text-center sm:mb-8"
               >
                 {/* Badge */}
                 <motion.div
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.2, duration: 0.5 }}
+                  transition={{ delay: 0.2, duration: MOTION_DURATION_S.deliberate }}
                   className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 backdrop-blur-md sm:mb-4 sm:px-4 sm:py-2"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-primary sm:h-4 sm:w-4" />
@@ -390,7 +391,7 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.3 }}
+                  transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.3 }}
                   className="relative mx-auto max-w-2xl"
                 >
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4 sm:h-5 sm:w-5" />
@@ -532,7 +533,7 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
+                  transition={{ duration: MOTION_DURATION_S.normal }}
                   className="overflow-hidden"
                 >
                   <div className="space-y-3 pb-2 sm:space-y-4">

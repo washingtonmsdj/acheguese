@@ -303,6 +303,7 @@ export class ProfessionalService {
     service_subcategory: string | null;
     is_verified: boolean;
     is_accepting_clients: boolean;
+    visibility: "public_listed" | "public_unlisted";
     city: string | null;
     state: string | null;
     avatar_url: string | null;

@@ -6,6 +6,7 @@
 
 import { useRef } from 'react';
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { Button } from '@/shared/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { TouristPointCard } from './TouristPointCard';
@@ -23,7 +24,7 @@ interface Props {
 
 const fadeIn = {
   hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_EXPRESSIVE_DURATION_S.standard } },
 };
 
 export function TouristPointSectionCarousel({

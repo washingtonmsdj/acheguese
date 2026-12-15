@@ -21,10 +21,8 @@ import {
   ACCOUNT_SETTINGS_SHELL_PATHS,
 } from "@/core/routing/config/account";
 import { OFFLINE_SETTINGS_PATH } from "@/core/routing/config/platformSettings";
-import { isReservedSlug } from "@/core/routing/reservedSlugs";
-import { parsePublicTerritoryPath } from "@/core/routing/utils/publicTerritoryPath";
 import { MODULE_SLUGS } from "@/core/routing/utils/territoryUrls";
-import { getAppModuleSlugFromPath } from "@/shared/config/moduleSlugs";
+import { classifyTerritorialShellPath } from "@/core/routing/utils/territoryVivoShell";
 import {
   DATA_PROTECTION_CONTACT_PATH,
   PRIVACY_POLICY_PATH,
@@ -34,13 +32,6 @@ import { SidebarProvider } from "@/shared/components/ui/sidebar";
 import { AppSidebar } from "./navigation/AppSidebar";
 import { AppTopbar } from "./navigation/AppTopbar";
 import { TerritoryAdaptiveNavigation } from "./territory-vivo";
-
-const TERRITORY_PORTAL_MODULES = new Set<string>([
-  MODULE_SLUGS.business,
-  MODULE_SLUGS.map,
-  MODULE_SLUGS.nearby,
-  MODULE_SLUGS.search,
-]);
 
 const MESSAGING_INBOX_PATH = messagingRoutes.inbox();
 const CHILD_OWNED_MAIN_ROUTES = new Set<string>([
@@ -60,46 +51,19 @@ export function AppLayoutSidebar() {
   }, []);
 
   const pathSegments = pathname.split("/").filter(Boolean);
-  const parsedTerritory = parsePublicTerritoryPath(pathname);
-  const hasCanonicalTerritory = Boolean(
-    parsedTerritory.state && parsedTerritory.city,
-  );
-  const territorialModuleSlug = getAppModuleSlugFromPath(pathname);
-  const isBarePublicTerritorialRoute =
-    hasCanonicalTerritory &&
-    !territorialModuleSlug &&
-    pathSegments.length >= 2 &&
-    pathSegments.length <= 3 &&
-    !isReservedSlug(pathSegments[0] ?? "");
-  const isCanonicalTerritorialModuleRoute =
-    hasCanonicalTerritory && Boolean(territorialModuleSlug);
-  const isTerritoryPortalModuleRoute = Boolean(
-    parsedTerritory.territorySlug &&
-      pathSegments.length === 4 &&
-      territorialModuleSlug &&
-      TERRITORY_PORTAL_MODULES.has(territorialModuleSlug),
-  );
-  const isTerritoryBusinessDetailRoute = Boolean(
-    parsedTerritory.territorySlug &&
-      pathSegments.length === 5 &&
-      territorialModuleSlug === MODULE_SLUGS.business,
-  );
+  const {
+    isBarePublicTerritorialRoute,
+    isTerritoryPortalModuleRoute,
+    isTerritoryBusinessDetailRoute,
+    usesTerritoryVivoShell,
+  } = classifyTerritorialShellPath(pathname);
   const isPublicBusinessLandingRoute =
     pathSegments[0] === MODULE_SLUGS.business &&
     pathSegments[1] !== "cadastrar";
   const isBusinessRegistrationRoute = pathname === "/empresas/cadastrar";
   const isStandaloneGlobalSearchRoute = pathname === `/${MODULE_SLUGS.search}`;
-  const isAccountRoute = pathSegments[0] === "conta";
   const isAccountOverview = pathname === ACCOUNT_PATHS.home;
   const accountUsesSettingsShell = ACCOUNT_SETTINGS_SHELL_PATHS.has(pathname);
-  const isPublicPersonalProfileRoute =
-    pathSegments[0] === "u" && pathSegments.length === 2;
-  const usesTerritoryVivoShell =
-    (isCanonicalTerritorialModuleRoute &&
-      !isTerritoryPortalModuleRoute &&
-      !isTerritoryBusinessDetailRoute) ||
-    isAccountRoute ||
-    isPublicPersonalProfileRoute;
 
   const hideGlobalSidebar =
     pathname === "/" ||
@@ -164,6 +128,16 @@ export function AppLayoutSidebar() {
     );
   }
 
+  // Portal territorial, detalhe de empresa e busca standalone declaram o
+  // proprio <main> (portal/detalhe com data-skip-target): o wrapper do
+  // layout vira <div> sem id para nao aninhar landmark nem duplicar o alvo
+  // do skip link global.
+  const hideSidebarChildOwnsMain =
+    isTerritoryPortalModuleRoute ||
+    isTerritoryBusinessDetailRoute ||
+    isStandaloneGlobalSearchRoute;
+  const HideSidebarContentElement = hideSidebarChildOwnsMain ? "div" : "main";
+
   if (hideGlobalSidebar) {
     return (
       <>
@@ -174,8 +148,8 @@ export function AppLayoutSidebar() {
               : "flex h-screen w-full overflow-hidden bg-territory-canvas"
           }
         >
-          <main
-            id="main-content"
+          <HideSidebarContentElement
+            id={hideSidebarChildOwnsMain ? undefined : "main-content"}
             className={
               useDocumentScrollPublicShell
                 ? hideMobileBottomNav
@@ -185,7 +159,7 @@ export function AppLayoutSidebar() {
                   ? "flex-1 overflow-y-auto flex flex-col min-h-0"
                   : "flex-1 overflow-y-auto flex flex-col min-h-0 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
             }
-            tabIndex={-1}
+            tabIndex={hideSidebarChildOwnsMain ? undefined : -1}
           >
             <TerritoryMismatchBanner />
             <div
@@ -195,7 +169,7 @@ export function AppLayoutSidebar() {
             >
               <Outlet />
             </div>
-          </main>
+          </HideSidebarContentElement>
         </div>
         {!hideMobileBottomNav ? (
           <BottomNav

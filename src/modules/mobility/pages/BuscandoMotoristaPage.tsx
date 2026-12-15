@@ -12,6 +12,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { ArrowLeft, Navigation, X, Car } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useMobilidade } from "@/modules/mobility/hooks/useMobilidade";
@@ -414,7 +415,7 @@ export default function BuscandoMotoristaPage() {
       <motion.div
         initial={{ y: 60, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
+        transition={{ duration: MOTION_EXPRESSIVE_DURATION_S.compact, ease: "easeOut" }}
         className={[
           "bg-card z-10 flex flex-col",
           "rounded-t-3xl px-5 pt-5 pb-6",

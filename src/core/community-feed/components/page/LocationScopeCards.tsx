@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { motion } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Building2, MapPin, Home } from "lucide-react";
 import { COMMUNITY_LOCATION_SCOPE_COPY } from "@/core/community-feed/utils/communityCopy";
 import { cn } from "@/shared/utils/cn";
@@ -87,7 +88,7 @@ export function LocationScopeCards({
       className="mb-4 grid grid-cols-3 gap-2 sm:gap-3"
       initial={{ opacity: 0, y: -20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: MOTION_DURATION_S.slow }}
     >
       <LocationScopeCard
         icon={Building2}

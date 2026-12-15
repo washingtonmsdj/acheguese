@@ -46,6 +46,7 @@ import type { Business, BusinessSortOption, HeroStat } from "@/app/features/busi
 import { CategoryCard } from "@/app/features/business-landing/components/cards";
 import { QuickFilterChip } from "@/app/features/business-landing/components/filters/QuickFilterChip";
 import { withQueryParams } from "@/core/landing/utils/landingPresentation";
+import { useToast } from "@/shared/hooks/use-toast";
 
 interface EmpresasLandingPageProps {
   resolved?: ResolvedTerritory;
@@ -220,6 +221,7 @@ export default function EmpresasLandingPage({
   embedded = false,
 }: EmpresasLandingPageProps = {}) {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const { user } = useAuth();
   const territorialContext = useTerritorialContextOptional();
 
@@ -328,16 +330,26 @@ export default function EmpresasLandingPage({
   }, [businessesToShow]);
 
   const buildBusinessUrl = useCallback(
-    (business: Business) =>
-      getBusinessUrl(business, businessUrls.list, businessUrls.canonical),
+    (business: Business) => getBusinessUrl(business, businessUrls.canonical),
     [businessUrls],
   );
 
   const openBusiness = useCallback(
     (business: Business) => {
-      navigate(buildBusinessUrl(business));
+      const url = buildBusinessUrl(business);
+      if (!url) {
+        // Empresa sem URL canônica provada: erro honesto, nunca a lista
+        // fingindo ser o destino do card clicado.
+        toast({
+          title: "Não foi possível abrir a empresa",
+          description: "A página desta empresa ainda não está disponível.",
+          variant: "destructive",
+        });
+        return;
+      }
+      navigate(url);
     },
-    [buildBusinessUrl, navigate],
+    [buildBusinessUrl, navigate, toast],
   );
 
   const handleToggleFilter = useCallback((filterId: string) => {

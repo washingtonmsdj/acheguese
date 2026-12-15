@@ -25,6 +25,8 @@ import {
   AvatarImage,
 } from "@/shared/components/ui/avatar";
 import { Badge } from "@/shared/components/ui/badge";
+import { TABLE_CLASS_NAMES } from "@/shared/constants/table";
+import { cn } from "@/shared/utils/cn";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -298,7 +300,7 @@ export default function AdminServicos() {
           </div>
 
           <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="min-w-[760px] w-full text-sm">
+            <table className={cn(TABLE_CLASS_NAMES.base, "min-w-[760px]")}>
               <thead className="bg-muted/50">
                 <tr>
                   <th className="p-3 text-left">Profissional</th>
@@ -458,7 +460,7 @@ export default function AdminServicos() {
 
         <TabsContent value="reviews" className="space-y-4">
           <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="min-w-[760px] w-full text-sm">
+            <table className={cn(TABLE_CLASS_NAMES.base, "min-w-[760px]")}>
               <thead className="bg-muted/50">
                 <tr>
                   <th className="p-3 text-left">Avaliador</th>

@@ -15,6 +15,7 @@ import { useState, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S, MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import touristHeroBg from '@/assets/tourist-points-hero-bg.jpg';
 import { CanonicalHero } from '@/shared/components/hero/CanonicalHero';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
@@ -99,11 +100,11 @@ const containerVariants = {
 };
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.35 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_EXPRESSIVE_DURATION_S.compact } },
 };
 const fadeIn = {
   hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.5 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_DURATION_S.deliberate } },
 };
 
 // ============================================================================

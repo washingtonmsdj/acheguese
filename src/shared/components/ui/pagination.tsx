@@ -36,8 +36,12 @@ PaginationItem.displayName = "PaginationItem";
 
 type PaginationLinkProps = {
   isActive?: boolean;
+  // href obrigatório: PaginationLink sem destino renderiza <a> morto
+  // (sem foco, sem navegação). Quem só troca de página no cliente usa
+  // href real da página ou um <button>, nunca link sem destino.
+  href: string;
 } & Pick<ButtonProps, "size"> &
-  React.ComponentProps<"a">;
+  Omit<React.ComponentProps<"a">, "href">;
 
 const PaginationLink = ({
   className,

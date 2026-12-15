@@ -11,6 +11,7 @@ import { logger } from '@/shared/utils/logger';
 import React, { useState, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { toast } from "sonner";
 import { useSessionContext } from "@/core/session";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
@@ -322,7 +323,7 @@ export default function NovoClassificadoPage() {
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: MOTION_DURATION_S.normal }}
           className="flex-1 px-4 py-5 pb-28 max-w-3xl mx-auto w-full"
         >
           {/* STEP 1: Info */}

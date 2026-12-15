@@ -99,9 +99,10 @@ export function useBusinessNavigation() {
   );
 
   /**
-   * Gera URL canônica sem navegar.
+   * Gera URL canônica sem navegar. Sem slug/geographic_path retorna null:
+   * a lista genérica não é o destino da empresa (destino fingido).
    */
-  const getBusinessUrl = useCallback((business: BusinessData): string => {
+  const getBusinessUrl = useCallback((business: BusinessData): string | null => {
     if (business.slug && business.geographic_path) {
       return businessUrls.canonical({
         id: business.id ?? "",
@@ -120,11 +121,11 @@ export function useBusinessNavigation() {
         "[useBusinessNavigation] Empresa sem geographic_path para URL canônica:",
         business.id,
       );
-      return businessUrls.list;
+      return null;
     }
 
     logger.warn("[useBusinessNavigation] Empresa sem slug:", business.id);
-    return businessUrls.list;
+    return null;
   }, [businessUrls]);
 
   /**

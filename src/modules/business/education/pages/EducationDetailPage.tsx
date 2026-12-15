@@ -317,6 +317,13 @@ export function EducationDetailPage() {
     );
   }
 
+  // A query já filtra status='published', mas o robots não pode depender
+  // só disso: draft/paused alcançável (cache/preview/fonte futura) é noindex
+  // e não emite BreadcrumbList.
+  const educationRobots = moduleSeoRobots(
+    'education',
+    profile.status !== 'published',
+  );
   const mapsHref = buildGoogleMapsSearchUrl(
     `${institutionName} ${districtLabel} ${cityLabel}`,
   );
@@ -335,7 +342,7 @@ export function EducationDetailPage() {
           }
         />
         <link rel="canonical" href={canonicalUrl} />
-        <meta name="robots" content={moduleSeoRobots('education')} />
+        <meta name="robots" content={educationRobots} />
         <meta property="og:title" content={`${institutionName} - Educação em ${cityLabel} | Acheguese`} />
         <meta
           property="og:description"
@@ -350,7 +357,7 @@ export function EducationDetailPage() {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={`${institutionName} - Educação em ${cityLabel} | Acheguese`} />
         <meta name="twitter:image" content={buildPublicAbsoluteUrl('/og-image.png')} />
-        {moduleSeoRobots('education').startsWith('index') && (
+        {educationRobots.startsWith('index') && (
           <script type="application/ld+json">
             {JSON.stringify(
               generateBreadcrumbSchema([

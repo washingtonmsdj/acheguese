@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { useMemo, useState } from "react";
 import { CanonicalHero } from "@/shared/components/hero/CanonicalHero";
 import { Button } from "@/shared/components/ui/button";
@@ -40,7 +41,7 @@ const fadeUp = {
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.1, duration: 0.5, ease: "easeOut" as const },
+    transition: { delay: i * 0.1, duration: MOTION_DURATION_S.deliberate, ease: "easeOut" as const },
   }),
 };
 
@@ -177,7 +178,7 @@ export default function MobilidadeLandingPage({ resolved }: MobilidadeLandingPag
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: MOTION_DURATION_S.deliberate }}
           >
             <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-foreground mb-2">
               Escolha seu perfil
@@ -254,7 +255,7 @@ export default function MobilidadeLandingPage({ resolved }: MobilidadeLandingPag
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: MOTION_DURATION_S.deliberate }}
           >
             Como funciona
           </motion.h2>
@@ -284,7 +285,7 @@ export default function MobilidadeLandingPage({ resolved }: MobilidadeLandingPag
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: MOTION_DURATION_S.deliberate }}
           >
             Por que usar?
           </motion.h2>
@@ -315,7 +316,7 @@ export default function MobilidadeLandingPage({ resolved }: MobilidadeLandingPag
           initial={{ opacity: 0, scale: 0.96 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
         >
           <h2 className="text-xl md:text-2xl font-bold text-foreground mb-3">
             Pronto para comecar?

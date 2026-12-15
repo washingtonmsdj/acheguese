@@ -58,7 +58,7 @@ export const PostHeader = memo<PostHeaderProps>(
         >
           <AvatarImage
             src={authorAvatar}
-            alt={`Foto de profile de ${authorName}`}
+            alt=""
           />
           <AvatarFallback
             className="text-sm font-semibold"
@@ -66,7 +66,6 @@ export const PostHeader = memo<PostHeaderProps>(
               background: "linear-gradient(135deg, #FF6B35 0%, #F7931E 100%)",
               color: "#FFFFFF",
             }}
-            aria-label={`Iniciais de ${authorName}`}
           >
             {authorInitials}
           </AvatarFallback>

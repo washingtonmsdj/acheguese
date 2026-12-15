@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { CheckCircle, Star, ThumbsUp, User } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Textarea } from '@/shared/components/ui/textarea';
@@ -207,7 +208,7 @@ export function EventReviews({
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
         >
           <div className="mb-8">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-semibold text-primary">
@@ -239,7 +240,7 @@ export function EventReviews({
                       initial={{ width: 0 }}
                       whileInView={{ width: `${percentage}%` }}
                       viewport={{ once: true }}
-                      transition={{ duration: 0.5, delay: stars * 0.1 }}
+                      transition={{ duration: MOTION_DURATION_S.deliberate, delay: stars * 0.1 }}
                       className="h-full bg-amber-400"
                     />
                   </div>

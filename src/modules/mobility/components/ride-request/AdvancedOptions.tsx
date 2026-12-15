@@ -9,6 +9,7 @@
 
 import React, { memo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import {
   ChevronDown,
   CreditCard,
@@ -98,7 +99,7 @@ export const AdvancedOptions = memo<AdvancedOptionsProps>(function AdvancedOptio
         </span>
         <motion.div
           animate={{ rotate: isExpanded ? 180 : 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: MOTION_DURATION_S.normal }}
         >
           <ChevronDown className="h-4 w-4 text-muted-foreground" />
         </motion.div>
@@ -111,7 +112,7 @@ export const AdvancedOptions = memo<AdvancedOptionsProps>(function AdvancedOptio
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: MOTION_DURATION_S.normal }}
             className="overflow-hidden"
           >
             <div className="space-y-4 pt-2">

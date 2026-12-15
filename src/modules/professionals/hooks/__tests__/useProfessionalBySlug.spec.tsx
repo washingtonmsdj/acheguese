@@ -29,6 +29,7 @@ const profile: ProfessionalPublicProfile = {
   service_subcategory: null,
   is_verified: true,
   is_accepting_clients: true,
+  visibility: "public_listed",
   city: "Salvador",
   state: "BA",
   avatar_url: null,

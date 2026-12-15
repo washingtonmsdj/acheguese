@@ -10,6 +10,7 @@
 
 import React, { memo, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { Car, Calendar, Users } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
 import type { RideType } from '@/core/mobility/types';
@@ -136,7 +137,7 @@ export const RideTypeSelector = memo<RideTypeSelectorProps>(function RideTypeSel
                         option.color === 'accent' && 'bg-accent/5',
                         option.color === 'secondary' && 'bg-secondary/5',
                       )}
-                      transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
+                      transition={{ type: 'spring', bounce: 0.2, duration: MOTION_EXPRESSIVE_DURATION_S.extended }}
                     />
                   )}
                 </motion.button>

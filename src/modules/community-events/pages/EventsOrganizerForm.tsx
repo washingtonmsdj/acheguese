@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { ArrowLeft, ArrowRight, Calendar, CheckCircle, Clock, DollarSign, FileText, HelpCircle, Image as ImageIcon, MapPin, Save, Eye } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
@@ -249,7 +250,7 @@ export default function EventsOrganizerForm() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: MOTION_DURATION_S.normal }}
             >
               <div className="mb-6">
                 <h2 className="text-2xl font-bold text-foreground">

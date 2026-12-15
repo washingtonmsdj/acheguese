@@ -23,6 +23,7 @@ import { getBusinessUrl, normalizeRealBusinessEntry } from "@/app/features/busin
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { mapEntityProjection } from "@/core/maps/services/MapEntityProjectionService";
 import type { MapMarker } from "@/core/maps/types/core";
+import { getTerritoryHeroImage } from "@/shared/constants/territoryHeroAssets";
 
 import "./TerritoryPortalPage.css";
 
@@ -118,7 +119,7 @@ export default function TerritoryPortalPage({
 
       return [{
         ...projected,
-        url: getBusinessUrl(business, urls.business, businessUrls.canonical),
+        url: getBusinessUrl(business, businessUrls.canonical) ?? undefined,
         metadata: {
           ...projected.metadata,
           category: getBusinessCategoryLabel(business.category),
@@ -127,7 +128,7 @@ export default function TerritoryPortalPage({
         },
       }];
     }),
-    [businessPreview, businessUrls.canonical, urls.business],
+    [businessPreview, businessUrls.canonical],
   );
   const heroSlug =
     resolvedTerritory?.kind === "group"
@@ -135,14 +136,14 @@ export default function TerritoryPortalPage({
       : resolvedTerritory?.kind === "location"
         ? resolvedTerritory.location.geographic_path?.split("/").filter(Boolean).at(-1)
         : null;
-  const heroImage = heroSlug
-    ? `/territory/heroes/${heroSlug}.jpg`
-    : "/images/home/achegue-se-community-hero-v1.webp";
-  // Variante 768w gerada para todo hero de territorio em public/territory/heroes;
-  // celular baixa a leve, desktop segue no original.
-  const heroImageSrcSet = heroSlug
-    ? `/territory/heroes/${heroSlug}-768.webp 768w, /territory/heroes/${heroSlug}.jpg 1280w`
-    : "/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w";
+  // Só slug com arquivo no manifesto vira hero territorial; territorio
+  // sem hero proprio usa o generico em vez de pedir URL inexistente.
+  const territoryHero = getTerritoryHeroImage(heroSlug);
+  const heroImage =
+    territoryHero?.src ?? "/images/home/achegue-se-community-hero-v1.webp";
+  const heroImageSrcSet =
+    territoryHero?.srcSet ??
+    "/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w";
   const activeViewLabel = {
     home: territoryName,
     map: `Mapa de ${territoryName}`,
@@ -240,13 +241,9 @@ export default function TerritoryPortalPage({
           duas fontes de verdade pro <head> (provado em runtime, SEO
           onda 27 — mesma classe das ondas 24 e 26). */}
 
-      <a className="pt-skip-link" href="#pt-content">
-        Pular para o conteúdo
-      </a>
-
       <PublicBrandHeader urls={urls} scopeLabel={scopeLabel} onSearchSubmit={handleSearchSubmit} />
 
-      <main id="pt-content" tabIndex={-1}>
+      <main id="pt-content" tabIndex={-1} data-skip-target>
         <TerritorialModuleHero
           territory={territoryName}
           module={activeView}
@@ -352,7 +349,6 @@ export default function TerritoryPortalPage({
                   {businessPreview.map((business) => {
                     const href = getBusinessUrl(
                       business,
-                      urls.business,
                       businessUrls.canonical,
                     );
                     const status = business.isOpen
@@ -361,8 +357,8 @@ export default function TerritoryPortalPage({
                         ? "Horário não informado"
                         : "Fechado agora";
 
-                    return (
-                      <Link className="pt-business-preview-card" to={href} key={business.id}>
+                    const cardContent = (
+                      <>
                         <div className="pt-business-preview-media">
                           <span aria-hidden="true"><Store /></span>
                           {business.logoUrl ? (
@@ -385,7 +381,19 @@ export default function TerritoryPortalPage({
                             ) : null}
                           </div>
                         </div>
+                      </>
+                    );
+
+                    // Sem URL canônica provada o card continua visível,
+                    // mas não promete destino: nada de cair na lista.
+                    return href ? (
+                      <Link className="pt-business-preview-card" to={href} key={business.id}>
+                        {cardContent}
                       </Link>
+                    ) : (
+                      <article className="pt-business-preview-card" key={business.id}>
+                        {cardContent}
+                      </article>
                     );
                   })}
                 </div>

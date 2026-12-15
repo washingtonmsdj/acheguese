@@ -109,12 +109,12 @@ export default function ProfilePublicRoute() {
 
   if (isLoading) {
     return (
-      <div className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas">
+      <main className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas">
         <div className="text-center">
           <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-territory-brand border-t-transparent" />
           <p className="text-territory-muted">Carregando perfil...</p>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -125,7 +125,7 @@ export default function ProfilePublicRoute() {
     });
 
     return (
-      <div className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
+      <main className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
         <div className="max-w-md rounded-territory-highlight border border-territory-border bg-territory-surface p-6 text-center sm:p-8" role="alert">
           <p className="text-lg font-semibold text-foreground">
             Não foi possível carregar o perfil
@@ -142,7 +142,7 @@ export default function ProfilePublicRoute() {
             Tentar novamente
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -156,7 +156,7 @@ export default function ProfilePublicRoute() {
     }
 
     return (
-      <div className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
+      <main className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
         <div className="max-w-md rounded-territory-highlight border border-territory-border bg-territory-surface p-6 text-center sm:p-8">
           <p className="text-4xl font-semibold text-territory-muted">404</p>
           <p className="mt-2 text-lg font-semibold text-foreground">
@@ -172,7 +172,7 @@ export default function ProfilePublicRoute() {
             Voltar para início
           </a>
         </div>
-      </div>
+      </main>
     );
   }
 

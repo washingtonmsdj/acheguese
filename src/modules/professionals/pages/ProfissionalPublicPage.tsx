@@ -388,7 +388,12 @@ export default function ProfissionalPublicPage() {
   // robots da raiz) e tinha breadcrumb visual sem o estruturado.
   // Robots pelo mesmo gate das demais superficies standalone de
   // servicos; BreadcrumbList so sai com robots indexavel (ondas 16/17).
-  const professionalRobots = moduleSeoRobots("services");
+  // public_unlisted = acessível por link, fora de listagem/índice: a
+  // entidade vence o gate do módulo (e o JSON-LD, que lê o mesmo robots).
+  const professionalRobots = moduleSeoRobots(
+    "services",
+    profile.visibility !== "public_listed",
+  );
   const professionalCanonicalUrl = buildPublicAbsoluteUrl(
     professionalPublicRoutes.detail({
       state: state ?? "",

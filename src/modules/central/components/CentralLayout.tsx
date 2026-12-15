@@ -42,7 +42,7 @@ export function CentralLayout({
           {!businessWorkspace ? <CentralNavigation businessEnabled={businessEnabled} /> : null}
           <div className="flex-1 flex flex-col min-w-0 w-full">
             <CentralHeader billingEnabled={billingEnabled} brand={brand} showNavigation={!businessWorkspace} />
-            <main id="main-content" className={businessWorkspace ? "flex-1 min-w-0 w-full" : "flex-1 p-4 md:p-6 pb-20 md:pb-6 w-full"}>
+            <main id="main-content" tabIndex={-1} className={businessWorkspace ? "flex-1 min-w-0 w-full" : "flex-1 p-4 md:p-6 pb-20 md:pb-6 w-full"}>
               <Outlet />
             </main>
           </div>

@@ -17,7 +17,7 @@ export function HeroSection({ title, channels = [], publicationsCount = 0 }: Her
 
   return (
     <section className="relative overflow-hidden rounded-xl border bg-card p-4 text-card-foreground sm:rounded-2xl sm:p-6 md:rounded-3xl md:p-8 lg:p-12">
-      <div className="absolute inset-0 opacity-5">
+      <div aria-hidden="true" className="absolute inset-0 opacity-5">
         <div
           className="absolute inset-0"
           style={{

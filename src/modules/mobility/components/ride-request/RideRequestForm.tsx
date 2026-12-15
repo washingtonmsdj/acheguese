@@ -9,6 +9,7 @@
 import { logger } from '@/shared/utils/logger';
 import React, { memo, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Calendar, Car, Loader2, MapPin, Users } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
@@ -153,7 +154,7 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: MOTION_DURATION_S.normal }}
             className="overflow-hidden"
           >
             <BoardingPointsPanel

@@ -45,7 +45,10 @@ export function BusinessLogo({
   initialsClassName,
 }: BusinessLogoProps) {
   const initials = getInitials(name);
-  const ariaLabel = alt || `Logo de ${name}`;
+  // alt="" explícito é decorativo (nome já está em texto ao lado);
+  // só a ausência de alt cai no rótulo padrão.
+  const ariaLabel = alt ?? `Logo de ${name}`;
+  const decorative = ariaLabel.trim() === "";
 
   if (logoUrl) {
     return (
@@ -65,10 +68,13 @@ export function BusinessLogo({
         initialsClassName,
         className
       )}
-      aria-label={ariaLabel}
-      role="img"
+      aria-label={decorative ? undefined : ariaLabel}
+      aria-hidden={decorative || undefined}
+      role={decorative ? undefined : "img"}
     >
-      <span className="text-[0.6em] leading-none">{initials}</span>
+      <span className="text-[0.6em] leading-none" aria-hidden="true">
+        {initials}
+      </span>
     </div>
   );
 }

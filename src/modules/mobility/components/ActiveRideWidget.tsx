@@ -228,7 +228,7 @@ export const ActiveRideWidget = memo(
                         ? ride.passenger?.avatar_url ?? undefined
                         : ride.driver?.profile?.avatar_url ?? undefined
                     }
-                    alt={otherPersonName}
+                    alt=""
                   />
                   <AvatarFallback className="bg-category-mobility/12 text-xs font-semibold text-category-mobility">
                     {otherPersonName.charAt(0)}

@@ -10,6 +10,7 @@ import { ArrowLeft, History, Car, CheckCircle2, Star } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useMobilidade } from "@/modules/mobility/hooks/useMobilidade";
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { cn } from "@/shared/utils/cn";
 import { MobilityOperationalSeo } from "../components/MobilityOperationalSeo";
 
@@ -18,7 +19,7 @@ const fadeUp = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: "easeOut" as const },
+    transition: { duration: MOTION_EXPRESSIVE_DURATION_S.standard, ease: "easeOut" as const },
   },
 };
 

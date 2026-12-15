@@ -10,6 +10,7 @@
 import { Helmet } from 'react-helmet-async';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Map, Home, List, Calendar } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/ui/button';
@@ -57,7 +58,7 @@ export default function EventsMapPage() {
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate }}
               className="text-center"
             >
               {/* Icon */}
@@ -111,7 +112,7 @@ export default function EventsMapPage() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
+            transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.2 }}
             className="absolute inset-0"
           >
             <MapaPageV4

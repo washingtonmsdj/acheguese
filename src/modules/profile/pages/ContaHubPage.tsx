@@ -33,7 +33,11 @@ function GuardCard({
   actions: ReactNode;
 }) {
   return (
-    <div className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4 focus:outline-none"
+    >
       <section className="w-full max-w-lg rounded-territory-highlight border border-territory-border bg-territory-surface p-6 text-center sm:p-8">
         {icon}
         <h1 className="mt-4 font-heading text-xl font-semibold text-territory-ink">
@@ -46,7 +50,7 @@ function GuardCard({
           {actions}
         </div>
       </section>
-    </div>
+    </main>
   );
 }
 
@@ -102,14 +106,18 @@ function ContaHubLivePage() {
 
   if (data.loading && !resolvedProfile) {
     return (
-      <div className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4 focus:outline-none"
+      >
         <div className="space-y-3 text-center" role="status">
           <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-territory-brand border-t-transparent" />
           <p className="text-sm text-territory-muted">
             Organizando sua conta...
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 

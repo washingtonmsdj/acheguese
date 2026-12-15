@@ -556,6 +556,8 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
       ) : null}
 
       <ContentElement
+        id={embedded ? undefined : "main-content"}
+        tabIndex={embedded ? undefined : -1}
         className={
           embedded
             ? "mx-auto w-[min(100%_-_1.5rem,94rem)] pb-24 pt-5 sm:w-[min(100%_-_3rem,94rem)] lg:pb-10"

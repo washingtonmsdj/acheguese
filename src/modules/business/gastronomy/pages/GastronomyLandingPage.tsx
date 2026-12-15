@@ -12,6 +12,7 @@ import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
 import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { MapPin, Search, Store, UtensilsCrossed } from 'lucide-react';
 import { useModuleTerritoryFilter } from '@/core/location';
 import { useAppUrls } from '@/core/routing/hooks';
@@ -53,7 +54,7 @@ import type { DisplayLayout } from './landing/types';
 import { INSECURE_CONTEXT_DESTINATION_MESSAGE } from './landing/constants';
 const fadeIn = {
   hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_EXPRESSIVE_DURATION_S.soft } },
 };
 
 export default function GastronomyLandingPage() {
@@ -301,7 +302,7 @@ export default function GastronomyLandingPage() {
                     onClick={() => handleCuisineFilter(isActive ? '' : cat.cuisineFilter)}
                     className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl border bg-card/80 backdrop-blur-sm transition-colors duration-200 group shrink-0 min-w-[60px] ${cat.bg} ${isActive ? 'ring-2 ring-primary/40' : ''}`}
                   >
-                    <motion.div whileHover={{ rotate: [0, -10, 10, 0] }} transition={{ duration: 0.4 }}>
+                    <motion.div whileHover={{ rotate: [0, -10, 10, 0] }} transition={{ duration: MOTION_EXPRESSIVE_DURATION_S.standard }}>
                       <span className={cat.iconColor}>
                         <Icon />
                       </span>

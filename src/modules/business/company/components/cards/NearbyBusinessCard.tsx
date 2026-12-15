@@ -7,17 +7,15 @@ export function NearbyBusinessCard({
   onClick,
   compact = false,
 }: NearbyBusinessCardProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        'group w-full border border-territory-on-image/10 bg-territory-image-overlay/18 text-left transition-all duration-200 hover:border-territory-action-on-image/24 hover:bg-territory-on-image/[0.05]',
-        compact
-          ? 'rounded-[18px] px-2.5 py-2 [@media(max-height:1100px)]:rounded-[16px] [@media(max-height:1100px)]:px-2 [@media(max-height:1100px)]:py-1.5'
-          : 'rounded-[20px] p-2.5 [@media(max-height:1100px)]:rounded-[16px] [@media(max-height:1100px)]:p-1.5',
-      ].join(' ')}
-    >
+  const className = [
+    'group block w-full border border-territory-on-image/10 bg-territory-image-overlay/18 text-left transition-all duration-200',
+    onClick ? 'hover:border-territory-action-on-image/24 hover:bg-territory-on-image/[0.05]' : '',
+    compact
+      ? 'rounded-[18px] px-2.5 py-2 [@media(max-height:1100px)]:rounded-[16px] [@media(max-height:1100px)]:px-2 [@media(max-height:1100px)]:py-1.5'
+      : 'rounded-[20px] p-2.5 [@media(max-height:1100px)]:rounded-[16px] [@media(max-height:1100px)]:p-1.5',
+  ].join(' ');
+  const content = (
+    <>
       <div className={compact ? 'flex items-center gap-2' : 'flex items-center gap-2.5 [@media(max-height:1100px)]:gap-2'}>
         <div
           className={[
@@ -78,12 +76,24 @@ export function NearbyBusinessCard({
           ) : null}
         </div>
 
-        {!compact ? (
+        {!compact && onClick ? (
           <div className="flex shrink-0 items-center gap-2">
             <ChevronRight className="h-4 w-4 text-territory-on-image/34 transition-colors group-hover:text-territory-action-on-image" />
           </div>
         ) : null}
       </div>
+    </>
+  );
+
+  // Sem destino provado, o card é só informação: botão sem ação (ou
+  // caindo no hub) fingiria um destino que não é o da empresa.
+  if (!onClick) {
+    return <article className={className}>{content}</article>;
+  }
+
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {content}
     </button>
   );
 }

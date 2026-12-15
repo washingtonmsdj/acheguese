@@ -6,6 +6,7 @@
  */
 
 import { AnimatePresence, motion } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { ClassifiedsViewToggle } from "@/modules/classifieds/components/ClassifiedsViewToggle";
 import { AdsGrid, SellersGrid } from "../components/grids";
 import type { ClassifiedsListagemSectionProps } from "./types";
@@ -50,7 +51,7 @@ export function ClassifiedsListagemSection({
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 10 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: MOTION_DURATION_S.normal }}
             >
               <AdsGrid
                 classificados={classificados}
@@ -67,7 +68,7 @@ export function ClassifiedsListagemSection({
               initial={{ opacity: 0, x: 10 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -10 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: MOTION_DURATION_S.normal }}
             >
               <SellersGrid vendedores={vendedores} isLoading={isLoading} />
             </motion.div>

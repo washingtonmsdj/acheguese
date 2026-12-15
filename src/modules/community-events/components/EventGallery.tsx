@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { X, ChevronLeft, ChevronRight, ZoomIn, Download, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
@@ -73,7 +74,7 @@ export function EventGallery({ images, title = 'Galeria de Fotos' }: EventGaller
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: MOTION_DURATION_S.deliberate }}
           >
             {/* Header */}
             <div className="mb-8">
@@ -196,7 +197,7 @@ export function EventGallery({ images, title = 'Galeria de Fotos' }: EventGaller
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: MOTION_DURATION_S.normal }}
               onClick={(e) => e.stopPropagation()}
             />
 

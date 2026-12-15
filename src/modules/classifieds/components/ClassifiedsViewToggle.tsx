@@ -5,6 +5,7 @@
 import { memo } from "react";
 import { ShoppingBag, Store } from "lucide-react";
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { cn } from "@/shared/utils/cn";
 import type { ViewMode } from "@/modules/classifieds/hooks/useClassificadosPage";
 
@@ -56,7 +57,7 @@ export const ClassifiedsViewToggle = memo(function ClassifiedsViewToggle({
               <motion.div
                 layoutId="classifieds-view-toggle"
                 className="absolute inset-0 bg-background rounded-lg shadow-sm"
-                transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+                transition={{ type: "spring", bounce: 0.2, duration: MOTION_EXPRESSIVE_DURATION_S.standard }}
               />
             )}
             <span className="relative flex items-center gap-1.5">

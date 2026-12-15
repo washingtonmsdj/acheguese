@@ -35,7 +35,7 @@ export function TerritoryComingSoon({
         <meta name="robots" content="noindex,follow" />
       </Helmet>
 
-      <main className="mx-auto flex min-h-[70vh] w-[min(100%_-_2.5rem,34rem)] flex-col items-start justify-center gap-5 py-16">
+      <main tabIndex={-1} data-skip-target className="mx-auto flex min-h-[70vh] w-[min(100%_-_2.5rem,34rem)] flex-col items-start justify-center gap-5 py-16">
         <span className="inline-flex items-center gap-2 rounded-full border border-territory-border bg-territory-surface px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-territory-muted">
           <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
           Em breve

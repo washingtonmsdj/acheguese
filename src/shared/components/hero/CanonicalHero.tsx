@@ -17,6 +17,7 @@
 
 import { type ReactNode, type FormEvent } from "react";
 import { motion } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { MapPin, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -37,7 +38,7 @@ const itemVariants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.5, ease: "easeOut" as const },
+    transition: { duration: MOTION_DURATION_S.deliberate, ease: "easeOut" as const },
   },
 };
 
@@ -81,7 +82,13 @@ export interface CanonicalHeroProps {
   /** Subtítulo descritivo */
   subtitle: string;
 
-  /** Imagem de fundo (URL ou import) */
+  /**
+   * Imagem de fundo (URL ou import) — decorativa por contrato.
+   * É foto genérica do módulo sob overlay/gradientes; módulo e
+   * território já são anunciados pelas pills e pelo título, então
+   * ela nunca ganha alt descritivo. Imagem informativa não entra
+   * por aqui: vai no conteúdo, com alt próprio.
+   */
   backgroundImage?: string;
 
   /** Busca */
@@ -170,10 +177,13 @@ export function CanonicalHero({
     >
       {/* ── Background ─────────────────────────────────────────── */}
       {backgroundImage ? (
-        <div className="absolute inset-0">
+        // Fundo decorativo: alt vazio + aria-hidden. O alt antigo
+        // ("Módulo — Território") duplicava as pills/h1 e afirmava
+        // uma foto do território que a imagem genérica não mostra.
+        <div className="absolute inset-0" aria-hidden="true">
           <img
             src={backgroundImage}
-            alt={`${moduleName} — ${displayTerritory}`}
+            alt=""
             className="w-full h-full object-cover"
             width={1920}
             height={isBanner ? 520 : 800}
@@ -225,8 +235,12 @@ export function CanonicalHero({
             className={`${titleClass} ${centered ? "drop-shadow-2xl [text-shadow:_0_2px_12px_rgb(0_0_0_/_80%)]" : ""}`}
           >
             <span className="block">{title}</span>
+            {/* Shimmer é decorativo e infinito: só roda sem preferência
+                de movimento reduzido. Sem animação, o gradiente estático
+                (bg-clip-text) continua legível. Não depender do CSS
+                global de acessibilidade carregar para neutralizar. */}
             {titleHighlight && (
-              <span className="block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent bg-[length:200%_auto] animate-[shimmer_3s_ease-in-out_infinite]">
+              <span className="block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent bg-[length:200%_auto] motion-safe:animate-[shimmer_3s_ease-in-out_infinite]">
                 {titleHighlight}
               </span>
             )}
@@ -337,7 +351,7 @@ export function CanonicalHero({
                 <button
                   key={chip.label}
                   onClick={chip.onClick}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all motion-reduce:transition-none ${
                     chip.isActive
                       ? "bg-primary text-primary-foreground border border-primary shadow-md shadow-primary/20"
                       : "bg-card/80 backdrop-blur-sm border border-border text-muted-foreground hover:border-primary/50 hover:text-primary"
