@@ -38,9 +38,11 @@ describe("SEO standalone restantes + GastronomyDetailSeo (onda 13)", () => {
     expect(read("src/modules/guide/pages/TouristPointsPage.tsx")).toContain(
       "moduleSeoRobots('touristPoints')",
     );
+    // Detalhe soma o veredito de entidade (não-publicado = noindex mesmo
+    // com o módulo ativo); a lista segue só com o gate do módulo.
     expect(
       read("src/modules/guide/pages/TouristPointDetailPage.tsx"),
-    ).toContain("moduleSeoRobots('touristPoints')");
+    ).toContain("displayPoint.status !== 'published'");
     expect(
       read("src/modules/community-events/pages/EventsCalendarPage.tsx"),
     ).toContain("moduleSeoRobots('events')");
@@ -58,12 +60,19 @@ describe("SEO standalone restantes + GastronomyDetailSeo (onda 13)", () => {
       "CommunicationCityPage",
       "CommunicationChannelPage",
       "CommunicationAgentPage",
-      "CommunicationCompanyDetailsPage",
     ]) {
       expect(
         read(`src/modules/communication-territorial/pages/${f}.tsx`),
       ).toContain("moduleSeoRobots('communication')");
     }
+    // Detalhe soma veredito de entidade: canal inativo/inexistente noindex.
+    expect(
+      read(
+        "src/modules/communication-territorial/pages/CommunicationCompanyDetailsPage.tsx",
+      ),
+    ).toContain(
+      "moduleSeoRobots(\n    'communication',\n    !channel || channel.status !== 'active',",
+    );
     for (const f of [
       "CommunicationRequestPage",
       "CommunicationAgentDashboard",
