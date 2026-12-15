@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
 import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import { fetchAllRows, fetchAllRowsInChunks } from "@/shared/utils/exhaustiveRead";
 import { SessionService } from "@/core/session/services/SessionService";
 import { SessionRpcService } from "@/core/session/services/SessionRpcService";
 import { postService } from "@/core/posts/services/PostService";
@@ -256,10 +257,16 @@ export async function getProfilesByIds(ids: string[]): Promise<Profile[]> {
 
   const uniqueIds = [...new Set(ids)];
 
-  const { data, error } = await profileQueriesDb
-    .from<Profile>(PUBLIC_PROFILE_VIEW)
-    .select(PUBLIC_PROFILE_COLUMNS)
-    .in("id", uniqueIds);
+  const { data, error } = await fetchAllRowsInChunks<Profile, string>(
+    uniqueIds,
+    (chunk, from, to) =>
+      profileQueriesDb
+        .from<Profile>(PUBLIC_PROFILE_VIEW)
+        .select(PUBLIC_PROFILE_COLUMNS)
+        .in("id", chunk)
+        .order("id", { ascending: true })
+        .range(from, to),
+  );
 
   if (error) {
     trackError(error as Error, {
@@ -281,10 +288,16 @@ export async function getProfilesSummary(ids: string[]): Promise<ProfileSummary[
 
   const uniqueIds = [...new Set(ids)];
 
-  const { data, error } = await profileQueriesDb
-    .from<Profile>(PUBLIC_PROFILE_VIEW)
-    .select("id, display_name, name, avatar_url, verified")
-    .in("id", uniqueIds);
+  const { data, error } = await fetchAllRowsInChunks<Profile, string>(
+    uniqueIds,
+    (chunk, from, to) =>
+      profileQueriesDb
+        .from<Profile>(PUBLIC_PROFILE_VIEW)
+        .select("id, display_name, name, avatar_url, verified")
+        .in("id", chunk)
+        .order("id", { ascending: true })
+        .range(from, to),
+  );
 
   if (error) {
     trackError(error as Error, {
@@ -313,12 +326,27 @@ export async function getProfilesSummaryExtended(
 
   const uniqueIds = [...new Set(ids)];
 
-  const { data, error } = await supabase
-    .from("public_profiles")
-    .select(
-      "id, display_name, avatar_url, username, public_neighborhood:neighborhood, public_city:city, public_state:state",
-    )
-    .in("id", uniqueIds);
+  const { data, error } = await fetchAllRowsInChunks<
+    {
+      id: string;
+      display_name: string;
+      avatar_url: string | null;
+      username: string;
+      public_neighborhood: string | null;
+      public_city: string | null;
+      public_state: string | null;
+    },
+    string
+  >(uniqueIds, (chunk, from, to) =>
+    supabase
+      .from("public_profiles")
+      .select(
+        "id, display_name, avatar_url, username, public_neighborhood:neighborhood, public_city:city, public_state:state",
+      )
+      .in("id", chunk)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 
   if (error) {
     trackError(error as Error, {
@@ -591,30 +619,26 @@ export async function getProfilesCreatedAtInPeriod(
   startDate: Date,
   endDate: Date,
 ): Promise<string[]> {
-  const pageSize = 1000;
-  const createdAt: string[] = [];
-
   try {
-    for (let from = 0; ; from += pageSize) {
-      const { data, error } = await supabase
+    const { data, error } = await fetchAllRows<{ created_at: string }>((from, to) =>
+      supabase
         .from(TABLE)
         .select("created_at")
         .gte("created_at", startDate.toISOString())
         .lt("created_at", endDate.toISOString())
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
-        .range(from, from + pageSize - 1);
+        .range(from, to) as PromiseLike<{
+        data: Array<{ created_at: string }> | null;
+        error: { message?: string | null; code?: string | null } | null;
+      }>,
+    );
 
-      if (error) {
-        throw error;
-      }
-
-      const page = (data as Array<{ created_at: string }> | null) ?? [];
-      page.forEach((row) => createdAt.push(row.created_at));
-      if (page.length < pageSize) break;
+    if (error) {
+      throw error;
     }
 
-    return createdAt;
+    return (data ?? []).map((row) => row.created_at);
   } catch (error) {
     trackError(error as Error, {
       component: "profile.queries",

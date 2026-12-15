@@ -2,6 +2,7 @@ import { BusinessFavoriteService } from '@/core/business/services/BusinessFavori
 import { supabase } from '@/integrations/supabase';
 import { logger } from '@/shared/utils/logger';
 import { isValidUUID } from '@/shared/utils/validation';
+import { fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
 
 export interface FavoriteBusiness {
   favorite_id: string;
@@ -71,9 +72,12 @@ export class FavoritesQueryService {
 
     const businessIds = favoriteRows.map((favorite) => favorite.business_id);
     const [businessResult, gastronomyResult] = await Promise.all([
-      supabase
-        .from('business_data')
-        .select(`
+      fetchAllRowsInChunks<FavoriteBusinessDataRow, string>(
+        [...new Set(businessIds)],
+        (chunk, from, to) =>
+          supabase
+            .from('business_data')
+            .select(`
           id,
           business_name,
           slug,
@@ -84,12 +88,21 @@ export class FavoritesQueryService {
           metadata,
           location:locations!location_id(geographic_path)
         `)
-        .in('id', businessIds)
-        .eq('status', 'active'),
-      supabase
-        .from('gastronomy_profiles')
-        .select('business_id, cuisine_type, delivery_enabled, price_range')
-        .in('business_id', businessIds),
+            .in('id', chunk)
+            .eq('status', 'active')
+            .order('id', { ascending: true })
+            .range(from, to),
+      ),
+      fetchAllRowsInChunks<FavoriteGastronomyProfileRow, string>(
+        [...new Set(businessIds)],
+        (chunk, from, to) =>
+          supabase
+            .from('gastronomy_profiles')
+            .select('business_id, cuisine_type, delivery_enabled, price_range')
+            .in('business_id', chunk)
+            .order('business_id', { ascending: true })
+            .range(from, to),
+      ),
     ]);
 
     if (businessResult.error) throw businessResult.error;

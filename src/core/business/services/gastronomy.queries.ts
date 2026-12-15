@@ -13,6 +13,7 @@ import type { TerritoryFilter } from '@/core/location/types';
 import { resolveLocationDescendants } from '@/core/location/utils/resolveLocationDescendants';
 import { profileService } from '@/core/profiles/services/ProfileService';
 import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import { fetchAllRows, fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
 import {
   isValidId,
   isValidTerritoryParams,
@@ -58,6 +59,22 @@ type GastronomyQueriesDbClient = {
 
 const gastronomyQueriesDb = supabase as unknown as GastronomyQueriesDbClient;
 
+/**
+ * Colunas publicas de gastronomy_profiles (contrato GastronomyProfile).
+ * Lista explicita em vez de select('*'): plan_tier/capabilities/
+ * versao de nicho sao internas e nao saem na leitura publica.
+ * Coluna publica nova entra nesta lista e no snapshot juntos.
+ * metadata ainda sai crua neste recorte (freeze do inspetor
+ * #660): a projecao sanitizada da fase 6 troca esta coluna
+ * depois do expand aplicado e do smoke.
+ */
+export const PUBLIC_GASTRONOMY_PROFILE_COLUMNS =
+  'id, business_id, niche_key, cuisine_type, cuisine_subtypes, price_range, ' +
+  'delivery_enabled, takeout_enabled, dine_in_enabled, delivery_fee, ' +
+  'delivery_time_min, delivery_time_max, minimum_order, accepts_reservations, ' +
+  'has_parking, has_wifi, has_accessibility, has_kids_area, has_live_music, ' +
+  'seating_capacity, status, metadata, created_at, updated_at';
+
 // ============================================================
 // HELPERS INTERNOS
 // ============================================================
@@ -67,7 +84,7 @@ async function fetchActiveGastronomyProfileByBusinessDataId(
 ): Promise<GastronomyProfile | null> {
   const { data, error } = await gastronomyQueriesDb
     .from<GastronomyProfile>('gastronomy_profiles')
-    .select('*')
+    .select(PUBLIC_GASTRONOMY_PROFILE_COLUMNS)
     .eq('business_id', businessDataId)
     .eq('status', 'active')
     .maybeSingle();
@@ -78,6 +95,28 @@ async function fetchActiveGastronomyProfileByBusinessDataId(
   }
 
   return data;
+}
+
+
+async function fetchActiveGastronomyProfilesByBusinessIds(
+  businessIds: string[],
+): Promise<GastronomyProfile[]> {
+  const { data, error } = await fetchAllRowsInChunks<GastronomyProfile, string>(
+    [...new Set(businessIds)],
+    (chunk, from, to) =>
+      gastronomyQueriesDb
+        .from<GastronomyProfile>('gastronomy_profiles')
+        .select(PUBLIC_GASTRONOMY_PROFILE_COLUMNS)
+        .in('business_id', chunk)
+        .eq('status', 'active')
+        .order('business_id', { ascending: true })
+        .range(from, to),
+  );
+  if (error) {
+    logger.error('[GastronomyQueries] Error fetching gastronomy profiles:', error);
+    return [];
+  }
+  return data || [];
 }
 
 /**
@@ -211,9 +250,11 @@ async function fetchBusinessDataRecords(params: {
 
   let effectiveBusinessIds = businessIds;
   if (!effectiveBusinessIds) {
-    const { data: gastronomyProfiles, error: profileError } = await buildProfilesQuery(
-      filters,
-      'business_id',
+    const { data: gastronomyProfiles, error: profileError } = await fetchAllRows(
+      (from, to) =>
+        buildProfilesQuery(filters, 'business_id')
+          .order('business_id', { ascending: true })
+          .range(from, to),
     );
 
     if (profileError) {
@@ -228,45 +269,73 @@ async function fetchBusinessDataRecords(params: {
     return [];
   }
 
-  let query = gastronomyQueriesDb
-    .from<BusinessRow>('business_data')
-    .select(`
+  const territoryFilter = await resolveHierarchicalTerritoryFilter(filters.territoryFilter);
+  const buildQuery = (chunk: string[]) => {
+    let query = gastronomyQueriesDb
+      .from<BusinessRow>('business_data')
+      .select(`
       *,
       address:addresses!address_id(*),
       location:locations!location_id(*)
     `)
-    .eq('status', 'active')
-    .in('id', effectiveBusinessIds)
-    .in('business_role', ['standalone', 'branch']);
+      .eq('status', 'active')
+      .in('id', chunk)
+      .in('business_role', ['standalone', 'branch']);
 
-  const territoryFilter = await resolveHierarchicalTerritoryFilter(filters.territoryFilter);
-  if (territoryFilter && territoryFilter.scope !== 'none') {
-    query = applyTerritoryFilter(query, territoryFilter);
-  }
-
-  if (filters.search) {
-    const sanitizedSearch = sanitizeForILike(filters.search);
-    if (sanitizedSearch) {
-      query = query.or(
-        `business_name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
-      );
+    if (territoryFilter && territoryFilter.scope !== 'none') {
+      query = applyTerritoryFilter(query, territoryFilter);
     }
+
+    if (filters.search) {
+      const sanitizedSearch = sanitizeForILike(filters.search);
+      if (sanitizedSearch) {
+        query = query.or(
+          `business_name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
+        );
+      }
+    }
+
+    return query
+      .order('is_premium', { ascending: false })
+      .order('rating', { ascending: false })
+      .order('id', { ascending: true });
+  };
+
+  const isPaged = typeof pageParam === 'number' && typeof pageSize === 'number';
+  if (isPaged && effectiveBusinessIds.length <= 100) {
+    const { data, error } = await buildQuery(effectiveBusinessIds).range(
+      pageParam * pageSize,
+      (pageParam + 1) * pageSize - 1,
+    );
+    if (error) {
+      logger.error('[GastronomyQueries] Error fetching business_data:', error);
+      return [];
+    }
+    return (data || []) as BusinessRow[];
   }
 
-  query = query.order('is_premium', { ascending: false }).order('rating', { ascending: false });
-
-  if (typeof pageParam === 'number' && typeof pageSize === 'number') {
-    query = query.range(pageParam * pageSize, (pageParam + 1) * pageSize - 1);
-  }
-
-  const { data, error } = await query;
+  // Sem pagina declarada (ou pagina sobre ids demais para uma URL so):
+  // conjunto inteiro por lote, ordem global reaplicada no cliente e a
+  // pagina cortada depois — nunca truncamento silencioso do PostgREST.
+  const { data, error } = await fetchAllRowsInChunks<BusinessRow, string>(
+    [...new Set(effectiveBusinessIds)],
+    (chunk, from, to) => buildQuery(chunk).range(from, to),
+  );
 
   if (error) {
     logger.error('[GastronomyQueries] Error fetching business_data:', error);
     return [];
   }
 
-  return (data || []) as BusinessRow[];
+  const sorted = [...(data || [])].sort((a, b) => {
+    const premiumA = (a as { is_premium?: boolean }).is_premium ? 1 : 0;
+    const premiumB = (b as { is_premium?: boolean }).is_premium ? 1 : 0;
+    const ratingA = typeof a.rating === 'number' ? a.rating : 0;
+    const ratingB = typeof b.rating === 'number' ? b.rating : 0;
+    return premiumB - premiumA || ratingB - ratingA || a.id.localeCompare(b.id);
+  });
+
+  return isPaged ? sorted.slice(pageParam * pageSize, (pageParam + 1) * pageSize) : sorted;
 }
 
 // ============================================================
@@ -437,11 +506,7 @@ export async function getGastronomyBusinessesList(params: {
 
     // Carregar todos os perfis gastronomicos de uma vez
     const businessIds = records.map((r) => r.id);
-    const { data: profiles } = await gastronomyQueriesDb
-      .from<GastronomyProfile>('gastronomy_profiles')
-      .select('*')
-      .in('business_id', businessIds)
-      .eq('status', 'active');
+    const profiles = await fetchActiveGastronomyProfilesByBusinessIds(businessIds);
 
     const profilesMap = new Map(
       (profiles || []).map((profile) => [profile.business_id, profile]),
@@ -488,11 +553,7 @@ export async function getGastronomyBusinesses(
     }
 
     const businessIds = records.map((r) => r.id);
-    const { data: profiles } = await gastronomyQueriesDb
-      .from<GastronomyProfile>('gastronomy_profiles')
-      .select('*')
-      .in('business_id', businessIds)
-      .eq('status', 'active');
+    const profiles = await fetchActiveGastronomyProfilesByBusinessIds(businessIds);
 
     const profilesMap = new Map(
       (profiles || []).map((profile) => [profile.business_id, profile]),
@@ -538,11 +599,7 @@ export async function getGastronomyBusinessesByIds(businessIds: string[]): Promi
     }
 
     const resultBusinessIds = records.map((r) => r.id);
-    const { data: profiles } = await gastronomyQueriesDb
-      .from<GastronomyProfile>('gastronomy_profiles')
-      .select('*')
-      .in('business_id', resultBusinessIds)
-      .eq('status', 'active');
+    const profiles = await fetchActiveGastronomyProfilesByBusinessIds(resultBusinessIds);
 
     const profilesMap = new Map(
       (profiles || []).map((profile) => [profile.business_id, profile]),
