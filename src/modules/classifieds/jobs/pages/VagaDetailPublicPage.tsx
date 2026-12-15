@@ -776,7 +776,7 @@ export default function VagaDetailPublicPage() {
               <h2 className="text-lg font-semibold text-foreground mb-4">
                 Sobre a vaga
               </h2>
-              <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-line">
+              <div className="text-muted-foreground whitespace-pre-line">
                 {vaga.descricao}
               </div>
             </motion.div>
