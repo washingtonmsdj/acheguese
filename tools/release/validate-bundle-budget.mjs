@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
 // Bundle budget gate (Canonical Release Build Preflight + Vercel build).
@@ -232,7 +233,11 @@ export function validateBundleBudget(distDir = "dist") {
   return { failures, report };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
   const distDir = process.argv[2] ?? "dist";
   const result = validateBundleBudget(distDir);
   const failures = Array.isArray(result) ? result : result.failures;

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Gate fail-closed de exposicao de sourcemaps no dist publicavel.
 //
@@ -83,7 +84,11 @@ export function validateNoExposedSourcemaps(distDir) {
   return { failures };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
   const distDir = process.argv[2] ?? "dist";
   const { failures } = validateNoExposedSourcemaps(distDir);
 

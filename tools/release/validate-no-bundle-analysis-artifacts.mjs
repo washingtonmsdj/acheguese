@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Gate fail-closed de artefatos de analise de bundle no dist publicavel.
 //
@@ -84,7 +85,11 @@ export function validateNoBundleAnalysisArtifacts(distDir) {
   return { failures };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
   const distDir = process.argv[2] ?? "dist";
   const { failures } = validateNoBundleAnalysisArtifacts(distDir);
 
