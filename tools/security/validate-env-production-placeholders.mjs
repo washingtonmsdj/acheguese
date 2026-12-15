@@ -8,7 +8,9 @@ import { pathToFileURL } from "node:url";
 const FORBIDDEN_VALUE_PATTERNS = [
   { id: "jwt", regex: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/ },
   { id: "supabase-secret-key", regex: /sb_secret_[A-Za-z0-9_-]{10,}/ },
-  { id: "postgres-url-com-senha", regex: /postgres(?:ql)?:\/\/[^:\s/]+:[^@\s/]+@/ },
+  // Qualquer scheme com credencial embutida (postgres, redis, https, amqp...),
+  // incluindo a forma sem usuario (redis://:senha@host).
+  { id: "url-com-credencial", regex: /[a-z][a-z0-9+.-]*:\/\/(?:[^:\s/@]+)?:[^@\s/]+@/i },
   { id: "service-role", regex: /service_role/i },
   { id: "private-key", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { id: "stripe-live", regex: /sk_live_[A-Za-z0-9]{10,}/ },
@@ -17,17 +19,24 @@ const FORBIDDEN_VALUE_PATTERNS = [
   { id: "slack-token", regex: /xox[baprs]-[A-Za-z0-9-]{10,}/ },
 ];
 
-const SENSITIVE_KEY = /(SECRET|PASSWORD|PASSWD|TOKEN|PRIVATE|SERVICE_ROLE|DATABASE_URL|DB_URL|API_KEY|ACCESS_KEY|CREDENTIAL)/;
-// Chaves públicas de browser, restritas por origem no provider.
-const PUBLIC_BROWSER_KEY = /^VITE_.*(PUBLISHABLE_KEY|SITE_KEY|MAPS_API_KEY|ADSENSE_CLIENT_ID)$/;
+// Case-insensitive: chave minuscula tambem e lida por parte do tooling.
+// _KEY generico cobre SIGNING_KEY/ENCRYPTION_KEY/SESSION_KEY; SERVICE_ACCOUNT
+// cobre o JSON de credencial do Firebase presente no proprio arquivo.
+const SENSITIVE_KEY =
+  /(SECRET|PASSWORD|PASSWD|TOKEN|PRIVATE|SERVICE_ROLE|SERVICE_ACCOUNT|DATABASE_URL|DB_URL|CREDENTIAL|SIGNING|ENCRYPTION|_KEY$|_KEY_)/i;
+// Chaves públicas de browser, restritas por origem no provider, e chave
+// publica por desenho (ex.: VAPID_PUBLIC_KEY).
+const PUBLIC_BROWSER_KEY = /^VITE_.*(PUBLISHABLE_KEY|SITE_KEY|MAPS_API_KEY|ADSENSE_CLIENT_ID)$/i;
+const PUBLIC_KEY = /PUBLIC_KEY$/i;
 
 export function isPlaceholderValue(value) {
   const v = value.trim().replace(/^["']|["']$/g, "");
   return (
     v === "" ||
     /^your[_-]/i.test(v) ||
-    /placeholder/i.test(v) ||
-    /example/i.test(v) ||
+    // Placeholder precisa ser palavra delimitada: substring solta dentro de
+    // um segredo real (sk_live_exampleFAKE...) nao desculpa o valor.
+    /(^|[_-])(placeholder|example)([_-]|$)/i.test(v) ||
     /^change[_-]?me$/i.test(v) ||
     /^x{3,}$/i.test(v) ||
     /^<[^>]+>$/.test(v) ||
@@ -47,14 +56,24 @@ export function validateEnvProduction(content) {
       return;
     }
     const [, key, rawValue] = match;
-    const value = rawValue.trim().replace(/^["']|["']$/g, "");
+    // Comentario inline de valor nao-citado nao faz parte do valor: sem
+    // remover, "segredo # placeholder" passava como placeholder.
+    const unquoted = rawValue.trim();
+    const withoutComment = /^["']/.test(unquoted)
+      ? unquoted
+      : unquoted.replace(/\s+#.*$/, "");
+    const value = withoutComment.trim().replace(/^["']|["']$/g, "");
     for (const { id, regex } of FORBIDDEN_VALUE_PATTERNS) {
-      if (regex.test(value) && !isPlaceholderValue(value)) {
+      // Padrao proibido nao e desculpado por parecer placeholder: placeholder
+      // legitimo nao casa formato de segredo real.
+      if (regex.test(value)) {
         violations.push({ line: index + 1, key, reason: `valor casa padrao proibido: ${id}` });
       }
     }
     const sensitive =
-      SENSITIVE_KEY.test(key) && !PUBLIC_BROWSER_KEY.test(key);
+      SENSITIVE_KEY.test(key) &&
+      !PUBLIC_BROWSER_KEY.test(key) &&
+      !PUBLIC_KEY.test(key);
     if (sensitive && !isPlaceholderValue(value)) {
       violations.push({
         line: index + 1,
@@ -67,21 +86,30 @@ export function validateEnvProduction(content) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const path = process.argv[2] ?? ".env.production";
-  let content;
-  try {
-    content = readFileSync(path, "utf8");
-  } catch {
-    console.error(`FAIL: nao foi possivel ler ${path}`);
-    process.exit(1);
-  }
-  const violations = validateEnvProduction(content);
-  if (violations.length > 0) {
-    console.error(`FAIL: ${path} contem segredo nao-placeholder (valores omitidos):`);
-    for (const v of violations) {
-      console.error(`  linha ${v.line}${v.key ? ` ${v.key}` : ""}: ${v.reason}`);
+  // Sem argumento, cobre os dois env versionados (.env e .env.production);
+  // com argumentos, valida cada caminho dado.
+  const paths = process.argv.slice(2);
+  const targets = paths.length > 0 ? paths : [".env.production", ".env"];
+  let failed = false;
+  for (const path of targets) {
+    let content;
+    try {
+      content = readFileSync(path, "utf8");
+    } catch {
+      console.error(`FAIL: nao foi possivel ler ${path}`);
+      failed = true;
+      continue;
     }
-    process.exit(1);
+    const violations = validateEnvProduction(content);
+    if (violations.length > 0) {
+      failed = true;
+      console.error(`FAIL: ${path} contem segredo nao-placeholder (valores omitidos):`);
+      for (const v of violations) {
+        console.error(`  linha ${v.line}${v.key ? ` ${v.key}` : ""}: ${v.reason}`);
+      }
+    } else {
+      console.log(`PASS: ${path} sem segredo nao-placeholder.`);
+    }
   }
-  console.log(`PASS: ${path} sem segredo nao-placeholder.`);
+  if (failed) process.exit(1);
 }
