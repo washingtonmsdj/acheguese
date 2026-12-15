@@ -214,10 +214,10 @@
     {
       "section": "analytics",
       "sources": ["public.analytics_events", "public.analytics_sessions"],
-      "scope": "rows-where-user_id-is-subject",
+      "scope": "rows-where-user_id-is-subject-or-null-user-session-bound-to-subject",
       "includePolicy": "event-session-time-device-and-location-subject-fields",
-      "exclude": ["raw metadata", "properties not explicitly allowlisted"],
-      "notes": "Do not pass arbitrary analytics metadata through to the export."
+      "exclude": ["raw metadata", "properties not explicitly allowlisted", "events of another identified subject sharing a session_id"],
+      "notes": "Anonymous events (user_id NULL) in a session bound to the subject in analytics_sessions are subject data: the erasure purge deletes them through the same session linkage, so export must include them or the pre-erasure export is incomplete. Session linkage only ever pulls user_id NULL rows, never another identified subject's events. Do not pass arbitrary analytics metadata through to the export."
     },
     {
       "section": "pii_access_summary",
@@ -274,6 +274,14 @@
       "include": [],
       "exclude": ["all"],
       "notes": "Excluded from self-service export until an explicit query includes only rows bound to the authenticated subject by validated user_id. Public requests with user_id=NULL must never be correlated by requester_email; those remain available through the controlled DPO case workflow. Lifecycle events are internal case-governance records and remain excluded with the parent ledger."
+    },
+    {
+      "section": "education_leads_and_analytics",
+      "sources": ["public.education_leads", "public.education_lead_events", "public.education_analytics_events"],
+      "scope": "excluded",
+      "include": [],
+      "exclude": ["all"],
+      "notes": "Education leads carry guardian/child data with no validated subject user_id (owner_user_id is the institution manager, not the data subject) and education analytics events link only by lead_id/session_id in a separate namespace. Self-service export must never correlate these rows to the authenticated subject by email or phone; access/erasure for a guardian goes through the controlled DPO case workflow with identity verification. The subject analytics purge already accepts verified lead/session selectors from that workflow."
     },
     {
       "section": "internal_logs",

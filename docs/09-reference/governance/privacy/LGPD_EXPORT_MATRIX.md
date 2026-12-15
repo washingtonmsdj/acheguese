@@ -85,6 +85,10 @@ O titular pode receber os dados que ele próprio enviou em reports: motivo, desc
 
 Eventos/uso ligados ao `user_id` podem ser exportados por campos explícitos. Metadata/properties arbitrários não devem ser repassados em bloco. Prompts e resultados gerados pelo próprio usuário podem entrar; custos internos, request IDs e raciocínio de moderação interno ficam fora.
 
+Eventos anônimos (`user_id` NULL) emitidos numa sessão depois vinculada ao titular em `analytics_sessions` também são dado do titular e entram no export: o purge de eliminação apaga essas linhas pelo mesmo vínculo de sessão, então exportar só `user_id = titular` entregaria um arquivo incompleto justamente antes da eliminação. O vínculo de sessão só puxa linhas com `user_id` NULL — sessão compartilhada/reutilizada nunca pode trazer eventos de outro titular identificado.
+
+`education_leads`, `education_lead_events` e `education_analytics_events` estão **classificados e excluídos do self-service**: o lead guarda dados de responsável/criança sem `user_id` validado do titular (`owner_user_id` é o gestor da instituição) e o analytics de educação liga só por `lead_id`/`session_id` em namespace separado. Nunca correlacionar por email/telefone com a conta autenticada; acesso/eliminação do responsável passa pelo fluxo controlado do DPO com verificação de identidade, que é quem fornece os seletores verificados ao purge.
+
 ### PII access log
 
 Fornecer resumo de acesso relativo ao titular (`table_name`, `field_name`, operação, motivo/categoria, data, source e retention). IDs de funcionários/admins, IPs, session IDs e amostras internas devem ser removidos.
