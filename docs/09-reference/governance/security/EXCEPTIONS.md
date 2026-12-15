@@ -1,7 +1,16 @@
 # Security Exceptions
 
 Status: ativo
-Data: 2026-08-11
+Data: 2026-12-14
+
+> **Expiracoes vencidas aguardando renovacao do dono (2026-12-14):** todas as
+> excecoes abertas abaixo estao vencidas (`Valida ate` entre 2026-09-10 e
+> 2026-10-15). Renovacao exige revalidacao remota (Advisor/preflight PostGIS,
+> probes PostgREST/Poll) e decisao do dono; nao renovar automaticamente nem
+> editar data sem evidencia. Ate la, `validate:free-release-governance` e
+> `validate:poll:advisor-mappings` permanecem bloqueados por expiracao, e o
+> ratchet em `tests/security/security-exceptions-register.test.ts` congela o
+> conjunto vencido para nenhuma expiracao nova passar silenciosa.
 
 Excecao de seguranca e um desvio temporario, visivel e justificado. Ela nao e
 atalho permanente nem permissao para gambiarra.
@@ -54,6 +63,41 @@ Validacao: local | remota
 ### Evidencias
 ```
 
+## Auditoria De Renovacao 2026-12-14
+
+Auditoria local do registro em 2026-12-14: as sete excecoes abaixo continuam
+com `Status: aberta`, mas todas estao vencidas. Nenhuma data foi prorrogada
+nesta auditoria e nenhuma renovacao foi aprovada. Em especial, o plano
+Supabase nao foi decidido aqui: HIBP nativo e PostGIS dependem de decisao do
+dono sobre plano/janela de plataforma, e os textos originais proibem renovacao
+automatica. Ate haver decisao do dono com evidencia nova, o estado honesto de
+cada uma e `VENCIDA_AGUARDANDO_DECISAO`, nao excecao valida.
+
+| Excecao | Valida ate | Dias vencida em 2026-12-14 | Evidencia exigida para renovar ou fechar |
+| --- | --- | ---: | --- |
+| EXC-2026-08-11-AUTH-HIBP-FREE-PLAN | 2026-09-10 | 95 | Decisao do dono sobre o plano; se houver HIBP nativo, habilitar e reexecutar o Advisor; se nao, nova excecao aprovada pelo dono |
+| EXC-2026-08-11-POSTGIS-PUBLIC-SURFACE | 2026-09-10 | 95 | Decisao do dono sobre plano/janela de plataforma, preflight read-only e Advisor remotos novos |
+| EXC-2026-08-12-POLL-GET-ANON-SECURITY-DEFINER | 2026-09-11 | 94 | Recertificacao remota individual: fingerprint, grants, DTO/visibilidade e cache key do Advisor |
+| EXC-2026-08-12-POLL-GET-AUTH-SECURITY-DEFINER | 2026-09-11 | 94 | Recertificacao remota individual: fingerprint, grants, DTO/visibilidade e cache key do Advisor |
+| EXC-2026-08-12-POLL-CREATE-AUTH-SECURITY-DEFINER | 2026-09-11 | 94 | Recertificacao remota individual: fingerprint, grants, ownership/residencia/payload e cache key do Advisor |
+| EXC-2026-08-12-POLL-VOTE-AUTH-SECURITY-DEFINER | 2026-09-11 | 94 | Recertificacao remota individual: fingerprint, grants, politica territorial, rollout e matriz ALLOW/DENY |
+| EXC-2026-07-15-POSTGREST-SECURITY-DEFINER-COMMANDS | 2026-10-15 | 60 | Revisao trimestral por assinatura com probes remotos novos; sem wildcard para funcao nova |
+
+Notas da auditoria:
+
+- `FREE_RELEASE_GOVERNANCE.json` e `POLL_RPC_ADVISOR_MAPPINGS.json` mantem as
+  datas vencidas originais de proposito; alterar `validUntil` sem evidencia
+  nova seria renovacao disfarcada.
+- O snapshot de recovery da janela Free venceu em 2026-08-15; ele nao prova
+  freshness do remoto atual.
+- A excecao do `braces` foi fechada nesta mesma auditoria como obsoleta
+  (advisory retirado em 2026-10-23, apos a expiracao de 2026-10-17); por isso
+  ela nao entra nesta tabela, que lista somente excecoes abertas vencidas.
+- Renovar qualquer linha exige atualizar, no mesmo PR, a data, as evidencias
+  e esta tabela; o guard
+  `tests/security/governance-exceptions-expiry.test.ts` reprova excecao aberta
+  vencida fora da tabela e linha da tabela que ja nao esteja vencida.
+
 ## Excecoes Ativas
 
 ## EXC-2026-07-15-POSTGREST-SECURITY-DEFINER-COMMANDS
@@ -94,15 +138,27 @@ grant direto. Probes remotos cobrem anonymous, usuario comum, admin, identidade
 forjada e contexto inexistente nos dominios Trust, Reviews, Messaging,
 Community, Moderation, Favorites, Notifications e Safety.
 
-Somente quatro RPCs sao anonimos: dois agregados publicos sem eventos/linhas
-privadas, a leitura Safety por token aleatorio e a projecao territorial
-consentida de Profile. O registro usa cache keys exatas; nao existe wildcard
-para novas funcoes.
+Somente quatro RPCs sao anonimos nesta excecao: dois agregados publicos sem
+eventos/linhas privadas (Trust de profissional e rating de corrida), a
+projecao territorial consentida de Profile e a ingestao bounded de Analytics.
+A leitura Safety por token aleatorio saiu do registro em 2026-10-05, quando os
+grants de cliente Safety/Mobility foram fechados com os modulos pausados
+(anon SECURITY DEFINER 9 -> 8 no Advisor). O registro usa cache keys exatas;
+nao existe wildcard para novas funcoes.
 
 Os quatro mappings de Poll abaixo sao excecoes individualizadas e nao usam
 esta excecao como wildcard: cada role, assinatura, fingerprint, grant,
 justificativa e trigger de revalidacao esta registrado em
 `POLL_RPC_ADVISOR_MAPPINGS.json`.
+
+Recertificacao estatica 2026-12-14: grants conferidos nas migrations
+(GET anon+authenticated; CREATE/VOTE somente authenticated; PUBLIC
+revogado), mas o registro venceu em 2026-09-11 e os fingerprints sao
+anteriores ao hardening de `statement_timeout` de 2026-09-26
+(`20260926013000`/`20260926014500`), que altera `pg_get_functiondef`.
+O validador deve seguir reprovando `MAPPING_REGISTER_EXPIRED` ate a
+recaptura remota de fingerprint/grants e a repeticao dos probes; nao
+renovar `validUntil` sem essa prova.
 
 ### Plano De Remocao
 
@@ -634,13 +690,15 @@ relatorio canonico:
 
 ## EXC-2026-10-02-BRACES-TAILWIND3-DEV-ONLY
 
-Status: aberta
+Status: fechada
 Risco: High
 Area: Other
 Responsavel: Tech/security owner
 Criada em: 2026-10-02
 Valida ate: 2026-10-17
 Validacao: local
+Estado de encerramento: OBSOLETE_ADVISORY_WITHDRAWN
+Encerrada em: 2026-12-14
 
 ### Contexto
 
@@ -695,3 +753,20 @@ A validade termina em 2026-10-17 mesmo sem evento externo.
 - `DEPENDENCY_AUDIT_RESIDUALS.json` registra o residual executavel;
 - `tests/security/dependency-audit-residuals.test.ts` impede ampliacao
   silenciosa da excecao.
+- Encerramento em 2026-12-14: o advisory `GHSA-vfj7-8cjw-p6xm`
+  (CVE-2026-93687) foi retirado (withdrawn) da GitHub Advisory Database em
+  2026-10-23, apos a expiracao desta excecao em 2026-10-17:
+  https://github.com/advisories/GHSA-vfj7-8cjw-p6xm
+- `DEPENDENCY_AUDIT_RESIDUALS.json` esta zerado
+  (`expectedVulnerabilitySeverities: {}`, `residuals: []`) e o
+  `security-scan` passou verde sem residual governado, o que so e possivel
+  com o full-tree audit limpo para este advisory.
+- Lockfile conferido em 2026-12-14 (main `2a8c041`): `braces@3.0.3`
+  continua presente apenas como `dev=true`, via `chokidar@3.6.0` e
+  `micromatch@4.0.8`, ambos `dev=true`; `tailwindcss@3.4.19`,
+  `fast-glob@3.3.3`, `lovable-tagger@1.3.5` e `tailwindcss-animate@1.0.7`
+  tambem permanecem `dev=true`. Nenhum pacote afetado entrou no grafo de
+  producao.
+- Se o advisory for republicado ou um novo advisory cobrir `braces`, o
+  validator de residuals volta a bloquear o CI e uma excecao nova, com
+  vigencia propria, deve ser aberta; esta nao deve ser reaberta.

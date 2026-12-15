@@ -2104,9 +2104,11 @@ describe("Security Authority exception register", () => {
   it("keeps referenced exception ids defined in the canonical register", () => {
     const registerMarkdown = readMarkdown(exceptionRegisterPath);
     const definedIds = new Set(extractConcreteExceptionIds(registerMarkdown));
+    // docs/01-product/STATUS.md was retired as an obsolete status snapshot
+    // and later removed from the active tree; it is no longer a source of
+    // exception references. Do not re-add a tombstone path here.
     const documentsWithExceptionReferences = [
       exceptionRegisterPath,
-      join(repoRoot, "docs", "01-product", "STATUS.md"),
       join(
         repoRoot,
         "docs",
@@ -2163,6 +2165,10 @@ describe("Security Authority exception register", () => {
       schemaVersion?: string;
       sourceCommand?: string;
       updatedAt?: string;
+      snapshotEvidence?: {
+        observedAnonymousSecurityDefinerCount?: number;
+        observedAuthenticatedSecurityDefinerCountCurrent?: number;
+      };
     }>(advisorResidualRegisterPath);
 
     expect(residualRegister.schemaVersion).toBe(
@@ -2216,11 +2222,23 @@ describe("Security Authority exception register", () => {
         ),
     );
 
-    // Conservative known-key set: the live post-CP-001 Advisor reports 84
-    // authenticated findings. Keeping one resolved known key is intentional;
-    // the validator reports known/resolved but fails any unknown finding.
-    expect(anonDefiners).toHaveLength(9);
-    expect(authenticatedDefiners).toHaveLength(85);
+    // Counts follow the register's own snapshotEvidence (live recheck on
+    // 2026-10-05): closing the paused Safety/Mobility client EXECUTE grants
+    // dropped anon SECURITY DEFINER findings from 9 to 8 and authenticated
+    // findings from 91 to 81, and the 11 resolved Safety keys were removed
+    // from the register. The validator reports known/resolved but fails any
+    // unknown finding, so a future count change must update the register,
+    // its snapshotEvidence and this ratchet in the same change.
+    expect(anonDefiners).toHaveLength(8);
+    expect(authenticatedDefiners).toHaveLength(81);
+    expect(
+      residualRegister.snapshotEvidence
+        ?.observedAnonymousSecurityDefinerCount,
+    ).toBe(anonDefiners.length);
+    expect(
+      residualRegister.snapshotEvidence
+        ?.observedAuthenticatedSecurityDefinerCountCurrent,
+    ).toBe(authenticatedDefiners.length);
     expect(cacheKeys.some((key) => key?.includes("create_notification"))).toBe(
       false,
     );

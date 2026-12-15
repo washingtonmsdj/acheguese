@@ -9,6 +9,14 @@ Ela nao declara o plano Free equivalente ao Pro e nao substitui gates tecnicos.
 O SSOT executavel e
 [`FREE_RELEASE_GOVERNANCE.json`](./FREE_RELEASE_GOVERNANCE.json).
 
+Auditoria de 2026-12-14: a janela e as duas excecoes desta policy venceram em
+2026-09-10 e o snapshot de recovery venceu em 2026-08-15. Nenhuma data foi
+prorrogada e o plano Supabase nao foi decidido nesta auditoria; ate decisao do
+dono com evidencia nova, os estados `VALID_TEMPORARY_EXCEPTION` e
+`VERIFIED_COMPENSATING_CONTROL` abaixo descrevem a janela original, nao o
+estado atual. O registro completo esta em
+[`EXCEPTIONS.md`](./EXCEPTIONS.md), secao "Auditoria De Renovacao 2026-12-14".
+
 ## Estados Da Security Authority
 
 | Controle                       | Estado                                                   |

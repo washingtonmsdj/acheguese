@@ -201,6 +201,12 @@ A allowlist atual de funcoes sem JWT e:
 - `resend-emergency-webhook`: ingresso sem sessao de usuario para eventos do
   Resend; exige assinatura Svix valida, limita o corpo e aplica somente eventos
   de entrega suportados por meio do RPC server-side.
+- `ci-auth-fixture-session`: broker de sessao fixture para CI sem JWT de
+  usuario; exige token OIDC do GitHub Actions verificado contra o JWKS oficial,
+  com audiencia propria e claims travadas em repositorio, workflow, ref, evento,
+  runner e SHA esperado, alem de rate limit e marcador fixture no
+  `app_metadata` do usuario. Nao e endpoint publico generico: fora desse
+  contexto de CI, a chamada e recusada.
 
 Qualquer novo `verify_jwt=false` precisa de justificativa no plano/auditoria,
 validacao de rate limit e atualizacao deliberada do gate
