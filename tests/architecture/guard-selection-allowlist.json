@@ -1,0 +1,1904 @@
+{
+ "ceilings": {
+  "tests/architecture": 210,
+  "tests/security": 264
+ },
+ "entries": [
+  {
+   "path": "tests/architecture/accessibility-font-scale-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/accessibility-preferences-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/active-notification-lifecycle-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/active-profile-canonical-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/admin-location-documentation-hygiene.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/adsense-runtime-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/analytics-consent-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/app-sidebar-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/app-topbar-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/audit-moderation-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/auth-bundle-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/auth-interest-ctas-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/auth-route-runtime-isolation.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/authorization-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/billing-subscription-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/bootstrap-error-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/boundary-map-defaults-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/bundle-budget-release-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-address-copy-on-write.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-admin-guard-failure-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-appointments-surface.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-base-orphans-retired.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-central-navigation-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-create-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-detail-content-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-detail-cta-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-detail-hero-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-detail-layout-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-edit-media-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-edit-persistence-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-extension-identity-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-helper-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-info-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-legacy-tabs-retired.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-modules-section-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-page-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-premium-public-copy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-premium-site-actions-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-product-persistence-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-public-action-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-public-read-bounds.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-relation-projection-performance.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-runtime-owner-imports.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/business-test-fixture-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/canonical-account-outbound-links.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/category-business-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/central-header-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/central-hub-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/central-navigation-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/central-private-seo.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/classified-messaging-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/classified-public-action-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/classifieds-page-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/classifieds-territory-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-access-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-direct-messaging-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-events-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-feed-main-page-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-feed-page-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-group-detail-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-groups-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-groups-page-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-interest-real-contact-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-launch-config-import-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-lost-found-page-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-poll-runtime-characterization.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-post-detail-territory-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-post-share-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-recommendations-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-recommendations-page-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/community-route-territory-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/compatibility-facade-retirement.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/compatibility-surface-cleanup.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/consent-banner-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/core-platform-access-analyzer.test.mjs",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/core-platform-ownership-validator.test.mjs",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/design-system-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/design-typography-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/doc-live-links-validator.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/edge-rate-limit-cors-methods.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-authenticated-lifecycle-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-event-datetime-integrity.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-institution-model-parity.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-lead-pipeline-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-leads-management-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-module-boundary-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-private-read-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-program-management-visibility.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/education-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/entity-private-data-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/error-boundary-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/eslint-config-hygiene.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/events-legacy-import-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/events-owner-migration.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/fare-money-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/friendlyError.convergencia-onda5.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/friendlyError.convergencia-onda6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/friendlyError.convergencia-onda7.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/gastronomy-favorites-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/gastronomy-module-boundary-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/gastronomy-share-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/gastronomy-write-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/generic-service-generator-retirement.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/global-role-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/global-shell-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/how-it-works-profile-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/job-public-action-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/jobs-canonical-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/legacy-seo-canonical-owners.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/live-compatibility-facade-budget.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/location-descendant-read-model-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/location-descendants-rpc-performance.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/location-geographic-path-pattern-index.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/map-explorer-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/map-focus-projection-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/map-header-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/map-runtime-layer-bounds.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mapLayerRating.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/messaging-notifications-registry.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mobility-build-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mobility-canonical-service-layout.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mobility-hook-dependency-integrity.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mobility-pricing-facade-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mobility-query-surface-integrity.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mobility-rpc-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/moderation-trust-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/money-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mvp-business-detail-navigation.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mvp-business-signup-copy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mvp-email-copy-lifecycle.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mvp-external-blocker-documentation.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mvp-lifecycle-documentation-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mvp-public-copy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/mvp-territorial-home-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/no-empty-interface-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/no-fake-assertions.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/no-superseded-tool-plan.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/not-found-public-shell.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/official-boundary-source-metadata.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/onboarding-visual-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/paused-module-ui-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/paused-product-cron-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/paused-product-owner-map.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/post-draft-timestamp-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/posts-feed-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/posts-ui-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/prelaunch-territory-map-retired.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/pricing-instance-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/professional-legacy-retirement.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/professional-mvp-public-flow.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/professional-public-control-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/profile-hub-launch-copy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/profile-list-canonical-owner.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/profile-membership-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/profile-session-identity-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/profile-verification-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-assets-audit.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-barrels.contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-contact-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-education-directory-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-education-territorial-read-model-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-education-verification-projection.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-events-action-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-events-capacity-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-events-registration-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-home-real-data-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-landing-alias-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-launch-cta-hygiene.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-launch-scope-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-paused-monetization-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-professional-real-data-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-search-real-data-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-services-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/public-status-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/realtime-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/repository-doc-taxonomy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/repository-reorganization-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/repository-root-artifact-governance.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/residence-legacy-retirement.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/retired-business-section-management-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/retired-orphan-app-pages.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/retired-profile-favorites-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/retired-profile-hub-legacy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/reviews-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/ride-request-contract-mapper-ownership.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/rls-auth-initplan-regression-migration.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/role-audit-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/root-public-seo-mvp-scope.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/routing-owner-cleanup.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/security-documentation-hygiene.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/sentry-lazy-module-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/sentry-optional-telemetry-consent.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/service-worker-launch-scope-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/snapshot-cast-audit.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/social-engagement-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/ssot-registry-live-paths.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/ssot-release.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/supabase-types-sync-pr-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/synthetic-public-fixture-quarantine.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/territorial-group-owner-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/territorial-public-stats-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/territory-entry-map-runtime-preload.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/territory-polygon-resilience.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/territory-vivo-navigation-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/test-root-layout-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/test-scripts-coherence.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/tourist-map-copy-truthfulness.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/vagas-runtime-reconciliation-migration.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/vertical-taxonomy-documentation-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/architecture/work-opportunity-public-action-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/account-deletion-authority-foundation-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/account-deletion-browser-broker-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/account-deletion-client-boundary-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/account-deletion-live-reconcile-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/account-deletion-write-guard-governance.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/active-provider-registry-dispatch.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/active-provider-scope-dispatch.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/active-trigger-function-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-communication-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-create-user-authority-g37.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-definer-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-get-user-auth-summary-contract-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-helper-anon-scope-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-list-users-provenance-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-moderation-view-authz-regression.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-notifications-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-pricing-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-professional-authority-g38.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-profile-moderation-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-profile-writer-authority-g37.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-role-authority-g42.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-role-display-validity-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-role-validity-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-rollout-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/admin-site-settings-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/ai-images-storage-limits-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/analytics-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/analytics-ingest-abuse-controls-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/analytics-operational-integrity-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/analytics-rpc-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/anonymous-security-definer-allowlist.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/application-view-readonly-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/auth-linked-provider-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/auth-password-reauthentication.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/auth-realtime-fetch-timeout-onda22.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/auth-signout-session-recovery.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/auth-username-login-enumeration.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/authenticated-e2e-broker-preflight.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/authenticated-security-definer-runtime-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/authorization-capability-preview.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/billing-entitlements-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/browser-rls-consolidation-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/browser-table-grants-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-ad-profile-authority-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-claim-authority-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-contact-card-safelink.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-coverage-delegated-management-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-detail-contact-link-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-detail-safelink.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-directory-sort-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-fact-provenance-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-favorites-consolidation-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-favorites-count-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-institution-management-scope-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-network-authority-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-operation-config-column-grants.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-premium-link-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-profile-corrections-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-profile-report-authority-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-provenance-capture.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/business-reviews-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/catalog-public-boundary-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/central-header-public-link.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/ci-auth-upstream-timeout.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/client-external-fetch-bounded-onda17.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/communication-rls-helper-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/communication-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-alert-runtime-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-interest-compatibility-window.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-interest-registration-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-issue-rpc-provenance-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-notification-transactional-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-poll-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-poll-compatibility-window.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-poll-territorial-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-post-feed-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/community-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/contact-link-ssot.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/cookie-storage.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/coverage-command-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/credential-fetch-fail-closed.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/cron-worker-runtime-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/definer-search-path-onda25.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/delivery-merchant-profile-authority-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/delivery-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/dependency-audit-residuals.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/dormant-public-image-bucket-writers-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/dpo-request-intake-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/driver-moderation-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/duplicate-trigger-drift-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/dynamic-link-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/e2e-business-data-provenance.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-audit-ip-normalization-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-client-ip-audit.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-cors-preflight-onda35.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-fetch-bounded-onda11.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-fetch-timeout-redirect-onda20.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-jwt-claims-verification-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-rate-limit-onda36.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-request-body-bounded-onda12.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-runtime-auth-drift-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-service-role-gates-onda33.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/edge-verify-jwt-onda32.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/email-self-service-authority-g42.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/emergency-contacts-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/entity-private-data-boundary-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/env-production-placeholder-gate.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/free-release-governance.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/function-audit-system-events-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/function-execute-grants-onda26.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/function-execute-grants-onda27.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/gastronomy-niche-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/get-push-config-runtime-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/global-role-read-validity-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/governance-history-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/internal-rpc-grants-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/legacy-billing-surface-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/legacy-delivery-requests-browser-surface.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/legacy-ride-share-token-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/legacy-trigger-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/lgpd-edge-rollout-preflight-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/lgpd-export-matrix-coverage.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/lgpd-purge-live-snapshot-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/lgpd-purge-readiness-gate.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/lgpd-user-export-regression.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/location-aliases-policy-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/location-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/map-passive-logger-dispatch.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/media-asset-jpeg-validation.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mfa-auth-authority-g42.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/migration-fail-closed-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mobility-driver-coverage-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mobility-ride-chat-server-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mobility-route-aggregate-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mobility-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mobility/mobility-authorization.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/module-rollout-public-projection-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mvp-csp-least-privilege.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/mvp-paused-cost-backend-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/node-api-body-bounded-onda13.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/nominatim-proxy-runtime-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/notification-create-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/notification-outbox-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/notification-read-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/operational-admin-target-safety.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/operational-pin-server-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/ordax-product-network-client-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/ordax-product-oauth-client-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/ordax-product-oauth-transaction-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/orphan-trigger-retirement-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/paused-edge-runtime-rollout.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/platform-function-contracts-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/poll-rpc-advisor-mappings.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/privacy-deletion-cancellation-auth-state.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/privacy-export-rollout-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/privacy-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/private-default-function-privileges-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/private-helper-anon-execute-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/private-identity-table-grants-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/private-storage-boundaries-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/professional-lead-intake-g39.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/professional-notification-broker-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/professional-stats-authority-g38.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/professional-trust-reputation-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-delegated-management-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-direct-delete-authority-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-direct-write-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-editor-domain-authority-g37.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-links-rls-consolidation-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-pii-read-boundary-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-public-rpc-contract-g36.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/profile-username-history-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/proven-rls-redundancy-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-contact-mailto-safelink.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-default-privileges-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-education-inep-import-planner-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-education-inep-import-staging-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-education-lead-intake-g6.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-insert-payload-contracts-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-security-definer-runtime-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-snapshot-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-view-rpc-args.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-view-tracking-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/push-self-service-authority-g41.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/qr-code-write-boundary-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/qr-profile-owner-rls.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/quiet-hours-server.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/react-router-v7-readiness-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/redundant-admin-select-shadow-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/remaining-rls-redundancy-consolidation-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/remote-e2e-mutation-safety-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/remote-e2e-mutation-safety.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/residual-browser-write-grants-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/retired-business-review-rpcs.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/retired-legacy-business-views.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/retired-legacy-delivery-cluster.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/review-reports-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/ride-rating-trust-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/ride-share-token-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/rls-auth-initplan-ratchet.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/rls-authorization-helpers-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/rls-encoding-dedupe-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/rls-exact-dedupe-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/rls-policies-onda30.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/rls-sensitive-policy-regression.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/role-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safe-internal-redirect-hardening.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safety-audit-action-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safety-evidence-storage-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safety-lifecycle-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safety-notification-core-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safety-private-read-privacy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safety-ride-share-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/safety-runtime-policy-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/search-linked-entity-dispatch.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/search-service-dispatch-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/security-authority-migrations.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/security-definer-search-path-regression.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/security-header-drift-guard.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/security-invoker-views-onda29.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/sensitive-report-commands-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/server-supabase-fetch-timeout-onda24.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/service-role-rls-scope-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/session-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/shared-edge-rate-limit-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/shared-empty-state-links.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/shared-link-boundaries.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/shared-ride-terminal-privacy-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/spatial-ref-sys-guard-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/standalone-contact-coordinate-boundary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/storage-browser-writer-authority-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/storage-bucket-size-limits-onda15.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/storage-buckets-policies-onda31.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/supabase-client-fetch-timeout-onda21.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/supabase-edge-admin-canary-deploy-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/supabase-edge-secrets-preflight-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/supabase-storage-transfer-timeout-onda23.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/superseded-rls-paths-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territorial-edge-contract-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territorial-group-admin-authority-g43.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territorial-group-members-rls-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territorial-highlights-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territorial-visibility-client-contract-g42.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territory-ai-content-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territory-aliases-compatibility-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territory-history-dead-admin-policy-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/territory-home-view-dispatch.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/test-env.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/tools-fetch-timeout-redirect-onda19.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/tools-response-body-bounded-onda18.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/trust-event-safe-link.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/trust-messaging-incident-commands-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/trust-operational-commands-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/tryon-edge-contract-g42.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/tryon-storage-limits-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/turnstile-csp-contract.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/upload-ceilings-onda14.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/user-export-core-platform-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/user-export-data-redaction-fixtures.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/user-export-data-v2-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/user-export-driver-presence-g89.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/verification-documents-storage-authority.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/xss-prevention.test.tsx",
+   "reason": "diagnostics-only"
+  }
+ ]
+}
