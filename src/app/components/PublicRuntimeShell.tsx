@@ -25,7 +25,7 @@ const GlobalOverlays = lazy(() =>
  * institucionais): nenhuma consome sessao/perfil/territorio contextual
  * nem o AccessibilityProvider. As preferencias persistidas (fonte
  * grande/alto contraste) ainda valem aqui: sao aplicadas na raiz pelo
- * modulo puro de preferencias, sem contexto nem menu. React Query entra (singleton compartilhado)
+ * modulo puro de preferencias, sem contexto; o menu entra lazy pelo GlobalOverlays, sobre o mesmo SSOT. React Query entra (singleton compartilhado)
  * porque o formulario do DPO usa useMutation; sem provider a pagina
  * caia no ErrorBoundary (onda 201). Carregar o runtime completo antes
  * do conteudo deixava a raiz em fallback vazio por dezenas de segundos
