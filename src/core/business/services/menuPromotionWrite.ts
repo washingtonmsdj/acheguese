@@ -38,6 +38,7 @@
  * business_id e imutavel: promocao nao muda de negocio.
  */
 
+import { isValidUUID } from "@/shared/utils/validation";
 import {
   MENU_PROMOTION_MAX_APPLICABLE_ITEMS,
   MENU_PROMOTION_MAX_DESCRIPTION_LENGTH,
@@ -57,9 +58,6 @@ export const MENU_PROMOTION_DISCOUNT_TYPES: readonly DiscountType[] = [
   "fixed_amount",
   "buy_x_get_y",
 ];
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface NormalizedMenuPromotionWrite {
   business_id: string;
@@ -163,7 +161,7 @@ function normalizeApplicableItems(items: unknown): string[] | null {
   }
   const unique = new Set<string>();
   for (const item of items) {
-    if (typeof item !== "string" || !UUID_RE.test(item)) return null;
+    if (!isValidUUID(item)) return null;
     unique.add(item.toLowerCase());
   }
   return [...unique];
@@ -173,7 +171,7 @@ function validateMerged(
   merged: Record<string, unknown>,
 ): MenuPromotionWriteResult {
   const businessId = merged.business_id;
-  if (typeof businessId !== "string" || !UUID_RE.test(businessId)) {
+  if (!isValidUUID(businessId)) {
     return fail("Promocao sem negocio valido.");
   }
 

@@ -23,13 +23,11 @@
  * consumidores), sempre acompanhado de applicable_scope.
  */
 
+import { isValidUUID } from "@/shared/utils/validation";
 import type {
   MenuPromotion,
   MenuPromotionApplicableScope,
 } from "../types/gastronomyMenu";
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface MenuPromotionJoinRow {
   menu_item_id: unknown;
@@ -60,7 +58,7 @@ export function normalizeJoinItemIds(rows: unknown): string[] | null {
       row !== null && typeof row === "object"
         ? (row as MenuPromotionJoinRow).menu_item_id
         : undefined;
-    if (typeof id !== "string" || !UUID_RE.test(id)) return null;
+    if (!isValidUUID(id)) return null;
     ids.add(id.toLowerCase());
   }
   return [...ids].sort();
