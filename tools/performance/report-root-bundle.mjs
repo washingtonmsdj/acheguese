@@ -3,14 +3,19 @@ import path from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 
 const ROOT = process.cwd();
-const DIST = path.join(ROOT, "dist");
+// Artefatos de analise vivem fora do dist publicavel (vite.config.ts:
+// outDir .bundle-analysis/dist quando ANALYZE_BUNDLE/mode analyze).
+// Relatorio dentro de dist seria servido publicamente num deploy manual
+// do mesmo diretorio; aqui ele fica junto do stats.html, gitignored.
+const ANALYSIS_DIR = path.join(ROOT, ".bundle-analysis");
+const DIST = path.join(ANALYSIS_DIR, "dist");
 const MANIFEST_PATH = path.join(DIST, ".vite", "manifest.json");
-const JSON_REPORT_PATH = path.join(DIST, "root-bundle-report.json");
-const MARKDOWN_REPORT_PATH = path.join(DIST, "root-bundle-report.md");
+const JSON_REPORT_PATH = path.join(ANALYSIS_DIR, "root-bundle-report.json");
+const MARKDOWN_REPORT_PATH = path.join(ANALYSIS_DIR, "root-bundle-report.md");
 
 if (!fs.existsSync(MANIFEST_PATH)) {
   console.error(
-    "Missing dist/.vite/manifest.json. Run `npm run build:analyze` before this report.",
+    "Missing .bundle-analysis/dist/.vite/manifest.json. Run `npm run build:analyze` before this report.",
   );
   process.exit(1);
 }

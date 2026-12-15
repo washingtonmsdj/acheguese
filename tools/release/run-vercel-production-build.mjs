@@ -27,8 +27,21 @@ const steps = [
   ["node", ["tools/release/validate-production-sitemap.mjs", "public"]],
   ["npm", ["run", "build:vercel"]],
   ["node", ["tools/release/validate-bundle-budget.mjs", "dist"]],
+  // Sourcemap e so para upload ao Sentry: se a delecao pos-upload falhar
+  // (o plugin engole o erro por arquivo), o mapa iria ao ar com cache
+  // immutable. Este gate reprova o deploy com qualquer mapa/referencia
+  // restante em qualquer ponto do dist.
+  ["node", ["tools/release/validate-no-exposed-sourcemaps.mjs", "dist"]],
+  // Stats/manifest/relatorio de analise sao artefatos internos
+  // (.bundle-analysis/, fora do dist). Se ANALYZE_BUNDLE vazar para o
+  // ambiente do provider ou um artefato for copiado de public/, o deploy
+  // reprova aqui em vez de servir o grafo de modulos em /stats.html.
+  ["node", ["tools/release/validate-no-bundle-analysis-artifacts.mjs", "dist"]],
   ["node", ["tools/release/generate-release-identity.mjs"]],
   ["node", ["tools/release/validate-production-sitemap.mjs", "dist"]],
+  // Último gate sobre o estado final do dist (já com release.json): tudo
+  // que está ali é servido publicamente, então só artefato declarado passa.
+  ["node", ["tools/release/validate-dist-public-artifacts.mjs", "dist"]],
 ];
 
 function waitBeforeAuditRetry() {
