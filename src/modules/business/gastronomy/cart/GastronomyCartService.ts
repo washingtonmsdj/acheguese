@@ -10,6 +10,13 @@ import type {
 import type { GastronomyFulfillmentMode } from "../checkout/checkoutRules";
 import { money } from "../utils/currency";
 
+function provenPrice(value: number, label: string): number {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`Preço inválido no cardápio (${label}).`);
+  }
+  return money(value);
+}
+
 function normalizeQuantity(value?: number): number {
   if (value == null || Number.isNaN(value)) return 1;
   return Math.max(1, Math.floor(value));
@@ -33,7 +40,7 @@ function normalizeAddonSelection(
       return {
         addon_id: addon.id,
         name: addon.name,
-        price: money(addon.price),
+        price: provenPrice(addon.price, addon.name),
         quantity,
       } satisfies CartItemAddon;
     })
@@ -56,7 +63,7 @@ function resolveVariant(
   return {
     variant_id: selectedVariant.id,
     name: selectedVariant.name,
-    price_adjustment: money(selectedVariant.price_adjustment),
+    price_adjustment: Number.isFinite(selectedVariant.price_adjustment) ? money(selectedVariant.price_adjustment) : (() => { throw new Error("Preço inválido no cardápio (variante)."); })(),
   };
 }
 
@@ -66,7 +73,7 @@ function calculateLineSubtotal(params: {
   variant?: CartItemVariant;
   addons: CartItemAddon[];
 }): number {
-  const unitPrice = money(params.base_price + (params.variant?.price_adjustment ?? 0));
+  const unitPrice = Math.max(0, money(provenPrice(params.base_price, "item") + (params.variant?.price_adjustment ?? 0)));
   const addonsTotal = money(
     params.addons.reduce(
       (total, addon) => total + addon.price * addon.quantity,
@@ -90,7 +97,7 @@ export class GastronomyCartService {
     deliveryFee: number,
     fulfillmentMode: GastronomyFulfillmentMode = "delivery",
   ): number {
-    return fulfillmentMode === "delivery" ? money(deliveryFee) : 0;
+    return fulfillmentMode === "delivery" && Number.isFinite(deliveryFee) && deliveryFee >= 0 ? money(deliveryFee) : 0;
   }
 
   static createEmptyCart(
@@ -137,7 +144,7 @@ export class GastronomyCartService {
       item_id: item.id,
       name: item.name,
       image_url: item.image_url,
-      base_price: money(item.base_price),
+      base_price: provenPrice(item.base_price, item.name),
       quantity,
       variant,
       addons,
@@ -148,9 +155,9 @@ export class GastronomyCartService {
 
   static recalculateCartTotals(cart: Cart): Cart {
     const subtotal = money(
-      cart.items.reduce((total, item) => total + item.subtotal, 0),
+      cart.items.reduce((total, item) => total + (Number.isFinite(item.subtotal) ? Math.max(0, item.subtotal) : 0), 0),
     );
-    const deliveryFee = money(cart.delivery_fee);
+    const deliveryFee = Number.isFinite(cart.delivery_fee) && cart.delivery_fee >= 0 ? money(cart.delivery_fee) : 0;
 
     return {
       ...cart,

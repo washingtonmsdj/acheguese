@@ -164,3 +164,14 @@ describe("GastronomyCartService", () => {
     expect(GastronomyCartService.isMinimumOrderReached(cart, 18)).toBe(true);
   });
 });
+
+describe("GastronomyCartService dinheiro fail-closed", () => {
+  it("preço base/adicional negativo ou NaN reprova, não vira grátis/desconto", () => {
+    expect(() => GastronomyCartService.buildCartItem({ item: makeMenuItem({ base_price: -1 }) })).toThrow();
+    expect(() => GastronomyCartService.buildCartItem({ item: makeMenuItem({ base_price: Number.NaN }) })).toThrow();
+  });
+  it("taxa negativa/NaN não desconta do total", () => {
+    expect(GastronomyCartService.createEmptyCart("b1", -5).total).toBe(0);
+    expect(GastronomyCartService.createEmptyCart("b1", Number.NaN).total).toBe(0);
+  });
+});

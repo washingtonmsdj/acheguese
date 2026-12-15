@@ -1,3 +1,4 @@
 export const FOOD_SECTION_MAX_ITEMS = 10;
 export const FOOD_SECTION_SCROLL_AMOUNT = 280;
 export const REVIEW_MAX_PHOTOS = 5;
+export const MAX_CASH_CHANGE_CENTS = 10_000_000;

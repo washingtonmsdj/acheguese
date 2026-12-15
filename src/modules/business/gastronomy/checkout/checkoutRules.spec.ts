@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildCheckoutDeliveryAddress,
   buildCheckoutOrderNotes,
+  isCashChangeForValid,
   isPlatformCourierCheckoutAvailable,
+  parseCashChangeForCents,
+  resolveDeliveryFeeForFulfillment,
   isPlatformCourierUnavailableForCheckout,
   isStructuredDeliveryDestinationReady,
   resolveCheckoutPaymentOptions,
@@ -110,6 +113,28 @@ describe("checkoutRules", () => {
     ).toBe(
       "Troco para: R$ 100,00 | Sem cebola | CEP: 40000-000 | Rua: Rua Teste | Número: 123 | Complemento: Apto 2 | Referência: Portaria",
     );
+  });
+
+  it("troco fail-closed: parse, teto e conferência com o total", () => {
+    expect(parseCashChangeForCents("100,00")).toBe(10000);
+    expect(parseCashChangeForCents("1.250,50")).toBe(125050);
+    expect(parseCashChangeForCents("abc")).toBeNull();
+    expect(parseCashChangeForCents("-50")).toBeNull();
+    expect(parseCashChangeForCents("999999999")).toBeNull();
+    expect(isCashChangeForValid({ paymentMethod: "cash", cashChangeFor: "", total: 80 })).toBe(true);
+    expect(isCashChangeForValid({ paymentMethod: "cash", cashChangeFor: "50", total: 80 })).toBe(false);
+    expect(isCashChangeForValid({ paymentMethod: "cash", cashChangeFor: "100", total: 80 })).toBe(true);
+    expect(isCashChangeForValid({ paymentMethod: "pix", cashChangeFor: "abc", total: 80 })).toBe(true);
+    // Texto livre não entra na nota do pedido.
+    expect(buildCheckoutOrderNotes({ paymentMethod: "cash", cashChangeFor: "abc | injetado", customerNotes: "" })).toBeUndefined();
+  });
+
+  it("taxa de entrega suja nunca vira desconto nem NaN", () => {
+    const dirty = businessWithMetadata({});
+    dirty.gastronomy_profile.delivery_fee = -5;
+    expect(resolveDeliveryFeeForFulfillment(dirty, "delivery")).toBe(0);
+    dirty.gastronomy_profile.delivery_fee = Number.NaN;
+    expect(resolveDeliveryFeeForFulfillment(dirty, "delivery")).toBe(0);
   });
 
   it("keeps platform courier blocked in the official gastronomy checkout", () => {
