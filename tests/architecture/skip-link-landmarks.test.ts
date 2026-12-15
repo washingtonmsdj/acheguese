@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = process.cwd();
@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 function tsxFiles(dir: string): string[] {
   return readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap(
     (entry) => {
-      const path = join(dir, entry.name);
+      const path = join(dir, entry.name).split(sep).join("/");
       if (entry.isDirectory()) return tsxFiles(path);
       return entry.name.endsWith(".tsx") && !entry.name.includes(".spec.")
         ? [path]
