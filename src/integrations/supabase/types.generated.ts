@@ -9248,9 +9248,43 @@ export type Database = {
           },
         ]
       }
+      menu_promotion_items: {
+        Row: {
+          created_at: string
+          menu_item_id: string
+          promotion_id: string
+        }
+        Insert: {
+          created_at?: string
+          menu_item_id: string
+          promotion_id: string
+        }
+        Update: {
+          created_at?: string
+          menu_item_id?: string
+          promotion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_promotion_items_menu_item_id_fkey"
+            columns: ["menu_item_id"]
+            isOneToOne: false
+            referencedRelation: "menu_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_promotion_items_promotion_id_fkey"
+            columns: ["promotion_id"]
+            isOneToOne: false
+            referencedRelation: "menu_promotions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       menu_promotions: {
         Row: {
           applicable_items: string[] | null
+          applicable_scope: string
           business_id: string
           created_at: string
           description: string | null
@@ -9266,6 +9300,7 @@ export type Database = {
         }
         Insert: {
           applicable_items?: string[] | null
+          applicable_scope?: string
           business_id: string
           created_at?: string
           description?: string | null
@@ -9281,6 +9316,7 @@ export type Database = {
         }
         Update: {
           applicable_items?: string[] | null
+          applicable_scope?: string
           business_id?: string
           created_at?: string
           description?: string | null

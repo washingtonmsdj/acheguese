@@ -8,6 +8,7 @@ export { GastronomyFacade, type GastronomyFacadeContract } from './GastronomySer
 // Canonical services
 export { MenuService } from '@/core/business/services/MenuService';
 export { MenuService as menuService } from '@/core/business/services/MenuService';
+export { MenuPromotionService } from '@/core/business/services/MenuPromotionService';
 export { GastronomyProfileService } from '@/core/business/services/GastronomyProfileService';
 export { GastronomyUrlService } from '@/core/verticals/gastronomy/services/GastronomyUrlService';
 

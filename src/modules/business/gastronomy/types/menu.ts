@@ -16,6 +16,7 @@ export type {
   MenuItemAvailability,
   DiscountType,
   MenuPromotion,
+  MenuPromotionApplicableScope,
   MenuItemWithRelations,
   MenuWithCategories,
   PublicGastronomyFoodItem,

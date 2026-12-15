@@ -342,7 +342,9 @@
     "20261212674000",
     "20261212675000",
     "20261212687000",
-    "20261212692000"
+    "20261212692000",
+    "20261212682000",
+    "20261212683000"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -780,6 +782,16 @@
       "version": "20261212692000",
       "file": "20261212692000_analytics_rate_limit_buckets_hardening.sql",
       "reason": "Lane analytics rate limit baldes (14/12/2026): early-reject sem lock, prune indexado 1h/15min, IPv4-mapped normalizado e pre-checagem de posse de sessao antes da quota; empilhada sobre a migration client-ip renumerada 20261212687000 (cf-connecting-ip). Renumerada de 20261212687000 para 20261212692000 no lote QA (87000 ficou com clientip renumerado). Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos probe do header."
+    },
+    {
+      "version": "20261212682000",
+      "file": "20261212682000_menu_promotions_write_domain_checks.sql",
+      "reason": "Gastronomia promo admin (14/12/2026): checks de dominio na escrita de menu_promotions. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660."
+    },
+    {
+      "version": "20261212683000",
+      "file": "20261212683000_menu_promotion_applicable_items_join.sql",
+      "reason": "Gastronomia applicable-items fase 1 (14/12/2026): juncao menu_promotion_items. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos 82000."
     }
   ]
 }

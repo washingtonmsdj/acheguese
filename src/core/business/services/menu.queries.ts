@@ -16,6 +16,11 @@ import {
   getGastronomyBusinesses,
 } from './gastronomy.queries';
 import { resolveGastronomyBusinessId } from './resolveGastronomyBusinessId';
+import { isMenuPromotionDiscountValid } from './couponDiscount';
+import {
+  mapMenuPromotionRow,
+  type MenuPromotionRowWithItems,
+} from './menuPromotionApplicable';
 import { resolveMediaAssetSource } from '@/core/media';
 import { menuItemProvenanceVerdict } from '../dataProvenance';
 import type { GastronomyBusinessFilters } from '../types';
@@ -571,9 +576,15 @@ export async function getActiveMenuPromotions(businessId: string): Promise<MenuP
     const resolvedBusinessId = await resolveGastronomyBusinessId(businessId);
     const now = new Date().toISOString();
 
+    // Fase 2: juncao + applicable_scope sao a verdade; o array
+    // applicable_items e so cache de compatibilidade e nao decide
+    // o conjunto publico. Exige a migration da fase 1 aplicada
+    // antes do deploy deste leitor (coluna/tabela novas).
     const { data, error } = await supabase
       .from('menu_promotions')
-      .select('*')
+      .select(
+        'id, business_id, title, description, discount_type, discount_value, rules, applicable_scope, valid_from, valid_until, is_active, created_at, updated_at, menu_promotion_items(menu_item_id)',
+      )
       .eq('business_id', resolvedBusinessId)
       .eq('is_active', true)
       .lte('valid_from', now)
@@ -585,7 +596,19 @@ export async function getActiveMenuPromotions(businessId: string): Promise<MenuP
       return [];
     }
 
-    return (data || []) as MenuPromotion[];
+    // Desconto fora do dominio (percentual >100, negativo, NaN, tipo
+    // desconhecido) e scope/juncao divergentes reprovam a promocao
+    // na leitura publica, sem conjunto adivinhado.
+    return ((data || []) as MenuPromotionRowWithItems[])
+      .map(mapMenuPromotionRow)
+      .filter(
+        (promotion): promotion is MenuPromotion =>
+          promotion !== null &&
+          isMenuPromotionDiscountValid(
+            promotion.discount_type,
+            promotion.discount_value,
+          ),
+      );
   } catch (error) {
     logger.error('[MenuQueries] Unexpected error:', error);
     return [];

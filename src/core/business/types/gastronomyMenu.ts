@@ -101,6 +101,20 @@ export interface MenuItemAvailability {
 
 export type DiscountType = 'percentage' | 'fixed_amount' | 'buy_x_get_y';
 
+/**
+ * Escopo dos itens aplicaveis (fase 2 de applicable_items):
+ * 'all' = todos os itens; 'selected' = somente applicable_items
+ * (vazio = nenhum item, fail-closed).
+ */
+export type MenuPromotionApplicableScope = 'all' | 'selected';
+
+/** Limites defensivos da escrita/listagem de promocoes (SSOT em types/). */
+export const MENU_PROMOTION_MAX_TITLE_LENGTH = 160;
+export const MENU_PROMOTION_MAX_DESCRIPTION_LENGTH = 1000;
+export const MENU_PROMOTION_MAX_APPLICABLE_ITEMS = 500;
+export const MENU_PROMOTION_MAX_RULES_JSON_LENGTH = 4096;
+export const MENU_PROMOTION_MAX_LIST = 200;
+
 export interface MenuPromotion {
   id: string;
   business_id: string;
@@ -109,6 +123,8 @@ export interface MenuPromotion {
   discount_type: DiscountType;
   discount_value: number;
   rules: Json;
+  applicable_scope: MenuPromotionApplicableScope;
+  /** Ids resolvidos da juncao menu_promotion_items (fase 2). */
   applicable_items: string[];
   valid_from: string;
   valid_until: string;
@@ -246,6 +262,7 @@ export interface CreateMenuPromotionInput {
   discount_type: DiscountType;
   discount_value: number;
   rules?: Json;
+  applicable_scope?: MenuPromotionApplicableScope;
   applicable_items?: string[];
   valid_from: string;
   valid_until: string;

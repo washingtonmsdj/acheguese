@@ -721,6 +721,12 @@ function parsePromotions(value: unknown): MenuPromotion[] {
       discount_type: entry.discount_type as DiscountType,
       discount_value: discountValue,
       rules: {},
+      applicable_scope:
+        entry.applicable_scope === "all" || entry.applicable_scope === "selected"
+          ? entry.applicable_scope
+          : toStringArray(entry.applicable_items).length > 0
+            ? "selected"
+            : "all",
       applicable_items: toStringArray(entry.applicable_items),
       valid_from: validFrom,
       valid_until: validUntil,
