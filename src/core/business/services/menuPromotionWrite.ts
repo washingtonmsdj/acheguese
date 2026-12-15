@@ -217,7 +217,8 @@ function validateMerged(
     return fail("Escopo de itens aplicaveis invalido.");
   }
   const applicableScope: MenuPromotionApplicableScope =
-    rawScope ?? (applicableItems.length > 0 ? "selected" : "all");
+    (rawScope as MenuPromotionApplicableScope | undefined) ??
+    (applicableItems.length > 0 ? "selected" : "all");
   if (applicableScope === "all" && applicableItems.length > 0) {
     return fail(
       "Promocao para todos os itens nao pode listar itens aplicaveis; use escopo selected ou limpe a lista.",

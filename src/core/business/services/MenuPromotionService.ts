@@ -222,7 +222,7 @@ export const MenuPromotionService = {
   ): Promise<ServiceResult<MenuPromotion>> {
     try {
       const normalized = normalizeCreateMenuPromotion(input);
-      if (!normalized.ok) return { data: null, error: normalized.error };
+      if (!normalized.ok) return { data: null, error: "error" in normalized ? normalized.error : "Promocao invalida." };
 
       const itemsError = await assertApplicableItemsBelongToBusiness(normalized.value);
       if (itemsError) return { data: null, error: itemsError };
@@ -281,7 +281,7 @@ export const MenuPromotionService = {
       }
 
       const normalized = normalizeUpdateMenuPromotion(existing, input);
-      if (!normalized.ok) return { data: null, error: normalized.error };
+      if (!normalized.ok) return { data: null, error: "error" in normalized ? normalized.error : "Promocao invalida." };
 
       const itemsError = await assertApplicableItemsBelongToBusiness(normalized.value);
       if (itemsError) return { data: null, error: itemsError };
