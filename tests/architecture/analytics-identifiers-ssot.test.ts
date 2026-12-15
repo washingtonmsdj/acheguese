@@ -18,7 +18,7 @@ describe("analytics identifiers SSOT", () => {
     const files = walk(path.join(ROOT, "src"));
     expect(files.length).toBeGreaterThan(500);
     const offenders = files
-      .map((f) => path.relative(ROOT, f))
+      .map((f) => path.relative(ROOT, f).split(path.sep).join("/"))
       .filter((rel) => rel !== SSOT && !/\.(test|spec)\.tsx?$/.test(rel))
       .filter((rel) => {
         const src = fs.readFileSync(path.join(ROOT, rel), "utf8");

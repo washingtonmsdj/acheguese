@@ -1,0 +1,2540 @@
+{
+ "ceilings": {
+  "src/app": 25,
+  "src/core": 263,
+  "src/resto": 21,
+  "src/modules/business": 85,
+  "src/modules/mobility": 125,
+  "src/shared": 40
+ },
+ "entries": [
+  {
+   "path": "src/app/components/__tests__/Breadcrumbs.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/components/auth/PasswordInput.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/features/business-landing/utils/presentation.rating.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/PreLaunchWaitlist.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/BuscarPage.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/activeSurfacesNoComingSoon.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/busLines.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/businessGastronomySeparation.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/commercePublicFlow.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/engineMenu.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/gastronomyBridge.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/gastronomyCart.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/gastronomyPublicFlow.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/gastronomyUnification.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/nordesteTerritory.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/premiumBusinessSite.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/territorialPublicSurfaceAudit.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/nordeste/agendaData.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/appLayoutRouteRegistry.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/communityFeedEntrypoint.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/communityLaunchScope.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/communityRoutesCanonical.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/jobsLaunchScope.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/nordesteRoutes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/routeTreesRender.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/address/reconciliation/addressOrphanClassifier.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/AdminProfileGovernanceAuthLoaders.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/AdminUserService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminBusinessCommunityPickupPointsExhaustiveOnda20.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminClassifiedsWriteModelOnda17.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminCommunityInterestExportOnda10.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminCommunityInterestStatsOnda9.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminCommunityReportsExhaustiveOnda12.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminCommunityReviewQueueOnda13.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminCouponsMoneyFailClosedOnda24.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminEventsMessagingRolesUserDetailExhaustiveOnda19.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminFraudModerationMotoboyMobilityExhaustiveOnda21.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminMapGovernanceService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminMobilityAnalyticsExhaustiveOnda14.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminMobilityPresenceDirectoryExhaustiveOnda16.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminMobilityRealtimeExhaustiveOnda15.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminNotificationsService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminPromotionsMoneyFailClosedOnda22.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminStatsService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminSubscriptionsExhaustiveOnda11.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminVagasStatsExhaustiveOnda18.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/CommunityRpcOperationsService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/affectedRowAdminRestante.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/affectedRowOnda9.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/__tests__/buscarFlow.audit.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/__tests__/buscarReal.integration.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/__tests__/intentParser.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/__tests__/orchestrator.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/__tests__/searchBusinessesActionHandler.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/__tests__/searchServicesActionHandler.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/__tests__/security.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/actions/__tests__/SearchBusinessesActionHandler.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/components/__tests__/AISearchBox.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/hooks/useAISearch.gate.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/platform/client/aiClient.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/providers/EdgeAIProvider.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/ai/virtual-tryon/services/tryon.service.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/analytics/__tests__/analyticsTrackingBreaker.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/authorization/services/RoleRpcService.boolean-contract.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/authorization/services/RoleRpcService.contract.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/authorization/services/RoleService.boolean-errors.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/billing/__tests__/CatalogPriceFailClosedOnda18.test.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/billing/__tests__/CatalogPublishedPlans.test.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/billing/services/BillingService.test.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaApplicationUrl.onda14.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaClassificationEnums.onda22.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaContactChannels.onda17.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaCurriculoUrl.onda16.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaDatesLists.onda13.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaFreeTextCounters.onda18.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaFusion.onda12.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaIdentityText.onda20.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaImageUrls.onda15.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaLifecycleEnums.onda23.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaMetaSeoText.onda19.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaPagination.onda32.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaQuantityExpiry.onda10.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaReportText.onda25.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaSalary.onda9.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaSalaryModeConvergence.onda24.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaSalaryModeValidate.onda11.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaSlug.onda21.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagaStringLists.onda30.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/jobs/services/__tests__/vagas.mapper.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/ClassifiedReportService.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/ClassifiedUrlService.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/classifiedCommentText.onda28.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/classifiedPagination.onda33.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/classifiedReportText.onda26.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/classifiedWriteGate.onda31.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/classifieds.filters.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/classifieds.persistence.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/classifieds/services/__tests__/classifieds.write-model.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/communication-territorial/__tests__/CommunicationDistributionService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/communication-territorial/__tests__/CommunicationTerritorialService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/communication-territorial/__tests__/communicationErrorMessages.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/communication-territorial/__tests__/communicationTerritorialUrls.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/communication-territorial/domain/requestChannelSchema.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/community-events/eventFreshness.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-events/eventValidation.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-events/mappers.freshness.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-events/mappers.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-events/routes/__tests__/eventPublicRoutes.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/access/__tests__/CommunityAccessPolicy.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/access/__tests__/CommunityPortalGate.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/constants/__tests__/statuses.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/entityLinkWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/membershipWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/policies/CommunitySurfacePolicy.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/services/__tests__/CommunityEntityLinkDomainEligibility.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/services/__tests__/CommunityEntityLinkEligibilityService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/services/__tests__/CommunityEntityLinkService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/components/CommunityComposerEntry.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/components/CommunityOverviewSurface.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/components/CreatePostModal.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/components/UnifiedPostCard/PostContent.security.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/components/imageDownload.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/drafts/postDraft.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/adminCommunicationBrokerSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/civicCountsWiring.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/communicationBrokerSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/directDispatchBrokersSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/edgeFromTableSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/groupCountsWiring.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/groupDetailRpcReconciliation.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/groupPostsCountDecision.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/issueCommentsCountDecision.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/pollVoteWiring.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/postCountsWiring.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/remainingBrokersSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/rpcArgumentSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/rpcDefinitionSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/rpcDefinitionSweepEdge.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/srcFromTableSweep.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/upvotePersistenceWiring.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/hooks/useComunidadePage.searchParams.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/pages/ComunidadePage.publicDeepLink.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/pages/NovoPostPage.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/utils/__tests__/communityCopy.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/utils/__tests__/communityFeedTab.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/utils/communityFeedSearch.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-groups/services/groupCreateWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-issues/services/issueReportWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-lost-found/services/lostFoundWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-recommendations/hooks/useRecomendacaoDetail.mentions.gate.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-recommendations/services/qaWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/access/__tests__/CommunityAccessWiring.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/access/__tests__/CommunitySupabaseSecurityAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/alerts/services/alertReportWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/audit/CommunitySocialAuditReader.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/config/communityLaunch.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/moderation/CommunityContentModerationService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community/moderation/CommunityReportService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/education/services/PublicEducationLeadService.test.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/education/services/__tests__/educationAnalyticsExport.test.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/engagement/services/PostEngagementService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/family/utils/__tests__/familyLocationStatus.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/core/favorites/services/favorites.read-errors.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/favorites/services/favoritesBusinessContract.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/geospatial/components/distanceBadgeFormat.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/geospatial/services/__tests__/BoundaryService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/guide/tourist-points/routes/__tests__/touristPointPublicRoutes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/infrastructure/database/repositories/__tests__/DriverRepository.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/legal/termsOfService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "lgpd"
+  },
+  {
+   "path": "src/core/messaging/routes/__tests__/messagingRoutes.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/messaging/services/ClassifiedMessagingService.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/messaging/services/CommunityDirectMessagingService.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/messaging/services/__tests__/openBusinessDirectConversation.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/mobility/delivery/order/OrderDraftService.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/delivery/order/adapters/GastronomyOrderOriginAdapter.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/routes/mobilityNavigation.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/DriverDocumentService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/DriverEarningsMoneyOnda17.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/OperationalVerificationAttemptsOnda25.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/businessOrderTracking.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/businessOrderView.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryActionGuard.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryAuthorizationGuard.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryCreateGuard.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryFinalizationMoney.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryGuardProjection.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryIncidentCopy.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryListProjection.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryPricingSnapshot.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryRpcBrokerParity.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliverySourceFilter.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliverySyncProjection.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryTrackingConsumers.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/deliveryTrackingProjection.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/directReadProjections.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/driverLocationGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/fareMoney.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/mobilityCreationGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/orderDeliveryLinkBusiness.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/orderDeliveryLinkRideMode.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/orderSnapshotCast.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/orderSsotReadMoney.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/rideHistoryProjection.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/rideRatingWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/rideTransitionGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/services/__tests__/statusFailClosed.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/moderation/services/FederatedModerationQueueService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/navigation/__tests__/territoryNavigationModes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/notifications/services/__tests__/affectedRowNotificationsOnda11.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/notifications/services/__tests__/notificationPreferencesWriteGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/notifications/utils/__tests__/normalizeNotification.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/notifications/utils/__tests__/notificationListLimit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/notifications/utils/__tests__/pushRetryAfter.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/notifications/utils/__tests__/retryDeadlineStorage.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/notifications/utils/__tests__/retryPersistenceUi.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "notificacoes"
+  },
+  {
+   "path": "src/core/posts/adapters/__tests__/PostAdapter.fromCivicReport.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/posts/schemas/postSchemas.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/posts/services/__tests__/postFeedCursor.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/posts/utils/__tests__/publicPostContent.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/pricing/__tests__/PricingMoneyFailClosedOnda19.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/pricing/__tests__/PricingService.runtime.test.ts",
+   "reason": "runtime-env"
+  },
+  {
+   "path": "src/core/professional/__tests__/ProfessionalLeadSSOT.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/professional/routes/__tests__/professionalPublicRoutes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/professional/services/ProfessionalLeadIntakeService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/professional/services/__tests__/ProfessionalUrlService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/__tests__/affectedRowProfile.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/domain/ProfileType.communication.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.accessible-profiles-errors.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.admin-read-truthfulness.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.batch-lookup-truthfulness.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.business-list-read-errors.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.context.failclosed.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.external-favorites-failclosed.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.public-lookup-truthfulness.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.roles-read-errors.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.workspace.business-modules.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.workspace.error-truthfulness.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/profiles/services/__tests__/profile.workspace.territory-ownership.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/public-identity/domain/slug-safety.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/public-identity/hooks/useIdentityAvailability.gate.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/public-identity/utils/reserved-names.communication.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/realtime/services/RealtimeService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/residence/hooks/useResidenceManager.streetAutocomplete.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/reviews/services/__tests__/reviewRatingComment.onda29.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/reviews/services/__tests__/reviewReportText.onda27.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/components/CommunityInterestPage.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/components/CommunityTerritorialShell.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/components/__tests__/BusinessCanonicalRoute.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/components/__tests__/CommunityPortalModeBanner.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/components/__tests__/ProfilePublicRoute.error-state.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/config/__tests__/authRequiredRuntimeRoutes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/config/__tests__/territorialRoutePatterns.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/config/__tests__/territoryEnvironment.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/hooks/__tests__/useCommunityUrls.feed.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/hooks/__tests__/useHomeCommunityHref.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/policies/__tests__/CommunityCtaContracts.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/policies/__tests__/EntityUrlPolicy.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/policies/__tests__/PublicModuleUrlContracts.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/seo/__tests__/TerritorialSEO.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/seo/__tests__/buildTerritorialMetadata.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/seo/__tests__/sitemapTransientSourceError.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/seo/__tests__/territorialSeoPolicy.onda20.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/services/CommunityInterestRegistrationService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/communityNavigationContext.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/homeCommunityHref.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/publicTerritoryFallbacks.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/publicTerritoryPath.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/territoryUrls.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/territoryVisibility.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/territoryVisibilityBoundaries.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/territoryVivoShell.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/safety/providers/EmailNotificationProvider.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/safety/services/SafetyEmergencyContactsService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/social/services/groupMessageWriteGate.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/territorial/groupSurfaceAvailability.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/territorial/services/TerritorialAIService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/territorial/services/territorial.queries.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/trust/services/ActiveBanReader.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/verification/services/VerificationAdminService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/verification/services/VerificationService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/verticals/__tests__/businessVerticalSummary.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/verticals/__tests__/verticalConfigRoutes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/verticals/gastronomy/routes/__tests__/gastronomyPublicRoutes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/verticals/gastronomy/services/__tests__/GastronomyUrlService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/work-opportunities/routes/__tests__/jobPublicRoutes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/work-opportunities/services/WorkOpportunityTelemetryService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/work-opportunities/services/WorkOpportunityTrustService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/integrations/maps/providers/OSRMProvider.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/integrations/supabase/__tests__/supabaseConfig.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/components/identity/BusinessSlugSection.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/__tests__/constants.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/__tests__/types.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/components/__tests__/EducationLeadForm.test.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/components/__tests__/components.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/hooks/__tests__/hooks.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/EducationNicheBillingIntegration.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/EducationNicheConfigService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/entitlements.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/index.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/registry.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/typeGuards.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/useEducationNiche.test.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/niches/__tests__/useEducationNicheBilling.test.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/pages/__tests__/pages.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationLeadPipeline.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationObservabilityService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationPipelineSummary.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationService.business.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationService.setup-compensation.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationTrackingService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/EducationUrlService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/services/__tests__/education.queries.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/education/utils/__tests__/educationEventDateTime.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/AccessibleNamesOnda14.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/CategoryRail.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/ClickableCardsOnda9.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/CurrentStateOnda19.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/ExpandStateOnda18.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/FormErrorsOnda22.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/FormErrorsOnda23.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/FormLabelsOnda17.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyCartService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyCheckoutConsistencyAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyLandingAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyMicrocopyEncodingAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyOnboardingAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyOperationalSSOT.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyOrderDetailsAccessibilityAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyOrdersAccessibilityAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyPremiumCartTotalsAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyPremiumCheckoutWiringAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyPremiumDetailAccessibilityAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomySeoAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomySupabaseSecurityAudit.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/GastronomyTerritoryRuntime.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/HoverRevealControlsOnda16.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/ImageAltOnda15.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/MenuMetadataOnda26.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/MenuNumbersOnda25.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/PremiumScrollspy.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/ProfileNumbersOnda24.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/RatingStarsOnda20.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/ScrollspyMenu.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/SwitchNamesOnda21.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda10.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda11.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda12.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda13.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda5.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda6.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda7.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda8.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/__tests__/gastronomyRuntimeBoundaries.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/checkout/checkoutRules.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/components/GastronomyCheckoutSheet.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/components/menu/ItemForm.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/components/orders/OrderOperationsPanel.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/niches/pizzaria/__tests__/PizzaNicheService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/niches/versioning/__tests__/AdminSectionVisibilityService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/niches/versioning/__tests__/NicheVersioningService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/pages/GastronomyDashboardPage.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/pages/OrderDetailsPage.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/pages/OrderTrackingSurface.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/services/GastronomyCheckoutService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/services/OrderService.confirmOrderPayment.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/services/OrderService.updateInternalNotes.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/gastronomy/services/orderServiceFacadeMoney.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "gastronomia"
+  },
+  {
+   "path": "src/modules/business/hooks/__tests__/useBusinessEditCache.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/hooks/__tests__/useBusinessEditImageUpload.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/premium/pages/PremiumBusinessCheckoutPage.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/public/__tests__/PublicBusinessSnapshotService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/public/__tests__/PublicGastronomySnapshotService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/utils/__tests__/shouldHydrateBusinessEditForm.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/classifieds/jobs/pages/__tests__/publicarVaga.shared.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/modules/classifieds/jobs/services/__tests__/VagaReportService.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
+   "path": "src/modules/community-events/pages/EventsListPage.model.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/pages/EventsOrganizerDashboard.model.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/pages/EventsOrganizerForm.model.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/checkinQr.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/eventAdapters.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/eventCalendar.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/eventDetailState.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/eventLifecycle.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/eventsPublicFlow.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/favoriteIds.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/ActiveRideOpenProjectionG140.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminAnalyticsDriverSeparationG113.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminAnalyticsFareFailClosed.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminCompleteDriverDirectoryRetirementG114.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminDriverDetailAuthorityG85.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminDriverDirectoryAuthorityG106.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminDriverLifecycleMetricsAuthorityG97.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminDriverMetricsTruthG93.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminFraudRideReadModelG115.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminMobilityAnalyticsAuthorityG103.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminMobilityAnalyticsWindowG109.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminMobilityRecordCountsG105.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminMotoboyCountOwnershipG149.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminMotoboyReadOwnershipG148.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminOpenRideLifecycleAuthorityG99.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminRealtimeDriverSeparationG112.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminRealtimeMobilityAuthorityG100.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminRealtimeResponseTimeG108.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminRealtimeRideProjectionG110.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminRealtimeRideSeparationG111.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminRevenueFailClosedOnda17.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminRideStatsLifecycleG98.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/AdminSuspendedDriverMetricsG116.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/BoardingPointReadOwnershipG144.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/BoardingPointRecurrenceSemanticsG143.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/CanonicalRideReadProjectionG138.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DeliveryLifecycleG124.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverActivityReadOwnershipG145.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverAvailabilityCanonicalCoverageG92.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverAvailabilityOwnershipG151.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverDashboardLifecycleStatsG127.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverPlanSchemaRetirementG95.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverProfileCanonicalSourcesG91.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverReaderConsolidationG107.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverRegistrationAuthorityG86.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverRegistrationMutationRetirementG142.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverRideCardActionPolicyG126.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverRuntimeIdentityBoundaryG90.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverRuntimeProjectionG87.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/DriverStatsSemanticsG88.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/FareDisplayFailClosed.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/FareDisplayFailClosedOnda14.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/FareOfferFailClosedOnda15.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/FareReadModelsFailClosedOnda16.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/GlobalRideScanRetirementG130.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/LegacySharedMobilityTypesG94.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilidadeQueryPurityG142.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityAdminCancellationAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityAdminRedispatchAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityAtomicTransitionAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityAuditBrokerAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityCanonicalOnboardingRoutes.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityCanonicalRideStatusWritesG62.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDeliveryCommandAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDeliveryCompletionAtomicG70.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDeliveryPreacceptPrivacyG69.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDeliveryVerificationFailClosedG69.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDriverAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDriverDiscoveryAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDriverLocationAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDriverOfferAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDriverPresenceSSOTG83.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityDriverPrivateReadModelsG73G74.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityEmergencyDeliveryAutonomousG80.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityEmergencyDeliveryIdempotencyG76.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityEmergencyDeliverySingleAuthorityG79.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityEmergencyDeliveryTerminalRaceG75.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityEmergencyProviderPayloadG78.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityEmergencyProviderWebhookG77.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityFailedDeliveryHandoffG81.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityFailedDeliveryRetryG82.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityFailedDeliverySnapshotBoundaryG55.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityGastronomyDeliverySourceAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityLegacyRideStatusProvenanceG63.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityLifecycleSingleAuthorityG64.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityOperationalNotificationsSSOT.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityPassengerBoardingSecurity.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityPassengerViewPolicyG65.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityPreacceptLocationPrivacyG60.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityRideAcceptAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityRideRequestWriteAuthority.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityRideScopedTrackingPrivacyG68.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilityRideTrackingMapG66.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MobilitySafetyLifecycleAuthorityG71.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/MotoboyRuntimePiiBoundaryG141.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/OrderDeliveryTrackingBoundaryG134.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/PassengerLifecycleHookG119.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/PassengerRealtimeIdentityBoundaryG123.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/PassengerSearchLifecycleG121.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/PassengerSearchSnapshotBoundaryG140.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/PassengerStatusTimelineG125.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/PassengerTrackingBoundaryG120.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/PublicRideSharePreAcceptPrivacyG122.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideChatProjectionG131.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideHistoryLifecycleG117.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideHistoryUnifiedLifecycleG118.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideLifecycleClassificationAuthorityG102.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideOperationalContextBoundaryG132.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideOperationalOrchestratorBoundaryG133.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideStateAuditReaderRetirementG141.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideStatusPresentationAuthorityG101.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideStatusSchemaCanonicalG96.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RuntimeRideReadProjectionG139.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/SourceLinkedRidePricingBoundaryG136.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/StaticMobilityReaderRetirementG147.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/StaticRideLookupBoundaryG135.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/StaticRideReaderRetirementG137.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/WeeklyEarningsReadModelG128.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/WorkerPlanCatalogAuthorityG129.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/components/BusinessOrderDeliveryTrackingCard.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/components/BusinessOrdersPanel.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/delivery/__tests__/DeliverySSOTGuard.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/delivery/__tests__/OrderDeliveryLinkService.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/delivery/__tests__/delivery-ssot.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/delivery/order/adapters/BusinessServiceOrderOriginAdapter.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/delivery/order/sourceMetadata.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/delivery/services/OrderDeliverySSOTService.updateOrderNotes.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/pages/BusinessOrdersRoute.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/pages/BusinessOrdersScreen.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/utils/__tests__/driverDocuments.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/utils/__tests__/driverLicenseExpiry.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/utils/__tests__/driverRegistration.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/utils/__tests__/failedDelivery.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/professionals/__tests__/professionalsRouteContract.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/professionals/hooks/__tests__/useProfessionalBySlug.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/professionals/services/domain/__tests__/professionalDomain.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/professionals/services/hooks/__tests__/useProfessionalList.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/professionals/services/hooks/__tests__/useServicos.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/professionals/services/services/__tests__/servicesFailClosed.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/profile/__tests__/AccountTerritoryVivo.contract.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/accessibility/__tests__/preferences.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/components/accessibility/SkipToContent.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/components/moderation/ReportReasonDialog.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/config/__tests__/queryTelemetrySerialization.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/constants/__tests__/postTypes.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/constants/__tests__/territoryHeroAssets.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/schemas/business/__tests__/businessSchemas.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/services/IBGEService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/boundedJsonFetch.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/boundedTextFetch.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/civicCounts.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/contactLinks.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/featureFlags.education.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/feedCache.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/groupCounts.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/pollMath.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/postCounts.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/publicUrlSegments.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/safeRedirect.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/secureRandom.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/sqlSanitization.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/__tests__/urlSafety.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/currency.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/dateUtils.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/errorTracking.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/formatters.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/friendlyError.admin-gastronomy.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/friendlyError.convergencia-onda4.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/friendlyError.empresas-modulos.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/friendlyError.exibicao-onda8.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/friendlyError.resultado-onda9.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/friendlyError.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/imageOptimizer.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/monitoring/__tests__/monitoringTotalsOnda7.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/textEncodingRepair.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/utils/validationUtils.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/validation/schemas/__tests__/dpo.schema.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/validation/schemas/__tests__/lostfound.schema.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/validation/schemas/__tests__/user.schema.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/validation/uuidSchema.test.ts",
+   "reason": "diagnostics-only"
+  }
+ ]
+}

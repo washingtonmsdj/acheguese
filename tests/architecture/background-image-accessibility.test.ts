@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -43,6 +43,7 @@ describe("background-image accessibility", () => {
   it("freezes the inline photo-background inventory", () => {
     const found = walk("src")
       .filter((path) => /backgroundImage:\s*`[^`]*url\(/.test(read(path)))
+      .map((path) => path.split(sep).join("/"))
       .sort();
     expect(found).toEqual([...DECORATIVE_INLINE_PHOTO_BACKGROUNDS].sort());
   });
