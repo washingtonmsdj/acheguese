@@ -87,6 +87,8 @@ Playwright e gates especializados devem ser executados pelos scripts versionados
 
 Nenhum workflow de PR chama `test:all` ou `test:e2e`: o CI usa seleções curadas (`test:e2e:ci`, `test:mvp:unit`, gates SSOT/Heavy). Ampliar os agregadores não aumenta o custo do CI; só torna o nome honesto para quem roda localmente. O guard `tests/architecture/test-scripts-coherence.test.ts` trava essa semântica.
 
+Scripts `test*` fora do CI (39 no tip: 37 da medição em `2a8c041` + `test:coverage`/`test:certify:modules` manuais; subconjuntos Vitest/E2E manuais, agregadores locais, watch/ui/report) estão classificados no guard `tests/architecture/test-scripts-orphan-ratchet.test.ts`: script novo fora do CI reprova até ser ligado a um workflow ou classificado conscientemente, e script apontando para arquivo inexistente reprova sempre.
+
 ## Critério de organização
 
 Um move de teste só é considerado concluído quando:
