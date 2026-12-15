@@ -1,7 +1,6 @@
 import { supabase } from '@/integrations/supabase';
 import { logger } from '@/shared/utils/logger';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isValidUUID } from '@/shared/utils/validation';
 
 export class BusinessRecommendationService {
   static async isRecommendedByUser(
@@ -9,7 +8,7 @@ export class BusinessRecommendationService {
     userId: string,
   ): Promise<boolean> {
     try {
-      if (!UUID_REGEX.test(businessId) || !UUID_REGEX.test(userId)) {
+      if (!isValidUUID(businessId) || !isValidUUID(userId)) {
         return false;
       }
 
@@ -37,7 +36,7 @@ export class BusinessRecommendationService {
     businessId: string,
     userId: string,
   ): Promise<boolean> {
-    if (!UUID_REGEX.test(businessId) || !UUID_REGEX.test(userId)) {
+    if (!isValidUUID(businessId) || !isValidUUID(userId)) {
       throw new Error('IDs invalidos para recomendacao');
     }
 

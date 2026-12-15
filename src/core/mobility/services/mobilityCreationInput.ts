@@ -24,6 +24,8 @@
  * Erros em PT, lancados antes de qualquer chamada ao broker.
  */
 
+import { isValidUUID } from "@/shared/utils/validation";
+
 export const MOBILITY_CREATION_ORIGIN_MAX_LENGTH = 500;
 export const MOBILITY_CREATION_DESTINATION_MAX_LENGTH = 500;
 export const MOBILITY_CREATION_OBSERVATION_MAX_LENGTH = 1000;
@@ -44,12 +46,11 @@ export const MOBILITY_DELIVERY_SOURCE_TYPES = [
 
 export const MOBILITY_PACKAGE_SIZES = ["small", "medium", "large"] as const;
 
-// Mesmo formato exigido pelo broker (`UUID_REGEX` em mobility-create-rpc).
-const MOBILITY_CREATION_UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
+// Formato canônico único cliente/broker (`isValidUUID` dos dois lados;
+// o broker `mobility-create-rpc` migrou no lote Edge do ratchet — o efeito lá só
+// vale com o deploy da função no lote Edge aprovado).
 export function assertValidMobilityQuoteId(value: unknown): string {
-  if (typeof value !== "string" || !MOBILITY_CREATION_UUID_REGEX.test(value.trim())) {
+  if (typeof value !== "string" || !isValidUUID(value.trim())) {
     throw new Error("Cotação de preço da mobilidade inválida ou ausente.");
   }
   return value.trim();
@@ -118,7 +119,7 @@ export function sanitizeCreationOptionalUuid(
   fieldLabel: string,
 ): string | null {
   if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string" || !MOBILITY_CREATION_UUID_REGEX.test(value.trim())) {
+  if (typeof value !== "string" || !isValidUUID(value.trim())) {
     throw new Error(`${fieldLabel} inválido.`);
   }
   return value.trim();

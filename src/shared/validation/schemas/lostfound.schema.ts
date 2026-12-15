@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { getRequiredRecordValue } from "@/shared/utils/recordLookup";
 
 export const CATEGORIAS_LOSTFOUND = [
@@ -70,7 +71,7 @@ export const NovoAchadoPerdidoSchema = z.object({
   neighborhood: z.string().trim().optional(),
   location_id: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
-    z.string().uuid("Selecione um território válido").optional(),
+    uuidSchema("Selecione um território válido").optional(),
   ),
   localizacaoAprox: z.string().trim().optional(),
   dateOcorrido: z.date({

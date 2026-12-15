@@ -15,11 +15,11 @@ import { useBusinessServices } from "./useBusinessServices";
 import { useBusinessReviews } from "./useBusinessReviews";
 import { useBusinessGallery } from "./useBusinessGallery";
 import { useBusiness } from "@/core/business/hooks/useBusiness";
+import { isValidUUID } from "@/shared/utils/validation";
 
 export function useBusinessData(idOrSlug: string) {
   // Tenta usar useBusinessById se for UUID, senão usa useBusiness
-  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const isUuid = uuidPattern.test(idOrSlug);
+  const isUuid = isValidUUID(idOrSlug);
 
   const byIdResult = useBusinessById(isUuid ? idOrSlug : undefined);
   const bySlugResult = useBusiness(!isUuid ? idOrSlug : "");

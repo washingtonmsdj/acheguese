@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { COMMENT_LIMITS } from "@/shared/constants/socialContent";
 import { validationMessages } from "../messages/pt-BR";
 
@@ -13,16 +14,17 @@ import { validationMessages } from "../messages/pt-BR";
  * Schema para criar um comentário
  */
 export const CreateCommentSchema = z.object({
-  post_id: z
-    .string({ required_error: validationMessages.required })
-    .uuid(validationMessages.string.uuid),
+  post_id: uuidSchema(
+    validationMessages.string.uuid,
+    validationMessages.required,
+  ),
 
   content: z
     .string({ required_error: validationMessages.required })
     .min(COMMENT_LIMITS.MIN_CONTENT_LENGTH, validationMessages.fields.content.empty)
     .max(COMMENT_LIMITS.MAX_CONTENT_LENGTH, validationMessages.fields.content.tooLong),
 
-  parent_comment_id: z.string().uuid(validationMessages.string.uuid).optional(),
+  parent_comment_id: uuidSchema(validationMessages.string.uuid).optional(),
 });
 
 /**
@@ -39,7 +41,7 @@ export const UpdateCommentSchema = z.object({
  * Schema para buscar comentários
  */
 export const GetCommentsSchema = z.object({
-  post_id: z.string().uuid(validationMessages.string.uuid),
+  post_id: uuidSchema(validationMessages.string.uuid),
   limit: z.number().int().min(1).max(100).default(50),
   offset: z.number().int().min(0).default(0),
 });

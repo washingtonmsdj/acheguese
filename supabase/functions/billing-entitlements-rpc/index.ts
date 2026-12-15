@@ -16,6 +16,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -24,8 +25,6 @@ import {
 
 const ALLOWED_METHODS = "POST, OPTIONS";
 const SAFE_KEY_REGEX = /^[A-Za-z0-9_.:-]{1,120}$/;
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ACTIONS = {
   getActiveSubscription: true,
   getBusinessSubscriptionSnapshot: true,
@@ -107,8 +106,7 @@ async function handleGetBusinessSubscriptionSnapshot(
 ) {
   const rawBusinessDataId = params.businessDataId ?? params.business_data_id;
   if (
-    typeof rawBusinessDataId !== "string" ||
-    !UUID_REGEX.test(rawBusinessDataId)
+    !isValidUUID(rawBusinessDataId)
   ) {
     throw new RequestValidationError("Invalid businessDataId");
   }

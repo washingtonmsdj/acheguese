@@ -74,7 +74,9 @@ export function getSecurityHeaders(): Record<string, string> {
     'X-XSS-Protection': '0',
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+    'Permissions-Policy': 'geolocation=(), microphone=(), camera=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()',
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    'Cross-Origin-Resource-Policy': 'same-site',
   };
 }
 
@@ -245,8 +247,12 @@ export async function readJsonBody<T = unknown>(
 ): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
   const methods = options.methods ?? 'POST, OPTIONS';
   const contentType = req.headers.get('content-type') ?? '';
+  const mediaType = contentType.split(';', 1)[0].trim().toLowerCase();
+  const isJsonMediaType =
+    mediaType === 'application/json' ||
+    (mediaType.startsWith('application/') && mediaType.endsWith('+json'));
 
-  if (contentType && !contentType.toLowerCase().includes('application/json')) {
+  if (!isJsonMediaType) {
     return {
       ok: false,
       response: jsonResponse(
@@ -290,38 +296,76 @@ interface RateLimitEntry {
 
 const MAX_MEMORY_RATE_LIMIT_ENTRIES = 10_000;
 const MAX_KV_COMMIT_ATTEMPTS = 5;
+// Falha ao abrir/operar o KV nao e permanente na instancia: apos o
+// cooldown tenta reabrir. Sem isso, uma falha transitoria condenava a
+// instancia ao fallback em memoria ate reciclar.
+const KV_RETRY_COOLDOWN_MS = 60_000;
 const _memoryFallback = new Map<string, RateLimitEntry>();
 let _kvPromise: Promise<Deno.Kv | null> | null = null;
+let _kvRetryAt = 0;
 
-function evictMemoryRateLimitEntries(now: number): void {
-  if (_memoryFallback.size < MAX_MEMORY_RATE_LIMIT_ENTRIES) return;
+function markKvUnavailable(): void {
+  _kvPromise = null;
+  _kvRetryAt = Date.now() + KV_RETRY_COOLDOWN_MS;
+}
+
+function evictMemoryRateLimitEntries(now: number): boolean {
+  if (_memoryFallback.size < MAX_MEMORY_RATE_LIMIT_ENTRIES) return true;
 
   for (const [key, entry] of _memoryFallback) {
-    if (entry.resetAt <= now) _memoryFallback.delete(key);
+    if (!isUsableRateLimitEntry(entry, now)) _memoryFallback.delete(key);
   }
 
-  while (_memoryFallback.size >= MAX_MEMORY_RATE_LIMIT_ENTRIES) {
-    const oldestKey = _memoryFallback.keys().next().value as string | undefined;
-    if (!oldestKey) break;
-    _memoryFallback.delete(oldestKey);
-  }
+  // Nunca despejar uma janela ainda vigente para admitir uma chave nova:
+  // quem inunda o fallback com identificadores novos resetaria o proprio
+  // contador (e o de terceiros). Cheio de janelas vivas = fail-closed
+  // para a chave nova, ate a primeira janela expirar.
+  return _memoryFallback.size < MAX_MEMORY_RATE_LIMIT_ENTRIES;
+}
+
+function isUsableRateLimitEntry(
+  entry: RateLimitEntry | null | undefined,
+  now: number,
+): entry is RateLimitEntry {
+  return (
+    !!entry &&
+    Number.isSafeInteger(entry.count) &&
+    entry.count > 0 &&
+    Number.isFinite(entry.resetAt) &&
+    entry.resetAt > now
+  );
+}
+
+function isValidRateLimitPolicy(maxRequests: number, windowMs: number): boolean {
+  return (
+    Number.isSafeInteger(maxRequests) &&
+    maxRequests > 0 &&
+    Number.isSafeInteger(windowMs) &&
+    windowMs > 0
+  );
 }
 
 async function _getKv(): Promise<Deno.Kv | null> {
-  if (!_kvPromise) {
-    _kvPromise = (async () => {
-      try {
-        return await Deno.openKv();
-      } catch {
-        console.warn(
-          '[RateLimit] Deno KV indisponível; usando fallback local limitado',
-        );
-        return null;
-      }
-    })();
-  }
+  if (_kvPromise) return await _kvPromise;
+  if (Date.now() < _kvRetryAt) return null;
 
-  return await _kvPromise;
+  _kvPromise = (async () => {
+    try {
+      return await Deno.openKv();
+    } catch {
+      console.warn(
+        '[RateLimit] Deno KV indisponível; usando fallback local limitado',
+      );
+      return null;
+    }
+  })();
+
+  const kv = await _kvPromise;
+  // Nao cachear o null para sempre: limpa a promessa e agenda a proxima
+  // tentativa apos o cooldown. Chamadores concorrentes ja receberam a
+  // mesma promessa; quem chegar depois ve o cooldown.
+  if (!kv) markKvUnavailable();
+  return kv;
 }
 
 /**
@@ -338,49 +382,101 @@ export async function checkRateLimit(
   windowMs = 60_000,
 ): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
   const now = Date.now();
+
+  // Politica invalida nunca vira janela de duracao zero (reset a cada
+  // requisicao = sem limite) nem balde compartilhado sem dono: fecha.
+  if (
+    !isValidRateLimitPolicy(maxRequests, windowMs) ||
+    typeof identifier !== 'string' ||
+    identifier.trim().length === 0 ||
+    identifier.length > 256
+  ) {
+    return { allowed: false, remaining: 0, resetAt: now + 60_000 };
+  }
+
   const kv = await _getKv();
 
   if (kv) {
-    const kvKey = ['ratelimit', identifier];
-
-    for (let attempt = 0; attempt < MAX_KV_COMMIT_ATTEMPTS; attempt += 1) {
-      const current = await kv.get<RateLimitEntry>(kvKey);
-      const entry = current.value;
-
-      if (entry && entry.resetAt > now && entry.count >= maxRequests) {
-        return { allowed: false, remaining: 0, resetAt: entry.resetAt };
-      }
-
-      const nextEntry: RateLimitEntry =
-        !entry || entry.resetAt <= now
-          ? { count: 1, resetAt: now + windowMs }
-          : { count: entry.count + 1, resetAt: entry.resetAt };
-
-      const commit = await kv
-        .atomic()
-        .check(current)
-        .set(kvKey, nextEntry, {
-          expireIn: Math.max(1, nextEntry.resetAt - now),
-        })
-        .commit();
-
-      if (commit.ok) {
-        return {
-          allowed: nextEntry.count <= maxRequests,
-          remaining: Math.max(0, maxRequests - nextEntry.count),
-          resetAt: nextEntry.resetAt,
-        };
-      }
+    try {
+      return await checkRateLimitKv(kv, identifier, maxRequests, windowMs, now);
+    } catch {
+      // KV abriu mas a operacao (get/commit) falhou: sem este catch a
+      // excecao subia ao handler como 500 nao declarado, sem 429 e sem
+      // fallback. Cai para o contador em memoria desta requisicao e
+      // marca o KV indisponivel ate o cooldown. Se o commit tiver
+      // gravado antes de lancar, a contagem em memoria e conservadora
+      // (fecha antes), nunca libera sem contabilizar.
+      console.warn(
+        '[RateLimit] Deno KV falhou na operacao; usando fallback local limitado',
+      );
+      markKvUnavailable();
     }
-
-    return { allowed: false, remaining: 0, resetAt: now + windowMs };
   }
 
-  const key = `ratelimit:${identifier}`;
-  const existing = _memoryFallback.get(key);
+  return checkRateLimitMemory(identifier, maxRequests, windowMs, now);
+}
 
-  if (!existing || existing.resetAt <= now) {
-    evictMemoryRateLimitEntries(now);
+async function checkRateLimitKv(
+  kv: Deno.Kv,
+  identifier: string,
+  maxRequests: number,
+  windowMs: number,
+  now: number,
+): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
+  const kvKey = ['ratelimit', identifier];
+
+  for (let attempt = 0; attempt < MAX_KV_COMMIT_ATTEMPTS; attempt += 1) {
+    const current = await kv.get<RateLimitEntry>(kvKey);
+    const entry = isUsableRateLimitEntry(current.value, now)
+      ? current.value
+      : null;
+
+    if (entry && entry.count >= maxRequests) {
+      return { allowed: false, remaining: 0, resetAt: entry.resetAt };
+    }
+
+    const nextEntry: RateLimitEntry = !entry
+      ? { count: 1, resetAt: now + windowMs }
+      : { count: entry.count + 1, resetAt: entry.resetAt };
+
+    const commit = await kv
+      .atomic()
+      .check(current)
+      .set(kvKey, nextEntry, {
+        expireIn: Math.max(1, nextEntry.resetAt - now),
+      })
+      .commit();
+
+    if (commit.ok) {
+      return {
+        allowed: nextEntry.count <= maxRequests,
+        remaining: Math.max(0, maxRequests - nextEntry.count),
+        resetAt: nextEntry.resetAt,
+      };
+    }
+  }
+
+  return { allowed: false, remaining: 0, resetAt: now + windowMs };
+}
+
+function checkRateLimitMemory(
+  identifier: string,
+  maxRequests: number,
+  windowMs: number,
+  now: number,
+): { allowed: boolean; remaining: number; resetAt: number } {
+  const key = `ratelimit:${identifier}`;
+  const stored = _memoryFallback.get(key);
+  const existing = isUsableRateLimitEntry(stored, now) ? stored : undefined;
+
+  if (!existing) {
+    if (!evictMemoryRateLimitEntries(now)) {
+      let earliestResetAt = now + windowMs;
+      for (const entry of _memoryFallback.values()) {
+        if (entry.resetAt < earliestResetAt) earliestResetAt = entry.resetAt;
+      }
+      return { allowed: false, remaining: 0, resetAt: earliestResetAt };
+    }
     const nextEntry = { count: 1, resetAt: now + windowMs };
     _memoryFallback.set(key, nextEntry);
     return {
@@ -459,18 +555,94 @@ export function getTrustedClientIp(req: Request): string | null {
     : null;
 }
 
-function getRateLimitIdentifier(req: Request): string {
-  const candidate = getTrustedClientIp(req);
-  if (!candidate || !/^[0-9a-f:.]{2,64}$/i.test(candidate)) return 'unknown';
-  return candidate.toLowerCase();
+function expandIpv6Groups(value: string): number[] | null {
+  const [head, tail] = value.split('::');
+  const parseSide = (side: string | undefined): number[] | null => {
+    if (!side) return [];
+    const groups: number[] = [];
+    for (const part of side.split(':')) {
+      if (part.includes('.')) {
+        if (!isValidIpv4Address(part)) return null;
+        const octets = part.split('.').map(Number);
+        groups.push((octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]);
+      } else {
+        groups.push(Number.parseInt(part, 16));
+      }
+    }
+    return groups;
+  };
+  const headGroups = parseSide(head);
+  const tailGroups = parseSide(tail);
+  if (!headGroups || !tailGroups) return null;
+  if (tail === undefined) return headGroups.length === 8 ? headGroups : null;
+  const missing = 8 - headGroups.length - tailGroups.length;
+  if (missing < 1) return null;
+  return [...headGroups, ...Array(missing).fill(0), ...tailGroups];
 }
 
 /**
- * Rate limit de perímetro compartilhado.
+ * Identidade do balde de perimetro. IPv4 vai inteiro; IPv6 vai agregado
+ * no /64: o cliente residencial recebe um /64 inteiro e rotacionar o
+ * endereco de host dentro dele nao pode criar baldes novos. IPv4-mapeado
+ * (::ffff:a.b.c.d) volta a ser o IPv4, para a mesma origem nao ganhar
+ * dois baldes conforme a representacao que o proxy entregar.
+ */
+function getRateLimitIdentifier(req: Request): string {
+  const candidate = getTrustedClientIp(req);
+  if (!candidate) return 'unknown';
+  if (isValidIpv4Address(candidate)) return candidate;
+
+  const groups = expandIpv6Groups(candidate);
+  if (!groups) return 'unknown';
+  const isV4Mapped =
+    groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
+  if (isV4Mapped) {
+    return [groups[6] >> 8, groups[6] & 0xff, groups[7] >> 8, groups[7] & 0xff].join('.');
+  }
+  return `${groups.slice(0, 4).map((group) => group.toString(16)).join(':')}::/64`;
+}
+
+/**
+ * Escopo do balde: a funcao chamada, derivada do caminho
+ * (/functions/v1/<funcao>/...). Nenhum chamador precisa declarar nada e
+ * nenhum valor do cliente entra no escopo alem do nome da funcao, que o
+ * gateway ja resolveu para despachar a requisicao.
+ */
+export function resolveRateLimitScope(req: Request): string {
+  let segments: string[] = [];
+  try {
+    segments = new URL(req.url).pathname.split('/').filter(Boolean);
+  } catch {
+    return 'edge';
+  }
+  const functionsIndex = segments.indexOf('functions');
+  const candidate =
+    functionsIndex >= 0 && segments[functionsIndex + 1] === 'v1'
+      ? segments[functionsIndex + 2]
+      : segments.at(-1);
+  const scope = candidate?.toLowerCase() ?? '';
+  return /^[a-z0-9][a-z0-9-]{0,63}$/.test(scope) ? scope : 'edge';
+}
+
+/**
+ * Rate limit de perimetro compartilhado (modulo unico, baldes por funcao).
+ *
+ * Compartilhado e o modulo e a politica, nao um contador unico por IP:
+ * os limiares declarados sao heterogeneos (login 8/min, webhook 600/min,
+ * exportacao 5/h, exclusao de conta 3/24h) e um contador so faria a
+ * primeira janela aberta ditar as demais -- 3 requisicoes genericas
+ * trancariam a exclusao de conta por 24h, ou uma janela de 24h aberta
+ * pela exclusao bloquearia o uso normal do IP depois de 60 contagens.
+ * O balde e funcao + limite + janela + IP, entao cada limiar vale sobre
+ * o trafego da propria funcao, na propria janela. Um teto global entre
+ * funcoes, se um dia for desejado, e um segundo balde declarado a parte
+ * (com evidencia de staging para NAT/webhook), nunca este contador.
  *
  * O identificador depende apenas do IP fornecido pela cadeia de proxies
- * confiável. User-Agent é controlável pelo cliente e não participa da chave,
- * evitando que sua simples rotação contorne o contador.
+ * confiavel. User-Agent e controlavel pelo cliente e nao participa da
+ * chave, evitando que sua simples rotacao contorne o contador. Sem IP
+ * valido, o balde 'unknown' e por funcao: anonimo nao ganha chave
+ * propria, mas tambem nao tranca as outras funcoes.
  */
 export async function rateLimitMiddleware(
   req: Request,
@@ -479,9 +651,11 @@ export async function rateLimitMiddleware(
   methods?: string,
 ): Promise<Response | null> {
   const identifier = getRateLimitIdentifier(req);
+  const scope = resolveRateLimitScope(req);
+  const bucket = `perimeter:${scope}:${maxRequests}:${windowMs}:${identifier}`;
   const responseMethods = methods ?? `${req.method}, OPTIONS`;
   const { allowed, remaining, resetAt } = await checkRateLimit(
-    identifier,
+    bucket,
     maxRequests,
     windowMs,
   );
@@ -496,7 +670,9 @@ export async function rateLimitMiddleware(
       headers: {
         ...getAllSecurityHeaders(responseMethods, req),
         'Retry-After': String(retryAfter),
-        'X-RateLimit-Limit': String(maxRequests),
+        'X-RateLimit-Limit': String(
+          isValidRateLimitPolicy(maxRequests, windowMs) ? maxRequests : 0,
+        ),
         'X-RateLimit-Remaining': String(remaining),
         'X-RateLimit-Reset': String(Math.ceil(resetAt / 1000)),
       },
@@ -521,11 +697,24 @@ export function sanitizeString(input: unknown, maxLength = 1000): string {
   return withoutControlChars.trim().slice(0, maxLength);
 }
 
-export function isValidUUID(uuid: unknown): boolean {
-  if (typeof uuid !== 'string') return false;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    uuid,
-  );
+/**
+ * Formato canônico de UUID (decisão 2026-12-14, espelho de
+ * `src/shared/utils/validation.ts`): hex hifenizado 8-4-4-4-12 de qualquer
+ * versão/variante — o Postgres aceita e há IDs semeados fora de v1-v5 —,
+ * rejeitando nil e max reservados, que não são IDs reais. Código novo
+ * importa `isValidUUID`/`UUID_REGEX` daqui; não cola regex inline nova
+ * (ratchet `tests/architecture/uuid-regex-variants-ratchet.test.ts`).
+ */
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+const MAX_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+
+export function isValidUUID(uuid: unknown): uuid is string {
+  if (typeof uuid !== 'string' || !UUID_REGEX.test(uuid)) return false;
+  const normalized = uuid.toLowerCase();
+  return normalized !== NIL_UUID && normalized !== MAX_UUID;
 }
 
 export function isValidEmail(email: unknown): boolean {

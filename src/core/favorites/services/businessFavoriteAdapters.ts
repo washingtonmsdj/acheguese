@@ -1,12 +1,10 @@
 import { supabase } from "@/integrations/supabase";
-
-export const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isValidUUID } from "@/shared/utils/validation";
 
 export async function resolveBusinessDataIdFromProfile(
   businessProfileId: string,
 ): Promise<string | null> {
-  if (!UUID_REGEX.test(businessProfileId)) return null;
+  if (!isValidUUID(businessProfileId)) return null;
 
   const { data, error } = await supabase
     .from("business_data")
@@ -21,7 +19,7 @@ export async function resolveBusinessDataIdFromProfile(
 export async function resolveBusinessProfileIdsByDataIds(
   businessDataIds: string[],
 ): Promise<string[]> {
-  const validIds = businessDataIds.filter((businessId) => UUID_REGEX.test(businessId));
+  const validIds = businessDataIds.filter((businessId) => isValidUUID(businessId));
   if (validIds.length === 0) return [];
 
   const { data: businesses, error: businessesError } = await supabase
@@ -33,7 +31,7 @@ export async function resolveBusinessProfileIdsByDataIds(
 
   const profileIdByBusinessDataId = new Map(
     (businesses ?? [])
-      .filter((row) => UUID_REGEX.test(row.id) && UUID_REGEX.test(row.profile_id))
+      .filter((row) => isValidUUID(row.id) && isValidUUID(row.profile_id))
       .map((row) => [row.id, row.profile_id]),
   );
 

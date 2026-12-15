@@ -4,6 +4,7 @@ import {
 } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import type { SchoolShift } from "@/core/education";
+import { isValidUUID } from "@/shared/utils/validation";
 
 export interface PublicEducationLeadInput {
   educationProfileId: string;
@@ -24,9 +25,6 @@ export interface PublicEducationLeadResult {
   id: string;
   created: boolean;
 }
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function publicLeadError(message: string): string {
   const normalized = message.toLowerCase();
@@ -78,11 +76,11 @@ export const PublicEducationLeadService = {
 
     if (
       typeof data.leadId !== "string" ||
-      !UUID_PATTERN.test(data.leadId) ||
+      !isValidUUID(data.leadId) ||
       typeof data.created !== "boolean" ||
       data.educationProfileId !== input.educationProfileId ||
       typeof data.businessDataId !== "string" ||
-      !UUID_PATTERN.test(data.businessDataId)
+      !isValidUUID(data.businessDataId)
     ) {
       logger.warn("[PublicEducationLeadService] invalid broker response contract", {
         educationProfileId: input.educationProfileId,

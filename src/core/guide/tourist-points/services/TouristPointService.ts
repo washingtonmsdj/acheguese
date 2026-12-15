@@ -5,6 +5,7 @@ import { resolveCityToLocationIds, resolveNeighborhoodInCity } from '@/core/loca
 import { LocationType } from '@/shared/types/enums';
 import { PAGINATION } from '@/shared/constants';
 import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import { isValidUUID } from '@/shared/utils/validation';
 import type {
   TouristPoint,
   CreateTouristPointInput,
@@ -16,7 +17,6 @@ import { TouristPointStatus as TOURIST_POINT_STATUS } from '../types';
 
 const DEFAULT_PUBLIC_STATUS = TOURIST_POINT_STATUS.PUBLISHED;
 const DEFAULT_CREATE_STATUS = TOURIST_POINT_STATUS.DRAFT;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const TOURIST_POINT_SELECT = `
   *,
@@ -353,7 +353,7 @@ export class TouristPointService {
 
   static async getByIds(ids: string[]): Promise<TouristPoint[]> {
     if (!ids.length) return [];
-    const uuidIds = ids.filter((id) => UUID_RE.test(id));
+    const uuidIds = ids.filter((id) => isValidUUID(id));
     if (!uuidIds.length) return [];
 
     try {

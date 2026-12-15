@@ -16,7 +16,7 @@
  *   if (!result.ok) return badRequest(result.errors);
  */
 
-import { getAllSecurityHeaders } from './security.ts';
+import { getAllSecurityHeaders, isValidUUID } from './security.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TIPOS BASE
@@ -122,8 +122,6 @@ export function validateBody<T>(
 // VALIDATORS REUTILIZÁVEIS
 // ─────────────────────────────────────────────────────────────────────────────
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function isSafeSlug(value: string): boolean {
   if (!value || value.startsWith('-') || value.endsWith('-') || value.includes('--')) {
@@ -145,12 +143,9 @@ function isSafeSlug(value: string): boolean {
 }
 
 export const v = {
-  /** UUID v4 */
+  /** UUID canônico (qualquer versão/variante, rejeita nil/max) */
   uuid(): FieldValidator {
-    return (val) =>
-      typeof val === "string" && UUID_REGEX.test(val)
-        ? null
-        : "Must be a valid UUID";
+    return (val) => (isValidUUID(val) ? null : "Must be a valid UUID");
   },
 
   /** Email */

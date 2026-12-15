@@ -1,10 +1,8 @@
 import { type SupabaseClient as SupabaseClientBase } from "https://esm.sh/@supabase/supabase-js@2";
+import { isValidUUID } from "./security.ts";
 
 // deno-lint-ignore no-explicit-any
 type SupabaseClient = SupabaseClientBase<any, any, any>;
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function hasAuthenticatedAudience(audience: unknown): boolean {
   if (audience === "authenticated") return true;
@@ -28,8 +26,7 @@ export async function verifyAuthenticatedSubject(
 
   const subject = data.claims.sub;
   if (
-    typeof subject !== "string" ||
-    !UUID_PATTERN.test(subject) ||
+    !isValidUUID(subject) ||
     data.claims.role !== "authenticated" ||
     !hasAuthenticatedAudience(data.claims.aud)
   ) {

@@ -13,6 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { withServerSupabaseFetch } from "../_shared/supabaseFetch.ts";
 import {
   auditLog,
+  checkRateLimit,
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
@@ -32,6 +33,12 @@ const ALLOWED_METHODS = "POST, OPTIONS";
 const INVALID_LOGIN_MESSAGE = "Invalid login credentials";
 const INVALID_USERNAME_AUTH_EMAIL = "username-login-sentinel@invalid.example";
 const MAX_CAPTCHA_TOKEN_LENGTH = 2048;
+// Segunda camada além do perímetro por IP (8/min): teto por username
+// normalizado, aplicado antes do lookup e para qualquer username
+// (existente ou não), para que rotação de IP não vire força bruta
+// distribuída contra uma conta só — sem virar oráculo de existência.
+const USERNAME_MAX_ATTEMPTS = 20;
+const USERNAME_WINDOW_MS = 15 * 60_000;
 
 interface SessionPayload {
   access_token: string;
@@ -119,6 +126,28 @@ serve(async (req: Request) => {
 
     const { username, password } = validation.data!;
     const captchaToken = readCaptchaToken(validation.data!);
+
+    const usernameRateLimit = await checkRateLimit(
+      `auth-username-login:username:${username}`,
+      USERNAME_MAX_ATTEMPTS,
+      USERNAME_WINDOW_MS,
+    );
+    if (!usernameRateLimit.allowed) {
+      auditLog({
+        timestamp: new Date().toISOString(),
+        action: "auth_username_login",
+        resource: "auth-username-login",
+        status: "failure",
+        details: { reason: "username_rate_limited" },
+        ...auditInfo,
+      });
+      return jsonResponse(
+        { error: "Too many login attempts. Try again later." },
+        429,
+        ALLOWED_METHODS,
+        req,
+      );
+    }
     const supabaseUrl = getRequiredEnv("SUPABASE_URL");
     const supabaseAnonKey = getRequiredEnv("SUPABASE_ANON_KEY");
     const supabaseServiceKey = getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY");

@@ -20,6 +20,7 @@
  */
 
 import type { IssueReportReason } from "./domain/types";
+import { isValidUUID } from "@/shared/utils/validation";
 
 export const ISSUE_REPORT_REASONS = [
   "duplicate",
@@ -33,11 +34,8 @@ const ISSUE_REPORT_REASON_SET: ReadonlySet<string> = new Set(
   ISSUE_REPORT_REASONS,
 );
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 export function assertValidIssueReportId(raw: unknown): string {
-  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) {
+  if (typeof raw !== "string" || !isValidUUID(raw)) {
     throw new Error("Demanda da denúncia é obrigatória.");
   }
   return raw;

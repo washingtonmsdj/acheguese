@@ -20,6 +20,9 @@ Public origin, CORS, redirects, and cron:
 - `ALLOWED_ORIGINS`
 - `ALLOWED_REDIRECT_DOMAINS`
 - `CRON_SECRET`
+- `TURNSTILE_SECRET_KEY` (server-side pair of the public site key)
+- `CACHE_DEBUG` (non-secret debug flag, `false` by default)
+- `MOBILITY_ROUTING_BASE_URL` (public HTTPS routing base, mobility pricing)
 
 Push notifications:
 
@@ -30,6 +33,7 @@ Push notifications:
 Email:
 
 - `RESEND_API_KEY`
+- `RESEND_WEBHOOK_SECRET`
 - `FROM_EMAIL`
 - `EMAIL_FROM_DOMAIN`
 - `EMAIL_FROM_NAME`
@@ -101,8 +105,15 @@ Use the same pattern for provider-specific secrets listed above.
 
 Before launch, run:
 
+The server env allowlist gate
+(`node tools/security/validate-server-env-allowlist.mjs`) fails when an Edge
+Function reads an env var that is not allowlisted, documented here, and in
+`.env.example` — or when an allowlist entry goes stale. New server env vars
+must be added to all three in the same change.
+
 ```powershell
 npm run security:validate
+node tools/security/validate-server-env-allowlist.mjs
 node tools/security/supabase-edge-secrets-preflight.mjs --function <slug> --json
 npm run verify:deploy
 ```

@@ -28,6 +28,9 @@ export type {
   PasswordRequirementStatus,
 } from "./passwordPolicy";
 
+// Schema canônico de UUID (rejeita nil/max; não usar .uuid do zod/v3)
+export { uuidSchema } from "./uuidSchema";
+
 // Validadores customizados
 export {
   cpfValidator,

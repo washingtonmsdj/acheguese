@@ -10,6 +10,7 @@ import type {
   SafetyResult,
   UploadSafetyEvidenceInput,
 } from '../types';
+import { isValidUUID } from "@/shared/utils/validation";
 
 const BUCKET = MEDIA_STORAGE_BUCKETS.SAFETY_EVIDENCE;
 const STORAGE_PREFIX = `storage://${BUCKET}/`;
@@ -75,7 +76,7 @@ function mapRow(row: SafetyEvidenceRow): SafetyEvidence {
 }
 
 function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  return isValidUUID(value);
 }
 
 function normalizeMetadataForStorage(metadata: Record<string, unknown> | undefined): Json {

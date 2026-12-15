@@ -27,6 +27,7 @@
  */
 
 import { CATEGORIAS_LOSTFOUND } from "@/shared/validation/schemas/lostfound.schema";
+import { isValidUUID } from "@/shared/utils/validation";
 
 export const LOST_FOUND_TITLE_MIN_LENGTH = 3;
 export const LOST_FOUND_TITLE_MAX_LENGTH = 150;
@@ -38,9 +39,6 @@ export const LOST_FOUND_IMAGES_MAX = 4;
 const LOST_FOUND_CATEGORY_SET: ReadonlySet<string> = new Set(
   CATEGORIAS_LOSTFOUND,
 );
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function assertValidLostFoundTipo(raw: unknown): "perdido" | "achado" {
   if (raw !== "perdido" && raw !== "achado") {
@@ -137,14 +135,14 @@ export function sanitizeLostFoundLocationId(
   raw: unknown,
 ): string | null | undefined {
   if (raw === null || raw === undefined) return raw as null | undefined;
-  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) {
+  if (typeof raw !== "string" || !isValidUUID(raw)) {
     throw new Error("Território do achado/perdido inválido.");
   }
   return raw;
 }
 
 export function assertValidLostFoundPostId(raw: unknown): string {
-  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) {
+  if (typeof raw !== "string" || !isValidUUID(raw)) {
     throw new Error("Publicação do comentário é obrigatória.");
   }
   return raw;

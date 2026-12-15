@@ -1,12 +1,11 @@
 import { PostError } from "../types";
+import { isValidUUID } from "@/shared/utils/validation";
 
 export interface PostFeedCursor {
   createdAt: string;
   id?: string;
 }
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_CURSOR_LENGTH = 512;
 
 function isValidTimestamp(value: unknown): value is string {
@@ -68,7 +67,7 @@ export function decodePostFeedCursor(cursor: string): PostFeedCursor {
     }
     if (
       record.id !== undefined &&
-      (typeof record.id !== "string" || !UUID_PATTERN.test(record.id))
+      (typeof record.id !== "string" || !isValidUUID(record.id))
     ) {
       throw new Error("invalid_cursor_id");
     }

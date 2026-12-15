@@ -10,6 +10,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { normalizeMediaAssetReference } from "@/shared/media/mediaAssetReference";
 
 // ============================================================================
@@ -152,9 +153,9 @@ const baseProfessionalSchema = z.object({
 
   // ETAPA 10: Campos canônicos (prioridade)
   /** FK para addresses (endereço físico do consultório/escritório) */
-  address_id: z.string().uuid().optional(),
+  address_id: uuidSchema().optional(),
   /** FK para locations (território principal de atuação) */
-  location_id: z.string().uuid().optional(),
+  location_id: uuidSchema().optional(),
 
   // Location legada (transitório)
   address: z.string().max(500).trim().optional(),

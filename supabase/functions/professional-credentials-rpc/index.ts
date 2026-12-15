@@ -13,6 +13,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -20,8 +21,6 @@ import {
 } from "../_shared/security.ts";
 
 const ALLOWED_METHODS = "POST, OPTIONS";
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ACTIONS = { getOwned: true, patchOwned: true } as const;
 
 type CredentialsAction = keyof typeof ACTIONS;
@@ -50,7 +49,7 @@ function responseHeaders(req: Request): Record<string, string> {
 }
 
 function requireUuid(value: unknown, field: string): string {
-  if (typeof value !== "string" || !UUID_REGEX.test(value)) {
+  if (!isValidUUID(value)) {
     throw new RequestValidationError(`Invalid ${field}`);
   }
   return value;

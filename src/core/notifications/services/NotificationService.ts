@@ -5,6 +5,7 @@ import { realtimeService } from "@/core/realtime";
 import type { Notification, NotificationFilters } from "../types";
 import { normalizeNotification } from "../utils/normalizeNotification";
 import { normalizeNotificationListLimit } from "../utils/notificationListLimit";
+import { isValidUUID } from "@/shared/utils/validation";
 
 export type { Notification, NotificationFilters } from "../types";
 
@@ -14,7 +15,6 @@ export interface NotificationRealtimeChange {
 }
 
 type NotificationRow = Tables<"notifications">;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function normalizeNotificationRow(row: NotificationRow): Notification {
   return normalizeNotification(row as unknown as Record<string, unknown>);
@@ -59,7 +59,7 @@ export class NotificationService {
 
     if (filters.cursor) {
       const before = new Date(filters.cursor.createdAt);
-      if (Number.isNaN(before.getTime()) || !UUID_PATTERN.test(filters.cursor.id)) {
+      if (Number.isNaN(before.getTime()) || !isValidUUID(filters.cursor.id)) {
         throw new Error("Invalid notification cursor");
       }
       const createdAt = before.toISOString();

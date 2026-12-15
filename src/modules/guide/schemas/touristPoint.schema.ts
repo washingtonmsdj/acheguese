@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import {
   PRICE_TYPE,
   TOURIST_POINT_STATUS,
@@ -17,7 +18,7 @@ const emptyStringToNull = (value: unknown) => {
 };
 
 export const TouristPointFormSchema = z.object({
-  location_id: z.string().uuid("ID da localização inválido"),
+  location_id: uuidSchema("ID da localização inválido"),
   title: z
     .string()
     .min(3, "Título deve ter no mínimo 3 caracteres")

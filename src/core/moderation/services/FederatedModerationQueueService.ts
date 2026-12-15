@@ -1,4 +1,5 @@
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 
 import { supabase } from "@/integrations/supabase";
 
@@ -51,9 +52,9 @@ export interface FederatedModerationPage {
 
 const rowSchema = z.object({
   domain: z.enum(FEDERATED_MODERATION_DOMAINS),
-  report_id: z.string().uuid(),
+  report_id: uuidSchema(),
   target_type: z.string().min(1).max(80),
-  target_id: z.string().uuid(),
+  target_id: uuidSchema(),
   reason_code: z.string().min(1).max(120),
   queue_state: z.enum(FEDERATED_MODERATION_STATES),
   source_status: z.string().min(1).max(80),
@@ -64,7 +65,7 @@ const rowSchema = z.object({
 const cursorSchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
   domain: z.enum(FEDERATED_MODERATION_DOMAINS),
-  reportId: z.string().uuid(),
+  reportId: uuidSchema(),
 });
 
 function mapRow(row: z.infer<typeof rowSchema>): FederatedModerationItem {

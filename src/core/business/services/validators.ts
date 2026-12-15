@@ -1,4 +1,5 @@
 import { isBusinessCategory, type BusinessCategory } from "@/shared/taxonomy/businessCategories";
+import { isValidUUID } from "@/shared/utils/validation";
 
 /**
  * Validadores para Business Service
@@ -19,9 +20,8 @@ export function isValidBusinessId(id: unknown): id is string {
     return false;
   }
 
-  // Validar formato UUID (opcional mas recomendado)
-  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  return uuidPattern.test(id);
+  // Formato canônico (rejeita nil/max) — ver shared/utils/validation.
+  return isValidUUID(id);
 }
 
 /**
@@ -211,9 +211,8 @@ export function isValidLocationId(locationId: unknown): locationId is string {
     return false;
   }
 
-  // Validar formato UUID
-  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  return uuidPattern.test(locationId);
+  // Formato canônico (rejeita nil/max) — ver shared/utils/validation.
+  return isValidUUID(locationId);
 }
 
 /**

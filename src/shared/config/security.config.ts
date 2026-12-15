@@ -291,12 +291,13 @@ export const CSP_DIRECTIVES = {
   'object-src': ["'none'"],
   'media-src': ["'self'"],
   'manifest-src': ["'self'"],
+  'upgrade-insecure-requests': [],
 } as const;
 
 export function generateCSPString(): string {
   return (
     Object.entries(CSP_DIRECTIVES)
-      .map(([directive, values]) => `${directive} ${values.join(' ')}`)
+      .map(([directive, values]) => values.length ? `${directive} ${values.join(' ')}` : directive)
       .join('; ') + ';'
   );
 }
@@ -306,7 +307,9 @@ export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'geolocation=(self), microphone=(), camera=()',
+  'Permissions-Policy': 'geolocation=(self), microphone=(), camera=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Cross-Origin-Resource-Policy': 'same-site',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
   'X-XSS-Protection': '0',
 } as const;

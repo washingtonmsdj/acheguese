@@ -3,6 +3,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { ALERT_RULES, ALERT_BLOCKED_TERMS_FRONTEND } from "../config/alertConfig";
 
 const VALID_CATEGORIES = [
@@ -45,7 +46,7 @@ export const createAlertSchema = z
       errorMap: () => ({ message: "Selecione uma categoria válida." }),
     }),
 
-    location_id: z.string().uuid("Localização inválida."),
+    location_id: uuidSchema("Localização inválida."),
 
     location_reference: z
       .string()
@@ -111,7 +112,7 @@ export const updateAlertSchema = z.object({
 export type UpdateAlertFormData = z.infer<typeof updateAlertSchema>;
 
 export const createAlertReportSchema = z.object({
-  alert_id: z.string().uuid("ID de alerta inválido."),
+  alert_id: uuidSchema("ID de alerta inválido."),
   reason: z.enum(VALID_REPORT_REASONS, {
     errorMap: () => ({ message: "Selecione um motivo." }),
   }),

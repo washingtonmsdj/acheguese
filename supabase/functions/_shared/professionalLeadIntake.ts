@@ -1,4 +1,5 @@
 import type { TurnstileVerificationResult } from "./turnstile.ts";
+import { isValidUUID } from "./security.ts";
 
 const REQUEST_KEYS = new Set([
   "professionalId",
@@ -19,7 +20,6 @@ const REQUEST_KEYS = new Set([
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[0-9+()\-\s.]+$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SOURCE_CHANNELS = new Set(["public_profile", "service_profile", "central"]);
 
 export interface ProfessionalLeadIntakeRow {
@@ -119,7 +119,7 @@ function parseRequest(payload: unknown): ParsedProfessionalLeadRequest | null {
   const honeypot = Reflect.get(payload, "honeypot");
   const turnstileToken = optionalString(payload, "turnstileToken", 2_048);
 
-  if (!professionalId || !UUID_PATTERN.test(professionalId)) return null;
+  if (!professionalId || !isValidUUID(professionalId)) return null;
   if (!requesterName || !serviceNeeded || !description || !sourceChannel) return null;
   if (!SOURCE_CHANNELS.has(sourceChannel)) return null;
   if (requesterPhone === undefined || requesterEmail === undefined) return null;
@@ -128,7 +128,7 @@ function parseRequest(payload: unknown): ParsedProfessionalLeadRequest | null {
   if (requesterEmail && !EMAIL_PATTERN.test(requesterEmail)) return null;
   if (preferredDate === undefined || (preferredDate && !DATE_PATTERN.test(preferredDate))) return null;
   if (preferredTimeWindow === undefined || neighborhood === undefined) return null;
-  if (locationId === undefined || (locationId && !UUID_PATTERN.test(locationId))) return null;
+  if (locationId === undefined || (locationId && !isValidUUID(locationId))) return null;
   if (typeof honeypot !== "string" || honeypot.length > 200) return null;
   if (turnstileToken === undefined) return null;
 

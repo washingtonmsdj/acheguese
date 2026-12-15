@@ -37,6 +37,8 @@
  *   não foi provado não cruza, e a posição provada não é refém dele.
  */
 
+import { isValidUUID } from "@/shared/utils/validation";
+
 export const DRIVER_LOCATION_LAT_MIN = -90;
 export const DRIVER_LOCATION_LAT_MAX = 90;
 export const DRIVER_LOCATION_LNG_MIN = -180;
@@ -83,12 +85,11 @@ export interface ProvenDriverAvailabilityInput {
   lng?: number;
 }
 
-// Mesmo formato exigido pelo broker (`UUID_REGEX` em mobility-rpc).
-const DRIVER_LOCATION_UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
+// Formato canônico único cliente/broker (`isValidUUID` dos dois lados;
+// o broker `mobility-rpc` migrou no lote Edge do ratchet — o efeito lá só
+// vale com o deploy da função no lote Edge aprovado).
 function assertDriverProfileId(value: unknown): string {
-  if (typeof value !== "string" || !DRIVER_LOCATION_UUID_REGEX.test(value.trim())) {
+  if (typeof value !== "string" || !isValidUUID(value.trim())) {
     throw new Error("Perfil do motorista inválido.");
   }
   return value.trim();

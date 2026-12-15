@@ -1,4 +1,5 @@
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 
 import type {
   AuditEvent,
@@ -38,15 +39,15 @@ function isAuditAction(value: string): boolean {
 
 const auditRowSchema = z
   .object({
-    id: z.string().uuid(),
-    actor_user_id: z.string().uuid().nullable(),
-    actor_profile_id: z.string().uuid().nullable(),
+    id: uuidSchema(),
+    actor_user_id: uuidSchema().nullable(),
+    actor_profile_id: uuidSchema().nullable(),
     action: z.string().min(1).max(80).refine(isAuditAction, {
       message: "Invalid community audit action",
     }),
     target_type: z.string().min(1).max(80),
-    target_id: z.string().uuid(),
-    location_id: z.string().uuid().nullable(),
+    target_id: uuidSchema(),
+    location_id: uuidSchema().nullable(),
     metadata: z.record(z.string(), metadataValueSchema),
     created_at: z.string().datetime({ offset: true }),
   })
@@ -55,7 +56,7 @@ const auditRowSchema = z
 const cursorSchema = z
   .object({
     occurredAt: z.string().datetime({ offset: true }),
-    eventId: z.string().uuid(),
+    eventId: uuidSchema(),
   })
   .strict();
 

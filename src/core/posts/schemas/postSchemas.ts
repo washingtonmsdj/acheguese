@@ -1,4 +1,5 @@
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { CANONICAL_POST_TYPES, type PostType } from "@/core/posts/postTypes";
 import { COMMENT_LIMITS, POST_LIMITS } from "@/shared/constants/socialContent";
 import { isMediaAssetReferenceForPreset } from "@/core/media";
@@ -84,14 +85,14 @@ export const createPostSchema = z.object({
 });
 
 export const createPostMutationSchema = z.object({
-  author_profile_id: z.string().uuid("Perfil autor invalido"),
+  author_profile_id: uuidSchema("Perfil autor invalido"),
   type: z.enum(CANONICAL_POST_TYPES),
   content: z
     .string()
     .trim()
     .min(POST_LIMITS.MIN_CONTENT_LENGTH)
     .max(POST_LIMITS.MAX_CONTENT_LENGTH),
-  location_id: z.string().uuid("Territorio invalido"),
+  location_id: uuidSchema("Territorio invalido"),
   reach: z.enum(["street", "neighborhood", "city"]).optional(),
   images: z
     .array(postImageReferenceSchema)
@@ -127,7 +128,7 @@ export const createPostMutationSchema = z.object({
 
 export const updatePostSchema = z
   .object({
-    id: z.string().uuid("ID de post invalido"),
+    id: uuidSchema("ID de post invalido"),
     content: z
       .string()
       .trim()
@@ -137,7 +138,7 @@ export const updatePostSchema = z
   .strict();
 
 export const createCommentSchema = z.object({
-  post_id: z.string().uuid("ID de post invalido"),
+  post_id: uuidSchema("ID de post invalido"),
   content: z
     .string()
     .min(COMMENT_LIMITS.MIN_CONTENT_LENGTH, "Comentario nao pode ser vazio")
@@ -146,10 +147,7 @@ export const createCommentSchema = z.object({
       `Comentario deve ter no maximo ${COMMENT_LIMITS.MAX_CONTENT_LENGTH} caracteres`,
     )
     .trim(),
-  parent_comment_id: z
-    .string()
-    .uuid("ID de comentario pai invalido")
-    .optional(),
+  parent_comment_id: uuidSchema("ID de comentario pai invalido").optional(),
 });
 
 export const feedFiltersSchema = z.object({
@@ -168,7 +166,7 @@ export const feedFiltersSchema = z.object({
 });
 
 export const reactionSchema = z.object({
-  post_id: z.string().uuid("ID de post invalido"),
+  post_id: uuidSchema("ID de post invalido"),
   type: z
     .enum(["like", "love", "support", "celebrate"] as const)
     .optional()
@@ -176,7 +174,7 @@ export const reactionSchema = z.object({
 });
 
 export const reportSchema = z.object({
-  post_id: z.string().uuid("ID de post invalido"),
+  post_id: uuidSchema("ID de post invalido"),
   reason: z.enum(
     [
       "spam",
@@ -199,7 +197,7 @@ export const reportSchema = z.object({
 });
 
 export const alertConfirmationSchema = z.object({
-  post_id: z.string().uuid("ID de post invalido"),
+  post_id: uuidSchema("ID de post invalido"),
   comment: z
     .string()
     .max(200, "Comentario deve ter no maximo 200 caracteres")

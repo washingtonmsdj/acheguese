@@ -1,4 +1,5 @@
 import { z } from "zod/v3";
+import { uuidSchema as canonicalUuidSchema } from "@/shared/validation/uuidSchema";
 
 import { supabase } from "@/integrations/supabase";
 import { realtimeService, type RealtimeSubscription } from "@/core/realtime";
@@ -20,7 +21,7 @@ import type {
   SendBusinessDirectMessageInput,
 } from "../businessDirectTypes";
 
-const uuidSchema = z.string().uuid();
+const uuidSchema = canonicalUuidSchema();
 
 const threadPreviewSchema = z.object({
   id: uuidSchema,

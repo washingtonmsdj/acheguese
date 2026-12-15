@@ -14,6 +14,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -43,13 +44,6 @@ function responseHeaders(req: Request): Record<string, string> {
   return getAllSecurityHeaders(ALLOWED_METHODS, req);
 }
 
-function isUuid(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
-  );
-}
-
 function cleanNullableText(value: unknown, maxLength: number): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -71,12 +65,12 @@ function normalizeRpcParams(action: AdminNotificationsAction, params: Record<str
       return {};
     case "getSettingsUserIds": {
       const userIds = Array.isArray(params.userIds)
-        ? params.userIds.filter(isUuid).slice(0, 200)
+        ? params.userIds.filter(isValidUUID).slice(0, 200)
         : [];
       return { p_user_ids: userIds };
     }
     case "getUserSettings": {
-      if (!isUuid(params.userId)) {
+      if (!isValidUUID(params.userId)) {
         throw new Error("Invalid userId");
       }
       return { p_user_id: params.userId };

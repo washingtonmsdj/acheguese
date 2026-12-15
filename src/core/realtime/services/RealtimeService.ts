@@ -22,6 +22,7 @@ import {
 } from "../config/realtimeRegistry";
 import { logger } from "@/shared/utils/logger";
 import { trackError, trackPerformance } from "@/shared/utils/errorTracking";
+import { isValidUUID } from "@/shared/utils/validation";
 
 type RealtimeRow = Record<string, unknown>;
 type RealtimeChangePayload = RealtimePostgresChangesPayload<RealtimeRow>;
@@ -77,14 +78,12 @@ export interface RealtimeSubscribeOptions {
   onStatusChange?: (status: RealtimeConnectionStatus) => void;
 }
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_ACTIVE_SUBSCRIPTIONS = 32;
 const MAX_RECENT_EVENT_FINGERPRINTS = 256;
 const BROADCAST_SUBSCRIBE_TIMEOUT_MS = 5_000;
 
 function validateFilterValue(validator: "uuid", value: string): void {
-  if (validator === "uuid" && !UUID_PATTERN.test(value)) {
+  if (validator === "uuid" && !isValidUUID(value)) {
     throw new Error("Invalid realtime UUID filter");
   }
 }
@@ -273,8 +272,8 @@ export class RealtimeService {
       throw new Error("Realtime subscription limit reached");
     }
     if (
-      !UUID_PATTERN.test(scopeId) ||
-      !UUID_PATTERN.test(options.presenceKey)
+      !isValidUUID(scopeId) ||
+      !isValidUUID(options.presenceKey)
     ) {
       throw new Error("Invalid realtime presence scope");
     }
@@ -364,7 +363,7 @@ export class RealtimeService {
     scopeId: string,
     payload: unknown,
   ): Promise<void> {
-    if (!UUID_PATTERN.test(scopeId)) {
+    if (!isValidUUID(scopeId)) {
       throw new Error("Invalid realtime broadcast scope");
     }
     const definition = getRealtimeBroadcastDefinition(topic);

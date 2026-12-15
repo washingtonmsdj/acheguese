@@ -7,6 +7,8 @@
  * @version 1.0.0
  */
 
+import { isValidUUID } from "@/shared/utils/validation";
+
 /**
  * Valida se um ID é UUID válido.
  * 
@@ -21,17 +23,8 @@
  * ```
  */
 export function isValidId(id: unknown): id is string {
-  if (typeof id !== 'string') {
-    return false;
-  }
-
-  if (!id.trim()) {
-    return false;
-  }
-
-  // Validação de UUID: formato padrão com hífens
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  return uuidRegex.test(id);
+  // Formato canônico (rejeita nil/max) — ver shared/utils/validation.
+  return isValidUUID(id);
 }
 
 /**

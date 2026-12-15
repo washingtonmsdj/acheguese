@@ -31,6 +31,7 @@
  */
 
 import { GROUP_CATEGORIES } from "@/shared/constants/groupTaxonomy";
+import { isValidUUID } from "@/shared/utils/validation";
 
 export const GROUP_NAME_MAX_LENGTH = 60;
 export const GROUP_DESCRIPTION_MAX_LENGTH = 300;
@@ -72,9 +73,6 @@ const GROUP_MEMBER_VISIBILITY_SET: ReadonlySet<string> = new Set(
 const GROUP_MEDIA_POLICY_SET: ReadonlySet<string> = new Set(
   GROUP_MEDIA_POLICIES,
 );
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function assertValidGroupName(raw: unknown): string {
   if (typeof raw !== "string") {
@@ -121,7 +119,7 @@ export function sanitizeGroupCategory(raw: unknown): string | undefined {
 }
 
 export function assertValidGroupLocationId(raw: unknown): string {
-  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) {
+  if (typeof raw !== "string" || !isValidUUID(raw)) {
     throw new Error("Bairro do grupo é obrigatório.");
   }
   return raw;

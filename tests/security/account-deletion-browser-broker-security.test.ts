@@ -71,7 +71,7 @@ describe("account deletion browser authority boundary", () => {
   });
 
   it("still validates privileged deletion mutation receipts completely", () => {
-    expect(privacyRpcService).toContain("UUID_PATTERN.test(value.requestId)");
+    expect(privacyRpcService).toContain("isValidUUID(value.requestId)");
     expect(privacyRpcService).toContain("isIsoTimestamp(value.requestedAt)");
     expect(privacyRpcService).toContain(
       'typeof value.exportRequested !== "boolean"',
@@ -85,7 +85,7 @@ describe("account deletion browser authority boundary", () => {
   });
 
   it("requires explicit receipts for consent and cancellation", () => {
-    expect(privacyRpcService).toContain("UUID_PATTERN.test(result.consentId)");
+    expect(privacyRpcService).toContain("isValidUUID(result.consentId)");
     expect(privacyRpcService).toContain('typeof result.cancelled !== "boolean"');
   });
 });

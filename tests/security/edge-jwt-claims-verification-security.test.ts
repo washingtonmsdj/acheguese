@@ -22,7 +22,10 @@ describe("Edge broker JWT verification authority", () => {
     expect(helper).toContain("supabase.auth.getClaims(token)");
     expect(helper).toContain('data.claims.role !== "authenticated"');
     expect(helper).toContain('audience === "authenticated"');
-    expect(helper).toContain("UUID_PATTERN.test(subject)");
+    // Subject validado pela fonte canônica (rejeita nil/max), sem regex inline.
+    expect(helper).toContain('import { isValidUUID } from "./security.ts";');
+    expect(helper).toContain("!isValidUUID(subject)");
+    expect(helper).not.toContain("[0-9a-f]{8}");
 
     for (const path of brokerPaths) {
       const edge = source(path);

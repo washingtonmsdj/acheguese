@@ -8,6 +8,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   requireHttpMethod,
@@ -27,8 +28,6 @@ const ALLOWED_METHODS = "POST, OPTIONS";
 const VERIFICATION_DOCUMENTS_BUCKET = "verification-documents";
 const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const MAX_MULTIPART_OVERHEAD_BYTES = 256 * 1024;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DOCUMENT_KINDS = ["cnh", "crlv"] as const;
 type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
@@ -104,8 +103,7 @@ serve(async (req) => {
     const kind = form.get("kind");
     const file = form.get("file");
     if (
-      typeof profileId !== "string" ||
-      !UUID_PATTERN.test(profileId) ||
+      !isValidUUID(profileId) ||
       typeof kind !== "string" ||
       !(DOCUMENT_KINDS as readonly string[]).includes(kind) ||
       !(file instanceof File)

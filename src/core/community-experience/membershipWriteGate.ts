@@ -31,9 +31,7 @@ import {
   isPersistedCommunityId,
   type CommunityMembershipRequestInput,
 } from "@/core/community-experience/types";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { isValidUUID } from "@/shared/utils/validation";
 
 export function assertValidMembershipCommunityId(raw: unknown): string {
   if (typeof raw !== "string" || !isPersistedCommunityId(raw)) {
@@ -43,14 +41,14 @@ export function assertValidMembershipCommunityId(raw: unknown): string {
 }
 
 export function assertValidMembershipProfileId(raw: unknown): string {
-  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) {
+  if (typeof raw !== "string" || !isValidUUID(raw)) {
     throw new Error("Perfil da participação inválido.");
   }
   return raw;
 }
 
 export function assertValidCommunityMembershipId(raw: unknown): string {
-  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) {
+  if (typeof raw !== "string" || !isValidUUID(raw)) {
     throw new Error("Participação inválida.");
   }
   return raw;

@@ -15,6 +15,7 @@ import {
   getAllSecurityHeaders,
   getCorsHeaders,
   getAuditInfo,
+  isValidUUID,
   rateLimitMiddleware,
   readJsonBody,
   requireHttpMethod,
@@ -78,11 +79,8 @@ interface AuthUserRow {
   confirmed_at?: string | null;
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function isUuid(value: string): boolean {
-  return UUID_REGEX.test(value);
+  return isValidUUID(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

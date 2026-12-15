@@ -9,6 +9,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   requireHttpMethod,
@@ -22,8 +23,6 @@ import {
 const ALLOWED_METHODS = "POST, OPTIONS";
 const MEDIA_ASSET_BUCKET = "media-assets";
 const MAX_MEDIA_ASSET_BYTES = 5 * 1024 * 1024;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MULTIPART_OVERHEAD_BYTES = 256 * 1024;
 
 serve(async (req) => {
@@ -91,8 +90,7 @@ serve(async (req) => {
     const file = form.get("file");
     if (
       !selectedPreset ||
-      typeof ownerProfileId !== "string" ||
-      !UUID_PATTERN.test(ownerProfileId) ||
+      !isValidUUID(ownerProfileId) ||
       !(file instanceof File)
     ) {
       return jsonResponse(
