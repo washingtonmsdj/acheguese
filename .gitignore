@@ -32,6 +32,9 @@ EXEMPLO_*.md
 # Dependencies
 node_modules
 dist
+# Artefatos internos de analise de bundle (stats.html, manifest, relatorios):
+# fora do dist publicavel e fora do git.
+.bundle-analysis/
 dist-ssr
 .e2e-dist
 .e2e-logs

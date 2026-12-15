@@ -15,7 +15,8 @@
  */
 import { logger } from '@/shared/utils/logger';
 import React, { useEffect, useRef, useImperativeHandle, forwardRef, useCallback } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { CATEGORY_CONFIGS } from '@/core/business/config/categoryFilters';
 import * as maplibregl from "maplibre-gl";
 import { useViewportBridge } from './useViewportBridge';
@@ -34,6 +35,40 @@ import type { BoundingBox, MapViewport, MapMarker } from '../../types/core';
 import type { TerritoryPolygon } from '../../hooks/useTerritoryPolygon';
 import type { MapControlsConfig, UserLocationMarkerConfig } from './controls/types';
 import type { ResolvedTerritory } from '@/core/routing/hooks/useResolveTerritoryFromUrl';
+
+// Icone de categoria do marcador como no SVG. Antes isso usava
+// renderToStaticMarkup de react-dom/server, que arrastava o renderer de
+// servidor (~70 KB) para o bundle do cliente so para desenhar um icone.
+// Render client sincrono num container destacado produz o mesmo SVG com o
+// react-dom que ja esta na pagina; cache por slug evita re-render por marcador.
+const categoryIconSvgCache = new Map<string, SVGSVGElement>();
+
+function categoryIconSvg(
+  slug: string,
+  Icon: React.ComponentType<Record<string, unknown>>,
+): SVGSVGElement | null {
+  const cached = categoryIconSvgCache.get(slug);
+  if (cached) return cached.cloneNode(true) as SVGSVGElement;
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  try {
+    flushSync(() => {
+      root.render(
+        React.createElement(Icon, {
+          size: 18,
+          color: 'currentColor',
+          'aria-hidden': true,
+        }),
+      );
+    });
+    const svg = host.querySelector('svg');
+    if (!svg) return null;
+    categoryIconSvgCache.set(slug, svg);
+    return svg.cloneNode(true) as SVGSVGElement;
+  } finally {
+    root.unmount();
+  }
+}
 
 function resolveCssHslToken(variable: string, fallback: string): string {
   if (typeof document === 'undefined') return fallback;
@@ -1012,8 +1047,11 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
               el.style.background = 'hsl(var(--territory-brand))';
               inner.style.transform = 'none';
               inner.textContent = '';
-              const svg = new DOMParser().parseFromString(renderToStaticMarkup(React.createElement(category.icon, { size: 18, color: 'currentColor', 'aria-hidden': true })), 'image/svg+xml').documentElement;
-              inner.appendChild(document.importNode(svg, true));
+              const svg = categoryIconSvg(
+                category.slug,
+                category.icon as React.ComponentType<Record<string, unknown>>,
+              );
+              if (svg) inner.appendChild(svg);
             }
             if (metadata.selected === true) el.style.boxShadow = '0 0 0 4px hsl(var(--territory-sun)),0 3px 12px hsl(var(--territory-image-overlay)/.4)';
             el.appendChild(inner);
