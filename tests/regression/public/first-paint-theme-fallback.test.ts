@@ -26,7 +26,7 @@ describe("refresh first paint", () => {
         .find((directive) => directive.startsWith("script-src ")) ?? "";
 
     expect(html).toContain(
-      '<html lang="pt-BR" class="light" data-theme-storage-key="acheguese-theme">',
+      '<html lang="pt-BR" class="light" data-theme-storage-key="acheguese-theme" data-accessibility-high-contrast-storage-key="accessibility-high-contrast" data-accessibility-font-size-storage-key="accessibility-font-size">',
     );
     expect(html).toContain(
       '<script src="/theme-init.js" data-theme-bootstrap></script>',

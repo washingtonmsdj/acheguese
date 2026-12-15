@@ -27,10 +27,15 @@ describe("accessibility preferences SSOT", () => {
         relative: path.normalize(path.relative(ROOT, absolute)),
         source: fs.readFileSync(absolute, "utf8"),
       }))
-      .filter(({ relative, source }) =>
-        relative !== OWNER &&
-        !relative.includes("__tests__") &&
-        STORAGE_KEY_LITERALS.some((literal) => source.includes(literal)),
+      .filter(
+        ({ relative, source }) =>
+          relative !== OWNER &&
+          // O spec do proprio dono afirma as chaves persistidas; producao
+          // fora do dono continua proibida de redeclarar o literal.
+          !relative.includes("__tests__") &&
+          !/\.(?:spec|test)\.tsx?$/.test(relative) &&
+          STORAGE_KEY_LITERALS.some((literal) => source.includes(literal)),
+
       )
       .map(({ relative }) => relative);
 
