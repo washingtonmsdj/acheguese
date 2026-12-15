@@ -1,10 +1,17 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
 import {
   applyAccessibilityPreferences,
   persistAccessibilityFontSize,
   persistAccessibilityHighContrast,
   readAccessibilityPreferences,
+  subscribeAccessibilityPreferences,
   type AccessibilityFontSize,
 } from "@/shared/accessibility/preferences";
 
@@ -34,12 +41,24 @@ export function AccessibilityProvider({
     initialPreferences.fontSize,
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyAccessibilityPreferences(document.documentElement, {
       isHighContrast,
       fontSize,
     });
   }, [isHighContrast, fontSize]);
+
+  // Outra aba (ou o shell publico) mudou a preferencia persistida:
+  // reflete sem anunciar, o anuncio e de quem fez a mudanca.
+  useEffect(
+    () =>
+      subscribeAccessibilityPreferences(() => {
+        const next = readAccessibilityPreferences();
+        setIsHighContrast(next.isHighContrast);
+        setFontSize(next.fontSize);
+      }),
+    [],
+  );
 
   const announceToScreenReader = (message: string) => {
     const announcement = document.createElement("div");

@@ -1,15 +1,34 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html
+  lang="pt-BR"
+  data-accessibility-high-contrast-key="accessibility-high-contrast"
+  data-accessibility-font-size-key="accessibility-font-size"
+>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Offline - Achegue-se</title>
-  <script src="/offline.js" defer></script>
+  <!-- Sem defer de propósito: offline.js aplica fonte grande/alto contraste
+       salvos antes da primeira pintura (mesmo padrão do theme-init.js).
+       Script inline não é opção: a CSP é script-src 'self'. O arquivo é
+       pré-cacheado pelo service worker junto desta página. -->
+  <script src="/offline.js"></script>
   <style>
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+    }
+
+    /* Mesma escala do accessibility-core.css: as classes são aplicadas no
+       <html> por offline.js a partir das preferências salvas, e todo o
+       texto abaixo usa rem para escalar junto. */
+    html.accessibility-font-large {
+      font-size: 118%;
+    }
+
+    html.accessibility-font-extra-large {
+      font-size: 136%;
     }
 
     body {
@@ -24,20 +43,24 @@
     }
 
     .container {
-      max-width: 500px;
+      width: 100%;
+      max-width: 31.25rem;
       text-align: center;
     }
 
     .icon {
-      width: 120px;
-      height: 120px;
-      margin: 0 auto 30px;
+      width: 7.5rem;
+      height: 7.5rem;
+      margin: 0 auto 1.875rem;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       background: linear-gradient(135deg, #4fd1c5 0%, #14b8a6 100%);
-      font-size: 56px;
+      /* Texto escuro sobre o teal: branco media ~2,5:1. */
+      color: #042f2e;
+      font-size: 3.5rem;
+      font-weight: 700;
       animation: pulse 2s ease-in-out infinite;
     }
 
@@ -53,17 +76,17 @@
     }
 
     h1 {
-      margin-bottom: 16px;
+      margin-bottom: 1rem;
       background: linear-gradient(135deg, #4fd1c5 0%, #14b8a6 100%);
       background-clip: text;
       color: transparent;
-      font-size: 32px;
+      font-size: 2rem;
     }
 
     p {
-      margin-bottom: 30px;
+      margin-bottom: 1.875rem;
       color: #cbd5e1;
-      font-size: 16px;
+      font-size: 1rem;
       line-height: 1.6;
     }
 
@@ -71,13 +94,13 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 20px;
+      margin-bottom: 1.25rem;
       border: 1px solid rgba(239, 68, 68, 0.3);
       border-radius: 20px;
       padding: 8px 16px;
       background: rgba(239, 68, 68, 0.1);
       color: #f87171;
-      font-size: 14px;
+      font-size: 0.875rem;
     }
 
     .status.online {
@@ -104,7 +127,7 @@
     }
 
     .critical-info {
-      margin-bottom: 20px;
+      margin-bottom: 1.25rem;
       border: 1px solid rgba(79, 209, 197, 0.3);
       border-radius: 12px;
       padding: 20px;
@@ -116,9 +139,9 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 1rem;
       color: #5eead4;
-      font-size: 18px;
+      font-size: 1.125rem;
     }
 
     .info-item {
@@ -136,24 +159,37 @@
 
     .info-label {
       color: #cbd5e1;
-      font-size: 14px;
+      font-size: 0.875rem;
     }
 
     .info-value {
       color: #ffffff;
-      font-size: 16px;
+      font-size: 1rem;
       font-weight: 600;
       text-align: right;
     }
 
+    a.info-value {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      min-width: 44px;
+      justify-content: flex-end;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
     .btn {
+      min-height: 44px;
+      min-width: 44px;
       border: none;
       border-radius: 8px;
       padding: 14px 32px;
       background: linear-gradient(135deg, #4fd1c5 0%, #14b8a6 100%);
-      color: #ffffff;
+      /* Texto escuro sobre o teal: branco media ~2,5:1. */
+      color: #042f2e;
       cursor: pointer;
-      font-size: 16px;
+      font-size: 1rem;
       font-weight: 600;
       transition: transform 0.2s, box-shadow 0.2s;
     }
@@ -163,10 +199,146 @@
       transform: translateY(-2px);
     }
 
+    .btn:focus-visible,
+    a.info-value:focus-visible {
+      outline: 3px solid #5eead4;
+      outline-offset: 3px;
+    }
+
+    .reconnect-feedback {
+      min-height: 1.5rem;
+      margin: 1rem 0 0;
+      color: #fca5a5;
+      font-size: 0.875rem;
+    }
+
     .footer {
-      margin-top: 40px;
+      margin-top: 2.5rem;
       color: #94a3b8;
-      font-size: 14px;
+      font-size: 0.875rem;
+    }
+
+    /* Alto contraste salvo na conta: fundo preto, texto branco e nenhum
+       gradiente carregando significado (o h1 transparente sumiria). */
+    html.accessibility-high-contrast body {
+      background: #000000;
+      color: #ffffff;
+    }
+
+    html.accessibility-high-contrast h1 {
+      background: none;
+      color: #ffffff;
+    }
+
+    html.accessibility-high-contrast p,
+    html.accessibility-high-contrast .info-label {
+      color: #e5e5e5;
+    }
+
+    html.accessibility-high-contrast .footer {
+      color: #cccccc;
+    }
+
+    html.accessibility-high-contrast .critical-info {
+      border: 2px solid #ffffff;
+      background: #000000;
+    }
+
+    html.accessibility-high-contrast .critical-info h2 {
+      color: #ffffff;
+    }
+
+    html.accessibility-high-contrast .info-item {
+      border-bottom-color: #ffffff;
+    }
+
+    html.accessibility-high-contrast .status {
+      border: 2px solid #ffffff;
+      background: #000000;
+      color: #ffffff;
+    }
+
+    html.accessibility-high-contrast .icon,
+    html.accessibility-high-contrast .btn {
+      border: 2px solid #ffffff;
+      background: #ffffff;
+      color: #000000;
+    }
+
+    html.accessibility-high-contrast .reconnect-feedback {
+      color: #ffffff;
+    }
+
+    html.accessibility-high-contrast .btn:focus-visible,
+    html.accessibility-high-contrast a.info-value:focus-visible {
+      outline-color: #ffd700;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .icon,
+      .pulse-dot {
+        animation: none;
+      }
+
+      .btn {
+        transition: none;
+      }
+
+      .btn:hover {
+        transform: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      body {
+        background: Canvas;
+        color: CanvasText;
+      }
+
+      h1 {
+        background: none;
+        color: CanvasText;
+      }
+
+      p,
+      .info-label,
+      .info-value,
+      .footer,
+      .critical-info h2,
+      .reconnect-feedback {
+        color: CanvasText;
+      }
+
+      .icon {
+        border: 2px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+      }
+
+      .status,
+      .critical-info {
+        border: 2px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+      }
+
+      .info-item {
+        border-bottom-color: CanvasText;
+      }
+
+      .pulse-dot {
+        background: CanvasText;
+      }
+
+      .btn {
+        border: 2px solid ButtonText;
+        background: ButtonFace;
+        color: ButtonText;
+      }
+
+      a.info-value {
+        color: LinkText;
+      }
     }
   </style>
 </head>
@@ -176,27 +348,31 @@
 
     <div id="status" class="status" role="status" aria-live="polite">
       <span class="pulse-dot" aria-hidden="true"></span>
-      Voce esta offline
+      Você está offline
     </div>
 
     <h1>Modo Offline</h1>
     <p>
-      Voce esta sem conexao com a internet, mas ainda pode acessar informacoes importantes salvas neste dispositivo.
+      Você está sem conexão com a internet, mas ainda pode acessar informações importantes salvas neste dispositivo.
     </p>
 
     <section class="critical-info" aria-labelledby="contacts-title">
-      <h2 id="contacts-title">Contatos de emergencia</h2>
+      <h2 id="contacts-title">Contatos de emergência</h2>
       <div class="info-item">
         <span class="info-label">Portaria</span>
-        <span class="info-value" id="portaria-phone">Carregando...</span>
+        <a class="info-value" id="portaria-phone" href="tel:+552733334444">Carregando...</a>
       </div>
       <div class="info-item">
-        <span class="info-label">Sindico</span>
-        <span class="info-value" id="sindico-phone">Carregando...</span>
+        <span class="info-label">Síndico</span>
+        <a class="info-value" id="sindico-phone" href="tel:+552799998888">Carregando...</a>
       </div>
       <div class="info-item">
-        <span class="info-label">Emergencia</span>
-        <span class="info-value">190 / 193</span>
+        <span class="info-label">Emergência</span>
+        <span class="info-value">
+          <a class="info-value" href="tel:190">190</a>
+          /
+          <a class="info-value" href="tel:193">193</a>
+        </span>
       </div>
     </section>
 
@@ -208,6 +384,7 @@
     <button class="btn" id="reconnect-button" type="button">
       Tentar reconectar
     </button>
+    <p class="reconnect-feedback" id="reconnect-feedback" role="status" aria-live="polite"></p>
 
     <div class="footer">
       Achegue-se · Sempre conectado com sua comunidade
