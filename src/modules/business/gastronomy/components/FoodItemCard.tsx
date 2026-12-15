@@ -33,6 +33,20 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
   );
   const distanceLabel =
     typeof distanceMeters === 'number' ? formatDistance(distanceMeters) : null;
+  // Defesa na exibicao: selo/riscado so com desconto real (original
+  // finito e maior que o preco, percentual arredondado >= 1). O mapper
+  // publico ja reprova metadata invalida; item montado por outra via
+  // nao pode exibir percentual negativo/absurdo.
+  const promotionPercent =
+    item.is_promotion &&
+    Number.isFinite(item.price) &&
+    item.price >= 0 &&
+    typeof item.original_price === 'number' &&
+    Number.isFinite(item.original_price) &&
+    item.original_price > item.price
+      ? Math.round((1 - item.price / item.original_price) * 100)
+      : null;
+  const hasPromotion = promotionPercent !== null && promotionPercent >= 1;
 
   if (variant === 'compact') {
     return (
@@ -46,9 +60,9 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
                 <UtensilsCrossed className="h-6 w-6 text-muted-foreground" />
               </div>
             )}
-            {item.is_promotion && item.original_price && (
+            {hasPromotion && (
               <div className="absolute left-1 top-1 rounded-full bg-destructive px-1.5 py-0.5 text-[9px] font-bold text-destructive-foreground">
-                -{Math.round((1 - item.price / item.original_price) * 100)}%
+                -{promotionPercent}%
               </div>
             )}
           </div>
@@ -64,7 +78,7 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
 
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1">
-                {item.original_price && (
+                {hasPromotion && item.original_price && (
                   <span className="text-xs text-muted-foreground line-through">{formatBrl(item.original_price)}</span>
                 )}
                 <span className="text-sm font-bold text-primary">{formatBrl(item.price)}</span>
@@ -106,9 +120,9 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
             >
               {item.business_is_open ? 'Aberto' : 'Fechado'}
             </div>
-            {item.is_promotion && item.original_price && (
+            {hasPromotion && (
               <div className="rounded-full bg-destructive/90 px-2 py-0.5 text-[10px] font-semibold text-destructive-foreground backdrop-blur-sm">
-                -{Math.round((1 - item.price / item.original_price) * 100)}% OFF
+                -{promotionPercent}% OFF
               </div>
             )}
             {item.provenance_verdict === 'verificado' && (
@@ -166,7 +180,7 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
               {item.name}
             </h3>
             <div className="shrink-0 text-right">
-              {item.original_price && (
+              {hasPromotion && item.original_price && (
                 <span className="block text-[10px] text-muted-foreground line-through sm:text-xs">
                   {formatBrl(item.original_price)}
                 </span>

@@ -45,6 +45,7 @@ import {
   buildCheckoutOrderNotes,
   formatDeliveryDestinationDisplayLabel,
   getEnabledFulfillmentModes,
+  isCashChangeForValid,
   isCheckoutSubmitDisabled,
   isPlatformCourierUnavailableForCheckout,
   isStructuredDeliveryDestinationReady,
@@ -1957,6 +1958,7 @@ export default function GastronomyCheckoutSurface({
     requiresDeliveryDestination: requiresAddress,
     hasDeliveryDestination: Boolean(effectiveDestination),
     structuredDeliveryReady: structuredAddressReady,
+    cashChangeValid: isCashChangeForValid({ paymentMethod, cashChangeFor, total: checkoutCart.total }),
   });
   const profileName =
     activeProfile?.displayName || activeProfile?.name || "Perfil ativo";
