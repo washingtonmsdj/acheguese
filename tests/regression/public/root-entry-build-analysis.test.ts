@@ -13,12 +13,21 @@ describe("public root production bundle analysis", () => {
     expect(vite).toContain("const shouldAnalyzeBundle");
     expect(vite).toContain("manifest: shouldAnalyzeBundle");
     expect(vite).toContain("rollup-plugin-visualizer");
-    expect(vite).toContain('filename: "./dist/stats.html"');
+    // Analise e artefato interno: stats fora do dist publicavel e build
+    // de analise isolado em .bundle-analysis/dist (nunca dist/stats.html,
+    // que a Vercel serviria em /stats.html).
+    expect(vite).toContain('filename: "./.bundle-analysis/stats.html"');
+    expect(vite).not.toContain('"./dist/stats.html"');
+    expect(vite).toContain(
+      'outDir: shouldAnalyzeBundle ? ".bundle-analysis/dist" : "dist"',
+    );
+    expect(vite).toContain('process.env.VERCEL === "1"');
   });
 
   it("reports landing bootstrap and every deferred heavy runtime separately", () => {
     const reporter = read("tools/performance/report-root-bundle.mjs");
 
+    expect(reporter).toContain('path.join(ROOT, ".bundle-analysis")');
     expect(reporter).toContain('path.join(DIST, ".vite", "manifest.json")');
     expect(reporter).toContain("gzipSync");
     expect(reporter).toContain("brotliCompressSync");
@@ -70,6 +79,8 @@ describe("public root production bundle analysis", () => {
     expect(workflow).toContain("run: npm run build");
     expect(workflow).toContain("Report public root bundle sizes");
     expect(workflow).toContain("node tools/performance/report-root-bundle.mjs");
-    expect(workflow).toContain("dist/root-bundle-report.json");
+    expect(workflow).toContain(".bundle-analysis/root-bundle-report.json");
+    expect(workflow).toContain(".bundle-analysis/stats.html");
+    expect(workflow).not.toContain("dist/stats.html");
   });
 });
