@@ -39,7 +39,7 @@ export function EventDescription({ event, className }: EventDescriptionProps) {
           </div>
 
           {/* Description */}
-          <div className="prose prose-lg max-w-none mb-8">
+          <div className="mb-8">
             <SafeHtml
               content={event.description}
               className="text-foreground leading-relaxed whitespace-pre-wrap"
