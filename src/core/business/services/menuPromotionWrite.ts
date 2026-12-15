@@ -38,6 +38,12 @@
  * business_id e imutavel: promocao nao muda de negocio.
  */
 
+import {
+  MENU_PROMOTION_MAX_APPLICABLE_ITEMS,
+  MENU_PROMOTION_MAX_DESCRIPTION_LENGTH,
+  MENU_PROMOTION_MAX_RULES_JSON_LENGTH,
+  MENU_PROMOTION_MAX_TITLE_LENGTH,
+} from "../types/gastronomyMenu";
 import type {
   CreateMenuPromotionInput,
   DiscountType,
@@ -54,10 +60,6 @@ export const MENU_PROMOTION_DISCOUNT_TYPES: readonly DiscountType[] = [
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_TITLE_LENGTH = 160;
-const MAX_DESCRIPTION_LENGTH = 1000;
-const MAX_APPLICABLE_ITEMS = 500;
-const MAX_RULES_JSON_LENGTH = 4096;
 
 export interface NormalizedMenuPromotionWrite {
   business_id: string;
@@ -147,7 +149,7 @@ function normalizeRules(
     }
   }
   try {
-    if (JSON.stringify(record).length > MAX_RULES_JSON_LENGTH) return null;
+    if (JSON.stringify(record).length > MENU_PROMOTION_MAX_RULES_JSON_LENGTH) return null;
   } catch {
     return null;
   }
@@ -156,7 +158,7 @@ function normalizeRules(
 
 function normalizeApplicableItems(items: unknown): string[] | null {
   if (items === undefined || items === null) return [];
-  if (!Array.isArray(items) || items.length > MAX_APPLICABLE_ITEMS) {
+  if (!Array.isArray(items) || items.length > MENU_PROMOTION_MAX_APPLICABLE_ITEMS) {
     return null;
   }
   const unique = new Set<string>();
@@ -176,7 +178,7 @@ function validateMerged(
   }
 
   const title = typeof merged.title === "string" ? merged.title.trim() : "";
-  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
+  if (title.length === 0 || title.length > MENU_PROMOTION_MAX_TITLE_LENGTH) {
     return fail("Titulo da promocao e obrigatorio (ate 160 caracteres).");
   }
 
@@ -186,7 +188,7 @@ function validateMerged(
       return fail("Descricao da promocao invalida.");
     }
     const trimmed = merged.description.trim();
-    if (trimmed.length > MAX_DESCRIPTION_LENGTH) {
+    if (trimmed.length > MENU_PROMOTION_MAX_DESCRIPTION_LENGTH) {
       return fail("Descricao da promocao longa demais (ate 1000 caracteres).");
     }
     description = trimmed.length === 0 ? null : trimmed;

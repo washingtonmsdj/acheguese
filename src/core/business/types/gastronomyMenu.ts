@@ -108,6 +108,13 @@ export type DiscountType = 'percentage' | 'fixed_amount' | 'buy_x_get_y';
  */
 export type MenuPromotionApplicableScope = 'all' | 'selected';
 
+/** Limites defensivos da escrita/listagem de promocoes (SSOT em types/). */
+export const MENU_PROMOTION_MAX_TITLE_LENGTH = 160;
+export const MENU_PROMOTION_MAX_DESCRIPTION_LENGTH = 1000;
+export const MENU_PROMOTION_MAX_APPLICABLE_ITEMS = 500;
+export const MENU_PROMOTION_MAX_RULES_JSON_LENGTH = 4096;
+export const MENU_PROMOTION_MAX_LIST = 200;
+
 export interface MenuPromotion {
   id: string;
   business_id: string;

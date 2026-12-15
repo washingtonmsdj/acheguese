@@ -27,6 +27,7 @@
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { extractErrorMessage } from "@/shared/utils/friendlyError";
+import { MENU_PROMOTION_MAX_LIST } from "../types/gastronomyMenu";
 import type {
   CreateMenuPromotionInput,
   MenuPromotion,
@@ -75,8 +76,6 @@ interface PromotionDbClient {
 }
 
 const db = supabase as unknown as PromotionDbClient;
-
-const MAX_LIST_PROMOTIONS = 200;
 
 const PROMOTION_SELECT =
   "id, business_id, title, description, discount_type, discount_value, rules, applicable_scope, valid_from, valid_until, is_active, created_at, updated_at, menu_promotion_items(menu_item_id)";
@@ -196,7 +195,7 @@ export const MenuPromotionService = {
         .select(PROMOTION_SELECT)
         .eq("business_id", businessId)
         .order("valid_from", { ascending: false })
-        .limit(MAX_LIST_PROMOTIONS);
+        .limit(MENU_PROMOTION_MAX_LIST);
       if (error) {
         logger.error("[MenuPromotionService] listByBusiness error", error);
         return { data: null, error: error.message ?? "Erro ao listar promocoes." };
