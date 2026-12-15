@@ -59,7 +59,7 @@ function scan(): Record<string, string[]> {
   const found: Record<string, string[]> = {};
   for (const root of ["src", "supabase/functions"]) {
     for (const file of walk(path.join(ROOT, root))) {
-      const relative = path.relative(ROOT, file);
+      const relative = path.relative(ROOT, file).split(path.sep).join("/");
       if (CANONICAL.has(relative)) continue;
       const text = fs.readFileSync(file, "utf8").toLowerCase();
       const variants = Object.entries(VARIANTS)
