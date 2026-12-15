@@ -18,6 +18,7 @@
       "securityMode": "SECURITY DEFINER",
       "volatility": "STABLE",
       "searchPath": "search_path=\"\"",
+      "statementTimeout": "3s",
       "grants": {
         "public": false,
         "anon": true,
@@ -50,6 +51,7 @@
       "securityMode": "SECURITY DEFINER",
       "volatility": "STABLE",
       "searchPath": "search_path=\"\"",
+      "statementTimeout": "3s",
       "grants": {
         "public": false,
         "anon": true,
@@ -82,6 +84,7 @@
       "securityMode": "SECURITY DEFINER",
       "volatility": "VOLATILE",
       "searchPath": "search_path=\"\"",
+      "statementTimeout": "5s",
       "grants": {
         "public": false,
         "anon": false,
@@ -115,6 +118,7 @@
       "securityMode": "SECURITY DEFINER",
       "volatility": "VOLATILE",
       "searchPath": "search_path=\"\"",
+      "statementTimeout": "3s",
       "grants": {
         "public": false,
         "anon": false,
@@ -141,5 +145,23 @@
         "new Advisor cache key"
       ]
     }
-  ]
+  ],
+  "staticRecertification": {
+    "date": "2026-12-14",
+    "base": "main 2a8c041",
+    "scope": "static only; no remote access, no fingerprint recapture, no validity renewal",
+    "grantsVerifiedFromMigrations": [
+      "20260810151941: GET revoke PUBLIC/anon/authenticated/service_role then grant anon+authenticated; CREATE and VOTE grant authenticated only",
+      "20260812061500: VOTE redefined SECURITY DEFINER search_path='' and grants re-declared authenticated only",
+      "no later migration mentions the three functions except statement_timeout hardening; 20261212674000 narrows PUBLIC only for get_profile_by_slug and rpc_get_location_descendants_ids"
+    ],
+    "fingerprintStatus": "stale-pending-remote-recapture",
+    "fingerprintStaleReason": "definitionMd5 values were captured after 20260812061500; migrations 20260926013000 (GET 3s) and 20260926014500 (VOTE 3s, CREATE 5s) later ALTER FUNCTION SET statement_timeout, which changes pg_get_functiondef, so all three fingerprints no longer describe the deployed definitions",
+    "registerStatus": "expired 2026-09-11; validator must keep failing MAPPING_REGISTER_EXPIRED until remote recapture",
+    "requiredRemoteRecapture": [
+      "recapture pg_get_functiondef md5, owner, security mode, search_path, statement_timeout and EXECUTE grants for the three signatures in production",
+      "rerun anon/authenticated GET, CREATE and VOTE negative/positive transactional probes from the original evidence",
+      "only then update definitionMd5, updatedAt and validUntil in the same change"
+    ]
+  }
 }

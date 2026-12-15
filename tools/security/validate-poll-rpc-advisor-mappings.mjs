@@ -18,6 +18,7 @@ const EXPECTED = new Map([
         "anon_security_definer_function_executable_public_get_community_poll_for_post_p_post_id uuid",
       exceptionId: "EXC-2026-08-12-POLL-GET-ANON-SECURITY-DEFINER",
       definitionMd5: "373bef417572dfebb6cd84bbe26cc93b",
+      statementTimeout: "3s",
       public: false,
       anon: true,
       authenticated: true,
@@ -32,6 +33,7 @@ const EXPECTED = new Map([
         "authenticated_security_definer_function_executable_public_get_community_poll_for_post_p_post_id uuid",
       exceptionId: "EXC-2026-08-12-POLL-GET-AUTH-SECURITY-DEFINER",
       definitionMd5: "373bef417572dfebb6cd84bbe26cc93b",
+      statementTimeout: "3s",
       public: false,
       anon: true,
       authenticated: true,
@@ -46,6 +48,7 @@ const EXPECTED = new Map([
         "authenticated_security_definer_function_executable_public_create_post_with_poll_payload jsonb",
       exceptionId: "EXC-2026-08-12-POLL-CREATE-AUTH-SECURITY-DEFINER",
       definitionMd5: "220205a5d9c6d953ae8bee1076629b51",
+      statementTimeout: "5s",
       public: false,
       anon: false,
       authenticated: true,
@@ -61,6 +64,7 @@ const EXPECTED = new Map([
         "authenticated_security_definer_function_executable_public_cast_community_poll_vote_p_poll_id uuid, p_option_id uuid, p_profile_id uuid",
       exceptionId: "EXC-2026-08-12-POLL-VOTE-AUTH-SECURITY-DEFINER",
       definitionMd5: "e460952f1cdcf85235c6c7779ab841e7",
+      statementTimeout: "3s",
       public: false,
       anon: false,
       authenticated: true,
@@ -104,6 +108,7 @@ export function validatePollRpcAdvisorMappings(register, now = new Date()) {
       "advisorCacheKey",
       "exceptionId",
       "definitionMd5",
+      "statementTimeout",
     ]) {
       if (mapping[field] !== expected[field]) {
         issues.push(`MAPPING_${field.toUpperCase()}_INVALID:${id}`);
@@ -129,6 +134,17 @@ export function validatePollRpcAdvisorMappings(register, now = new Date()) {
       issues.push(`MAPPING_EVIDENCE_MISSING:${id}`);
     if (!Array.isArray(mapping.triggers) || mapping.triggers.length === 0)
       issues.push(`MAPPING_TRIGGERS_MISSING:${id}`);
+  }
+
+  // Static recertification (2026-12-14): grants re-verified from migrations,
+  // but fingerprints predate the 2026-09-26 statement_timeout hardening and
+  // the register expired 2026-09-11. Renewal requires remote recapture;
+  // until then MAPPING_REGISTER_EXPIRED above is the expected sole blocker.
+  if (
+    register.staticRecertification?.fingerprintStatus !==
+    "stale-pending-remote-recapture"
+  ) {
+    issues.push("MAPPING_STATIC_RECERTIFICATION_MISSING");
   }
 
   const vote = register.mappings.find((item) => item.id === "POLL-VOTE-AUTH-20260812");

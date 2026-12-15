@@ -27,6 +27,31 @@ describe("individual Poll Advisor mappings", () => {
     );
   });
 
+  it("static recertification: sole current blocker is the expired register", () => {
+    // Grants/timeouts re-verified statically 2026-12-14; fingerprints are
+    // stale since the 2026-09-26 statement_timeout hardening, so renewal
+    // requires remote recapture and must not be faked by extending dates.
+    expect(
+      validatePollRpcAdvisorMappings(
+        canonical,
+        new Date("2026-12-14T12:00:00.000Z"),
+      ),
+    ).toEqual(["MAPPING_REGISTER_EXPIRED"]);
+    expect(canonical.staticRecertification.fingerprintStatus).toBe(
+      "stale-pending-remote-recapture",
+    );
+  });
+
+  it("rejects a statement timeout that diverges from the hardening migrations", () => {
+    const register = structuredClone(canonical);
+    register.mappings.find(
+      (mapping: { id: string }) => mapping.id === "POLL-CREATE-AUTH-20260812",
+    ).statementTimeout = "3s";
+    expect(validatePollRpcAdvisorMappings(register, validNow)).toContain(
+      "MAPPING_STATEMENTTIMEOUT_INVALID:POLL-CREATE-AUTH-20260812",
+    );
+  });
+
   it("rejects PUBLIC or anonymous mutation grants", () => {
     const register = structuredClone(canonical);
     const vote = register.mappings.find(

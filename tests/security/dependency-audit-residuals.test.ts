@@ -18,6 +18,11 @@ const validator = readFileSync(
   "utf8",
 );
 const packageJson = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+const exceptions = readFileSync(
+  join(ROOT, "docs/09-reference/governance/security/EXCEPTIONS.md"),
+  "utf8",
+);
+const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8"));
 
 describe("dependency audit governed residuals", () => {
   it("keeps zero governed residuals after the parser, glob and minimatch fixes", () => {
@@ -33,6 +38,26 @@ describe("dependency audit governed residuals", () => {
     expect(packageJson.overrides.glob).toBe("14.0.6");
     // cross-spawn GHSA-w3gc-668g-rf8f (high, >=7.0.0 <7.1.2) under eslint.
     expect(packageJson.overrides["cross-spawn"]).toBe("7.1.2");
+  });
+
+  it("keeps the braces exception closed after the advisory was withdrawn", () => {
+    // GHSA-vfj7-8cjw-p6xm was withdrawn on 2026-10-23; the exception that
+    // governed it expired on 2026-10-17 and must stay closed, not reopened
+    // as a stale open exception. A republication must fail the residual
+    // validator first and open a new exception with its own validity.
+    const section = exceptions.split("## EXC-2026-10-02-BRACES-TAILWIND3-DEV-ONLY")[1] ?? "";
+    expect(section).toContain("Status: fechada");
+    expect(section).toContain("Estado de encerramento: OBSOLETE_ADVISORY_WITHDRAWN");
+    expect(section).not.toContain("Status: aberta");
+    expect(manifest.residuals).toEqual([]);
+    // braces may remain in the dev toolchain, but never in production.
+    const bracesNodes = Object.entries(lock.packages ?? {}).filter(
+      ([key]) => key === "node_modules/braces" || key.endsWith("/node_modules/braces"),
+    );
+    expect(bracesNodes.length).toBeGreaterThan(0);
+    for (const [, node] of bracesNodes) {
+      expect((node as { dev?: boolean }).dev).toBe(true);
+    }
   });
 
   it("preserves a strict production audit and makes full-tree residual validation authoritative", () => {
