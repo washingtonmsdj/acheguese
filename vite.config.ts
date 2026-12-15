@@ -46,6 +46,27 @@ function getVendorChunk(id: string): string | undefined {
     return "vendor-supabase";
   }
 
+  // React/ReactDOM fora do vendor-router: sem isso o Rollup colocava o
+  // React dentro do chunk do router, e qualquer mudanca de rota/router
+  // invalidava o cache do React inteiro entre deploys. Chunk proprio e
+  // estavel; a carga inicial total nao muda, so a cacheabilidade.
+  // react-dom/server nunca entra no vendor inicial: se algum import voltar,
+  // ele fica no chunk lazy de quem importou, nao na carga da home.
+  if (id.includes("react-dom-server") || id.includes("react-dom/server")) {
+    return undefined;
+  }
+
+  if (
+    id.includes(`${path.sep}node_modules${path.sep}react${path.sep}`) ||
+    id.includes("/node_modules/react/") ||
+    id.includes(`${path.sep}node_modules${path.sep}react-dom${path.sep}`) ||
+    id.includes("/node_modules/react-dom/") ||
+    id.includes(`${path.sep}node_modules${path.sep}scheduler${path.sep}`) ||
+    id.includes("/node_modules/scheduler/")
+  ) {
+    return "vendor-react";
+  }
+
   if (
     id.includes("react-router-dom") ||
     id.includes(`${path.sep}react-router${path.sep}`) ||
@@ -100,10 +121,31 @@ export default defineConfig(({ command, mode }) => {
   const shouldUploadSourcemaps =
     mode === "production" && Boolean(process.env.SENTRY_AUTH_TOKEN);
   const skipSourcemap = process.env.VITE_SKIP_SOURCEMAP === "true";
+  // Mapa so existe para upload ao Sentry. Com VITE_SKIP_SOURCEMAP ligado o
+  // plugin nem entra: antes ele rodava sem mapa nenhum para subir, e o
+  // erro resultante era engolido em silencio (ver errorHandler abaixo).
+  const shouldGenerateSourcemaps = shouldUploadSourcemaps && !skipSourcemap;
   const skipCompressedSize = process.env.VITE_SKIP_COMPRESSED_SIZE === "true";
   const shouldAnalyzeBundle =
     command === "build" &&
     (mode === "analyze" || process.env.ANALYZE_BUNDLE === "true");
+  // Analise de bundle e artefato interno (grafo de modulos, manifest,
+  // tamanhos): nunca pode pousar no dist publicavel. Antes, ANALYZE_BUNDLE
+  // ligado num build de producao emitia dist/stats.html +
+  // dist/.vite/manifest.json servidos publicamente (rewrite da Vercel nao
+  // bloqueia arquivo existente no dist; o budget validator so lista
+  // dist/assets, entao nem pesava no gate). Agora o build de analise sai
+  // inteiro para .bundle-analysis/ (fora do dist, gitignored) e, na
+  // Vercel, a flag reprova o build em vez de gerar artefato de analise
+  // num deploy: ANALYZE_BUNDLE no ambiente do provider e erro de config,
+  // nao intencao de publicar o grafo.
+  if (shouldAnalyzeBundle && process.env.VERCEL === "1") {
+    throw new Error(
+      "ANALYZE_BUNDLE/mode analyze nao pode rodar em build da Vercel: " +
+        "remova a flag do ambiente do provider (analise e artefato interno, " +
+        "gerado localmente ou no CI em .bundle-analysis/)",
+    );
+  }
 
   return {
     server: {
@@ -133,22 +175,32 @@ export default defineConfig(({ command, mode }) => {
       mode === "development" ? componentTagger() : null,
       shouldAnalyzeBundle
         ? visualizer({
-            filename: "./dist/stats.html",
+            filename: "./.bundle-analysis/stats.html",
             open: false,
             gzipSize: false,
             brotliSize: false,
           })
         : null,
-      shouldUploadSourcemaps
+      shouldGenerateSourcemaps
         ? sentryVitePlugin({
             org: process.env.SENTRY_ORG || "ordax",
             project: process.env.SENTRY_PROJECT || "ordax-saas",
             authToken: process.env.SENTRY_AUTH_TOKEN,
             telemetry: false,
+            // Sem errorHandler, o plugin (5.4.1) loga o erro de
+            // release/upload e o build segue verde: deploy sem mapa no
+            // Sentry e sem ninguem perceber. Relancar derruba o build;
+            // a delecao dos mapas roda em finally de qualquer forma, e
+            // o gate validate-no-exposed-sourcemaps confere o dist.
+            errorHandler: (err) => {
+              throw err;
+            },
             sourcemaps: {
               assets: "./dist/assets/**",
               ignore: ["node_modules"],
-              filesToDeleteAfterUpload: ["./dist/assets/**/*.map"],
+              // Dist inteiro, nao so assets: mapa copiado de public/
+              // para a raiz do dist escapava da delecao e era servido.
+              filesToDeleteAfterUpload: ["./dist/**/*.map"],
             },
           })
         : null,
@@ -173,11 +225,21 @@ export default defineConfig(({ command, mode }) => {
     },
 
     build: {
+      // Build de analise isolado do dist publicavel: manifest, chunks e
+      // copia de public/ vao para .bundle-analysis/dist. O reporter
+      // (tools/performance/report-root-bundle.mjs) le dai. Build normal
+      // segue em dist, sem manifest e sem stats.
+      outDir: shouldAnalyzeBundle ? ".bundle-analysis/dist" : "dist",
       target: "es2020",
       minify: "esbuild",
       cssCodeSplit: true,
       manifest: shouldAnalyzeBundle,
-      sourcemap: shouldUploadSourcemaps && !skipSourcemap,
+      // "hidden": gera o .map para o upload ao Sentry sem gravar
+      // `//# sourceMappingURL=` no chunk. Com `true`, o comentario
+      // sobrevivia a delecao do mapa e apontava qualquer visitante
+      // para o arquivo (404 hoje, fonte completa se a delecao falhar).
+      // O plugin localiza o mapa pelo arquivo irmao `<chunk>.js.map`.
+      sourcemap: shouldGenerateSourcemaps ? "hidden" : false,
       reportCompressedSize: !skipCompressedSize,
       chunkSizeWarningLimit: 1100,
       rollupOptions: {
