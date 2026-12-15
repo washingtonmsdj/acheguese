@@ -101,9 +101,10 @@ export function resolveDeliveryFeeForFulfillment(
   business: GastronomyBusiness,
   mode: GastronomyFulfillmentMode,
 ): number {
-  return mode === "delivery"
-    ? money(business.gastronomy_profile.delivery_fee ?? 0)
-    : 0;
+  if (mode !== "delivery") return 0;
+  const fee = business.gastronomy_profile.delivery_fee ?? 0;
+  // Taxa suja (negativa/nao-finita) nunca vira desconto nem NaN no total.
+  return Number.isFinite(fee) && fee >= 0 ? money(fee) : 0;
 }
 
 export function applyFulfillmentToCart(
@@ -117,7 +118,7 @@ export function applyFulfillmentToCart(
     normalizedMode,
   );
   const subtotal = money(
-    cart.items.reduce((total, item) => total + item.subtotal, 0),
+    cart.items.reduce((total, item) => total + (Number.isFinite(item.subtotal) ? Math.max(0, item.subtotal) : 0), 0),
   );
 
   return {
@@ -340,6 +341,31 @@ export function buildCheckoutDeliveryAddress(
   };
 }
 
+const MAX_CASH_CHANGE_CENTS = 10_000_000;
+
+/** "50", "50,00", "1.250,50" -> centavos; vazio/invalido -> null. */
+export function parseCashChangeForCents(raw: string): number | null {
+  const t = raw.trim().replace(/^R\$\s*/i, "");
+  if (!t) return null;
+  const m = /^(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?$/.exec(t);
+  if (!m) return null;
+  const cents = Number(m[1].replace(/\./g, "")) * 100 + Number((m[2] ?? "0").padEnd(2, "0"));
+  return cents > 0 && cents <= MAX_CASH_CHANGE_CENTS ? cents : null;
+}
+
+/** Troco opcional: vazio vale; preenchido precisa ser valor valido >= total. */
+export function isCashChangeForValid(params: {
+  paymentMethod: string;
+  cashChangeFor: string;
+  total: number;
+}): boolean {
+  if (params.paymentMethod !== "cash" || !params.cashChangeFor.trim()) return true;
+  const cents = parseCashChangeForCents(params.cashChangeFor);
+  if (cents === null) return false;
+  const totalCents = Number.isFinite(params.total) ? Math.round(params.total * 100) : 0;
+  return cents >= totalCents;
+}
+
 export function buildCheckoutOrderNotes(params: {
   paymentMethod: string;
   cashChangeFor: string;
@@ -349,10 +375,13 @@ export function buildCheckoutOrderNotes(params: {
   complement?: string;
   referencePoint?: string;
 }): string | undefined {
-  const normalizedChange = params.cashChangeFor.trim();
+  const changeCents =
+    params.paymentMethod === "cash"
+      ? parseCashChangeForCents(params.cashChangeFor)
+      : null;
   const changeNote =
-    params.paymentMethod === "cash" && normalizedChange.length > 0
-      ? `Troco para: R$ ${normalizedChange}`
+    changeCents !== null
+      ? `Troco para: R$ ${(changeCents / 100).toFixed(2).replace(".", ",")}`
       : null;
   const normalizedNotes = [changeNote, params.customerNotes.trim() || null]
     .filter(Boolean)
@@ -395,8 +424,10 @@ export function isCheckoutSubmitDisabled(params: {
   requiresDeliveryDestination: boolean;
   hasDeliveryDestination: boolean;
   structuredDeliveryReady: boolean;
+  cashChangeValid?: boolean;
 }): boolean {
   return (
+    params.cashChangeValid === false ||
     !params.hasCart ||
     !params.minimumOrderReached ||
     params.isSubmitting ||

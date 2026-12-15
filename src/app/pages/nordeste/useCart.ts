@@ -311,6 +311,33 @@ export function isCashPayment(payment: string): boolean {
 
 export type Customer = { name: string; address: string; reference: string; payment: string; changeFor: string; note: string };
 
+export type OrderSendOutcome = "whatsapp" | "copied" | "preview";
+
+/**
+ * Envio do pedido sem sucesso falso: `window.open` bloqueado (popup) retorna
+ * null, e a tela nao pode dizer "aberto no WhatsApp". Cai para copiar a
+ * mensagem e, sem clipboard, para a previa manual.
+ */
+export async function sendOrderMessage({
+  href,
+  text,
+  open,
+  copy,
+}: {
+  href: string | null;
+  text: string;
+  open: (href: string) => unknown;
+  copy: (text: string) => Promise<void>;
+}): Promise<OrderSendOutcome> {
+  if (href && open(href)) return "whatsapp";
+  try {
+    await copy(text);
+    return "copied";
+  } catch {
+    return "preview";
+  }
+}
+
 export function buildOrderText({
   placeName,
   lines,

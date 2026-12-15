@@ -23,6 +23,7 @@ import {
   buildCheckoutDeliveryAddress,
   buildCheckoutOrderNotes,
   getEnabledFulfillmentModes,
+  isCashChangeForValid,
   isCheckoutSubmitDisabled,
   isPlatformCourierUnavailableForCheckout,
   isStructuredDeliveryDestinationReady,
@@ -188,6 +189,7 @@ export function GastronomyCheckoutSheet({
     requiresDeliveryDestination,
     hasDeliveryDestination,
     structuredDeliveryReady,
+    cashChangeValid: isCashChangeForValid({ paymentMethod, cashChangeFor, total: checkoutCart.total }),
   });
 
   useEffect(() => {

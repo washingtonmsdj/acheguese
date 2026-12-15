@@ -7,7 +7,7 @@ import { foodKind, openStatus } from "@/app/pages/nordeste/foodCatalog";
 
 import type { PlaceMenu } from "@/app/pages/nordeste/foodMenus";
 
-import { buildOrderText, isCashPayment, itemUnitCents, MAX_CART_LINES, parseChangeForCents, resolveLine, safeFeeCents, safeMinOrderCents, safePriceCents, sanitizeStoredCart, useCart, validatePicks } from "@/app/pages/nordeste/useCart";
+import { buildOrderText, isCashPayment, itemUnitCents, MAX_CART_LINES, parseChangeForCents, resolveLine, safeFeeCents, safeMinOrderCents, safePriceCents, sanitizeStoredCart, sendOrderMessage, useCart, validatePicks } from "@/app/pages/nordeste/useCart";
 
 
 
@@ -254,5 +254,28 @@ describe("piso de taxa e preco na tela (onda 209)", () => {
     expect(itemUnitCents(desconto, { extras: ["ovo"] })).toBe(0);
     const sujo = { ...item, groups: [{ id: "extras", title: "Extras", min: 0, max: 2, options: [{ id: "ovo", name: "Ovo", priceCents: Number.NaN }] }] };
     expect(itemUnitCents(sujo, { extras: ["ovo"] })).toBeNull();
+  });
+
+  it("popup bloqueado nao vira sucesso falso no WhatsApp", async () => {
+    const copied: string[] = [];
+    await expect(sendOrderMessage({
+      href: "https://wa.me/5571999999999?text=pedido",
+      text: "pedido",
+      open: () => null,
+      copy: async (value) => { copied.push(value); },
+    })).resolves.toBe("copied");
+    expect(copied).toEqual(["pedido"]);
+    await expect(sendOrderMessage({
+      href: "https://wa.me/5571999999999?text=pedido",
+      text: "pedido",
+      open: () => null,
+      copy: async () => { throw new Error("sem clipboard"); },
+    })).resolves.toBe("preview");
+    await expect(sendOrderMessage({
+      href: "https://wa.me/5571999999999?text=pedido",
+      text: "pedido",
+      open: () => ({}),
+      copy: async () => { throw new Error("nao deveria copiar"); },
+    })).resolves.toBe("whatsapp");
   });
 });
