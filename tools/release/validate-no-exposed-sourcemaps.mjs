@@ -29,7 +29,7 @@ function walkFiles(dir, baseDir, failures) {
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
-    failures.push(`diretorio nao legivel no dist: ${path.relative(baseDir, dir) || "."}`);
+    failures.push(`diretorio nao legivel no dist: ${path.relative(baseDir, dir).replaceAll("\\", "/") || "."}`);
     return [];
   }
 
@@ -54,7 +54,9 @@ export function validateNoExposedSourcemaps(distDir) {
   }
 
   for (const filePath of walkFiles(distDir, distDir, failures)) {
-    const relativePath = path.relative(distDir, filePath);
+    const relativePath = path
+      .relative(distDir, filePath)
+      .replaceAll("\\", "/");
     const extension = path.extname(filePath).toLowerCase();
 
     if (extension === ".map") {

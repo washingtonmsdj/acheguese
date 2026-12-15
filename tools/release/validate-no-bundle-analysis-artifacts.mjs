@@ -29,7 +29,7 @@ function walkFiles(dir, baseDir, failures) {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
     failures.push(
-      `diretorio nao legivel no dist: ${path.relative(baseDir, dir) || "."}`,
+      `diretorio nao legivel no dist: ${path.relative(baseDir, dir).replaceAll("\\", "/") || "."}`,
     );
     return [];
   }
@@ -55,8 +55,10 @@ export function validateNoBundleAnalysisArtifacts(distDir) {
   }
 
   for (const filePath of walkFiles(distDir, distDir, failures)) {
-    const relativePath = path.relative(distDir, filePath);
-    const segments = relativePath.split(path.sep);
+    const relativePath = path
+      .relative(distDir, filePath)
+      .replaceAll("\\", "/");
+    const segments = relativePath.split("/");
     const basename = segments[segments.length - 1];
 
     if (FORBIDDEN_BASENAMES.has(basename)) {
