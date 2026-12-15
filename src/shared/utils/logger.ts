@@ -50,9 +50,14 @@ class Logger {
     this.log(LogLevel.WARN, message, context);
   }
 
-  error(message: string, error?: Error | unknown, context?: LogContext): void {
+  error(
+    message: string,
+    error?: Error | unknown,
+    context?: LogContext,
+    options?: { skipMonitoring?: boolean },
+  ): void {
     const normalized = this.normalizeError(error, context);
-    this.log(LogLevel.ERROR, message, normalized.context, normalized.error);
+    this.log(LogLevel.ERROR, message, normalized.context, normalized.error, options);
   }
 
   fatal(message: string, error?: Error | unknown, context?: LogContext): void {
@@ -121,6 +126,7 @@ class Logger {
     message: string,
     context?: LogContext,
     error?: Error,
+    options?: { skipMonitoring?: boolean },
   ): void {
     if (level < this.minLevel) return;
 
@@ -137,7 +143,9 @@ class Logger {
 
     if (this.isDevelopment) {
       this.consoleOutput(entry);
-    } else if (level >= LogLevel.WARN) {
+    } else if (level >= LogLevel.WARN && !options?.skipMonitoring) {
+      // skipMonitoring: chamador que já captura no Sentry por conta própria
+      // (errorTracking) não gera evento duplicado pelo logger.
       this.sendToMonitoring(entry);
     }
   }

@@ -16,7 +16,10 @@ describe("Edge Function audit client IP normalization", () => {
     expect(getTrustedClientIp(request)).toBe("203.0.113.42");
   });
 
-  it("rejects a multi-address Cloudflare value and uses a valid real IP", () => {
+  it("rejects a multi-address Cloudflare value instead of trusting x-real-ip", () => {
+    // x-real-ip is client-writable without a documented gateway
+    // overwrite guarantee; falling back to it would let the caller
+    // pick its own rate-limit/audit identity.
     const request = new Request("https://example.test", {
       headers: {
         "cf-connecting-ip": "172.169.237.81,172.169.237.81, 99.82.175.77",
@@ -24,19 +27,20 @@ describe("Edge Function audit client IP normalization", () => {
       },
     });
 
-    expect(getTrustedClientIp(request)).toBe("198.51.100.8");
+    expect(getTrustedClientIp(request)).toBeNull();
   });
 
-  it("falls back to the last forwarded hop when earlier headers are invalid", () => {
+  it("never derives identity from x-forwarded-for alone", () => {
+    // First entry is client text, last entry is the nearest proxy;
+    // neither is the client without a declared trusted-hop count.
     const request = new Request("https://example.test", {
       headers: {
-        "cf-connecting-ip": "multiple, addresses",
-        "x-real-ip": "unknown",
+        "x-real-ip": "198.51.100.8",
         "x-forwarded-for": "203.0.113.10, 198.51.100.12",
       },
     });
 
-    expect(getTrustedClientIp(request)).toBe("198.51.100.12");
+    expect(getTrustedClientIp(request)).toBeNull();
   });
 
   it("accepts IPv6 and normalizes its casing", () => {

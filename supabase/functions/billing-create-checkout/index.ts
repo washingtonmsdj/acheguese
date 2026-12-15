@@ -18,6 +18,7 @@ import { validateBody, createCheckoutSchema, validationErrorResponse, type Creat
 import {
   errorResponse,
   getAllSecurityHeaders,
+  getTrustedClientIp,
   rateLimitMiddleware,
   readJsonBody,
   requireHttpMethod,
@@ -298,7 +299,7 @@ serve(async (req: Request) => {
       },
       p_metadata: {
         function: 'billing-create-checkout',
-        ip: req.headers.get('x-forwarded-for'),
+        ip: getTrustedClientIp(req),
       },
     })
 

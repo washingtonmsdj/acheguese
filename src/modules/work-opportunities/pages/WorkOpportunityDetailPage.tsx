@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -121,8 +121,14 @@ export default function WorkOpportunityDetailPage() {
     [data?.contact_notes],
   );
 
+  const trackedOpportunityViews = useRef(new Set<string>());
+
   useEffect(() => {
     if (!data?.id) return;
+    // Uma view por oportunidade por montagem: perfil ativo/source mudando
+    // depois do primeiro disparo não conta a mesma view de novo.
+    if (trackedOpportunityViews.current.has(data.id)) return;
+    trackedOpportunityViews.current.add(data.id);
     void workOpportunityTelemetryService.trackOpportunityView({
       opportunityId: data.id,
       professionalId: data.professional_id,

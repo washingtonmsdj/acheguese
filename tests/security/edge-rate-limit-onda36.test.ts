@@ -36,8 +36,9 @@ import { join } from "node:path";
 // por 24h; uma janela de 24h aberta bloquearia o IP após 60
 // contagens). A prova de comportamento está em
 // edge-rate-limit-scope.test.ts.
-// - O identificador sai só da cadeia de proxies confiável
-//   (cf-connecting-ip → x-real-ip → ÚLTIMO x-forwarded-for),
+// - O identificador sai só de cf-connecting-ip (header que a borda
+//   sobrescreve; x-real-ip/x-forwarded-for são texto do cliente e
+//   não são fallback — docs/contracts/client-ip-trust-boundary.md),
 //   validado por regex de IP; sem IP válido, todos caem no balde
 //   compartilhado 'unknown' (fail-closed: anônimo não ganha chave
 //   própria). User-Agent NÃO participa da chave (é controlável
@@ -267,9 +268,10 @@ describe("onda 36 — rate limit de perímetro das Edge Functions", () => {
       "`perimeter:${scope}:${maxRequests}:${windowMs}:${identifier}`",
     );
     expect(shared).toContain("Rate limit de perimetro compartilhado");
-    // identificador: cadeia confiável, último x-forwarded-for, regex, fallback 'unknown'
+    // identificador: só cf-connecting-ip validado, regex, fallback 'unknown'
     expect(shared).toContain("req.headers.get('cf-connecting-ip')");
-    expect(shared).toContain("forwardedFor.split(',').at(-1)");
+    expect(shared).not.toContain("headers.get('x-forwarded-for')");
+    expect(shared).not.toContain("headers.get('x-real-ip')");
     expect(shared).toContain("return 'unknown';");
     // IPv6 agregado no /64: rotacionar host nao cria balde novo
     expect(shared).toContain("::/64");

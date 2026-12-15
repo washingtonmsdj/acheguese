@@ -21,7 +21,7 @@ export function useEducationTracking(options: UseEducationTrackingOptions) {
   const { educationProfileId, nicheKey, businessDataId } = options;
 
   const trackProfileView = useCallback(() => {
-    EducationTrackingService.trackProfileView(
+    void EducationTrackingService.trackProfileView(
       educationProfileId,
       nicheKey,
       businessDataId,
@@ -30,7 +30,7 @@ export function useEducationTracking(options: UseEducationTrackingOptions) {
 
   const trackProgramView = useCallback(
     (programId: string) => {
-      EducationTrackingService.trackProgramView(
+      void EducationTrackingService.trackProgramView(
         educationProfileId,
         nicheKey,
         programId,
@@ -42,7 +42,7 @@ export function useEducationTracking(options: UseEducationTrackingOptions) {
 
   const trackEventView = useCallback(
     (eventId: string) => {
-      EducationTrackingService.trackEventView(
+      void EducationTrackingService.trackEventView(
         educationProfileId,
         nicheKey,
         eventId,
@@ -53,7 +53,7 @@ export function useEducationTracking(options: UseEducationTrackingOptions) {
   );
 
   const trackWhatsAppClick = useCallback(() => {
-    EducationTrackingService.trackWhatsAppClick(
+    void EducationTrackingService.trackWhatsAppClick(
       educationProfileId,
       nicheKey,
       businessDataId,
@@ -62,7 +62,7 @@ export function useEducationTracking(options: UseEducationTrackingOptions) {
 
   const trackEnrollmentCTAClick = useCallback(
     (ctaLabel?: string) => {
-      EducationTrackingService.trackEnrollmentCTAClick(
+      void EducationTrackingService.trackEnrollmentCTAClick(
         educationProfileId,
         nicheKey,
         businessDataId,
@@ -82,7 +82,7 @@ export function useEducationTracking(options: UseEducationTrackingOptions) {
         desiredShift?: string;
       },
     ) => {
-      EducationTrackingService.trackLeadSubmitted(
+      void EducationTrackingService.trackLeadSubmitted(
         educationProfileId,
         nicheKey,
         leadId,
@@ -95,7 +95,7 @@ export function useEducationTracking(options: UseEducationTrackingOptions) {
 
   const trackEventInterest = useCallback(
     (eventId: string, eventType?: string) => {
-      EducationTrackingService.trackEventInterest(
+      void EducationTrackingService.trackEventInterest(
         educationProfileId,
         nicheKey,
         eventId,
