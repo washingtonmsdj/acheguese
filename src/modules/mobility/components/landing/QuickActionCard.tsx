@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/shared/components/ui/card";
 import { cn } from "@/shared/utils/cn";
@@ -50,7 +51,7 @@ const itemVariants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: "easeOut" as const },
+    transition: { duration: MOTION_EXPRESSIVE_DURATION_S.standard, ease: "easeOut" as const },
   },
 };
 

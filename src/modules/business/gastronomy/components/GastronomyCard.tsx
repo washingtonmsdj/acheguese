@@ -8,6 +8,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import {
   Star,
   MapPin,
@@ -54,7 +55,7 @@ const CARD_ANIMATION = {
   initial: { opacity: 0, y: 20 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -20 },
-  transition: { duration: 0.3 },
+  transition: { duration: MOTION_DURATION_S.slow },
 };
 
 const HOVER_SCALE = 1.02;

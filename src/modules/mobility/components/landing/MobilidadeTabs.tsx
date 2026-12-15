@@ -1,5 +1,6 @@
 import { Suspense, lazy } from "react";
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { CheckCircle2, Shield } from "lucide-react";
 import {
   Tabs,
@@ -35,7 +36,7 @@ const itemVariants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: "easeOut" as const },
+    transition: { duration: MOTION_EXPRESSIVE_DURATION_S.standard, ease: "easeOut" as const },
   },
 };
 

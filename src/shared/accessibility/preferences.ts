@@ -77,6 +77,45 @@ export function applyAccessibilityPreferences(
   }
 }
 
+type AccessibilityStorageEventTarget = {
+  addEventListener: (
+    type: "storage",
+    listener: (event: Pick<StorageEvent, "key">) => void,
+  ) => void;
+  removeEventListener: (
+    type: "storage",
+    listener: (event: Pick<StorageEvent, "key">) => void,
+  ) => void;
+};
+
+/**
+ * Sincronia entre abas: o evento `storage` so dispara nas OUTRAS abas,
+ * entao quem muda a preferencia nao recebe o proprio eco. `key === null`
+ * e o clear() do storage inteiro e tambem conta como mudanca.
+ */
+export function subscribeAccessibilityPreferences(
+  onChange: () => void,
+  target: AccessibilityStorageEventTarget | null = typeof window ===
+  "undefined"
+    ? null
+    : (window as unknown as AccessibilityStorageEventTarget),
+): () => void {
+  if (!target) return () => {};
+
+  const listener = (event: Pick<StorageEvent, "key">) => {
+    if (
+      event.key === null ||
+      event.key === ACCESSIBILITY_STORAGE_KEYS.highContrast ||
+      event.key === ACCESSIBILITY_STORAGE_KEYS.fontSize
+    ) {
+      onChange();
+    }
+  };
+
+  target.addEventListener("storage", listener);
+  return () => target.removeEventListener("storage", listener);
+}
+
 export function persistAccessibilityHighContrast(
   value: boolean,
   storage: AccessibilityStorage | null = getBrowserStorage(),

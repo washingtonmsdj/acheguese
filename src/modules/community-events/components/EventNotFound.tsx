@@ -7,6 +7,7 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Calendar, Search, Home, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/ui/button';
@@ -35,7 +36,7 @@ export function EventNotFound({ eventId, message }: EventNotFoundProps) {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
           className="w-full max-w-md text-center"
         >
           {/* Icon */}

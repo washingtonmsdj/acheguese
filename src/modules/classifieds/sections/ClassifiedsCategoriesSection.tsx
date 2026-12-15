@@ -6,6 +6,7 @@
  */
 
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { cn } from "@/shared/utils/cn";
 import type { ClassifiedsCategoriesSectionProps } from "./types";
 
@@ -37,7 +38,7 @@ export function ClassifiedsCategoriesSection({
               >
                 <motion.div
                   whileHover={{ rotate: [0, -10, 10, 0] }}
-                  transition={{ duration: 0.4 }}
+                  transition={{ duration: MOTION_EXPRESSIVE_DURATION_S.standard }}
                 >
                   <Icon className={cn("h-7 w-7", cat.iconColor)} />
                 </motion.div>

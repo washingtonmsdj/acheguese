@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, Tag } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { cn } from "@/shared/utils/cn";
 
 interface AdGalleryProps {
@@ -31,7 +32,7 @@ export function AdGallery({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: MOTION_DURATION_S.normal }}
         >
           {currentPhotoUrl ? (
             <img

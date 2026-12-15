@@ -209,7 +209,10 @@ export default function GastronomyPremiumDetailPage() {
 
   // Onda SEO 17: robots numa const so — meta e gate do BreadcrumbList
   // leem a mesma decisao (modulo pausado = noindex e nada de JSON-LD).
-  const gastronomyRobots = moduleSeoRobots('gastronomy');
+  const gastronomyRobots = moduleSeoRobots(
+    'gastronomy',
+    business.status !== 'active' || profile.status !== 'active',
+  );
   const premiumBreadcrumbSchema = gastronomyRobots.startsWith('index')
     ? generateBreadcrumbSchema([
         { name: 'Início', url: buildPublicAbsoluteUrl('/') },

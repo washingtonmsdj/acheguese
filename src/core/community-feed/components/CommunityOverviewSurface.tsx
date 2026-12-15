@@ -295,13 +295,23 @@ function getPostEngagement(post: DiscussionPreviewPost): number {
   );
 }
 
-function DiscussionPreviewItem({ post }: { post: DiscussionPreviewPost }) {
+function DiscussionPreviewItem({
+  post,
+  onSelectPost,
+}: {
+  post: DiscussionPreviewPost;
+  onSelectPost: (postId: string) => void;
+}) {
   const Icon = getPublicPostTypeIcon(post.type);
 
+  // O artigo alvo (`#post-<id>`) só existe na aba Feed; nas abas/vistas de
+  // discussões uma âncora pura era link morto. O clique troca para o Feed e
+  // só então rola até a publicação (ver handleSelectDiscussionPost).
   return (
-    <a
-      href={`#post-${post.id}`}
-      className="group block rounded-xl px-1.5 py-1 transition-colors hover:bg-territory-raised"
+    <button
+      type="button"
+      onClick={() => onSelectPost(post.id)}
+      className="group block w-full rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/40"
     >
       <div className="flex min-w-0 items-start gap-3">
         <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-territory-brand/10 text-territory-sun">
@@ -318,7 +328,7 @@ function DiscussionPreviewItem({ post }: { post: DiscussionPreviewPost }) {
           </span>
         </span>
       </div>
-    </a>
+    </button>
   );
 }
 
@@ -505,6 +515,7 @@ function CommunityDiscussionsPreview({
   posts,
   loading,
   itemLimit,
+  onSelectPost,
 }: {
   id: string;
   className?: string;
@@ -512,6 +523,7 @@ function CommunityDiscussionsPreview({
   posts: DiscussionPreviewPost[];
   loading: boolean;
   itemLimit?: number;
+  onSelectPost: (postId: string) => void;
 }) {
   const visiblePosts = posts.slice(0, itemLimit);
 
@@ -530,7 +542,7 @@ function CommunityDiscussionsPreview({
       ) : visiblePosts.length > 0 ? (
         <div className="space-y-2">
           {visiblePosts.map((post) => (
-            <DiscussionPreviewItem key={post.id} post={post} />
+            <DiscussionPreviewItem key={post.id} post={post} onSelectPost={onSelectPost} />
           ))}
         </div>
       ) : (
@@ -822,9 +834,18 @@ function ModuleNavLink({
     );
   }
 
+  if (!item.href) {
+    // Item sem view nem href não tem destino: não fingir link para "#".
+    return (
+      <span className={className} data-community-nav-item={item.key} aria-disabled="true">
+        {content}
+      </span>
+    );
+  }
+
   return (
     <Link
-      to={item.href ?? "#"}
+      to={item.href}
       className={className}
       data-community-nav-item={item.key}
       aria-current={item.isActive ? "page" : undefined}
@@ -954,6 +975,16 @@ export function CommunityOverviewSurface({
       setFeedContextTab(tab);
     },
     [],
+  );
+  const [pendingDiscussionPostId, setPendingDiscussionPostId] = useState<
+    string | null
+  >(null);
+  const handleSelectDiscussionPost = useCallback(
+    (postId: string) => {
+      setPendingDiscussionPostId(postId);
+      handleViewChange("feed");
+    },
+    [handleViewChange],
   );
 
   useEffect(() => {
@@ -1187,6 +1218,33 @@ export function CommunityOverviewSurface({
         .slice(0, 4),
     [displayPosts],
   );
+
+  // Completa o clique numa discussão: o artigo só monta na aba Feed, então a
+  // rolagem espera a troca de vista/aba renderizar a publicação alvo.
+  useEffect(() => {
+    if (!pendingDiscussionPostId) return;
+    if (selectedView !== "feed" || feedContextTab !== "feed") return;
+    if (!displayPosts.some((post) => post.id === pendingDiscussionPostId)) {
+      setPendingDiscussionPostId(null);
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(
+        `post-${pendingDiscussionPostId}`,
+      );
+      if (!target) return;
+      const reduceMotion = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      target.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+      target.focus({ preventScroll: true });
+      setPendingDiscussionPostId(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingDiscussionPostId, selectedView, feedContextTab, displayPosts]);
 
   const { campaign, isLoading: loadingAd } = useAdDelivery("sidebar_widget", {
     fallbackLocationId,
@@ -1432,13 +1490,23 @@ export function CommunityOverviewSurface({
         <section
           data-community-hero="true"
           className="relative isolate overflow-hidden rounded-territory-highlight border border-territory-border bg-territory-image-overlay shadow-territory-highlight xl:col-span-2 xl:col-start-1 xl:row-start-1"
-          style={{
-            backgroundImage: `linear-gradient(90deg, hsl(var(--territory-image-overlay) / 0.84) 0%, hsl(var(--territory-image-overlay) / 0.64) 43%, hsl(var(--territory-image-overlay) / 0.16) 100%), url(${heroImage})`,
-            backgroundPosition: "center 48%",
-            backgroundSize: "cover",
-          }}
         >
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,hsl(var(--territory-brand)/0.12),transparent_32%)]" />
+          {/* Decorative photo on its own layer: the same image is the
+              alt="" thumbnail and the community name is the <h1>, so
+              nothing is conveyed by the background alone. Keeping it off
+              the <section> also means forced-colors can strip it without
+              touching the content. The solid overlay token on the section
+              stays as the readable fallback if the photo fails to load. */}
+          <div
+            aria-hidden="true"
+            className="absolute -inset-px"
+            style={{
+              backgroundImage: `linear-gradient(90deg, hsl(var(--territory-image-overlay) / 0.84) 0%, hsl(var(--territory-image-overlay) / 0.64) 43%, hsl(var(--territory-image-overlay) / 0.16) 100%), url(${heroImage})`,
+              backgroundPosition: "center 48%",
+              backgroundSize: "cover",
+            }}
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,hsl(var(--territory-brand)/0.12),transparent_32%)]" />
           <div className="relative px-4 py-5 sm:min-h-[14rem] sm:px-6 sm:py-6 lg:px-8 xl:min-h-[13rem]">
             <div className="flex min-w-0 flex-col justify-between gap-5 xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-center xl:gap-7">
               <div className="flex min-w-0 flex-row items-center gap-3 sm:gap-4 xl:gap-4">
@@ -1561,14 +1629,14 @@ export function CommunityOverviewSurface({
                 <a key={item.label} href={item.href} className={className}>
                   {content}
                 </a>
-              ) : (
-                <Link
-                  key={item.label}
-                  to={item.href ?? "#"}
-                  className={className}
-                >
+              ) : item.href ? (
+                <Link key={item.label} to={item.href} className={className}>
                   {content}
                 </Link>
+              ) : (
+                <span key={item.label} className={className} aria-disabled="true">
+                  {content}
+                </span>
               );
             })}
           </div>
@@ -1699,14 +1767,14 @@ export function CommunityOverviewSurface({
               <a key={item.label} href={item.href} className={className}>
                 {content}
               </a>
-            ) : (
-              <Link
-                key={item.label}
-                to={item.href ?? "#"}
-                className={className}
-              >
+            ) : item.href ? (
+              <Link key={item.label} to={item.href} className={className}>
                 {content}
               </Link>
+            ) : (
+              <span key={item.label} className={className} aria-disabled="true">
+                {content}
+              </span>
             );
           })}
         </div>
@@ -1819,6 +1887,7 @@ export function CommunityOverviewSurface({
                                 return (
                                   <article
                                     id={`post-${post.id}`}
+                                    tabIndex={-1}
                                     key={post.id}
                                     data-feed-post-id={post.id}
                                     className="rounded-xl border border-territory-border bg-territory-raised px-3 py-2.5 shadow-territory-highlight [content-visibility:auto] [contain-intrinsic-size:0_520px]"
@@ -1954,6 +2023,7 @@ export function CommunityOverviewSurface({
                         title="Discussões da comunidade"
                         posts={trendingDiscussions}
                         loading={displayLoadingFeed}
+                        onSelectPost={handleSelectDiscussionPost}
                       />
                     )}
                   </div>
@@ -2042,7 +2112,11 @@ export function CommunityOverviewSurface({
                     ) : trendingDiscussions.length > 0 ? (
                       <div className="space-y-3">
                         {displayPosts.map((post) => (
-                          <DiscussionPreviewItem key={post.id} post={post} />
+                          <DiscussionPreviewItem
+                            key={post.id}
+                            post={post}
+                            onSelectPost={handleSelectDiscussionPost}
+                          />
                         ))}
                       </div>
                     ) : (

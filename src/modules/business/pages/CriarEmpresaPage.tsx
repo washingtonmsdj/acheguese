@@ -31,6 +31,7 @@ import { BasicInfoStep } from "@/modules/business/components/create/BasicInfoSte
 import { ContactLocationStep } from "@/modules/business/components/create/ContactLocationStep";
 import { BusinessSlugSection } from "@/modules/business/components/identity/BusinessSlugSection";
 import { Button } from "@/shared/components/ui/button";
+import { getTerritoryHeroImage } from "@/shared/constants/territoryHeroAssets";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import { ActiveProfileBadge } from "@/core/profiles/components/ActiveProfileBadge";
 import {
@@ -172,6 +173,8 @@ export default function CriarEmpresaPage({
   const territoryLabel = searchParams.get("territory") || activeLocation?.full_name;
   const territorySlugCandidate = searchParams.get("territorySlug") || activeLocation?.slug;
   const territorySlug = territorySlugCandidate && /^[a-z0-9-]+$/.test(territorySlugCandidate) ? territorySlugCandidate : null;
+  // Slug valido nao garante arquivo: sem hero no manifesto, sem background.
+  const territoryHero = getTerritoryHeroImage(territorySlug);
   const fallbackTerritory = useMemo<TerritoryFallback | null>(() => {
     const path = activeLocation?.geographic_path;
     if (!path) return null;
@@ -459,7 +462,7 @@ export default function CriarEmpresaPage({
     <div className="bcr-page">
       <Helmet><title>Cadastrar empresa | Achegue-se</title><meta name="description" content="Cadastre sua empresa no Achegue-se em etapas simples." /><meta name="robots" content="noindex, nofollow" /></Helmet>
       <header className="bcr-hero">
-        {territorySlug ? <div className="bcr-hero__territory-image" style={{ backgroundImage: `url(/territory/heroes/${territorySlug}.jpg)` }} aria-hidden="true" /> : null}
+        {territoryHero ? <div className="bcr-hero__territory-image" style={{ backgroundImage: `url(${territoryHero.src})` }} aria-hidden="true" /> : null}
         <div className="bcr-hero__inner">
           <button type="button" className="bcr-back" onClick={handleCancel}>
             <ArrowLeft aria-hidden="true" />

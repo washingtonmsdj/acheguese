@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { ChevronDown, CheckCircle2, Circle, Sparkles } from "lucide-react";
 import { Progress } from "@/shared/components/ui/progress";
 import { Button } from "@/shared/components/ui/button";
@@ -89,7 +90,7 @@ export function ProfileCompletenessWidget({ profile }: ProfileCompletenessWidget
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: MOTION_DURATION_S.normal }}
             className="overflow-hidden"
           >
             <div className="space-y-1.5 pt-1">

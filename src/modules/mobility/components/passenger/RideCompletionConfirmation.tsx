@@ -149,7 +149,7 @@ export function RideCompletionConfirmation({
                 <Avatar className="h-12 w-12 border-2 border-primary/20">
                   <AvatarImage
                     src={ride.driver?.avatar_url ?? undefined}
-                    alt={`Foto de ${driverName}`}
+                    alt=""
                   />
                   <AvatarFallback className="bg-primary/10 text-primary">
                     {driverName.charAt(0).toUpperCase() || "M"}

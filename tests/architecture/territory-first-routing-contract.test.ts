@@ -142,9 +142,16 @@ describe("territory-first public routing contract", () => {
       join(ROOT, "src/app/components/AppLayoutSidebar.tsx"),
       "utf8",
     );
-    expect(appShell).toContain("isCanonicalTerritorialModuleRoute");
-    expect(appShell).toContain("getAppModuleSlugFromPath(pathname)");
-    expect(appShell).toContain("parsePublicTerritoryPath(pathname)");
+    // A classificação territorial vive no SSOT territoryVivoShell
+    // (a11y A1); o shell só consome o predicado classificado.
+    const shellClassification = readFileSync(
+      join(ROOT, "src/core/routing/utils/territoryVivoShell.ts"),
+      "utf8",
+    );
+    expect(shellClassification).toContain("isCanonicalTerritorialModuleRoute");
+    expect(shellClassification).toContain("getAppModuleSlugFromPath(pathname)");
+    expect(shellClassification).toContain("parsePublicTerritoryPath(pathname)");
+    expect(appShell).toContain("classifyTerritorialShellPath(pathname)");
     expect(appShell).not.toContain("isTerritoryVivoExploreRoute");
     expect(appShell).not.toContain(
       'pathSegments[0] === MODULE_SLUGS.search',

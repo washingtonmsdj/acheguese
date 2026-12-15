@@ -31,7 +31,7 @@ export function FeaturedMediaSection({ channels = [] }: FeaturedMediaSectionProp
             <Link key={media.id} to={`/comunicacao/agente/${media.slug}`}>
               <Card className="group h-full overflow-hidden border-2 transition-all duration-300 hover:border-primary/40 hover:shadow-xl">
                 <div className="relative flex h-36 items-end overflow-hidden bg-gradient-to-br from-primary/18 via-background to-secondary/12 p-4 sm:h-40 md:h-44 lg:h-48">
-                  <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,currentColor_1px,transparent_0)] [background-size:24px_24px]" />
+                  <div aria-hidden="true" className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,currentColor_1px,transparent_0)] [background-size:24px_24px]" />
                   <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-background text-lg font-black text-foreground shadow-lg sm:h-16 sm:w-16">
                     {media.public_name.charAt(0)}
                   </div>

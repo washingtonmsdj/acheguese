@@ -202,8 +202,9 @@ function PreparationPotIcon({ className }: { className?: string }) {
       viewBox="0 0 48 48"
       fill="none"
       className={className}
-      role="img"
-      aria-label="Pedido sendo preparado"
+      // Decorativo como os demais StatusIcon: o título ao lado
+      // ("Seu pedido está em preparo") já anuncia o estado.
+      aria-hidden="true"
     >
       <path d="M18 14c0-2.2 2-2.6 2-5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
       <path d="M28 14c0-2.2 2-2.6 2-5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />

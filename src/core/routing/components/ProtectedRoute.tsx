@@ -4,6 +4,7 @@ import { Helmet } from "react-helmet-async";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
+import { ACCOUNT_SETTINGS_SHELL_PATHS } from "@/core/routing/config/account";
 import { PrivacySettingsService } from "@/core/privacy/services/PrivacySettingsService";
 import { useSessionContext } from "@/core/session";
 
@@ -83,9 +84,13 @@ export function ProtectedRoute({
   const location = useLocation();
   const redirectPath = `${location.pathname}${location.search}${location.hash}`;
   const isPrivacySurface = location.pathname === PRIVACY_ACCOUNT_PATH;
+  // Mensagens e conta/settings: o shell nao declara marco nem alvo de
+  // skip nessas rotas, entao o loading do gate declara o <main> que a
+  // pagina resolvida declararia (mutuamente exclusivos, mesmo id).
   const protectedRouteOwnsMainLandmark =
     location.pathname === MESSAGING_INBOX_PATH ||
-    location.pathname.startsWith(`${MESSAGING_INBOX_PATH}/`);
+    location.pathname.startsWith(`${MESSAGING_INBOX_PATH}/`) ||
+    ACCOUNT_SETTINGS_SHELL_PATHS.has(location.pathname);
 
   const deletionStatusQuery = useQuery({
     queryKey: ["deletion-status", user?.id],

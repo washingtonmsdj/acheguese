@@ -16,6 +16,7 @@ import { useState, useMemo } from 'react';
 import { Button } from '@/shared/components/ui/button';
 import { Switch } from '@/shared/components/ui/switch';
 import { Badge } from '@/shared/components/ui/badge';
+import { TABLE_CLASS_NAMES } from '@/shared/constants/table';
 import { useAdminTerritoryManagement } from '../hooks/useAdminTerritoryManagement';
 import { GroupFormDialog } from '../components/dialogs';
 import { detectVisualDuplicates, detectSlugDuplicates } from '../utils';
@@ -207,7 +208,7 @@ export default function AdminTerritoryManagement() {
           <Badge variant="outline">{districtRows.length} bairros</Badge>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className={TABLE_CLASS_NAMES.base}>
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">Bairro</th>

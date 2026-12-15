@@ -14,7 +14,12 @@ export default function EmpresasCadastroLandingPage({
   return (
     <>
       {header}
-      <CriarEmpresaPage enabledVerticalKeys={enabledVerticalKeys} />
+      {/* Alvo do skip link do shell (SkipToContent) (#main-content); na rota da
+          Central quem fornece esse marco é o CentralLayout, por isso o id
+          mora neste wrapper e não no CriarEmpresaPage (evita id duplicado). */}
+      <main id="main-content" tabIndex={-1}>
+        <CriarEmpresaPage enabledVerticalKeys={enabledVerticalKeys} />
+      </main>
     </>
   );
 }

@@ -18,6 +18,7 @@ import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import {
   Search, Wrench, Star, MapPin, ChevronRight, ArrowRight,
   Sparkles, BadgeCheck, MessageCircle, Shield,
@@ -262,7 +263,7 @@ function ServiceCategoryRail({
                 onClick={() => onSelectCategory(isActive ? "todos" : cat.id)}
                 className={`group flex min-w-[64px] shrink-0 flex-col items-center gap-1.5 rounded-xl border bg-card/80 px-2.5 py-2 backdrop-blur-sm transition-colors duration-200 sm:min-w-[72px] sm:p-2.5 ${cat.bg} ${isActive ? "ring-2 ring-primary/40" : ""}`}
               >
-                <motion.div whileHover={{ rotate: [0, -10, 10, 0] }} transition={{ duration: 0.4 }}>
+                <motion.div whileHover={{ rotate: [0, -10, 10, 0] }} transition={{ duration: MOTION_EXPRESSIVE_DURATION_S.standard }}>
                   <Icon className={`h-6 w-6 ${cat.color}`} />
                 </motion.div>
                 <span className="text-center text-[10px] font-semibold leading-tight text-foreground">

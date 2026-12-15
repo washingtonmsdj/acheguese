@@ -3,12 +3,13 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { LocateFixed } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 
 const fadeIn = {
   hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_EXPRESSIVE_DURATION_S.soft } },
 };
 
 interface DeliveryDestinationGateProps {

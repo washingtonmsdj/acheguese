@@ -1,5 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import {
   ArrowLeft,
   Briefcase,
@@ -57,7 +58,7 @@ export function PublishHeader({
           <motion.div
             className="h-full rounded-full bg-primary"
             animate={{ width: `${completeness}%` }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: MOTION_EXPRESSIVE_DURATION_S.standard }}
           />
         </div>
       </div>

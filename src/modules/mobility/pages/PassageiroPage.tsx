@@ -17,6 +17,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
 import { AnimatePresence, motion } from "framer-motion";
+import { MOTION_DURATION_S, MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import {
   ArrowLeft,
   Car,
@@ -49,7 +50,7 @@ const fadeUp = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: "easeOut" as const },
+    transition: { duration: MOTION_EXPRESSIVE_DURATION_S.standard, ease: "easeOut" as const },
   },
 };
 
@@ -390,7 +391,7 @@ export default function PassageiroPage() {
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 10 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: MOTION_DURATION_S.normal }}
                 className="space-y-3"
               >
                 {activeRides.length === 0 ? (
@@ -477,7 +478,7 @@ export default function PassageiroPage() {
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 10 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: MOTION_DURATION_S.normal }}
               >
                 <RideHistoryUnified
                   variant="compact"
@@ -492,7 +493,7 @@ export default function PassageiroPage() {
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 10 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: MOTION_DURATION_S.normal }}
                 className="space-y-3"
               >
                 <EmergencyButton ride={activeRides[0]} variant="full" />

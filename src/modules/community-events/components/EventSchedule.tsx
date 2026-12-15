@@ -7,6 +7,7 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Calendar, Clock, MapPin, User } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
 import type { EventScheduleItem } from '../types';
@@ -26,7 +27,7 @@ export function EventSchedule({ schedule, className }: EventScheduleProps) {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
         >
           <div className="mb-8">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-semibold text-primary">
@@ -47,7 +48,7 @@ export function EventSchedule({ schedule, className }: EventScheduleProps) {
                   initial={{ opacity: 0, x: -20 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  transition={{ duration: MOTION_DURATION_S.deliberate, delay: index * 0.1 }}
                   className="relative pl-16"
                 >
                   <div className="absolute left-0 flex items-center">

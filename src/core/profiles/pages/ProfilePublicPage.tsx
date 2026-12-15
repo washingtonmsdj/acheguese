@@ -20,6 +20,7 @@ import {
 } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { buildPublicProfileUrl } from "@/core/profiles/utils/publicProfileUrl";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 
 import type { ProfileRow as Profile } from "@/core/profiles/services/types";
 
@@ -81,6 +82,18 @@ export function ProfilePublicPage({ profile }: ProfilePublicPageProps) {
     [publicProfile],
   );
   const memberSince = formatMemberSince(profile.created_at);
+  // Sem meta robots a página herdava o index da raiz: perfil inativo,
+  // suspenso ou não-público alcançável por link direto é noindex.
+  const profileRobots =
+    profile.is_active === false ||
+    profile.is_suspended ||
+    profile.suspended ||
+    profile.is_public === false
+      ? "noindex, nofollow"
+      : "index, follow, max-image-preview:large";
+  const canonicalUrl = profile.username
+    ? buildPublicAbsoluteUrl(buildPublicProfileUrl(profile.username))
+    : null;
   const displayName = profile.name || profile.username || "Perfil";
   const publicHandle = profile.username ? `@${profile.username}` : null;
 
@@ -127,6 +140,8 @@ export function ProfilePublicPage({ profile }: ProfilePublicPageProps) {
           name="description"
           content={profile.bio || `Perfil público de ${displayName}`}
         />
+        <meta name="robots" content={profileRobots} />
+        {canonicalUrl ? <link rel="canonical" href={canonicalUrl} /> : null}
         <meta property="og:title" content={displayName} />
         <meta
           property="og:description"

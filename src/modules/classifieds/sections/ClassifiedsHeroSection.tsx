@@ -6,6 +6,7 @@
  */
 
 import { motion } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { ShoppingBag, MapPin, Plus } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import heroImg from "@/assets/servicos-hero.jpg";
@@ -18,8 +19,10 @@ export function ClassifiedsHeroSection({
 }: ClassifiedsHeroSectionProps) {
   return (
     <section className="relative w-full h-[280px] sm:h-[320px] overflow-hidden">
-      {/* Background Image */}
+      {/* Decorative background: territory, count and CTA are real text below,
+          so the photo carries no information for assistive technology. */}
       <div
+        aria-hidden="true"
         className="absolute inset-0 bg-cover bg-center"
         style={{ backgroundImage: `url(${heroImg})` }}
       >
@@ -31,7 +34,7 @@ export function ClassifiedsHeroSection({
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
           className="max-w-2xl"
         >
           {/* Territory Badge */}

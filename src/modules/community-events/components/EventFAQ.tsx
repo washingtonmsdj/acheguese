@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { HelpCircle, ChevronDown } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
 
@@ -40,7 +41,7 @@ export function EventFAQ({ faqs, title = 'Perguntas Frequentes' }: EventFAQProps
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
         >
           {/* Header */}
           <div className="mb-8">
@@ -64,7 +65,7 @@ export function EventFAQ({ faqs, title = 'Perguntas Frequentes' }: EventFAQProps
                 initial={{ opacity: 0, y: 10 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ duration: 0.3, delay: index * 0.05 }}
+                transition={{ duration: MOTION_DURATION_S.slow, delay: index * 0.05 }}
                 className="overflow-hidden rounded-xl border border-border bg-card"
               >
                 {/* Question */}
@@ -77,7 +78,7 @@ export function EventFAQ({ faqs, title = 'Perguntas Frequentes' }: EventFAQProps
                   </span>
                   <motion.div
                     animate={{ rotate: openIndex === index ? 180 : 0 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: MOTION_DURATION_S.normal }}
                     className="flex-shrink-0"
                   >
                     <ChevronDown className="h-5 w-5 text-muted-foreground" />
@@ -91,7 +92,7 @@ export function EventFAQ({ faqs, title = 'Perguntas Frequentes' }: EventFAQProps
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
+                      transition={{ duration: MOTION_DURATION_S.normal }}
                       className="overflow-hidden"
                     >
                       <div className="border-t border-border bg-muted/30 p-4 sm:p-6">
@@ -111,7 +112,7 @@ export function EventFAQ({ faqs, title = 'Perguntas Frequentes' }: EventFAQProps
             initial={{ opacity: 0, y: 10 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.3, delay: faqs.length * 0.05 }}
+            transition={{ duration: MOTION_DURATION_S.slow, delay: faqs.length * 0.05 }}
             className="mt-6 rounded-xl border border-border bg-card p-6 text-center"
           >
             <p className="mt-2 text-muted-foreground">

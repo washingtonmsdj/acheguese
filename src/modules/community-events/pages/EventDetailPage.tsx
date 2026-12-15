@@ -30,6 +30,7 @@ import { Helmet } from 'react-helmet-async';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { generateBreadcrumbSchema } from '@/shared/utils/seo/jsonLd';
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { 
   MapPin, 
   Image as ImageIcon, 
@@ -619,7 +620,7 @@ export default function EventDetailPage() {
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ duration: 0.5 }}
+                  transition={{ duration: MOTION_DURATION_S.deliberate }}
                 >
                   <div className="mb-8">
                     <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-semibold text-primary">
@@ -681,7 +682,7 @@ export default function EventDetailPage() {
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ duration: 0.5 }}
+                transition={{ duration: MOTION_DURATION_S.deliberate }}
               >
                 <div className="mb-8">
                   <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-semibold text-primary">

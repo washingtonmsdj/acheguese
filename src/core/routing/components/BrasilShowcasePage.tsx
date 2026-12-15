@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { useActiveTerritory } from '@/core/location/hooks/useActiveTerritory';
 import {
   MapPin, ChevronRight, Loader2, Globe, Building2,
@@ -168,7 +169,7 @@ export function BrasilShowcasePage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
+              transition={{ duration: MOTION_EXPRESSIVE_DURATION_S.extended }}
               className="max-w-xl"
             >
               <p className="text-primary font-semibold text-sm tracking-wide uppercase mb-2">

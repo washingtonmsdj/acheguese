@@ -5,6 +5,7 @@ import {
   persistAccessibilityFontSize,
   persistAccessibilityHighContrast,
   readAccessibilityPreferences,
+  subscribeAccessibilityPreferences,
 } from "@/shared/accessibility/preferences";
 
 describe("accessibility preferences", () => {
@@ -57,6 +58,39 @@ describe("accessibility preferences", () => {
       "accessibility-font-extra-large",
     );
     expect(classList.add).toHaveBeenCalledWith("accessibility-font-large");
+  });
+
+  it("notifies only on accessibility keys (and clear) from other tabs", () => {
+    let listener: ((event: { key: string | null }) => void) | null = null;
+    const target = {
+      addEventListener: vi.fn((_type: string, fn: typeof listener) => {
+        listener = fn;
+      }),
+      removeEventListener: vi.fn(),
+    };
+    const onChange = vi.fn();
+
+    const unsubscribe = subscribeAccessibilityPreferences(
+      onChange,
+      target as never,
+    );
+    expect(target.addEventListener).toHaveBeenCalledWith(
+      "storage",
+      expect.any(Function),
+    );
+
+    listener?.({ key: "acheguese-theme" });
+    expect(onChange).not.toHaveBeenCalled();
+    listener?.({ key: ACCESSIBILITY_STORAGE_KEYS.fontSize });
+    listener?.({ key: ACCESSIBILITY_STORAGE_KEYS.highContrast });
+    listener?.({ key: null });
+    expect(onChange).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+    expect(target.removeEventListener).toHaveBeenCalledWith(
+      "storage",
+      expect.any(Function),
+    );
   });
 
   it("writes only through the canonical storage keys", () => {

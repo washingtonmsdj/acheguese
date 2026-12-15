@@ -107,6 +107,7 @@ interface ProfessionalPublicProfileRow {
   service_subcategory: string | null;
   is_verified: boolean;
   is_accepting_clients: boolean;
+  visibility: "public_listed" | "public_unlisted";
   certifications: string[] | null;
   experience_years: number | null;
   price_range: string | null;
@@ -727,6 +728,7 @@ export type ProfessionalPublicProfile = {
   service_subcategory: string | null;
   is_verified: boolean;
   is_accepting_clients: boolean;
+  visibility: "public_listed" | "public_unlisted";
   city: string | null;
   state: string | null;
   avatar_url: string | null;
@@ -747,7 +749,7 @@ export async function getProfessionalPublicProfileBySlug(
       `
       id, slug, professional_name, description,
       service_category, service_subcategory,
-      is_verified, is_accepting_clients,
+      is_verified, is_accepting_clients, visibility,
       certifications, experience_years, price_range, metadata,
       profiles!inner(avatar_url),
       location:locations!professional_data_location_id_fkey(
@@ -798,6 +800,7 @@ export async function getProfessionalPublicProfileBySlug(
     service_subcategory: data.service_subcategory,
     is_verified: data.is_verified,
     is_accepting_clients: data.is_accepting_clients,
+    visibility: data.visibility,
     city,
     state,
     avatar_url: profile?.avatar_url ?? null,

@@ -121,7 +121,7 @@ export default function ProblemasPage({
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background" role="main">
+      <main className="min-h-screen bg-background">
         <div className="container mx-auto max-w-2xl px-4 py-6 space-y-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -185,7 +185,7 @@ export default function ProblemasPage({
           canCreate={communityAccess.can.create_issue}
           blockedMessage="Reportar problemas exige participacao ativa e residencia verificada neste territorio."
         />
-      </div>
+      </main>
     </TooltipProvider>
   );
 }

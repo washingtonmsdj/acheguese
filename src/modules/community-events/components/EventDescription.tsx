@@ -6,6 +6,7 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { FileText, CheckCircle2, Package, AlertCircle, Users2 } from 'lucide-react';
 import { SafeHtml } from '@/shared/components/security/SafeHtml';
 import { cn } from '@/shared/utils/cn';
@@ -24,7 +25,7 @@ export function EventDescription({ event, className }: EventDescriptionProps) {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
         >
           {/* Header */}
           <div className="mb-8">

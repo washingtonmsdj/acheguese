@@ -67,7 +67,7 @@ export function CommentItem({
       <div className="flex gap-3">
         {/* Avatar */}
         <Avatar className="w-9 h-9 ring-2 ring-teal-400/20 flex-shrink-0">
-          <AvatarImage src={comment.author_avatar} alt={comment.author_name} />
+          <AvatarImage src={comment.author_avatar} alt="" />
           <AvatarFallback className="bg-gradient-to-br from-teal-400 to-pink-400 text-white font-semibold text-xs">
             {getInitials(comment.author_name)}
           </AvatarFallback>

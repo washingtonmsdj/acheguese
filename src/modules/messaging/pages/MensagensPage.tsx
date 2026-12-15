@@ -312,6 +312,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
     return (
       <main
         id="main-content"
+        tabIndex={-1}
         className="flex min-h-[100dvh] items-center justify-center bg-background"
       >
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -323,6 +324,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
     return (
       <main
         id="main-content"
+        tabIndex={-1}
         className="mx-auto flex min-h-[100dvh] max-w-xl items-center px-5"
       >
         <div className="w-full rounded-2xl border bg-card p-6 text-center">
@@ -339,6 +341,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
   return (
     <main
       id="main-content"
+      tabIndex={-1}
       data-page="messaging-inbox"
       className="messaging-inbox min-h-0 bg-background text-foreground"
     >

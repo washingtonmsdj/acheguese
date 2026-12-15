@@ -5,6 +5,7 @@
 import { memo } from "react";
 import { MapPin, Package, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { cn } from "@/shared/utils/cn";
 import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
 import { SafeImage } from "@/shared/components/security/SafeImage";
@@ -25,7 +26,7 @@ export const VendedorCard = memo(function VendedorCard({
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 8) * 0.04, duration: 0.3 }}
+      transition={{ delay: Math.min(index, 8) * 0.04, duration: MOTION_DURATION_S.slow }}
       onClick={onClick}
       className="group bg-card rounded-2xl border border-border p-4 cursor-pointer hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 hover:-translate-y-0.5"
       role="article"

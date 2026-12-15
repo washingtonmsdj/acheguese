@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Calendar, Home, List, Map } from 'lucide-react';
 import { EventCalendar } from '../components/EventCalendar';
 import { Button } from '@/shared/components/ui/button';
@@ -78,7 +79,7 @@ export default function EventsCalendarPage() {
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate }}
               className="text-center"
             >
               {/* Icon */}
@@ -131,7 +132,7 @@ export default function EventsCalendarPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.2 }}
             >
               <EventCalendar
                 events={events}

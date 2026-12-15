@@ -1,16 +1,7 @@
-import { LAUNCH_URLS } from '@/core/routing/config/territory';
 import type { SearchDocument } from '@/core/search';
 import { formatBrlNoCents } from '@/shared/utils/currency';
 
 export type HomeDiscoveryDocumentTone = 'blue' | 'cyan' | 'pink';
-
-const homeDiscoveryFallbackRoutes: Partial<Record<SearchDocument['type'], string>> = {
-  business: LAUNCH_URLS.business,
-  professional: LAUNCH_URLS.services,
-  classified: LAUNCH_URLS.classifieds,
-  event: LAUNCH_URLS.events,
-  opportunity: LAUNCH_URLS.jobs,
-};
 
 const homeDiscoveryDocumentTones: Record<SearchDocument['type'], HomeDiscoveryDocumentTone> = {
   business: 'cyan',
@@ -44,8 +35,13 @@ export function formatPrice(price: number): string {
   return formatBrlNoCents(price);
 }
 
-export function getHomeDiscoveryDocumentHref(document: SearchDocument, fallbackHref: string): string {
-  return document.url ?? homeDiscoveryFallbackRoutes[document.type] ?? fallbackHref;
+/**
+ * Href do documento de descoberta: só a URL provada da entidade.
+ * Sem URL retorna null — card de entidade não cai na rota genérica do
+ * módulo fingindo ser o destino clicado.
+ */
+export function getHomeDiscoveryDocumentHref(document: SearchDocument): string | null {
+  return document.url ?? null;
 }
 
 export function getHomeDiscoveryDocumentTone(document: SearchDocument): HomeDiscoveryDocumentTone {

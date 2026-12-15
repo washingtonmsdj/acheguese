@@ -247,7 +247,7 @@ export default function AdminLayout({
         </div>
       ) : null}
 
-      <main className="min-w-0 flex-1 overflow-auto">
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-auto">
         <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-border bg-card px-4 py-3 md:hidden">
           <Button
             variant="ghost"

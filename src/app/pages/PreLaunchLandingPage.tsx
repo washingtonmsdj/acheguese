@@ -137,7 +137,7 @@ export default function PreLaunchLandingPage() {
           Quero fazer parte <ArrowUpRight size={17} aria-hidden="true" />
         </a>
       </header>
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         <section
           className="prelaunch-hero prelaunch-container"
           aria-labelledby="home-title"

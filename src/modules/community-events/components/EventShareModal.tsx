@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { 
   X, 
   Share2, 
@@ -147,7 +148,7 @@ export function EventShareModal({
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              transition={{ type: 'spring', duration: 0.3 }}
+              transition={{ type: 'spring', duration: MOTION_DURATION_S.slow }}
               className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >

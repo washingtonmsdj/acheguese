@@ -84,7 +84,7 @@ export function CommentsModalComposer({
 
       <div className="flex items-start gap-3">
         <Avatar className="w-9 h-9 ring-2 ring-teal-400/20 flex-shrink-0">
-          <AvatarImage src={userAvatar} alt={userName} />
+          <AvatarImage src={userAvatar} alt="" />
           <AvatarFallback className="bg-gradient-to-br from-teal-400 to-pink-400 text-white font-semibold text-xs">
             {getInitials(userName)}
           </AvatarFallback>

@@ -133,7 +133,9 @@ describe("Federated Search ownership", () => {
     expect(appShell).toContain(
       "const isStandaloneGlobalSearchRoute = pathname === `/${MODULE_SLUGS.search}`;",
     );
-    expect(appShell.match(/isStandaloneGlobalSearchRoute/g)?.length).toBe(3);
+    // 4 usos: declaração, hideGlobalSidebar, usesTerritoryVivoShell e
+    // hideSidebarChildOwnsMain (marco main do filho, a11y A1).
+    expect(appShell.match(/isStandaloneGlobalSearchRoute/g)?.length).toBe(4);
     expect(appShell).not.toContain('pathname === "/busca"');
     expect(appShell).not.toContain('pathname === "/buscar"');
     expect(page).toContain("{!embedded ? (");

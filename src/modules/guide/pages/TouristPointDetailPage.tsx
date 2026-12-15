@@ -63,7 +63,9 @@ function buildTouristAttractionSchema(
   coverUrl?: string,
 ): Record<string, unknown> | undefined {
   if (!isLaunchSurfaceEnabled('touristPoints')) return undefined;
-  if (point.status && point.status !== 'published') return undefined;
+  // Fail-closed: status ausente/desconhecido não é "publicado" — mesmo
+  // veredito de entidade do robots abaixo, sem divergência schema×meta.
+  if (point.status !== 'published') return undefined;
 
   const latitude =
     typeof point.latitude === 'number' && Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90
@@ -324,11 +326,21 @@ export default function TouristPointDetailPage() {
   const isAccessible = displayModel.is_accessible;
   const isFamilyFriendly = displayModel.is_family_friendly;
 
+  // Robots com veredito de entidade, não só do módulo: a query pública já
+  // filtra status='published', mas a meta não pode depender disso — ponto
+  // draft/archived (ou status ausente/desconhecido) alcançável por cache,
+  // preview ou troca futura de fonte continua noindex mesmo com o módulo
+  // touristPoints ativo. Mesmo padrão do evento finalizado/cancelado.
+  const touristPointSeoRobots = moduleSeoRobots(
+    'touristPoints',
+    displayPoint.status !== 'published',
+  );
+
   return (
     <>
       <Helmet>
         <title>{displayPoint.title} — Pontos Turísticos — {territoryName}</title>
-        <meta name="robots" content={moduleSeoRobots('touristPoints')} />
+        <meta name="robots" content={touristPointSeoRobots} />
         <meta name="description" content={displayPoint.summary} />
         <link rel="canonical" href={buildTouristPointDetailUrl(displayPoint.location, displayPoint.slug)} />
         {coverMedia && <meta property="og:image" content={coverMedia.url} />}

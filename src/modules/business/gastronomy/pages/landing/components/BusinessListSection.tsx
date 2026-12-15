@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { ChevronRight, Loader2, Store } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
+import { MOTION_DURATION_S, MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { GastronomyCard } from '@/modules/business/gastronomy/components';
 import type { GastronomyBusiness } from '@/modules/business/gastronomy/types';
 import { getCuisineLabel } from '@/modules/business/gastronomy/constants';
@@ -18,12 +19,12 @@ const containerVariants = {
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_DURATION_S.slow } },
 };
 
 const fadeIn = {
   hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_EXPRESSIVE_DURATION_S.soft } },
 };
 
 interface BusinessListSectionProps {

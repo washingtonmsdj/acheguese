@@ -393,7 +393,11 @@ export const MapLibrePassiveRuntime = forwardRef<
         data-maplibre-runtime="passive"
         style={{ width: "100%", height: "100%" }}
         aria-label="Mapa territorial"
-        role="img"
+        // group, nunca img: o MapLibre injeta controles focáveis
+        // (atribuição e zoom) dentro deste container, e o papel img
+        // tornaria os filhos presentacionais, escondendo os controles
+        // do leitor de tela sem tirar o foco do teclado.
+        role="group"
       />
     </div>
   );

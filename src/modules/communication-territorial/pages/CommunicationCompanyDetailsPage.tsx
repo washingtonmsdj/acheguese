@@ -36,6 +36,12 @@ export default function CommunicationCompanyDetailsPage() {
   const publications = data?.publications ?? [];
   const territories = data?.territories ?? [];
 
+  // Canal inativo/inexistente é noindex numa meta só (antes havia duas
+  // metas robots conflitantes quando o canal não existia).
+  const channelRobots = moduleSeoRobots(
+    'communication',
+    !channel || channel.status !== 'active',
+  );
   const canonicalPath = communicationRoutes.companyDetails(channel?.slug ?? channelSlug);
   const canonicalUrl = buildPublicAbsoluteUrl(canonicalPath);
 
@@ -43,7 +49,7 @@ export default function CommunicationCompanyDetailsPage() {
     <CommunicationPageShell>
       <Helmet>
         <title>{channel?.public_name ?? "Canal de comunicacao"} | Achegue-se</title>
-        <meta name="robots" content={moduleSeoRobots('communication')} />
+        <meta name="robots" content={channelRobots} />
         <meta
           name="description"
           content={
@@ -52,7 +58,6 @@ export default function CommunicationCompanyDetailsPage() {
           }
         />
         <link rel="canonical" href={canonicalUrl} />
-        {!isLoading && !channel ? <meta name="robots" content="noindex,follow" /> : null}
       </Helmet>
 
       <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

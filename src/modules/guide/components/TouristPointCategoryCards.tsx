@@ -5,6 +5,7 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Check } from 'lucide-react';
 import { TOURIST_CATEGORY_SHORTCUTS } from '../types/presentation';
 import type { TouristPointCategory } from '../types/categories';
@@ -21,7 +22,7 @@ const containerVariants = {
 
 const itemVariants = {
   hidden: { opacity: 0, scale: 0.9 },
-  visible: { opacity: 1, scale: 1, transition: { duration: 0.3 } },
+  visible: { opacity: 1, scale: 1, transition: { duration: MOTION_DURATION_S.slow } },
 };
 
 export function TouristPointCategoryCards({ onCategorySelect, activeCategory }: Props) {

@@ -64,14 +64,17 @@ export function EmpresaProximasSection({
               : 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'
           }
         >
-          {filteredBusinesses.map((business) => (
-            <NearbyBusinessCard
-              key={business.id}
-              business={business}
-              compact={embedded && layout === "row"}
-              onClick={() => navigate?.(business.canonicalUrl ?? buildBusinessesHubUrl())}
-            />
-          ))}
+          {filteredBusinesses.map((business) => {
+            const canonicalUrl = business.canonicalUrl;
+            return (
+              <NearbyBusinessCard
+                key={business.id}
+                business={business}
+                compact={embedded && layout === "row"}
+                onClick={canonicalUrl ? () => navigate?.(canonicalUrl) : undefined}
+              />
+            );
+          })}
         </div>
       </div>
   );

@@ -12,7 +12,7 @@ export default function StatusPage() {
       <SEO title="Status da plataforma" description="Informações públicas de disponibilidade do Achegue-se." url="/status" />
 
       <div className="min-h-screen bg-territory-canvas px-4 py-10 sm:px-6">
-        <main className="mx-auto w-full max-w-3xl space-y-6">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl space-y-6">
           <header className="space-y-3 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-territory-brand/10 text-territory-brand">
               <Activity className="h-6 w-6" aria-hidden="true" />

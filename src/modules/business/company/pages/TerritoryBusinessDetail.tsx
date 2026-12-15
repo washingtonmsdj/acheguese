@@ -240,8 +240,6 @@ export function TerritoryBusinessDetail({
 
   return (
     <div className="bd-page">
-      <a className="bd-skip-link" href="#bd-content">Pular para o conteúdo</a>
-
       <header className="bd-header">
         <div className="bd-container bd-header-inner">
           <Link className="bd-brand" to="/" aria-label="Achegue-se — início">
@@ -270,10 +268,10 @@ export function TerritoryBusinessDetail({
         </div>
       </header>
 
-      <main id="bd-content">
+      <main id="bd-content" tabIndex={-1} data-skip-target>
         <section className={`bd-hero ${institutional.photos.length > 0 ? "has-gallery" : ""}`}>
-          {cover ? <img className="bd-hero-cover" src={cover} alt="" /> : <div className="bd-hero-cover bd-hero-fallback" />}
-          <div className="bd-hero-overlay" />
+          {cover ? <img className="bd-hero-cover" src={cover} alt="" /> : <div className="bd-hero-cover bd-hero-fallback" aria-hidden="true" />}
+          <div className="bd-hero-overlay" aria-hidden="true" />
           <div className="bd-container bd-hero-inner">
             <p className="bd-breadcrumb">
               <Home /><Link to={territoryUrl}>{territoryName}</Link><span>›</span>
@@ -507,12 +505,21 @@ export function TerritoryBusinessDetail({
               <section className="bd-card bd-related-card">
                 <SectionTitle icon={Store} action={<Link to={businessDirectoryUrl}>Ver todas <ArrowRight /></Link>}>Empresas relacionadas</SectionTitle>
                 <div className="bd-related-grid">
-                  {related.map((item) => (
-                    <Link to={item.canonicalUrl || businessDirectoryUrl} key={item.id}>
-                      <div>{item.imageUrl || item.logoUrl ? <img src={item.imageUrl || item.logoUrl || ""} alt="" /> : <Store />}</div>
-                      <strong>{item.name}</strong><small>{item.category}</small><span>{item.distance || item.locationLabel || territoryName} · <b>★ {item.rating.toFixed(1)}</b></span>
-                    </Link>
-                  ))}
+                  {related.map((item) => {
+                    const content = (
+                      <>
+                        <div>{item.imageUrl || item.logoUrl ? <img src={item.imageUrl || item.logoUrl || ""} alt="" /> : <Store />}</div>
+                        <strong>{item.name}</strong><small>{item.category}</small><span>{item.distance || item.locationLabel || territoryName} · <b>★ {item.rating.toFixed(1)}</b></span>
+                      </>
+                    );
+                    // Sem URL canônica, o relacionado não vira link para o
+                    // diretório: continua visível, sem destino fingido.
+                    return item.canonicalUrl ? (
+                      <Link to={item.canonicalUrl} key={item.id}>{content}</Link>
+                    ) : (
+                      <article className="bd-related-item" key={item.id}>{content}</article>
+                    );
+                  })}
                 </div>
               </section>
             ) : null}

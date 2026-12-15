@@ -13,6 +13,7 @@
 import { logger } from '@/shared/utils/logger';
 import React, { memo, useCallback, forwardRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { MapPin, Navigation, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
@@ -174,7 +175,7 @@ export const AddressInput = memo(
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.15 }}
+                  transition={{ duration: MOTION_DURATION_S.fast }}
                 >
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
                 </motion.div>
@@ -188,7 +189,7 @@ export const AddressInput = memo(
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.15 }}
+                  transition={{ duration: MOTION_DURATION_S.fast }}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                 </motion.div>
@@ -202,7 +203,7 @@ export const AddressInput = memo(
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.15 }}
+                  transition={{ duration: MOTION_DURATION_S.fast }}
                 >
                   <AlertCircle className="h-3.5 w-3.5 text-destructive" />
                 </motion.div>

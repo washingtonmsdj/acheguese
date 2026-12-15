@@ -59,7 +59,7 @@ export const DriverInfo = ({
         <Avatar className="h-10 w-10 border-2 border-category-mobility/30">
           <AvatarImage
             src={driver.avatar_url ?? undefined}
-            alt={`Foto de ${driver.name}`}
+            alt=""
           />
           <AvatarFallback className="bg-category-mobility/12 text-xs font-bold text-category-mobility-text">
             {(driver.name || "?").charAt(0)}

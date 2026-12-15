@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import type { Dispatch, ElementType, SetStateAction } from 'react';
 import {
   ArrowUpRight,
@@ -361,7 +362,7 @@ export function FeaturedEducationSection({
                 initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: index * 0.08, duration: 0.4 }}
+                transition={{ delay: index * 0.08, duration: MOTION_EXPRESSIVE_DURATION_S.standard }}
                 className="group relative overflow-hidden rounded-3xl border border-territory-border bg-territory-surface transition-all hover:-translate-y-1 hover:border-territory-brand/30 hover:shadow-xl"
               >
                 <div

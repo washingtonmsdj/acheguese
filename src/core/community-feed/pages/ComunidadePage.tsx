@@ -551,10 +551,7 @@ export default function ComunidadePage({
   if (!profile) {
     return (
       <TooltipProvider>
-        <div
-          className="min-h-screen w-full max-w-full overflow-x-hidden bg-background flex items-center justify-center"
-          role="main"
-        >
+        <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-background flex items-center justify-center">
           <div className="text-center p-8 max-w-md">
             <Users className="h-16 w-16 text-primary mx-auto mb-4" />
             <h2 className="text-xl font-semibold text-foreground mb-4">
@@ -570,7 +567,7 @@ export default function ComunidadePage({
               {COMMUNITY_PAGE_COPY.loginRequiredAction}
             </Button>
           </div>
-        </div>
+        </main>
       </TooltipProvider>
     );
   }
@@ -589,15 +586,12 @@ export default function ComunidadePage({
   if (!communityAccess.can.view_member_feed) {
     return (
       <TooltipProvider>
-        <div
-          className="min-h-screen w-full max-w-full overflow-x-hidden bg-background text-foreground"
-          role="main"
-        >
+        <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-background text-foreground">
           <CommunityPortalGate
             resolved={resolved ?? null}
             action="view_member_feed"
           />
-        </div>
+        </main>
       </TooltipProvider>
     );
   }

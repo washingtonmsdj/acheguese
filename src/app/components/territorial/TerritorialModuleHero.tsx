@@ -50,7 +50,25 @@ export function TerritorialModuleHero({
 
   return (
     <section className={`tmh tmh--${module}`} data-module={module} aria-labelledby="territorial-module-hero-title">
-      <img className="tmh__image" src={backgroundImage} srcSet={backgroundImageSrcSet} sizes="100vw" fetchPriority="high" alt={`Vista e moradores de ${territory}`} width="1536" height="1024" />
+      {/*
+        A foto e fundo decorativo atras do titulo/descricao, nao conteudo
+        proprio: o territorio sem hero usa a imagem generica e alguns
+        heroes do manifesto compartilham a mesma foto entre slugs. Um alt
+        derivado do nome do territorio afirmaria "vista e moradores" de um
+        lugar que a imagem pode nao mostrar. O nome acessivel da secao vem
+        do h1 (aria-labelledby acima).
+      */}
+      <img
+        className="tmh__image"
+        src={backgroundImage}
+        srcSet={backgroundImageSrcSet}
+        sizes="100vw"
+        fetchpriority="high"
+        alt=""
+        aria-hidden="true"
+        width="1536"
+        height="1024"
+      />
       <div className="tmh__overlay" aria-hidden="true" />
       <div className="tmh__inner">
         <nav className="tmh__breadcrumbs" aria-label="Navegação estrutural">

@@ -11,6 +11,7 @@
 import React, { useState, useCallback, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import {
   ArrowRight,
   Globe,
@@ -409,7 +410,7 @@ export default function PublicarVagaPage() {
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: MOTION_DURATION_S.normal }}
           className="flex-1 px-4 py-5 pb-28 max-w-3xl mx-auto w-full"
         >
           {/* ═══ STEP 1: Informações ═══ */}

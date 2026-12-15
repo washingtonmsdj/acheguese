@@ -609,7 +609,7 @@ export default function ContaEditarPerfilPage() {
 
   if (state === "denied") {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
+      <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <ShieldAlert className="h-12 w-12 mx-auto text-destructive" />
         <h2 className="text-lg font-semibold">Acesso negado</h2>
         <p className="text-sm text-muted-foreground">
@@ -618,13 +618,13 @@ export default function ContaEditarPerfilPage() {
         <Button variant="outline" onClick={() => navigate("/conta")}>
           Voltar
         </Button>
-      </div>
+      </main>
     );
   }
 
   if (state === "not_found") {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
+      <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <ShieldAlert className="h-12 w-12 mx-auto text-muted-foreground" />
         <h2 className="text-lg font-semibold">Perfil não encontrado</h2>
         <p className="text-sm text-muted-foreground">
@@ -633,13 +633,13 @@ export default function ContaEditarPerfilPage() {
         <Button variant="outline" onClick={() => navigate("/conta")}>
           Voltar
         </Button>
-      </div>
+      </main>
     );
   }
 
   if (state === "error") {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
+      <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <ShieldAlert className="h-12 w-12 mx-auto text-destructive" />
         <h2 className="text-lg font-semibold">Falha ao carregar edição</h2>
         <p className="text-sm text-muted-foreground">
@@ -648,18 +648,18 @@ export default function ContaEditarPerfilPage() {
         <Button variant="outline" onClick={() => navigate("/conta")}>
           Voltar
         </Button>
-      </div>
+      </main>
     );
   }
 
   if (state === "checking" || !profile) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-8 text-center space-y-3">
+      <main className="max-w-xl mx-auto px-4 py-8 text-center space-y-3">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
         <p className="text-sm text-muted-foreground">
           Verificando permissões...
         </p>
-      </div>
+      </main>
     );
   }
 

@@ -3,6 +3,7 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { MapPin, Tag } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { BusinessSectionCarousel } from '@/modules/business/gastronomy/components';
@@ -11,7 +12,7 @@ import { INSECURE_CONTEXT_DESTINATION_MESSAGE } from '../constants';
 
 const fadeIn = {
   hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45 } },
+  visible: { opacity: 1, y: 0, transition: { duration: MOTION_EXPRESSIVE_DURATION_S.soft } },
 };
 
 interface BusinessSectionsProps {

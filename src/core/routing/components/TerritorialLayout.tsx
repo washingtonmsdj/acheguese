@@ -24,6 +24,7 @@ import {
   buildGroupBaseUrl,
   isEntityDetailRoute,
 } from "../utils/territoryUrls";
+import { territorialTransientOwnsMainLandmark } from "../utils/territoryVivoShell";
 import { TerritorialNotFound } from "./TerritorialNotFound";
 import { TerritoryComingSoon } from "./TerritoryComingSoon";
 import { TerritoryCityEntry } from "./TerritoryCityEntry";
@@ -132,15 +133,18 @@ function TerritoryStatusMessage({
   showCityButton,
   state,
   city,
+  ownsMainLandmark,
 }: {
   title: string;
   message: string;
   showCityButton?: boolean;
   state?: string;
   city?: string;
+  ownsMainLandmark: boolean;
 }) {
+  const StatusElement = ownsMainLandmark ? "main" : "div";
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
+    <StatusElement className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
       <div className="bg-amber-500/10 border border-amber-500/20 rounded-full p-4">
         <AlertTriangle className="h-12 w-12 text-amber-600 dark:text-amber-500" />
       </div>
@@ -164,7 +168,7 @@ function TerritoryStatusMessage({
           </Link>
         )}
       </div>
-    </div>
+    </StatusElement>
   );
 }
 
@@ -200,6 +204,11 @@ export function TerritorialLayout({
   const { availability, active_member_ids, result: availabilityResult, isLoading: availabilityLoading } =
     useGroupSurfaceAvailability(groupId, currentModuleKeys);
   const baseUrl = resolveBaseUrl(resolved, { state, city, slug });
+  // Shell TerritoryVivo/portal nao declara marco: o transitorio declara.
+  // Na rota bare o wrapper ja e <main>, entao aqui continua <div>.
+  const transientOwnsMainLandmark =
+    territorialTransientOwnsMainLandmark(pathname);
+  const TransientElement = transientOwnsMainLandmark ? "main" : "div";
   const territoryName = resolved ? (resolved.kind === "group" ? resolved.group.name : resolved.location.name) : "";
 
   useEffect(() => {
@@ -210,9 +219,15 @@ export function TerritorialLayout({
 
   if (status === "idle" || status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <TransientElement className="min-h-screen flex items-center justify-center">
+        <div role="status" className="text-center">
+          <Loader2
+            className="h-8 w-8 animate-spin text-primary"
+            aria-hidden="true"
+          />
+          <span className="sr-only">Carregando território…</span>
+        </div>
+      </TransientElement>
     );
   }
 
@@ -227,6 +242,7 @@ export function TerritorialLayout({
   if (status === "inactive") {
     return (
       <TerritoryStatusMessage
+        ownsMainLandmark={transientOwnsMainLandmark}
         title="Território inativo"
         message={error ?? "Este território não está disponível no momento."}
       />
@@ -236,6 +252,7 @@ export function TerritorialLayout({
   if (status === "restricted") {
     return (
       <TerritoryStatusMessage
+        ownsMainLandmark={transientOwnsMainLandmark}
         title="Território indisponível"
         message={error ?? "Este território não está disponível para navegação pública no momento."}
         showCityButton
@@ -294,9 +311,15 @@ export function TerritorialLayout({
     !preserveOutletDuringModuleLoading
   ) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <TransientElement className="min-h-screen flex items-center justify-center">
+        <div role="status" className="text-center">
+          <Loader2
+            className="h-8 w-8 animate-spin text-primary"
+            aria-hidden="true"
+          />
+          <span className="sr-only">Carregando território…</span>
+        </div>
+      </TransientElement>
     );
   }
 
@@ -317,7 +340,9 @@ export function TerritorialLayout({
     return (
       <>
         <TerritorialSEO resolved={resolved} baseUrl={baseUrl} />
-        <UnavailableModuleBanner />
+        <TransientElement>
+          <UnavailableModuleBanner />
+        </TransientElement>
       </>
     );
   }

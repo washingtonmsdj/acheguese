@@ -22,6 +22,7 @@
 import { memo, forwardRef, useMemo, useCallback } from 'react';
 import { Navigation, Clock, DollarSign, TrendingUp, Info, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Card } from '@/shared/components/ui/card';
 import { Badge } from '@/shared/components/ui/badge';
 import { cn } from '@/shared/utils/cn';
@@ -40,7 +41,7 @@ const CARD_ANIMATION = {
   initial: { opacity: 0, y: 12, scale: 0.97 },
   animate: { opacity: 1, y: 0, scale: 1 },
   exit: { opacity: 0, scale: 0.95 },
-  transition: { duration: 0.3 },
+  transition: { duration: MOTION_DURATION_S.slow },
 };
 
 // ============================================================================

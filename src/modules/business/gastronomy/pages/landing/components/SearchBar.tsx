@@ -8,6 +8,7 @@ import { Search, X, TrendingUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Input } from '@/shared/components/ui/input';
 import { Badge } from '@/shared/components/ui/badge';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 
 interface SearchBarProps {
   value: string;
@@ -45,7 +46,7 @@ export function SearchBar(props: SearchBarProps) {
         animate={{
           scale: isFocused ? 1.01 : 1,
         }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: MOTION_DURATION_S.normal }}
         className="relative w-full"
       >
         {/* Ícone de busca - FIXO com display inline-flex */}
@@ -55,7 +56,7 @@ export function SearchBar(props: SearchBarProps) {
             animate={{
               scale: isFocused ? 1.1 : 1,
             }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: MOTION_DURATION_S.normal }}
             className="text-primary"
           >
             <Search className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -81,7 +82,7 @@ export function SearchBar(props: SearchBarProps) {
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.15 }}
+              transition={{ duration: MOTION_DURATION_S.fast }}
               className="absolute inset-y-0 right-2 sm:right-3 inline-flex items-center justify-center"
             >
               <button
@@ -103,7 +104,7 @@ export function SearchBar(props: SearchBarProps) {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: MOTION_DURATION_S.normal }}
               className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-16 sm:w-24 bg-gradient-to-r from-transparent via-primary to-transparent rounded-full"
             />
           )}
@@ -117,7 +118,7 @@ export function SearchBar(props: SearchBarProps) {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: MOTION_DURATION_S.normal }}
             className="flex flex-wrap items-center gap-1.5 sm:gap-2 overflow-hidden"
           >
             <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs font-medium text-muted-foreground">
@@ -160,7 +161,7 @@ export function SearchBar(props: SearchBarProps) {
             initial={{ opacity: 0, y: -5 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: MOTION_DURATION_S.normal }}
             className="flex items-center gap-2 text-xs sm:text-sm text-muted-foreground"
           >
             <div className="h-1 w-1 rounded-full bg-primary animate-pulse" />

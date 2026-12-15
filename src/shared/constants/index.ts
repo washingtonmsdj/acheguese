@@ -12,3 +12,5 @@ export * from './timeouts';
 export * from './retries';
 export * from './socialContent';
 export * from './communityRuntime';
+export * from './motion';
+export * from './table';

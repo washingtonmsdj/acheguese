@@ -64,13 +64,17 @@ export function SafeImage({
 }
 
 function ImagePlaceholder({ alt, className }: { alt: string; className?: string }) {
+  // alt="" é imagem decorativa: o placeholder também é, nunca um
+  // papel img sem nome anunciado pelo leitor de tela.
+  const decorative = alt.trim() === "";
   return (
     <div
       className={`flex items-center justify-center bg-muted ${className}`}
-      role="img"
-      aria-label={alt}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : alt}
+      aria-hidden={decorative || undefined}
     >
-      <ImageOff className="h-8 w-8 text-muted-foreground" />
+      <ImageOff className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
     </div>
   );
 }

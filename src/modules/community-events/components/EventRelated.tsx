@@ -10,6 +10,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Sparkles } from 'lucide-react';
 import { EventCard } from './EventCard';
 import type { Event } from '../types';
@@ -91,7 +92,7 @@ export function EventRelated({
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: MOTION_DURATION_S.deliberate }}
         >
           {/* Header */}
           <div className="mb-8">
@@ -115,7 +116,7 @@ export function EventRelated({
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ duration: 0.3, delay: index * 0.1 }}
+                transition={{ duration: MOTION_DURATION_S.slow, delay: index * 0.1 }}
               >
                 <EventCard
                   event={event}
@@ -132,7 +133,7 @@ export function EventRelated({
               initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ duration: 0.3, delay: relatedEvents.length * 0.1 }}
+              transition={{ duration: MOTION_DURATION_S.slow, delay: relatedEvents.length * 0.1 }}
               className="mt-8 text-center"
             >
               <button

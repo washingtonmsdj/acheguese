@@ -7,6 +7,7 @@
  */
 
 import { motion } from 'framer-motion';
+import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { 
   Calendar, 
   Clock, 
@@ -81,7 +82,7 @@ export function EventHero({
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate }}
               className="mb-4 flex flex-wrap gap-2"
             >
               {/* Category Badge */}
@@ -137,7 +138,7 @@ export function EventHero({
             <motion.h1
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.1 }}
               className="mb-3 text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl"
             >
               {event.title}
@@ -148,7 +149,7 @@ export function EventHero({
               <motion.p
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
+                transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.2 }}
                 className="mb-6 text-lg text-white/80 sm:text-xl"
               >
                 {event.subtitle}
@@ -159,7 +160,7 @@ export function EventHero({
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.3 }}
               className="grid gap-4 sm:grid-cols-2"
             >
               {/* Date */}
@@ -240,7 +241,7 @@ export function EventHero({
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.4 }}
               className="mt-6 flex items-center gap-3 rounded-xl bg-black/30 p-4 backdrop-blur-sm border border-white/10"
             >
               <img
@@ -270,7 +271,7 @@ export function EventHero({
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
+              transition={{ duration: MOTION_DURATION_S.deliberate, delay: 0.2 }}
               className="sticky top-4 rounded-2xl bg-card/95 p-6 backdrop-blur-lg border border-border shadow-2xl"
             >
               {/* Participants Count */}
