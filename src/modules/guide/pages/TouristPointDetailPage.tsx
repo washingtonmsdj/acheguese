@@ -460,7 +460,7 @@ export default function TouristPointDetailPage() {
               {/* Description */}
               <div>
                 <h2 className="text-base font-bold text-foreground mb-3">Sobre o local</h2>
-                <div className="prose prose-sm max-w-none">
+                <div>
                   <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
                     {displayPoint.description}
                   </p>
