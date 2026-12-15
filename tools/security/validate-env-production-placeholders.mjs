@@ -35,7 +35,7 @@ export function isPlaceholderValue(value) {
     v === "" ||
     /^your[_-]/i.test(v) ||
     // Placeholder precisa ser palavra delimitada: substring solta dentro de
-    // um segredo real (sk_live_exampleFAKE...) nao desculpa o valor.
+    // um segredo real com a palavra no meio nao desculpa o valor.
     /(^|[_-])(placeholder|example)([_-]|$)/i.test(v) ||
     /^change[_-]?me$/i.test(v) ||
     /^x{3,}$/i.test(v) ||
