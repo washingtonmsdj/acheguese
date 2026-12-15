@@ -1071,14 +1071,6 @@ async function collectExport(
     userId,
   );
 
-  const analyticsEvents = await requireUserRows(
-    "analytics_events",
-    budget,
-    supabaseAdmin,
-    "analytics_events",
-    "id,entity_type,event_type,event_source,session_id,ip_address,user_agent,referrer,latitude,longitude,city,state,country,created_at,event",
-    userId,
-  );
   const analyticsSessions = await requireUserRows(
     "analytics_sessions",
     budget,
@@ -1087,6 +1079,43 @@ async function collectExport(
     "id,session_id,ip_address,user_agent,first_seen_at,last_seen_at",
     userId,
   );
+  const analyticsEventColumns =
+    "id,entity_type,event_type,event_source,session_id,ip_address,user_agent,referrer,latitude,longitude,city,state,country,created_at,event";
+  const analyticsEventsByUser = await requireUserRows(
+    "analytics_events",
+    budget,
+    supabaseAdmin,
+    "analytics_events",
+    analyticsEventColumns,
+    userId,
+  );
+  // Anonymous events emitted in a session that later became bound to the
+  // subject carry user_id NULL. The subject purge deletes them through the
+  // same session linkage, so export must include them or the export taken
+  // before erasure would be incomplete. Only NULL-user rows are pulled by
+  // session: a shared/reused session id must never surface another
+  // identified subject's events.
+  const subjectSessionIds = [
+    ...new Set(pickStringArray(analyticsSessions.map((row) => row.session_id))),
+  ];
+  const analyticsEventsBySession: JsonRecord[] = [];
+  for (let offset = 0; offset < subjectSessionIds.length; offset += 100) {
+    const chunk = subjectSessionIds.slice(offset, offset + 100);
+    analyticsEventsBySession.push(
+      ...(await requireTableRows(
+        "analytics_events:session",
+        budget,
+        supabaseAdmin,
+        "analytics_events",
+        analyticsEventColumns,
+        (query) => query.in("session_id", chunk).is("user_id", null),
+      )),
+    );
+  }
+  const analyticsEvents = dedupeRows("analytics_events", [
+    ...analyticsEventsByUser,
+    ...analyticsEventsBySession,
+  ]);
 
   const piiAccess = await requireUserRows(
     "pii_access_summary",

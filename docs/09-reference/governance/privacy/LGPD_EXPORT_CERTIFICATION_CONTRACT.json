@@ -25,6 +25,8 @@
     {"id":"auth-user-unavailable","requirement":"Failure to resolve the authoritative Auth user aborts the export."},
     {"id":"secret-and-provider-redaction","requirement":"Provider tokens, refresh tokens, app metadata, push credentials, session tokens and internal storage references never appear."},
     {"id":"dpo-ledger-isolation","requirement":"Public or unbound DPO request rows remain excluded from self-service export and are never correlated by requester email."},
+    {"id":"session-linked-analytics","requirement":"Anonymous analytics events (user_id NULL) in sessions bound to the subject are included, matching the erasure purge linkage, while events of another identified subject sharing a session_id never appear."},
+    {"id":"education-ledger-isolation","requirement":"Education leads, lead events and education analytics remain excluded from self-service export and are never correlated to the authenticated subject by email or phone."},
     {"id":"audit-and-format-metadata","requirement":"Successful export records matrix/format metadata and an audit event without serializing secrets."}
   ],
   "evidenceRequired": {
@@ -53,7 +55,9 @@
     "provider-token-export",
     "service-role-key-in-client",
     "promote-on-source-coverage-alone",
-    "production-only-certification"
+    "production-only-certification",
+    "education-lead-email-or-phone-correlation",
+    "session-linkage-pulling-identified-third-party-events"
   ],
   "notes": [
     "Source coverage is complete, but source coverage alone does not certify release.",
