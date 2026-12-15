@@ -51,7 +51,13 @@ describe("active shell paused-domain boundary", () => {
     expect(appShell).toContain("const MESSAGING_INBOX_PATH = messagingRoutes.inbox();");
     expect(appShell).toContain("pathname.startsWith(`${MESSAGING_INBOX_PATH}/`)");
     expect(appShell).not.toContain('pathSegments[0] === "mensagens"');
-    expect(appShell).toContain('pathSegments[0] === "conta"');
+    // A classificação do shell vive no SSOT territoryVivoShell (a11y A1);
+    // a rota de conta continua reconhecida lá, não inline no shell.
+    const shellClassification = read(
+      "src/core/routing/utils/territoryVivoShell.ts",
+    );
+    expect(shellClassification).toContain('pathSegments[0] === "conta"');
+    expect(appShell).toContain("classifyTerritorialShellPath(pathname)");
   });
 
   it("declares every active-shell destination against an explicit lifecycle owner", () => {
