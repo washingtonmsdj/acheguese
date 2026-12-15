@@ -1,10 +1,10 @@
 (() => {
   const root = document.documentElement;
 
-  const readStored = (key) => {
-    if (!key) return null;
+  const readStored = (storageKey) => {
+    if (!storageKey) return null;
     try {
-      return window.localStorage.getItem(key);
+      return window.localStorage.getItem(storageKey);
     } catch {
       return null;
     }

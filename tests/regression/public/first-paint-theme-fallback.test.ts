@@ -38,7 +38,7 @@ describe("refresh first paint", () => {
     expect(fs.existsSync(path.join(ROOT, "public/theme-init.js"))).toBe(true);
 
     expect(themeInit).toContain("root.dataset.themeStorageKey");
-    expect(themeInit).toContain("window.localStorage.getItem(key)");
+    expect(themeInit).toContain("window.localStorage.getItem(storageKey)");
     expect(themeInit).toContain('root.classList.toggle("dark", isDark)');
     expect(themeInit).toContain('root.classList.toggle("light", !isDark)');
 
