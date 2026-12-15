@@ -11,8 +11,8 @@ import { join } from "node:path";
 // sempre verdadeiros — inclusive por OMISSÃO: no Postgres, USING
 // omitido vale true e WITH CHECK omitido herda o USING).
 //
-// Resultado da auditoria (819 migrations, 217 tabelas public
-// vigentes, 468 policies vigentes): nenhuma tabela public sem RLS;
+// Resultado da auditoria (824 migrations, 218 tabelas public
+// vigentes, 471 policies vigentes): nenhuma tabela public sem RLS;
 // nenhuma policy de escrita sempre-verdadeira pra papéis de
 // navegador (as INSERT sem USING da linhagem carregam WITH CHECK
 // restritivo — dono/admin/helper — conferido um a um); as 14
@@ -485,6 +485,7 @@ const PUBLIC_TABLES = [
   "public.menu_item_availability",
   "public.menu_item_variants",
   "public.menu_items",
+  "public.menu_promotion_items",
   "public.menu_promotions",
   "public.menus",
   "public.messages",
@@ -688,7 +689,7 @@ describe("onda 30 — RLS e policies da linhagem", () => {
   it("inventário de tabelas public vigentes é exatamente o classificado", () => {
     const pub = [...tables.keys()].filter((k) => k.startsWith("public.")).sort();
     expect(pub).toEqual([...PUBLIC_TABLES].sort());
-    expect(policies.size).toBe(468);
+    expect(policies.size).toBe(471);
   });
 
   it("toda tabela public vigente tem RLS habilitado (classe RLS not enabled vazia)", () => {

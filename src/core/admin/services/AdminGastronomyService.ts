@@ -710,8 +710,13 @@ class AdminGastronomyServiceClass {
           .select("id, business_id, is_active, expires_at")
           .in("business_id", businessIds),
         this.db
-          .from<Pick<MenuPromotionRow, "id" | "business_id" | "is_active">>("menu_promotions")
-          .select("id, business_id, is_active")
+          .from<
+            Pick<
+              MenuPromotionRow,
+              "id" | "business_id" | "is_active" | "valid_from" | "valid_until"
+            >
+          >("menu_promotions")
+          .select("id, business_id, is_active, valid_from, valid_until")
           .in("business_id", businessIds),
       ]);
 
@@ -727,7 +732,16 @@ class AdminGastronomyServiceClass {
 
       const couponsActive = 0;
 
-      const menuPromotionsActive = menuPromotions.filter((promotion) => promotion.is_active).length;
+      // Ativa de verdade e is_active DENTRO da janela: contar so a
+      // flag supercontava expiradas/futuras no resumo admin, enquanto
+      // a leitura publica (getActiveMenuPromotions) ja filtrava a
+      // janela — admin e publico discordavam do mesmo numero.
+      const menuPromotionsActive = menuPromotions.filter(
+        (promotion) =>
+          promotion.is_active &&
+          promotion.valid_from <= nowIso &&
+          promotion.valid_until >= nowIso,
+      ).length;
 
       return {
         gastronomyBusinesses: businessIds.length,

@@ -14,7 +14,10 @@ import {
   invokeSupabaseBroker,
   invokeSupabaseBrokerCommand,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
-import { sanitizeCouponCount } from "@/core/business/services/couponDiscount";
+import {
+  resolveCouponEligibility,
+  sanitizeCouponCount,
+} from "@/core/business/services/couponDiscount";
 
 
 export interface CouponRecord {
@@ -487,9 +490,11 @@ export async function getActiveCoupons(): Promise<CouponRecord[]> {
       logger.error("Error fetching coupons:", error);
       return [];
     }
-    return (data ?? []).map((row) =>
-      sanitizeCouponRecord(row as CouponRecord),
-    );
+    // Elegibilidade fail-closed: expirado/esgotado/desconto invalido
+    // nao aparece como disponivel (contrato couponDiscount).
+    return (data ?? [])
+      .map((row) => sanitizeCouponRecord(row as CouponRecord))
+      .filter((row) => resolveCouponEligibility(row).eligible);
   } catch (error) {
     logger.error("Error in getActiveCoupons:", error);
     return [];
@@ -511,7 +516,11 @@ export async function getCouponById(id: string): Promise<CouponRecord | null> {
       logger.error("Error fetching coupon:", error);
       return null;
     }
-    return data ? sanitizeCouponRecord(data as CouponRecord) : null;
+    if (!data) return null;
+    const record = sanitizeCouponRecord(data as CouponRecord);
+    // Detalhe publico exige o mesmo contrato da lista: inativo,
+    // expirado ou esgotado nao expoe codigo copiavel.
+    return resolveCouponEligibility(record).eligible ? record : null;
   } catch (error) {
     logger.error("Error in getCouponById:", error);
     return null;
