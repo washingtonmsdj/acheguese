@@ -71,4 +71,39 @@ describe("accessibility preferences on public surfaces", () => {
     expect(provider).toContain("setIsHighContrast(next.isHighContrast)");
     expect(provider).toContain("setFontSize(next.fontSize)");
   });
+
+  it("mounts a self-sufficient accessibility menu for public visitors", () => {
+    const menu = read(
+      "src/shared/components/accessibility/AccessibilityMenu.tsx",
+    );
+    const overlays = read("src/app/components/GlobalOverlays.tsx");
+    const owner = read("src/shared/accessibility/preferences.ts");
+
+    // Sem provider: o shell publico nao o monta e depender do contexto
+    // derrubaria o visitante no ErrorBoundary.
+    expect(menu).not.toContain('from "./AccessibilityProvider"');
+    expect(menu).not.toContain("useAccessibility(");
+    expect(menu).toContain("readAccessibilityPreferences");
+    expect(menu).toContain("persistAccessibilityHighContrast");
+    expect(menu).toContain("persistAccessibilityFontSize");
+    expect(menu).toContain("applyAccessibilityPreferences");
+    expect(menu).toContain("subscribeAccessibilityPreferences");
+    expect(menu).toContain('aria-live="polite"');
+    // Abaixo do banner de consentimento/offline (z-50), acima da
+    // navegacao mobile, sem cobrir o skip-link (topo).
+    expect(menu).toContain("z-40");
+    expect(menu).not.toContain("z-50");
+
+    // Montagem lazy nos dois shells via GlobalOverlays.
+    expect(overlays).toContain("lazy(");
+    expect(overlays).toContain(
+      "@/shared/components/accessibility/AccessibilityMenu",
+    );
+    expect(overlays).toContain("<AccessibilityMenu />");
+
+    // Sincronia na mesma aba mora no SSOT: persistir emite o evento
+    // que provider, shell publico e menu ja escutam.
+    expect(owner).toContain("ACCESSIBILITY_PREFERENCES_CHANGED_EVENT");
+    expect(owner).toContain("dispatchEvent");
+  });
 });

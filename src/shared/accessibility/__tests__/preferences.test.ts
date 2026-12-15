@@ -6,6 +6,7 @@ import {
   persistAccessibilityHighContrast,
   readAccessibilityPreferences,
   subscribeAccessibilityPreferences,
+  ACCESSIBILITY_PREFERENCES_CHANGED_EVENT,
 } from "@/shared/accessibility/preferences";
 
 describe("accessibility preferences", () => {
@@ -61,13 +62,20 @@ describe("accessibility preferences", () => {
   });
 
   it("notifies only on accessibility keys (and clear) from other tabs", () => {
-    let listener: ((event: { key: string | null }) => void) | null = null;
+    const listeners = new Map<
+      string,
+      (event: { key: string | null }) => void
+    >();
     const target = {
-      addEventListener: vi.fn((_type: string, fn: typeof listener) => {
-        listener = fn;
-      }),
+      addEventListener: vi.fn(
+        (type: string, fn: (event: { key: string | null }) => void) => {
+          listeners.set(type, fn);
+        },
+      ),
       removeEventListener: vi.fn(),
     };
+    const listener = (event: { key: string | null }) =>
+      listeners.get("storage")?.(event);
     const onChange = vi.fn();
 
     const unsubscribe = subscribeAccessibilityPreferences(
@@ -79,18 +87,44 @@ describe("accessibility preferences", () => {
       expect.any(Function),
     );
 
-    listener?.({ key: "acheguese-theme" });
+    listener({ key: "acheguese-theme" });
     expect(onChange).not.toHaveBeenCalled();
-    listener?.({ key: ACCESSIBILITY_STORAGE_KEYS.fontSize });
-    listener?.({ key: ACCESSIBILITY_STORAGE_KEYS.highContrast });
-    listener?.({ key: null });
+    listener({ key: ACCESSIBILITY_STORAGE_KEYS.fontSize });
+    listener({ key: ACCESSIBILITY_STORAGE_KEYS.highContrast });
+    listener({ key: null });
     expect(onChange).toHaveBeenCalledTimes(3);
+
+    // Mesma aba: o evento proprio tambem notifica (storage nao dispara
+    // na aba que escreveu).
+    listeners.get(ACCESSIBILITY_PREFERENCES_CHANGED_EVENT)?.({ key: null });
+    expect(onChange).toHaveBeenCalledTimes(4);
 
     unsubscribe();
     expect(target.removeEventListener).toHaveBeenCalledWith(
       "storage",
       expect.any(Function),
     );
+    expect(target.removeEventListener).toHaveBeenCalledWith(
+      ACCESSIBILITY_PREFERENCES_CHANGED_EVENT,
+      expect.any(Function),
+    );
+  });
+
+  it("persisting notifies same-tab subscribers through the window event", () => {
+    const onChange = vi.fn();
+    const unsubscribe = subscribeAccessibilityPreferences(onChange);
+    try {
+      persistAccessibilityHighContrast(true);
+      persistAccessibilityFontSize("large");
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(readAccessibilityPreferences()).toEqual({
+        isHighContrast: true,
+        fontSize: "large",
+      });
+    } finally {
+      unsubscribe();
+      window.localStorage.clear();
+    }
   });
 
   it("writes only through the canonical storage keys", () => {

@@ -77,21 +77,26 @@ export function applyAccessibilityPreferences(
   }
 }
 
+export const ACCESSIBILITY_PREFERENCES_CHANGED_EVENT =
+  "acheguese:accessibility-preferences-changed";
+
 type AccessibilityStorageEventTarget = {
   addEventListener: (
-    type: "storage",
+    type: string,
     listener: (event: Pick<StorageEvent, "key">) => void,
   ) => void;
   removeEventListener: (
-    type: "storage",
+    type: string,
     listener: (event: Pick<StorageEvent, "key">) => void,
   ) => void;
 };
 
 /**
- * Sincronia entre abas: o evento `storage` so dispara nas OUTRAS abas,
- * entao quem muda a preferencia nao recebe o proprio eco. `key === null`
- * e o clear() do storage inteiro e tambem conta como mudanca.
+ * Sincronia entre abas E na mesma aba: o evento `storage` so dispara
+ * nas OUTRAS abas, entao persistir tambem emite um evento proprio na
+ * janela — sem ele, o menu (sem provider) mudava a preferencia e o
+ * provider do shell completo ficava com estado velho na mesma aba.
+ * `key === null` e o clear() do storage inteiro e tambem conta.
  */
 export function subscribeAccessibilityPreferences(
   onChange: () => void,
@@ -112,8 +117,24 @@ export function subscribeAccessibilityPreferences(
     }
   };
 
+  const sameTabListener = () => onChange();
   target.addEventListener("storage", listener);
-  return () => target.removeEventListener("storage", listener);
+  target.addEventListener(
+    ACCESSIBILITY_PREFERENCES_CHANGED_EVENT,
+    sameTabListener,
+  );
+  return () => {
+    target.removeEventListener("storage", listener);
+    target.removeEventListener(
+      ACCESSIBILITY_PREFERENCES_CHANGED_EVENT,
+      sameTabListener,
+    );
+  };
+}
+
+function notifyAccessibilityPreferencesChanged(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(ACCESSIBILITY_PREFERENCES_CHANGED_EVENT));
 }
 
 export function persistAccessibilityHighContrast(
@@ -123,6 +144,7 @@ export function persistAccessibilityHighContrast(
   if (!storage) return;
   try {
     storage.setItem(ACCESSIBILITY_STORAGE_KEYS.highContrast, String(value));
+    notifyAccessibilityPreferencesChanged();
   } catch {
     // Persistence is optional. The current in-memory preference remains valid.
   }
@@ -135,6 +157,7 @@ export function persistAccessibilityFontSize(
   if (!storage) return;
   try {
     storage.setItem(ACCESSIBILITY_STORAGE_KEYS.fontSize, value);
+    notifyAccessibilityPreferencesChanged();
   } catch {
     // Persistence is optional. The current in-memory preference remains valid.
   }
