@@ -1,11 +1,14 @@
 import { PUBLIC_SUPABASE_CONFIG } from "@/shared/config/publicSupabase";
+import { isValidUUID, UUID_REGEX } from "@/shared/utils/validation";
 
 export const MEDIA_ASSET_BUCKET = "media-assets" as const;
 export const MEDIA_ASSET_REFERENCE_PREFIX =
   `storage://${MEDIA_ASSET_BUCKET}/` as const;
 
+// Segmentos de caminho são UUIDs canônicos: padrão derivado da fonte
+// única (sem âncoras) e nil/max rejeitados em `parseMediaAssetReference`.
 const UUID_PATTERN =
-  "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+  UUID_REGEX.source.replace(/^\^/, "").replace(/\$$/, "");
 const MEDIA_ASSET_PATH_PATTERN = new RegExp(
   `^(${UUID_PATTERN})/([a-z][a-z0-9_]{2,63})/v([1-9][0-9]*)/(${UUID_PATTERN})\\.jpg$`,
   "i",
@@ -31,6 +34,8 @@ export function parseMediaAssetReference(
   const path = value.slice(MEDIA_ASSET_REFERENCE_PREFIX.length);
   const match = MEDIA_ASSET_PATH_PATTERN.exec(path);
   if (!match) return null;
+
+  if (!isValidUUID(match[1]) || !isValidUUID(match[4])) return null;
 
   const presetVersion = Number(match[3]);
   if (!Number.isSafeInteger(presetVersion) || presetVersion < 1) return null;

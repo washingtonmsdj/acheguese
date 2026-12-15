@@ -16,6 +16,8 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
+  UUID_REGEX,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -23,13 +25,12 @@ import {
 } from "../_shared/security.ts";
 
 const ALLOWED_METHODS = "POST, OPTIONS";
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_COMMENT_LENGTH = 1000;
 const MAX_PHOTOS = 6;
 const MAX_PHOTO_URL_LENGTH = 2048;
-const UUID_SOURCE =
-  "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+// Segmentos de caminho são UUIDs canônicos: padrão derivado da fonte
+// única (sem âncoras) e nil/max rejeitados na validação da referência.
+const UUID_SOURCE = UUID_REGEX.source.replace(/^\^/, "").replace(/\$$/, "");
 const REVIEW_PHOTO_REFERENCE_PATTERN = new RegExp(
   `^storage://media-assets/(${UUID_SOURCE})/review_photo/v1/(${UUID_SOURCE})\\.jpg$`,
   "i",
@@ -104,7 +105,7 @@ function responseHeaders(req: Request): Record<string, string> {
 }
 
 function requireUuid(value: unknown, field: string): string {
-  if (typeof value !== "string" || !UUID_REGEX.test(value)) {
+  if (!isValidUUID(value)) {
     throw new RequestValidationError(`Invalid ${field}`);
   }
   return value;
@@ -160,7 +161,12 @@ function normalizePhotos(value: unknown): string[] {
       throw new RequestValidationError("Invalid photo");
     }
     const reference = photo.trim();
-    if (!REVIEW_PHOTO_REFERENCE_PATTERN.test(reference)) {
+    const referenceMatch = REVIEW_PHOTO_REFERENCE_PATTERN.exec(reference);
+    if (
+      !referenceMatch ||
+      !isValidUUID(referenceMatch[1]) ||
+      !isValidUUID(referenceMatch[2])
+    ) {
       throw new RequestValidationError("Invalid photo reference");
     }
     return reference;

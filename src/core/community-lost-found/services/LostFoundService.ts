@@ -15,6 +15,7 @@ import {
   sanitizeLostFoundLocal,
   sanitizeLostFoundLocationId,
 } from "@/core/community-lost-found/lostFoundWriteGate";
+import { isValidUUID } from "@/shared/utils/validation";
 
 type QueryResult<T> = Promise<{
   data: T;
@@ -115,14 +116,12 @@ const LOST_FOUND_POST_SELECT = [
 const LOST_FOUND_COMMENT_SELECT = "id,post_id,autor_id,conteudo,created_at";
 
 const DEFAULT_PAGE_SIZE = COMMUNITY_RUNTIME_LIMITS.LOST_FOUND_DEFAULT_PAGE_SIZE;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function normalizeCursor(
   cursor: LostFoundPageCursor | null,
 ): LostFoundPageCursor | null {
   if (!cursor) return null;
-  if (!UUID_PATTERN.test(cursor.id))
+  if (!isValidUUID(cursor.id))
     throw new Error("invalid_lost_found_cursor");
 
   const timestamp = new Date(cursor.createdAt);

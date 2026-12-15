@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
@@ -36,6 +36,7 @@ const TERRITORY_AI = join(
   "territory-ai-content",
   "index.ts",
 );
+const AI_GATEWAY = join(ROOT, "supabase", "functions", "_ai", "gateway.ts");
 const CRON_FUNCTIONS = [
   "media-assets-cleanup",
   "send-emergency-email",
@@ -47,6 +48,14 @@ function requiredEnvNames(source: string): string[] {
   return [...source.matchAll(/getRequiredEnv\(['\"]([^'\"]+)['\"]\)/g)]
     .map((match) => match[1])
     .filter((name): name is string => Boolean(name));
+}
+
+function preflightBlock(preflight: string, slug: string): string {
+  return (
+    preflight.match(
+      new RegExp(`'${slug}': Object\\.freeze\\(\\[([\\s\\S]*?)\\]\\)`),
+    )?.[1] ?? ""
+  );
 }
 
 describe("Supabase Edge secrets preflight", () => {
@@ -164,16 +173,53 @@ describe("Supabase Edge secrets preflight", () => {
   it("blocks territory AI rollout unless its provider key and origin policy are configured", () => {
     const preflight = readFileSync(PREFLIGHT, "utf8");
     const functionSource = readFileSync(TERRITORY_AI, "utf8");
+    const gatewaySource = readFileSync(AI_GATEWAY, "utf8");
 
-    expect(functionSource).toContain('LOVABLE_API_KEY');
-    expect(functionSource).toContain('isOriginAllowed');
-    expect(functionSource).toContain('requireAdmin');
+    // A chave mora no gateway compartilhado (SSOT), não na função: ela só
+    // importa callAiGateway e não pode voltar a ler a credencial direto.
+    expect(functionSource).toContain(
+      'import { callAiGateway } from "../_ai/gateway.ts"',
+    );
+    expect(functionSource).not.toContain("LOVABLE_API_KEY");
+    expect(gatewaySource).toContain('Deno.env.get("LOVABLE_API_KEY")');
+    expect(functionSource).toContain("isOriginAllowed");
+    expect(functionSource).toContain("requireAdmin");
 
-    const block = preflight.match(
-      /'territory-ai-content': Object\.freeze\(\[([\s\S]*?)\]\)/,
-    )?.[1] ?? "";
+    const block = preflightBlock(preflight, "territory-ai-content");
     expect(block).toContain("'LOVABLE_API_KEY'");
     expect(block).toContain("'ALLOWED_ORIGINS'");
+  });
+
+  it("covers every function that consumes the shared AI gateway", () => {
+    const preflight = readFileSync(PREFLIGHT, "utf8");
+    const functionsDir = join(ROOT, "supabase", "functions");
+    const consumers = readdirSync(functionsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
+      .map((entry) => entry.name)
+      .filter((slug) => {
+        const indexPath = join(functionsDir, slug, "index.ts");
+        if (!existsSync(indexPath)) return false;
+        const source = readFileSync(indexPath, "utf8");
+        return (
+          source.includes('from "../_ai/gateway.ts"') &&
+          source.includes("callAiGateway")
+        );
+      })
+      .sort();
+
+    // Consumidor novo do gateway sem entrada no preflight reprova aqui.
+    expect(consumers).toEqual([
+      "ai-image",
+      "ai-text",
+      "ai-vision",
+      "territory-ai-content",
+    ]);
+
+    for (const slug of consumers) {
+      const block = preflightBlock(preflight, slug);
+      expect(block, slug).toContain("'LOVABLE_API_KEY'");
+      expect(block, slug).toContain("'ALLOWED_ORIGINS'");
+    }
   });
 
   it("fails closed when required configuration or CLI access is missing", () => {
@@ -183,5 +229,9 @@ describe("Supabase Edge secrets preflight", () => {
     expect(source).toContain("if (!status.ready) process.exitCode = 1");
     expect(source).toContain("EDGE_SECRETS_PREFLIGHT_BLOCKED");
     expect(source).toContain("Falha ao executar `supabase secrets list`");
+    expect(source).toContain(
+      "node tools/security/supabase-edge-secrets-preflight.mjs",
+    );
+    expect(source).not.toContain("scripts/security/");
   });
 });

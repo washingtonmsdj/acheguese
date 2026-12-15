@@ -1,4 +1,5 @@
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 
 import {
   COMMUNITY_REPORT_REASON_OPTIONS,
@@ -31,7 +32,7 @@ export interface CommunityReportInput {
 const reportInputSchema = z
   .object({
     targetType: z.enum(COMMUNITY_REPORT_TARGET_TYPES),
-    targetId: z.string().uuid(),
+    targetId: uuidSchema(),
     reason: z
       .string()
       .refine(

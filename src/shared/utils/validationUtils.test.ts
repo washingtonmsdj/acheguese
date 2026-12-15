@@ -132,6 +132,30 @@ describe('validationUtils', () => {
       expect(isValidUUID('')).toBe(false);
       expect(isValidUUID('123456789')).toBe(false);
     });
+
+    // Decisão 2026-12-14: formato canônico é hex hifenizado de qualquer
+    // versão/variante (Postgres + IDs semeados), menos nil/max reservados.
+    it('aceita outras versões e ID determinístico semeado', () => {
+      // v1, v5, v7 (RFC 9562) e variante fora de 89ab
+      expect(isValidUUID('6ba7b810-9dad-11d1-80b4-00c04fd430c8')).toBe(true);
+      expect(isValidUUID('6ba7b811-9dad-51d1-80b4-00c04fd430c8')).toBe(true);
+      expect(isValidUUID('01890f3a-7b3c-7a1e-9c2d-1a2b3c4d5e6f')).toBe(true);
+      expect(isValidUUID('550e8400-e29b-41d4-c716-446655440000')).toBe(true);
+      // ID real semeado em migration (catálogo inicial), versão 0
+      expect(isValidUUID('a0000000-0000-0000-0000-000000000001')).toBe(true);
+    });
+
+    it('rejeita nil, max e formas não canônicas', () => {
+      expect(isValidUUID('00000000-0000-0000-0000-000000000000')).toBe(false);
+      expect(isValidUUID('ffffffff-ffff-ffff-ffff-ffffffffffff')).toBe(false);
+      expect(isValidUUID('FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF')).toBe(false);
+      expect(isValidUUID('{550e8400-e29b-41d4-a716-446655440000}')).toBe(false);
+      expect(isValidUUID('550e8400e29b41d4a716446655440000')).toBe(false);
+      expect(isValidUUID(' 550e8400-e29b-41d4-a716-446655440000')).toBe(false);
+      expect(isValidUUID(null)).toBe(false);
+      expect(isValidUUID(undefined)).toBe(false);
+      expect(isValidUUID(42)).toBe(false);
+    });
   });
 
   describe('isValidURL', () => {

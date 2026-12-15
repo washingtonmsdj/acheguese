@@ -14,6 +14,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -22,7 +23,6 @@ import {
 import { requireAdmin } from "../_shared/adminAuth.ts";
 
 const ALLOWED_METHODS = "POST, OPTIONS";
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ACTIONS = {
   setVerification: true,
@@ -69,7 +69,7 @@ function responseHeaders(req: Request): Record<string, string> {
 }
 
 function cleanUuid(value: unknown, field: string): string {
-  if (typeof value !== "string" || !UUID_REGEX.test(value)) {
+  if (!isValidUUID(value)) {
     throw new RequestValidationError(`Invalid ${field}`);
   }
   return value;

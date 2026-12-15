@@ -116,6 +116,44 @@ describe("readJsonBody (corpo de requisição com teto durante o stream)", () =>
     if (!result.ok) expect(result.response.status).toBe(415);
   });
 
+  it("sem Content-Type vira 415", async () => {
+    const req = new Request(URL_TEST, {
+      method: "POST",
+      body: new TextEncoder().encode('{"a":1}'),
+    });
+    const result = await readJsonBody(req, { maxBytes: 4096 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.response.status).toBe(415);
+  });
+
+  it("Content-Type que só contém application/json como substring vira 415", async () => {
+    const req = new Request(URL_TEST, {
+      method: "POST",
+      headers: { "content-type": "text/application/json" },
+      body: '{"a":1}',
+    });
+    const result = await readJsonBody(req, { maxBytes: 4096 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.response.status).toBe(415);
+  });
+
+  it("aceita application/json com charset e sufixo +json", async () => {
+    for (const contentType of [
+      "application/json; charset=utf-8",
+      "application/vnd.api+json",
+    ]) {
+      const req = new Request(URL_TEST, {
+        method: "POST",
+        headers: { "content-type": contentType },
+        body: '{"a":1}',
+      });
+      const result = await readJsonBody<{ a: number }>(req, {
+        maxBytes: 4096,
+      });
+      expect(result.ok).toBe(true);
+    }
+  });
+
   it("Content-Length inválido vira 400", async () => {
     // undici descarta content-length manual; a guarda declarada é
     // exercida pelo teste do 413 acima (string body gera o header).

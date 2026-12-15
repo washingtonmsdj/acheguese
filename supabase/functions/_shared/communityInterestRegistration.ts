@@ -1,4 +1,5 @@
 import type { TurnstileVerificationResult } from "./turnstile.ts";
+import { isValidUUID } from "./security.ts";
 
 const REQUEST_KEYS = new Set([
   "communityId",
@@ -17,7 +18,6 @@ const REQUEST_KEYS = new Set([
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[0-9+()\-\s.]+$/;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type CommunityInterestRole =
   | "morador"
@@ -145,7 +145,7 @@ function parseCommunityInterestRequest(payload: unknown): ParsedCommunityInteres
   const honeypotValue = Reflect.get(payload, "honeypot");
   const turnstileToken = optionalString(payload, "turnstileToken", 2_048);
 
-  if (communityId === undefined || (communityId !== null && !UUID_PATTERN.test(communityId))) return null;
+  if (communityId === undefined || (communityId !== null && !isValidUUID(communityId))) return null;
   if (communitySlug === undefined || (communitySlug !== null && !isSlug(communitySlug))) return null;
   if (territoryPath === undefined || (territoryPath !== null && !isTerritoryPath(territoryPath))) return null;
   if (!fullName || email === undefined) return null;

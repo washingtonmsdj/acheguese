@@ -21,6 +21,7 @@ import type {
   PublicEvent,
   PublicEventStatus,
 } from "@/core/community-events/types";
+import { isValidUUID } from "@/shared/utils/validation";
 
 type ErrorLike = { message?: string | null } | null;
 
@@ -80,7 +81,7 @@ export function resolveEventSort(input: EventPageInput): { sortBy: EventSortBy; 
 }
 
 function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  return isValidUUID(value);
 }
 
 function resolveActiveStatuses(

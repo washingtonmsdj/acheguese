@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { BUSINESS_CATEGORIES } from "@/shared/taxonomy/businessCategories";
 import { normalizeMediaAssetReference } from "@/shared/media/mediaAssetReference";
 
@@ -175,8 +176,8 @@ const baseBusinessObjectSchema = z.object({
     facebook: optionalTrimmedString(200, "Facebook deve ter no maximo 200 caracteres"),
 
     // Modelo canonico
-    address_id: z.string().uuid().optional(),
-    location_id: z.preprocess(emptyStringToUndefined, z.string().uuid().optional()),
+    address_id: uuidSchema().optional(),
+    location_id: z.preprocess(emptyStringToUndefined, uuidSchema().optional()),
     city: optionalTrimmedString(100, "Cidade deve ter no maximo 100 caracteres"),
     state: optionalTrimmedString(100, "Estado deve ter no maximo 100 caracteres"),
     postal_code: optionalCep,
@@ -192,7 +193,7 @@ const baseBusinessObjectSchema = z.object({
     longitude: z.number().min(-180).max(180).optional(),
 
     business_role: z.enum(BUSINESS_ROLES).optional(),
-    parent_business_id: z.preprocess(emptyStringToUndefined, z.string().uuid().nullable().optional()),
+    parent_business_id: z.preprocess(emptyStringToUndefined, uuidSchema().nullable().optional()),
     is_headquarters: z.boolean().optional(),
     unit_name: optionalTrimmedString(80, "Nome da unidade deve ter no maximo 80 caracteres"),
 

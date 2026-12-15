@@ -3,6 +3,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { ISSUE_RULES } from "../config/issueConfig";
 
 const VALID_CATEGORIES = [
@@ -29,7 +30,7 @@ const VALID_REPORT_REASONS = [
 ] as const;
 
 export const createIssueSchema = z.object({
-  location_id: z.string().uuid("Localizacao invalida."),
+  location_id: uuidSchema("Localizacao invalida."),
 
   category: z.enum(VALID_CATEGORIES, {
     errorMap: () => ({ message: "Selecione uma categoria valida." }),
@@ -71,7 +72,7 @@ export const updateIssueSchema = z.object({
 export type UpdateIssueFormData = z.infer<typeof updateIssueSchema>;
 
 export const createIssueReportSchema = z.object({
-  issue_id: z.string().uuid("ID de problema invalido."),
+  issue_id: uuidSchema("ID de problema invalido."),
   reason: z.enum(VALID_REPORT_REASONS, {
     errorMap: () => ({ message: "Selecione um motivo." }),
   }),

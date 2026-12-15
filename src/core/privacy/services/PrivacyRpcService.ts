@@ -1,6 +1,7 @@
 import { invokeSupabaseBroker } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
 import { supabase } from "@/integrations/supabase";
 import { TIMEOUTS } from "@/shared/constants";
+import { isValidUUID } from "@/shared/utils/validation";
 
 type PrivacyRpcAction =
   | "recordConsent"
@@ -74,8 +75,6 @@ export interface RequestAccountDeletionInput {
 
 const FUNCTION_NAME = "privacy-rpc";
 const SERVICE_NAME = "PrivacyRpcService";
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DELETION_STATUSES = new Set<AccountDeletionStatus>([
   "scheduled",
   "cancelled",
@@ -129,7 +128,7 @@ function parseDeletionStatusReceipt(
   if (
     !isRecord(value) ||
     typeof value.requestId !== "string" ||
-    !UUID_PATTERN.test(value.requestId) ||
+    !isValidUUID(value.requestId) ||
     !isIsoTimestamp(value.requestedAt) ||
     typeof value.exportRequested !== "boolean"
   ) {
@@ -191,7 +190,7 @@ export class PrivacyRpcService {
     if (
       !isRecord(result) ||
       typeof result.consentId !== "string" ||
-      !UUID_PATTERN.test(result.consentId)
+      !isValidUUID(result.consentId)
     ) {
       throw new Error("Privacy broker returned invalid consent receipt");
     }

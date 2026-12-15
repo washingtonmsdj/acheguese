@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { EducationService } from '../services';
 import type { EducationLeadStatus } from '@/core/education';
+import { isValidUUID } from '@/shared/utils/validation';
 
 export interface PipelineMove {
   leadId: string;
@@ -9,11 +10,9 @@ export interface PipelineMove {
   ownerUserId?: string | null;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 export function useLeadPipeline(profileId?: string) {
   const queryClient = useQueryClient();
-  const hasValidProfileId = Boolean(profileId && UUID_REGEX.test(profileId));
+  const hasValidProfileId = Boolean(profileId && isValidUUID(profileId));
 
   const summaryQuery = useQuery({
     queryKey: ['education', 'pipeline', profileId],

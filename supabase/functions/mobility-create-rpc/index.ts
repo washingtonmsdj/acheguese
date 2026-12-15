@@ -14,6 +14,7 @@ import {
 import {
   getAllSecurityHeaders,
   isOriginAllowed,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -24,8 +25,6 @@ const ALLOWED_METHODS = "POST, OPTIONS";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")?.trim() ?? "";
 const SUPABASE_SERVICE_ROLE_KEY =
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ?? "";
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DELIVERY_SOURCE_TYPES = new Set([
   "passenger",
   "business",
@@ -60,7 +59,7 @@ type QuoteRow = {
 };
 
 function requireUuid(value: unknown, field: string): string {
-  if (typeof value !== "string" || !UUID_REGEX.test(value)) {
+  if (!isValidUUID(value)) {
     throw new MobilityCreationValidationError(`Invalid ${field}`);
   }
   return value;

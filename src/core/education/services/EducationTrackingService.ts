@@ -12,10 +12,9 @@ import type {
   EducationAnalyticsEventType,
   EducationNicheKey,
 } from '@/core/education/contracts';
+import { isValidUUID } from '@/shared/utils/validation';
 
 type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface TrackEventOptions {
   educationProfileId: string;
@@ -46,10 +45,10 @@ function getSessionId(): string {
 export const EducationTrackingService = {
   async trackEvent(options: TrackEventOptions): Promise<void> {
     try {
-      if (!UUID_REGEX.test(options.educationProfileId)) return;
-      if (options.programId && !UUID_REGEX.test(options.programId)) return;
-      if (options.educationEventId && !UUID_REGEX.test(options.educationEventId)) return;
-      if (options.leadId && !UUID_REGEX.test(options.leadId)) return;
+      if (!isValidUUID(options.educationProfileId)) return;
+      if (options.programId && !isValidUUID(options.programId)) return;
+      if (options.educationEventId && !isValidUUID(options.educationEventId)) return;
+      if (options.leadId && !isValidUUID(options.leadId)) return;
 
       supabase
         .from('education_analytics_events')

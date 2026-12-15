@@ -7,6 +7,7 @@ import {
 } from "@/core/classifieds/services";
 import { profileService } from "@/core/profiles/services";
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import {
   TrustIncidentService,
   type ClassifiedIncidentReason,
@@ -28,6 +29,7 @@ import type {
   CursorPage,
   MessageThreadPort,
 } from "../contracts";
+import { isValidUUID } from "@/shared/utils/validation";
 
 type ClassifiedSummary = {
   id: string;
@@ -41,27 +43,24 @@ type ClassifiedSummary = {
   photos?: string[] | null;
 };
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 const conversationPreviewRowSchema = z.object({
-  id: z.string().uuid(),
-  classified_id: z.string().uuid(),
-  buyer_id: z.string().uuid(),
-  seller_id: z.string().uuid(),
+  id: uuidSchema(),
+  classified_id: uuidSchema(),
+  buyer_id: uuidSchema(),
+  seller_id: uuidSchema(),
   status: z.string(),
   last_message_at: z.string().datetime({ offset: true }),
   created_at: z.string().datetime({ offset: true }),
   updated_at: z.string().datetime({ offset: true }),
   is_active: z.boolean(),
-  blocked_by: z.string().uuid().nullable(),
+  blocked_by: uuidSchema().nullable(),
   block_reason: z.string().nullable(),
   classified_title: z.string(),
   classified_price: z.number(),
   classified_photo: z.string(),
   classified_public_id: z.string().nullable(),
   classified_slug: z.string().nullable(),
-  other_user_id: z.string().uuid(),
+  other_user_id: uuidSchema(),
   other_user_name: z.string(),
   other_user_avatar: z.string(),
   last_message_text: z.string(),
@@ -83,7 +82,7 @@ export class ClassifiedMessagingService
   > {
     const limit = Math.min(Math.max(query.limit ?? 30, 1), 50);
     const search = query.search?.trim() || null;
-    if (!UUID_PATTERN.test(query.profileId)) {
+    if (!isValidUUID(query.profileId)) {
       throw new Error("Invalid classified messaging Profile ID");
     }
     if (search && search.length > 100) {
@@ -93,7 +92,7 @@ export class ClassifiedMessagingService
       const cursorDate = new Date(query.cursor.lastMessageAt);
       if (
         Number.isNaN(cursorDate.getTime()) ||
-        !UUID_PATTERN.test(query.cursor.id)
+        !isValidUUID(query.cursor.id)
       ) {
         throw new Error("Invalid classified conversation cursor");
       }

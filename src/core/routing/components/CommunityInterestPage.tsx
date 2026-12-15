@@ -26,12 +26,11 @@ import {
 } from "@/core/routing/utils/territoryUrls";
 import { TerritorialNotFound } from "./TerritorialNotFound";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { isValidUUID } from "@/shared/utils/validation";
 
 const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
 const TURNSTILE_REQUIRED =
   COMMUNITY_INTEREST_ANTI_ABUSE_CONFIG.turnstileRequiredInProduction && import.meta.env.PROD;
-const COMMUNITY_UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function titleCaseFromSlug(value?: string): string {
   if (!value) return "Comunidade local";
@@ -110,7 +109,7 @@ function resolveCommunityInterestTarget(
   territoryPath: string | null,
 ): CommunityInterestTarget | null {
   if (!resolved || !profile || !territoryPath) return null;
-  if (!COMMUNITY_UUID_PATTERN.test(profile.id)) return null;
+  if (!isValidUUID(profile.id)) return null;
   if (!isCommunityStatusPubliclyRenderable(profile.status)) return null;
 
   const expectedTerritoryId =
@@ -586,8 +585,6 @@ export function CommunityInterestPage() {
                   Cadastro temporariamente indisponível: proteção anti-spam não configurada.
                 </p>
               ) : null}
-
-
 
               <div className="flex flex-col gap-2 pt-2 sm:flex-row">
                 <Button type="submit" disabled={submitting || !turnstileSatisfied} className="sm:min-w-40">

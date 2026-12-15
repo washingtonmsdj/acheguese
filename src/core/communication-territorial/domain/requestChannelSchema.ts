@@ -1,4 +1,5 @@
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import type { RequestCommunicationChannelInput } from "../types";
 
 const CHANNEL_KIND_VALUES = [
@@ -35,7 +36,7 @@ const optionalUrlSchema = z.preprocess(
 export const requestCommunicationChannelSchema = z.object({
   requested_profile_id: z.preprocess(
     trimToUndefined,
-    z.string().uuid("Perfil invalido").optional(),
+    uuidSchema("Perfil invalido").optional(),
   ),
   public_name: z
     .string()
@@ -64,7 +65,7 @@ export const requestCommunicationChannelSchema = z.object({
       .regex(phoneRegex, "Telefone invalido")
       .optional(),
   ),
-  requested_location_id: z.string().uuid("Territorio invalido"),
+  requested_location_id: uuidSchema("Territorio invalido"),
 });
 
 export type RequestCommunicationChannelSchema = z.infer<

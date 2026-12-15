@@ -42,7 +42,7 @@ describe("G41 push self-service authority", () => {
     expect(subscribeBlock).toContain("rollbackBrowserSubscription");
     expect(subscribeBlock).toContain("await rollbackBrowserSubscription();");
     expect(subscribeBlock).toContain("typeof data.subscriptionId !== 'string'");
-    expect(subscribeBlock).toContain("!UUID_PATTERN.test(data.subscriptionId)");
+    expect(subscribeBlock).toContain("!isValidUUID(data.subscriptionId)");
   });
 
   it("disables delivery server-side before local browser cleanup", () => {

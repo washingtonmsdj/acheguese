@@ -14,7 +14,7 @@ describe("shared Edge Function rate limiting", () => {
     const source = readSecurity();
 
     expect(source).toContain("MAX_KV_COMMIT_ATTEMPTS");
-    expect(source).toContain("kv.atomic()");
+    expect(source).toContain(".atomic()");
     expect(source).toContain(".check(current)");
     expect(source).toContain(".commit()");
     expect(source).toContain(
@@ -28,9 +28,10 @@ describe("shared Edge Function rate limiting", () => {
 
     expect(source).toContain("MAX_MEMORY_RATE_LIMIT_ENTRIES = 10_000");
     expect(source).toContain("evictMemoryRateLimitEntries(now)");
-    expect(source).toContain(
-      "while (_memoryFallback.size >= MAX_MEMORY_RATE_LIMIT_ENTRIES)",
-    );
+    // Janela vigente nunca e despejada para admitir chave nova:
+    // inundar o fallback nao pode resetar contador nenhum.
+    expect(source).toContain("return _memoryFallback.size < MAX_MEMORY_RATE_LIMIT_ENTRIES;");
+    expect(source).not.toContain("_memoryFallback.delete(oldestKey)");
   });
 
   it("keys the limiter by trusted proxy IP and not by caller-controlled User-Agent", () => {
@@ -48,6 +49,11 @@ describe("shared Edge Function rate limiting", () => {
     const middlewareEnd = source.indexOf("// ═", middlewareStart);
     const middleware = source.slice(middlewareStart, middlewareEnd);
     expect(middleware).toContain("getRateLimitIdentifier(req)");
+    // Balde por funcao + limite + janela + IP: limiares heterogeneos
+    // nao colidem num contador unico por IP.
+    expect(middleware).toContain(
+      "`perimeter:${scope}:${maxRequests}:${windowMs}:${identifier}`",
+    );
     expect(middleware).not.toContain("user-agent");
   });
 });

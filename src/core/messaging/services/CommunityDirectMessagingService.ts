@@ -1,4 +1,5 @@
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 
 import { supabase } from "@/integrations/supabase";
 import { realtimeService, type RealtimeSubscription } from "@/core/realtime";
@@ -19,18 +20,16 @@ import type {
   CreateCommunityDirectThreadInput,
   SendCommunityDirectMessageInput,
 } from "../communityDirectTypes";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { isValidUUID } from "@/shared/utils/validation";
 
 const threadPreviewSchema = z.object({
-  id: z.string().uuid(),
-  community_id: z.string().uuid(),
-  context_post_id: z.string().uuid().nullable(),
+  id: uuidSchema(),
+  community_id: uuidSchema(),
+  context_post_id: uuidSchema().nullable(),
   post_title: z.string(),
   post_type: z.string(),
   post_image_url: z.string(),
-  other_profile_id: z.string().uuid(),
+  other_profile_id: uuidSchema(),
   other_profile_name: z.string(),
   other_profile_avatar: z.string(),
   other_profile_verified: z.boolean(),
@@ -44,16 +43,16 @@ const threadPreviewSchema = z.object({
 });
 
 const messageSchema = z.object({
-  id: z.string().uuid(),
-  thread_id: z.string().uuid(),
-  sender_profile_id: z.string().uuid(),
+  id: uuidSchema(),
+  thread_id: uuidSchema(),
+  sender_profile_id: uuidSchema(),
   body: z.string(),
   is_removed: z.boolean(),
   created_at: z.string().datetime({ offset: true }),
 });
 
 function requireUuid(value: string, label: string): void {
-  if (!UUID_PATTERN.test(value)) {
+  if (!isValidUUID(value)) {
     throw new Error(`Invalid Community Direct Messaging ${label}`);
   }
 }
@@ -99,7 +98,7 @@ function requireCursor(
 ): void {
   if (!cursor) return;
   if (
-    !UUID_PATTERN.test(cursor.id) ||
+    !isValidUUID(cursor.id) ||
     Number.isNaN(new Date(cursor.timestamp).getTime())
   ) {
     throw new Error(`Invalid Community Direct Messaging ${label} cursor`);
@@ -141,7 +140,7 @@ export class CommunityDirectMessagingService
       });
       throw error;
     }
-    if (!data || !UUID_PATTERN.test(data)) {
+    if (!data || !isValidUUID(data)) {
       throw new Error("Invalid Community Direct Messaging thread response");
     }
     return data;
@@ -373,7 +372,7 @@ export class CommunityDirectMessagingService
       });
       throw error;
     }
-    if (!data || !UUID_PATTERN.test(data)) {
+    if (!data || !isValidUUID(data)) {
       throw new Error("Invalid Community Direct Messaging report response");
     }
     return data;

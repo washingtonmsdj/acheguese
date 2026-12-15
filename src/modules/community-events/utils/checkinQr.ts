@@ -1,10 +1,11 @@
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 
 export const eventCheckinQrSchema = z.object({
-  eventId: z.string().uuid(),
-  checkinCode: z.string().uuid(),
-  profileId: z.string().uuid().optional(),
-  profile_id: z.string().uuid().optional(),
+  eventId: uuidSchema(),
+  checkinCode: uuidSchema(),
+  profileId: uuidSchema().optional(),
+  profile_id: uuidSchema().optional(),
   timestamp: z.string().optional(),
 });
 

@@ -8,20 +8,46 @@
  */
 
 /**
- * Valida se uma string é um UUID válido (v4)
- * 
- * @param value - String a validar
- * @returns true se é um UUID válido
- * 
- * @example
- * ```typescript
- * isValidUUID('550e8400-e29b-41d4-a716-446655440000'); // true
- * isValidUUID('invalid-uuid'); // false
- * ```
+ * DECISÃO (2026-12-14) — formato canônico de UUID no Achegue-se.
+ *
+ * Existiam três variantes de regex espalhadas pelo repo: frouxa
+ * (8-4-4-4-12 hex), estrita v1-v5/variante-89ab e só-v4. A canônica é a
+ * frouxa, por três motivos verificados no código:
+ *
+ * 1. O tipo `uuid` do Postgres aceita qualquer hex 8-4-4-4-12; o nibble de
+ *    versão/variante não é controle de segurança (autoridade é RLS/broker),
+ *    só fonte de falso-rejeite.
+ * 2. Há IDs determinísticos semeados em migrations fora de v1-v5
+ *    (ex.: `a0000000-0000-0000-0000-000000000001` no catálogo inicial);
+ *    regex estrita/só-v4 rejeita ID real que existe no banco.
+ * 3. Versões novas (v6/v7/v8, RFC 9562) não devem quebrar gates de formato
+ *    se um dia forem adotadas.
+ *
+ * Exceções deliberadas: nil (`0000...0`, sentinela de "sem ID", ex.:
+ * EMPTY_LOCATION_ID) e max (`ffff...f`, reservado) NÃO são IDs válidos.
+ * Formas sem hífen ou com chaves, que o Postgres também aceita, ficam fora:
+ * a forma canônica da aplicação é a hifenizada.
+ *
+ * Espelho no servidor: `isValidUUID` em
+ * `supabase/functions/_shared/security.ts` (Edge não importa de `src/`).
+ * As cópias inline foram zeradas (ratchet
+ * `tests/architecture/uuid-regex-variants-ratchet.test.ts`, baseline
+ * vazio) — código novo importa daqui, não cola regex nova.
  */
-export function isValidUUID(value: string): boolean {
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  return uuidRegex.test(value);
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+const MAX_UUID = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+
+/**
+ * Valida se o valor é um UUID no formato canônico (ver decisão acima).
+ * Aceita qualquer versão/variante; rejeita nil e max reservados.
+ */
+export function isValidUUID(value: unknown): value is string {
+  if (typeof value !== "string" || !UUID_REGEX.test(value)) return false;
+  const normalized = value.toLowerCase();
+  return normalized !== NIL_UUID && normalized !== MAX_UUID;
 }
 
 /**

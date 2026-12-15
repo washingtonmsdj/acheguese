@@ -6,6 +6,7 @@
  * Contrato público único para LocationService e consumidores territoriais.
  */
 import { logger } from '@/shared/utils/logger';
+import { isValidUUID } from '@/shared/utils/validation';
 import { supabase } from '@/integrations/supabase';
 import { LocationErrorCode } from '../types/index';
 import { LocationError } from '../errors/LocationError';
@@ -166,9 +167,8 @@ export class LocationRepositorySupabase implements ILocationRepository {
       page_size?: number;
     }
   ): Promise<{ locations: Location[]; total_count: number }> {
-    //  SSOT - Validação: location_id deve ser UUID válido
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(location_id)) {
+    // SSOT - Validação: location_id deve ser UUID canônico (nil/max fora)
+    if (!isValidUUID(location_id)) {
       logger.warn(` LocationRepository.findChildren: Invalid UUID format for location_id: ${location_id}`);
       return { locations: [], total_count: 0 };
     }

@@ -41,6 +41,8 @@ const COMMON_STATIC_HEADERS = [
   "X-XSS-Protection",
   "Strict-Transport-Security",
   "Referrer-Policy",
+  "Cross-Origin-Opener-Policy",
+  "Cross-Origin-Resource-Policy",
 ] as const;
 
 const CRON_MUTATION_FUNCTIONS = [

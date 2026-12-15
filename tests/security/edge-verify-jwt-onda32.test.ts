@@ -12,9 +12,9 @@ import { join } from "node:path";
 // webhook, OIDC, Turnstile, usuário autenticado ou conteúdo público
 // por desenho com rate limit).
 //
-// Resultado da auditoria (69 funções com seção no config; 69
+// Resultado da auditoria (70 funções com seção no config; 70
 // diretórios em supabase/functions, sem órfãos dos dois lados):
-// 54 com verify_jwt = true (gateway exige JWT) e exatamente 15 com
+// 55 com verify_jwt = true (gateway exige JWT) e exatamente 15 com
 // verify_jwt = false, TODAS com controle compensatório provado no
 // código (classificação congelada abaixo):
 // - segredo de cron (_shared requireCronSecret): auto-dispatch-ride,
@@ -25,8 +25,9 @@ import { join } from "node:path";
 //   ci-auth-fixture-session;
 // - Turnstile + rate limit: create-professional-lead,
 //   register-community-interest, submit-dpo-request;
-// - pré-autenticação por desenho (login) + rate limit estrito:
-//   auth-username-login;
+// - pré-autenticação por desenho (login) + rate limit estrito por
+//   IP e segunda camada por username (20/15min, antes do lookup,
+//   exista ou não a conta): auth-username-login;
 // - caminho duplo cron OU usuário autenticado + rate limit por
 //   usuário: send-emergency-email;
 // - conteúdo público por desenho + rate limit: get-push-config (só a
@@ -72,7 +73,7 @@ function findNaiveSecretComparison(source: string): boolean {
 
 // nome -> marcadores que provam o controle compensatório no index.ts
 const PUBLIC_FUNCTION_CONTROLS: Record<string, string[]> = {
-  "auth-username-login": ["rateLimitMiddleware"],
+  "auth-username-login": ["rateLimitMiddleware", "checkRateLimit"],
   "ci-auth-fixture-session": ["jwtVerify", "EXPECTED_REPOSITORY"],
   "auto-dispatch-ride": ["requireCronSecret"],
   "billing-webhook": ["stripe-signature", "constructEvent"],
@@ -87,6 +88,52 @@ const PUBLIC_FUNCTION_CONTROLS: Record<string, string[]> = {
   sitemap: ["rateLimitMiddleware"],
   "submit-dpo-request": ["verifyTurnstileToken"],
   "track-public-view": ["rateLimitMiddleware"],
+};
+
+
+// Controle presente no arquivo não basta: ele precisa rodar ANTES do
+// efeito colateral (lookup de email, RPC service_role, insert,
+// upstream, envio). Marcador depois do efeito, ou só no import,
+// passaria no teste de presença acima com a função aberta.
+const CONTROL_BEFORE_EFFECT: Record<string, [string, string]> = {
+  "auth-username-login": ["checkRateLimit(", 'rpc("get_email_by_username"'],
+  "ci-auth-fixture-session": [
+    "const oidcClaims = await verifyGithubOidc",
+    "signInWithPassword({",
+  ],
+  "auto-dispatch-ride": ["requireCronSecret(req", "readJsonBody<"],
+  "billing-webhook": ["constructEvent(", "register_stripe_webhook_event"],
+  "media-assets-cleanup": ["requireCronSecret(req", "list_media_asset_orphans"],
+  "create-professional-lead": [
+    "rateLimitMiddleware(",
+    "executeProfessionalLeadIntake(body.data",
+  ],
+  "get-push-config": ["rateLimitMiddleware(", "vapidPublicKey: getVapidPublicKey()"],
+  "nominatim-proxy": ["rateLimitMiddleware(", "withCache("],
+  "process-timeouts": ["requireCronSecret(req", "process_dispatch_timeouts"],
+  "register-community-interest": [
+    "rateLimitMiddleware(",
+    "executeCommunityInterestRegistration(body.data",
+  ],
+  "send-emergency-email": ["requireAuthenticatedUser(req", "readJsonBody<"],
+  "resend-emergency-webhook": [
+    "webhookVerifier.verify(",
+    "apply_emergency_delivery_provider_event",
+  ],
+  sitemap: ["rateLimitMiddleware(", "Location: canonicalSitemapUrl"],
+  "submit-dpo-request": [
+    "rateLimitMiddleware(",
+    "executeDpoRequestIntake(body.data",
+  ],
+  "track-public-view": ["rateLimitMiddleware(", "supabaseAdmin.rpc(functionName"],
+};
+
+// Nos intakes públicos o Turnstile vive no executor compartilhado:
+// a verificação precisa preceder o insert dentro dele, não só existir.
+const INTAKE_TURNSTILE_BEFORE_INSERT: Record<string, string> = {
+  "professionalLeadIntake.ts": "insertLead({",
+  "communityInterestRegistration.ts": "insertRegistration({",
+  "dpoRequestIntake.ts": "insertRequest({",
 };
 
 const configText = readFileSync(CONFIG_PATH, "utf8");
@@ -125,6 +172,38 @@ describe("onda32: Edge Functions com verify_jwt = false", () => {
       for (const marker of markers) {
         expect(source, `${name} deveria conter ${marker}`).toContain(marker);
       }
+    }
+  });
+
+
+  it("o controle compensatório roda antes do efeito colateral", () => {
+    expect(Object.keys(CONTROL_BEFORE_EFFECT).sort()).toEqual(
+      Object.keys(PUBLIC_FUNCTION_CONTROLS).sort(),
+    );
+    for (const [name, [control, effect]] of Object.entries(
+      CONTROL_BEFORE_EFFECT,
+    )) {
+      const source = readFileSync(join(FUNCTIONS_DIR, name, "index.ts"), "utf8");
+      const controlIndex = source.indexOf(control);
+      const effectIndex = source.indexOf(effect);
+      expect(controlIndex, `${name}: controle ${control}`).toBeGreaterThan(-1);
+      expect(effectIndex, `${name}: efeito ${effect}`).toBeGreaterThan(-1);
+      expect(
+        controlIndex,
+        `${name}: ${control} deveria preceder ${effect}`,
+      ).toBeLessThan(effectIndex);
+    }
+    for (const [file, insertMarker] of Object.entries(
+      INTAKE_TURNSTILE_BEFORE_INSERT,
+    )) {
+      const source = readFileSync(join(FUNCTIONS_DIR, "_shared", file), "utf8");
+      const verifyIndex = source.indexOf("dependencies.verifyTurnstile(");
+      const insertIndex = source.indexOf(insertMarker);
+      expect(verifyIndex, `${file}: verifyTurnstile`).toBeGreaterThan(-1);
+      expect(insertIndex, `${file}: ${insertMarker}`).toBeGreaterThan(-1);
+      expect(verifyIndex, `${file}: Turnstile antes do insert`).toBeLessThan(
+        insertIndex,
+      );
     }
   });
 

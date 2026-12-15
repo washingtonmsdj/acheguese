@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { EducationService } from '../services';
 import { PublicEducationLeadService } from '@/core/education/services/PublicEducationLeadService';
 import type { EducationLead, EducationLeadStatus, SchoolShift } from '@/core/education';
+import { isValidUUID } from '@/shared/utils/validation';
 
 export interface LeadFilters {
   status?: EducationLeadStatus;
@@ -9,12 +10,10 @@ export interface LeadFilters {
   pageSize?: number;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 export function useEducationLeads(profileId?: string, filters: LeadFilters = {}) {
   const queryClient = useQueryClient();
   const { status, page = 1, pageSize = 25 } = filters;
-  const hasValidProfileId = Boolean(profileId && UUID_REGEX.test(profileId));
+  const hasValidProfileId = Boolean(profileId && isValidUUID(profileId));
 
   const query = useQuery({
     queryKey: ['education', 'leads', profileId, status, page],

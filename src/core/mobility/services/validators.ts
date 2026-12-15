@@ -10,31 +10,32 @@
  */
 
 import { logger } from "@/shared/utils/logger";
+import { isValidUUID } from "@/shared/utils/validation";
 
 // ==================== IDs ====================
 
 /**
- * Valida ID de corrida (UUID v4)
+ * Valida ID de corrida (UUID no formato canônico, ver
+ * `src/shared/utils/validation.ts` — não é só-v4)
  */
 export function isValidRideId(id: unknown): id is string {
-  if (typeof id !== 'string') return false;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  return isValidUUID(id);
 }
 
 /**
- * Valida ID de motorista (UUID v4)
+ * Valida ID de motorista (UUID no formato canônico, ver
+ * `src/shared/utils/validation.ts` — não é só-v4)
  */
 export function isValidDriverId(id: unknown): id is string {
-  if (typeof id !== 'string') return false;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  return isValidUUID(id);
 }
 
 /**
- * Valida ID de perfil (UUID v4)
+ * Valida ID de perfil (UUID no formato canônico, ver
+ * `src/shared/utils/validation.ts` — não é só-v4)
  */
 export function isValidProfileId(id: unknown): id is string {
-  if (typeof id !== 'string') return false;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  return isValidUUID(id);
 }
 
 /**

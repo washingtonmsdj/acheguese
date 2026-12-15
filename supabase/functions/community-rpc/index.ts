@@ -13,6 +13,7 @@ import {
   extractBearerToken,
   getAllSecurityHeaders,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -21,7 +22,6 @@ import {
 
 const ALLOWED_METHODS = "POST, OPTIONS";
 const FUNCTION_NAME = "community-rpc";
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
 const ACTIONS = {
   createAlert: true,
 } as const;
@@ -176,7 +176,7 @@ async function enforceDistributedRateLimit(
 }
 
 function requireUuid(value: unknown, field: string): string {
-  if (typeof value !== "string" || !UUID_REGEX.test(value)) {
+  if (!isValidUUID(value)) {
     throw new RequestValidationError(`Invalid ${field}`);
   }
   return value;

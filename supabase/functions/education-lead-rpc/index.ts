@@ -12,6 +12,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -20,8 +21,6 @@ import {
 
 const ALLOWED_METHODS = "POST, OPTIONS";
 const MAX_BODY_BYTES = 24_576;
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_SHIFTS = new Set(["morning", "afternoon", "evening", "full_day"]);
 
@@ -201,7 +200,7 @@ serve(async (req: Request) => {
     typeof body.data.educationProfileId === "string"
       ? body.data.educationProfileId
       : "";
-  if (!UUID_REGEX.test(educationProfileId)) {
+  if (!isValidUUID(educationProfileId)) {
     return jsonResponse(
       { error: "invalid_education_profile_id" },
       400,

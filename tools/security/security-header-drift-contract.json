@@ -1,8 +1,8 @@
 {
   "allowedDivergences": {
     "Permissions-Policy": {
-      "frontend": "geolocation=(self), microphone=(), camera=()",
-      "edge": "geolocation=(), microphone=(), camera=()",
+      "frontend": "geolocation=(self), microphone=(), camera=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()",
+      "edge": "geolocation=(), microphone=(), camera=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()",
       "reason": "Edge JSON responses do not require browser geolocation; the interactive frontend does. Microphone and camera remain denied in both contexts."
     }
   }

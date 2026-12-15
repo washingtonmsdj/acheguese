@@ -14,6 +14,7 @@ import {
   getAllSecurityHeaders,
   getAuditInfo,
   getRequiredEnv,
+  isValidUUID,
   jsonResponse,
   rateLimitMiddleware,
   readJsonBody,
@@ -27,8 +28,6 @@ const MAX_TEXT_LENGTH = 1_000;
 const MAX_REFERENCE_LENGTH = 256;
 const MAX_PAYMENT_REFERENCE_LENGTH = 512;
 const MAX_MONEY_VALUE = 1_000_000;
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const ACTIONS = {
   createOrder: true,
@@ -143,7 +142,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function requireUuid(value: unknown, field: string): string {
-  if (typeof value !== "string" || !UUID_REGEX.test(value)) {
+  if (!isValidUUID(value)) {
     throw new RequestValidationError(`Invalid ${field}`);
   }
   return value;

@@ -5,14 +5,13 @@ import {
   createOrdaxOAuthPkce,
   createOrdaxOAuthState,
 } from "./ordaxProductOAuth.ts";
+import { isValidUUID } from "./security.ts";
 
 export const ORDAX_OAUTH_PENDING_TRANSACTION_SCHEMA =
   "acheguese.ordax-oauth-pending-transaction/1" as const;
 
 export const ORDAX_OAUTH_PENDING_TRANSACTION_TTL_MS = 5 * 60 * 1_000;
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const MAX_CODE_LENGTH = 4_096;
 
@@ -57,7 +56,7 @@ export interface OrdaxOAuthPendingTransactionStore {
 }
 
 function requireUuid(value: unknown, label: string): string {
-  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+  if (!isValidUUID(value)) {
     throw new TypeError(`${label} must be a UUID`);
   }
   return value.toLowerCase();

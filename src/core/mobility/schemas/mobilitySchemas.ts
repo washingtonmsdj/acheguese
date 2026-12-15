@@ -8,6 +8,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { RIDE_STATUS } from "@/core/mobility/constants";
 import {
   ALERT_STATUS,
@@ -97,7 +98,7 @@ export const rideRequestSchema = z.object({
 export type RideRequestFormData = z.infer<typeof rideRequestSchema>;
 
 export const rideReportSchema = z.object({
-  ride_id: z.string().uuid("ID de corrida inválido"),
+  ride_id: uuidSchema("ID de corrida inválido"),
 
   reason: z.enum(["driver_behavior", "safety", "route", "payment", "other"], {
     errorMap: () => ({ message: "Motivo inválido" }),
@@ -116,7 +117,7 @@ export type RideReportFormData = z.infer<typeof rideReportSchema>;
 // ============================================================================
 
 export const PassengerProfileSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema(),
   name: z.string().min(1),
   avatar_url: z.string().url().nullable().optional(),
   neighborhood: z.string().nullable().optional(),
@@ -126,8 +127,8 @@ export const PassengerProfileSchema = z.object({
 });
 
 export const DriverProfileSchema = z.object({
-  id: z.string().uuid(),
-  profile_id: z.string().uuid(),
+  id: uuidSchema(),
+  profile_id: uuidSchema(),
   name: z.string().min(1),
   avatar_url: z.string().url().optional(),
   phone: z.string().optional(),
@@ -152,9 +153,9 @@ export const DriverProfileSchema = z.object({
 // ============================================================================
 
 export const RideRequestSchema = z.object({
-  id: z.string().uuid(),
-  passenger_profile_id: z.string().uuid(),
-  driver_profile_id: z.string().uuid().nullable().optional(),
+  id: uuidSchema(),
+  passenger_profile_id: uuidSchema(),
+  driver_profile_id: uuidSchema().nullable().optional(),
 
   origin: z.string().min(3, "Origem deve ter pelo menos 3 caracteres"),
   origin_details: z.string().nullable().optional(),
@@ -186,7 +187,7 @@ export const RideRequestSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 
-  shared_ride_id: z.string().uuid().nullable().optional(),
+  shared_ride_id: uuidSchema().nullable().optional(),
   available_seats: z.number().int().min(1).max(8).nullable().optional(),
 
   is_scheduled: z.boolean().nullable().optional(),
@@ -225,10 +226,10 @@ export const CreateRideDataSchema = z
     destination_lng: z.number().min(-180).max(180).optional(),
     search_radius_km: z.number().min(1).max(50).optional(),
 
-    pickup_address_id: z.string().uuid().optional(),
-    dropoff_address_id: z.string().uuid().optional(),
-    pickup_location_id: z.string().uuid().optional(),
-    dropoff_location_id: z.string().uuid().optional(),
+    pickup_address_id: uuidSchema().optional(),
+    dropoff_address_id: uuidSchema().optional(),
+    pickup_location_id: uuidSchema().optional(),
+    dropoff_location_id: uuidSchema().optional(),
   })
   .refine(
     (data) => {
@@ -254,7 +255,7 @@ export const CreateRideDataSchema = z
 // ============================================================================
 
 export const RideRatingSchema = z.object({
-  ride_id: z.string().uuid(),
+  ride_id: uuidSchema(),
   rating: z
     .number()
     .int()
@@ -295,11 +296,11 @@ export const DriverEarningsSchema = z.object({
 // ============================================================================
 
 export const EmergencyAlertSchema = z.object({
-  user_id: z.string().uuid(),
-  ride_id: z.string().uuid().optional(),
+  user_id: uuidSchema(),
+  ride_id: uuidSchema().optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
-  driver_profile_id: z.string().uuid().optional(),
+  driver_profile_id: uuidSchema().optional(),
   driver_name: z.string().optional(),
   vehicle_plate: z.string().optional(),
   origin: z.string().optional(),

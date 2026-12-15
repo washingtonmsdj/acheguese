@@ -39,14 +39,28 @@ const FUNCTION_SECRET_REQUIREMENTS = Object.freeze({
     'ALLOWED_ORIGINS',
     'LOVABLE_API_KEY',
   ]),
+  // Demais consumidores do gateway compartilhado (_ai/gateway.ts), que lê
+  // LOVABLE_API_KEY; ALLOWED_ORIGINS sustenta o CORS de _shared/security.ts.
+  'ai-image': Object.freeze([
+    'ALLOWED_ORIGINS',
+    'LOVABLE_API_KEY',
+  ]),
+  'ai-text': Object.freeze([
+    'ALLOWED_ORIGINS',
+    'LOVABLE_API_KEY',
+  ]),
+  'ai-vision': Object.freeze([
+    'ALLOWED_ORIGINS',
+    'LOVABLE_API_KEY',
+  ]),
 });
 
 function usage() {
   return [
     'Uso:',
-    '  node scripts/security/supabase-edge-secrets-preflight.mjs',
-    '  node scripts/security/supabase-edge-secrets-preflight.mjs --function get-push-config',
-    '  node scripts/security/supabase-edge-secrets-preflight.mjs --function media-assets-cleanup --json',
+    '  node tools/security/supabase-edge-secrets-preflight.mjs',
+    '  node tools/security/supabase-edge-secrets-preflight.mjs --function get-push-config',
+    '  node tools/security/supabase-edge-secrets-preflight.mjs --function media-assets-cleanup --json',
     '',
     'Opcoes:',
     '  --function <slug>      Valida uma funcao suportada. Pode ser repetido.',

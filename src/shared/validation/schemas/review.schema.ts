@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { validationMessages } from "../messages/pt-BR";
 import { ratingValidator } from "../validators/custom.validators";
 
@@ -13,9 +14,10 @@ import { ratingValidator } from "../validators/custom.validators";
  * Schema para criar uma review
  */
 export const CreateReviewSchema = z.object({
-  business_id: z
-    .string({ required_error: validationMessages.required })
-    .uuid(validationMessages.string.uuid),
+  business_id: uuidSchema(
+    validationMessages.string.uuid,
+    validationMessages.required,
+  ),
 
   rating: ratingValidator,
 
@@ -45,11 +47,10 @@ export const UpdateReviewSchema = z.object({
  * Schema para buscar reviews
  */
 export const GetReviewsSchema = z.object({
-  business_id: z.string().uuid(validationMessages.string.uuid).optional(),
-  reviewer_profile_id: z
-    .string()
-    .uuid(validationMessages.string.uuid)
-    .optional(),
+  business_id: uuidSchema(validationMessages.string.uuid).optional(),
+  reviewer_profile_id: uuidSchema(
+    validationMessages.string.uuid,
+  ).optional(),
   rating: ratingValidator.optional(),
   limit: z.number().int().min(1).max(100).default(20),
   offset: z.number().int().min(0).default(0),

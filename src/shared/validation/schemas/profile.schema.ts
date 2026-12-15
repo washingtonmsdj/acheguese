@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod/v3";
+import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { validationMessages } from "../messages/pt-BR";
 import {
   usernameValidator,
@@ -36,7 +37,7 @@ export const CreateProfileSchema = z.object({
     .string({ required_error: validationMessages.fields.city.required })
     .min(2, validationMessages.string.min(2)),
 
-  main_territory_location_id: z.string().uuid().optional(),
+  main_territory_location_id: uuidSchema().optional(),
 
   phone: phoneValidator.optional(),
 
@@ -67,7 +68,7 @@ export const UpdateProfileSchema = z.object({
     .or(z.literal("")),
 
   city: z.string().min(2, validationMessages.string.min(2)).optional(),
-  main_territory_location_id: z.string().uuid().optional(),
+  main_territory_location_id: uuidSchema().optional(),
 
   phone: phoneValidator.optional(),
 });

@@ -368,7 +368,7 @@ function validateVerifiedJwtHelper() {
       message: 'helper JWT deve validar audience authenticated',
     },
     {
-      pattern: /UUID_PATTERN\.test\s*\(\s*subject\s*\)/,
+      pattern: /(?:UUID_PATTERN\.test|isValidUUID)\s*\(\s*subject\s*\)/,
       message: 'helper JWT deve validar o formato do subject',
     },
   ];

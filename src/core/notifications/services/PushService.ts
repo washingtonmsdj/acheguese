@@ -17,6 +17,7 @@ import {
   quietHoursRetryMessage,
   retryAfterMessage,
 } from '../utils/pushRetryAfter';
+import { isValidUUID } from '@/shared/utils/validation';
 
 export interface PushSubscription {
   endpoint: string;
@@ -61,9 +62,6 @@ type OperationResult = {
   /** Segundos até poder tentar de novo quando a Edge Function limita (429). */
   retryAfterSeconds?: number;
 };
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -237,7 +235,7 @@ export class PushService {
         !isRecord(data) ||
         data.success !== true ||
         typeof data.subscriptionId !== 'string' ||
-        !UUID_PATTERN.test(data.subscriptionId)
+        !isValidUUID(data.subscriptionId)
       ) {
         await rollbackBrowserSubscription();
         return { success: false, error: 'Invalid push subscription response' };

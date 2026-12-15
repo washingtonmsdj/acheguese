@@ -11,7 +11,7 @@ import { join } from "node:path";
 // a resposta 429 é de fato devolvida (chamar e ignorar o retorno
 // seria o mesmo que não ter limite).
 //
-// Resultado da auditoria (69 funções): 68 chamam o middleware
+// Resultado da auditoria (69 funções à época; 70 com driver-document-upload): todas chamam o middleware
 // exatamente 1 vez, com o retorno devolvido no ato
 // (`if (x) return x`), e exatamente 1 defeito real:
 //
@@ -28,13 +28,14 @@ import { join } from "node:path";
 //   na mesma posição (depois do requireHttpMethod, antes de ler os
 //   headers de assinatura).
 //
-// Desenho do módulo, provado e congelado (não é defeito):
-// - O contador é POR IP, compartilhado entre funções: a chave KV é
-//   ['ratelimit', identifier], sem nome de função — os números por
-//   função são limiares sobre o mesmo contador de perímetro (o
-//   docstring do módulo declara "Rate limit de perímetro
-//   compartilhado"). Mudar a chave mudaria o comportamento de
-//   tudo; fica registrado como desenho declarado.
+// Desenho do módulo (corrigido depois desta onda): o perímetro é
+// compartilhado como módulo/política, mas o balde é por função +
+// limite + janela + IP. O desenho anterior — um contador único por
+// IP — fazia os limiares heterogêneos colidirem na primeira janela
+// aberta (3 requisições genéricas trancariam a exclusão de conta
+// por 24h; uma janela de 24h aberta bloquearia o IP após 60
+// contagens). A prova de comportamento está em
+// edge-rate-limit-scope.test.ts.
 // - O identificador sai só da cadeia de proxies confiável
 //   (cf-connecting-ip → x-real-ip → ÚLTIMO x-forwarded-for),
 //   validado por regex de IP; sem IP válido, todos caem no balde
@@ -44,9 +45,10 @@ import { join } from "node:path";
 // - checkRateLimit falha FECHADO: esgotadas as 5 tentativas de
 //   commit atômico no Deno KV, devolve allowed:false; o fallback
 //   em memória é por instância e tem teto de cardinalidade.
-// - Segunda camada (por usuário/ação, além do perímetro): só 3
-//   funções — send-email, send-emergency-email e
-//   territory-ai-content — congeladas nesta spec.
+// - Segunda camada (por usuário/ação, além do perímetro): 4
+//   funções — send-email, send-emergency-email,
+//   territory-ai-content e auth-username-login (por username,
+//   contra força bruta distribuída) — congeladas nesta spec.
 
 const ROOT = process.cwd();
 const FUNCTIONS_DIR = join(ROOT, "supabase", "functions");
@@ -90,6 +92,7 @@ const EXPECTED_LIMITS: Record<string, [number, number]> = {
   "contact-rpc": [60, 60_000],
   "create-professional-lead": [5, 60_000],
   "delivery-rpc": [120, 60_000],
+  "driver-document-upload": [20, 60_000],
   "education-lead-rpc": [8, 60_000],
   "event-rpc": [120, 60_000],
   "get-push-config": [100, 60_000],
@@ -221,9 +224,9 @@ describe("onda 36 — rate limit de perímetro das Edge Functions", () => {
   const functions = listFunctions();
   const sources = new Map(functions.map((f) => [f, readFunctionSource(f)]));
 
-  it("inventário exato: 69 funções", () => {
+  it("inventário exato: 70 funções", () => {
     expect(functions).toEqual(Object.keys(EXPECTED_LIMITS).sort());
-    expect(functions).toHaveLength(69);
+    expect(functions).toHaveLength(70);
   });
 
   it("toda função chama o rateLimitMiddleware exatamente 1 vez, com limite/janela congelados", () => {
@@ -256,16 +259,20 @@ describe("onda 36 — rate limit de perímetro das Edge Functions", () => {
     expect([billing.first?.limit, billing.first?.windowMs]).toEqual([600, 60_000]);
   });
 
-  it("módulo compartilhado: contador por IP compartilhado, identificador confiável, fail-closed", () => {
+  it("módulo compartilhado: balde por função, identificador confiável, fail-closed", () => {
     const shared = readFileSync(SHARED_SECURITY_PATH, "utf8");
-    // chave KV só com o identificador — sem nome de função (desenho declarado)
+    // balde = função + limite + janela + IP (sem colisão entre limiares)
     expect(shared).toContain("const kvKey = ['ratelimit', identifier];");
-    expect(shared).toContain("Rate limit de perímetro compartilhado");
+    expect(shared).toContain(
+      "`perimeter:${scope}:${maxRequests}:${windowMs}:${identifier}`",
+    );
+    expect(shared).toContain("Rate limit de perimetro compartilhado");
     // identificador: cadeia confiável, último x-forwarded-for, regex, fallback 'unknown'
     expect(shared).toContain("req.headers.get('cf-connecting-ip')");
     expect(shared).toContain("forwardedFor.split(',').at(-1)");
     expect(shared).toContain("return 'unknown';");
-    expect(shared).toContain("/^[0-9a-f:.]{2,64}$/i");
+    // IPv6 agregado no /64: rotacionar host nao cria balde novo
+    expect(shared).toContain("::/64");
     // User-Agent fora da chave
     const identifierBody = shared.slice(
       shared.indexOf("function getRateLimitIdentifier"),
@@ -278,10 +285,10 @@ describe("onda 36 — rate limit de perímetro das Edge Functions", () => {
     // 429 com Retry-After e headers X-RateLimit-*
     expect(shared).toContain("status: 429");
     expect(shared).toContain("'Retry-After': String(retryAfter)");
-    expect(shared).toContain("'X-RateLimit-Limit': String(maxRequests)");
+    expect(shared).toContain("'X-RateLimit-Limit': String(");
   });
 
-  it("segunda camada por usuário/ação: exatamente 3 funções, chaves e valores congelados", () => {
+  it("segunda camada por usuário/ação: exatamente 4 funções, chaves e valores congelados", () => {
     const withInner: string[] = [];
     for (const f of functions) {
       const src = sources.get(f)!;
@@ -289,7 +296,21 @@ describe("onda 36 — rate limit de perímetro das Edge Functions", () => {
       if (inner > 0) withInner.push(f);
     }
     expect(withInner.sort()).toEqual(
-      ["send-email", "send-emergency-email", "territory-ai-content"].sort(),
+      [
+        "auth-username-login",
+        "send-email",
+        "send-emergency-email",
+        "territory-ai-content",
+      ].sort(),
+    );
+    expect(sources.get("auth-username-login")).toContain(
+      "`auth-username-login:username:${username}`",
+    );
+    expect(sources.get("auth-username-login")).toContain(
+      "const USERNAME_MAX_ATTEMPTS = 20;",
+    );
+    expect(sources.get("auth-username-login")).toContain(
+      "const USERNAME_WINDOW_MS = 15 * 60_000;",
     );
     expect(sources.get("send-email")).toContain(
       "checkRateLimit(`send-email:user:${user.id}`, 10, 60_000)",
