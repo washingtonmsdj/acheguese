@@ -1,4 +1,51 @@
 (() => {
+  // Preferências de acessibilidade salvas (fonte grande/alto contraste).
+  // Este script roda síncrono no <head> para aplicar antes da pintura,
+  // como o theme-init.js. As chaves vêm dos data-* do offline.html para
+  // não duplicar os literais do dono (src/shared/accessibility/preferences.ts).
+  const root = document.documentElement;
+  const highContrastKey = root.dataset.accessibilityHighContrastKey;
+  const fontSizeKey = root.dataset.accessibilityFontSizeKey;
+
+  function applyAccessibilityPreferences() {
+    let highContrast = false;
+    let fontSize = 'normal';
+
+    try {
+      highContrast =
+        Boolean(highContrastKey) &&
+        window.localStorage.getItem(highContrastKey) === 'true';
+      const storedFontSize = fontSizeKey
+        ? window.localStorage.getItem(fontSizeKey)
+        : null;
+      if (storedFontSize === 'large' || storedFontSize === 'extra-large') {
+        fontSize = storedFontSize;
+      }
+    } catch {
+      // Storage bloqueado: segue no padrão, sem quebrar a página offline.
+    }
+
+    root.classList.toggle('accessibility-high-contrast', highContrast);
+    root.classList.toggle('accessibility-font-large', fontSize === 'large');
+    root.classList.toggle(
+      'accessibility-font-extra-large',
+      fontSize === 'extra-large',
+    );
+  }
+
+  applyAccessibilityPreferences();
+
+  // Mudança de preferência em outra aba reflete aqui sem recarregar.
+  window.addEventListener('storage', (event) => {
+    if (
+      event.key === null ||
+      event.key === highContrastKey ||
+      event.key === fontSizeKey
+    ) {
+      applyAccessibilityPreferences();
+    }
+  });
+
   const DEFAULT_CONTACTS = {
     portaria: '(27) 3333-4444',
     sindico: '(27) 9999-8888',
@@ -8,14 +55,30 @@
     return typeof value === 'string' && value.trim() ? value.trim() : fallback;
   }
 
-  function setText(id, value) {
+  function setPhone(id, value) {
     const element = document.getElementById(id);
-    if (element) {
-      element.textContent = value;
+    if (!element) return;
+
+    element.textContent = value;
+    const digits = value.replace(/\D/g, '');
+    if (digits) {
+      element.setAttribute(
+        'href',
+        digits.startsWith('55') ? `tel:+${digits}` : `tel:+55${digits}`,
+      );
     }
   }
 
+  // A região aria-live só é reescrita quando o estado muda: o intervalo de
+  // 5s re-renderizando o mesmo texto fazia o leitor de tela repetir
+  // "Você está offline" sem parar.
+  let lastOnlineState = null;
+  let goingHome = false;
+
   function renderStatus(isOnline) {
+    if (isOnline === lastOnlineState) return;
+    lastOnlineState = isOnline;
+
     const statusElement = document.getElementById('status');
     if (!statusElement) return;
 
@@ -25,10 +88,13 @@
     const dot = document.createElement('span');
     dot.className = 'pulse-dot';
     dot.setAttribute('aria-hidden', 'true');
-    statusElement.append(dot, document.createTextNode(isOnline ? ' Conexao restaurada!' : ' Voce esta offline'));
+    statusElement.append(dot, document.createTextNode(isOnline ? ' Conexão restaurada!' : ' Você está offline'));
   }
 
   function goHomeSoon() {
+    if (goingHome) return;
+    goingHome = true;
+
     window.setTimeout(() => {
       window.location.assign('/');
     }, 1000);
@@ -69,8 +135,8 @@
   }
 
   async function loadCriticalData() {
-    setText('portaria-phone', DEFAULT_CONTACTS.portaria);
-    setText('sindico-phone', DEFAULT_CONTACTS.sindico);
+    setPhone('portaria-phone', DEFAULT_CONTACTS.portaria);
+    setPhone('sindico-phone', DEFAULT_CONTACTS.sindico);
 
     if (!('caches' in window)) {
       return;
@@ -82,8 +148,8 @@
 
       if (contactsResponse) {
         const contacts = await contactsResponse.json();
-        setText('portaria-phone', textValue(contacts?.portaria, DEFAULT_CONTACTS.portaria));
-        setText('sindico-phone', textValue(contacts?.sindico, DEFAULT_CONTACTS.sindico));
+        setPhone('portaria-phone', textValue(contacts?.portaria, DEFAULT_CONTACTS.portaria));
+        setPhone('sindico-phone', textValue(contacts?.sindico, DEFAULT_CONTACTS.sindico));
       }
 
       const alertsResponse = await cache.match('/offline-data/important-alerts');
@@ -91,7 +157,7 @@
         renderAlerts(await alertsResponse.json());
       }
     } catch (error) {
-      console.error('Erro ao carregar dados criticos:', error);
+      console.error('Erro ao carregar dados críticos:', error);
     }
   }
 
@@ -101,7 +167,12 @@
       return;
     }
 
-    window.alert('Ainda sem conexao. Tente novamente em alguns instantes.');
+    // Sem alert do navegador: o retorno vai para a região aria-live.
+    const feedback = document.getElementById('reconnect-feedback');
+    if (feedback) {
+      feedback.textContent =
+        'Ainda sem conexão. Tente novamente em alguns instantes.';
+    }
   }
 
   window.addEventListener('online', updateConnectionStatus);

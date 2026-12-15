@@ -8,20 +8,38 @@ const read = (relativePath: string) =>
 
 describe("accessibility presentation boundary", () => {
   it("applies persisted accessibility classes on the document root", () => {
-    // A raiz publica enxuta foi removida: o runtime unico delega ao shell,
-    // que monta o AccessibilityProvider em toda rota.
+    // Runtime unico delega ao shell completo (AccessibilityProvider) e
+    // ao shell publico enxuto (modulo puro de preferencias, sem provider).
     const runtime = read("src/app/components/AppRuntime.tsx");
     const shell = read("src/app/components/FullAppRuntimeShell.tsx");
+    // AppRuntime virou so o roteador lazy; quem monta a superficie
+    // publica enxuta e o PublicRuntimeShell. Sem aplicar aqui, fonte
+    // grande/alto contraste persistidos so valiam no runtime completo
+    // e a home publica voltava ao padrao. O shell publico usa o modulo
+    // puro de preferencias, sem montar o AccessibilityProvider.
+    const publicShell = read("src/app/components/PublicRuntimeShell.tsx");
     const provider = read(
       "src/shared/components/accessibility/AccessibilityProvider.tsx",
     );
 
     expect(runtime).toContain("RoutedAppRuntime");
     expect(shell).toContain("<AccessibilityProvider>");
+    expect(runtime).not.toContain("document.body");
+    expect(publicShell).toContain("useLayoutEffect");
+    expect(publicShell).toContain(
+      "applyAccessibilityPreferences(\n        document.documentElement,\n        readAccessibilityPreferences(),",
+    );
+    expect(publicShell).toContain("subscribeAccessibilityPreferences");
+    expect(publicShell).not.toContain("<AccessibilityProvider");
+    expect(publicShell).not.toContain(
+      "components/accessibility/AccessibilityProvider",
+    );
     expect(provider).toContain(
       "applyAccessibilityPreferences(document.documentElement",
     );
-    expect(runtime).not.toContain("document.body");
+    expect(publicShell).not.toContain(
+      "applyAccessibilityPreferences(document.body",
+    );
     expect(provider).not.toContain(
       "applyAccessibilityPreferences(document.body",
     );

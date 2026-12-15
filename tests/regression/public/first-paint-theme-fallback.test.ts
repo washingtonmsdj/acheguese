@@ -26,7 +26,7 @@ describe("refresh first paint", () => {
         .find((directive) => directive.startsWith("script-src ")) ?? "";
 
     expect(html).toContain(
-      '<html lang="pt-BR" class="light" data-theme-storage-key="acheguese-theme">',
+      '<html lang="pt-BR" class="light" data-theme-storage-key="acheguese-theme" data-accessibility-high-contrast-storage-key="accessibility-high-contrast" data-accessibility-font-size-storage-key="accessibility-font-size">',
     );
     expect(html).toContain(
       '<script src="/theme-init.js" data-theme-bootstrap></script>',
@@ -38,7 +38,7 @@ describe("refresh first paint", () => {
     expect(fs.existsSync(path.join(ROOT, "public/theme-init.js"))).toBe(true);
 
     expect(themeInit).toContain("root.dataset.themeStorageKey");
-    expect(themeInit).toContain("window.localStorage.getItem(storageKey)");
+    expect(themeInit).toContain("window.localStorage.getItem(key)");
     expect(themeInit).toContain('root.classList.toggle("dark", isDark)');
     expect(themeInit).toContain('root.classList.toggle("light", !isDark)');
 
