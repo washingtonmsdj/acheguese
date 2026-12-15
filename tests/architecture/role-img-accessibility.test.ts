@@ -43,7 +43,7 @@ describe("role img accessibility", () => {
         .readFileSync(file, "utf8")
         .match(/role=(?:"img"|\{[^}]*"img")/g);
       if (matches) {
-        found[path.relative(ROOT, file)] = matches.length;
+        found[path.relative(ROOT, file).split(path.sep).join("/")] = matches.length;
       }
     }
     expect(found).toEqual(CLASSIFIED_ROLE_IMG);
