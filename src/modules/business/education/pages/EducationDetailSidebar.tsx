@@ -26,6 +26,7 @@ import {
 } from '@/core/business/services/BusinessProfileReportService';
 import { ReportReasonDialog } from '@/core/moderation';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 type EducationDetailSidebarProps = {
   handleLeadSubmit: (formData: LeadFormData) => Promise<void>;
@@ -163,7 +164,7 @@ export function EducationDetailSidebar({
   const focusLeadForm = (trackingLabel: string) => {
     trackEnrollmentCTAClick(trackingLabel);
     const form = document.getElementById('education-lead-form');
-    form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    form?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     const nameInput = document.getElementById('fullName');
     if (nameInput instanceof HTMLElement) {
       nameInput.focus({ preventScroll: true });

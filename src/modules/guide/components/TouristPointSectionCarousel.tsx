@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { TouristPointCard } from './TouristPointCard';
 import type { TouristPointDisplay } from '../types/presentation';
 import type { LucideIcon } from 'lucide-react';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 interface Props {
   title: string;
@@ -44,7 +45,7 @@ export function TouristPointSectionCarousel({
     const amount = scrollRef.current.clientWidth * 0.7;
     scrollRef.current.scrollBy({
       left: dir === 'left' ? -amount : amount,
-      behavior: 'smooth',
+      behavior: scrollBehavior(),
     });
   };
 

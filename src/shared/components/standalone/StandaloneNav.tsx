@@ -6,6 +6,7 @@ import React from "react";
  */
 
 import { useState } from "react";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { BusinessLogo } from "@/shared/components/ui/business-logo";
@@ -21,7 +22,7 @@ export default function StandaloneNav({ business }: StandaloneNavProps) {
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id);
     if (element) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
+      element.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
       setMobileMenuOpen(false);
     }
   };

@@ -39,6 +39,7 @@ import { MessageCirclePlus } from "lucide-react";
 
 import { SPACING } from "@/core/community/components/styles/communityDesignSystem";
 import { getRecordValue } from "@/shared/utils/recordLookup";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 const SORT_ICONS: Record<CommunityFeedSortType, React.ElementType> = {
   recent: Clock3,
@@ -177,7 +178,7 @@ export function CommunityFeed({
           "transition-all",
           "duration-500",
         );
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
         window.setTimeout(() => {
           el.classList.remove(
             "ring-2",

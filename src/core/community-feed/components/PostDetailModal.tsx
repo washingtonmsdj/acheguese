@@ -21,6 +21,7 @@ import {
   INLINE_STYLES,
   SPACING,
 } from "@/core/community/components/styles/communityDesignSystem";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 interface PostDetailModalProps {
   isOpen: boolean;
@@ -88,7 +89,7 @@ export function PostDetailModal({
   const focusComments = () => {
     document
       .querySelector("[data-post-comments-panel='true']")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      ?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   };
 
   return (

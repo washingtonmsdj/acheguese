@@ -41,6 +41,7 @@ import type { MenuItemWithRelations } from '../types';
 import { formatBrl } from '../utils/currency';
 import { getRecordValue, setRecordValue } from '@/shared/utils/recordLookup';
 import { isLaunchSurfaceEnabled } from '@/app/config/launchScope';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 type SortMode = 'mais-pedidos' | 'menor-preco' | 'maior-preco';
 
@@ -161,7 +162,7 @@ export default function GastronomyPremiumDetailPage() {
 
     if (!hasCart) {
       document.getElementById('premium-menu-section')?.scrollIntoView({
-        behavior: 'smooth',
+        behavior: scrollBehavior(),
         block: 'start',
       });
       return;

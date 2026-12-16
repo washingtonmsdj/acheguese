@@ -37,6 +37,7 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { ptBR } from "@/shared/utils/dateLocale";
 import { logger } from "@/shared/utils/logger";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 type PostContextType =
   | "civic_report"
@@ -136,7 +137,7 @@ export function DirectMessageModal({
   );
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
   }, [messages.length]);
 
   const handleSendMessage = async () => {

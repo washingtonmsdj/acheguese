@@ -30,6 +30,7 @@ import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritory
 import type { Vaga } from "../types/vagas.types";
 
 import heroImg from "@/assets/empresas-hero.jpg";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 // ── Static data ──────────────────────────────────────────────────────
 
@@ -118,7 +119,7 @@ export default function VagasListingPage({ resolved, activeMemberIds }: VagasLis
   const publishUrl = jobPublicRoutes.publish();
 
   const handleHeroSearch = useCallback(() => {
-    resultsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    resultsSectionRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   }, []);
 
   const handleVagaClick = (vaga: Vaga) => {
