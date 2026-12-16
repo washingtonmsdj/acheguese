@@ -12,7 +12,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { motion, useReducedMotion } from "framer-motion";
-import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
+import { MOTION_DURATION_S, MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { ArrowLeft, Navigation, X, Car } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useMobilidade } from "@/modules/mobility/hooks/useMobilidade";
@@ -209,7 +209,7 @@ function SearchPanel({
             animate={{ rotate: reduceMotion ? 0 : 360 }}
             transition={
               reduceMotion
-                ? { duration: 0 }
+                ? { duration: MOTION_DURATION_S.instant }
                 : { duration: 2, repeat: Infinity, ease: "linear" }
             }
           >
@@ -230,7 +230,7 @@ function SearchPanel({
               animate={{ opacity: reduceMotion ? 1 : [0.3, 1, 0.3] }}
               transition={
                 reduceMotion
-                  ? { duration: 0 }
+                  ? { duration: MOTION_DURATION_S.instant }
                   : { duration: 1.2, repeat: Infinity, delay: i * 0.2 }
               }
             />
@@ -399,7 +399,7 @@ export default function BuscandoMotoristaPage() {
                 }
                 transition={
                   reduceMotion
-                    ? { duration: 0 }
+                    ? { duration: MOTION_DURATION_S.instant }
                     : {
                         duration: 2,
                         repeat: Infinity,
