@@ -6,6 +6,7 @@ import React, {
   useLayoutEffect,
   useState,
 } from "react";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 import {
   applyAccessibilityPreferences,
   persistAccessibilityFontSize,
@@ -78,7 +79,7 @@ export function AccessibilityProvider({
     const element = document.getElementById(elementId);
     if (element) {
       element.focus();
-      element.scrollIntoView({ behavior: "smooth", block: "center" });
+      element.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     }
   };
 

@@ -14,6 +14,7 @@ import {
   FOOD_SECTION_MAX_ITEMS,
   FOOD_SECTION_SCROLL_AMOUNT,
 } from '../constants/ui-limits';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 interface Props {
   title: string;
@@ -44,7 +45,7 @@ export function FoodSectionCarousel({
     if (!scrollRef.current) return;
     scrollRef.current.scrollBy({
       left: direction === 'left' ? -FOOD_SECTION_SCROLL_AMOUNT : FOOD_SECTION_SCROLL_AMOUNT,
-      behavior: 'smooth',
+      behavior: scrollBehavior(),
     });
   };
 

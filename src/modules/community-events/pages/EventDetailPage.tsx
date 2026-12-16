@@ -21,6 +21,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 /** Schema.org Offer de evento gratuito: preco zero e semantica, nao preco de catalogo. */
 const SCHEMA_FREE_OFFER_PRICE = 0;
@@ -305,7 +306,7 @@ export default function EventDetailPage() {
     }
 
     if (!availableFreeTicket) {
-      ticketsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      ticketsSectionRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
       toast({
         title: hasPaidAvailability ? 'Compra indisponivel no app' : 'Sem vagas no momento',
         description: hasPaidAvailability
@@ -316,7 +317,7 @@ export default function EventDetailPage() {
       return;
     }
 
-    ticketsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    ticketsSectionRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     handleSelectTicket(availableFreeTicket.id);
   };
 

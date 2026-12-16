@@ -15,6 +15,7 @@ import { Sparkles } from 'lucide-react';
 import { EventCard } from './EventCard';
 import type { Event } from '../types';
 import { eventPublicRoutes } from '@/core/community-events/routes/eventPublicRoutes';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 interface EventRelatedProps {
   currentEvent: Event;
@@ -78,7 +79,7 @@ export function EventRelated({
 
   const handleEventClick = (eventId: string) => {
     navigate(getEventUrl(eventId));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   if (relatedEvents.length === 0) {

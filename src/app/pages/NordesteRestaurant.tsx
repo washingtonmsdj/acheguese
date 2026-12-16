@@ -41,6 +41,7 @@ import {
   type Picks,
   type ResolvedLine,
 } from "./nordeste/useCart";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 type Cart = ReturnType<typeof useCart>;
 type Checkout = {
@@ -255,7 +256,7 @@ function CartPanel({ place, menu, cart, checkout, idle }: { place: FoodPlace; me
   const doneRef = useRef<HTMLDivElement>(null);
   /* a confirmação aparece acima do rodapé fixo: traz para a vista */
   useEffect(() => {
-    if (done) doneRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (done) doneRef.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }, [done]);
   const delivery = menu.delivery;
   /* Taxa suja (negativa/NaN) vira "a combinar", igual a mensagem do pedido. */

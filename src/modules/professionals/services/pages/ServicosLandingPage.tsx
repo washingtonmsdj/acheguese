@@ -46,6 +46,7 @@ import type { ProfessionalItem } from "@/modules/professionals/services/domain/p
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 
 import heroImg from "@/assets/servicos-hero.jpg";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 // ── Dados estáticos ──────────────────────────────────────────────────
 
@@ -366,7 +367,7 @@ export default function ServicosLandingPage({
   }, [initialLoading, professionals]);
 
   const handleHeroSearch = useCallback(() => {
-    resultsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    resultsSectionRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   }, []);
 
   const handleProfessionalClick = useCallback(

@@ -57,6 +57,7 @@ import {
   SUPPORT_PATH,
 } from "@/shared/constants/legal";
 import { useToast } from "@/shared/hooks/use-toast";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 type UserConsent = UserConsentRecord;
 
@@ -619,8 +620,8 @@ export default function PrivacySettingsPage() {
                   </div>
                   {!consentsError ? (
                     <div className="mt-1 border-t border-territory-border">
-                      <LinkRow icon={<Cookie className="h-5 w-5" aria-hidden="true" />} title="Cookies e permissões" onClick={() => document.getElementById("privacy-more")?.scrollIntoView({ behavior: "smooth" })} />
-                      <LinkRow icon={<MapPin className="h-5 w-5" aria-hidden="true" />} title="Uso da localização" description="A permissão do dispositivo continua sob controle do navegador." onClick={() => document.getElementById("privacy-more")?.scrollIntoView({ behavior: "smooth" })} />
+                      <LinkRow icon={<Cookie className="h-5 w-5" aria-hidden="true" />} title="Cookies e permissões" onClick={() => document.getElementById("privacy-more")?.scrollIntoView({ behavior: scrollBehavior() })} />
+                      <LinkRow icon={<MapPin className="h-5 w-5" aria-hidden="true" />} title="Uso da localização" description="A permissão do dispositivo continua sob controle do navegador." onClick={() => document.getElementById("privacy-more")?.scrollIntoView({ behavior: scrollBehavior() })} />
                     </div>
                   ) : null}
                 </Surface>

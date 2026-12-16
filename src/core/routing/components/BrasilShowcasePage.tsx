@@ -38,6 +38,7 @@ import {
   groupCitiesByState,
 } from './BrasilShowcasePage.model';
 import { useBrasilShowcaseAdminAccess } from './useBrasilShowcaseAdminAccess';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 export function BrasilShowcasePage() {
   const navigate = useNavigate();
@@ -59,7 +60,7 @@ export function BrasilShowcasePage() {
 
   const scrollTo = (id: string) => {
     if (id.startsWith('#') && id.length > 1) {
-      document.getElementById(id.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById(id.slice(1))?.scrollIntoView({ behavior: scrollBehavior() });
     }
   };
 

@@ -44,6 +44,7 @@ import { EntityStatus } from "@/shared/types/enums";
 import { locationContextStore } from "@/core/location/stores/LocationContextStore";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 import "./CriarEmpresaPage.css";
 
 interface DayHoursValue {
@@ -122,7 +123,7 @@ function focusFieldById(field?: string) {
   const el = document.getElementById(field);
   if (!el) return;
 
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
   if (typeof (el as HTMLElement).focus === "function") {
     (el as HTMLElement).focus();
   }
@@ -206,7 +207,7 @@ export default function CriarEmpresaPage({
     if (pendingFocus === "slug") {
       const advanced = document.querySelector<HTMLDetailsElement>(".bcr-advanced");
       advanced?.setAttribute("open", "");
-      advanced?.scrollIntoView({ behavior: "smooth", block: "center" });
+      advanced?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     }
     focusFieldById(pendingFocus);
     setPendingFocus(null);
@@ -360,7 +361,7 @@ export default function CriarEmpresaPage({
     form.clearErrors(["phone", "location_id", "address_street", "postal_code"]);
     setStep1Attempted(false);
     setCurrentStep(2);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const step1ErrorMessages = [
@@ -375,7 +376,7 @@ export default function CriarEmpresaPage({
     }
     form.clearErrors("location_id");
     setCurrentStep(3);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const handleNextStep2 = () => {
@@ -392,7 +393,7 @@ export default function CriarEmpresaPage({
 
     form.clearErrors(["phone", "location_id"]);
     setCurrentStep(4);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const createSubmissionInFlightRef = useRef(false);

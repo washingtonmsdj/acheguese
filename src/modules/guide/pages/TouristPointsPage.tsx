@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { SORT_OPTIONS, CATEGORY_LABELS, type TouristPointCategory, type TouristPointSortKey } from '../types/categories';
 import { toTouristPointDisplay, type TouristPointDisplay } from '../types/presentation';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 // ============================================================================
 // TYPES
@@ -218,7 +219,7 @@ export default function TouristPointsPage() {
 
   const handleHeroSearch = useCallback(() => {
     setVisibleCount(12);
-    resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    resultsSectionRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   }, []);
 
   const getDetailUrl = useCallback((point: { slug: string; location?: { geographic_path: string } | null }) => 

@@ -62,6 +62,7 @@ import {
   type SortOption,
   type ViewMode,
 } from './EventsListPage.model';
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 
 export interface EventsListPageProps {
@@ -160,7 +161,7 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const pageTitle = useMemo(() => getEventsListPageTitle(resolved), [resolved]);

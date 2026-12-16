@@ -52,6 +52,7 @@ import type {
   OpenStatus,
   Product,
 } from "@/modules/business/company/sections/types";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 import "./TerritoryBusinessDetail.css";
 
@@ -214,7 +215,7 @@ export function TerritoryBusinessDetail({
       window.history.pushState(null, "", nextHash);
     }
     setActiveSection(sectionId);
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   };
   const isSecondarySection = activeSection === "fotos"
     || activeSection === "localizacao"
@@ -235,7 +236,7 @@ export function TerritoryBusinessDetail({
     const activeLink = navigation?.querySelector<HTMLElement>(`a[href="#${activeSection}"]`);
     if (!navigation || !activeLink || navigation.scrollWidth <= navigation.clientWidth) return;
     const nextLeft = activeLink.offsetLeft - (navigation.clientWidth - activeLink.offsetWidth) / 2;
-    navigation.scrollTo({ left: Math.max(0, nextLeft), behavior: "smooth" });
+    navigation.scrollTo({ left: Math.max(0, nextLeft), behavior: scrollBehavior() });
   }, [activeSection]);
 
   return (
