@@ -134,7 +134,7 @@ describe("Sentry lazy module boundary", () => {
           ) {
             // The facade modules themselves are the only static SDK
             // importers, and both are reached only via dynamic import.
-            const relative = path.relative(ROOT, absolute);
+            const relative = path.relative(ROOT, absolute).split(path.sep).join("/");
             if (
               relative !== "src/shared/config/sentryCore.ts" &&
               relative !== "src/shared/config/sentryReplay.ts"
