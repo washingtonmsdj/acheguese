@@ -20,7 +20,7 @@ import {
   DEFAULT_TILE_STYLE,
   MAP_DEFAULT_CENTER_LNGLAT,
 } from "@/shared/config/mapDefaults";
-import { useRobustGeolocation } from "@/shared/hooks";
+import { useRobustGeolocation } from "@/shared/hooks/useRobustGeolocation";
 import type { GeolocationCoords } from "@/shared/hooks/useRobustGeolocation";
 
 interface LocationPickerSheetProps {

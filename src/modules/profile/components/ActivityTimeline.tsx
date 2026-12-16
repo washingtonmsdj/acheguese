@@ -35,7 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/ui/select";
-import { InfiniteScrollTrigger } from "@/shared/components/ui";
+import { InfiniteScrollTrigger } from "@/shared/components/ui/InfiniteScrollTrigger";
 import type {
   ActivityItem,
   ActivityMetadata,

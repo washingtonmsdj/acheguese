@@ -9,7 +9,7 @@
 import React from 'react';
 import { Button } from '@/shared/components/ui/button';
 import { MapPin, Loader2 } from 'lucide-react';
-import { useRobustGeolocation } from '@/shared/hooks';
+import { useRobustGeolocation } from '@/shared/hooks/useRobustGeolocation';
 
 export interface NearbyToggleProps {
   /** Estado atual (ativo/inativo) */
