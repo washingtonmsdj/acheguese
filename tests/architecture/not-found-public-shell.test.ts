@@ -35,8 +35,10 @@ describe("NotFound public shell", () => {
     expect(page).toContain('import { Link, useLocation } from "react-router-dom";');
     expect(page).toContain('<Link\n          to="/"');
     expect(page).not.toContain('<a href="/"');
-    expect(page).toContain("trackError(");
-    expect(page).toContain("metadata: { pathname: location.pathname }");
+    // 404 é navegação, não exceção: breadcrumb + mensagem amostrada via
+    // trackNotFound (pathname sanitizado lá dentro), nunca captureException.
+    expect(page).toMatch(/trackNotFound\(\s*location\.pathname\s*\)/);
+    expect(page).not.toMatch(/trackError\s*\(/);
   });
 
   it("projects the public fallback from canonical territory tokens", () => {
