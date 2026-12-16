@@ -42,7 +42,14 @@ describe("SEO onda 29 — TerritorialSEO emite os 3 schemas com portoes", () => 
 
   it("breadcrumb nasce do builder SSOT com nomes reais", () => {
     expect(seo).toContain("buildTerritorialBreadcrumbItems(resolved, canonicalUrl, module)");
-    expect(seo).toContain("getTerritorialModuleLabel(module)");
+    // O rotulo do modulo e resolvido dentro do builder SSOT
+    // (territorialBreadcrumb.ts), nao no TerritorialSEO — ler a fonte
+    // certa, senao a trava fica stale apontando para texto ausente.
+    const breadcrumb = readFileSync(
+      "src/core/routing/seo/territorialBreadcrumb.ts",
+      "utf8",
+    );
+    expect(breadcrumb).toContain("getTerritorialModuleLabel(module)");
   });
 
   it("geo do Place so com coordenadas finitas do metadata", () => {

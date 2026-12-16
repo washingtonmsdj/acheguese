@@ -46,8 +46,15 @@ describe('repository root artifact governance', () => {
     expect(workflow).toContain(
       'git fetch --no-tags --depth=1 origin "main:refs/remotes/origin/main"',
     );
-    expect(workflow).toContain('git checkout -B main refs/remotes/origin/main');
-    expect(workflow).toContain('refreshing once before a final push');
+    // A automacao nao escreve direto na main: cria branch propria a
+    // partir da main atual e abre PR sujeito aos gates normais.
+    expect(workflow).toContain(
+      'git checkout -B $env:SYNC_BRANCH refs/remotes/origin/main',
+    );
+    expect(workflow).toContain(
+      'This automation never writes directly to main',
+    );
+    expect(workflow).not.toContain('git checkout -B main');
     expect(workflow).toContain('- acheguese-heavy-windows');
     expect(workflow).toContain('- remote-only');
     expect(workflow).not.toContain('ubuntu-latest');

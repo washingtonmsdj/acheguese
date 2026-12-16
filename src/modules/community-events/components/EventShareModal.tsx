@@ -18,7 +18,6 @@ import {
   MessageCircle,
   Facebook,
   Twitter,
-  Instagram,
   QrCode,
   Mail
 } from 'lucide-react';

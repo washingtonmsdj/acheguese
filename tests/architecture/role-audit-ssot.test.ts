@@ -57,7 +57,7 @@ describe("G4 role audit SSOT", () => {
 
     const renewSection = service.slice(renewStart, historyStart);
     expect(migration).toContain("AFTER INSERT OR UPDATE ON user_roles");
-    expect(renewSection).toContain("expires_at: params.newExpiresAt");
+    expect(renewSection).toContain("newExpiresAt: params.newExpiresAt,");
     expect(renewSection).not.toContain("logRoleHistory");
     expect(service).not.toContain("private async logRoleHistory(");
   });

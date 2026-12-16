@@ -24,7 +24,7 @@ describe("Business creation committed before optional media setup", () => {
     expect(createPage).toContain("disabled={isCreating || creationOutcomeUncertain}");
     expect(createPage).toContain("Conferir minhas empresas");
     expect(createPage).toContain("navigate(businessManagementRoutes.list())");
-    expect(hook).toContain("toast.warning(error.message)");
+    expect(hook).toMatch(/toast\.warning\(getFriendlyErrorMessage\(error\)\);/);
   });
 
   it("creates the business only through the canonical owner", () => {

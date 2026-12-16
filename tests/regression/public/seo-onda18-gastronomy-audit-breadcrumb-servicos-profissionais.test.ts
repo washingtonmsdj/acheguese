@@ -61,8 +61,8 @@ describe("SEO gastronomy audit + breadcrumb servicos/profissionais (onda 18)", (
     const page = read(
       "src/modules/professionals/pages/ProfissionalPublicPage.tsx",
     );
-    expect(page).toContain(
-      'const professionalRobots = moduleSeoRobots("services");',
+    expect(page).toMatch(
+      /const professionalRobots = moduleSeoRobots\(\s*"services"/,
     );
     expect(page).toContain(
       '<meta name="robots" content={professionalRobots} />',

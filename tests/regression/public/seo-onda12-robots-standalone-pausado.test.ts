@@ -63,7 +63,7 @@ describe("SEO robots standalone pausado + gastronomia premium/landing (onda 12)"
     const detail = read(
       "src/modules/business/education/pages/EducationDetailPage.tsx",
     );
-    expect(detail).toContain("moduleSeoRobots('education')");
+    expect(detail).toMatch(/moduleSeoRobots\(\s*'education'/);
     const explorer = read(
       "src/modules/business/education/pages/EducationExplorerPage.tsx",
     );
@@ -74,7 +74,7 @@ describe("SEO robots standalone pausado + gastronomia premium/landing (onda 12)"
     const premium = read(
       "src/modules/business/gastronomy/pages/GastronomyPremiumDetailPage.tsx",
     );
-    expect(premium).toContain("moduleSeoRobots('gastronomy')");
+    expect(premium).toMatch(/moduleSeoRobots\(\s*'gastronomy'/);
     expect(premium).toContain('property="og:title"');
     expect(premium).toContain('name="twitter:card"');
     // Banner real da empresa; sem banner, fallback de marca.

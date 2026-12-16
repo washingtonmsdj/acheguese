@@ -47,7 +47,7 @@ describe("notification Realtime statistics failure boundary", () => {
   });
 
   it("does not apply stats after an account switch", () => {
-    expect(hook).toContain("if (activeUserIdRef.current === user.id) {");
+    expect(hook).toContain("activeUserIdRef.current === user.id &&");
     expect(hook).toContain("setStats((current) => ({ ...current, ...statsData }));");
   });
 });

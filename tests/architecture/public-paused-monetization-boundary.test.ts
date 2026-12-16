@@ -189,12 +189,14 @@ describe("public paused monetization boundary", () => {
   });
 
   it("preserves already-granted premium capabilities without exposing a purchase path", () => {
-    expect(businessShell).toContain(
-      'const showPremiumManagement = showBilling || Boolean(premiumUrl)',
-    );
-    expect(businessOverview).toContain(
-      'const showPremiumManagement = showBilling || Boolean(premiumUrl)',
-    );
+    // Shell/overview nao expoem mais entrada de gestao premium nem URL
+    // de compra; o is_premium ja concedido segue propagado para a URL
+    // publica no shell, sem caminho de compra nessas superficies.
+    expect(businessShell).toContain("is_premium: business.is_premium,");
+    expect(businessShell).not.toContain("showPremiumManagement");
+    expect(businessOverview).not.toContain("showPremiumManagement");
+    expect(businessShell).not.toContain("premiumUrl");
+    expect(businessOverview).not.toContain("premiumUrl");
     expect(premiumSite).toContain("if (!isPremiumEnabled && !showBilling)");
     expect(premiumSite).toContain(
       "Este recurso não está habilitado para esta empresa no lançamento atual.",

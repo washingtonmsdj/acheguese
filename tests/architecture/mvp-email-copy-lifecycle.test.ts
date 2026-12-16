@@ -17,8 +17,11 @@ function welcomeTemplateBlock(): string {
 }
 
 describe("MVP welcome email copy", () => {
-  it("keeps paused Services and Jobs out of the welcome promise", () => {
-    expect(lifecycle).toContain('services: { status: "paused" }');
+  it("keeps paused Jobs out of the welcome promise", () => {
+    // Services foi ativado pela decisao do dono de 2026-12-13; a copy de
+    // boas-vindas segue sem prometer servicos/oportunidades, e Jobs
+    // continua pausado fora da promessa.
+    expect(lifecycle).toContain('services: { status: "active" }');
     expect(lifecycle).toMatch(/jobs:\s*\{[\s\S]*?status: "paused"/);
 
     const welcome = welcomeTemplateBlock();

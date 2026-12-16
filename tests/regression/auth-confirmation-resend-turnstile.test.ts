@@ -52,9 +52,18 @@ describe("signup confirmation resend Turnstile contract", () => {
     expect(confirmationPage).not.toContain(
       "state?.email?.trim().toLowerCase() || journeyContext.email",
     );
-    expect(confirmationPage).not.toContain(
-      "state?.redirectTo ?? journeyContext.returnTo, \"/\"",
+    // O fallback de router state só pode entrar pelo wrapper seguro: a
+    // ocorrência única do padrão é a que está dentro de
+    // resolveSafeInternalPath(...) com fallback "/". Uma segunda ocorrência
+    // (fora do wrapper) reprova pela contagem.
+    expect(confirmationPage).toMatch(
+      /resolveSafeInternalPath\(\s*hasCanonicalJourneyContext\s*\?\s*journeyContext\.returnTo\s*:\s*state\?\.redirectTo \?\? journeyContext\.returnTo,\s*"\/",\s*\)/,
     );
+    expect(
+      confirmationPage.match(
+        /state\?\.redirectTo \?\? journeyContext\.returnTo/g,
+      ),
+    ).toHaveLength(1);
   });
 
   it("does not claim a new email was sent when confirmation came from login", () => {

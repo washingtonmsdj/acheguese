@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Bookmark, ChevronDown, Compass, GraduationCap, HeartPulse, LocateFixed, Map, MapPin, MoreHorizontal, Navigation, Search, ShoppingCart, SlidersHorizontal, Star, Store, UtensilsCrossed, Wrench, X, type LucideIcon } from "lucide-react";
 import { useTerritorialContextOptional } from "@/core/routing/components/TerritorialLayout";
@@ -183,7 +182,6 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
 
   return (
     <div className={`nb-page${isGoodForProximity ? "" : " nb-page--awaiting-location"}`}>
-      <Helmet><title>Perto de mim — {locationName}</title><meta name="description" content={`Encontre empresas e serviços perto de você em ${locationName}.`} /></Helmet>
       <div className="nb-container">
         <section className={`nb-location-strip${isGoodForProximity ? " nb-location-strip--resolved" : ""}`}>
           {!isGoodForProximity ? <><div className="nb-location-prompt"><strong>Onde você quer buscar?</strong><small>Informe um endereço ou use sua localização atual.</small></div><form className="nb-address-picker" onSubmit={(event) => { event.preventDefault(); const nextAddress = addressInput.trim(); if (hasValidAddressInput) setAddressRequest(`${nextAddress}, ${locationName}`); }}><label htmlFor="nb-address"><MapPin /><input id="nb-address" value={addressInput} onChange={(event) => setAddressInput(event.target.value)} placeholder="Digite seu endereço ou CEP" /></label><button type="submit" disabled={!hasValidAddressInput || addressLoading}>{addressLoading ? "Buscando…" : "Usar endereço"}</button></form></> : <div className="nb-location-summary"><span><MapPin /></span><div><small>Buscando perto de:</small><strong>{proximityLocationName}</strong><p>{savedReference?.type === "gps" ? "GPS ativado" : "Endereço definido"}</p></div><button className="nb-edit-location" type="button" onClick={() => { setAddressInput(""); setAddressRequest(""); setLocationEditorOpen(true); }}>Editar</button></div>}

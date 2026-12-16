@@ -145,7 +145,7 @@ describe("driver dashboard contract", () => {
   });
 
   it("keeps geolocation UI free of hardcoded dispatch and feedback timing promises", () => {
-    expect(geolocationButton).toContain("regras operacionais vigentes");
+    expect(geolocationButton).toMatch(/regras\s+operacionais vigentes/);
     expect(geolocationButton).toContain("TIMEOUTS.ANIMATION_DELAY_VERY_LONG");
     expect(geolocationButton).not.toContain("5km");
     expect(geolocationButton).not.toContain("Match Inteligente");

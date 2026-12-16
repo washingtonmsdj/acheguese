@@ -30,10 +30,10 @@ describe('admin-get-user-auth-summary contract', () => {
     const loader = readFileSync(LOADER, 'utf8');
 
     expect(loader).toContain('const summary = data?.summary');
-    expect(loader).toContain('email: summary.email ?? null');
+    expect(loader).toContain('email: nullableString(summary.email),');
     expect(loader).toContain('emailConfirmed: summary.emailConfirmed === true');
-    expect(loader).toContain('createdAt: summary.createdAt ?? null');
-    expect(loader).toContain('lastSignInAt: summary.lastSignInAt ?? null');
+    expect(loader).toContain('createdAt: nullableString(summary.createdAt),');
+    expect(loader).toContain('lastSignInAt: nullableString(summary.lastSignInAt),');
 
     expect(loader).not.toContain('data.email_confirmed_at');
     expect(loader).not.toContain('data.created_at');

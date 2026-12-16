@@ -29,7 +29,8 @@ describe("responsive account concept contract", () => {
     expect(notifications).toContain("Canais");
     expect(notifications).toContain("Neste dispositivo");
     expect(notifications).toContain("Tipos de aviso");
-    expect(notifications).toContain("Interações da comunidade");
+    expect(notifications).toContain('label="Interações"');
+    expect(notifications).toContain('description="Mensagens e interações da sua conta."');
     expect(notifications).toContain("Atualizações do sistema");
     expect(notifications).toContain("Horário de silêncio");
     expect(notifications).toContain("Frequência dos avisos");

@@ -68,7 +68,7 @@ export function DriverDeliveriesLayout() {
   return (
     <div className="space-y-4">
       {!shell.canAcceptDeliveryOffers ? (
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-700 dark:text-amber-400">
+        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-400">
           O perfil atual nao esta habilitado para entregas.
         </div>
       ) : null}

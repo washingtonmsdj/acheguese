@@ -51,12 +51,22 @@ describe("production dependency audit gate", () => {
       packageLock.packages?.["node_modules/maplibre-gl"]?.version,
     ).toBe("6.4.1");
 
-    for (const packagePath of [
-      "node_modules/postcss-nested/node_modules/postcss-selector-parser",
-      "node_modules/tailwindcss/node_modules/postcss-selector-parser",
-    ]) {
-      expect(packageLock.packages?.[packagePath]?.version).toBe("6.1.4");
-    }
+    // O override é a autoridade da versão corrigida: toda cópia no
+    // lockfile (raiz ou aninhada) precisa ser exatamente ele. Pin de
+    // cópia aninhada antiga (6.1.4) ficou stale quando o override
+    // 6.1.6 hoistou a única cópia — e era mais fraco que o override.
+    const selectorParserOverride =
+      packageJson.overrides?.["postcss-selector-parser"];
+    expect(selectorParserOverride).toBe("6.1.6");
+    const selectorParserCopies = Object.entries(packageLock.packages ?? {})
+      .filter(([packagePath]) =>
+        packagePath.endsWith("node_modules/postcss-selector-parser"),
+      )
+      .map(([, entry]) => entry.version);
+    expect(selectorParserCopies.length).toBeGreaterThan(0);
+    expect(new Set(selectorParserCopies)).toEqual(
+      new Set([selectorParserOverride]),
+    );
   });
 
   it("keeps the full-tree high/critical gate while reporting production moderate+ separately", () => {
@@ -69,7 +79,20 @@ describe("production dependency audit gate", () => {
       "npm audit --omit=dev --audit-level=moderate",
     );
     expect(workflow).toContain("npm audit --audit-level=high");
+    // O workflow evoluiu de dois steps de audit para captura crua +
+    // validador de residuais governados; travar a cadeia inteira,
+    // incluindo o resumo que reprova se qualquer gate falhar.
+    expect(workflow).toContain(
+      "Run npm audit (production moderate+ gate)",
+    );
+    expect(workflow).toContain(
+      "Capture npm audit (full tree high and critical)",
+    );
+    expect(workflow).toContain(
+      "node tools/security/validate-npm-audit-residuals.mjs npm-audit-full.json",
+    );
     expect(workflow).toContain("npm audit (production moderate+)");
-    expect(workflow).toContain("npm audit (full tree high/critical)");
+    expect(workflow).toContain("npm audit (full tree residual-aware gate)");
+    expect(workflow).toContain("NPM_FULL_RESIDUAL_OUTCOME");
   });
 });

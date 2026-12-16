@@ -30,8 +30,8 @@ describe("SEO breadcrumb gastronomia/listas + rotas orfas (onda 17)", () => {
     const premium = read(
       "src/modules/business/gastronomy/pages/GastronomyPremiumDetailPage.tsx",
     );
-    expect(premium).toContain(
-      "const gastronomyRobots = moduleSeoRobots('gastronomy');",
+    expect(premium).toMatch(
+      /const gastronomyRobots = moduleSeoRobots\(\s*'gastronomy'/,
     );
     expect(premium).toContain(
       '<meta name="robots" content={gastronomyRobots} />',

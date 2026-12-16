@@ -30,19 +30,34 @@ describe('LGPD Edge rollout preflight', () => {
     const preflight = readFileSync(PREFLIGHT, 'utf8');
     const handler = readFileSync(DELETE_HANDLER, 'utf8');
 
-    const provenStaleMarkers = [
+    // O handler foi reescrito e parte dos marcadores legados saiu, mas o
+    // preflight segue fail-closed: marcadores restantes no handler e a
+    // certificacao de purge ausente mantem ready=false.
+    const remainingStaleMarkers = [
       ".from('user_deletion_schedule')",
+      'granted: false',
+    ];
+    const removedLegacyMarkers = [
       ".eq('owner_id', userId)",
       ".eq('passenger_id', userId)",
       'document_number: null',
-      'granted: false',
       'is_valid: false',
     ];
 
-    for (const marker of provenStaleMarkers) {
+    for (const marker of remainingStaleMarkers) {
       expect(handler).toContain(marker);
       expect(preflight).toContain(marker);
     }
+    for (const marker of removedLegacyMarkers) {
+      expect(handler).not.toContain(marker);
+      expect(preflight).toContain(marker);
+    }
+    expect(handler).not.toContain(
+      'const LGPD_PURGE_IMPLEMENTATION_COMPLETE = true;',
+    );
+    expect(preflight).toContain(
+      "'const LGPD_PURGE_IMPLEMENTATION_COMPLETE = true;'",
+    );
   });
 
   it('keeps rewritten export blocked by certification even after legacy markers are removed', () => {
@@ -108,8 +123,9 @@ describe('LGPD Edge rollout preflight', () => {
   it('only becomes ready when stale markers, required markers and matrix checks all pass', () => {
     const source = readFileSync(PREFLIGHT, 'utf8');
 
-    expect(source).toContain(
-      'const ready = staleMarkers.length === 0 && missingMarkers.length === 0 && exportMatrix.ready;',
+    // Ready exige tambem a matriz de purge, nao so export/marcadores.
+    expect(source).toMatch(
+      /const ready =\s*staleMarkers\.length === 0 &&\s*missingMarkers\.length === 0 &&\s*exportMatrix\.ready &&\s*purgeMatrix\.ready;/,
     );
     expect(source).toContain('missingMarkers');
     expect(source).toContain('exportMatrixReady');
@@ -121,7 +137,10 @@ describe('LGPD Edge rollout preflight', () => {
     const deleteBlock = source.split("'user-delete-account': Object.freeze({")[1]
       ?.split("'user-export-data': Object.freeze({")[0];
 
-    expect(deleteBlock).toContain('requiredMarkers: Object.freeze([])');
+    expect(deleteBlock).toContain(
+      "'const LGPD_PURGE_IMPLEMENTATION_COMPLETE = true;'",
+    );
+    expect(deleteBlock).toContain('requiresPurgeMatrix: true');
     expect(deleteBlock).toContain('requiresExportMatrix: false');
   });
 
