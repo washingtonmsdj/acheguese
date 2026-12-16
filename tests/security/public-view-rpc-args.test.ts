@@ -17,6 +17,8 @@ describe("track-public-view RPC dispatch safety", () => {
     expect(publicViewBroker).toContain("supabaseAdmin.rpc(functionName, rpcArgs)");
     expect(publicViewBroker).not.toContain("VIEW_COUNTER_RPCS");
     expect(publicViewBroker).not.toContain("argName");
-    expect(publicViewBroker).not.toContain("[entityType]");
+    // Computed argument name {[entityType]: ...} stays banned; the
+    // counterRpc[entityType] lookup itself is the Phase Core broker.
+    expect(publicViewBroker).not.toMatch(/\{\s*\[entityType\]\s*:/);
   });
 });

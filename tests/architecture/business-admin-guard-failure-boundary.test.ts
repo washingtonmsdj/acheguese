@@ -17,7 +17,7 @@ describe("Business Central fail-closed guard error boundary", () => {
 
   it("does not redirect on authorization service failure or reveal management UI", () => {
     expect(guard).toContain("if (!accessReady || accessError) return;");
-    expect(guard).toContain("if (businessError || accessError) {");
+    expect(guard).toContain("if (!loadingBusiness && (businessError || accessError)) {");
     expect(guard).toContain('role="alert"');
     expect(guard).toContain("Tentar novamente");
     expect(guard).toContain("if (accessError) void retryAccess();");

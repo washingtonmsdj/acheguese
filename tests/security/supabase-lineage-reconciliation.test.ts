@@ -165,7 +165,11 @@ describe("Supabase lineage reconciliation contract", () => {
     expect(inspectJob).toContain("--remote-json");
     expect(inspectJob).not.toContain("SUPABASE_DB_PASSWORD");
     expect(inspectJob).not.toContain("migration list --linked");
-    expect(inspectJob).not.toContain("migration repair ");
+    // Comando de repair, não a menção em prosa ("migration repair, SQL
+    // push") do echo do job read-only: literal com espaço final era
+    // contornado pela normalização do scanner (negative-bypass revelado
+    // quando a fonte via constante passou a mapear).
+    expect(inspectJob).not.toContain("migration repair @versions");
     expect(inspectJob).not.toContain("db push ");
     expect(inspectJob).not.toContain("functions deploy ");
 

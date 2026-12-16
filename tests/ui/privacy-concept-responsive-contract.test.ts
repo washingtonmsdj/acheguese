@@ -20,7 +20,8 @@ describe("privacy concept responsive contract", () => {
     expect(privacy).toContain("Medição de uso");
     expect(privacy).toContain("Ofertas e novidades");
     expect(privacy).toContain("Cookies e permissões");
-    expect(privacy).toContain("Localização neste dispositivo");
+    expect(privacy).toContain('title="Uso da localização"');
+    expect(privacy).toContain('description="A permissão do dispositivo continua sob controle do navegador."');
     expect(privacy).toContain("Gerenciar em Meus perfis");
     expect(privacy).toContain("Exportar meus dados");
     expect(privacy).toContain("Histórico de consentimentos");

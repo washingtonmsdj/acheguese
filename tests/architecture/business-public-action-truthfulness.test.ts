@@ -6,19 +6,25 @@ const page = readFileSync(
   resolve(process.cwd(), "src/app/pages/EmpresaDetailLandingPage.tsx"),
   "utf8",
 );
+const detail = readFileSync(
+  resolve(
+    process.cwd(),
+    "src/modules/business/company/pages/TerritoryBusinessDetail.tsx",
+  ),
+  "utf8",
+);
 
 describe("business public action truthfulness", () => {
-  it("only reports a copied phone after clipboard success", () => {
-    expect(page).toContain("const handleCopyPhone = async () =>");
-    expect(page).toContain("if (!navigator.clipboard?.writeText)");
-    expect(page).toContain("await navigator.clipboard.writeText(phone)");
-    expect(page).toContain('toast.success("Telefone copiado!")');
-    expect(page).toContain('toast.error("Não foi possível copiar o telefone.")');
-
-    const writeIndex = page.indexOf("await navigator.clipboard.writeText(phone)");
-    const successIndex = page.indexOf('toast.success("Telefone copiado!")');
-    expect(writeIndex).toBeGreaterThan(-1);
-    expect(successIndex).toBeGreaterThan(writeIndex);
+  it("does not claim a copied phone without a copy action", () => {
+    // A superficie ativa nao copia telefone: o detalhe expoe link tel:
+    // validado (buildTelUrl). Sem acao de copiar, nenhum sucesso de copia
+    // pode ser anunciado; se a acao voltar, o sucesso so pode vir depois
+    // do await do clipboard, como no share abaixo.
+    expect(detail).toContain("const phoneHref = buildTelUrl(phone);");
+    expect(page).not.toContain("handleCopyPhone");
+    expect(page).not.toMatch(/toast\.success\("Telefone copiado!"\)/);
+    expect(detail).not.toMatch(/toast\.success\("Telefone copiado!"\)/);
+    expect(detail).not.toContain("navigator.clipboard.writeText(phone)");
   });
 
   it("does not turn native-share cancellation into a clipboard action", () => {

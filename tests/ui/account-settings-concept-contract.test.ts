@@ -141,7 +141,9 @@ describe("account settings concept contract", () => {
     expect(security).toContain('location.hash === "#mfa"');
     expect(security).toContain('title="Dados de acesso"');
     expect(security).toContain('title="Alterar e-mail de acesso"');
-    expect(security).toContain('title="Alterar senha"');
+    expect(security).toContain('title={passwordActionLabel}');
+    expect(security).toContain('? "Alterar senha"');
+    expect(security).toContain(': "Criar senha"');
     expect(security).toContain('title="Adicione uma camada de proteção"');
     expect(security).toContain('eyebrow="Configurar autenticação"');
     expect(security).toContain("ACCOUNT_PATHS.mfa");
@@ -167,13 +169,14 @@ describe("account settings concept contract", () => {
     expect(identities).toContain('providers.includes("google")');
   });
 
-  it("does not ask for a current password that the authenticated update flow never verifies", () => {
+  it("does not ask for a current password; reauthentication uses an emailed code when required", () => {
     expect(passwordForm).toContain("ResetPasswordFormSchema");
     expect(passwordForm).toContain('autoComplete="new-password"');
     expect(passwordForm).not.toContain('id="current-password"');
     expect(passwordForm).not.toContain('autoComplete="current-password"');
     expect(passwordForm).toContain("Crie uma senha forte e que você não use em outros serviços.");
-    expect(security).toContain("updatePassword(data.newPassword)");
+    expect(security).toContain("await updatePassword(\n        data.newPassword,\n        passwordReauthRequired ? passwordNonce.trim() : undefined,\n      );");
+    expect(security).toContain("requestPasswordReauthentication()");
   });
 
   it("keeps accessibility preferences on the canonical runtime owner", () => {

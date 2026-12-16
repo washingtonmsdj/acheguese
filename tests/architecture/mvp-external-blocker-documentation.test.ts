@@ -25,8 +25,13 @@ describe("MVP external dependency documentation", () => {
     expect(execution).toContain("### #445 — Vercel / identidade de release");
     expect(execution).toContain("### #649 — Business / Endereço e idempotência");
     expect(execution).toContain("MVP NÃO HOMOLOGADO");
-    expect(nextSteps).toContain("**#305 e #445 estão abertos**");
-    expect(nextSteps).toContain("broker SQL/Address com testes negativos (#649)");
+    // #445 fechou em 13/11/2026; os blockers abertos sao #305 e #660,
+    // e #649 aguarda implantacao/certificacao do broker ja integrado.
+    expect(nextSteps).toContain("**#305 e #660 estão abertos**");
+    expect(nextSteps).toMatch(
+      /implantar e certificar[^\n]*broker SQL\/Address \(#649\)/,
+    );
+    expect(nextSteps).not.toContain("**#305 e #445 estão abertos**");
   });
 
   it("preserves release identity semantics while gates are open", () => {
@@ -41,12 +46,16 @@ describe("MVP external dependency documentation", () => {
 
     expect(execution).toContain("`exact/equivalent`");
     expect(execution).toContain("Ignored Build Step");
-    expect(execution).toContain("fingerprint");
     expect(execution).toContain("deployment `READY` + smoke");
-    expect(execution).toContain("regressão de infraestrutura reabre o gate");
-    expect(execution).toContain("somente paths classificados como **skippable**");
-    expect(execution).toContain("incluindo este `EXECUCAO_MAIN_ONLY.md`");
-    expect(nextSteps).toContain("paths explicitamente classificados como skippable");
-    expect(nextSteps).toContain("`EXECUCAO_MAIN_ONLY.md`, exigem nova prova de release");
+    expect(execution).toContain("regressão crítica reabre o gate");
+    // Fingerprint/skippable vivem hoje no NEXT-STEPS, com a mesma regra:
+    // documento critico de governanca exige nova prova de release.
+    expect(nextSteps).toContain("equivalência de fingerprint");
+    expect(nextSteps).toContain(
+      "somente paths explicitamente classificados como skippable",
+    );
+    expect(nextSteps).toContain(
+      "como `EXECUCAO_MAIN_ONLY.md`, exigem nova prova de release",
+    );
   });
 });

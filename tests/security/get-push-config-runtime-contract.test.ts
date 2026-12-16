@@ -22,6 +22,6 @@ describe("get-push-config public runtime contract", () => {
 
   it("keeps method and rate-limit guards", () => {
     expect(source).toContain("requireHttpMethod");
-    expect(source).toContain("rateLimitMiddleware(req, 100, 60_000)");
+    expect(source).toContain("rateLimitMiddleware(req, 100, 60_000, ALLOWED_METHODS)");
   });
 });

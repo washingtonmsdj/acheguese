@@ -72,7 +72,8 @@ describe("SEO admin gate + BreadcrumbList standalone (onda 16)", () => {
 
   it("educação e ponto turístico emitem BreadcrumbList com o gate da entidade", () => {
     const edu = read("src/modules/business/education/pages/EducationDetailPage.tsx");
-    expect(edu).toContain("moduleSeoRobots('education').startsWith('index')");
+    expect(edu).toMatch(/moduleSeoRobots\(\s*'education'/);
+    expect(edu).toMatch(/educationRobots\.startsWith\(\s*'index'/);
     expect(edu).toContain("generateBreadcrumbSchema");
     const tour = read("src/modules/guide/pages/TouristPointDetailPage.tsx");
     expect(tour).toContain("const touristBreadcrumbSchema = touristAttractionSchema");

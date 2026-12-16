@@ -53,7 +53,7 @@ describe("canonical ride share token model", () => {
     );
 
     expect(mapper).not.toContain("ride.share_token");
-    expect(mapper).toContain("share_token: null");
+    expect(mapper).not.toMatch(/share_token\s*:/);
     expect(runtime).not.toContain('.eq("share_token", token)');
     expect(readQueries).not.toMatch(/export async function getRideByShareToken/);
     expect(queriesFacade).not.toContain("getRideByShareToken");

@@ -58,7 +58,7 @@ describe("account privacy safety contract", () => {
 
   it("shows scheduled deletion details without pretending the DPO page is the status detail view", () => {
     expect(privacy).toContain("Ver detalhes");
-    expect(privacy).toContain("Data informada para processamento");
+    expect(privacy).toContain("Data registrada no pedido: {scheduledDate}. Essa data não confirma processamento automático.");
     expect(privacy).toContain("O serviço não informou uma data de processamento neste momento.");
     expect(privacy).toContain("Falar com proteção de dados");
     expect(privacy).toContain("navigate(DATA_PROTECTION_CONTACT_PATH)");

@@ -238,7 +238,7 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h2 className="text-xs font-semibold text-white sm:text-sm">Categorias</h2>
-                  <span className="text-xs text-white/40">{visibleGroups.length} visiveis</span>
+                  <span className="text-xs text-white/55">{visibleGroups.length} visiveis</span>
                 </div>
                 <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2">
                   <div className="flex items-center justify-between gap-1 rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[11px]">

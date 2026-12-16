@@ -44,7 +44,11 @@ describe("Classified Messaging SSOT", () => {
   });
 
   it("keeps presentation surfaces out of the core messaging owner", () => {
-    for (const directory of ["components", "hooks", "pages"]) {
+    // hooks/ existe de proposito: useCommunityDirectMessages e o hook de
+    // dados da mensageria comunitaria, dono core/messaging (guard
+    // community-direct-messaging-ssot afirma o caminho). Apresentacao
+    // classificada (components/pages) segue fora.
+    for (const directory of ["components", "pages"]) {
       expect(existsSync(resolve(root, `src/core/messaging/${directory}`))).toBe(false);
     }
   });
@@ -86,9 +90,17 @@ describe("Classified Messaging SSOT", () => {
 
   it("keeps classified messaging lifecycle in the app composition root", () => {
     for (const source of [detailPage, sellerContactBar, sellerPage]) {
-      expect(source).not.toContain("@/app/config/launchScope");
       expect(source).not.toContain("communityCommunication");
+      // launchScope nas paginas e gate de SEO (noIndex/structuredData);
+      // quem decide o chat interno e a prop da raiz de composicao.
+      expect(source).not.toMatch(
+        /(?:internalMessagingEnabled|showInternalChat)\s*=\s*[^;\n]*isLaunchSurfaceEnabled/,
+      );
     }
+    expect(detailPage).toContain("noIndex={");
+    expect(sellerPage).toContain(
+      'noIndex={!isLaunchSurfaceEnabled("classifieds")}',
+    );
 
     expect(detailPage).toContain("internalMessagingEnabled = false");
     expect(detailPage).toContain("const showInternalChat = internalMessagingEnabled");

@@ -17,7 +17,8 @@ describe("public search real-data boundary", () => {
     expect(page).toContain("enabled: searchEnabled");
     expect(page).toContain("providerBuckets: activeSearchProviderBuckets");
     expect(page).toContain("documents: results.documents");
-    expect(page).toContain("professionals: results.professionals.map");
+    expect(page).toMatch(/\?\s*results\.professionals\.map\(/);
+    expect(page).toMatch(/activeSearchBucketSet\.has\("professionals"\)/);
     expect(page).toContain('"professional",');
   });
 

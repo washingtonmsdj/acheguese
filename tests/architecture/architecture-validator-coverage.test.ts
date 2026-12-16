@@ -20,6 +20,10 @@ const NON_BLOCKING_VALIDATORS = new Map([
     "tools/architecture/validate-maps-integration.sh",
     "manual Maps V4 pre-deploy checklist; canonical architecture enforcement is validate-maps-architecture.mjs",
   ],
+  [
+    "tools/architecture/validate-guard-literals.mjs",
+    "gate local/manual ate o workflow 04 do dono ligar validate:guard-literals no CI (e o 06 fechar o negative-hit do root-entry); a fiacao do script e travada pelo guard guard-literals-gate selecionado em test:mvp:architecture",
+  ],
 ]);
 
 const VALIDATOR_FILE_RE = /^validate-.*\.(?:ts|mjs|js|sh)$/;
