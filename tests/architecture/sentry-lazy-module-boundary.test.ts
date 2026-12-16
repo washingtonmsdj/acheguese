@@ -61,18 +61,18 @@ describe("Sentry lazy module boundary", () => {
 
     // The integration factory lives only in the lazy module; the config
     // reaches it through a dynamic import and registers it on demand.
-    expect(sentry).not.toContain("replayIntegration(");
+    expect(sentry).not.toMatch(/replayIntegration\s*\(/);
     // A namespace import of @sentry/react would retain every integration
     // export (replay included) in vendor-sentry; the core facade lists
     // only the named functions the config actually uses.
-    expect(sentry).not.toContain('import("@sentry/react")');
-    expect(sentry).toContain('import("./sentryCore")');
+    expect(sentry).not.toMatch(/import\(\s*["']@sentry\/react["']\s*\)/);
+    expect(sentry).toMatch(/import\(\s*["']\.\/sentryCore["']\s*\)/);
     const core = read("src/shared/config/sentryCore.ts");
     expect(core).not.toContain("replayIntegration");
     expect(core).not.toContain("getReplay");
-    expect(sentry).toContain('import("./sentryReplay")');
-    expect(sentry).toContain("Sentry.addIntegration(");
-    expect(replay).toContain("replayIntegration({");
+    expect(sentry).toMatch(/import\(\s*["']\.\/sentryReplay["']\s*\)/);
+    expect(sentry).toMatch(/Sentry\.addIntegration\s*\(/);
+    expect(replay).toMatch(/replayIntegration\s*\(\s*\{/);
     expect(replay).toContain("maskAllText: true");
     expect(replay).toContain("blockAllMedia: true");
 
