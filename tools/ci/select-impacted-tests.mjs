@@ -208,7 +208,7 @@ export function transitiveTestImporters(changed, index, testSet, maxDepth = 8) {
 }
 
 function colocatedTests(changed, testSet) {
-  const dir = dirname(changed);
+  const dir = normalize(dirname(changed)); // dirname do Windows devolve \
   const base = changed.slice(dir.length + 1).replace(/\.[^.]+$/, "");
   const candidates = [];
   for (const suffix of [".spec.ts", ".spec.tsx", ".test.ts", ".test.tsx", ".spec.js", ".test.js"]) {
