@@ -74,8 +74,8 @@ export class FavoritesQueryService {
     const [businessResult, gastronomyResult] = await Promise.all([
       fetchAllRowsInChunks<FavoriteBusinessDataRow, string>(
         [...new Set(businessIds)],
-        (chunk, from, to) =>
-          supabase
+        async (chunk, from, to) => {
+          const { data, error } = await supabase
             .from('business_data')
             .select(`
           id,
@@ -91,7 +91,12 @@ export class FavoritesQueryService {
             .in('id', chunk)
             .eq('status', 'active')
             .order('id', { ascending: true })
-            .range(from, to),
+            .range(from, to);
+          return {
+            data: data as unknown as FavoriteBusinessDataRow[] | null,
+            error,
+          };
+        },
       ),
       fetchAllRowsInChunks<FavoriteGastronomyProfileRow, string>(
         [...new Set(businessIds)],

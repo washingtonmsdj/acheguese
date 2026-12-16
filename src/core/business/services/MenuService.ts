@@ -350,7 +350,7 @@ function mapMenuItem(row: LooseRow, menuId?: string | null): MenuItem {
 async function listCategoryIds(menuId: string): Promise<string[]> {
   const { data, error } = await fetchAllRows<{ id: string }>((from, to) =>
     db
-      .from('menu_categories')
+      .from<{ id: string }>('menu_categories')
       .select('id')
       .eq('menu_id', menuId)
       .order('id', { ascending: true })
@@ -514,7 +514,7 @@ export const MenuService = {
     try {
       const { data, error } = await fetchAllRows<Record<string, unknown>>((from, to) =>
         db
-          .from('menu_categories')
+          .from<Record<string, unknown>>('menu_categories')
           .select('*')
           .eq('menu_id', menuId)
           .order('display_order', { ascending: true })
@@ -708,7 +708,7 @@ export const MenuService = {
 
       const buildQuery = (chunk: string[]) => {
         let query = db
-          .from('menu_items')
+          .from<Record<string, unknown>>('menu_items')
           .select('*', options ? { count: 'exact' } : undefined)
           .in('category_id', chunk);
 
@@ -1097,7 +1097,7 @@ export const MenuService = {
     try {
       const { data, error } = await fetchAllRows<Record<string, unknown>>((from, to) =>
         db
-          .from('menu_item_variants')
+          .from<Record<string, unknown>>('menu_item_variants')
           .select('*')
           .eq('item_id', itemId)
           .order('display_order', { ascending: true })
@@ -1192,7 +1192,7 @@ export const MenuService = {
     try {
       const { data, error } = await fetchAllRows<Record<string, unknown>>((from, to) =>
         db
-          .from('menu_item_addons')
+          .from<Record<string, unknown>>('menu_item_addons')
           .select('*')
           .eq('item_id', itemId)
           .order('display_order', { ascending: true })
