@@ -1,0 +1,425 @@
+diff --git a/src/core/professional/services/__tests__/professional.mappers.spec.ts b/src/core/professional/services/__tests__/professional.mappers.spec.ts
+new file mode 100644
+index 0000000..b6226ad
+--- /dev/null
++++ b/src/core/professional/services/__tests__/professional.mappers.spec.ts
+@@ -0,0 +1,206 @@
++import { describe, expect, it } from "vitest";
++import { mapProfessionalRow } from "../professional.mappers";
++
++describe("mapProfessionalRow trust signals", () => {
++  it("does not promote profile verification to professional verification", () => {
++    const professional = mapProfessionalRow({
++      id: "pro-1",
++      is_verified: null as never,
++      profiles: { verified: true },
++    });
++    expect(professional.is_verified).toBe(false);
++  });
++
++  it("only accepts boolean true as professional verification", () => {
++    expect(
++      mapProfessionalRow({ id: "pro-1", is_verified: "false" as never })
++        .is_verified,
++    ).toBe(false);
++    expect(mapProfessionalRow({ id: "pro-1", is_verified: true }).is_verified).toBe(
++      true,
++    );
++  });
++
++  it("rejects out-of-range rating instead of displaying it as reputation", () => {
++    expect(mapProfessionalRow({ id: "pro-1", rating: 99 }).rating).toBe(0);
++    expect(mapProfessionalRow({ id: "pro-1", rating: -2 }).rating).toBe(0);
++    expect(
++      mapProfessionalRow({ id: "pro-1", rating: null, metadata: { rating: 7 } })
++        .rating,
++    ).toBe(0);
++    expect(mapProfessionalRow({ id: "pro-1", rating: 4.8 }).rating).toBe(4.8);
++  });
++
++  it("rejects negative or fractional review/job counts", () => {
++    const professional = mapProfessionalRow({
++      id: "pro-1",
++      metadata: { total_reviews: -10, total_jobs: 2.5 },
++    });
++    expect(professional.total_reviews).toBe(0);
++    expect(professional.total_jobs).toBe(0);
++    const valid = mapProfessionalRow({
++      id: "pro-1",
++      metadata: { total_reviews: 12, total_jobs: 30 },
++    });
++    expect(valid.total_reviews).toBe(12);
++    expect(valid.total_jobs).toBe(30);
++  });
++});
++
++describe("mapProfessionalRow fail-closed fields (onda 2)", () => {
++  it("rejects impossible experience_years instead of displaying it", () => {
++    expect(mapProfessionalRow({ id: "p", experience_years: -3 }).experience_years).toBeUndefined();
++    expect(mapProfessionalRow({ id: "p", experience_years: 2.5 }).experience_years).toBeUndefined();
++    expect(mapProfessionalRow({ id: "p", experience_years: 9999 }).experience_years).toBeUndefined();
++    expect(mapProfessionalRow({ id: "p", experience_years: Number.NaN }).experience_years).toBeUndefined();
++    expect(mapProfessionalRow({ id: "p", experience_years: 12 }).experience_years).toBe(12);
++    expect(mapProfessionalRow({ id: "p", experience_years: 0 }).experience_years).toBe(0);
++  });
++
++  it("only accepts a complete in-globe coordinate pair", () => {
++    const half = mapProfessionalRow({ id: "p", address: { latitude: -12.97 } });
++    expect(half.latitude).toBeUndefined();
++    expect(half.longitude).toBeUndefined();
++    const out = mapProfessionalRow({
++      id: "p",
++      address: { latitude: -91, longitude: -38.5 },
++    });
++    expect(out.latitude).toBeUndefined();
++    expect(out.longitude).toBeUndefined();
++    const nullIsland = mapProfessionalRow({
++      id: "p",
++      address: { latitude: 0, longitude: 0 },
++    });
++    expect(nullIsland.latitude).toBeUndefined();
++    expect(nullIsland.longitude).toBeUndefined();
++    const valid = mapProfessionalRow({
++      id: "p",
++      address: { latitude: -12.97, longitude: -38.5 },
++    });
++    expect(valid.latitude).toBe(-12.97);
++    expect(valid.longitude).toBe(-38.5);
++  });
++
++  it("never invents public visibility from an unknown or missing value", () => {
++    expect(
++      mapProfessionalRow({ id: "p", visibility: "public" as never }).visibility,
++    ).toBe("private");
++    expect(mapProfessionalRow({ id: "p" }).visibility).toBe("private");
++    expect(
++      mapProfessionalRow({ id: "p", visibility: "public_listed" }).visibility,
++    ).toBe("public_listed");
++    expect(
++      mapProfessionalRow({ id: "p", visibility: "public_unlisted" }).visibility,
++    ).toBe("public_unlisted");
++  });
++
++  it("only boolean true means accepting clients / active", () => {
++    const corrupt = mapProfessionalRow({
++      id: "p",
++      is_accepting_clients: "false" as never,
++    });
++    expect(corrupt.is_accepting_clients).toBe(false);
++    expect(corrupt.status).toBe("inactive");
++    const missing = mapProfessionalRow({ id: "p" });
++    expect(missing.is_accepting_clients).toBe(false);
++    expect(missing.status).toBe("inactive");
++    const active = mapProfessionalRow({ id: "p", is_accepting_clients: true });
++    expect(active.is_accepting_clients).toBe(true);
++    expect(active.status).toBe("active");
++  });
++});
++
++describe("mapProfessionalRow fail-closed fields (onda 3)", () => {
++  it("maps unknown category to outros instead of casting it into the enum", () => {
++    expect(mapProfessionalRow({ id: "p", service_category: "astronauta" }).category).toBe("outros");
++    expect(mapProfessionalRow({ id: "p", service_category: "  Eletricista " }).category).toBe("eletricista");
++    expect(mapProfessionalRow({ id: "p", service_category: "encanador" }).category).toBe("encanador");
++    expect(mapProfessionalRow({ id: "p" }).category).toBe("outros");
++  });
++
++  it("only keeps verified_at as a valid past date on a verified professional", () => {
++    const past = "2026-01-15T12:00:00.000Z";
++    expect(
++      mapProfessionalRow({ id: "p", is_verified: true, verified_at: past }).verified_at,
++    ).toBe(past);
++    expect(
++      mapProfessionalRow({ id: "p", is_verified: true, verified_at: "ontem" }).verified_at,
++    ).toBeUndefined();
++    expect(
++      mapProfessionalRow({ id: "p", is_verified: true, verified_at: "2999-01-01T00:00:00.000Z" })
++        .verified_at,
++    ).toBeUndefined();
++    expect(
++      mapProfessionalRow({ id: "p", is_verified: false, verified_at: past }).verified_at,
++    ).toBeUndefined();
++  });
++
++  it("caps free-text price_range/response_time instead of displaying metadata spam", () => {
++    const spam = "x".repeat(500);
++    expect(mapProfessionalRow({ id: "p", price_range: spam }).price_range).toBeUndefined();
++    expect(mapProfessionalRow({ id: "p", price_range: "  $$  " }).price_range).toBe("$$");
++    expect(
++      mapProfessionalRow({ id: "p", metadata: { response_time: spam } }).response_time,
++    ).toBeUndefined();
++    expect(
++      mapProfessionalRow({ id: "p", metadata: { response_time: " ~1h " } }).response_time,
++    ).toBe("~1h");
++    expect(
++      mapProfessionalRow({ id: "p", price_range: "R$ 100\u0000-200" }).price_range,
++    ).toBeUndefined();
++  });
++});
++
++describe("mapProfessionalRow fail-closed fields (onda 4)", () => {
++  it("caps free-text subcategory/education/availability_notes instead of displaying spam", () => {
++    const spam = "x".repeat(500);
++    expect(mapProfessionalRow({ id: "p", service_subcategory: spam }).subcategory).toBeUndefined();
++    expect(
++      mapProfessionalRow({ id: "p", service_subcategory: "  Residencial " }).subcategory,
++    ).toBe("Residencial");
++    expect(mapProfessionalRow({ id: "p", education: spam }).education).toBeUndefined();
++    expect(mapProfessionalRow({ id: "p", education: " Engenharia Civil — UFBA " }).education).toBe(
++      "Engenharia Civil — UFBA",
++    );
++    expect(mapProfessionalRow({ id: "p", availability_notes: spam }).availability_notes).toBeUndefined();
++    expect(
++      mapProfessionalRow({ id: "p", availability_notes: "Atendo fins de semana" }).availability_notes,
++    ).toBe("Atendo fins de semana");
++    expect(
++      mapProfessionalRow({ id: "p", service_subcategory: "Residencial\u0007" }).subcategory,
++    ).toBeUndefined();
++  });
++
++  it("bounds certifications/languages lists instead of rendering unbounded metadata", () => {
++    const many = Array.from({ length: 40 }, (_, i) => `item-${i}`);
++    expect(mapProfessionalRow({ id: "p", certifications: many }).certifications).toHaveLength(20);
++    expect(
++      mapProfessionalRow({ id: "p", metadata: { languages: many } }).languages,
++    ).toHaveLength(20);
++    expect(
++      mapProfessionalRow({ id: "p", certifications: ["NR-35", "x".repeat(200), "  ", 42] })
++        .certifications,
++    ).toEqual(["NR-35"]);
++    expect(
++      mapProfessionalRow({ id: "p", certifications: [" NR-10 "] }).certifications,
++    ).toEqual(["NR-10"]);
++  });
++
++  it("only keeps available_hours in the { schedule } shape consumers actually read", () => {
++    expect(
++      mapProfessionalRow({ id: "p", available_hours: { schedule: "Seg–Sex, 8h–18h" } })
++        .available_hours,
++    ).toEqual({ schedule: "Seg–Sex, 8h–18h" });
++    expect(mapProfessionalRow({ id: "p", available_hours: {} }).available_hours).toEqual({});
++    expect(
++      mapProfessionalRow({ id: "p", available_hours: { schedule: 42 } }).available_hours,
++    ).toEqual({});
++    expect(
++      mapProfessionalRow({ id: "p", available_hours: { junk: "x".repeat(500) } }).available_hours,
++    ).toEqual({});
++    expect(
++      mapProfessionalRow({ id: "p", available_hours: { schedule: "x".repeat(500) } })
++        .available_hours,
++    ).toEqual({});
++  });
++});
+diff --git a/src/core/professional/services/professional.mappers.ts b/src/core/professional/services/professional.mappers.ts
+index 19ea2f9..5724380 100644
+--- a/src/core/professional/services/professional.mappers.ts
++++ b/src/core/professional/services/professional.mappers.ts
+@@ -58,20 +58,142 @@ function asStringArray(value: unknown): string[] {
+   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+ }
+ 
+-function asNumber(value: unknown, fallback = 0): number {
+-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
++// Trust signals fail closed: a corrupt/legacy value must read as "no signal"
++// (0 / not verified), never as invented reputation.
++function asRating(value: unknown): number {
++  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 5
++    ? value
++    : 0;
++}
++
++function asCount(value: unknown): number {
++  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
+ }
+ 
+ function optionalNumber(value: unknown): number | undefined {
+   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+ }
+ 
++// Displayed as "N anos de experiência": impossible values read as absent,
++// never as invented seniority. DB column is INTEGER CHECK (>= 0).
++function asExperienceYears(value: unknown): number | undefined {
++  return typeof value === "number" &&
++    Number.isInteger(value) &&
++    value >= 0 &&
++    value <= 80
++    ? value
++    : undefined;
++}
++
++// A coordinate is only usable as a complete in-globe pair. Half a pair,
++// out-of-globe values and the (0, 0) null-island default read as absent.
++function asCoordinatePair(
++  latitude: unknown,
++  longitude: unknown,
++): { latitude?: number; longitude?: number } {
++  const lat = optionalNumber(latitude);
++  const lng = optionalNumber(longitude);
++  if (
++    lat === undefined ||
++    lng === undefined ||
++    Math.abs(lat) > 90 ||
++    Math.abs(lng) > 180 ||
++    (lat === 0 && lng === 0)
++  ) {
++    return {};
++  }
++  return { latitude: lat, longitude: lng };
++}
++
++const PROFESSIONAL_VISIBILITIES: ReadonlySet<string> = new Set([
++  "public_listed",
++  "public_unlisted",
++  "private",
++]);
++
++// Unknown/missing visibility must never read as public: fail closed to
++// private. The DB enum is NOT NULL DEFAULT 'public_listed', so anything
++// else here is corrupt/legacy data, not a listing decision.
++function asVisibility(value: unknown): ProfessionalVisibility {
++  return typeof value === "string" && PROFESSIONAL_VISIBILITIES.has(value)
++    ? (value as ProfessionalVisibility)
++    : "private";
++}
++
+ function optionalString(value: unknown): string | undefined {
+   return typeof value === "string" && value.trim().length > 0 ? value : undefined;
+ }
+ 
++const PROFESSIONAL_CATEGORIES: ReadonlySet<string> = new Set([
++  "eletricista",
++  "encanador",
++  "pedreiro",
++  "pintor",
++  "diarista",
++  "tecnico_celular",
++  "mecanico",
++  "chaveiro",
++  "jardineiro",
++  "saude",
++  "beleza",
++  "educacao",
++  "tecnologia",
++  "construcao",
++  "consultoria",
++  "design",
++  "fotografia",
++  "juridico",
++  "contabilidade",
++  "outros",
++]);
++
++// service_category is free TEXT in the DB; an unknown value must not be
++// cast into the enum (filters/labels would treat it as a real category).
++// Unknown/missing reads as the honest "outros" bucket.
++function asCategory(value: unknown): ProfessionalCategory {
++  const normalized =
++    typeof value === "string" ? value.trim().toLowerCase() : "";
++  return PROFESSIONAL_CATEGORIES.has(normalized)
++    ? (normalized as ProfessionalCategory)
++    : "outros";
++}
++
++// verified_at is a trust signal: only a valid, non-future date on a
++// professional who is actually verified. Anything else reads as absent.
++function asVerifiedAt(row: ProfessionalRow): string | undefined {
++  if (row.is_verified !== true || typeof row.verified_at !== "string") {
++    return undefined;
++  }
++  const parsed = Date.parse(row.verified_at);
++  if (!Number.isFinite(parsed) || parsed > Date.now()) return undefined;
++  return row.verified_at;
++}
++
++// price_range/response_time are free-text display labels ("$$", "~1h").
++// Absurd length or control characters are corrupt/spam metadata, not a
++// label: read as absent instead of rendering them.
++function asShortLabel(value: unknown, maxLength: number): string | undefined {
++  if (typeof value !== "string") return undefined;
++  const trimmed = value.trim();
++  if (
++    trimmed.length === 0 ||
++    trimmed.length > maxLength ||
++    /[\u0000-\u001f\u007f]/.test(trimmed)
++  ) {
++    return undefined;
++  }
++  return trimmed;
++}
++
++// Only boolean true means accepting/active. The column is NOT NULL and
++// every read select includes it, so absent/corrupt (e.g. the string
++// "false", truthy in JS) must not invent an active professional.
++function isAcceptingClients(row: ProfessionalRow): boolean {
++  return row.is_accepting_clients === true;
++}
++
+ function statusFromRow(row: ProfessionalRow): ProfessionalStatus {
+-  return row.is_accepting_clients === false ? "inactive" : "active";
++  return isAcceptingClients(row) ? "active" : "inactive";
+ }
+ 
+ function extractPortfolioImages(row: ProfessionalRow): string[] {
+@@ -114,9 +236,8 @@ export function mapProfessionalRow(row: ProfessionalRow): Professional {
+   const territory = extractTerritory(row);
+ 
+   const professionalDataId = row.id ?? "";
+-  const serviceCategory = optionalString(row.service_category) ?? "outros";
+   const name = optionalString(row.professional_name) ?? optionalString(profile?.name) ?? "Profissional";
+-  const metadataRating = asNumber(metadata.rating, 0);
++  const metadataRating = asRating(metadata.rating);
+ 
+   return {
+     professional_data_id: professionalDataId,
+@@ -125,7 +246,7 @@ export function mapProfessionalRow(row: ProfessionalRow): Professional {
+     slug: optionalString(row.slug),
+     name,
+     description: row.description ?? "",
+-    category: serviceCategory as ProfessionalCategory,
++    category: asCategory(row.service_category),
+     subcategory: optionalString(row.service_subcategory),
+     location_id: row.location_id ?? undefined,
+     geographic_path: territory.geographicPath,
+@@ -133,12 +254,11 @@ export function mapProfessionalRow(row: ProfessionalRow): Professional {
+     neighborhood: territory.neighborhood,
+     city: territory.city,
+     state: territory.state,
+-    latitude: optionalNumber(address?.latitude),
+-    longitude: optionalNumber(address?.longitude),
++    ...asCoordinatePair(address?.latitude, address?.longitude),
+     certifications: asStringArray(row.certifications),
+-    experience_years: row.experience_years ?? undefined,
++    experience_years: asExperienceYears(row.experience_years),
+     education: optionalString(row.education),
+-    price_range: optionalString(row.price_range),
++    price_range: asShortLabel(row.price_range, 60),
+     available_hours: asRecord(row.available_hours),
+     logo_url: optionalString(metadata.logo_url),
+     banner_url: optionalString(metadata.banner_url),
+@@ -148,15 +268,18 @@ export function mapProfessionalRow(row: ProfessionalRow): Professional {
+     linkedin: optionalString(socialLinks.linkedin),
+     website: optionalString(socialLinks.website),
+     status: statusFromRow(row),
+-    is_verified: Boolean(row.is_verified ?? profile?.verified),
+-    verified_at: row.verified_at ?? undefined,
+-    is_accepting_clients: row.is_accepting_clients ?? true,
+-    visibility: row.visibility as ProfessionalVisibility | undefined,
++    // SSOT is professional_data.is_verified only. profiles.verified is the
++    // account identity flag; promoting it here forged the professional badge
++    // (and the slug-safety bypass that reads this field).
++    is_verified: row.is_verified === true,
++    verified_at: asVerifiedAt(row),
++    is_accepting_clients: isAcceptingClients(row),
++    visibility: asVisibility(row.visibility),
+     availability_notes: optionalString(row.availability_notes),
+-    rating: row.rating ?? metadataRating,
+-    total_reviews: asNumber(metadata.total_reviews, 0),
+-    total_jobs: asNumber(metadata.total_jobs, 0),
+-    response_time: optionalString(metadata.response_time),
++    rating: row.rating != null ? asRating(row.rating) : metadataRating,
++    total_reviews: asCount(metadata.total_reviews),
++    total_jobs: asCount(metadata.total_jobs),
++    response_time: asShortLabel(metadata.response_time, 40),
+     languages: asStringArray(metadata.languages),
+     created_at: row.created_at ?? new Date(0).toISOString(),
+     updated_at: row.updated_at ?? new Date(0).toISOString(),

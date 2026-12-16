@@ -1,0 +1,58 @@
+diff --git a/src/core/mobility/services/__tests__/directReadProjections.spec.ts b/src/core/mobility/services/__tests__/directReadProjections.spec.ts
+index b9d5304..dccf199 100644
+--- a/src/core/mobility/services/__tests__/directReadProjections.spec.ts
++++ b/src/core/mobility/services/__tests__/directReadProjections.spec.ts
+@@ -12,6 +12,9 @@ const boarding = readProjectFile(
+ const activity = readProjectFile(
+   "src/core/mobility/services/DriverActivityStatsService.ts",
+ );
++const activityAggregates = readProjectFile(
++  "src/core/mobility/services/driverActivityAggregates.ts",
++);
+ 
+ function countOccurrences(source: string, needle: string): number {
+   return source.split(needle).length - 1;
+@@ -57,16 +60,19 @@ describe("entregas: projecoes das leituras diretas fora do mobility.queries (mob
+   });
+ 
+   it("os dois campos da projecao alimentam todos os calculos de duracao", () => {
+-    expect(activity).toContain(
+-      "minutesBetween(ride.started_at, ride.completed_at)",
+-    );
+-    expect(activity).toContain("new Date(ride.completed_at) < since");
++    // Agregacao extraida para driverActivityAggregates (onda 23): o servico
++    // delega e os dois campos da projecao sao os unicos consumidos la.
++    expect(activity).toContain("aggregateCompletedRideSessions(rides)");
++    expect(activityAggregates).toContain("parseValidDate(ride.started_at)");
++    expect(activityAggregates).toContain("parseValidDate(ride.completed_at)");
+   });
+ 
+   it("DriverActivityStatsService recorta a amostra no servidor (motorista + sessao completa)", () => {
+     expect(activity).toContain('.eq("driver_profile_id", driverProfileId)');
+     expect(activity).toContain('.not("started_at", "is", null)');
+     expect(activity).toContain('.not("completed_at", "is", null)');
+-    expect(activity).toContain("DRIVER_ACTIVITY_SESSION_LIMIT");
++    // Paginacao por range() (onda 23) substitui o LIMIT unico de 300.
++    expect(activity).toContain("DRIVER_ACTIVITY_SESSION_PAGE_SIZE");
++    expect(activity).not.toContain("DRIVER_ACTIVITY_SESSION_LIMIT");
+   });
+ });
+diff --git a/src/modules/mobility/__tests__/DriverActivityReadOwnershipG145.test.ts b/src/modules/mobility/__tests__/DriverActivityReadOwnershipG145.test.ts
+index c7cb487..9cd1161 100644
+--- a/src/modules/mobility/__tests__/DriverActivityReadOwnershipG145.test.ts
++++ b/src/modules/mobility/__tests__/DriverActivityReadOwnershipG145.test.ts
+@@ -14,7 +14,13 @@ describe("G145 driver activity read ownership", () => {
+   it("owns the bounded ride-session read in DriverActivityStatsService", () => {
+     expect(activity).toContain('from("ride_requests")');
+     expect(activity).toContain('.select("started_at, completed_at")');
+-    expect(activity).toContain("DRIVER_ACTIVITY_SESSION_LIMIT = 300");
++    // Leitura paginada (onda 23): pagina de 300 via range(), sem LIMIT
++    // silencioso que subnotificava motoristas com mais de 300 corridas.
++    expect(activity).toContain("DRIVER_ACTIVITY_SESSION_PAGE_SIZE = 300");
++    expect(activity).toContain(
++      ".range(from, from + DRIVER_ACTIVITY_SESSION_PAGE_SIZE - 1)",
++    );
++    expect(activity).not.toContain("DRIVER_ACTIVITY_SESSION_LIMIT");
+     expect(activity).not.toContain('select("*")');
+   });
+ 

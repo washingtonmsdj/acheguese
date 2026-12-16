@@ -1,0 +1,280 @@
+diff --git a/src/shared/utils/businessHours.spec.ts b/src/shared/utils/businessHours.spec.ts
+index 4a6ab3f..996325c 100644
+--- a/src/shared/utils/businessHours.spec.ts
++++ b/src/shared/utils/businessHours.spec.ts
+@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
+ 
+ import {
+   getBusinessStatus,
++  getClosingTime,
+   isBusinessOpenNow,
+   isOpenNow as isOpenNowFromText,
+ } from "./businessHours";
+@@ -120,3 +121,90 @@ describe("isOpenNow (texto livre) — sem aberto-por-padrão e com virada", () =
+     expect(isOpenNowFromText("segunda a sexta: 08:00 às 18:00")).toBe(true);
+   });
+ });
++
++describe("getClosingTime (texto) — fechamento do dia atual, não da 1ª faixa", () => {
++  afterEach(() => {
++    vi.useRealTimers();
++  });
++
++  const friSat = [
++    "Sexta: 18:00 às 02:00",
++    "Sábado: 10:00 às 14:00",
++  ].join("\n");
++
++  it("no sábado devolve o fechamento do sábado, não o da sexta (1ª faixa do texto)", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 26, 12, 0, 0)); // sábado 12:00
++
++    expect(getClosingTime(friSat)).toBe("14:00");
++  });
++
++  it("na sexta à noite devolve o fechamento overnight da própria sexta (regressão)", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 20, 0, 0)); // sexta 20:00
++
++    expect(getClosingTime(friSat)).toBe("02:00");
++  });
++
++  it("à 01h do sábado devolve o fechamento da virada da sexta, mesmo com a linha do sábado primeiro", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 26, 1, 0, 0)); // sábado 01:00
++
++    const satFirst = [
++      "Sábado: 10:00 às 14:00",
++      "Sexta: 18:00 às 02:00",
++    ].join("\n");
++
++    expect(getClosingTime(satFirst)).toBe("02:00");
++  });
++
++  it("no domingo, sem expediente no dia, devolve null", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 27, 12, 0, 0)); // domingo 12:00
++
++    expect(getClosingTime(friSat)).toBeNull();
++  });
++
++  it("respeita o intervalo de dias: sábado fora de 'segunda a sexta' devolve null; quarta devolve o fechamento", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 26, 12, 0, 0)); // sábado 12:00
++    expect(getClosingTime("segunda a sexta: 08:00 às 18:00")).toBeNull();
++
++    vi.setSystemTime(new Date(2026, 8, 23, 12, 0, 0)); // quarta 12:00
++    expect(getClosingTime("segunda a sexta: 08:00 às 18:00")).toBe("18:00");
++  });
++
++  it("com duas faixas no dia, devolve o fechamento da faixa vigente ou da próxima — nunca de uma faixa já encerrada", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 12, 30, 0)); // sexta 12:30
++    expect(getClosingTime("Sexta: 11:00 às 15:00 e 18:00 às 22:00")).toBe("15:00");
++
++    vi.setSystemTime(new Date(2026, 8, 25, 16, 0, 0)); // sexta 16:00 (intervalo)
++    expect(getClosingTime("Sexta: 11:00 às 15:00 e 18:00 às 22:00")).toBe("22:00");
++  });
++
++  it("depois que o expediente de hoje encerrou, devolve null em vez do fechamento passado", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 19, 0, 0)); // sexta 19:00
++
++    expect(getClosingTime("Sexta: 08:00 às 18:00")).toBeNull();
++  });
++
++  it("'fechado' em outro dia não anula o fechamento de hoje", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 12, 0, 0)); // sexta 12:00
++
++    const hours = ["Sexta: 08:00 às 18:00", "Sábado: Fechado"].join("\n");
++    expect(getClosingTime(hours)).toBe("18:00");
++  });
++
++  it("fechado hoje devolve null; texto sem dia nomeado vale para hoje (regressão)", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 12, 0, 0)); // sexta 12:00
++
++    expect(getClosingTime("Sexta: Fechado")).toBeNull();
++    expect(getClosingTime("08:00 às 18:00")).toBe("18:00");
++    expect(getClosingTime("")).toBeNull();
++    expect(getClosingTime("Horário sob consulta")).toBeNull();
++  });
++});
+diff --git a/src/shared/utils/businessHours.ts b/src/shared/utils/businessHours.ts
+index 9da789b..60f72ee 100644
+--- a/src/shared/utils/businessHours.ts
++++ b/src/shared/utils/businessHours.ts
+@@ -153,33 +153,56 @@ function extractTimeRanges(
+   return ranges;
+ }
+ 
++interface TextSegmentSchedule {
++  /** Dias a que o trecho se aplica; null = todos os dias. */
++  days: number[] | null;
++  ranges: Array<{ open: string; close: string }>;
++  is24h: boolean;
++}
++
+ /**
+- * Núcleo compartilhado: quebra o texto em trechos (um por linha/segmento),
+- * converte cada faixa para o formato estruturado e delega a decisão
+- * aberto/fechado à SSOT — que resolve overnight e virada de dia.
++ * Parsing compartilhado dos trechos de texto: resolve os dias de cada
++ * trecho e extrai suas faixas. Trechos "fechado" e trechos vazios são
++ * descartados — quem decide aberto/fechado e fechamento é a SSOT a
++ * partir destas faixas, nunca um cálculo solto por trecho.
+  */
+-function isOpenFromTextSegments(segments: string[]): boolean {
+-  const todayIndex = new Date().getDay();
++function parseTextSegments(segments: string[]): TextSegmentSchedule[] {
++  const parsed: TextSegmentSchedule[] = [];
+ 
+   for (const segment of segments) {
+     if (!segment.trim()) continue;
+     if (normalizeText(segment).includes("fechado")) continue;
+ 
+-    const days = resolveSegmentDays(segment);
++    parsed.push({
++      days: resolveSegmentDays(segment),
++      ranges: extractTimeRanges(segment),
++      is24h: /24\s*h/.test(normalizeText(segment)),
++    });
++  }
++
++  return parsed;
++}
++
++/**
++ * Núcleo compartilhado: quebra o texto em trechos (um por linha/segmento),
++ * converte cada faixa para o formato estruturado e delega a decisão
++ * aberto/fechado à SSOT — que resolve overnight e virada de dia.
++ */
++function isOpenFromTextSegments(segments: string[]): boolean {
++  const todayIndex = new Date().getDay();
+ 
++  for (const segment of parseTextSegments(segments)) {
+     // "24 horas" nomeado para o dia atual (ou sem dia nomeado) = aberto.
+-    if (/24\s*h/.test(normalizeText(segment))) {
+-      if (!days || days.includes(todayIndex)) return true;
++    if (segment.is24h) {
++      if (!segment.days || segment.days.includes(todayIndex)) return true;
+       continue;
+     }
+ 
+-    const ranges = extractTimeRanges(segment);
+-    if (ranges.length === 0) continue;
+-
+-    const candidateDays = days ?? SSOT_DAY_KEYS.map((_, index) => index);
++    const candidateDays =
++      segment.days ?? SSOT_DAY_KEYS.map((_, index) => index);
+     for (const day of candidateDays) {
+       const dayKey = SSOT_DAY_KEYS[day];
+-      for (const range of ranges) {
++      for (const range of segment.ranges) {
+         const structured: StructuredBusinessHours = {
+           [dayKey]: { open: range.open, close: range.close, closed: false },
+         };
+@@ -191,6 +214,11 @@ function isOpenFromTextSegments(segments: string[]): boolean {
+   return false;
+ }
+ 
++function timeToMinutes(value: string): number {
++  const [hours, minutes] = value.split(":").map(Number);
++  return hours * 60 + minutes;
++}
++
+ /**
+  * Verifica se o negócio está aberto agora a partir do texto por dia
+  * (uma linha por dia, ex.: "Sexta: 18:00 às 02:00"). A decisão é da SSOT
+@@ -244,37 +272,64 @@ export function isOpenNow(schedule: string): boolean {
+ }
+ 
+ /**
+- * Obtém o horário de fechamento de hoje
++ * Obtém o horário de fechamento vigente (ou o próximo de hoje).
++ *
++ * A versão anterior devolvia o fechamento da PRIMEIRA faixa do texto,
++ * sem olhar o dia atual: no sábado ela anunciava o fechamento da sexta.
++ * Agora o cálculo segue a mesma leitura da SSOT de horários
++ * (`getOpeningStatus`/`getTodaySchedule` em openingHoursHelpers):
++ *
++ * - se o expediente de ontem cruza a meia-noite e ainda está vigente,
++ *   o fechamento é o dessa virada;
++ * - senão, vale a primeira faixa de HOJE que ainda não encerrou
++ *   (a vigente ou a próxima do dia), na ordem de abertura;
++ * - dia sem expediente, fechado hoje, "24 horas" (não há fechamento)
++ *   ou expediente de hoje já encerrado = null.
+  */
+ export function getClosingTime(schedule: string): string | null {
+   if (!schedule) return null;
+ 
+   const now = new Date();
+-  const currentDay = now.getDay();
+-  const dayNames = [
+-    "domingo",
+-    "segunda",
+-    "terça",
+-    "quarta",
+-    "quinta",
+-    "sexta",
+-    "sábado",
+-  ];
+-  const currentDayName = dayNames.at(currentDay) ?? "domingo";
+-  const scheduleLower = schedule.toLowerCase();
+-
+-  if (
+-    scheduleLower.includes("fechado") &&
+-    scheduleLower.includes(currentDayName)
+-  )
+-    return null;
+-
+-  const timePattern = /(\d{1,2}):(\d{2})\s*às\s*(\d{1,2}):(\d{2})/gi;
+-  const matches = [...scheduleLower.matchAll(timePattern)];
+-
+-  if (matches.length > 0) {
+-    const [, , , endHour, endMin] = matches[0];
+-    return `${endHour}:${endMin}`;
++  const todayIndex = now.getDay();
++  const yesterdayIndex = (todayIndex + 6) % 7;
++  const currentMinutes = now.getHours() * 60 + now.getMinutes();
++
++  const segments = parseTextSegments(schedule.split(/[\n;]+/));
++  const appliesTo = (segment: TextSegmentSchedule, day: number) =>
++    !segment.days || segment.days.includes(day);
++
++  // Virada do dia anterior ainda vigente (mesma regra do
++  // getActiveSchedule da SSOT): o fechamento é o da faixa de ontem.
++  for (const segment of segments) {
++    if (!appliesTo(segment, yesterdayIndex)) continue;
++    for (const range of segment.ranges) {
++      const opensAt = timeToMinutes(range.open);
++      const closesAt = timeToMinutes(range.close);
++      if (closesAt < opensAt && currentMinutes <= closesAt) {
++        return range.close;
++      }
++    }
++  }
++
++  const todayRanges: Array<{ open: string; close: string }> = [];
++  for (const segment of segments) {
++    if (!appliesTo(segment, todayIndex)) continue;
++    // "24 horas" hoje = sem horário de fechamento.
++    if (segment.is24h) return null;
++    todayRanges.push(...segment.ranges);
++  }
++
++  todayRanges.sort((a, b) => timeToMinutes(a.open) - timeToMinutes(b.open));
++
++  for (const range of todayRanges) {
++    const opensAt = timeToMinutes(range.open);
++    const closesAt = timeToMinutes(range.close);
++    // Faixa overnight de hoje só encerra amanhã: nunca está encerrada hoje.
++    // Fora isso, a faixa vale se ainda não encerrou (vigente ou por abrir).
++    const effectiveClose = closesAt < opensAt ? closesAt + 24 * 60 : closesAt;
++    if (currentMinutes <= effectiveClose) {
++      return range.close;
++    }
+   }
+ 
+   return null;

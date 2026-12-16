@@ -1,0 +1,58 @@
+diff --git a/src/core/mobility/services/__tests__/mobilityHelpersDuration.spec.ts b/src/core/mobility/services/__tests__/mobilityHelpersDuration.spec.ts
+new file mode 100644
+index 0000000..7fb0ed7
+--- /dev/null
++++ b/src/core/mobility/services/__tests__/mobilityHelpersDuration.spec.ts
+@@ -0,0 +1,27 @@
++import { describe, expect, it } from "vitest";
++import { formatDuration } from "../mobility.helpers";
++
++describe("formatDuration de mobilidade (helpers onda-pc)", () => {
++  it("valores exatos seguem o formato vigente", () => {
++    expect(formatDuration(0)).toBe("0 min");
++    expect(formatDuration(45)).toBe("45 min");
++    expect(formatDuration(60)).toBe("1h");
++    expect(formatDuration(90)).toBe("1h 30min");
++    expect(formatDuration(120)).toBe("2h");
++  });
++
++  it("arredondamento nunca produz 60min: arredonda o total antes de dividir", () => {
++    expect(formatDuration(59.6)).toBe("1h");
++    expect(formatDuration(119.6)).toBe("2h");
++    expect(formatDuration(119.9)).toBe("2h");
++    expect(formatDuration(179.8)).toBe("3h");
++    expect(formatDuration(89.7)).toBe("1h 30min");
++  });
++
++  it("duração sem prova (negativa, NaN, infinita) é fail-closed, nunca texto inválido", () => {
++    expect(formatDuration(-5)).toBe("—");
++    expect(formatDuration(Number.NaN)).toBe("—");
++    expect(formatDuration(Number.POSITIVE_INFINITY)).toBe("—");
++    expect(formatDuration(Number.NEGATIVE_INFINITY)).toBe("—");
++  });
++});
+diff --git a/src/core/mobility/services/mobility.helpers.ts b/src/core/mobility/services/mobility.helpers.ts
+index 6705b80..3d73f3e 100644
+--- a/src/core/mobility/services/mobility.helpers.ts
++++ b/src/core/mobility/services/mobility.helpers.ts
+@@ -27,9 +27,17 @@ export function calculateDistanceKm(lat1: number, lng1: number, lat2: number, ln
+ }
+ 
+ export function formatDuration(minutes: number): string {
+-  if (minutes < 60) return `${Math.round(minutes)} min`;
+-  const hours = Math.floor(minutes / 60);
+-  const remainingMinutes = Math.round(minutes % 60);
++  // Fail-closed: duração sem prova (negativa, NaN ou infinita) não é
++  // duração — devolve o placeholder da UI de mobilidade, nunca texto
++  // como "-5 min", "NaNh" ou "Infinityh".
++  if (!Number.isFinite(minutes) || minutes < 0) return "—";
++  // Arredonda o TOTAL antes de dividir: arredondar o resto separado
++  // produzia "1h 60min" para 119,6 min (o resto 59,6 virava 60 sem
++  // promover a hora).
++  const totalMinutes = Math.round(minutes);
++  if (totalMinutes < 60) return `${totalMinutes} min`;
++  const hours = Math.floor(totalMinutes / 60);
++  const remainingMinutes = totalMinutes % 60;
+   return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}min` : `${hours}h`;
+ }
+ 

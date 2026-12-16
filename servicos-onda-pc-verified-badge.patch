@@ -1,0 +1,96 @@
+diff --git a/src/modules/professionals/services/components/ServiceCard.tsx b/src/modules/professionals/services/components/ServiceCard.tsx
+index 8ec150b..7c1baa7 100644
+--- a/src/modules/professionals/services/components/ServiceCard.tsx
++++ b/src/modules/professionals/services/components/ServiceCard.tsx
+@@ -86,7 +86,10 @@ export const ServiceCard = memo<ServiceCardProps>(
+             </div>
+           )}
+ 
+-          {(professional.rating ?? 0) >= 4.5 && (
++          {/* BadgeCheck é o selo de verificado (mesmo ícone/gate do
++              ProfessionalHeader): condicionado a is_verified, nunca à nota —
++              rating >= 4.5 marcava profissional não verificado como verificado. */}
++          {professional.is_verified && (
+             <div className="absolute left-1 top-1">
+               <BadgeCheck className="h-3.5 w-3.5 fill-primary/20 text-primary" />
+             </div>
+diff --git a/src/modules/professionals/services/pages/ServicosLandingPage.tsx b/src/modules/professionals/services/pages/ServicosLandingPage.tsx
+index 86128b9..151b64a 100644
+--- a/src/modules/professionals/services/pages/ServicosLandingPage.tsx
++++ b/src/modules/professionals/services/pages/ServicosLandingPage.tsx
+@@ -144,10 +144,13 @@ function ProfessionalCard({ pro, index, onClick }: { pro: ProfessionalItem; inde
+           </div>
+         )}
+ 
+-        {/* Verificado badge */}
+-        <div className="absolute top-1 left-1">
+-          <BadgeCheck className="h-3.5 w-3.5 text-primary fill-primary/20" />
+-        </div>
++        {/* Verificado badge — só para profissional verificado (is_verified),
++            como no cabeçalho do detalhe; sem o gate, todo card parecia verificado. */}
++        {pro.is_verified && (
++          <div className="absolute top-1 left-1">
++            <BadgeCheck className="h-3.5 w-3.5 text-primary fill-primary/20" />
++          </div>
++        )}
+       </div>
+ 
+       {/* Conteúdo à direita */}
+diff --git a/tests/regression/services-verified-badge-onda-pc.test.ts b/tests/regression/services-verified-badge-onda-pc.test.ts
+new file mode 100644
+index 0000000..50d495c
+--- /dev/null
++++ b/tests/regression/services-verified-badge-onda-pc.test.ts
+@@ -0,0 +1,52 @@
++import fs from "node:fs";
++import path from "node:path";
++import { describe, expect, it } from "vitest";
++
++const ROOT = process.cwd();
++const read = (relativePath: string) =>
++  fs.readFileSync(path.join(ROOT, relativePath), "utf8");
++
++const LANDING =
++  "src/modules/professionals/services/pages/ServicosLandingPage.tsx";
++const SERVICE_CARD =
++  "src/modules/professionals/services/components/ServiceCard.tsx";
++const HEADER =
++  "src/modules/professionals/services/components/ProfessionalHeader.tsx";
++
++describe("Serviços — selo de verificado só para profissional verificado", () => {
++  it("landing: o BadgeCheck do card é condicionado a pro.is_verified", () => {
++    const source = read(LANDING);
++    const cardStart = source.indexOf("function ProfessionalCard");
++    const cardEnd = source.indexOf("function TopRatedCard");
++    expect(cardStart).toBeGreaterThanOrEqual(0);
++    expect(cardEnd).toBeGreaterThan(cardStart);
++    const card = source.slice(cardStart, cardEnd);
++
++    expect(card).toContain("pro.is_verified &&");
++    const gateIndex = card.indexOf("pro.is_verified &&");
++    const badgeIndex = card.indexOf("BadgeCheck");
++    expect(badgeIndex).toBeGreaterThan(gateIndex);
++  });
++
++  it("ServiceCard: o BadgeCheck não é disparado por nota (rating >= 4.5)", () => {
++    const source = read(SERVICE_CARD);
++
++    expect(source).not.toContain("(professional.rating ?? 0) >= 4.5");
++    expect(source).toContain("professional.is_verified &&");
++    const gateIndex = source.indexOf("professional.is_verified &&");
++    const badgeIndex = source.indexOf("BadgeCheck", gateIndex);
++    expect(badgeIndex).toBeGreaterThan(gateIndex);
++  });
++
++  it("referência: o cabeçalho do detalhe já condiciona o selo a is_verified", () => {
++    const source = read(HEADER);
++    expect(source).toContain("professional.is_verified &&");
++  });
++
++  it("o view-model da listagem expõe is_verified para os cards decidirem", () => {
++    const source = read(
++      "src/modules/professionals/services/domain/professionalViewModels.ts",
++    );
++    expect(source).toContain("is_verified: professional.is_verified");
++  });
++});

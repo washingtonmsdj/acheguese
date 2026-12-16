@@ -1,0 +1,2291 @@
+diff --git a/src/app/components/territory-vivo/TerritoryAdaptiveNavigation.tsx b/src/app/components/territory-vivo/TerritoryAdaptiveNavigation.tsx
+index 8149a18..425d0a8 100644
+--- a/src/app/components/territory-vivo/TerritoryAdaptiveNavigation.tsx
++++ b/src/app/components/territory-vivo/TerritoryAdaptiveNavigation.tsx
+@@ -82,7 +82,7 @@ export function TerritoryAdaptiveNavigation({
+                 >
+                   <Icon className="h-5 w-5" aria-hidden="true" />
+                 </span>
+-                <span className="max-w-full whitespace-nowrap text-[0.5625rem] font-semibold leading-none min-[360px]:text-[0.625rem]">
++                <span className="max-w-full whitespace-nowrap text-[0.625rem] font-semibold leading-none min-[360px]:text-[0.625rem]">
+                   {mode.label}
+                 </span>
+               </Link>
+diff --git a/src/app/pages/EmpresasLandingPage.tsx b/src/app/pages/EmpresasLandingPage.tsx
+index 040ece3..4a0dc9e 100644
+--- a/src/app/pages/EmpresasLandingPage.tsx
++++ b/src/app/pages/EmpresasLandingPage.tsx
+@@ -23,6 +23,7 @@ import {
+   SheetTitle,
+ } from "@/shared/components/ui/sheet";
+ import { normalizeBusinessCategoryId } from "@/shared/taxonomy/businessCategories";
++import { matchesBusinessSearch } from "./businessSearch";
+ import { EmpresasLandingLayout } from "@/app/features/business-landing/pages/EmpresasLandingLayout";
+ import { TerritoryBusinessDirectory } from "@/app/features/business-landing/pages/TerritoryBusinessDirectory";
+ import {
+@@ -294,12 +295,7 @@ export default function EmpresasLandingPage({
+     let result = businessesToShow;
+ 
+     if (searchQuery.trim()) {
+-      const query = searchQuery.trim().toLowerCase();
+-      result = result.filter((business) =>
+-        [business.name, business.category, business.description]
+-          .filter(Boolean)
+-          .some((value) => value.toLowerCase().includes(query)),
+-      );
++      result = result.filter((business) => matchesBusinessSearch(business, searchQuery));
+     }
+ 
+     if (activeCategory !== "all") {
+diff --git a/src/app/pages/__tests__/businessSearch.spec.ts b/src/app/pages/__tests__/businessSearch.spec.ts
+new file mode 100644
+index 0000000..db215e5
+--- /dev/null
++++ b/src/app/pages/__tests__/businessSearch.spec.ts
+@@ -0,0 +1,21 @@
++import { describe, expect, it } from "vitest";
++import { matchesBusinessSearch, normalizeSearchText } from "../businessSearch";
++
++const farmacia = { name: "Farmácia do Bairro", category: "Saúde", description: "Entrega no Nordeste" };
++
++describe("businessSearch", () => {
++  it("ignora acento e caixa", () => {
++    expect(normalizeSearchText("Farmácia SAÚDE")).toBe("farmacia saude");
++    expect(matchesBusinessSearch(farmacia, "farmacia")).toBe(true);
++    expect(matchesBusinessSearch(farmacia, "SAUDE")).toBe(true);
++  });
++  it("exige todos os termos, em campos diferentes", () => {
++    expect(matchesBusinessSearch(farmacia, "farmacia nordeste")).toBe(true);
++    expect(matchesBusinessSearch(farmacia, "farmacia lapa")).toBe(false);
++  });
++  it("busca vazia não filtra e inexistente não inventa", () => {
++    expect(matchesBusinessSearch(farmacia, "  ")).toBe(true);
++    expect(matchesBusinessSearch(farmacia, "padaria")).toBe(false);
++    expect(matchesBusinessSearch({ name: null, category: null, description: null }, "x")).toBe(false);
++  });
++});
+diff --git a/src/app/pages/businessSearch.ts b/src/app/pages/businessSearch.ts
+new file mode 100644
+index 0000000..c00d1b2
+--- /dev/null
++++ b/src/app/pages/businessSearch.ts
+@@ -0,0 +1,19 @@
++export function normalizeSearchText(value: string): string {
++  return value
++    .normalize("NFD")
++    .replace(/[̀-ͯ]/g, "")
++    .toLowerCase()
++    .trim();
++}
++
++export function matchesBusinessSearch(
++  business: { name?: string | null; category?: string | null; description?: string | null },
++  query: string,
++): boolean {
++  const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean);
++  if (terms.length === 0) return true;
++  const haystack = normalizeSearchText(
++    [business.name, business.category, business.description].filter(Boolean).join(" "),
++  );
++  return terms.every((term) => haystack.includes(term));
++}
+diff --git a/src/core/admin/services/AdminCommunityInterestService.ts b/src/core/admin/services/AdminCommunityInterestService.ts
+index 8e94042..00f72b2 100644
+--- a/src/core/admin/services/AdminCommunityInterestService.ts
++++ b/src/core/admin/services/AdminCommunityInterestService.ts
+@@ -10,6 +10,7 @@
+ import { supabase } from "@/integrations/supabase";
+ import { logger } from "@/shared/utils/logger";
+ import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
++import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+ 
+ type ErrorLike = { message?: string | null; code?: string | null } | null;
+ 
+@@ -117,7 +118,7 @@ function applyFilters<T>(
+ ): TableClient<T> {
+   let q = query;
+   if (filters.search && filters.search.trim().length > 0) {
+-    const term = filters.search.trim().replace(/[%_,]/g, "").slice(0, 80);
++    const term = sanitizeForILike(filters.search);
+     q = q.or(
+       `full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%,message.ilike.%${term}%`,
+     );
+diff --git a/src/core/admin/services/AdminMobilityAnalyticsReadService.ts b/src/core/admin/services/AdminMobilityAnalyticsReadService.ts
+index dd02b44..dcfceb9 100644
+--- a/src/core/admin/services/AdminMobilityAnalyticsReadService.ts
++++ b/src/core/admin/services/AdminMobilityAnalyticsReadService.ts
+@@ -31,8 +31,12 @@ type AnalyticsRideTableClient = PromiseLike<{
+ }> & {
+   select(columns: string): AnalyticsRideTableClient;
+   or(filters: string): AnalyticsRideTableClient;
++  order(column: string, options: { ascending: boolean }): AnalyticsRideTableClient;
++  range(from: number, to: number): AnalyticsRideTableClient;
+ };
+ 
++const ANALYTICS_PAGE_SIZE = 1000;
++
+ type AnalyticsRideDbClient = {
+   from(table: "ride_requests"): AnalyticsRideTableClient;
+ };
+@@ -57,6 +61,12 @@ function assertValidStartIso(startIso: string): void {
+  * downloading the entire ride_requests history. No route, address, passenger
+  * identity, notes, metadata, custody payload, or operational presence is read.
+  *
++ * The window set itself is exhausted page by page (stable order by id):
++ * a single PostgREST request silently caps at 1000 rows, which would turn
++ * every stat computed from this list into a number about an arbitrary
++ * subset of the window. An error on any page aborts the read — no partial
++ * window is ever returned as if it were the whole window.
++ *
+  * G104 will replace this implementation with the aggregated admin RPC while
+  * preserving this service as the frontend boundary.
+  */
+@@ -65,17 +75,28 @@ export class AdminMobilityAnalyticsReadService {
+     assertValidStartIso(startIso);
+ 
+     try {
+-      const { data, error } = await analyticsRideDb
+-        .from("ride_requests")
+-        .select(
+-          "status, created_at, updated_at, completed_at, cancelled_at, final_price, actual_fare, driver_profile_id",
+-        )
+-        .or(
+-          `created_at.gte.${startIso},completed_at.gte.${startIso},cancelled_at.gte.${startIso},updated_at.gte.${startIso}`,
+-        );
++      const rows: AdminMobilityAnalyticsRide[] = [];
++
++      for (let from = 0; ; from += ANALYTICS_PAGE_SIZE) {
++        const { data, error } = await analyticsRideDb
++          .from("ride_requests")
++          .select(
++            "status, created_at, updated_at, completed_at, cancelled_at, final_price, actual_fare, driver_profile_id",
++          )
++          .or(
++            `created_at.gte.${startIso},completed_at.gte.${startIso},cancelled_at.gte.${startIso},updated_at.gte.${startIso}`,
++          )
++          .order("id", { ascending: true })
++          .range(from, from + ANALYTICS_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < ANALYTICS_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((row) => ({
++      return rows.map((row) => ({
+         ...row,
+         final_price: parseFareMoney(row.final_price),
+         actual_fare: parseFareMoney(row.actual_fare),
+diff --git a/src/core/admin/services/AdminNotificationsService.ts b/src/core/admin/services/AdminNotificationsService.ts
+index 6940b14..e6a0da7 100644
+--- a/src/core/admin/services/AdminNotificationsService.ts
++++ b/src/core/admin/services/AdminNotificationsService.ts
+@@ -172,11 +172,31 @@ class AdminNotificationsService {
+ 
+   async getStats(): Promise<AdminNotificationStats> {
+     try {
+-      const { data, error } = await supabase
+-        .from(this.TABLE)
+-        .select("user_id, type, priority, read, deleted_at, created_at");
+-
+-      if (error) throw error;
++      // Esgota a tabela pagina a pagina (ordem estavel por
++      // created_at desc + id desc): uma unica requisicao ao
++      // PostgREST corta em 1000 linhas e TODOS os numeros
++      // abaixo (total, lidas, prioridades, janelas de tempo,
++      // usuarios unicos, mapas) eram derivados de ate 1000
++      // notificacoes arbitrarias. Erro em qualquer pagina
++      // cai no fallback zerado do catch — estatistica parcial
++      // nunca se disfarca de completa.
++      const data: NotificationRawRow[] = [];
++      const STATS_PAGE_SIZE = 1000;
++
++      for (let from = 0; ; from += STATS_PAGE_SIZE) {
++        const { data: page, error } = await supabase
++          .from(this.TABLE)
++          .select("user_id, type, priority, read, deleted_at, created_at")
++          .order("created_at", { ascending: false })
++          .order("id", { ascending: false })
++          .range(from, from + STATS_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const rows = (page as NotificationRawRow[]) || [];
++        data.push(...rows);
++        if (rows.length < STATS_PAGE_SIZE) break;
++      }
+ 
+       const now = Date.now();
+       const oneDayAgo = now - 24 * 60 * 60 * 1000;
+diff --git a/src/core/admin/services/MobilityAdminQueryService.ts b/src/core/admin/services/MobilityAdminQueryService.ts
+index dc43b03..2f1f84c 100644
+--- a/src/core/admin/services/MobilityAdminQueryService.ts
++++ b/src/core/admin/services/MobilityAdminQueryService.ts
+@@ -18,8 +18,11 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
+   eq(column: string, value: unknown): TableClient<TRow>;
+   in(column: string, values: readonly unknown[]): TableClient<TRow>;
+   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
++  range(from: number, to: number): TableClient<TRow>;
+ };
+ 
++const MOBILITY_QUERY_PAGE_SIZE = 1000;
++
+ type MobilityAdminDbClient = {
+   from<TRow = Record<string, unknown>>(table: string): TableClient<TRow>;
+ };
+@@ -181,20 +184,38 @@ export class MobilityAdminQueryService {
+     filter?: "pending" | "approved" | "rejected" | "flagged",
+   ): Promise<RawCommunityPost[]> {
+     try {
+-      let query = mobilityDb
+-        .from<CommunityRidePostRow>("community_ride_posts")
+-        .select(
+-          "id, author_profile_id, content, intent, destination, moderation_status, flag_count, interested_count, created_at, moderated_at, moderation_reason",
+-        )
+-        .order("created_at", { ascending: false });
+-
+-      if (filter) {
+-        query = query.eq("moderation_status", filter);
++      // Esgota o conjunto pagina a pagina (ordem estavel por
++      // created_at desc + id desc): uma unica requisicao ao
++      // PostgREST corta em 1000 linhas e os posts alem da
++      // janela sumiam da moderacao em silencio. Erro em
++      // qualquer pagina lanca — lista parcial nao e lista.
++      const rows: CommunityRidePostRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        let query = mobilityDb
++          .from<CommunityRidePostRow>("community_ride_posts")
++          .select(
++            "id, author_profile_id, content, intent, destination, moderation_status, flag_count, interested_count, created_at, moderated_at, moderation_reason",
++          )
++          .order("created_at", { ascending: false })
++          .order("id", { ascending: false });
++
++        if (filter) {
++          query = query.eq("moderation_status", filter);
++        }
++
++        const { data, error } = await query.range(
++          from,
++          from + MOBILITY_QUERY_PAGE_SIZE - 1,
++        );
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
+       }
+ 
+-      const { data, error } = await query;
+-      if (error) throw error;
+-      return (data ?? []).map(mapCommunityPost);
++      return rows.map(mapCommunityPost);
+     } catch (error) {
+       logger.error("MobilityAdminQueryService.getCommunityPosts", error as Error);
+       throw error;
+@@ -203,13 +224,25 @@ export class MobilityAdminQueryService {
+ 
+   static async getPostFlags(postId: string): Promise<RawPostFlag[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<CommunityPostFlagRow>("community_post_flags")
+-        .select("id, reason, description, flagged_by, created_at")
+-        .eq("post_id", postId);
++      const rows: CommunityPostFlagRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<CommunityPostFlagRow>("community_post_flags")
++          .select("id, reason, description, flagged_by, created_at")
++          .eq("post_id", postId)
++          .order("created_at", { ascending: true })
++          .order("id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map(mapPostFlag);
++      return rows.map(mapPostFlag);
+     } catch (error) {
+       logger.error("MobilityAdminQueryService.getPostFlags", error as Error, { postId });
+       throw error;
+@@ -218,10 +251,13 @@ export class MobilityAdminQueryService {
+ 
+   static async getDriversRaw(): Promise<RawDriverProfile[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<DriverDataWithProfileRow>("driver_data")
+-        .select(
+-          `
++      const rows: DriverDataWithProfileRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<DriverDataWithProfileRow>("driver_data")
++          .select(
++            `
+             id,
+             profile_id,
+             rating,
+@@ -229,12 +265,19 @@ export class MobilityAdminQueryService {
+             is_verified,
+             profiles!inner(user_id)
+           `,
+-        )
+-        .order("total_rides", { ascending: false });
++          )
++          .order("total_rides", { ascending: false })
++          .order("profile_id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
+ 
+-      if (error) throw error;
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      return (data ?? [])
++      return rows
+         .map(mapDriverProfile)
+         .filter((driver): driver is RawDriverProfile => Boolean(driver));
+     } catch (error) {
+@@ -253,12 +296,27 @@ export class MobilityAdminQueryService {
+       type RideStatsRow = Pick<RideRequestRow, "status" | "final_price"> & {
+         actual_fare: number | null;
+       };
+-      const { data, error } = await mobilityDb
+-        .from<RideStatsRow>("ride_requests")
+-        .select("status, final_price, actual_fare");
++      // Esgota a tabela pagina a pagina (ordem estavel por id):
++      // os contadores e o valor concluido do AdminMobilityService
++      // sao derivados destas linhas — sobre a janela de 1000,
++      // todos mentiam em silencio.
++      const rows: RideStatsRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<RideStatsRow>("ride_requests")
++          .select("status, final_price, actual_fare")
++          .order("id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((ride) => ({
++      return rows.map((ride) => ({
+         status: ride.status,
+         final_price: parseFareMoney(ride.final_price),
+         actual_fare: parseFareMoney(ride.actual_fare),
+@@ -271,12 +329,29 @@ export class MobilityAdminQueryService {
+ 
+   static async getAllRideRatings(): Promise<{ rating: number }[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<RideRatingRow>("ride_ratings")
+-        .select("rating");
++      // Esgota a tabela pagina a pagina (ordem estavel por id): uma
++      // unica requisicao ao PostgREST corta em 1000 linhas e a
++      // "avaliacao media geral" sairia da media de um subconjunto
++      // arbitrario. Erro em qualquer pagina lanca — media parcial
++      // nao e media. (Correcao da onda 14, perdida na integracao
++      // final e restaurada na onda-pc.)
++      const rows: RideRatingRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<RideRatingRow>("ride_ratings")
++          .select("rating")
++          .order("id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((rating) => ({ rating: rating.rating }));
++      return rows.map((rating) => ({ rating: rating.rating }));
+     } catch (error) {
+       logger.error("MobilityAdminQueryService.getAllRideRatings", error as Error);
+       throw error;
+@@ -289,14 +364,28 @@ export class MobilityAdminQueryService {
+       if (presence.length === 0) return [];
+ 
+       const profileIds = presence.map((row) => row.profile_id);
+-      const { data: capabilities, error } = await mobilityDb
+-        .from<DriverCapabilityRow>("driver_data")
+-        .select("profile_id, can_do_delivery")
+-        .in("profile_id", profileIds);
++      // A leitura por `.in(...)` tambem esgota por paginas: com
++      // mais de 1000 motoristas online, a janela unica marcava
++      // o excedente como `can_do_delivery` falso no mapa.
++      const capabilities: DriverCapabilityRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<DriverCapabilityRow>("driver_data")
++          .select("profile_id, can_do_delivery")
++          .in("profile_id", profileIds)
++          .order("profile_id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        capabilities.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+       const capabilityByProfile = new Map(
+-        (capabilities ?? []).map((row) => [row.profile_id, row]),
++        capabilities.map((row) => [row.profile_id, row]),
+       );
+ 
+       return presence.map((driver) => ({
+@@ -320,27 +409,37 @@ export class MobilityAdminQueryService {
+ 
+   static async getActiveRidesForMap(): Promise<RawActiveRide[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<
+-          Pick<
+-            RideRequestRow,
+-            | "id"
+-            | "status"
+-            | "ride_mode"
+-            | "driver_profile_id"
+-            | "passenger_profile_id"
+-            | "updated_at"
+-            | "created_at"
+-          >
+-        >("ride_requests")
+-        .select(
+-          "id, status, ride_mode, driver_profile_id, passenger_profile_id, updated_at, created_at",
+-        )
+-        .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
+-        .order("updated_at", { ascending: false });
++      type ActiveRideRow = Pick<
++        RideRequestRow,
++        | "id"
++        | "status"
++        | "ride_mode"
++        | "driver_profile_id"
++        | "passenger_profile_id"
++        | "updated_at"
++        | "created_at"
++      >;
++      const rows: ActiveRideRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<ActiveRideRow>("ride_requests")
++          .select(
++            "id, status, ride_mode, driver_profile_id, passenger_profile_id, updated_at, created_at",
++          )
++          .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
++          .order("updated_at", { ascending: false })
++          .order("id", { ascending: false })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((ride) => ({
++      return rows.map((ride) => ({
+         id: ride.id,
+         status: ride.status,
+         ride_mode: ride.ride_mode,
+diff --git a/src/core/admin/services/__tests__/AdminNotificationsMobilityQueryExhaustiveOndaPc.spec.ts b/src/core/admin/services/__tests__/AdminNotificationsMobilityQueryExhaustiveOndaPc.spec.ts
+new file mode 100644
+index 0000000..1c31c22
+--- /dev/null
++++ b/src/core/admin/services/__tests__/AdminNotificationsMobilityQueryExhaustiveOndaPc.spec.ts
+@@ -0,0 +1,466 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++// Admin onda-pc (13/12/2026): a integracao final perdeu DOIS
++// hunks de producao da onda 14 (a spec dela esta vermelha na
++// main: 4 failed / 5 passed — `listWindowRides` e
++// `getAllRideRatings` voltaram a ser consultas unicas), e as
++// superficies irmas abaixo nunca tinham sido auditadas na
++// mesma otica. E a familia de teto silencioso das ondas
++// 6/7/9/10b/11-21: consulta unica sem paginacao — o PostgREST
++// corta em 1000 linhas por requisicao.
++//
++// - `AdminNotificationsService.getStats()` — unico
++//   `.select(...)` sem range nem ordem: total, lidas/nao
++//   lidas, excluidas, prioridades, ultimas 24h/7d, usuarios
++//   unicos e os mapas por tipo/prioridade da tela
++//   AdminNotifications eram derivados de ate 1000
++//   notificacoes arbitrarias.
++// - `MobilityAdminQueryService` — `getCommunityPosts`,
++//   `getPostFlags`, `getDriversRaw`, `getRideStats` e
++//   `getActiveRidesForMap` idem (stats de corridas do
++//   AdminMobilityService, diretorio de motoristas, posts da
++//   comunidade e o mapa operacional derivados da janela);
++//   `getActiveDriversForMap` lia as capacidades
++//   (`can_do_delivery`) dos motoristas online numa unica
++//   consulta `.in(...)`: alem de 1000 online, o excedente
++//   aparecia no mapa com `can_do_delivery` falso.
++//
++// O contrato novo: todas paginam com `.range()` (ordem
++// estavel com desempate) ate esgotar o conjunto filtrado,
++// pelo desenho das ondas anteriores. Erro em qualquer
++// pagina preserva a postura de cada metodo (MobilityAdmin
++// lanca; getStats cai no fallback zerado historico) — nada
++// de numero/lista parcial disfarcado de completo.
++//
++// O fake emula a semantica do PostgREST por tabela —
++// inclusive o teto padrao de 1000 linhas sem range/limit.
++
++type Row = Record<string, unknown>;
++
++type QueryPayload = {
++  data: Row[] | null;
++  error: { message?: string | null } | null;
++  count?: number | null;
++};
++
++const POSTGREST_DEFAULT_MAX_ROWS = 1000;
++
++type TableState = {
++  rows: Row[];
++  queries: number;
++  failAfterQueries: number | null;
++};
++
++const tables = vi.hoisted(() => ({
++  states: new Map<string, TableState>(),
++}));
++
++function tableState(table: string): TableState {
++  let state = tables.states.get(table);
++  if (!state) {
++    state = { rows: [], queries: 0, failAfterQueries: null };
++    tables.states.set(table, state);
++  }
++  return state;
++}
++
++class FakeBuilder implements PromiseLike<QueryPayload> {
++  private filters: Array<(row: Row) => boolean> = [];
++  private orders: Array<{ column: string; ascending: boolean }> = [];
++  private rangeSpec: [number, number] | null = null;
++  private limitValue: number | null = null;
++  private columns = "*";
++  private countExact = false;
++  private headOnly = false;
++
++  constructor(private readonly table: string) {}
++
++  select(columns?: string, options?: { count?: string; head?: boolean }) {
++    this.columns = columns ?? "*";
++    this.countExact = options?.count === "exact";
++    this.headOnly = options?.head === true;
++    return this;
++  }
++
++  eq(column: string, value: unknown) {
++    this.filters.push((row) => row[column] === value);
++    return this;
++  }
++
++  in(column: string, values: readonly unknown[]) {
++    this.filters.push((row) => values.includes(row[column]));
++    return this;
++  }
++
++  is(column: string, value: unknown) {
++    this.filters.push((row) => (row[column] ?? null) === value);
++    return this;
++  }
++
++  order(column: string, options?: { ascending: boolean }) {
++    this.orders.push({ column, ascending: options?.ascending !== false });
++    return this;
++  }
++
++  range(from: number, to: number) {
++    this.rangeSpec = [from, to];
++    return this;
++  }
++
++  limit(value: number) {
++    this.limitValue = value;
++    return this;
++  }
++
++  private execute(): QueryPayload {
++    const state = tableState(this.table);
++    state.queries += 1;
++    if (
++      state.failAfterQueries !== null &&
++      state.queries > state.failAfterQueries
++    ) {
++      return { data: null, error: { message: "falha simulada" }, count: null };
++    }
++
++    const filtered = state.rows.filter((row) =>
++      this.filters.every((matches) => matches(row)),
++    );
++
++    if (this.headOnly) {
++      return {
++        data: null,
++        error: null,
++        count: this.countExact ? filtered.length : null,
++      };
++    }
++
++    const sorted = [...filtered].sort((a, b) => {
++      for (const spec of this.orders) {
++        const av = a[spec.column];
++        const bv = b[spec.column];
++        if (av === bv) continue;
++        const cmp =
++          typeof av === "number" && typeof bv === "number"
++            ? av - bv
++            : String(av ?? "") < String(bv ?? "")
++              ? -1
++              : 1;
++        return spec.ascending ? cmp : -cmp;
++      }
++      return 0;
++    });
++
++    let sliced: Row[];
++    if (this.rangeSpec) {
++      sliced = sorted.slice(this.rangeSpec[0], this.rangeSpec[1] + 1);
++    } else if (this.limitValue !== null) {
++      sliced = sorted.slice(0, this.limitValue);
++    } else {
++      sliced = sorted.slice(0, POSTGREST_DEFAULT_MAX_ROWS);
++    }
++
++    const projected = sliced.map((row) => {
++      const columns = this.columns.trim();
++      if (columns === "*" || columns.includes("(")) return { ...row };
++      const out: Row = {};
++      for (const column of columns.split(",").map((c) => c.trim())) {
++        out[column] = row[column] ?? null;
++      }
++      return out;
++    });
++
++    return {
++      data: projected,
++      error: null,
++      count: this.countExact ? filtered.length : projected.length,
++    };
++  }
++
++  then<TResult1 = QueryPayload, TResult2 = never>(
++    onfulfilled?:
++      | ((value: QueryPayload) => TResult1 | PromiseLike<TResult1>)
++      | null,
++    onrejected?:
++      | ((reason: unknown) => TResult2 | PromiseLike<TResult2>)
++      | null,
++  ): Promise<TResult1 | TResult2> {
++    return Promise.resolve(this.execute()).then(onfulfilled, onrejected);
++  }
++}
++
++vi.mock("@/integrations/supabase", () => ({
++  supabase: {
++    from: (table: string) => new FakeBuilder(table),
++  },
++}));
++
++vi.mock("@/shared/utils/logger", () => ({
++  logger: {
++    info: vi.fn(),
++    warn: vi.fn(),
++    error: vi.fn(),
++    debug: vi.fn(),
++  },
++}));
++
++vi.mock("@/core/infrastructure/edge-functions/edgeFunctionBroker", () => ({
++  invokeNullableSupabaseBroker: vi.fn(async () => null),
++}));
++
++vi.mock("@/core/profiles/services/ProfileService", () => ({
++  profileService: {
++    getAccessibleProfilesByUserIds: vi.fn(async () => []),
++    getProfilesByIds: vi.fn(async () => []),
++  },
++}));
++
++import { adminNotificationsService } from "../AdminNotificationsService";
++import { MobilityAdminQueryService } from "../MobilityAdminQueryService";
++
++function isoAt(base: string, offsetSeconds: number): string {
++  return new Date(Date.parse(base) + offsetSeconds * 1000).toISOString();
++}
++
++const NOW_ISO = new Date().toISOString();
++const OLD_ISO = "2025-01-01T00:00:00.000Z";
++
++beforeEach(() => {
++  tables.states.clear();
++});
++
++describe("AdminNotificationsService.getStats — esgotamento (onda-pc)", () => {
++  it("deriva todas as estatisticas alem do teto de 1000", async () => {
++    const state = tableState("notifications");
++    for (let i = 0; i < 2600; i += 1) {
++      state.rows.push({
++        id: `notif-${i}`,
++        user_id: `user-${i % 130}`,
++        type: i % 2 === 0 ? "system" : "social",
++        priority: i < 100 ? "urgent" : i < 300 ? "high" : "low",
++        read: i % 2 === 0,
++        deleted_at: i < 50 ? NOW_ISO : null,
++        created_at: i < 2000 ? NOW_ISO : OLD_ISO,
++      });
++    }
++
++    const stats = await adminNotificationsService.getStats();
++
++    expect(stats.total).toBe(2600);
++    expect(stats.read).toBe(1300);
++    expect(stats.unread).toBe(1300);
++    expect(stats.deleted).toBe(50);
++    expect(stats.urgentPriority).toBe(100);
++    expect(stats.highPriority).toBe(200);
++    expect(stats.last24h).toBe(2000);
++    expect(stats.last7d).toBe(2000);
++    expect(stats.uniqueUsers).toBe(130);
++    expect(stats.byType).toEqual({ system: 1300, social: 1300 });
++    expect(stats.byPriority.urgent).toBe(100);
++    expect(stats.byPriority.low).toBe(2300);
++  });
++
++  it("erro na segunda pagina cai no fallback zerado — nenhuma estatistica parcial", async () => {
++    const state = tableState("notifications");
++    for (let i = 0; i < 1500; i += 1) {
++      state.rows.push({
++        id: `notif-${i}`,
++        user_id: "user-1",
++        type: "system",
++        priority: "low",
++        read: false,
++        deleted_at: null,
++        created_at: NOW_ISO,
++      });
++    }
++    state.failAfterQueries = 1;
++
++    const stats = await adminNotificationsService.getStats();
++
++    expect(stats.total).toBe(0);
++    expect(stats.uniqueUsers).toBe(0);
++  });
++
++  it("conjunto vazio devolve estatisticas zeradas", async () => {
++    const stats = await adminNotificationsService.getStats();
++    expect(stats.total).toBe(0);
++    expect(stats.byType).toEqual({});
++  });
++});
++
++describe("MobilityAdminQueryService — esgotamento (onda-pc)", () => {
++  it("getCommunityPosts devolve todos os posts, mais recentes primeiro, e o filtro vale sobre o conjunto inteiro", async () => {
++    const state = tableState("community_ride_posts");
++    for (let i = 0; i < 2600; i += 1) {
++      state.rows.push({
++        id: `post-${String(i).padStart(5, "0")}`,
++        author_profile_id: "author-1",
++        content: `Post ${i}`,
++        intent: "offer",
++        destination: "Centro",
++        moderation_status: i < 2300 ? "pending" : "approved",
++        flag_count: 0,
++        interested_count: 0,
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++        moderated_at: null,
++        moderation_reason: null,
++      });
++    }
++
++    const all = await MobilityAdminQueryService.getCommunityPosts();
++    expect(all).toHaveLength(2600);
++    expect(all[0]?.id).toBe("post-02599");
++
++    const pending = await MobilityAdminQueryService.getCommunityPosts("pending");
++    expect(pending).toHaveLength(2300);
++  });
++
++  it("getCommunityPosts lanca quando uma pagina alem da primeira falha", async () => {
++    const state = tableState("community_ride_posts");
++    for (let i = 0; i < 1500; i += 1) {
++      state.rows.push({
++        id: `post-${i}`,
++        author_profile_id: "author-1",
++        content: "x",
++        intent: "offer",
++        destination: "Centro",
++        moderation_status: "pending",
++        flag_count: 0,
++        interested_count: 0,
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++        moderated_at: null,
++        moderation_reason: null,
++      });
++    }
++    state.failAfterQueries = 1;
++
++    await expect(MobilityAdminQueryService.getCommunityPosts()).rejects.toBeTruthy();
++  });
++
++  it("getPostFlags devolve todas as flags do post alem do teto", async () => {
++    const state = tableState("community_post_flags");
++    for (let i = 0; i < 1510; i += 1) {
++      state.rows.push({
++        id: `flag-${i}`,
++        post_id: i < 1500 ? "post-1" : "post-2",
++        reason: "spam",
++        description: null,
++        flagged_by: "user-1",
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++      });
++    }
++
++    const flags = await MobilityAdminQueryService.getPostFlags("post-1");
++    expect(flags).toHaveLength(1500);
++  });
++
++  it("getDriversRaw devolve o diretorio inteiro alem do teto, ordenado por total_rides desc", async () => {
++    const state = tableState("driver_data");
++    for (let i = 0; i < 2300; i += 1) {
++      state.rows.push({
++        id: `dd-${i}`,
++        profile_id: `driver-${String(i).padStart(5, "0")}`,
++        rating: 4.5,
++        total_rides: i,
++        is_verified: true,
++        profiles: { user_id: `user-${i}` },
++      });
++    }
++
++    const drivers = await MobilityAdminQueryService.getDriversRaw();
++
++    expect(drivers).toHaveLength(2300);
++    expect(drivers[0]?.profile_id).toBe("driver-02299");
++    expect(drivers[0]?.total_rides).toBe(2299);
++  });
++
++  it("getRideStats devolve todas as corridas alem do teto", async () => {
++    const state = tableState("ride_requests");
++    for (let i = 0; i < 2600; i += 1) {
++      state.rows.push({
++        id: `ride-${String(i).padStart(5, "0")}`,
++        status: i % 2 === 0 ? "completed" : "cancelled",
++        final_price: 25,
++        actual_fare: null,
++      });
++    }
++
++    const rides = await MobilityAdminQueryService.getRideStats();
++
++    expect(rides).toHaveLength(2600);
++    expect(rides.filter((r) => r.status === "completed")).toHaveLength(1300);
++    expect(rides[0]?.final_price).toBe(25);
++  });
++
++  it("getRideStats lanca quando uma pagina alem da primeira falha", async () => {
++    const state = tableState("ride_requests");
++    for (let i = 0; i < 1500; i += 1) {
++      state.rows.push({
++        id: `ride-${i}`,
++        status: "completed",
++        final_price: 10,
++        actual_fare: null,
++      });
++    }
++    state.failAfterQueries = 1;
++
++    await expect(MobilityAdminQueryService.getRideStats()).rejects.toBeTruthy();
++  });
++
++  it("getActiveRidesForMap devolve todas as corridas abertas alem do teto", async () => {
++    const state = tableState("ride_requests");
++    for (let i = 0; i < 1700; i += 1) {
++      state.rows.push({
++        id: `ride-${String(i).padStart(5, "0")}`,
++        status: i < 1500 ? "searching_driver" : "completed",
++        ride_mode: "passenger",
++        driver_profile_id: null,
++        passenger_profile_id: "passenger-1",
++        updated_at: isoAt("2026-01-01T00:00:00.000Z", i),
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++      });
++    }
++
++    const rides = await MobilityAdminQueryService.getActiveRidesForMap();
++
++    expect(rides).toHaveLength(1500);
++    expect(rides[0]?.id).toBe("ride-01499");
++  });
++
++  it("getActiveDriversForMap resolve can_do_delivery de todos os online alem do teto", async () => {
++    const presence = tableState("driver_availability");
++    const drivers = tableState("driver_data");
++    for (let i = 0; i < 1500; i += 1) {
++      const profileId = `driver-${String(i).padStart(5, "0")}`;
++      presence.rows.push({
++        profile_id: profileId,
++        is_online: true,
++        is_available: true,
++        current_lat: -12.97,
++        current_lng: -38.5,
++        last_location_update: NOW_ISO,
++        last_seen_at: NOW_ISO,
++        active_ride_id: null,
++        active_ride_mode: null,
++      });
++      drivers.rows.push({
++        profile_id: profileId,
++        can_do_delivery: i >= 1000,
++      });
++    }
++
++    const result = await MobilityAdminQueryService.getActiveDriversForMap();
++
++    expect(result).toHaveLength(1500);
++    const late = result.find((d) => d.profile_id === "driver-01499");
++    expect(late?.can_do_delivery).toBe(true);
++    const early = result.find((d) => d.profile_id === "driver-00001");
++    expect(early?.can_do_delivery).toBe(false);
++  });
++
++  it("conjuntos vazios devolvem listas vazias", async () => {
++    await expect(MobilityAdminQueryService.getCommunityPosts()).resolves.toEqual([]);
++    await expect(MobilityAdminQueryService.getDriversRaw()).resolves.toEqual([]);
++    await expect(MobilityAdminQueryService.getRideStats()).resolves.toEqual([]);
++    await expect(MobilityAdminQueryService.getActiveRidesForMap()).resolves.toEqual([]);
++  });
++});
+diff --git a/src/core/classifieds/jobs/services/VagasService.ts b/src/core/classifieds/jobs/services/VagasService.ts
+index 9ecd7ba..c98ccc9 100644
+--- a/src/core/classifieds/jobs/services/VagasService.ts
++++ b/src/core/classifieds/jobs/services/VagasService.ts
+@@ -19,6 +19,7 @@ import { getErrorDetails } from "@/shared/utils/friendlyError";
+  * @version 3.0.0 - Service Completo AAA
+  */
+ import { logger } from '@/shared/utils/logger';
++import { quotePostgrestOrValue } from '@/shared/utils/sqlSanitization';
+ import { supabase } from '@/integrations/supabase';
+ import { PublicViewTrackingService } from '@/core/analytics/services/PublicViewTrackingService';
+ import {
+@@ -498,13 +499,34 @@ export class VagasService {
+         return [];
+       }
+ 
+-      // Buscar vagas com mesma categoria ou tags similares
++      // Buscar vagas com mesma categoria ou tags similares.
++      // categoria/tags sao valores gravados por usuarios e vao citados
++      // (quotePostgrestOrValue): crus, virgula/chaves injetariam
++      // condicoes extras na gramatica do .or() do PostgREST.
++      const relatedConditions: string[] = [];
++      if (vagaBase.categoria) {
++        relatedConditions.push(
++          `categoria.eq.${quotePostgrestOrValue(vagaBase.categoria)}`,
++        );
++      }
++      const relatedTags = (vagaBase.tags ?? []).filter(
++        (tag) => typeof tag === 'string' && tag.length > 0,
++      );
++      if (relatedTags.length > 0) {
++        relatedConditions.push(
++          `tags.ov.{${relatedTags.map(quotePostgrestOrValue).join(',')}}`,
++        );
++      }
++      if (relatedConditions.length === 0) {
++        return [];
++      }
++
+       const { data, error } = await supabase
+         .from('vagas')
+         .select('*')
+         .eq('location_id', locationId)
+         .neq('id', vagaId)
+-        .or(`categoria.eq.${vagaBase.categoria},tags.ov.{${vagaBase.tags.join(',')}}`)
++        .or(relatedConditions.join(','))
+         .order('published_at', { ascending: false })
+         .limit(safeLimit);
+ 
+diff --git a/src/core/community-groups/pages/GrupoDetailChat.tsx b/src/core/community-groups/pages/GrupoDetailChat.tsx
+index 84e876a..07c0722 100644
+--- a/src/core/community-groups/pages/GrupoDetailChat.tsx
++++ b/src/core/community-groups/pages/GrupoDetailChat.tsx
+@@ -330,7 +330,7 @@ export function GrupoDetailChat({
+                 {showAvatar ? (
+                   <p
+                     className={cn(
+-                      "mb-0.5 text-[9px] text-muted-foreground",
++                      "mb-0.5 text-[10px] text-muted-foreground",
+                       isOwn && "text-right",
+                     )}
+                   >
+@@ -417,7 +417,7 @@ export function GrupoDetailChat({
+                   ) : null}
+                   <p
+                     className={cn(
+-                      "min-w-0 truncate text-[9px] text-muted-foreground",
++                      "min-w-0 truncate text-[10px] text-muted-foreground",
+                       isOwn && "text-right",
+                     )}
+                   >
+diff --git a/src/core/community-recommendations/services/CommunityQAService.ts b/src/core/community-recommendations/services/CommunityQAService.ts
+index 8f457e5..15a0e66 100644
+--- a/src/core/community-recommendations/services/CommunityQAService.ts
++++ b/src/core/community-recommendations/services/CommunityQAService.ts
+@@ -81,6 +81,19 @@ interface MentionBusiness {
+   neighborhood?: string;
+ }
+ 
++const QUESTION_CURSOR_UUID_PATTERN =
++  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
++
++function normalizeQuestionCursor(
++  cursor: QuestionFilters["cursor"],
++): { createdAt: string; id: string } | null {
++  if (!cursor) return null;
++  if (!QUESTION_CURSOR_UUID_PATTERN.test(cursor.id)) return null;
++  const timestamp = new Date(cursor.createdAt);
++  if (Number.isNaN(timestamp.getTime())) return null;
++  return { createdAt: timestamp.toISOString(), id: cursor.id };
++}
++
+ export class CommunityQAService {
+   // ── Perguntas ──────────────────────────────────────────────────────────────
+ 
+@@ -204,9 +217,13 @@ export class CommunityQAService {
+       );
+       if (searchFilter) query = query.or(searchFilter);
+ 
+-      if (filters.cursor) {
++      // Cursor interpolado cru na gramatica do .or() injetaria
++      // condicoes extras; normaliza como o LostFound (UUID + data
++      // valida -> ISO canonico). Cursor invalido = primeira pagina.
++      const safeCursor = normalizeQuestionCursor(filters.cursor);
++      if (safeCursor) {
+         query = query.or(
+-          `created_at.lt.${filters.cursor.createdAt},and(created_at.eq.${filters.cursor.createdAt},id.lt.${filters.cursor.id})`,
++          `created_at.lt.${safeCursor.createdAt},and(created_at.eq.${safeCursor.createdAt},id.lt.${safeCursor.id})`,
+         );
+       }
+ 
+diff --git a/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts b/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts
+index 07216c6..fe75cd8 100644
+--- a/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts
++++ b/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts
+@@ -672,7 +672,8 @@ describe("community social production hardening", () => {
+     );
+     expect(postFeedQueries).toContain('.order("id", { ascending: false })');
+     expect(postFeedQueries).toContain("postFeedKeysetFilter");
+-    expect(postFeedCursor).toContain("created_at.lt.${cursor.createdAt}");
++    expect(postFeedCursor).toContain("created_at.lt.${createdAt}");
++    expect(postFeedCursor).toContain("timestamp.toISOString()");
+     expect(postFeedCursor).toContain("id.lt.${cursor.id}");
+     expect(communityFeedIndexMigration).toContain(
+       "idx_posts_community_feed_location_visible_created_id",
+diff --git a/src/core/location/components/TerritoryButton.tsx b/src/core/location/components/TerritoryButton.tsx
+index 30ffa07..1c72ead 100644
+--- a/src/core/location/components/TerritoryButton.tsx
++++ b/src/core/location/components/TerritoryButton.tsx
+@@ -62,7 +62,7 @@ export function TerritoryButton({ territory, isActive, onClick }: TerritoryButto
+           {territory.badge && (
+             <Badge
+               variant={territory.icon === 'home' ? 'secondary' : 'outline'}
+-              className="text-[9px] px-1.5 py-0"
++              className="text-[10px] px-1.5 py-0"
+             >
+               {territory.badge}
+             </Badge>
+diff --git a/src/core/location/components/TerritoryIndicator.tsx b/src/core/location/components/TerritoryIndicator.tsx
+index 2da6e92..a10bc95 100644
+--- a/src/core/location/components/TerritoryIndicator.tsx
++++ b/src/core/location/components/TerritoryIndicator.tsx
+@@ -98,12 +98,12 @@ export function TerritoryIndicator({
+               </p>
+             </div>
+             {territoryType === "group" && (
+-              <span className="text-[9px] bg-teal-500/15 text-teal-600 dark:text-teal-400 px-2 py-1 rounded-full border border-teal-500/25 font-medium uppercase flex-shrink-0">
++              <span className="text-[10px] bg-teal-500/15 text-teal-600 dark:text-teal-400 px-2 py-1 rounded-full border border-teal-500/25 font-medium uppercase flex-shrink-0">
+                 Grupo
+               </span>
+             )}
+             {territoryType === "user" && (
+-              <span className="text-[9px] bg-blue-500/15 text-blue-600 dark:text-blue-400 px-2 py-1 rounded-full border border-blue-500/25 font-medium uppercase flex-shrink-0">
++              <span className="text-[10px] bg-blue-500/15 text-blue-600 dark:text-blue-400 px-2 py-1 rounded-full border border-blue-500/25 font-medium uppercase flex-shrink-0">
+                 Seu Bairro
+               </span>
+             )}
+diff --git a/src/core/navigation/BottomNav.tsx b/src/core/navigation/BottomNav.tsx
+index d7d7ac4..edc12e6 100644
+--- a/src/core/navigation/BottomNav.tsx
++++ b/src/core/navigation/BottomNav.tsx
+@@ -95,7 +95,7 @@ export function BottomNav({
+               </span>
+               <span
+                 className={cn(
+-                  "max-w-full whitespace-nowrap text-[9px] font-medium leading-none min-[360px]:text-[10px]",
++                  "max-w-full whitespace-nowrap text-[10px] font-medium leading-none min-[360px]:text-[11px]",
+                   activeTab && "font-semibold",
+                 )}
+               >
+diff --git a/src/core/posts/services/postFeedCursor.ts b/src/core/posts/services/postFeedCursor.ts
+index 6bbc1e5..a62dc5f 100644
+--- a/src/core/posts/services/postFeedCursor.ts
++++ b/src/core/posts/services/postFeedCursor.ts
+@@ -90,5 +90,14 @@ export function encodePostFeedCursor(cursor: Required<PostFeedCursor>): string {
+ 
+ export function postFeedKeysetFilter(cursor: PostFeedCursor): string | null {
+   if (!cursor.id) return null;
+-  return `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`;
++  // Canonicaliza ANTES de interpolar na gramatica do .or(): o decode
++  // aceita formas legadas de timestamp via Date.parse (ex.: "Jan 1,
++  // 2024", com virgula), e virgula crua no valor injetaria condicoes
++  // extras no filtro. Os sites irmaos (LostFound, NotificationService)
++  // ja re-serializam via toISOString(); aqui era a excecao.
++  if (!UUID_PATTERN.test(cursor.id)) return null;
++  const timestamp = new Date(cursor.createdAt);
++  if (Number.isNaN(timestamp.getTime())) return null;
++  const createdAt = timestamp.toISOString();
++  return `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${cursor.id})`;
+ }
+diff --git a/src/core/professional/services/ProfessionalService.ts b/src/core/professional/services/ProfessionalService.ts
+index ef60742..275e422 100644
+--- a/src/core/professional/services/ProfessionalService.ts
++++ b/src/core/professional/services/ProfessionalService.ts
+@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase";
+ import { ReviewsService } from "@/core/reviews";
+ import type { TerritoryFilter } from "@/core/location/types";
+ import { profileService } from "@/core/profiles/services/ProfileService";
++import { isValidUUID } from "@/shared/utils/validation";
+ import { logger } from "@/shared/utils/logger";
+ import { PAGINATION } from "@/shared/constants";
+ import {
+@@ -264,7 +265,13 @@ export class ProfessionalService {
+   ): Promise<Array<{ id: string; name: string }>> {
+     try {
+       if (ids.length === 0) return [];
+-      const idList = ids.join(",");
++      // Fail-closed: os ids sao interpolados crus na gramatica do
++      // .or()/.in() do PostgREST; id fora do formato UUID (virgula,
++      // parentese) injetaria condicoes extras no filtro. Id invalido
++      // simplesmente nao casa nenhum registro.
++      const validIds = ids.filter((id) => isValidUUID(id));
++      if (validIds.length === 0) return [];
++      const idList = validIds.join(",");
+ 
+       const { data, error } = await professionalDb
+         .from<{
+diff --git a/src/core/professional/services/professional.queries.ts b/src/core/professional/services/professional.queries.ts
+index 58fc1bf..ad09b9d 100644
+--- a/src/core/professional/services/professional.queries.ts
++++ b/src/core/professional/services/professional.queries.ts
+@@ -14,6 +14,7 @@ import { ReviewsService } from "@/core/reviews";
+ import { PublicIdentityService } from "@/core/public-identity";
+ import { EntityContactService } from "@/core/contact";
+ import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
++import { isValidUUID } from "@/shared/utils/validation";
+ import { mapProfessionalRow, mapProfessionalRows } from "./professional.mappers";
+ import type { TerritoryFilter } from "@/core/location/types";
+ import type {
+@@ -400,6 +401,14 @@ export async function getProfessionalById(id: string): Promise<Professional> {
+ export async function getProfessionalMutationSnapshot(
+   idOrProfileId: string,
+ ): Promise<ProfessionalMutationSnapshot | null> {
++  // Fail-closed: o id e interpolado cru na gramatica do .or() do
++  // PostgREST; sem a trava de UUID, virgula/parentese no valor injeta
++  // condicoes extras no filtro e o snapshot — que decide QUAL
++  // profissional sera atualizado/desativado — pode mirar outro registro.
++  if (!isValidUUID(idOrProfileId)) {
++    return null;
++  }
++
+   const { data, error } = await professionalQueriesDb
+     .from<ProfessionalMutationSnapshot>("professional_data")
+     .select("id, profile_id, slug, metadata, professional_name, is_verified")
+diff --git a/src/core/territorial/components/TerritoryAIContentSection.tsx b/src/core/territorial/components/TerritoryAIContentSection.tsx
+index 14dc1c9..a7ba3bd 100644
+--- a/src/core/territorial/components/TerritoryAIContentSection.tsx
++++ b/src/core/territorial/components/TerritoryAIContentSection.tsx
+@@ -157,7 +157,7 @@ export function TerritoryAIContentSection({ territorySlug, isGroup }: Props) {
+                       <p className="text-[10px] opacity-70 mt-0.5 leading-relaxed">{event.description}</p>
+                     </div>
+                     {event.frequency && (
+-                      <span className="text-[9px] opacity-60 flex-shrink-0 mt-0.5">
++                      <span className="text-[10px] opacity-60 flex-shrink-0 mt-0.5">
+                         {event.frequency}
+                       </span>
+                     )}
+diff --git a/src/modules/admin/components/cards/GroupCard.tsx b/src/modules/admin/components/cards/GroupCard.tsx
+index 3c92fca..a1f844f 100644
+--- a/src/modules/admin/components/cards/GroupCard.tsx
++++ b/src/modules/admin/components/cards/GroupCard.tsx
+@@ -89,7 +89,7 @@ export function GroupCard({
+             </p>
+             <Badge
+               variant="outline"
+-              className="text-[9px] px-1.5 py-0 border-purple-500/20"
++              className="text-[10px] px-1.5 py-0 border-purple-500/20"
+             >
+               {memberLocations.length}
+             </Badge>
+diff --git a/src/modules/admin/components/cards/LocationCard.tsx b/src/modules/admin/components/cards/LocationCard.tsx
+index 67ac9ae..fd00446 100644
+--- a/src/modules/admin/components/cards/LocationCard.tsx
++++ b/src/modules/admin/components/cards/LocationCard.tsx
+@@ -55,7 +55,7 @@ export function LocationCard({
+ 
+       {/* Parent (se houver) */}
+       {parent && (
+-        <p className="flex items-center gap-1 text-[9px] text-muted-foreground mb-2 truncate leading-tight">
++        <p className="flex items-center gap-1 text-[10px] text-muted-foreground mb-2 truncate leading-tight">
+           <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+           {parent.name}
+         </p>
+@@ -66,14 +66,14 @@ export function LocationCard({
+         {location.is_selector_active ? (
+           <div className="flex items-center gap-1">
+             <Eye className="h-3 w-3 text-primary" />
+-            <span className="text-[9px] text-primary font-medium">
++            <span className="text-[10px] text-primary font-medium">
+               No seletor
+             </span>
+           </div>
+         ) : (
+           <div className="flex items-center gap-1">
+             <EyeOff className="h-3 w-3 text-muted-foreground" />
+-            <span className="text-[9px] text-muted-foreground">Oculto</span>
++            <span className="text-[10px] text-muted-foreground">Oculto</span>
+           </div>
+         )}
+ 
+diff --git a/src/modules/admin/components/tree/TerritorialGroupNode.tsx b/src/modules/admin/components/tree/TerritorialGroupNode.tsx
+index a2ce38d..1282195 100644
+--- a/src/modules/admin/components/tree/TerritorialGroupNode.tsx
++++ b/src/modules/admin/components/tree/TerritorialGroupNode.tsx
+@@ -127,7 +127,7 @@ export function TerritorialGroupNode({
+ 
+         <div className="flex items-center gap-4 flex-shrink-0">
+           <div className="flex flex-col items-center gap-0.5">
+-            <span className="text-[9px] text-muted-foreground">Seletor</span>
++            <span className="text-[10px] text-muted-foreground">Seletor</span>
+             <Switch
+               checked={group.is_selector_active}
+               onCheckedChange={() =>
+@@ -138,7 +138,7 @@ export function TerritorialGroupNode({
+             />
+           </div>
+           <div className="hidden sm:flex flex-col items-center gap-0.5">
+-            <span className="text-[9px] text-muted-foreground">Landing</span>
++            <span className="text-[10px] text-muted-foreground">Landing</span>
+             <Switch
+               checked={group.is_landing_enabled}
+               onCheckedChange={() =>
+@@ -153,7 +153,7 @@ export function TerritorialGroupNode({
+             />
+           </div>
+           <div className="hidden sm:flex flex-col items-center gap-0.5">
+-            <span className="text-[9px] text-muted-foreground">URL</span>
++            <span className="text-[10px] text-muted-foreground">URL</span>
+             <Switch
+               checked={group.is_navigable}
+               onCheckedChange={() =>
+diff --git a/src/modules/admin/components/tree/TerritoryTreeNode.tsx b/src/modules/admin/components/tree/TerritoryTreeNode.tsx
+index 06d001c..bf56ac4 100644
+--- a/src/modules/admin/components/tree/TerritoryTreeNode.tsx
++++ b/src/modules/admin/components/tree/TerritoryTreeNode.tsx
+@@ -189,7 +189,7 @@ export function TerritoryTreeNode({
+           <div className="flex items-center gap-4 flex-shrink-0">
+             {/* Seletor */}
+             <div className="flex flex-col items-center gap-0.5">
+-              <span className="text-[9px] text-muted-foreground">Seletor</span>
++              <span className="text-[10px] text-muted-foreground">Seletor</span>
+               <Switch
+                 checked={node.is_selector_active}
+                 onCheckedChange={() => onToggleLocation(node.id, node.is_selector_active)}
+@@ -199,7 +199,7 @@ export function TerritoryTreeNode({
+             </div>
+             {/* Landing */}
+             <div className="hidden sm:flex flex-col items-center gap-0.5">
+-              <span className="text-[9px] text-muted-foreground">Landing</span>
++              <span className="text-[10px] text-muted-foreground">Landing</span>
+               <Switch
+                 checked={node.is_landing_enabled}
+                 onCheckedChange={() => onToggleLocationFlag(node.id, 'is_landing_enabled', node.is_landing_enabled)}
+@@ -209,7 +209,7 @@ export function TerritoryTreeNode({
+             </div>
+             {/* Navegável */}
+             <div className="hidden sm:flex flex-col items-center gap-0.5">
+-              <span className="text-[9px] text-muted-foreground">URL</span>
++              <span className="text-[10px] text-muted-foreground">URL</span>
+               <Switch
+                 checked={node.is_navigable}
+                 onCheckedChange={() => onToggleLocationFlag(node.id, 'is_navigable', node.is_navigable)}
+diff --git a/src/modules/admin/components/views/GroupsView.tsx b/src/modules/admin/components/views/GroupsView.tsx
+index ff4b609..7f3064a 100644
+--- a/src/modules/admin/components/views/GroupsView.tsx
++++ b/src/modules/admin/components/views/GroupsView.tsx
+@@ -97,7 +97,7 @@ export function GroupsView({
+                   <p className="text-[11px] text-muted-foreground">
+                     Bairros membros do grupo
+                   </p>
+-                  <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-purple-500/20">
++                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-500/20">
+                     {memberLocations.length}
+                   </Badge>
+                 </div>
+diff --git a/src/modules/admin/components/views/LocationsView.tsx b/src/modules/admin/components/views/LocationsView.tsx
+index 12d62ad..08f58b9 100644
+--- a/src/modules/admin/components/views/LocationsView.tsx
++++ b/src/modules/admin/components/views/LocationsView.tsx
+@@ -137,7 +137,7 @@ export function LocationsView({
+ 
+                     {/* Parent (se houver) */}
+                     {parent && (
+-                      <p className="flex items-center gap-1 text-[9px] text-muted-foreground mb-2 truncate leading-tight">
++                      <p className="flex items-center gap-1 text-[10px] text-muted-foreground mb-2 truncate leading-tight">
+                         <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                         {parent.name}
+                       </p>
+@@ -148,12 +148,12 @@ export function LocationsView({
+                       {loc.is_selector_active ? (
+                         <div className="flex items-center gap-1">
+                           <Eye className="h-3 w-3 text-primary" />
+-                          <span className="text-[9px] text-primary font-medium">No seletor</span>
++                          <span className="text-[10px] text-primary font-medium">No seletor</span>
+                         </div>
+                       ) : (
+                         <div className="flex items-center gap-1">
+                           <EyeOff className="h-3 w-3 text-muted-foreground" />
+-                          <span className="text-[9px] text-muted-foreground">Oculto</span>
++                          <span className="text-[10px] text-muted-foreground">Oculto</span>
+                         </div>
+                       )}
+ 
+diff --git a/src/modules/admin/sections/AdminTerritoryFiltersSection.tsx b/src/modules/admin/sections/AdminTerritoryFiltersSection.tsx
+index bdeb70a..b6c67f9 100644
+--- a/src/modules/admin/sections/AdminTerritoryFiltersSection.tsx
++++ b/src/modules/admin/sections/AdminTerritoryFiltersSection.tsx
+@@ -73,7 +73,7 @@ export function AdminTerritoryFiltersSection({
+         <AlertTitle>Como funciona</AlertTitle>
+         <AlertDescription>
+           Use os toggles para controlar a visibilidade no seletor principal. 
+-          Apenas territórios com status <Badge variant="outline" className="text-[9px] px-1.5 py-0 mx-1">Ativo</Badge> podem ser habilitados.
++          Apenas territórios com status <Badge variant="outline" className="text-[10px] px-1.5 py-0 mx-1">Ativo</Badge> podem ser habilitados.
+         </AlertDescription>
+       </Alert>
+     </div>
+diff --git a/src/modules/business/company/components/cards/NearbyBusinessCard.tsx b/src/modules/business/company/components/cards/NearbyBusinessCard.tsx
+index 1db2b06..ba3f1b8 100644
+--- a/src/modules/business/company/components/cards/NearbyBusinessCard.tsx
++++ b/src/modules/business/company/components/cards/NearbyBusinessCard.tsx
+@@ -51,7 +51,7 @@ export function NearbyBusinessCard({
+               <h3 className="truncate text-[13px] font-semibold text-territory-on-image transition-colors group-hover:text-territory-action-on-image [@media(max-height:1100px)]:text-[12px]">
+                 {business.name}
+               </h3>
+-              <div className={compact ? 'mt-0.5 flex items-center gap-1.5 text-[11px] text-territory-on-image/48 [@media(max-height:1100px)]:text-[10px]' : 'mt-0.5 flex items-center gap-1.5 text-[11px] text-territory-on-image/48 [@media(max-height:1100px)]:mt-0 [@media(max-height:1100px)]:text-[9px]'}>
++              <div className={compact ? 'mt-0.5 flex items-center gap-1.5 text-[11px] text-territory-on-image/48 [@media(max-height:1100px)]:text-[10px]' : 'mt-0.5 flex items-center gap-1.5 text-[11px] text-territory-on-image/48 [@media(max-height:1100px)]:mt-0 [@media(max-height:1100px)]:text-[10px]'}>
+                 <span className="truncate">{business.category}</span>
+                 {business.distance ? <span className="text-territory-on-image/26">/</span> : null}
+                 {business.distance ? <span className="truncate text-territory-action-on-image">{business.distance}</span> : null}
+@@ -67,7 +67,7 @@ export function NearbyBusinessCard({
+           </div>
+ 
+           {!compact ? (
+-            <div className="flex items-center gap-2 text-[11px] [@media(max-height:1100px)]:text-[9px]">
++            <div className="flex items-center gap-2 text-[11px] [@media(max-height:1100px)]:text-[10px]">
+               {business.locationLabel ? (
+                 <span className="flex min-w-0 items-center gap-1 text-territory-on-image/52">
+                   <MapPin className="h-3.5 w-3.5 shrink-0 text-territory-action-on-image [@media(max-height:1100px)]:h-3 [@media(max-height:1100px)]:w-3" />
+diff --git a/src/modules/business/company/pages/TerritoryBusinessDetail.css b/src/modules/business/company/pages/TerritoryBusinessDetail.css
+index 767dcd4..11ce5fa 100644
+--- a/src/modules/business/company/pages/TerritoryBusinessDetail.css
++++ b/src/modules/business/company/pages/TerritoryBusinessDetail.css
+@@ -1,10 +1,10 @@
+ .bd-page{--ink:hsl(var(--territory-ink));--muted:hsl(var(--territory-muted));--sea:hsl(var(--territory-brand));--sea-strong:hsl(var(--territory-brand-strong));--sun:hsl(var(--territory-sun));--warm:hsl(var(--territory-warm));--line:hsl(var(--territory-border));--canvas:hsl(var(--territory-canvas));--surface:hsl(var(--territory-surface));--raised:hsl(var(--territory-raised));--on-image:hsl(var(--territory-action-on-image));--success:hsl(var(--territory-success));--error:hsl(var(--territory-error));--warning:hsl(var(--territory-warning));--info:hsl(var(--territory-info));min-height:100vh;background:var(--canvas);color:var(--ink);font-family:var(--font-sans)}.bd-page *{box-sizing:border-box}.bd-page a{text-decoration:none;color:inherit}.bd-page button{font:inherit}.bd-container{width:min(1440px,calc(100% - 64px));margin-inline:auto}.bd-skip-link{position:fixed;z-index:200;left:1rem;top:-5rem;background:var(--surface);padding:.7rem 1rem;border-radius:.5rem}.bd-skip-link:focus{top:1rem}.bd-header{position:relative;z-index:40;height:56px;background:hsl(var(--territory-surface)/.98);border-bottom:1px solid var(--line)}.bd-header-inner{height:100%;display:flex;align-items:center;gap:28px}.bd-brand{display:flex;align-items:center;gap:10px;white-space:nowrap}.bd-brand strong{font-size:19px;letter-spacing:-.05em}.bd-brand-mark{display:grid;grid-template-columns:repeat(2,9px);gap:3px}.bd-brand-mark i{width:9px;height:9px;border-radius:2px;background:var(--sea)}.bd-brand-mark i:nth-child(2){background:var(--sun)}.bd-brand-mark i:nth-child(3){background:var(--warm)}.bd-brand-mark i:nth-child(4){background:var(--sea-strong)}.bd-main-nav{display:flex;gap:34px;white-space:nowrap;font-size:12px;font-weight:700}.bd-main-nav a:hover{color:var(--sea)}.bd-global-search{margin-left:auto;width:min(300px,24vw);height:36px;border-radius:999px;background:var(--raised);color:var(--muted);display:flex;align-items:center;gap:9px;padding:0 15px;font-size:11px}.bd-global-search svg{width:15px}.bd-location{height:36px;border:1px solid var(--line);border-radius:999px;padding:0 14px;display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;white-space:nowrap}.bd-location svg{width:15px}.bd-location svg:first-child{color:var(--error)}.bd-location svg:last-child{width:12px}.bd-login{height:38px;padding:0 22px;border-radius:999px;background:var(--sun);display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}.bd-login svg{width:15px}.bd-mobile-menu{display:none;margin-left:auto;position:relative}.bd-mobile-menu summary{list-style:none;cursor:pointer}.bd-mobile-menu summary span{position:absolute;width:1px;height:1px;overflow:hidden}.bd-mobile-menu nav{position:absolute;right:0;top:38px;width:190px;padding:.6rem;background:var(--surface);border:1px solid var(--line);border-radius:.7rem;box-shadow:0 14px 34px hsl(var(--territory-ink)/.13)}.bd-mobile-menu nav a{display:block;padding:.65rem;border-radius:.45rem;font-size:.8rem;font-weight:700}.bd-mobile-menu nav a:hover{background:var(--raised)}
+ .bd-hero{position:relative;height:220px;overflow:hidden;background:var(--sea-strong);color:var(--on-image)}.bd-hero-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.bd-hero-fallback{background-image:url('/images/home/achegue-se-community-hero-v1.webp');background-position:center;background-size:cover}.bd-hero-overlay{position:absolute;inset:0;background:linear-gradient(90deg,hsl(var(--territory-ink)/.88) 0%,hsl(var(--territory-ink)/.58) 48%,hsl(var(--territory-ink)/.22) 78%,hsl(var(--territory-ink)/.5))}.bd-hero-inner{height:100%;position:relative;padding-top:22px}.bd-breadcrumb{display:flex;align-items:center;gap:7px;margin:0;font-size:11px;font-weight:600;color:hsl(var(--territory-action-on-image)/.9)}.bd-breadcrumb svg{width:14px}.bd-breadcrumb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bd-business-intro{position:absolute;left:0;bottom:18px;display:flex;align-items:center;gap:20px;max-width:720px}.bd-logo-card{position:relative;width:144px;height:118px;border:4px solid var(--on-image);border-radius:16px;background:var(--on-image);display:grid;place-items:center;box-shadow:0 10px 26px hsl(var(--territory-ink)/.4);flex:none;overflow:visible}.bd-logo-card img{width:100%;height:100%;object-fit:cover;border-radius:11px}.bd-logo-card>svg{width:52px;height:52px;color:var(--sea)}.bd-logo-card span{position:absolute;right:7px;top:-4px;transform:translateY(-50%);background:var(--success);color:var(--on-image);padding:7px 15px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}.bd-logo-card span.is-closed{background:var(--error)}.bd-title-block h1{margin:0;font-size:30px;line-height:1.05;letter-spacing:-.035em;color:var(--on-image)}.bd-title-block>p{margin:8px 0;color:var(--on-image);font-size:14px}.bd-title-block p i{font-style:normal;opacity:.6}.bd-rating-row{display:flex;align-items:center;gap:9px;font-size:12px}.bd-rating-row strong{display:flex;align-items:center;gap:5px}.bd-rating-row strong svg{width:17px;fill:var(--sun);color:var(--sun)}.bd-rating-row>span{margin-right:8px}.bd-rating-row button{height:31px;border:1px solid hsl(var(--territory-action-on-image)/.33);border-radius:999px;background:hsl(var(--territory-ink)/.66);color:var(--on-image);padding:0 12px;display:flex;align-items:center;gap:7px;cursor:pointer}.bd-rating-row button:hover{background:hsl(var(--territory-brand-strong)/.9)}.bd-rating-row button svg{width:15px}.bd-rating-row button svg.is-filled{fill:var(--error);color:var(--error)}.bd-gallery-preview{position:absolute;right:0;bottom:18px;display:flex;gap:7px;height:90px}.bd-gallery-preview>img,.bd-more-photos{width:96px;height:100%;object-fit:cover;border:2px solid var(--on-image);border-radius:10px}.bd-more-photos{display:flex;flex-direction:column;align-items:center;justify-content:center;background:hsl(var(--territory-ink)/.8);color:var(--on-image);font-size:11px;font-weight:700}.bd-more-photos svg{width:21px;margin-bottom:5px}
+ .bd-section-nav{height:56px;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 5px 14px hsl(var(--territory-ink)/.04)}.bd-section-nav>div{height:100%;display:flex;align-items:stretch;overflow-x:auto;scrollbar-width:none}.bd-section-nav a{position:relative;min-width:max-content;padding:0 20px;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted)}.bd-section-nav a svg{width:16px}.bd-section-nav a.is-active{background:linear-gradient(90deg,var(--sun),var(--warm));color:var(--ink)}.bd-section-nav a.is-active:after{content:"";position:absolute;left:20px;right:20px;bottom:0;height:3px;background:var(--sea-strong)}
+-.bd-content-grid{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(300px,.92fr);gap:12px;padding-block:14px 40px}.bd-primary-column,.bd-side-column{min-width:0;display:flex;flex-direction:column;gap:12px}.bd-card{border:1px solid var(--line);border-radius:13px;background:var(--surface);box-shadow:0 4px 14px hsl(var(--territory-ink)/.04);padding:16px}.bd-section-title{min-height:24px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:16px}.bd-section-title>div{display:flex;align-items:center;gap:9px}.bd-section-title svg{width:20px;color:var(--sea)}.bd-section-title h2{margin:0;font-size:16px;letter-spacing:-.025em}.bd-section-title button,.bd-section-title>a{border:0;background:transparent;color:var(--sea);display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;cursor:pointer}.bd-section-title button svg,.bd-section-title>a svg{width:13px}.bd-overview-grid{display:grid;grid-template-columns:1.02fr 1.08fr;gap:12px}.bd-about-card>p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}.bd-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.bd-tags span{padding:5px 11px;border-radius:999px;background:var(--raised);color:var(--ink);font-size:10px;font-weight:600}.bd-facts-card{display:grid;grid-template-columns:1fr 1fr;gap:13px 18px}.bd-fact{display:flex;gap:10px;align-items:flex-start}.bd-fact>svg{width:20px;color:var(--sea);flex:none}.bd-fact span{display:flex;flex-direction:column}.bd-fact strong{font-size:12px}.bd-fact small{margin-top:2px;color:var(--muted);font-size:11px;line-height:1.35;text-transform:capitalize}.bd-fact:first-child strong{color:var(--success)}.bd-products{overflow:hidden}.bd-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.bd-product-grid article{min-width:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface)}.bd-product-image{height:92px;background:var(--raised);display:grid;place-items:center}.bd-product-image img{width:100%;height:100%;object-fit:cover}.bd-product-image svg{width:28px;color:var(--muted)}.bd-product-grid article>strong,.bd-product-grid article>span{display:block;padding-inline:8px}.bd-product-grid article>strong{padding-top:7px;font-size:11px;line-height:1.3;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.bd-product-grid article>span{padding-top:4px;padding-bottom:8px;color:var(--muted);font-size:10px}.bd-empty{height:100px;border-radius:9px;background:var(--raised);display:flex;align-items:center;justify-content:center;gap:12px;color:var(--muted)}.bd-empty>svg{width:28px}.bd-empty span{display:flex;flex-direction:column}.bd-empty strong{font-size:13px}.bd-empty small{margin-top:3px}.bd-photo-section>div:last-child{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bd-photo-section img{width:100%;height:115px;border-radius:9px;object-fit:cover}.bd-review-summary{display:grid;grid-template-columns:120px 180px 1fr;gap:28px;align-items:center}.bd-review-summary>div:first-child{display:flex;flex-direction:column;align-items:center;border-right:1px solid var(--line)}.bd-review-summary>div:first-child>strong{font-size:35px}.bd-review-summary>div:first-child>span{display:flex}.bd-review-summary>div:first-child svg{width:15px;color:var(--muted)}.bd-review-summary svg.is-filled{fill:var(--warning);color:var(--warning)}.bd-review-summary small{margin-top:3px;color:var(--muted);font-size:10px}.bd-rating-bars{display:flex;flex-direction:column;gap:5px}.bd-rating-bars>span{display:grid;grid-template-columns:10px 13px 1fr;align-items:center;gap:4px;font-size:9px}.bd-rating-bars svg{width:10px;fill:var(--warning);color:var(--warning)}.bd-rating-bars i{height:7px;background:var(--raised);border-radius:99px;overflow:hidden}.bd-rating-bars em{display:block;height:100%;background:var(--warning);border-radius:99px}.bd-review-summary>p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+-.bd-side-column .bd-card{padding:14px}.bd-location-card{position:relative}.bd-map-preview{position:relative;width:100%;height:155px;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--raised);cursor:pointer}.bd-map-preview:focus-visible{outline:3px solid hsl(var(--territory-focus));outline-offset:2px}.bd-map-context{position:absolute;z-index:4;left:9px;bottom:9px;padding:5px 8px;border-radius:999px;background:hsl(var(--territory-brand-strong)/.9);color:var(--on-image);font-size:9px;font-weight:700;box-shadow:0 3px 10px hsl(var(--territory-ink)/.25);pointer-events:none}.bd-map-context.is-territory{background:var(--surface);color:var(--sea-strong);border:1px solid var(--line)}.bd-map-unavailable{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:var(--muted);background:linear-gradient(145deg,var(--raised),var(--canvas))}.bd-map-unavailable svg{width:25px;color:var(--sea)}.bd-map-unavailable strong{font-size:10px}.bd-address{display:flex;gap:9px;margin-top:12px;padding-right:110px}.bd-address>svg{width:16px;color:var(--sea-strong);flex:none}.bd-address span{display:flex;flex-direction:column}.bd-address strong{font-size:11px}.bd-address small{margin-top:3px;color:var(--muted);font-size:10px;line-height:1.45}.bd-route-button{position:absolute;right:13px;bottom:13px;height:34px;border:0;border-radius:999px;background:var(--raised);color:var(--sea);padding:0 13px;display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;cursor:pointer}.bd-route-button svg{width:14px}.bd-phone{display:flex;align-items:center;gap:10px;margin-bottom:12px}.bd-phone>svg{width:29px;height:29px;padding:6px;border-radius:50%;background:hsl(var(--territory-success)/.1);color:var(--sea)}.bd-phone span{display:flex;flex-direction:column}.bd-phone strong{font-size:12px}.bd-phone small{color:var(--muted);font-size:10px}.bd-contact-actions{display:flex;gap:7px;margin:-42px 0 12px auto;justify-content:flex-end}.bd-contact-actions a,.bd-contact-actions button{height:32px;border:0;border-radius:999px;background:hsl(var(--territory-success)/.1);color:var(--success);padding:0 12px;display:flex;align-items:center;gap:6px;font-size:9px;font-weight:700;cursor:pointer}.bd-contact-actions svg{width:14px}.bd-order-button{width:100%;height:42px;border:0;border-radius:999px;background:linear-gradient(90deg,var(--sun),var(--warm));color:var(--ink);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:12px;cursor:pointer}.bd-order-button svg{width:17px}.bd-social-card{display:flex;align-items:center;justify-content:space-between}.bd-social-card .bd-section-title{margin:0}.bd-social-card>div:last-child{display:flex;gap:9px}.bd-social-card>div:last-child a{width:30px;height:30px;border-radius:8px;background:var(--raised);display:grid;place-items:center;color:var(--sea)}.bd-social-card>div:last-child svg{width:17px}.bd-related-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bd-related-grid a{min-width:0}.bd-related-grid a>div{height:60px;border-radius:7px;background:var(--raised);display:grid;place-items:center;overflow:hidden}.bd-related-grid img{width:100%;height:100%;object-fit:cover}.bd-related-grid a>div svg{width:24px;color:var(--muted)}.bd-related-grid strong,.bd-related-grid small,.bd-related-grid span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bd-related-grid strong{margin-top:6px;font-size:9px}.bd-related-grid small{margin-top:2px;color:var(--muted);font-size:8px}.bd-related-grid span{margin-top:5px;color:var(--muted);font-size:8px}.bd-related-grid span b{color:var(--warning)}
++.bd-content-grid{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(300px,.92fr);gap:12px;padding-block:14px 40px}.bd-primary-column,.bd-side-column{min-width:0;display:flex;flex-direction:column;gap:12px}.bd-card{border:1px solid var(--line);border-radius:13px;background:var(--surface);box-shadow:0 4px 14px hsl(var(--territory-ink)/.04);padding:16px}.bd-section-title{min-height:24px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:16px}.bd-section-title>div{display:flex;align-items:center;gap:9px}.bd-section-title svg{width:20px;color:var(--sea)}.bd-section-title h2{margin:0;font-size:16px;letter-spacing:-.025em}.bd-section-title button,.bd-section-title>a{border:0;background:transparent;color:var(--sea);display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;cursor:pointer}.bd-section-title button svg,.bd-section-title>a svg{width:13px}.bd-overview-grid{display:grid;grid-template-columns:1.02fr 1.08fr;gap:12px}.bd-about-card>p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}.bd-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.bd-tags span{padding:5px 11px;border-radius:999px;background:var(--raised);color:var(--ink);font-size:10px;font-weight:600}.bd-facts-card{display:grid;grid-template-columns:1fr 1fr;gap:13px 18px}.bd-fact{display:flex;gap:10px;align-items:flex-start}.bd-fact>svg{width:20px;color:var(--sea);flex:none}.bd-fact span{display:flex;flex-direction:column}.bd-fact strong{font-size:12px}.bd-fact small{margin-top:2px;color:var(--muted);font-size:11px;line-height:1.35;text-transform:capitalize}.bd-fact:first-child strong{color:var(--success)}.bd-products{overflow:hidden}.bd-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.bd-product-grid article{min-width:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface)}.bd-product-image{height:92px;background:var(--raised);display:grid;place-items:center}.bd-product-image img{width:100%;height:100%;object-fit:cover}.bd-product-image svg{width:28px;color:var(--muted)}.bd-product-grid article>strong,.bd-product-grid article>span{display:block;padding-inline:8px}.bd-product-grid article>strong{padding-top:7px;font-size:11px;line-height:1.3;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.bd-product-grid article>span{padding-top:4px;padding-bottom:8px;color:var(--muted);font-size:10px}.bd-empty{height:100px;border-radius:9px;background:var(--raised);display:flex;align-items:center;justify-content:center;gap:12px;color:var(--muted)}.bd-empty>svg{width:28px}.bd-empty span{display:flex;flex-direction:column}.bd-empty strong{font-size:13px}.bd-empty small{margin-top:3px}.bd-photo-section>div:last-child{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bd-photo-section img{width:100%;height:115px;border-radius:9px;object-fit:cover}.bd-review-summary{display:grid;grid-template-columns:120px 180px 1fr;gap:28px;align-items:center}.bd-review-summary>div:first-child{display:flex;flex-direction:column;align-items:center;border-right:1px solid var(--line)}.bd-review-summary>div:first-child>strong{font-size:35px}.bd-review-summary>div:first-child>span{display:flex}.bd-review-summary>div:first-child svg{width:15px;color:var(--muted)}.bd-review-summary svg.is-filled{fill:var(--warning);color:var(--warning)}.bd-review-summary small{margin-top:3px;color:var(--muted);font-size:10px}.bd-rating-bars{display:flex;flex-direction:column;gap:5px}.bd-rating-bars>span{display:grid;grid-template-columns:10px 13px 1fr;align-items:center;gap:4px;font-size:10px}.bd-rating-bars svg{width:10px;fill:var(--warning);color:var(--warning)}.bd-rating-bars i{height:7px;background:var(--raised);border-radius:99px;overflow:hidden}.bd-rating-bars em{display:block;height:100%;background:var(--warning);border-radius:99px}.bd-review-summary>p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
++.bd-side-column .bd-card{padding:14px}.bd-location-card{position:relative}.bd-map-preview{position:relative;width:100%;height:155px;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--raised);cursor:pointer}.bd-map-preview:focus-visible{outline:3px solid hsl(var(--territory-focus));outline-offset:2px}.bd-map-context{position:absolute;z-index:4;left:9px;bottom:9px;padding:5px 8px;border-radius:999px;background:hsl(var(--territory-brand-strong)/.9);color:var(--on-image);font-size:10px;font-weight:700;box-shadow:0 3px 10px hsl(var(--territory-ink)/.25);pointer-events:none}.bd-map-context.is-territory{background:var(--surface);color:var(--sea-strong);border:1px solid var(--line)}.bd-map-unavailable{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:var(--muted);background:linear-gradient(145deg,var(--raised),var(--canvas))}.bd-map-unavailable svg{width:25px;color:var(--sea)}.bd-map-unavailable strong{font-size:10px}.bd-address{display:flex;gap:9px;margin-top:12px;padding-right:110px}.bd-address>svg{width:16px;color:var(--sea-strong);flex:none}.bd-address span{display:flex;flex-direction:column}.bd-address strong{font-size:11px}.bd-address small{margin-top:3px;color:var(--muted);font-size:10px;line-height:1.45}.bd-route-button{position:absolute;right:13px;bottom:13px;height:34px;border:0;border-radius:999px;background:var(--raised);color:var(--sea);padding:0 13px;display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;cursor:pointer}.bd-route-button svg{width:14px}.bd-phone{display:flex;align-items:center;gap:10px;margin-bottom:12px}.bd-phone>svg{width:29px;height:29px;padding:6px;border-radius:50%;background:hsl(var(--territory-success)/.1);color:var(--sea)}.bd-phone span{display:flex;flex-direction:column}.bd-phone strong{font-size:12px}.bd-phone small{color:var(--muted);font-size:10px}.bd-contact-actions{display:flex;gap:7px;margin:-42px 0 12px auto;justify-content:flex-end}.bd-contact-actions a,.bd-contact-actions button{height:32px;border:0;border-radius:999px;background:hsl(var(--territory-success)/.1);color:var(--success);padding:0 12px;display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;cursor:pointer}.bd-contact-actions svg{width:14px}.bd-order-button{width:100%;height:42px;border:0;border-radius:999px;background:linear-gradient(90deg,var(--sun),var(--warm));color:var(--ink);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:12px;cursor:pointer}.bd-order-button svg{width:17px}.bd-social-card{display:flex;align-items:center;justify-content:space-between}.bd-social-card .bd-section-title{margin:0}.bd-social-card>div:last-child{display:flex;gap:9px}.bd-social-card>div:last-child a{width:30px;height:30px;border-radius:8px;background:var(--raised);display:grid;place-items:center;color:var(--sea)}.bd-social-card>div:last-child svg{width:17px}.bd-related-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bd-related-grid a{min-width:0}.bd-related-grid a>div{height:60px;border-radius:7px;background:var(--raised);display:grid;place-items:center;overflow:hidden}.bd-related-grid img{width:100%;height:100%;object-fit:cover}.bd-related-grid a>div svg{width:24px;color:var(--muted)}.bd-related-grid strong,.bd-related-grid small,.bd-related-grid span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bd-related-grid strong{margin-top:6px;font-size:10px}.bd-related-grid small{margin-top:2px;color:var(--muted);font-size:10px}.bd-related-grid span{margin-top:5px;color:var(--muted);font-size:10px}.bd-related-grid span b{color:var(--warning)}
+ @media (max-width:1180px){.bd-container{width:min(100% - 36px,1120px)}.bd-main-nav{gap:18px}.bd-global-search{display:none}.bd-gallery-preview>img:nth-child(3){display:none}.bd-product-grid{grid-template-columns:repeat(3,1fr)}.bd-content-grid{grid-template-columns:minmax(0,1.7fr) 300px}.bd-overview-grid{grid-template-columns:1fr}.bd-review-summary{grid-template-columns:100px 150px 1fr}}
+-@media (max-width:820px){.bd-container{width:calc(100% - 28px)}.bd-header{height:58px}.bd-main-nav,.bd-location,.bd-login{display:none}.bd-mobile-menu{display:block}.bd-hero{height:auto;min-height:405px}.bd-hero-inner{padding-block:17px 20px;display:flex;flex-direction:column}.bd-breadcrumb{font-size:10px;order:0}.bd-business-intro{position:relative;left:auto;bottom:auto;margin-top:54px;align-items:flex-start;order:1}.bd-logo-card{width:96px;height:92px;border-width:3px}.bd-logo-card span{left:6px;right:auto;font-size:9px;padding:5px 9px}.bd-title-block h1{font-size:25px}.bd-title-block>p{font-size:12px;line-height:1.4}.bd-rating-row{flex-wrap:wrap}.bd-rating-row button{height:29px;font-size:10px}.bd-gallery-preview{position:relative;right:auto;bottom:auto;width:100%;height:82px;margin-top:auto;padding-top:14px;order:2}.bd-gallery-preview>img,.bd-more-photos{width:auto;flex:1}.bd-section-nav{height:52px;position:sticky;top:0;z-index:30}.bd-section-nav a{padding:0 15px;font-size:11px}.bd-content-grid{display:flex;flex-direction:column;padding-top:10px}.bd-primary-column{display:contents}.bd-side-column{display:contents}.bd-overview-grid{order:1}.bd-location-card{order:2}.bd-contact-card{order:3}.bd-products{order:4}.bd-photo-section{order:5}.bd-reviews{order:6}.bd-social-card{order:7}.bd-related-card{order:8}.bd-product-grid{grid-template-columns:repeat(3,1fr)}.bd-review-summary{grid-template-columns:100px 1fr}.bd-review-summary>p{grid-column:1/-1}.bd-map-preview{height:180px}}
++@media (max-width:820px){.bd-container{width:calc(100% - 28px)}.bd-header{height:58px}.bd-main-nav,.bd-location,.bd-login{display:none}.bd-mobile-menu{display:block}.bd-hero{height:auto;min-height:405px}.bd-hero-inner{padding-block:17px 20px;display:flex;flex-direction:column}.bd-breadcrumb{font-size:10px;order:0}.bd-business-intro{position:relative;left:auto;bottom:auto;margin-top:54px;align-items:flex-start;order:1}.bd-logo-card{width:96px;height:92px;border-width:3px}.bd-logo-card span{left:6px;right:auto;font-size:10px;padding:5px 9px}.bd-title-block h1{font-size:25px}.bd-title-block>p{font-size:12px;line-height:1.4}.bd-rating-row{flex-wrap:wrap}.bd-rating-row button{height:29px;font-size:10px}.bd-gallery-preview{position:relative;right:auto;bottom:auto;width:100%;height:82px;margin-top:auto;padding-top:14px;order:2}.bd-gallery-preview>img,.bd-more-photos{width:auto;flex:1}.bd-section-nav{height:52px;position:sticky;top:0;z-index:30}.bd-section-nav a{padding:0 15px;font-size:11px}.bd-content-grid{display:flex;flex-direction:column;padding-top:10px}.bd-primary-column{display:contents}.bd-side-column{display:contents}.bd-overview-grid{order:1}.bd-location-card{order:2}.bd-contact-card{order:3}.bd-products{order:4}.bd-photo-section{order:5}.bd-reviews{order:6}.bd-social-card{order:7}.bd-related-card{order:8}.bd-product-grid{grid-template-columns:repeat(3,1fr)}.bd-review-summary{grid-template-columns:100px 1fr}.bd-review-summary>p{grid-column:1/-1}.bd-map-preview{height:180px}}
+ @media (max-width:540px){.bd-container{width:calc(100% - 22px)}.bd-business-intro{margin-top:46px;gap:13px}.bd-logo-card{width:82px;height:80px;border-radius:13px}.bd-title-block{min-width:0}.bd-title-block h1{font-size:21px}.bd-title-block>p{margin:6px 0}.bd-rating-row>span{margin-right:0}.bd-rating-row button{padding:0 9px}.bd-gallery-preview{height:74px}.bd-gallery-preview>img:nth-child(2),.bd-gallery-preview>img:nth-child(3){display:none}.bd-section-nav a{padding:0 13px}.bd-card,.bd-side-column .bd-card{padding:13px}.bd-overview-grid{gap:10px}.bd-facts-card{grid-template-columns:1fr}.bd-product-grid{grid-template-columns:repeat(2,1fr)}.bd-product-image{height:105px}.bd-photo-section>div:last-child{grid-template-columns:repeat(2,1fr)}.bd-review-summary{grid-template-columns:1fr}.bd-review-summary>div:first-child{border-right:0;border-bottom:1px solid var(--line);padding-bottom:12px}.bd-rating-bars{width:180px;margin:auto}.bd-address{padding-right:0;margin-bottom:44px}.bd-related-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+ 
+ /* Refinos responsivos do detalhe público */
+@@ -22,7 +22,7 @@
+   .bd-breadcrumb b{max-width:45vw}
+   .bd-business-intro{margin-top:44px}
+   .bd-logo-card>span{display:none}
+-  .bd-mobile-status{display:inline-flex;width:max-content;margin-bottom:7px;padding:4px 8px;border-radius:999px;background:var(--success);color:var(--on-image);font-size:9px;font-weight:700;white-space:nowrap}
++  .bd-mobile-status{display:inline-flex;width:max-content;margin-bottom:7px;padding:4px 8px;border-radius:999px;background:var(--success);color:var(--on-image);font-size:10px;font-weight:700;white-space:nowrap}
+   .bd-mobile-status.is-closed{background:var(--error)}
+   .bd-section-nav>div{scroll-snap-type:x proximity}
+   .bd-section-nav a{scroll-snap-align:start}
+diff --git a/src/modules/business/dashboard/pages/BusinessLocationPage.css b/src/modules/business/dashboard/pages/BusinessLocationPage.css
+index a5773fe..78e2ce7 100644
+--- a/src/modules/business/dashboard/pages/BusinessLocationPage.css
++++ b/src/modules/business/dashboard/pages/BusinessLocationPage.css
+@@ -312,7 +312,7 @@
+   .business-location__steps li {
+     gap: 4px;
+     flex-direction: column;
+-    font-size: 9px;
++    font-size: 10px;
+     text-align: center;
+   }
+   .business-location__steps li span {
+diff --git a/src/modules/business/education/pages/explorerFilterControls.tsx b/src/modules/business/education/pages/explorerFilterControls.tsx
+index fe00da6..ef0d878 100644
+--- a/src/modules/business/education/pages/explorerFilterControls.tsx
++++ b/src/modules/business/education/pages/explorerFilterControls.tsx
+@@ -812,7 +812,7 @@ export function FilterBar({
+                     {niche.isBeta && (
+                       <span
+                         className={cn(
+-                          'rounded-full px-1.5 py-0.5 text-[9px] font-bold',
++                          'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
+                           active
+                             ? 'bg-territory-on-image/20 text-territory-on-image'
+                             : 'bg-territory-warning/10 text-territory-warning',
+diff --git a/src/modules/business/gastronomy/components/FoodItemCard.tsx b/src/modules/business/gastronomy/components/FoodItemCard.tsx
+index 2f5236b..72bf8da 100644
+--- a/src/modules/business/gastronomy/components/FoodItemCard.tsx
++++ b/src/modules/business/gastronomy/components/FoodItemCard.tsx
+@@ -47,7 +47,7 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props)
+               </div>
+             )}
+             {item.is_promotion && item.original_price && (
+-              <div className="absolute left-1 top-1 rounded-full bg-destructive px-1.5 py-0.5 text-[9px] font-bold text-destructive-foreground">
++              <div className="absolute left-1 top-1 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground">
+                 -{Math.round((1 - item.price / item.original_price) * 100)}%
+               </div>
+             )}
+@@ -101,7 +101,7 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props)
+           <div className="absolute left-2.5 top-2.5 flex gap-1.5">
+             <div
+               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${
+-                item.business_is_open ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'
++                item.business_is_open ? 'bg-green-700 text-white' : 'bg-red-700 text-white'
+               }`}
+             >
+               {item.business_is_open ? 'Aberto' : 'Fechado'}
+@@ -124,17 +124,17 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props)
+ 
+           <div className="absolute right-2.5 top-2.5 flex flex-col gap-1">
+             {item.is_vegan && (
+-              <Badge className="gap-0.5 border-0 bg-green-600/90 px-1.5 text-[9px] text-white">
++              <Badge className="gap-0.5 border-0 bg-green-700 px-1.5 text-[10px] text-white">
+                 <Leaf className="h-2.5 w-2.5" /> Vegano
+               </Badge>
+             )}
+             {item.is_vegetarian && !item.is_vegan && (
+-              <Badge className="gap-0.5 border-0 bg-green-500/90 px-1.5 text-[9px] text-white">
++              <Badge className="gap-0.5 border-0 bg-green-700 px-1.5 text-[10px] text-white">
+                 <Leaf className="h-2.5 w-2.5" /> Vegetariano
+               </Badge>
+             )}
+             {item.is_spicy && (
+-              <Badge className="gap-0.5 border-0 bg-orange-500/90 px-1.5 text-[9px] text-white">
++              <Badge className="gap-0.5 border-0 bg-orange-700 px-1.5 text-[10px] text-white">
+                 <Flame className="h-2.5 w-2.5" /> Picante
+               </Badge>
+             )}
+diff --git a/src/modules/classifieds/components/ClassificadoFilters.tsx b/src/modules/classifieds/components/ClassificadoFilters.tsx
+index 6b58bbb..51c9593 100644
+--- a/src/modules/classifieds/components/ClassificadoFilters.tsx
++++ b/src/modules/classifieds/components/ClassificadoFilters.tsx
+@@ -129,7 +129,7 @@ export const ClassificadoFilters = memo(function ClassificadoFilters({
+             >
+               <SlidersHorizontal className="h-4 w-4" />
+               {activeFiltersCount > 0 && (
+-                <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
++                <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                   {activeFiltersCount}
+                 </span>
+               )}
+diff --git a/src/modules/classifieds/components/ClassifiedsViewToggle.tsx b/src/modules/classifieds/components/ClassifiedsViewToggle.tsx
+index dc68962..b68eac2 100644
+--- a/src/modules/classifieds/components/ClassifiedsViewToggle.tsx
++++ b/src/modules/classifieds/components/ClassifiedsViewToggle.tsx
+@@ -64,7 +64,7 @@ export const ClassifiedsViewToggle = memo(function ClassifiedsViewToggle({
+               {tab.label}
+               {tab.count !== undefined && tab.count > 0 && (
+                 <span className={cn(
+-                  "text-[9px] px-1.5 py-0.5 rounded-full font-bold",
++                  "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
+                   isActive ? "bg-primary/10 text-primary" : "bg-muted-foreground/10 text-muted-foreground"
+                 )}>
+                   {tab.count}
+diff --git a/src/modules/classifieds/components/PhotoUploader.tsx b/src/modules/classifieds/components/PhotoUploader.tsx
+index 3c28e32..97d7629 100644
+--- a/src/modules/classifieds/components/PhotoUploader.tsx
++++ b/src/modules/classifieds/components/PhotoUploader.tsx
+@@ -42,7 +42,7 @@ export function PhotoUploader({
+               <X className="h-3 w-3" />
+             </button>
+             {i === 0 && (
+-              <span className="absolute bottom-1 left-1 text-[8px] font-bold bg-primary text-primary-foreground px-1.5 py-0.5 rounded">
++              <span className="absolute bottom-1 left-1 text-[10px] font-bold bg-primary text-primary-foreground px-1.5 py-0.5 rounded">
+                 Capa
+               </span>
+             )}
+diff --git a/src/modules/classifieds/components/VendedorCard.tsx b/src/modules/classifieds/components/VendedorCard.tsx
+index 5c19f9e..544238a 100644
+--- a/src/modules/classifieds/components/VendedorCard.tsx
++++ b/src/modules/classifieds/components/VendedorCard.tsx
+@@ -91,7 +91,7 @@ export const VendedorCard = memo(function VendedorCard({
+                 </div>
+               )}
+               <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent p-1">
+-                <span className="text-[8px] font-bold text-white">
++                <span className="text-[10px] font-bold text-white">
+                   {classifiedPriceLabel(ad.price)}
+                 </span>
+               </div>
+diff --git a/src/modules/classifieds/components/cards/ClassifiedCard.tsx b/src/modules/classifieds/components/cards/ClassifiedCard.tsx
+index bf70444..21fad73 100644
+--- a/src/modules/classifieds/components/cards/ClassifiedCard.tsx
++++ b/src/modules/classifieds/components/cards/ClassifiedCard.tsx
+@@ -162,7 +162,7 @@ export const ClassifiedCard = React.forwardRef<HTMLDivElement, ClassifiedCardPro
+           {ad.vendedor?.nome && (
+             <div className="flex items-center justify-between text-xs">
+               <div className="flex items-center gap-1.5 flex-1 min-w-0">
+-                <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[9px] font-bold text-primary shrink-0">
++                <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary shrink-0">
+                   {ad.vendedor.nome[0]?.toUpperCase()}
+                 </div>
+                 <span className="font-medium text-foreground/80 truncate">
+diff --git a/src/modules/classifieds/components/detail/SimilarAds.tsx b/src/modules/classifieds/components/detail/SimilarAds.tsx
+index dc9768a..61fcb72 100644
+--- a/src/modules/classifieds/components/detail/SimilarAds.tsx
++++ b/src/modules/classifieds/components/detail/SimilarAds.tsx
+@@ -69,7 +69,7 @@ export const SimilarAds = memo(function SimilarAds({
+                 {ad.titulo}
+               </p>
+               {ad.bairro && (
+-                <p className="text-[9px] text-muted-foreground mt-1 flex items-center gap-0.5">
++                <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-0.5">
+                   <MapPin className="h-2.5 w-2.5" />
+                   {ad.bairro}
+                 </p>
+diff --git a/src/modules/classifieds/components/filters/SearchBar.tsx b/src/modules/classifieds/components/filters/SearchBar.tsx
+index 7120304..20bfe66 100644
+--- a/src/modules/classifieds/components/filters/SearchBar.tsx
++++ b/src/modules/classifieds/components/filters/SearchBar.tsx
+@@ -162,7 +162,7 @@ export function SearchBar({
+               <SlidersHorizontal className="h-4 w-4" />
+               <span className="text-sm font-medium">Filtros</span>
+               {activeFiltersCount > 0 && (
+-                <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
++                <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                   {activeFiltersCount}
+                 </span>
+               )}
+diff --git a/src/modules/classifieds/components/sections/HorizontalSection.tsx b/src/modules/classifieds/components/sections/HorizontalSection.tsx
+index 82a3139..87ab026 100644
+--- a/src/modules/classifieds/components/sections/HorizontalSection.tsx
++++ b/src/modules/classifieds/components/sections/HorizontalSection.tsx
+@@ -52,7 +52,7 @@ export function HorizontalSection({
+             <span className="text-xs font-bold font-display text-foreground">
+               {title}
+             </span>
+-            <span className="text-[9px] text-muted-foreground ml-2 hidden sm:inline">
++            <span className="text-[10px] text-muted-foreground ml-2 hidden sm:inline">
+               {subtitle}
+             </span>
+           </div>
+@@ -84,7 +84,7 @@ export function HorizontalSection({
+               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+               <span
+                 className={cn(
+-                  "absolute top-1.5 left-1.5 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8px] font-bold text-white",
++                  "absolute top-1.5 left-1.5 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white",
+                   badgeColor
+                 )}
+               >
+@@ -95,7 +95,7 @@ export function HorizontalSection({
+                 {classifiedPriceLabel(ad.preco)}
+               </span>
+               {ad.fotos && ad.fotos.length > 1 && (
+-                <span className="absolute bottom-1.5 right-1.5 flex items-center gap-0.5 bg-black/50 backdrop-blur-sm text-[8px] font-bold text-white px-1 py-0.5 rounded-full">
++                <span className="absolute bottom-1.5 right-1.5 flex items-center gap-0.5 bg-black/50 backdrop-blur-sm text-[10px] font-bold text-white px-1 py-0.5 rounded-full">
+                   <Camera className="h-2 w-2" /> {ad.fotos.length}
+                 </span>
+               )}
+@@ -106,7 +106,7 @@ export function HorizontalSection({
+               </p>
+               <div className="flex items-center gap-1 mt-1.5">
+                 {ad.bairro && (
+-                  <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
++                  <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                     <MapPin className="h-2.5 w-2.5 shrink-0" />
+                     <span className="truncate max-w-[80px]">{ad.bairro}</span>
+                   </span>
+@@ -114,10 +114,10 @@ export function HorizontalSection({
+               </div>
+               {ad.vendedor?.nome && (
+                 <div className="flex items-center gap-1 mt-1.5 pt-1.5 border-t border-border/50">
+-                  <div className="h-3.5 w-3.5 rounded-full bg-primary/10 flex items-center justify-center text-[7px] font-bold text-primary shrink-0">
++                  <div className="h-3.5 w-3.5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary shrink-0">
+                     {ad.vendedor.nome[0]?.toUpperCase()}
+                   </div>
+-                  <span className="text-[8px] text-muted-foreground truncate">
++                  <span className="text-[10px] text-muted-foreground truncate">
+                     {ad.vendedor.nome}
+                   </span>
+                 </div>
+diff --git a/src/modules/classifieds/pages/ClassificadoDetailPageSections.tsx b/src/modules/classifieds/pages/ClassificadoDetailPageSections.tsx
+index d6056c1..f9ceaac 100644
+--- a/src/modules/classifieds/pages/ClassificadoDetailPageSections.tsx
++++ b/src/modules/classifieds/pages/ClassificadoDetailPageSections.tsx
+@@ -187,7 +187,7 @@ export function MiniAdCard({ ad, index, onClick }: { ad: MiniAd; index: number;
+ 
+         {ad.condition && (
+           <span className={cn(
+-            "absolute top-1.5 right-1.5 text-[7px] font-bold px-1.5 py-0.5 rounded-full border backdrop-blur-sm",
++            "absolute top-1.5 right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full border backdrop-blur-sm",
+             ad.condition === "novo"
+               ? "bg-success/20 text-success border-success/30"
+               : ad.condition === "seminovo"
+@@ -204,12 +204,12 @@ export function MiniAdCard({ ad, index, onClick }: { ad: MiniAd; index: number;
+         </h3>
+         <div className="flex items-center gap-1.5 mt-1">
+           {ad.bairro && (
+-            <span className="flex items-center gap-0.5 text-muted-foreground text-[8px]">
++            <span className="flex items-center gap-0.5 text-muted-foreground text-[10px]">
+               <MapPin className="h-2.5 w-2.5 shrink-0" />
+               <span className="truncate max-w-[50px]">{ad.bairro}</span>
+             </span>
+           )}
+-          {timeAgo && <span className="text-[8px] text-muted-foreground">{timeAgo}</span>}
++          {timeAgo && <span className="text-[10px] text-muted-foreground">{timeAgo}</span>}
+         </div>
+       </div>
+     </motion.div>
+diff --git a/src/modules/classifieds/pages/NovoClassificadoPageSections.tsx b/src/modules/classifieds/pages/NovoClassificadoPageSections.tsx
+index 352f888..84d4ec2 100644
+--- a/src/modules/classifieds/pages/NovoClassificadoPageSections.tsx
++++ b/src/modules/classifieds/pages/NovoClassificadoPageSections.tsx
+@@ -221,7 +221,7 @@ export function InfoStep({
+               )}
+             >
+               <span className="text-xs font-semibold">{item.label}</span>
+-              <span className="text-[9px] text-muted-foreground">{item.description}</span>
++              <span className="text-[10px] text-muted-foreground">{item.description}</span>
+             </button>
+           ))}
+         </div>
+@@ -377,7 +377,7 @@ export function PhotosStep({
+               <X className="h-3.5 w-3.5" />
+             </button>
+             {index === 0 && (
+-              <span className="absolute bottom-1.5 left-1.5 text-[9px] font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded-full">
++              <span className="absolute bottom-1.5 left-1.5 text-[10px] font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded-full">
+                 Capa
+               </span>
+             )}
+diff --git a/src/modules/classifieds/sections/ClassifiedsFooterSection.tsx b/src/modules/classifieds/sections/ClassifiedsFooterSection.tsx
+index 0ab5e4a..46e18a0 100644
+--- a/src/modules/classifieds/sections/ClassifiedsFooterSection.tsx
++++ b/src/modules/classifieds/sections/ClassifiedsFooterSection.tsx
+@@ -33,7 +33,7 @@ export function ClassifiedsFooterSection({
+           <p className="text-[11px] font-bold text-foreground">
+             Anuncie sua marca aqui
+           </p>
+-          <p className="text-[9px] text-muted-foreground">
++          <p className="text-[10px] text-muted-foreground">
+             Alcance milhares de pessoas na região
+           </p>
+         </div>
+diff --git a/src/modules/community-events/pages/EventsListPage.tsx b/src/modules/community-events/pages/EventsListPage.tsx
+index 5f49407..597a25b 100644
+--- a/src/modules/community-events/pages/EventsListPage.tsx
++++ b/src/modules/community-events/pages/EventsListPage.tsx
+@@ -460,7 +460,7 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
+                   <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                   <span className="hidden sm:inline">Filtros</span>
+                   {activeFiltersCount > 0 && (
+-                    <Badge className="ml-0.5 h-4 min-w-[16px] rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground sm:ml-1 sm:h-5 sm:min-w-[20px] sm:px-1.5 sm:text-[10px]">
++                    <Badge className="ml-0.5 h-4 min-w-[16px] rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground sm:ml-1 sm:h-5 sm:min-w-[20px] sm:px-1.5 sm:text-[10px]">
+                       {activeFiltersCount}
+                     </Badge>
+                   )}
+diff --git a/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts b/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts
+index d927fb4..0dd4e9f 100644
+--- a/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts
++++ b/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts
+@@ -40,7 +40,10 @@ describe("Mobility availability authority", () => {
+     expect(broker).toContain("updateDriverAvailability: true");
+     expect(broker).toContain("reconcileStaleDriverAvailability: true");
+     expect(broker).toContain("profileBelongsToUser");
+-    expect(broker).toContain('"Admin authority is required to reconcile stale drivers"');
++    expect(broker).toContain(
++      'await requireAdminMfa(\n    supabaseAdmin,\n    auth,\n    "reconcileStaleDriverAvailability",\n  )',
++    );
++    expect(broker).toContain('"Project admin authority is required"');
+ 
+     expect(rpcService).toContain('"updateDriverAvailability"');
+     expect(rpcService).toContain('"reconcileStaleDriverAvailability"');
+diff --git a/src/modules/mobility/components/NeighborRankingPanel.tsx b/src/modules/mobility/components/NeighborRankingPanel.tsx
+index 8446167..c6fed73 100644
+--- a/src/modules/mobility/components/NeighborRankingPanel.tsx
++++ b/src/modules/mobility/components/NeighborRankingPanel.tsx
+@@ -70,7 +70,7 @@ export function RankBadge({
+         cfg.bg,
+         cfg.border,
+         cfg.color,
+-        size === "xs" && "px-1.5 text-[0.5rem]",
++        size === "xs" && "px-1.5 text-[0.625rem]",
+         size === "sm" && "text-[0.6rem]",
+         size === "md" && "px-2.5 py-1 text-xs",
+       )}
+diff --git a/src/modules/mobility/components/chat/MobilityChatList.tsx b/src/modules/mobility/components/chat/MobilityChatList.tsx
+index c3b60f4..c35915f 100644
+--- a/src/modules/mobility/components/chat/MobilityChatList.tsx
++++ b/src/modules/mobility/components/chat/MobilityChatList.tsx
+@@ -498,7 +498,7 @@ export function MobilityChatList({ role }: MobilityChatListProps) {
+                       <div className="flex shrink-0 flex-col items-end gap-1.5">
+                         <Badge
+                           className={cn(
+-                            "rounded-lg border-0 px-1.5 py-0.5 text-[9px]",
++                            "rounded-lg border-0 px-1.5 py-0.5 text-[10px]",
+                             statusClasses,
+                           )}
+                         >
+diff --git a/src/modules/mobility/components/passenger/RideTracker.tsx b/src/modules/mobility/components/passenger/RideTracker.tsx
+index caa2dbf..c50d0e4 100644
+--- a/src/modules/mobility/components/passenger/RideTracker.tsx
++++ b/src/modules/mobility/components/passenger/RideTracker.tsx
+@@ -40,7 +40,7 @@ export function RideTracker({ ride }: RideTrackerProps) {
+               className={`w-3 h-3 rounded-full border-2 ${step.done ? "bg-primary border-primary" : "border-muted-foreground/30 bg-transparent"}`}
+             />
+             <span
+-              className={`text-[0.5rem] mt-1 ${step.done ? "text-primary" : "text-muted-foreground"}`}
++              className={`text-[0.625rem] mt-1 ${step.done ? "text-primary" : "text-muted-foreground"}`}
+             >
+               {step.label}
+             </span>
+diff --git a/src/shared/components/territory-vivo/TerritoryTopbar.tsx b/src/shared/components/territory-vivo/TerritoryTopbar.tsx
+index 72858bb..02d56af 100644
+--- a/src/shared/components/territory-vivo/TerritoryTopbar.tsx
++++ b/src/shared/components/territory-vivo/TerritoryTopbar.tsx
+@@ -161,7 +161,7 @@ export function TerritoryTopbar({
+           >
+             <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+             {isAuthenticated && unreadCount > 0 ? (
+-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.5625rem] font-bold text-destructive-foreground">
++              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.625rem] font-bold text-destructive-foreground">
+                 {unreadCount > 9 ? "9+" : unreadCount}
+               </span>
+             ) : null}
+diff --git a/src/shared/utils/sqlSanitization.ts b/src/shared/utils/sqlSanitization.ts
+index 1cefe9f..1485b1b 100644
+--- a/src/shared/utils/sqlSanitization.ts
++++ b/src/shared/utils/sqlSanitization.ts
+@@ -76,6 +76,19 @@ export function buildSafeOrILikeFilter(
+     .join(',');
+ }
+ 
++/**
++ * Cita um valor para interpolacao segura num filtro `.or()` do
++ * PostgREST. Na gramatica do filtro, virgula separa condicoes,
++ * parenteses/chaves delimitam listas e aspas duplas citam o valor:
++ * um valor cru contendo qualquer um deles injeta condicoes extras
++ * (filter injection). Aspas e barra invertida sao removidas e o
++ * valor vai sempre entre aspas duplas, onde virgula e chaves sao
++ * literais.
++ */
++export function quotePostgrestOrValue(value: string): string {
++  return `"${String(value ?? '').replace(/["\\]/g, '')}"`;
++}
++
+ /**
+  * Sanitiza array de strings para uso em queries
+  * 
+diff --git a/src/shared/validation/schemas/__tests__/comment.schema.test.ts b/src/shared/validation/schemas/__tests__/comment.schema.test.ts
+new file mode 100644
+index 0000000..4edc7a3
+--- /dev/null
++++ b/src/shared/validation/schemas/__tests__/comment.schema.test.ts
+@@ -0,0 +1,32 @@
++import { describe, expect, it } from "vitest";
++
++import {
++  CreateCommentSchema,
++  UpdateCommentSchema,
++} from "../comment.schema";
++
++const POST_ID = "123e4567-e89b-12d3-a456-426614174000";
++
++describe("comment.schema", () => {
++  it("recusa comentario so com espacos ao criar", () => {
++    const result = CreateCommentSchema.safeParse({
++      post_id: POST_ID,
++      content: "   \n\t  ",
++    });
++    expect(result.success).toBe(false);
++  });
++
++  it("recusa comentario so com espacos ao atualizar", () => {
++    const result = UpdateCommentSchema.safeParse({ content: "    " });
++    expect(result.success).toBe(false);
++  });
++
++  it("apara espacos das pontas e mantem o texto", () => {
++    const result = CreateCommentSchema.safeParse({
++      post_id: POST_ID,
++      content: "  otimo post!  ",
++    });
++    expect(result.success).toBe(true);
++    if (result.success) expect(result.data.content).toBe("otimo post!");
++  });
++});
+diff --git a/src/shared/validation/schemas/comment.schema.ts b/src/shared/validation/schemas/comment.schema.ts
+index 184b434..eb9727a 100644
+--- a/src/shared/validation/schemas/comment.schema.ts
++++ b/src/shared/validation/schemas/comment.schema.ts
+@@ -19,6 +19,7 @@ export const CreateCommentSchema = z.object({
+ 
+   content: z
+     .string({ required_error: validationMessages.required })
++    .trim()
+     .min(COMMENT_LIMITS.MIN_CONTENT_LENGTH, validationMessages.fields.content.empty)
+     .max(COMMENT_LIMITS.MAX_CONTENT_LENGTH, validationMessages.fields.content.tooLong),
+ 
+@@ -31,6 +32,7 @@ export const CreateCommentSchema = z.object({
+ export const UpdateCommentSchema = z.object({
+   content: z
+     .string()
++    .trim()
+     .min(COMMENT_LIMITS.MIN_CONTENT_LENGTH, validationMessages.fields.content.empty)
+     .max(COMMENT_LIMITS.MAX_CONTENT_LENGTH, validationMessages.fields.content.tooLong),
+ });
+diff --git a/tests/architecture/mobility-pricing-facade-ssot.test.ts b/tests/architecture/mobility-pricing-facade-ssot.test.ts
+index 0445b3b..4eb80af 100644
+--- a/tests/architecture/mobility-pricing-facade-ssot.test.ts
++++ b/tests/architecture/mobility-pricing-facade-ssot.test.ts
+@@ -16,7 +16,7 @@ function exportedFunctionNames(source: string): Set<string> {
+ 
+ function mobilityHelperReexports(source: string): string[] {
+   const block = source.match(
+-    /export\s*\{([\s\S]*?)\}\s*from\s*["']\.\/mobility\.helpers["'];?/m,
++    /export\s*\{([^{}]*)\}\s*from\s*["']\.\/mobility\.helpers["'];?/m,
+   );
+ 
+   if (!block?.[1]) return [];
+@@ -80,7 +80,7 @@ describe("Mobility pricing facade SSOT", () => {
+     expect(pricingRepository).not.toContain("AVERAGE_SPEED_KMH");
+     expect(quoteService).toContain('const FUNCTION_NAME = "mobility-pricing-rpc"');
+     expect(quoteService).toContain('action: "quote"');
+-    expect(quoteBroker).toContain("mobility_price_quotes");
++    expect(quoteBroker).toContain('rpc("mobility_issue_price_quote"');
+     expect(helpers).not.toMatch(/baseFare\s*[=:+]/);
+     expect(helpers).not.toMatch(/pricePerKm\s*[=:+]/);
+     expect(helpers).not.toMatch(/perKmRate\s*[=:+]/);
+diff --git a/tests/regression/public/forced-colors-contrast.test.ts b/tests/regression/public/forced-colors-contrast.test.ts
+new file mode 100644
+index 0000000..9ed32bd
+--- /dev/null
++++ b/tests/regression/public/forced-colors-contrast.test.ts
+@@ -0,0 +1,44 @@
++import { readFileSync } from "node:fs";
++import { describe, expect, it } from "vitest";
++
++const css = readFileSync("src/index.css", "utf8");
++
++function hslToLuminance(h: number, s: number, l: number): number {
++  const sn = s / 100, ln = l / 100;
++  const c = (1 - Math.abs(2 * ln - 1)) * sn;
++  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
++  const m = ln - c / 2;
++  const seg = Math.floor(h / 60) % 6;
++  const rgb = [[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][seg].map(v => v + m);
++  const lin = rgb.map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
++  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
++}
++const contrast = (a: number[], b: number[]) => {
++  const [x, y] = [hslToLuminance(...(a as [number,number,number])), hslToLuminance(...(b as [number,number,number]))];
++  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
++};
++
++describe("forced-colors + category contrast (small text)", () => {
++  it("declares a forced-colors block with system colors and visible focus", () => {
++    const block = css.slice(css.indexOf("@media (forced-colors: active)"));
++    expect(block).toContain("Highlight");
++    expect(block).toContain("LinkText");
++    expect(block).toContain("ButtonText");
++    expect(block).toContain(":focus-visible");
++    expect(block).toContain('aria-pressed="true"');
++  });
++
++  it("light category badges keep >= 4.5:1 for white small text", () => {
++    const light = css.slice(css.indexOf("Semantic content category tokens - light mode"));
++    for (const name of ["gastronomy","business","civic","help","recommendation","found","giveaway","mobility","alert","event"]) {
++      const m = light.match(new RegExp(`--category-${name}: ([\\d.]+) ([\\d.]+)% ([\\d.]+)%`));
++      expect(m, name).toBeTruthy();
++      const hsl = [Number(m![1]), Number(m![2]), Number(m![3])];
++      expect(contrast([0, 0, 100], hsl), name).toBeGreaterThanOrEqual(4.5);
++    }
++  });
++
++  it("muted small text keeps >= 4.5:1 on white", () => {
++    expect(contrast([156.667, 8.491, 41.569], [0, 0, 100])).toBeGreaterThanOrEqual(4.5);
++  });
++});
+diff --git a/tests/regression/public/min-font-floor-contrast.test.ts b/tests/regression/public/min-font-floor-contrast.test.ts
+new file mode 100644
+index 0000000..152dd92
+--- /dev/null
++++ b/tests/regression/public/min-font-floor-contrast.test.ts
+@@ -0,0 +1,53 @@
++import { readdirSync, readFileSync, statSync } from "node:fs";
++import { join } from "node:path";
++import { describe, expect, it } from "vitest";
++
++// Piso tipográfico: nenhum texto legível abaixo de 10px (0.625rem).
++// Texto pequeno (10-11px) exige contraste >= 4.5:1 (WCAG AA).
++// Exceção fora do regex: font-size:1px é espaçador decorativo de e-mail
++// (EmailService, &nbsp; na cor do fundo), não texto legível.
++const BELOW_FLOOR =
++  /text-\[(?:[7-9](?:\.\d+)?)px\]|text-\[0\.(?:5|5625)rem\]|font-size:\s*(?:[7-9](?:\.\d+)?)px/g;
++
++function sourceFiles(dir: string): string[] {
++  return readdirSync(dir).flatMap((name) => {
++    const path = join(dir, name);
++    if (statSync(path).isDirectory()) return sourceFiles(path);
++    return /\.(tsx?|css)$/.test(name) ? [path] : [];
++  });
++}
++
++function luminance(hex: string): number {
++  const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i + 1, i + 3), 16) / 255);
++  const lin = rgb.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
++  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
++}
++const contrastVsWhite = (hex: string) => 1.05 / (luminance(hex) + 0.05);
++
++describe("min font floor 10px + small-text contrast", () => {
++  it("no source text below 10px anywhere in src/", () => {
++    const offenders: string[] = [];
++    for (const file of sourceFiles("src")) {
++      const matches = readFileSync(file, "utf8").match(BELOW_FLOOR);
++      if (matches) offenders.push(`${file}: ${[...new Set(matches)].join(", ")}`);
++    }
++    expect(offenders).toEqual([]);
++  });
++
++  it("gastronomy badges keep white 10px text >= 4.5:1", () => {
++    const card = readFileSync(
++      "src/modules/business/gastronomy/components/FoodItemCard.tsx",
++      "utf8",
++    );
++    // green-700 / orange-700 / red-700 (Tailwind), sem alpha sobre imagem
++    for (const [cls, hex] of [
++      ["bg-green-700", "#15803d"],
++      ["bg-orange-700", "#c2410c"],
++      ["bg-red-700", "#b91c1c"],
++    ] as const) {
++      expect(card).toContain(cls);
++      expect(contrastVsWhite(hex), cls).toBeGreaterThanOrEqual(4.5);
++    }
++    expect(card).not.toMatch(/bg-(green|orange|red)-[456]00/);
++  });
++});
+diff --git a/tests/security/postgrest-or-filter-injection-onda37.test.ts b/tests/security/postgrest-or-filter-injection-onda37.test.ts
+new file mode 100644
+index 0000000..6a585e3
+--- /dev/null
++++ b/tests/security/postgrest-or-filter-injection-onda37.test.ts
+@@ -0,0 +1,254 @@
++import { describe, expect, it } from "vitest";
++import { readFileSync, readdirSync, statSync } from "node:fs";
++import { join, relative } from "node:path";
++import { quotePostgrestOrValue, sanitizeForILike } from "../../src/shared/utils/sqlSanitization";
++import { postFeedKeysetFilter } from "../../src/core/posts/services/postFeedCursor";
++
++// Onda 37: injecao de filtro PostgREST via `.or()` — a superficie que
++// faltava depois de RLS/grants (ondas 26-31), gateway (32),
++// service_role (33), CORS (35) e rate limit (36). O `.or()` do
++// supabase-js recebe UMA string na gramatica de filtros do
++// PostgREST: virgula separa condicoes, parenteses/chaves delimitam
++// grupos e listas, aspas duplas citam valores. Interpolar valor cru
++// nessa string e o equivalente a SQL injection nessa gramatica:
++// quem controla o valor injeta condicoes extras no filtro.
++//
++// Auditoria (classificador estatico sobre src/ + supabase/functions,
++// conferido por duas implementacoes — esta spec e o classificador da
++// lane): TODAS as interpolacoes `.or()` do repo foram classificadas.
++// Classes seguras por desenho, congeladas no inventario abaixo:
++// - busca sanitizada: sanitizeForILike / buildSafeOrILikeFilter
++//   (search, sanitizedSearch, safeQuery, sanitizedQuery, term,
++//   searchFilter) — removem (),%_\ e aspas antes de interpolar;
++// - cursor validado: UUID + data -> toISOString() ANTES de interpolar
++//   (LostFound normalizedCursor, NotificationService, posts
++//   postFeedKeysetFilter);
++// - servidor/DB: timestamps (now, startIso, Date), ids da sessao
++//   (userId, userProfileId, activeProfile.id), UUIDs vindos de
++//   colunas (location_ids, parentCityId), path de sistema
++//   (geographic_path/pathPrefix), enums + ISO (clauses do
++//   EventReadService), helper generico (supabaseHelpers
++//   filter.expression, que recebe a expressao pronta do chamador).
++//
++// DEFEITOS REAIS corrigidos nesta onda (6 pontos, 4 classes):
++// 1. professional.queries getProfessionalMutationSnapshot: o id do
++//    chamador era interpolado cru (`id.eq.${idOrProfileId}`). O
++//    snapshot decide QUAL profissional update/delete vai atingir —
++//    virgula/parentese no id injetava condicoes e podia mirar outro
++//    registro. Correcao: fail-closed com isValidUUID (padrao da casa,
++//    admin-verify-profile) — id invalido devolve null e os chamadores
++//    lancam "nao encontrado", sem tocar o banco.
++// 2. ProfessionalService getProfessionalsByIdsSimple (superficie
++//    admin): ids crus em `id.in.(${idList})`. Correcao: filtra para
++//    UUIDs validos; nenhum valido = [] sem tocar o banco.
++// 3. VagasService vagas relacionadas: categoria/tags GRAVADOS por
++//    usuarios interpolados crus (`tags.ov.{${tags.join(',')}}`) —
++//    stored filter injection: a tag do proprio anuncio quebrava a
++//    lista {} e injetava condicoes. Correcao na raiz: helper novo
++//    quotePostgrestOrValue (sqlSanitization) cita cada valor; sem
++//    condicao valida, retorna [].
++// 4. CommunityQAService: cursor (createdAt/id do chamador) cru no
++//    `.or()`, enquanto os DOIS sites irmaos de cursor (LostFound e
++//    NotificationService) validam UUID + data e canonicalizam.
++//    Correcao: normalizeQuestionCursor espelhando o LostFound;
++//    cursor invalido = primeira pagina, sem interpolar nada cru.
++// 5. postFeedCursor postFeedKeysetFilter: o decode aceita timestamp
++//    legado via Date.parse ("Jan 1, 2024" — COM virgula) e o filtro
++//    interpolava a string crua, sem a canonicalizacao que os irmaos
++//    fazem. Correcao: keyset revalida UUID e re-serializa via
++//    toISOString() no ponto da interpolacao.
++// 6. AdminCommunityInterestService: sanitizacao local parcial
++//    (removia [%_,] mas NAO parenteses/chaves/aspas). Correcao:
++//    converge para o sanitizeForILike canonico.
++
++const ROOT = process.cwd();
++const SRC_DIR = join(ROOT, "src");
++
++// Arquivos fora da auditoria: `.or` de schema zod (nao e PostgREST).
++const EXCLUDED_FILES = new Set([
++  "src/core/routing/components/CommunityInterestPage.tsx",
++  "src/modules/profile/schemas/profile.schema.ts",
++  "src/shared/validation/schemas/profile.schema.ts",
++]);
++
++// Inventario congelado: arquivo -> expressoes interpoladas em `.or()`
++// (TPL: = template literal, VAR: = variavel/construida, CONCAT: =
++// concatenacao com Date do servidor), ordenadas.
++const EXPECTED_OR_INTERPOLATIONS: Record<string, string[]> = {
++  "src/core/admin/services/AdminCommunityAlertsService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminCommunityInterestService.ts": ["TPL:term", "TPL:term", "TPL:term", "TPL:term"],
++  "src/core/admin/services/AdminCommunityIssuesService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminMessagingService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminMobilityAnalyticsReadService.ts": ["TPL:startIso", "TPL:startIso", "TPL:startIso", "TPL:startIso"],
++  "src/core/admin/services/AdminNotificationsService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminPromotionsService.ts": ["TPL:now", "VAR:searchFilter"],
++  "src/core/admin/services/AdminRolesService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminSubscriptionsService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminVagasService.ts": ["VAR:searchFilter"],
++  "src/core/business/promotions/services/AdCampaignAdminService.ts": ["VAR:searchFilter"],
++  "src/core/business/services/MenuService.ts": ["TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/business/services/business.queries.ts": ["TPL:safeQuery", "TPL:safeQuery", "TPL:safeQuery", "TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/business/services/gastronomy.queries.ts": ["TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/business/services/menu.queries.ts": ["TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/classifieds/jobs/services/VagasService.ts": ["VAR:relatedConditions.join(',')"],
++  "src/core/classifieds/services/classifieds.map-queries.ts": ["TPL:parentCityId", "TPL:resolvedFilter.location_ids.join(\",\")"],
++  "src/core/classifieds/services/classifieds.queries.ts": ["TPL:parentCityId", "TPL:resolvedFilter.location_ids.join(\",\")", "VAR:searchFilter"],
++  "src/core/community-events/services/EventReadService.ts": ["TPL:search", "TPL:search", "TPL:search", "VAR:clauses.join(\",\")"],
++  "src/core/community-experience/repositories/CommunityEntityLinkRepository.ts": ["TPL:now", "TPL:now"],
++  "src/core/community-experience/repositories/CommunityExperienceRepository.ts": ["VAR:searchFilter"],
++  "src/core/community-lost-found/services/LostFoundService.ts": ["TPL:normalizedCursor.createdAt", "TPL:normalizedCursor.createdAt", "TPL:normalizedCursor.id"],
++  "src/core/community-recommendations/services/CommunityQAService.ts": ["TPL:safeCursor.createdAt", "TPL:safeCursor.createdAt", "TPL:safeCursor.id", "VAR:searchFilter"],
++  "src/core/family/services/FamilyService.ts": ["TPL:userId", "TPL:userId"],
++  "src/core/governance/repositories/GovernanceRepositorySupabase.ts": ["CONCAT:Date", "CONCAT:Date"],
++  "src/core/guide/tourist-points/services/TouristPointService.ts": ["TPL:search", "TPL:search", "TPL:search", "TPL:search"],
++  "src/core/location/repositories/LocationRepositorySupabase.ts": ["TPL:pathPrefix", "TPL:self.geographic_path"],
++  "src/core/mobility/services/mobility.queries.ts": ["TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:userProfileId", "TPL:userProfileId"],
++  "src/core/notifications/services/NotificationService.ts": ["TPL:createdAt", "TPL:createdAt", "TPL:filters.cursor.id"],
++  "src/core/posts/services/posts.feed.queries.ts": ["VAR:keysetFilter"],
++  "src/core/pricing/services/PricingService.ts": ["TPL:now", "TPL:now"],
++  "src/core/professional/services/ProfessionalService.ts": ["TPL:idList", "TPL:idList"],
++  "src/core/professional/services/professional.queries.ts": ["TPL:idOrProfileId", "TPL:idOrProfileId", "TPL:sanitizedQuery", "TPL:sanitizedQuery", "TPL:sanitizedQuery"],
++  "src/core/profiles/services/profile.queries.ts": ["TPL:search", "TPL:search", "TPL:term", "TPL:term", "TPL:term", "TPL:term"],
++  "src/core/territorial/highlights/TerritorialHighlightRepositorySupabase.ts": ["TPL:now", "TPL:now"],
++  "src/integrations/supabase/services/supabaseHelpers.ts": ["VAR:filter.expression"],
++  "supabase/functions/mobility-pricing-rpc/index.ts": ["TPL:now", "TPL:now"],
++};
++
++function walk(dir: string, acc: string[] = []): string[] {
++  for (const entry of readdirSync(dir)) {
++    const full = join(dir, entry);
++    if (statSync(full).isDirectory()) {
++      if (entry !== "__tests__") walk(full, acc);
++    } else if (/\.(ts|tsx)$/.test(entry) && !/\.(test|spec)\./.test(entry)) {
++      acc.push(full);
++    }
++  }
++  return acc;
++}
++
++function extractOrInterpolations(content: string): string[] {
++  const exprs: string[] = [];
++  for (const match of content.matchAll(/\.or\(\s*`([^`]*)`/gs)) {
++    for (const inner of match[1].matchAll(/\$\{([^}]*)\}/g)) {
++      exprs.push(`TPL:${inner[1].trim()}`);
++    }
++  }
++  for (const match of content.matchAll(/\.or\(\s*'[^']*'\s*\+/g)) {
++    void match;
++    exprs.push("CONCAT:Date");
++  }
++  for (const match of content.matchAll(/\.or\(\s*([A-Za-z_$][\w$.]*?(?:\([^)]*\))?)\s*\)/g)) {
++    exprs.push(`VAR:${match[1]}`);
++  }
++  return exprs.sort();
++}
++
++function readSrc(rel: string): string {
++  return readFileSync(join(ROOT, rel), "utf8");
++}
++
++describe("onda 37 — injecao de filtro PostgREST via .or()", () => {
++  it("inventario congelado: nenhuma interpolacao .or() fora das classes seguras", () => {
++    const files = [
++      ...walk(SRC_DIR),
++      join(ROOT, "supabase", "functions", "mobility-pricing-rpc", "index.ts"),
++    ];
++    const actual: Record<string, string[]> = {};
++    for (const file of files) {
++      const rel = relative(ROOT, file);
++      if (EXCLUDED_FILES.has(rel)) continue;
++      const exprs = extractOrInterpolations(readFileSync(file, "utf8"));
++      if (exprs.length > 0) actual[rel] = exprs;
++    }
++    expect(actual).toEqual(EXPECTED_OR_INTERPOLATIONS);
++  });
++
++  it("defeito 1 travado: snapshot de mutacao profissional e fail-closed por UUID", () => {
++    const source = readSrc("src/core/professional/services/professional.queries.ts");
++    const fnStart = source.indexOf("getProfessionalMutationSnapshot");
++    const fnSlice = source.slice(fnStart, fnStart + 900);
++    const guardIdx = fnSlice.indexOf("isValidUUID(idOrProfileId)");
++    const orIdx = fnSlice.indexOf(".or(`id.eq.");
++    expect(guardIdx).toBeGreaterThan(-1);
++    expect(orIdx).toBeGreaterThan(guardIdx);
++    expect(fnSlice).toContain("return null");
++  });
++
++  it("defeito 2 travado: lista admin de profissionais filtra UUIDs antes do .in()", () => {
++    const source = readSrc("src/core/professional/services/ProfessionalService.ts");
++    const fnStart = source.indexOf("getProfessionalsByIdsSimple");
++    const fnSlice = source.slice(fnStart, fnStart + 1400);
++    expect(fnSlice).toContain("ids.filter((id) => isValidUUID(id))");
++    expect(fnSlice.indexOf("isValidUUID")).toBeLessThan(fnSlice.indexOf("idList ="));
++  });
++
++  it("defeito 3 travado: vagas relacionadas citam categoria/tags e nao interpolam o registro cru", () => {
++    const source = readSrc("src/core/classifieds/jobs/services/VagasService.ts");
++    expect(source).not.toContain("categoria.eq.${vagaBase.categoria}");
++    expect(source).not.toContain("vagaBase.tags.join");
++    expect(source).toContain("quotePostgrestOrValue(vagaBase.categoria)");
++    expect(source).toContain("relatedTags.map(quotePostgrestOrValue)");
++    expect(source).toContain(".or(relatedConditions.join(','))");
++  });
++
++  it("defeito 4 travado: cursor do QA e normalizado antes de interpolar", () => {
++    const source = readSrc("src/core/community-recommendations/services/CommunityQAService.ts");
++    expect(source).toContain("normalizeQuestionCursor(filters.cursor)");
++    expect(source).toContain("QUESTION_CURSOR_UUID_PATTERN");
++    expect(source).not.toContain("${filters.cursor.createdAt}");
++    expect(source).not.toContain("${filters.cursor.id}");
++    expect(source).toContain("${safeCursor.createdAt}");
++  });
++
++  it("defeito 5 travado: keyset de posts canonicaliza o timestamp no ponto da interpolacao", () => {
++    const source = readSrc("src/core/posts/services/postFeedCursor.ts");
++    const fnStart = source.indexOf("postFeedKeysetFilter");
++    const fnSlice = source.slice(fnStart, fnStart + 1200);
++    expect(fnSlice).toContain("UUID_PATTERN.test(cursor.id)");
++    expect(fnSlice).toContain("timestamp.toISOString()");
++    expect(fnSlice).not.toContain("${cursor.createdAt}");
++  });
++
++  it("defeito 6 travado: interesse admin usa o sanitizeForILike canonico", () => {
++    const source = readSrc("src/core/admin/services/AdminCommunityInterestService.ts");
++    expect(source).toContain("sanitizeForILike(filters.search)");
++    expect(source).not.toContain('replace(/[%_,]/g');
++  });
++
++  it("quotePostgrestOrValue neutraliza a gramatica do filtro", () => {
++    expect(quotePostgrestOrValue("a,b")).toBe('"a,b"');
++    expect(quotePostgrestOrValue('x"},id.eq.1')).toBe('"x},id.eq.1"');
++    expect(quotePostgrestOrValue('a"b\\c')).toBe('"abc"');
++    const quoted = quotePostgrestOrValue('"},and(id.eq.00000000-0000-4000-8000-000000000000)');
++    expect(quoted.startsWith('"') && quoted.endsWith('"')).toBe(true);
++    expect(quoted.slice(1, -1)).not.toContain('"');
++    expect(quoted.slice(1, -1)).not.toContain("\\");
++  });
++
++  it("sanitizeForILike remove os caracteres estruturais do filtro", () => {
++    const sanitized = sanitizeForILike("a,(b)%_\\'\";,c");
++    expect(sanitized).not.toMatch(/[(),%_\\'";]/);
++  });
++
++  it("keyset de posts: timestamp legado com virgula sai canonicalizado em ISO", () => {
++    const id = "11111111-1111-4111-8111-111111111111";
++    const filter = postFeedKeysetFilter({ createdAt: "Jan 1, 2026", id });
++    expect(filter).toBe(
++      "created_at.lt.2026-01-01T00:00:00.000Z,and(created_at.eq.2026-01-01T00:00:00.000Z,id.lt." +
++        id +
++        ")",
++    );
++    expect(postFeedKeysetFilter({ createdAt: "2026-01-01T00:00:00.000Z", id: "x,id.eq.1" })).toBeNull();
++    expect(postFeedKeysetFilter({ createdAt: "nao-e-data", id })).toBeNull();
++    expect(postFeedKeysetFilter({ createdAt: "2026-01-01T00:00:00.000Z" })).toBeNull();
++  });
++
++  it("detectores mordem: interpolacao crua sintetica sai do inventario congelado", () => {
++    const synthetic = "query.or(`id.eq.${body.id},profile_id.eq.${body.id}`)";
++    expect(extractOrInterpolations(synthetic)).toEqual(["TPL:body.id", "TPL:body.id"]);
++    const source = readSrc("src/core/professional/services/professional.queries.ts");
++    const withoutGuard = source.replace("if (!isValidUUID(idOrProfileId))", "if (false)");
++    expect(withoutGuard).not.toContain("isValidUUID(idOrProfileId)");
++    expect(withoutGuard).toContain(".or(");
++  });
++});

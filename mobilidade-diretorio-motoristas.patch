@@ -1,0 +1,39 @@
+diff --git a/src/modules/mobility/__tests__/AdminDriverDetailAuthorityG85.test.ts b/src/modules/mobility/__tests__/AdminDriverDetailAuthorityG85.test.ts
+index 7c33ed2..9598407 100644
+--- a/src/modules/mobility/__tests__/AdminDriverDetailAuthorityG85.test.ts
++++ b/src/modules/mobility/__tests__/AdminDriverDetailAuthorityG85.test.ts
+@@ -21,6 +21,9 @@ describe("G85 admin driver detail authority", () => {
+   const hook = readProjectFile(
+     "src/modules/admin/hooks/useAdminUserDetail.ts",
+   );
++  const detailContextService = readProjectFile(
++    "src/core/admin/services/AdminUserDetailService.ts",
++  );
+   const detailTab = readProjectFile(
+     "src/modules/admin/components/user-detail/DriverDataTab.tsx",
+   );
+@@ -53,9 +56,13 @@ describe("G85 admin driver detail authority", () => {
+   });
+ 
+   it("loads the driver detail by canonical profile id instead of the dead profile stub", () => {
+-    expect(hook).toContain("AdminDriverDetailReadService.get(profileData.id)");
++    // O hook delega o contexto de moderacao ao AdminUserDetailService; a
++    // leitura canonica do motorista e o gate por profile_type vivem la.
++    expect(hook).toContain("AdminUserDetailService.loadModerationContext(profileData)");
++    expect(detailContextService).toContain("AdminDriverDetailReadService.get(profile.id)");
+     expect(hook).not.toContain("profileService.getDriverData(");
+-    expect(hook).toContain('profileData.profile_type === "driver"');
++    expect(detailContextService).not.toContain("profileService.getDriverData(");
++    expect(detailContextService).toContain('profile.profile_type === "driver"');
+   });
+ 
+   it("does not render the retired admin driver field aliases", () => {
+@@ -74,6 +81,7 @@ describe("G85 admin driver detail authority", () => {
+     expect(detailTab).toContain("driverData.license_number");
+     expect(detailTab).toContain("driverData.last_seen_at");
+     expect(detailTab).toContain("driverData.total_rides_completed");
+-    expect(analyticsTab).toContain("driverData.total_rides_cancelled");
++    // AnalyticsTab deriva a contagem com optional chaining (driverData anulavel).
++    expect(analyticsTab).toContain("driverData?.total_rides_cancelled");
+   });
+ });

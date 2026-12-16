@@ -1,0 +1,884 @@
+diff --git a/src/core/admin/services/AdminMobilityAnalyticsReadService.ts b/src/core/admin/services/AdminMobilityAnalyticsReadService.ts
+index dd02b44..dcfceb9 100644
+--- a/src/core/admin/services/AdminMobilityAnalyticsReadService.ts
++++ b/src/core/admin/services/AdminMobilityAnalyticsReadService.ts
+@@ -31,8 +31,12 @@ type AnalyticsRideTableClient = PromiseLike<{
+ }> & {
+   select(columns: string): AnalyticsRideTableClient;
+   or(filters: string): AnalyticsRideTableClient;
++  order(column: string, options: { ascending: boolean }): AnalyticsRideTableClient;
++  range(from: number, to: number): AnalyticsRideTableClient;
+ };
+ 
++const ANALYTICS_PAGE_SIZE = 1000;
++
+ type AnalyticsRideDbClient = {
+   from(table: "ride_requests"): AnalyticsRideTableClient;
+ };
+@@ -57,6 +61,12 @@ function assertValidStartIso(startIso: string): void {
+  * downloading the entire ride_requests history. No route, address, passenger
+  * identity, notes, metadata, custody payload, or operational presence is read.
+  *
++ * The window set itself is exhausted page by page (stable order by id):
++ * a single PostgREST request silently caps at 1000 rows, which would turn
++ * every stat computed from this list into a number about an arbitrary
++ * subset of the window. An error on any page aborts the read — no partial
++ * window is ever returned as if it were the whole window.
++ *
+  * G104 will replace this implementation with the aggregated admin RPC while
+  * preserving this service as the frontend boundary.
+  */
+@@ -65,17 +75,28 @@ export class AdminMobilityAnalyticsReadService {
+     assertValidStartIso(startIso);
+ 
+     try {
+-      const { data, error } = await analyticsRideDb
+-        .from("ride_requests")
+-        .select(
+-          "status, created_at, updated_at, completed_at, cancelled_at, final_price, actual_fare, driver_profile_id",
+-        )
+-        .or(
+-          `created_at.gte.${startIso},completed_at.gte.${startIso},cancelled_at.gte.${startIso},updated_at.gte.${startIso}`,
+-        );
++      const rows: AdminMobilityAnalyticsRide[] = [];
++
++      for (let from = 0; ; from += ANALYTICS_PAGE_SIZE) {
++        const { data, error } = await analyticsRideDb
++          .from("ride_requests")
++          .select(
++            "status, created_at, updated_at, completed_at, cancelled_at, final_price, actual_fare, driver_profile_id",
++          )
++          .or(
++            `created_at.gte.${startIso},completed_at.gte.${startIso},cancelled_at.gte.${startIso},updated_at.gte.${startIso}`,
++          )
++          .order("id", { ascending: true })
++          .range(from, from + ANALYTICS_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < ANALYTICS_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((row) => ({
++      return rows.map((row) => ({
+         ...row,
+         final_price: parseFareMoney(row.final_price),
+         actual_fare: parseFareMoney(row.actual_fare),
+diff --git a/src/core/admin/services/AdminNotificationsService.ts b/src/core/admin/services/AdminNotificationsService.ts
+index 6940b14..e6a0da7 100644
+--- a/src/core/admin/services/AdminNotificationsService.ts
++++ b/src/core/admin/services/AdminNotificationsService.ts
+@@ -172,11 +172,31 @@ class AdminNotificationsService {
+ 
+   async getStats(): Promise<AdminNotificationStats> {
+     try {
+-      const { data, error } = await supabase
+-        .from(this.TABLE)
+-        .select("user_id, type, priority, read, deleted_at, created_at");
+-
+-      if (error) throw error;
++      // Esgota a tabela pagina a pagina (ordem estavel por
++      // created_at desc + id desc): uma unica requisicao ao
++      // PostgREST corta em 1000 linhas e TODOS os numeros
++      // abaixo (total, lidas, prioridades, janelas de tempo,
++      // usuarios unicos, mapas) eram derivados de ate 1000
++      // notificacoes arbitrarias. Erro em qualquer pagina
++      // cai no fallback zerado do catch — estatistica parcial
++      // nunca se disfarca de completa.
++      const data: NotificationRawRow[] = [];
++      const STATS_PAGE_SIZE = 1000;
++
++      for (let from = 0; ; from += STATS_PAGE_SIZE) {
++        const { data: page, error } = await supabase
++          .from(this.TABLE)
++          .select("user_id, type, priority, read, deleted_at, created_at")
++          .order("created_at", { ascending: false })
++          .order("id", { ascending: false })
++          .range(from, from + STATS_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const rows = (page as NotificationRawRow[]) || [];
++        data.push(...rows);
++        if (rows.length < STATS_PAGE_SIZE) break;
++      }
+ 
+       const now = Date.now();
+       const oneDayAgo = now - 24 * 60 * 60 * 1000;
+diff --git a/src/core/admin/services/MobilityAdminQueryService.ts b/src/core/admin/services/MobilityAdminQueryService.ts
+index dc43b03..2f1f84c 100644
+--- a/src/core/admin/services/MobilityAdminQueryService.ts
++++ b/src/core/admin/services/MobilityAdminQueryService.ts
+@@ -18,8 +18,11 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
+   eq(column: string, value: unknown): TableClient<TRow>;
+   in(column: string, values: readonly unknown[]): TableClient<TRow>;
+   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
++  range(from: number, to: number): TableClient<TRow>;
+ };
+ 
++const MOBILITY_QUERY_PAGE_SIZE = 1000;
++
+ type MobilityAdminDbClient = {
+   from<TRow = Record<string, unknown>>(table: string): TableClient<TRow>;
+ };
+@@ -181,20 +184,38 @@ export class MobilityAdminQueryService {
+     filter?: "pending" | "approved" | "rejected" | "flagged",
+   ): Promise<RawCommunityPost[]> {
+     try {
+-      let query = mobilityDb
+-        .from<CommunityRidePostRow>("community_ride_posts")
+-        .select(
+-          "id, author_profile_id, content, intent, destination, moderation_status, flag_count, interested_count, created_at, moderated_at, moderation_reason",
+-        )
+-        .order("created_at", { ascending: false });
+-
+-      if (filter) {
+-        query = query.eq("moderation_status", filter);
++      // Esgota o conjunto pagina a pagina (ordem estavel por
++      // created_at desc + id desc): uma unica requisicao ao
++      // PostgREST corta em 1000 linhas e os posts alem da
++      // janela sumiam da moderacao em silencio. Erro em
++      // qualquer pagina lanca — lista parcial nao e lista.
++      const rows: CommunityRidePostRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        let query = mobilityDb
++          .from<CommunityRidePostRow>("community_ride_posts")
++          .select(
++            "id, author_profile_id, content, intent, destination, moderation_status, flag_count, interested_count, created_at, moderated_at, moderation_reason",
++          )
++          .order("created_at", { ascending: false })
++          .order("id", { ascending: false });
++
++        if (filter) {
++          query = query.eq("moderation_status", filter);
++        }
++
++        const { data, error } = await query.range(
++          from,
++          from + MOBILITY_QUERY_PAGE_SIZE - 1,
++        );
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
+       }
+ 
+-      const { data, error } = await query;
+-      if (error) throw error;
+-      return (data ?? []).map(mapCommunityPost);
++      return rows.map(mapCommunityPost);
+     } catch (error) {
+       logger.error("MobilityAdminQueryService.getCommunityPosts", error as Error);
+       throw error;
+@@ -203,13 +224,25 @@ export class MobilityAdminQueryService {
+ 
+   static async getPostFlags(postId: string): Promise<RawPostFlag[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<CommunityPostFlagRow>("community_post_flags")
+-        .select("id, reason, description, flagged_by, created_at")
+-        .eq("post_id", postId);
++      const rows: CommunityPostFlagRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<CommunityPostFlagRow>("community_post_flags")
++          .select("id, reason, description, flagged_by, created_at")
++          .eq("post_id", postId)
++          .order("created_at", { ascending: true })
++          .order("id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map(mapPostFlag);
++      return rows.map(mapPostFlag);
+     } catch (error) {
+       logger.error("MobilityAdminQueryService.getPostFlags", error as Error, { postId });
+       throw error;
+@@ -218,10 +251,13 @@ export class MobilityAdminQueryService {
+ 
+   static async getDriversRaw(): Promise<RawDriverProfile[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<DriverDataWithProfileRow>("driver_data")
+-        .select(
+-          `
++      const rows: DriverDataWithProfileRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<DriverDataWithProfileRow>("driver_data")
++          .select(
++            `
+             id,
+             profile_id,
+             rating,
+@@ -229,12 +265,19 @@ export class MobilityAdminQueryService {
+             is_verified,
+             profiles!inner(user_id)
+           `,
+-        )
+-        .order("total_rides", { ascending: false });
++          )
++          .order("total_rides", { ascending: false })
++          .order("profile_id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
+ 
+-      if (error) throw error;
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      return (data ?? [])
++      return rows
+         .map(mapDriverProfile)
+         .filter((driver): driver is RawDriverProfile => Boolean(driver));
+     } catch (error) {
+@@ -253,12 +296,27 @@ export class MobilityAdminQueryService {
+       type RideStatsRow = Pick<RideRequestRow, "status" | "final_price"> & {
+         actual_fare: number | null;
+       };
+-      const { data, error } = await mobilityDb
+-        .from<RideStatsRow>("ride_requests")
+-        .select("status, final_price, actual_fare");
++      // Esgota a tabela pagina a pagina (ordem estavel por id):
++      // os contadores e o valor concluido do AdminMobilityService
++      // sao derivados destas linhas — sobre a janela de 1000,
++      // todos mentiam em silencio.
++      const rows: RideStatsRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<RideStatsRow>("ride_requests")
++          .select("status, final_price, actual_fare")
++          .order("id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((ride) => ({
++      return rows.map((ride) => ({
+         status: ride.status,
+         final_price: parseFareMoney(ride.final_price),
+         actual_fare: parseFareMoney(ride.actual_fare),
+@@ -271,12 +329,29 @@ export class MobilityAdminQueryService {
+ 
+   static async getAllRideRatings(): Promise<{ rating: number }[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<RideRatingRow>("ride_ratings")
+-        .select("rating");
++      // Esgota a tabela pagina a pagina (ordem estavel por id): uma
++      // unica requisicao ao PostgREST corta em 1000 linhas e a
++      // "avaliacao media geral" sairia da media de um subconjunto
++      // arbitrario. Erro em qualquer pagina lanca — media parcial
++      // nao e media. (Correcao da onda 14, perdida na integracao
++      // final e restaurada na onda-pc.)
++      const rows: RideRatingRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<RideRatingRow>("ride_ratings")
++          .select("rating")
++          .order("id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((rating) => ({ rating: rating.rating }));
++      return rows.map((rating) => ({ rating: rating.rating }));
+     } catch (error) {
+       logger.error("MobilityAdminQueryService.getAllRideRatings", error as Error);
+       throw error;
+@@ -289,14 +364,28 @@ export class MobilityAdminQueryService {
+       if (presence.length === 0) return [];
+ 
+       const profileIds = presence.map((row) => row.profile_id);
+-      const { data: capabilities, error } = await mobilityDb
+-        .from<DriverCapabilityRow>("driver_data")
+-        .select("profile_id, can_do_delivery")
+-        .in("profile_id", profileIds);
++      // A leitura por `.in(...)` tambem esgota por paginas: com
++      // mais de 1000 motoristas online, a janela unica marcava
++      // o excedente como `can_do_delivery` falso no mapa.
++      const capabilities: DriverCapabilityRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<DriverCapabilityRow>("driver_data")
++          .select("profile_id, can_do_delivery")
++          .in("profile_id", profileIds)
++          .order("profile_id", { ascending: true })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        capabilities.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+       const capabilityByProfile = new Map(
+-        (capabilities ?? []).map((row) => [row.profile_id, row]),
++        capabilities.map((row) => [row.profile_id, row]),
+       );
+ 
+       return presence.map((driver) => ({
+@@ -320,27 +409,37 @@ export class MobilityAdminQueryService {
+ 
+   static async getActiveRidesForMap(): Promise<RawActiveRide[]> {
+     try {
+-      const { data, error } = await mobilityDb
+-        .from<
+-          Pick<
+-            RideRequestRow,
+-            | "id"
+-            | "status"
+-            | "ride_mode"
+-            | "driver_profile_id"
+-            | "passenger_profile_id"
+-            | "updated_at"
+-            | "created_at"
+-          >
+-        >("ride_requests")
+-        .select(
+-          "id, status, ride_mode, driver_profile_id, passenger_profile_id, updated_at, created_at",
+-        )
+-        .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
+-        .order("updated_at", { ascending: false });
++      type ActiveRideRow = Pick<
++        RideRequestRow,
++        | "id"
++        | "status"
++        | "ride_mode"
++        | "driver_profile_id"
++        | "passenger_profile_id"
++        | "updated_at"
++        | "created_at"
++      >;
++      const rows: ActiveRideRow[] = [];
++
++      for (let from = 0; ; from += MOBILITY_QUERY_PAGE_SIZE) {
++        const { data, error } = await mobilityDb
++          .from<ActiveRideRow>("ride_requests")
++          .select(
++            "id, status, ride_mode, driver_profile_id, passenger_profile_id, updated_at, created_at",
++          )
++          .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
++          .order("updated_at", { ascending: false })
++          .order("id", { ascending: false })
++          .range(from, from + MOBILITY_QUERY_PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < MOBILITY_QUERY_PAGE_SIZE) break;
++      }
+ 
+-      if (error) throw error;
+-      return (data ?? []).map((ride) => ({
++      return rows.map((ride) => ({
+         id: ride.id,
+         status: ride.status,
+         ride_mode: ride.ride_mode,
+diff --git a/src/core/admin/services/__tests__/AdminNotificationsMobilityQueryExhaustiveOndaPc.spec.ts b/src/core/admin/services/__tests__/AdminNotificationsMobilityQueryExhaustiveOndaPc.spec.ts
+new file mode 100644
+index 0000000..1c31c22
+--- /dev/null
++++ b/src/core/admin/services/__tests__/AdminNotificationsMobilityQueryExhaustiveOndaPc.spec.ts
+@@ -0,0 +1,466 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++// Admin onda-pc (13/12/2026): a integracao final perdeu DOIS
++// hunks de producao da onda 14 (a spec dela esta vermelha na
++// main: 4 failed / 5 passed — `listWindowRides` e
++// `getAllRideRatings` voltaram a ser consultas unicas), e as
++// superficies irmas abaixo nunca tinham sido auditadas na
++// mesma otica. E a familia de teto silencioso das ondas
++// 6/7/9/10b/11-21: consulta unica sem paginacao — o PostgREST
++// corta em 1000 linhas por requisicao.
++//
++// - `AdminNotificationsService.getStats()` — unico
++//   `.select(...)` sem range nem ordem: total, lidas/nao
++//   lidas, excluidas, prioridades, ultimas 24h/7d, usuarios
++//   unicos e os mapas por tipo/prioridade da tela
++//   AdminNotifications eram derivados de ate 1000
++//   notificacoes arbitrarias.
++// - `MobilityAdminQueryService` — `getCommunityPosts`,
++//   `getPostFlags`, `getDriversRaw`, `getRideStats` e
++//   `getActiveRidesForMap` idem (stats de corridas do
++//   AdminMobilityService, diretorio de motoristas, posts da
++//   comunidade e o mapa operacional derivados da janela);
++//   `getActiveDriversForMap` lia as capacidades
++//   (`can_do_delivery`) dos motoristas online numa unica
++//   consulta `.in(...)`: alem de 1000 online, o excedente
++//   aparecia no mapa com `can_do_delivery` falso.
++//
++// O contrato novo: todas paginam com `.range()` (ordem
++// estavel com desempate) ate esgotar o conjunto filtrado,
++// pelo desenho das ondas anteriores. Erro em qualquer
++// pagina preserva a postura de cada metodo (MobilityAdmin
++// lanca; getStats cai no fallback zerado historico) — nada
++// de numero/lista parcial disfarcado de completo.
++//
++// O fake emula a semantica do PostgREST por tabela —
++// inclusive o teto padrao de 1000 linhas sem range/limit.
++
++type Row = Record<string, unknown>;
++
++type QueryPayload = {
++  data: Row[] | null;
++  error: { message?: string | null } | null;
++  count?: number | null;
++};
++
++const POSTGREST_DEFAULT_MAX_ROWS = 1000;
++
++type TableState = {
++  rows: Row[];
++  queries: number;
++  failAfterQueries: number | null;
++};
++
++const tables = vi.hoisted(() => ({
++  states: new Map<string, TableState>(),
++}));
++
++function tableState(table: string): TableState {
++  let state = tables.states.get(table);
++  if (!state) {
++    state = { rows: [], queries: 0, failAfterQueries: null };
++    tables.states.set(table, state);
++  }
++  return state;
++}
++
++class FakeBuilder implements PromiseLike<QueryPayload> {
++  private filters: Array<(row: Row) => boolean> = [];
++  private orders: Array<{ column: string; ascending: boolean }> = [];
++  private rangeSpec: [number, number] | null = null;
++  private limitValue: number | null = null;
++  private columns = "*";
++  private countExact = false;
++  private headOnly = false;
++
++  constructor(private readonly table: string) {}
++
++  select(columns?: string, options?: { count?: string; head?: boolean }) {
++    this.columns = columns ?? "*";
++    this.countExact = options?.count === "exact";
++    this.headOnly = options?.head === true;
++    return this;
++  }
++
++  eq(column: string, value: unknown) {
++    this.filters.push((row) => row[column] === value);
++    return this;
++  }
++
++  in(column: string, values: readonly unknown[]) {
++    this.filters.push((row) => values.includes(row[column]));
++    return this;
++  }
++
++  is(column: string, value: unknown) {
++    this.filters.push((row) => (row[column] ?? null) === value);
++    return this;
++  }
++
++  order(column: string, options?: { ascending: boolean }) {
++    this.orders.push({ column, ascending: options?.ascending !== false });
++    return this;
++  }
++
++  range(from: number, to: number) {
++    this.rangeSpec = [from, to];
++    return this;
++  }
++
++  limit(value: number) {
++    this.limitValue = value;
++    return this;
++  }
++
++  private execute(): QueryPayload {
++    const state = tableState(this.table);
++    state.queries += 1;
++    if (
++      state.failAfterQueries !== null &&
++      state.queries > state.failAfterQueries
++    ) {
++      return { data: null, error: { message: "falha simulada" }, count: null };
++    }
++
++    const filtered = state.rows.filter((row) =>
++      this.filters.every((matches) => matches(row)),
++    );
++
++    if (this.headOnly) {
++      return {
++        data: null,
++        error: null,
++        count: this.countExact ? filtered.length : null,
++      };
++    }
++
++    const sorted = [...filtered].sort((a, b) => {
++      for (const spec of this.orders) {
++        const av = a[spec.column];
++        const bv = b[spec.column];
++        if (av === bv) continue;
++        const cmp =
++          typeof av === "number" && typeof bv === "number"
++            ? av - bv
++            : String(av ?? "") < String(bv ?? "")
++              ? -1
++              : 1;
++        return spec.ascending ? cmp : -cmp;
++      }
++      return 0;
++    });
++
++    let sliced: Row[];
++    if (this.rangeSpec) {
++      sliced = sorted.slice(this.rangeSpec[0], this.rangeSpec[1] + 1);
++    } else if (this.limitValue !== null) {
++      sliced = sorted.slice(0, this.limitValue);
++    } else {
++      sliced = sorted.slice(0, POSTGREST_DEFAULT_MAX_ROWS);
++    }
++
++    const projected = sliced.map((row) => {
++      const columns = this.columns.trim();
++      if (columns === "*" || columns.includes("(")) return { ...row };
++      const out: Row = {};
++      for (const column of columns.split(",").map((c) => c.trim())) {
++        out[column] = row[column] ?? null;
++      }
++      return out;
++    });
++
++    return {
++      data: projected,
++      error: null,
++      count: this.countExact ? filtered.length : projected.length,
++    };
++  }
++
++  then<TResult1 = QueryPayload, TResult2 = never>(
++    onfulfilled?:
++      | ((value: QueryPayload) => TResult1 | PromiseLike<TResult1>)
++      | null,
++    onrejected?:
++      | ((reason: unknown) => TResult2 | PromiseLike<TResult2>)
++      | null,
++  ): Promise<TResult1 | TResult2> {
++    return Promise.resolve(this.execute()).then(onfulfilled, onrejected);
++  }
++}
++
++vi.mock("@/integrations/supabase", () => ({
++  supabase: {
++    from: (table: string) => new FakeBuilder(table),
++  },
++}));
++
++vi.mock("@/shared/utils/logger", () => ({
++  logger: {
++    info: vi.fn(),
++    warn: vi.fn(),
++    error: vi.fn(),
++    debug: vi.fn(),
++  },
++}));
++
++vi.mock("@/core/infrastructure/edge-functions/edgeFunctionBroker", () => ({
++  invokeNullableSupabaseBroker: vi.fn(async () => null),
++}));
++
++vi.mock("@/core/profiles/services/ProfileService", () => ({
++  profileService: {
++    getAccessibleProfilesByUserIds: vi.fn(async () => []),
++    getProfilesByIds: vi.fn(async () => []),
++  },
++}));
++
++import { adminNotificationsService } from "../AdminNotificationsService";
++import { MobilityAdminQueryService } from "../MobilityAdminQueryService";
++
++function isoAt(base: string, offsetSeconds: number): string {
++  return new Date(Date.parse(base) + offsetSeconds * 1000).toISOString();
++}
++
++const NOW_ISO = new Date().toISOString();
++const OLD_ISO = "2025-01-01T00:00:00.000Z";
++
++beforeEach(() => {
++  tables.states.clear();
++});
++
++describe("AdminNotificationsService.getStats — esgotamento (onda-pc)", () => {
++  it("deriva todas as estatisticas alem do teto de 1000", async () => {
++    const state = tableState("notifications");
++    for (let i = 0; i < 2600; i += 1) {
++      state.rows.push({
++        id: `notif-${i}`,
++        user_id: `user-${i % 130}`,
++        type: i % 2 === 0 ? "system" : "social",
++        priority: i < 100 ? "urgent" : i < 300 ? "high" : "low",
++        read: i % 2 === 0,
++        deleted_at: i < 50 ? NOW_ISO : null,
++        created_at: i < 2000 ? NOW_ISO : OLD_ISO,
++      });
++    }
++
++    const stats = await adminNotificationsService.getStats();
++
++    expect(stats.total).toBe(2600);
++    expect(stats.read).toBe(1300);
++    expect(stats.unread).toBe(1300);
++    expect(stats.deleted).toBe(50);
++    expect(stats.urgentPriority).toBe(100);
++    expect(stats.highPriority).toBe(200);
++    expect(stats.last24h).toBe(2000);
++    expect(stats.last7d).toBe(2000);
++    expect(stats.uniqueUsers).toBe(130);
++    expect(stats.byType).toEqual({ system: 1300, social: 1300 });
++    expect(stats.byPriority.urgent).toBe(100);
++    expect(stats.byPriority.low).toBe(2300);
++  });
++
++  it("erro na segunda pagina cai no fallback zerado — nenhuma estatistica parcial", async () => {
++    const state = tableState("notifications");
++    for (let i = 0; i < 1500; i += 1) {
++      state.rows.push({
++        id: `notif-${i}`,
++        user_id: "user-1",
++        type: "system",
++        priority: "low",
++        read: false,
++        deleted_at: null,
++        created_at: NOW_ISO,
++      });
++    }
++    state.failAfterQueries = 1;
++
++    const stats = await adminNotificationsService.getStats();
++
++    expect(stats.total).toBe(0);
++    expect(stats.uniqueUsers).toBe(0);
++  });
++
++  it("conjunto vazio devolve estatisticas zeradas", async () => {
++    const stats = await adminNotificationsService.getStats();
++    expect(stats.total).toBe(0);
++    expect(stats.byType).toEqual({});
++  });
++});
++
++describe("MobilityAdminQueryService — esgotamento (onda-pc)", () => {
++  it("getCommunityPosts devolve todos os posts, mais recentes primeiro, e o filtro vale sobre o conjunto inteiro", async () => {
++    const state = tableState("community_ride_posts");
++    for (let i = 0; i < 2600; i += 1) {
++      state.rows.push({
++        id: `post-${String(i).padStart(5, "0")}`,
++        author_profile_id: "author-1",
++        content: `Post ${i}`,
++        intent: "offer",
++        destination: "Centro",
++        moderation_status: i < 2300 ? "pending" : "approved",
++        flag_count: 0,
++        interested_count: 0,
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++        moderated_at: null,
++        moderation_reason: null,
++      });
++    }
++
++    const all = await MobilityAdminQueryService.getCommunityPosts();
++    expect(all).toHaveLength(2600);
++    expect(all[0]?.id).toBe("post-02599");
++
++    const pending = await MobilityAdminQueryService.getCommunityPosts("pending");
++    expect(pending).toHaveLength(2300);
++  });
++
++  it("getCommunityPosts lanca quando uma pagina alem da primeira falha", async () => {
++    const state = tableState("community_ride_posts");
++    for (let i = 0; i < 1500; i += 1) {
++      state.rows.push({
++        id: `post-${i}`,
++        author_profile_id: "author-1",
++        content: "x",
++        intent: "offer",
++        destination: "Centro",
++        moderation_status: "pending",
++        flag_count: 0,
++        interested_count: 0,
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++        moderated_at: null,
++        moderation_reason: null,
++      });
++    }
++    state.failAfterQueries = 1;
++
++    await expect(MobilityAdminQueryService.getCommunityPosts()).rejects.toBeTruthy();
++  });
++
++  it("getPostFlags devolve todas as flags do post alem do teto", async () => {
++    const state = tableState("community_post_flags");
++    for (let i = 0; i < 1510; i += 1) {
++      state.rows.push({
++        id: `flag-${i}`,
++        post_id: i < 1500 ? "post-1" : "post-2",
++        reason: "spam",
++        description: null,
++        flagged_by: "user-1",
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++      });
++    }
++
++    const flags = await MobilityAdminQueryService.getPostFlags("post-1");
++    expect(flags).toHaveLength(1500);
++  });
++
++  it("getDriversRaw devolve o diretorio inteiro alem do teto, ordenado por total_rides desc", async () => {
++    const state = tableState("driver_data");
++    for (let i = 0; i < 2300; i += 1) {
++      state.rows.push({
++        id: `dd-${i}`,
++        profile_id: `driver-${String(i).padStart(5, "0")}`,
++        rating: 4.5,
++        total_rides: i,
++        is_verified: true,
++        profiles: { user_id: `user-${i}` },
++      });
++    }
++
++    const drivers = await MobilityAdminQueryService.getDriversRaw();
++
++    expect(drivers).toHaveLength(2300);
++    expect(drivers[0]?.profile_id).toBe("driver-02299");
++    expect(drivers[0]?.total_rides).toBe(2299);
++  });
++
++  it("getRideStats devolve todas as corridas alem do teto", async () => {
++    const state = tableState("ride_requests");
++    for (let i = 0; i < 2600; i += 1) {
++      state.rows.push({
++        id: `ride-${String(i).padStart(5, "0")}`,
++        status: i % 2 === 0 ? "completed" : "cancelled",
++        final_price: 25,
++        actual_fare: null,
++      });
++    }
++
++    const rides = await MobilityAdminQueryService.getRideStats();
++
++    expect(rides).toHaveLength(2600);
++    expect(rides.filter((r) => r.status === "completed")).toHaveLength(1300);
++    expect(rides[0]?.final_price).toBe(25);
++  });
++
++  it("getRideStats lanca quando uma pagina alem da primeira falha", async () => {
++    const state = tableState("ride_requests");
++    for (let i = 0; i < 1500; i += 1) {
++      state.rows.push({
++        id: `ride-${i}`,
++        status: "completed",
++        final_price: 10,
++        actual_fare: null,
++      });
++    }
++    state.failAfterQueries = 1;
++
++    await expect(MobilityAdminQueryService.getRideStats()).rejects.toBeTruthy();
++  });
++
++  it("getActiveRidesForMap devolve todas as corridas abertas alem do teto", async () => {
++    const state = tableState("ride_requests");
++    for (let i = 0; i < 1700; i += 1) {
++      state.rows.push({
++        id: `ride-${String(i).padStart(5, "0")}`,
++        status: i < 1500 ? "searching_driver" : "completed",
++        ride_mode: "passenger",
++        driver_profile_id: null,
++        passenger_profile_id: "passenger-1",
++        updated_at: isoAt("2026-01-01T00:00:00.000Z", i),
++        created_at: isoAt("2026-01-01T00:00:00.000Z", i),
++      });
++    }
++
++    const rides = await MobilityAdminQueryService.getActiveRidesForMap();
++
++    expect(rides).toHaveLength(1500);
++    expect(rides[0]?.id).toBe("ride-01499");
++  });
++
++  it("getActiveDriversForMap resolve can_do_delivery de todos os online alem do teto", async () => {
++    const presence = tableState("driver_availability");
++    const drivers = tableState("driver_data");
++    for (let i = 0; i < 1500; i += 1) {
++      const profileId = `driver-${String(i).padStart(5, "0")}`;
++      presence.rows.push({
++        profile_id: profileId,
++        is_online: true,
++        is_available: true,
++        current_lat: -12.97,
++        current_lng: -38.5,
++        last_location_update: NOW_ISO,
++        last_seen_at: NOW_ISO,
++        active_ride_id: null,
++        active_ride_mode: null,
++      });
++      drivers.rows.push({
++        profile_id: profileId,
++        can_do_delivery: i >= 1000,
++      });
++    }
++
++    const result = await MobilityAdminQueryService.getActiveDriversForMap();
++
++    expect(result).toHaveLength(1500);
++    const late = result.find((d) => d.profile_id === "driver-01499");
++    expect(late?.can_do_delivery).toBe(true);
++    const early = result.find((d) => d.profile_id === "driver-00001");
++    expect(early?.can_do_delivery).toBe(false);
++  });
++
++  it("conjuntos vazios devolvem listas vazias", async () => {
++    await expect(MobilityAdminQueryService.getCommunityPosts()).resolves.toEqual([]);
++    await expect(MobilityAdminQueryService.getDriversRaw()).resolves.toEqual([]);
++    await expect(MobilityAdminQueryService.getRideStats()).resolves.toEqual([]);
++    await expect(MobilityAdminQueryService.getActiveRidesForMap()).resolves.toEqual([]);
++  });
++});

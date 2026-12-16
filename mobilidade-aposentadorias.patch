@@ -1,0 +1,13 @@
+diff --git a/src/modules/mobility/__tests__/MobilidadeQueryPurityG142.test.ts b/src/modules/mobility/__tests__/MobilidadeQueryPurityG142.test.ts
+index 8326975..2d04812 100644
+--- a/src/modules/mobility/__tests__/MobilidadeQueryPurityG142.test.ts
++++ b/src/modules/mobility/__tests__/MobilidadeQueryPurityG142.test.ts
+@@ -11,7 +11,7 @@ describe("G142 mobility query purity", () => {
+ 
+   it("keeps React state mutations outside the TanStack ride query function", () => {
+     const queryStart = hook.indexOf("queryKey: MOBILITY_QUERY_KEYS.rides");
+-    const queryEnd = hook.indexOf("useRideRealtime({", queryStart);
++    const queryEnd = hook.indexOf("useEffect(() => {", queryStart);
+     const queryBlock = hook.slice(queryStart, queryEnd);
+ 
+     expect(queryBlock).toContain("return ((await getUserRides(user.id)) || [])");

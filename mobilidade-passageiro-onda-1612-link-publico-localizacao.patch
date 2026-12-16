@@ -1,0 +1,152 @@
+diff --git a/src/core/safety/services/SafetyRideShareLocationGate.spec.ts b/src/core/safety/services/SafetyRideShareLocationGate.spec.ts
+new file mode 100644
+index 0000000..c460dab
+--- /dev/null
++++ b/src/core/safety/services/SafetyRideShareLocationGate.spec.ts
+@@ -0,0 +1,97 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++const { rpcMock } = vi.hoisted(() => ({ rpcMock: vi.fn() }));
++
++vi.mock("@/integrations/supabase", () => ({
++  supabase: { rpc: rpcMock },
++}));
++
++import { SafetyRideShareService } from "./SafetyRideShareService";
++
++const service = new SafetyRideShareService({
++  getShareExpirationHours: () => 4,
++});
++
++function rowWithLocation(overrides: Record<string, unknown> = {}) {
++  return {
++    ride_id: "ride-1",
++    ride_status: "in_progress",
++    origin: "Origem A",
++    destination: "Destino B",
++    driver_name: "Motorista",
++    vehicle_model: "Modelo",
++    vehicle_plate: "ABC1D23",
++    current_lat: -12.9711,
++    current_lng: -38.5016,
++    location_updated_at: "2026-12-16T05:00:00.000Z",
++    ...overrides,
++  };
++}
++
++function mockRpcRow(row: Record<string, unknown>) {
++  rpcMock.mockResolvedValue({ data: [row], error: null });
++}
++
++describe("SafetyRideShareService.getSharedRideData — localização pública julgada", () => {
++  beforeEach(() => {
++    rpcMock.mockReset();
++  });
++
++  it("expõe a localização quando o par é válido e o carimbo é uma data real", async () => {
++    mockRpcRow(rowWithLocation());
++    const data = await service.getSharedRideData("token");
++    expect(data?.currentLocation).toEqual({
++      latitude: -12.9711,
++      longitude: -38.5016,
++      timestamp: "2026-12-16T05:00:00.000Z",
++    });
++  });
++
++  it("não expõe latitude NaN", async () => {
++    mockRpcRow(rowWithLocation({ current_lat: Number.NaN }));
++    const data = await service.getSharedRideData("token");
++    expect(data?.currentLocation).toBeUndefined();
++  });
++
++  it("não expõe latitude fora do globo (999)", async () => {
++    mockRpcRow(rowWithLocation({ current_lat: 999 }));
++    const data = await service.getSharedRideData("token");
++    expect(data?.currentLocation).toBeUndefined();
++  });
++
++  it("não expõe longitude fora do globo (-999)", async () => {
++    mockRpcRow(rowWithLocation({ current_lng: -999 }));
++    const data = await service.getSharedRideData("token");
++    expect(data?.currentLocation).toBeUndefined();
++  });
++
++  it("não expõe meio par (latitude sem longitude)", async () => {
++    mockRpcRow(rowWithLocation({ current_lng: null }));
++    const data = await service.getSharedRideData("token");
++    expect(data?.currentLocation).toBeUndefined();
++  });
++
++  it("não expõe localização com carimbo de tempo inválido", async () => {
++    mockRpcRow(rowWithLocation({ location_updated_at: "nao-e-uma-data" }));
++    const data = await service.getSharedRideData("token");
++    expect(data?.currentLocation).toBeUndefined();
++  });
++
++  it("mantém os demais dados públicos quando a localização é recusada", async () => {
++    mockRpcRow(rowWithLocation({ current_lat: 999 }));
++    const data = await service.getSharedRideData("token");
++    expect(data?.driverName).toBe("Motorista");
++    expect(data?.origin).toBe("Origem A");
++    expect(data?.destination).toBe("Destino B");
++  });
++
++  it("fiação: o serviço usa o juiz compartilhado de par de coordenadas", async () => {
++    const { readFileSync } = await import("node:fs");
++    const { resolve } = await import("node:path");
++    const source = readFileSync(
++      resolve(process.cwd(), "src/core/safety/services/SafetyRideShareService.ts"),
++      "utf8",
++    );
++    expect(source).toContain("normalizeCoordinatePair");
++  });
++});
+diff --git a/src/core/safety/services/SafetyRideShareService.ts b/src/core/safety/services/SafetyRideShareService.ts
+index 697b8e9..0fd82df 100644
+--- a/src/core/safety/services/SafetyRideShareService.ts
++++ b/src/core/safety/services/SafetyRideShareService.ts
+@@ -1,5 +1,6 @@
+ import { extractErrorMessage } from "@/shared/utils/friendlyError";
+ import { isDriverOwnedOpenRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
++import { normalizeCoordinatePair } from "@/core/mobility/services/coordinatePair";
+ import { supabase } from "@/integrations/supabase";
+ import type { Database } from "@/integrations/supabase";
+ import { logger } from "@/shared/utils/logger";
+@@ -123,15 +124,31 @@ export class SafetyRideShareService {
+         data.ride_status,
+       );
+ 
++      // The public bearer-link projection judges the shared location with
++      // the same fail-closed pair rule as every mobility read surface: both
++      // components finite and inside the globe, plus a timestamp that
++      // actually parses. A dirty pair or stamp is "no location", never a
++      // bogus public position.
++      const sharedPair = normalizeCoordinatePair(
++        data.current_lat,
++        data.current_lng,
++      );
++      const locationTimestamp = data.location_updated_at;
++      const parsedTimestamp = locationTimestamp
++        ? new Date(locationTimestamp)
++        : null;
++      const hasValidTimestamp =
++        parsedTimestamp != null && !Number.isNaN(parsedTimestamp.getTime());
++
+       const currentLocation =
+         canExposeDriverOperationalData &&
+-        data.current_lat != null &&
+-        data.current_lng != null &&
+-        data.location_updated_at
++        sharedPair.lat != null &&
++        sharedPair.lng != null &&
++        hasValidTimestamp
+           ? {
+-              latitude: data.current_lat,
+-              longitude: data.current_lng,
+-              timestamp: data.location_updated_at,
++              latitude: sharedPair.lat,
++              longitude: sharedPair.lng,
++              timestamp: locationTimestamp as string,
+             }
+           : undefined;
+ 

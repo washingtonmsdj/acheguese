@@ -1,0 +1,40 @@
+diff --git a/src/modules/mobility/__tests__/SourceLinkedRidePricingBoundaryG136.test.ts b/src/modules/mobility/__tests__/SourceLinkedRidePricingBoundaryG136.test.ts
+index 56e9958..07dcd3a 100644
+--- a/src/modules/mobility/__tests__/SourceLinkedRidePricingBoundaryG136.test.ts
++++ b/src/modules/mobility/__tests__/SourceLinkedRidePricingBoundaryG136.test.ts
+@@ -39,8 +39,8 @@ describe("G136 source-linked ride pricing boundary", () => {
+     expect(orderService).toContain(
+       "OrderDeliveryLinkReadService.getLatestPricingByOrderId(order.id)",
+     );
+-    expect(orderService).toContain("ride.final_price");
+-    expect(orderService).toContain("ride.suggested_price");
++    expect(orderService).toContain("ride?.final_price");
++    expect(orderService).toContain("ride?.suggested_price");
+     expect(orderService).not.toContain("MobilityService.getLatestRideBySource(");
+     expect(orderService).not.toContain(
+       "OrderDeliveryLinkReadService.getLatestByOrderId(order.id)",
+diff --git a/src/modules/mobility/__tests__/StaticRideLookupBoundaryG135.test.ts b/src/modules/mobility/__tests__/StaticRideLookupBoundaryG135.test.ts
+index 00d48b0..225bb0a 100644
+--- a/src/modules/mobility/__tests__/StaticRideLookupBoundaryG135.test.ts
++++ b/src/modules/mobility/__tests__/StaticRideLookupBoundaryG135.test.ts
+@@ -13,6 +13,9 @@ describe("G135 bounded ride lookup boundary", () => {
+   const runtime = readProjectFile(
+     "src/core/mobility/services/MobilityRuntimeService.ts",
+   );
++  const queries = readProjectFile(
++    "src/core/mobility/services/mobility.queries.ts",
++  );
+ 
+   it("retires the temporary static ride lookup wrapper", () => {
+     expect(existsSync(resolve(process.cwd(), "src/core/mobility/services/MobilityService.impl.ts"))).toBe(false);
+@@ -34,7 +37,8 @@ describe("G135 bounded ride lookup boundary", () => {
+   });
+ 
+   it("keeps the UI runtime reader separate", () => {
+-    expect(runtime).toContain("async getRideById(rideId: string)");
+-    expect(runtime).toContain("toRideRequestContract");
++    expect(queries).toContain("export async function getRideById(");
++    expect(queries).toContain("toRideRequestReadModel");
++    expect(runtime).not.toContain("async getRideById(");
+   });
+ });

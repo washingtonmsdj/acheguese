@@ -1,0 +1,13 @@
+error: patch failed: src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts:43
+error: src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts: patch does not apply
+--- erro check 18 ---
+error: patch failed: src/modules/professionals/services/components/ServiceCard.tsx:34
+error: src/modules/professionals/services/components/ServiceCard.tsx: patch does not apply
+--- erro check 22 ---
+error: system/services/i18n/catalog/account-core-locales.mjs: No such file or directory
+error: system/services/i18n/catalog/account.mjs: No such file or directory
+error: system/services/i18n/first-run.mjs: No such file or directory
+error: system/surface/ui/account-overview-controls.mjs: No such file or directory
+error: system/surface/ui/first-run.mjs: No such file or directory
+error: tests/test_first_run_i18n.mjs: No such file or directory
+--- erro check 23 ---

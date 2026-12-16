@@ -1,0 +1,32 @@
+diff --git a/src/modules/mobility/components/driver/DriverStatsCard.tsx b/src/modules/mobility/components/driver/DriverStatsCard.tsx
+index bed2fa5..79ff269 100644
+--- a/src/modules/mobility/components/driver/DriverStatsCard.tsx
++++ b/src/modules/mobility/components/driver/DriverStatsCard.tsx
+@@ -41,7 +41,10 @@ export function DriverStatsCard() {
+       if (!activeProfile?.id || !activeProfile.userId) return null;
+ 
+       const driverProfileId =
+-        (await profileService.getProfileByType(activeProfile.userId, "driver"))?.id ?? null;
++        activeProfile.profileType === "driver"
++          ? activeProfile.id
++          : ((await profileService.getProfileByType(activeProfile.userId, "driver"))?.id ??
++            null);
+ 
+       if (!driverProfileId) return null;
+ 
+diff --git a/src/modules/mobility/components/driver/DriverStatsCompact.tsx b/src/modules/mobility/components/driver/DriverStatsCompact.tsx
+index 4a783f6..fa72168 100644
+--- a/src/modules/mobility/components/driver/DriverStatsCompact.tsx
++++ b/src/modules/mobility/components/driver/DriverStatsCompact.tsx
+@@ -27,7 +27,10 @@ export function DriverStatsCompact({
+       if (!activeProfile?.id || !activeProfile.userId) return null;
+ 
+       const driverProfileId =
+-        (await profileService.getProfileByType(activeProfile.userId, "driver"))?.id ?? null;
++        activeProfile.profileType === "driver"
++          ? activeProfile.id
++          : ((await profileService.getProfileByType(activeProfile.userId, "driver"))?.id ??
++            null);
+ 
+       if (!driverProfileId) return null;
+ 

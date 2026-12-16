@@ -1,0 +1,13 @@
+diff --git a/src/modules/mobility/__tests__/AdminFraudRideReadModelG115.test.ts b/src/modules/mobility/__tests__/AdminFraudRideReadModelG115.test.ts
+index cb00c14..f766c03 100644
+--- a/src/modules/mobility/__tests__/AdminFraudRideReadModelG115.test.ts
++++ b/src/modules/mobility/__tests__/AdminFraudRideReadModelG115.test.ts
+@@ -34,7 +34,7 @@ describe("G115 admin fraud ride read model", () => {
+   });
+ 
+   it("uses fraud alert status authority for the review action", () => {
+-    expect(panel).toContain("alert.status === ALERT_STATUS.PENDING");
++    expect(panel).toContain("alert.status === FRAUD_ALERT_STATUS.PENDING");
+     expect(panel).not.toContain("alert.status === RIDE_STATUS.PENDING");
+   });
+ });

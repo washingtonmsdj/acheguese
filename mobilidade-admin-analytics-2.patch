@@ -1,0 +1,14 @@
+diff --git a/src/modules/mobility/__tests__/AdminMobilityAnalyticsAuthorityG103.test.ts b/src/modules/mobility/__tests__/AdminMobilityAnalyticsAuthorityG103.test.ts
+index 5248431..bfffdc6 100644
+--- a/src/modules/mobility/__tests__/AdminMobilityAnalyticsAuthorityG103.test.ts
++++ b/src/modules/mobility/__tests__/AdminMobilityAnalyticsAuthorityG103.test.ts
+@@ -38,7 +38,8 @@ describe("G103 factual admin mobility analytics", () => {
+   });
+ 
+   it("uses realized completed value and never suggested price as revenue", () => {
+-    expect(hook).toContain("ride.final_price ?? ride.actual_fare ?? 0");
++    expect(hook).toContain("resolveFareAmount(ride.final_price, ride.actual_fare)");
++    expect(hook).not.toContain("ride.final_price ?? ride.actual_fare");
+     expect(hook).not.toContain("suggested_price");
+     expect(types).toContain("completedValue: number");
+     expect(types).not.toContain("totalRevenue");

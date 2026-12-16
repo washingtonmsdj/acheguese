@@ -1,0 +1,13 @@
+diff --git a/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts b/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts
+index ed674be..d2352da 100644
+--- a/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts
++++ b/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts
+@@ -45,7 +45,7 @@ describe("G84 mobility admin MFA authority", () => {
+     for (const [start, end] of [
+       ["async function handleEnsureAdminDriverProfile(", "async function dispatchAction("],
+       ["async function handleAdminRedispatch(", "async function handleUpdateDriverAvailability("],
+-      ["async function handleUpdateFailedDeliveryResolution(", "async function handleAcceptRide("],
++      ["async function handleUpdateFailedDeliveryResolution(", "function isDriverLicenseExpiryCurrent("],
+       ["async function handleReconcileStaleDriverAvailability(", "async function handleGetDriverRideHistory("],
+     ] as const) {
+       const handler = sliceBetween(broker, start, end);

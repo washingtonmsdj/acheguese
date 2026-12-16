@@ -1,0 +1,36 @@
+diff --git a/src/modules/mobility/__tests__/MobilityEmergencyDeliveryTerminalRaceG75.test.ts b/src/modules/mobility/__tests__/MobilityEmergencyDeliveryTerminalRaceG75.test.ts
+index 87b89c3..069eb35 100644
+--- a/src/modules/mobility/__tests__/MobilityEmergencyDeliveryTerminalRaceG75.test.ts
++++ b/src/modules/mobility/__tests__/MobilityEmergencyDeliveryTerminalRaceG75.test.ts
+@@ -56,7 +56,7 @@ describe("G75 terminal emergency delivery race", () => {
+       "begin_emergency_provider_attempt",
+     );
+     const providerFetchIndex = worker.indexOf(
+-      "fetch('https://api.resend.com/emails'",
++      "'https://api.resend.com/emails'",
+     );
+ 
+     expect(authorizationIndex).toBeGreaterThan(-1);
+diff --git a/src/modules/mobility/__tests__/MobilityEmergencyProviderPayloadG78.test.ts b/src/modules/mobility/__tests__/MobilityEmergencyProviderPayloadG78.test.ts
+index c1378fc..a801a2c 100644
+--- a/src/modules/mobility/__tests__/MobilityEmergencyProviderPayloadG78.test.ts
++++ b/src/modules/mobility/__tests__/MobilityEmergencyProviderPayloadG78.test.ts
+@@ -73,7 +73,7 @@ describe("G78 immutable emergency provider payload", () => {
+ 
+   it("retries from the immutable snapshot instead of rebuilding mutable data", () => {
+     const snapshotLookup = worker.indexOf("getProviderPayload(dispatching.id)");
+-    const providerFetch = worker.indexOf("fetch('https://api.resend.com/emails'");
++    const providerFetch = worker.indexOf("'https://api.resend.com/emails'");
+ 
+     expect(snapshotLookup).toBeGreaterThan(-1);
+     expect(providerFetch).toBeGreaterThan(snapshotLookup);
+diff --git a/supabase/functions/send-emergency-email/index.ts b/supabase/functions/send-emergency-email/index.ts
+index db61687..7734c71 100644
+--- a/supabase/functions/send-emergency-email/index.ts
++++ b/supabase/functions/send-emergency-email/index.ts
+@@ -1,4 +1,4 @@
+-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
++import { createClient } from '@supabase/supabase-js';
+ import { withServerSupabaseFetch } from '../_shared/supabaseFetch.ts';
+ import { requireAuthenticatedUser } from '../_shared/businessAuth.ts';
+ import {

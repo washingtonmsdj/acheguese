@@ -1,0 +1,129 @@
+diff --git a/src/core/routing/services/formatters.spec.ts b/src/core/routing/services/formatters.spec.ts
+new file mode 100644
+index 0000000..a3297b5
+--- /dev/null
++++ b/src/core/routing/services/formatters.spec.ts
+@@ -0,0 +1,26 @@
++import { describe, expect, it } from "vitest";
++import { formatDuration } from "./formatters";
++
++describe("routing formatDuration", () => {
++  it("preserves the established format for exact values", () => {
++    expect(formatDuration(0)).toBe("0s");
++    expect(formatDuration(30)).toBe("30s");
++    expect(formatDuration(60)).toBe("1 min");
++    expect(formatDuration(2700)).toBe("45 min");
++    expect(formatDuration(3600)).toBe("1h");
++    expect(formatDuration(5400)).toBe("1h 30min");
++    expect(formatDuration(7200)).toBe("2h");
++  });
++
++  it("promotes the hour when rounding reaches 60 minutes", () => {
++    expect(formatDuration(3599)).toBe("1h");
++    expect(formatDuration(7199)).toBe("2h");
++    expect(formatDuration(10799)).toBe("3h");
++  });
++
++  it("fails closed for non-finite or negative input", () => {
++    expect(formatDuration(-30)).toBe("—");
++    expect(formatDuration(Number.NaN)).toBe("—");
++    expect(formatDuration(Number.POSITIVE_INFINITY)).toBe("—");
++  });
++});
+diff --git a/src/core/routing/services/formatters.ts b/src/core/routing/services/formatters.ts
+index e71bb1c..db03cf4 100644
+--- a/src/core/routing/services/formatters.ts
++++ b/src/core/routing/services/formatters.ts
+@@ -27,15 +27,21 @@ export function formatDistance(meters: number): string {
+  * @returns Texto formatado (ex: "1h 30min", "45 min", "30s")
+  */
+ export function formatDuration(seconds: number): string {
+-  if (seconds < 60) {
+-    return `${Math.round(seconds)}s`;
++  if (!Number.isFinite(seconds) || seconds < 0) {
++    return "—";
+   }
+-  if (seconds < 3600) {
+-    const minutes = Math.round(seconds / 60);
+-    return `${minutes} min`;
++  const totalSeconds = Math.round(seconds);
++  if (totalSeconds < 60) {
++    return `${totalSeconds}s`;
+   }
+-  const hours = Math.floor(seconds / 3600);
+-  const minutes = Math.round((seconds % 3600) / 60);
++  // Round the total minutes once, then split: the remainder stays in 0–59,
++  // so rounding can never produce "60 min" or "1h 60min".
++  const totalMinutes = Math.round(totalSeconds / 60);
++  if (totalMinutes < 60) {
++    return `${totalMinutes} min`;
++  }
++  const hours = Math.floor(totalMinutes / 60);
++  const minutes = totalMinutes % 60;
+   return minutes > 0 ? `${hours}h ${minutes}min` : `${hours}h`;
+ }
+ 
+diff --git a/src/modules/mobility/__tests__/MobilityLifecycleSingleAuthorityG64.test.ts b/src/modules/mobility/__tests__/MobilityLifecycleSingleAuthorityG64.test.ts
+index f8a5a96..7fbb9a4 100644
+--- a/src/modules/mobility/__tests__/MobilityLifecycleSingleAuthorityG64.test.ts
++++ b/src/modules/mobility/__tests__/MobilityLifecycleSingleAuthorityG64.test.ts
+@@ -22,26 +22,36 @@ const canonicalList = readProjectFile(
+ describe("G64 single lifecycle authority", () => {
+   it("derives driver actions from the canonical state machine", () => {
+     expect(getDriverRideActionAvailability("driver_assigned")).toEqual({
++      canStartPickupRoute: false,
++      canConfirmBoarding: false,
+       canStart: false,
+       canComplete: false,
+       canCancel: true,
+     });
+     expect(getDriverRideActionAvailability("driver_accepted")).toEqual({
++      canStartPickupRoute: true,
++      canConfirmBoarding: false,
+       canStart: false,
+       canComplete: false,
+       canCancel: true,
+     });
+     expect(getDriverRideActionAvailability("driver_arriving")).toEqual({
++      canStartPickupRoute: false,
++      canConfirmBoarding: true,
+       canStart: false,
+       canComplete: false,
+       canCancel: true,
+     });
+     expect(getDriverRideActionAvailability("passenger_boarded")).toEqual({
++      canStartPickupRoute: false,
++      canConfirmBoarding: false,
+       canStart: true,
+       canComplete: false,
+       canCancel: true,
+     });
+     expect(getDriverRideActionAvailability("in_progress")).toEqual({
++      canStartPickupRoute: false,
++      canConfirmBoarding: false,
+       canStart: false,
+       canComplete: true,
+       canCancel: false,
+@@ -51,16 +61,22 @@ describe("G64 single lifecycle authority", () => {
+   it("canonicalizes deterministic aliases but fails closed for ambiguous ones", () => {
+     expect(getDriverRideActionAvailability("passenger_on_board").canStart).toBe(true);
+     expect(getDriverRideActionAvailability("driver_on_the_way")).toEqual({
++      canStartPickupRoute: false,
++      canConfirmBoarding: true,
+       canStart: false,
+       canComplete: false,
+       canCancel: true,
+     });
+     expect(getDriverRideActionAvailability("driver_arrived")).toEqual({
++      canStartPickupRoute: false,
++      canConfirmBoarding: false,
+       canStart: false,
+       canComplete: false,
+       canCancel: false,
+     });
+     expect(getDriverRideActionAvailability("cancelled")).toEqual({
++      canStartPickupRoute: false,
++      canConfirmBoarding: false,
+       canStart: false,
+       canComplete: false,
+       canCancel: false,

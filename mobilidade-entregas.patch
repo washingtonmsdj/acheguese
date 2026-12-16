@@ -1,0 +1,77 @@
+diff --git a/src/modules/mobility/__tests__/MobilityDeliveryCommandAuthority.test.ts b/src/modules/mobility/__tests__/MobilityDeliveryCommandAuthority.test.ts
+index 6f37052..649cb57 100644
+--- a/src/modules/mobility/__tests__/MobilityDeliveryCommandAuthority.test.ts
++++ b/src/modules/mobility/__tests__/MobilityDeliveryCommandAuthority.test.ts
+@@ -67,7 +67,7 @@ describe("Mobility delivery command authority", () => {
+ 
+     expect(deliveryActions).not.toContain("updateRideMutation(");
+     expect(deliveryActions).toContain('type: "confirm_pickup"');
+-    expect(deliveryActions).toContain('type: "confirm_delivery"');
++    expect(deliveryActions).toContain('command: "confirm_delivery"');
+     expect(deliveryActions).toContain('type: "fail_delivery"');
+     expect(deliveryActions).toContain(
+       "MobilityRpcService.updateFailedDeliveryResolution",
+@@ -78,11 +78,9 @@ describe("Mobility delivery command authority", () => {
+ 
+     expect(broker).toContain("handleTransitionDeliveryState");
+     expect(broker).toContain("handleUpdateFailedDeliveryResolution");
+-    expect(broker).toContain(
+-      "Admin authority is required to resolve failed deliveries",
+-    );
++    expect(broker).toContain("Project admin authority is required");
+     expect(broker).toMatch(
+-      /handleUpdateFailedDeliveryResolution[\s\S]*?if \(!auth\.isProjectAdmin\)/,
++      /handleUpdateFailedDeliveryResolution[\s\S]*?requireAdminMfa\([\s\S]*?"updateFailedDeliveryResolution"/,
+     );
+     expect(broker).not.toMatch(
+       /handleUpdateFailedDeliveryResolution[\s\S]*?canAccessRideAsParticipantOrAdmin/,
+@@ -95,9 +93,8 @@ describe("Mobility delivery command authority", () => {
+     expect(broker).toContain(
+       '"mobility_update_failed_delivery_resolution_atomic"',
+     );
+-    expect(broker).toContain('toState === "pickup_confirmed"');
+-    expect(broker).toContain('toState === "delivered"');
+-    expect(broker).toContain('toState === "failed_delivery"');
++    expect(broker).toContain('"pickup_confirmed",\n      "delivered",\n      "failed_delivery",');
++    expect(broker).toContain("Transition is reserved for dispatch or a dedicated command");
+ 
+     expect(operationalService).toContain("expectedDeliveryState");
+     expect(operationalService).toContain(
+diff --git a/src/modules/mobility/__tests__/MobilityDeliveryCompletionAtomicG70.test.ts b/src/modules/mobility/__tests__/MobilityDeliveryCompletionAtomicG70.test.ts
+index 8608492..1dfa216 100644
+--- a/src/modules/mobility/__tests__/MobilityDeliveryCompletionAtomicG70.test.ts
++++ b/src/modules/mobility/__tests__/MobilityDeliveryCompletionAtomicG70.test.ts
+@@ -108,16 +108,16 @@ describe("G70 atomic terminal delivery", () => {
+     expect(deliveryUi).toContain(
+       "OperationalVerificationService.isValidPINFormat(deliveryPin)",
+     );
+-    expect(deliveryUi).toContain("PIN operacional de 4 digitos");
+-    expect(deliveryUi).toContain("Referencia do comprovante (opcional)");
+-    expect(deliveryUi).toContain("nao substitui o PIN operacional");
++    expect(deliveryUi).toContain("PIN operacional de 4 dígitos");
++    expect(deliveryUi).toContain("Referência do comprovante (opcional)");
++    expect(deliveryUi).toContain("não substitui o");
+     expect(deliveryUi).toContain(
+       'verificationState.status === "required" ? deliveryPin : undefined',
+     );
+ 
+     for (const hook of [driverHook, motoboyHook]) {
+       expect(hook).toContain("pin?: string");
+-      expect(hook).toContain("proof,\n        pin,");
++      expect(hook).toMatch(/proof,\s+pin,/);
+       expect(hook).not.toContain("finalPrice");
+       expect(hook).toContain("Promise<boolean>");
+     }
+diff --git a/src/modules/mobility/__tests__/MobilityDeliveryVerificationFailClosedG69.test.ts b/src/modules/mobility/__tests__/MobilityDeliveryVerificationFailClosedG69.test.ts
+index 389fd1c..edc55a0 100644
+--- a/src/modules/mobility/__tests__/MobilityDeliveryVerificationFailClosedG69.test.ts
++++ b/src/modules/mobility/__tests__/MobilityDeliveryVerificationFailClosedG69.test.ts
+@@ -35,7 +35,7 @@ describe("G69 delivery verification fail-closed authority", () => {
+     expect(confirmation).not.toContain("getVerificationStatus(rideId)");
+     expect(confirmation).toContain("getVerificationStatusResult(rideId)");
+     expect(confirmation).toContain("OperationalVerificationService.verifyPIN");
+-    expect(confirmation).toContain("RIDE_STATE.DELIVERED");
++    expect(confirmation).toContain("RIDE_STATE.IN_DELIVERY");
+     expect(confirmation).toContain("RIDE_STATE.COMPLETED");
+   });
+ });

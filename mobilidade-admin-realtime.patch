@@ -1,0 +1,66 @@
+diff --git a/src/modules/mobility/__tests__/AdminRealtimeDriverSeparationG112.test.ts b/src/modules/mobility/__tests__/AdminRealtimeDriverSeparationG112.test.ts
+index ff09e35..298b494 100644
+--- a/src/modules/mobility/__tests__/AdminRealtimeDriverSeparationG112.test.ts
++++ b/src/modules/mobility/__tests__/AdminRealtimeDriverSeparationG112.test.ts
+@@ -37,8 +37,10 @@ describe("G112 admin realtime driver separation", () => {
+     const metricMethod = reader.slice(metricStart, directoryStart);
+ 
+     expect(metricMethod).toContain('.select("rating, is_verified")');
++    // profile_id may appear only as the stable pagination order key; it must
++    // never be part of the selected payload.
++    expect(metricMethod).not.toMatch(/\.select\([^)]*profile_id/);
+     for (const forbidden of [
+-      "profile_id",
+       "name",
+       "display_name",
+       "avatar_url",
+@@ -66,6 +68,8 @@ describe("G112 admin realtime driver separation", () => {
+ 
+   it("keeps operational presence on driver_availability instead of driver_data", () => {
+     expect(adminQueries).toContain("AdminDriverPresenceReadService.listOnline()");
+-    expect(reader).not.toContain("driver_availability");
++    // The reader must never query driver_availability (a doc comment naming
++    // the owning table is not a query).
++    expect(reader).not.toContain('("driver_availability")');
+   });
+ });
+diff --git a/src/modules/mobility/__tests__/AdminRealtimeMobilityAuthorityG100.test.ts b/src/modules/mobility/__tests__/AdminRealtimeMobilityAuthorityG100.test.ts
+index 11a6e82..4fcf25e 100644
+--- a/src/modules/mobility/__tests__/AdminRealtimeMobilityAuthorityG100.test.ts
++++ b/src/modules/mobility/__tests__/AdminRealtimeMobilityAuthorityG100.test.ts
+@@ -8,6 +8,9 @@ function readProjectFile(path: string): string {
+ 
+ describe("G100 realtime admin mobility authority", () => {
+   const queries = readProjectFile("src/core/admin/services/admin.queries.ts");
++  const rideReader = readProjectFile(
++    "src/core/admin/services/AdminMobilityRealtimeRideReadService.ts",
++  );
+   const types = readProjectFile("src/core/admin/services/types.ts");
+   const dashboard = readProjectFile(
+     "src/modules/admin/pages/AdminRealtimeDashboard.tsx",
+@@ -18,7 +21,10 @@ describe("G100 realtime admin mobility authority", () => {
+ 
+   it("reads online presence and active lifecycle from canonical authorities", () => {
+     expect(queries).toContain("AdminDriverPresenceReadService.listOnline()");
+-    expect(queries).toContain("QUERYABLE_OPEN_RIDE_STATUSES");
++    // Open rides are delegated to the realtime ride reader, which is where
++    // the canonical open-status authority is applied.
++    expect(queries).toContain("adminMobilityService.getRealtimeOpenRides()");
++    expect(rideReader).toContain('.in("status", QUERYABLE_OPEN_RIDE_STATUSES)');
+     expect(queries).toContain("QUERYABLE_CLOSED_RIDE_STATUSES");
+     expect(queries).not.toContain("const ACTIVE_RIDE_STATUSES = new Set([");
+     expect(queries).not.toContain("isTruthy(driver.is_online)");
+diff --git a/src/modules/mobility/__tests__/AdminRealtimeResponseTimeG108.test.ts b/src/modules/mobility/__tests__/AdminRealtimeResponseTimeG108.test.ts
+index 7261d22..abdbef7 100644
+--- a/src/modules/mobility/__tests__/AdminRealtimeResponseTimeG108.test.ts
++++ b/src/modules/mobility/__tests__/AdminRealtimeResponseTimeG108.test.ts
+@@ -31,6 +31,8 @@ describe("G108 realtime response-time authority", () => {
+   it("renders missing response-time samples truthfully", () => {
+     expect(dashboard).toContain("metrics.avgResponseTime === null");
+     expect(dashboard).toContain('"sem amostra"');
+-    expect(dashboard).not.toContain("{metrics.avgResponseTime}min");
++    // The numeric value may only render in the non-null branch of the
++    // ternary, never unconditionally.
++    expect(dashboard).toContain(": `${metrics.avgResponseTime}min`");
+   });
+ });

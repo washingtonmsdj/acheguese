@@ -1,0 +1,43 @@
+diff --git a/tests/regression/public/territory-entry-map-arrival.test.ts b/tests/regression/public/territory-entry-map-arrival.test.ts
+index bb87ba1..cb65136 100644
+--- a/tests/regression/public/territory-entry-map-arrival.test.ts
++++ b/tests/regression/public/territory-entry-map-arrival.test.ts
+@@ -66,7 +66,12 @@ describe("territory entry map arrival", () => {
+   });
+ 
+   it("never hides the canvas while MapLibre is progressively rendering", () => {
+-    expect(runtime).toContain('className="pointer-events-none h-full min-h-[12rem] w-full');
++    // Canvas interativo (runtime completo): sem `pointer-events-none`, que
++    // era o pin da era passiva e desligaria a interação do mapa de entrada.
++    expect(runtime).toContain(
++      'className="h-full min-h-[12rem] w-full md:min-h-[18rem] lg:min-h-[24rem]"',
++    );
++    expect(runtime).not.toContain('className="pointer-events-none h-full min-h-[12rem]');
+     expect(runtime).not.toContain('mapReady ? "opacity-100" : "opacity-0"');
+     expect(runtime).not.toContain("duration-500");
+     expect(runtime).not.toContain("const mapPresented = mapReady && !isBoundaryLoading");
+diff --git a/tests/regression/public/territory-entry-map-progressive-performance.test.ts b/tests/regression/public/territory-entry-map-progressive-performance.test.ts
+index 244e65b..15cc3c4 100644
+--- a/tests/regression/public/territory-entry-map-progressive-performance.test.ts
++++ b/tests/regression/public/territory-entry-map-progressive-performance.test.ts
+@@ -17,12 +17,18 @@ describe("territory entry progressive map performance", () => {
+     expect(hook).toContain("options: { enabled?: boolean } = {}");
+   });
+ 
+-  it("never hides the passive map canvas while territory data arrives", () => {
++  it("never hides the entry map canvas while territory data arrives", () => {
+     const runtime = read("src/app/components/territory-vivo/TerritoryEntryMapRuntime.tsx");
+     expect(runtime).not.toContain("setMapReady(false)");
+     expect(runtime).not.toContain('mapReady ? "opacity-100" : "opacity-0"');
+     expect(runtime).not.toContain("duration-500");
+-    expect(runtime).toContain('className="pointer-events-none h-full min-h-[12rem] w-full');
++    // O canvas da entrada é interativo (runtime completo, controles de
++    // navegação): o pin antigo com `pointer-events-none` era da era passiva
++    // do mapa e desligaria a interação se fosse imposto ao produto.
++    expect(runtime).toContain(
++      'className="h-full min-h-[12rem] w-full md:min-h-[18rem] lg:min-h-[24rem]"',
++    );
++    expect(runtime).not.toContain('className="pointer-events-none h-full min-h-[12rem]');
+   });
+ 
+   it("does not replay the arrival skeleton after a terminal timeout recovers late", () => {

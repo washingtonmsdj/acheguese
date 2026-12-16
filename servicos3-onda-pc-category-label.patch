@@ -1,0 +1,191 @@
+diff --git a/src/app/pages/BuscaPage.tsx b/src/app/pages/BuscaPage.tsx
+index f7b439c..e307633 100644
+--- a/src/app/pages/BuscaPage.tsx
++++ b/src/app/pages/BuscaPage.tsx
+@@ -68,6 +68,7 @@ import type {
+ import { useGlobalSearch } from "@/core/search/hooks/useGlobalSearch";
+ import { useSessionContext } from "@/core/session";
+ import { useBusinessNavigation } from "@/modules/business/hooks/useBusinessNavigation";
++import { getServiceCategoryLabel } from "@/modules/professionals/services/domain/professionalCategories";
+ import { BusinessLogo } from "@/shared/components/ui/business-logo";
+ import { EntityStatus } from "@/shared/types/enums";
+ import { cn } from "@/shared/utils/cn";
+@@ -1223,7 +1224,7 @@ function ProfessionalResultCard({
+           {professional.name}
+         </span>
+         <span className="mt-0.5 flex items-center gap-1 text-xs text-territory-muted sm:mt-1 sm:text-sm">
+-          <span className="truncate">{professional.category}</span>
++          <span className="truncate">{getServiceCategoryLabel(professional.category)}</span>
+           {professional.neighborhood || professional.city ? (
+             <>
+               <span>·</span>
+diff --git a/src/core/ai/actions/SearchServicesActionHandler.ts b/src/core/ai/actions/SearchServicesActionHandler.ts
+index af98feb..3ad1ade 100644
+--- a/src/core/ai/actions/SearchServicesActionHandler.ts
++++ b/src/core/ai/actions/SearchServicesActionHandler.ts
+@@ -1,5 +1,6 @@
+ import { extractErrorMessage } from "@/shared/utils/friendlyError";
+ import { ProfessionalService } from "@/core/professional";
++import { getServiceCategoryLabel } from "@/modules/professionals/services/domain/professionalCategories";
+ import { ProfessionalUrlService } from "@/core/professional/services/ProfessionalUrlService";
+ import { logger } from "@/shared/utils/logger";
+ import type { Professional } from "@/core/professional/types";
+@@ -56,7 +57,7 @@ export class SearchServicesActionHandler implements IActionHandler {
+         id: professional.profile_id,
+         kind: "service" as const,
+         title: professional.name,
+-        subtitle: professional.category,
++        subtitle: getServiceCategoryLabel(professional.category),
+         description: professional.description,
+         imageUrl: professional.logo_url,
+         url: await professionalUrl(professional),
+diff --git a/src/modules/professionals/services/components/ServiceCard.tsx b/src/modules/professionals/services/components/ServiceCard.tsx
+index 8ec150b..eb0f728 100644
+--- a/src/modules/professionals/services/components/ServiceCard.tsx
++++ b/src/modules/professionals/services/components/ServiceCard.tsx
+@@ -10,7 +10,7 @@ import { Award, BadgeCheck, Clock, MapPin, MessageCircle, Star } from 'lucide-re
+ import { cn } from '@/shared/utils/cn';
+ import { buildWhatsAppUrl } from '@/shared/utils/contactLinks';
+ import { openSafeExternalUrl } from '@/shared/utils/safeRedirect';
+-import { getServiceCategoryIcon } from '@/modules/professionals/services/domain/professionalCategories';
++import { getServiceCategoryIcon, getServiceCategoryLabel } from '@/modules/professionals/services/domain/professionalCategories';
+ import type { ProfessionalItem } from '@/modules/professionals/services/hooks/useServicos';
+ 
+ export interface ServiceCardProps {
+@@ -34,6 +34,10 @@ export const ServiceCard = memo<ServiceCardProps>(
+       [professional.category],
+     );
+ 
++    // Rótulo localizado da categoria (ex.: tecnico_celular → "Técnico");
++    // o id cru fica só no dado/filtro/ícone, nunca no texto exibido.
++    const categoryLabel = getServiceCategoryLabel(professional.category);
++
+     const hasRating = professional.rating && professional.rating > 0;
+     const hasWhatsApp = Boolean(professional.whatsapp);
+     const isAccepting = true;
+@@ -70,7 +74,7 @@ export const ServiceCard = memo<ServiceCardProps>(
+           className,
+         )}
+         role="article"
+-        aria-label={`${professional.name} - ${professional.category}`}
++        aria-label={`${professional.name} - ${categoryLabel}`}
+       >
+         <div className="relative h-full w-[88px] shrink-0 overflow-hidden">
+           {professional.avatar_url ? (
+@@ -103,7 +107,7 @@ export const ServiceCard = memo<ServiceCardProps>(
+             )}
+           </div>
+ 
+-          <p className="truncate text-[11px] text-muted-foreground">{professional.category}</p>
++          <p className="truncate text-[11px] text-muted-foreground">{categoryLabel}</p>
+ 
+           <div className="flex items-center gap-2">
+             {hasRating && (
+diff --git a/src/modules/professionals/services/pages/ServicosLandingPage.tsx b/src/modules/professionals/services/pages/ServicosLandingPage.tsx
+index 86128b9..3e91879 100644
+--- a/src/modules/professionals/services/pages/ServicosLandingPage.tsx
++++ b/src/modules/professionals/services/pages/ServicosLandingPage.tsx
+@@ -103,6 +103,9 @@ function formatAverageRating(value: number | null): string {
+ 
+ function ProfessionalCard({ pro, index, onClick }: { pro: ProfessionalItem; index: number; onClick: () => void }) {
+   const CategoryIcon = getServiceCategoryIcon(pro.category);
++  // Rótulo localizado da categoria (ex.: tecnico_celular → "Técnico");
++  // o id cru fica só no dado/filtro/ícone, nunca no texto exibido.
++  const categoryLabel = getServiceCategoryLabel(pro.category);
+   const hasRating = pro.rating && pro.rating > 0;
+   const hasWhatsApp = !!pro.whatsapp;
+ 
+@@ -127,7 +130,7 @@ function ProfessionalCard({ pro, index, onClick }: { pro: ProfessionalItem; inde
+       onClick={onClick}
+       className="group relative flex min-h-[104px] flex-row overflow-hidden rounded-xl border border-border/50 bg-card transition-all duration-300 hover:border-primary/30 hover:shadow-md cursor-pointer sm:min-h-[96px]"
+       role="article"
+-      aria-label={`${pro.name} - ${pro.category}`}
++      aria-label={`${pro.name} - ${categoryLabel}`}
+     >
+       {/* Foto ou icone canonico a esquerda */}
+       <div className="relative h-auto w-[84px] shrink-0 overflow-hidden sm:w-[88px]">
+@@ -158,7 +161,7 @@ function ProfessionalCard({ pro, index, onClick }: { pro: ProfessionalItem; inde
+         </h3>
+ 
+         {/* Categoria */}
+-        <p className="text-[11px] text-muted-foreground truncate">{pro.category}</p>
++        <p className="text-[11px] text-muted-foreground truncate">{categoryLabel}</p>
+ 
+         {/* Rating + preço */}
+         <div className="flex items-center gap-2">
+diff --git a/tests/regression/services-category-label-onda-pc.test.ts b/tests/regression/services-category-label-onda-pc.test.ts
+new file mode 100644
+index 0000000..fa8058e
+--- /dev/null
++++ b/tests/regression/services-category-label-onda-pc.test.ts
+@@ -0,0 +1,70 @@
++import fs from "node:fs";
++import path from "node:path";
++import { describe, expect, it } from "vitest";
++
++import { getServiceCategoryLabel } from "@/modules/professionals/services/domain/professionalCategories";
++
++const ROOT = process.cwd();
++const read = (relativePath: string) =>
++  fs.readFileSync(path.join(ROOT, relativePath), "utf8");
++
++const SERVICE_CARD =
++  "src/modules/professionals/services/components/ServiceCard.tsx";
++const LANDING =
++  "src/modules/professionals/services/pages/ServicosLandingPage.tsx";
++const BUSCA = "src/app/pages/BuscaPage.tsx";
++const AI_HANDLER = "src/core/ai/actions/SearchServicesActionHandler.ts";
++
++describe("Serviços — cards exibem o rótulo localizado da categoria, não o id cru", () => {
++  it("helper: id conhecido vira rótulo localizado", () => {
++    expect(getServiceCategoryLabel("tecnico_celular")).toBe("Técnico");
++    expect(getServiceCategoryLabel("eletricista")).toBe("Eletricista");
++    expect(getServiceCategoryLabel("saude")).toBe("Saúde");
++  });
++
++  it("helper: id desconhecido passa intacto e vazio vira string vazia", () => {
++    expect(getServiceCategoryLabel("categoria_livre")).toBe("categoria_livre");
++    expect(getServiceCategoryLabel(null)).toBe("");
++    expect(getServiceCategoryLabel(undefined)).toBe("");
++  });
++
++  it("ServiceCard: categoria visível e aria-label usam o rótulo", () => {
++    const source = read(SERVICE_CARD);
++    expect(source).toContain("getServiceCategoryLabel(professional.category)");
++    expect(source).not.toContain("{professional.category}</p>");
++    expect(source).not.toContain("${professional.name} - ${professional.category}");
++  });
++
++  it("landing: ProfessionalCard usa o rótulo na categoria visível e no aria-label", () => {
++    const source = read(LANDING);
++    const cardStart = source.indexOf("function ProfessionalCard");
++    const cardEnd = source.indexOf("function TopRatedCard");
++    expect(cardStart).toBeGreaterThanOrEqual(0);
++    expect(cardEnd).toBeGreaterThan(cardStart);
++    const card = source.slice(cardStart, cardEnd);
++
++    expect(card).toContain("getServiceCategoryLabel(pro.category)");
++    expect(card).not.toContain("{pro.category}</p>");
++    expect(card).not.toContain("${pro.name} - ${pro.category}");
++  });
++
++  it("Busca: ProfessionalResultCard usa o rótulo na categoria visível", () => {
++    const source = read(BUSCA);
++    const cardStart = source.indexOf("function ProfessionalResultCard");
++    const cardEnd = source.indexOf("const DOCUMENT_TYPE_ICONS");
++    expect(cardStart).toBeGreaterThanOrEqual(0);
++    expect(cardEnd).toBeGreaterThan(cardStart);
++    const card = source.slice(cardStart, cardEnd);
++
++    expect(card).toContain("getServiceCategoryLabel(professional.category)");
++    expect(card).not.toContain("{professional.category}</span>");
++  });
++
++  it("busca por IA: subtitle do resultado de serviço usa o rótulo", () => {
++    const source = read(AI_HANDLER);
++    expect(source).toContain(
++      "subtitle: getServiceCategoryLabel(professional.category)",
++    );
++    expect(source).not.toContain("subtitle: professional.category");
++  });
++});

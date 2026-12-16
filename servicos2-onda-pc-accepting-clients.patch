@@ -1,0 +1,118 @@
+diff --git a/src/modules/professionals/services/components/ServiceCard.tsx b/src/modules/professionals/services/components/ServiceCard.tsx
+index 8ec150b..da142a0 100644
+--- a/src/modules/professionals/services/components/ServiceCard.tsx
++++ b/src/modules/professionals/services/components/ServiceCard.tsx
+@@ -36,7 +36,10 @@ export const ServiceCard = memo<ServiceCardProps>(
+ 
+     const hasRating = professional.rating && professional.rating > 0;
+     const hasWhatsApp = Boolean(professional.whatsapp);
+-    const isAccepting = true;
++    // Disponibilidade real do profissional (is_accepting_clients vem da
++    // fonte via mapProfessionalToItem) — nunca hardcoded: com `true` fixo,
++    // profissional pausado aparecia como "Disponivel" na listagem.
++    const isAccepting = professional.is_accepting_clients;
+ 
+     const handleCardClick = useCallback(() => {
+       onProfessionalClick(professional);
+diff --git a/src/modules/professionals/services/domain/professionalViewModels.ts b/src/modules/professionals/services/domain/professionalViewModels.ts
+index f85ee2b..d6abb9c 100644
+--- a/src/modules/professionals/services/domain/professionalViewModels.ts
++++ b/src/modules/professionals/services/domain/professionalViewModels.ts
+@@ -20,6 +20,7 @@ export interface ProfessionalItem {
+   latitude: number | null;
+   longitude: number | null;
+   is_verified: boolean;
++  is_accepting_clients: boolean;
+   response_time: string;
+   created_at: string;
+ }
+@@ -83,6 +84,7 @@ export function mapProfessionalToItem(professional: Professional): ProfessionalI
+     latitude: professional.latitude ?? null,
+     longitude: professional.longitude ?? null,
+     is_verified: professional.is_verified,
++    is_accepting_clients: professional.is_accepting_clients,
+     response_time: professional.response_time || "",
+     created_at: professional.created_at,
+   };
+diff --git a/tests/regression/services-accepting-clients-onda-pc.test.ts b/tests/regression/services-accepting-clients-onda-pc.test.ts
+new file mode 100644
+index 0000000..c33d837
+--- /dev/null
++++ b/tests/regression/services-accepting-clients-onda-pc.test.ts
+@@ -0,0 +1,76 @@
++import fs from "node:fs";
++import path from "node:path";
++import { describe, expect, it } from "vitest";
++
++import type { Professional } from "@/core/professional/types";
++import { mapProfessionalToItem } from "@/modules/professionals/services/domain/professionalViewModels";
++
++const ROOT = process.cwd();
++const read = (relativePath: string) =>
++  fs.readFileSync(path.join(ROOT, relativePath), "utf8");
++
++const VIEW_MODELS =
++  "src/modules/professionals/services/domain/professionalViewModels.ts";
++const SERVICE_CARD =
++  "src/modules/professionals/services/components/ServiceCard.tsx";
++
++function makeProfessional(
++  overrides: Partial<Professional> = {},
++): Professional {
++  return {
++    professional_data_id: "pd-1",
++    id: "pd-1",
++    profile_id: "profile-1",
++    slug: "profissional-teste",
++    name: "Profissional Teste",
++    description: "Descricao",
++    category: "eletricista" as Professional["category"],
++    certifications: [],
++    portfolio_images: [],
++    status: "active",
++    is_verified: false,
++    is_accepting_clients: true,
++    rating: 0,
++    total_reviews: 0,
++    total_jobs: 0,
++    languages: [],
++    created_at: "2026-01-01T00:00:00.000Z",
++    updated_at: "2026-01-01T00:00:00.000Z",
++    ...overrides,
++  };
++}
++
++describe("Serviços — ServiceCard reflete is_accepting_clients real", () => {
++  it("mapper: profissional que NÃO aceita clientes chega ao item como false", () => {
++    const item = mapProfessionalToItem(
++      makeProfessional({ is_accepting_clients: false }),
++    );
++    expect(item.is_accepting_clients).toBe(false);
++  });
++
++  it("mapper: profissional que aceita clientes chega ao item como true", () => {
++    const item = mapProfessionalToItem(
++      makeProfessional({ is_accepting_clients: true }),
++    );
++    expect(item.is_accepting_clients).toBe(true);
++  });
++
++  it("view-model: ProfessionalItem declara is_accepting_clients", () => {
++    const source = read(VIEW_MODELS);
++    const itemStart = source.indexOf("export interface ProfessionalItem");
++    const itemEnd = source.indexOf("}", itemStart);
++    expect(itemStart).toBeGreaterThanOrEqual(0);
++    expect(source.slice(itemStart, itemEnd)).toContain(
++      "is_accepting_clients: boolean",
++    );
++    expect(source).toContain(
++      "is_accepting_clients: professional.is_accepting_clients",
++    );
++  });
++
++  it("ServiceCard: disponibilidade vem do profissional, sem hardcoded true", () => {
++    const source = read(SERVICE_CARD);
++    expect(source).not.toContain("const isAccepting = true");
++    expect(source).toContain("professional.is_accepting_clients");
++  });
++});

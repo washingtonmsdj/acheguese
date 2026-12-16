@@ -1,0 +1,255 @@
+diff --git a/src/modules/business/gastronomy/__tests__/GastronomyCartService.spec.ts b/src/modules/business/gastronomy/__tests__/GastronomyCartService.spec.ts
+index b6095f9..5b66a8a 100644
+--- a/src/modules/business/gastronomy/__tests__/GastronomyCartService.spec.ts
++++ b/src/modules/business/gastronomy/__tests__/GastronomyCartService.spec.ts
+@@ -163,4 +163,54 @@ describe("GastronomyCartService", () => {
+     expect(GastronomyCartService.isMinimumOrderReached(cart, 25)).toBe(false);
+     expect(GastronomyCartService.isMinimumOrderReached(cart, 18)).toBe(true);
+   });
++
++  it("saneia taxa de entrega corrompida ao criar e recalcular a sacola", () => {
++    for (const fee of [-10, Number.NaN, Number.POSITIVE_INFINITY]) {
++      const empty = GastronomyCartService.createEmptyCart("business-1", fee);
++      expect(empty.delivery_fee).toBe(0);
++      expect(empty.total).toBe(0);
++    }
++
++    const item = GastronomyCartService.buildCartItem({
++      item: makeMenuItem({ variants: [], addons: [], base_price: 40 }),
++    });
++    const recalculated = GastronomyCartService.recalculateCartTotals({
++      business_id: "business-1",
++      fulfillment_mode: "delivery",
++      items: [item, { ...item, line_id: "linha-corrompida", subtotal: Number.NaN }],
++      subtotal: 0,
++      delivery_fee: -30,
++      total: 0,
++    });
++    expect(recalculated.subtotal).toBe(40);
++    expect(recalculated.delivery_fee).toBe(0);
++    expect(recalculated.total).toBe(40);
++  });
++
++  it("mantem desconto legitimo de variacao com ajuste negativo", () => {
++    const cartItem = GastronomyCartService.buildCartItem({
++      item: makeMenuItem({
++        variants: [
++          {
++            id: "variant-small",
++            item_id: "item-1",
++            name: "Pequena",
++            price_adjustment: -5,
++            is_default: true,
++            is_available: true,
++            display_order: 1,
++            created_at: "2026-04-08T00:00:00.000Z",
++            updated_at: "2026-04-08T00:00:00.000Z",
++          },
++        ],
++        addons: [],
++        base_price: 32,
++      }),
++      quantity: 1,
++      variant_id: "variant-small",
++    });
++
++    expect(cartItem.variant?.price_adjustment).toBe(-5);
++    expect(cartItem.subtotal).toBe(27);
++  });
+ });
+diff --git a/src/modules/business/gastronomy/cart/GastronomyCartService.ts b/src/modules/business/gastronomy/cart/GastronomyCartService.ts
+index aa3ceb9..3237f3e 100644
+--- a/src/modules/business/gastronomy/cart/GastronomyCartService.ts
++++ b/src/modules/business/gastronomy/cart/GastronomyCartService.ts
+@@ -8,7 +8,7 @@ import type {
+   MenuItemWithRelations,
+ } from "../types/menu";
+ import type { GastronomyFulfillmentMode } from "../checkout/checkoutRules";
+-import { money } from "../utils/currency";
++import { money, nonNegativeMoney } from "../utils/currency";
+ 
+ function normalizeQuantity(value?: number): number {
+   if (value == null || Number.isNaN(value)) return 1;
+@@ -90,7 +90,7 @@ export class GastronomyCartService {
+     deliveryFee: number,
+     fulfillmentMode: GastronomyFulfillmentMode = "delivery",
+   ): number {
+-    return fulfillmentMode === "delivery" ? money(deliveryFee) : 0;
++    return fulfillmentMode === "delivery" ? nonNegativeMoney(deliveryFee) : 0;
+   }
+ 
+   static createEmptyCart(
+@@ -148,9 +148,12 @@ export class GastronomyCartService {
+ 
+   static recalculateCartTotals(cart: Cart): Cart {
+     const subtotal = money(
+-      cart.items.reduce((total, item) => total + item.subtotal, 0),
++      cart.items.reduce(
++        (total, item) => total + nonNegativeMoney(item.subtotal),
++        0,
++      ),
+     );
+-    const deliveryFee = money(cart.delivery_fee);
++    const deliveryFee = nonNegativeMoney(cart.delivery_fee);
+ 
+     return {
+       ...cart,
+diff --git a/src/modules/business/gastronomy/checkout/checkoutRules.spec.ts b/src/modules/business/gastronomy/checkout/checkoutRules.spec.ts
+index 9ab1c44..104d72b 100644
+--- a/src/modules/business/gastronomy/checkout/checkoutRules.spec.ts
++++ b/src/modules/business/gastronomy/checkout/checkoutRules.spec.ts
+@@ -1,14 +1,17 @@
+ import { describe, expect, it } from "vitest";
+ 
+ import {
++  applyFulfillmentToCart,
+   buildCheckoutDeliveryAddress,
+   buildCheckoutOrderNotes,
+   isPlatformCourierCheckoutAvailable,
+   isPlatformCourierUnavailableForCheckout,
+   isStructuredDeliveryDestinationReady,
+   resolveCheckoutPaymentOptions,
++  resolveDeliveryFeeForFulfillment,
+ } from "./checkoutRules";
+ import type { GastronomyBusiness } from "../types/gastronomy";
++import type { Cart } from "../types/menu";
+ import type { DeliveryDestination } from "../utils/deliveryDestination";
+ 
+ function businessWithMetadata(
+@@ -112,6 +115,43 @@ describe("checkoutRules", () => {
+     );
+   });
+ 
++  it("saneia taxa de entrega corrompida do perfil (negativa/NaN/Infinity vira 0)", () => {
++    for (const fee of [-30, Number.NaN, Number.POSITIVE_INFINITY]) {
++      const business = businessWithMetadata({});
++      business.gastronomy_profile.delivery_fee = fee;
++      expect(resolveDeliveryFeeForFulfillment(business, "delivery")).toBe(0);
++    }
++
++    const valid = businessWithMetadata({});
++    valid.gastronomy_profile.delivery_fee = 7.556;
++    expect(resolveDeliveryFeeForFulfillment(valid, "delivery")).toBe(7.56);
++    expect(resolveDeliveryFeeForFulfillment(valid, "takeout")).toBe(0);
++  });
++
++  it("saneia subtotais corrompidos dos itens ao aplicar fulfillment", () => {
++    const business = businessWithMetadata({});
++    business.gastronomy_profile.delivery_fee = 5;
++
++    const cart = {
++      business_id: "business-1",
++      fulfillment_mode: "delivery",
++      items: [
++        { subtotal: 50 },
++        { subtotal: Number.NaN },
++        { subtotal: -20 },
++        { subtotal: Number.POSITIVE_INFINITY },
++      ],
++      subtotal: 0,
++      delivery_fee: 0,
++      total: 0,
++    } as unknown as Cart;
++
++    const result = applyFulfillmentToCart(cart, business, "delivery");
++    expect(result.subtotal).toBe(50);
++    expect(result.delivery_fee).toBe(5);
++    expect(result.total).toBe(55);
++  });
++
+   it("keeps platform courier blocked in the official gastronomy checkout", () => {
+     const business = businessWithMetadata({
+       delivery_fulfillment_mode: "platform_courier",
+diff --git a/src/modules/business/gastronomy/checkout/checkoutRules.ts b/src/modules/business/gastronomy/checkout/checkoutRules.ts
+index a8dc259..ccad5b6 100644
+--- a/src/modules/business/gastronomy/checkout/checkoutRules.ts
++++ b/src/modules/business/gastronomy/checkout/checkoutRules.ts
+@@ -1,7 +1,7 @@
+ import type { Cart, CartItem } from "../types/menu";
+ import type { GastronomyBusiness } from "../types/gastronomy";
+ import type { DeliveryDestination } from "../utils/deliveryDestination";
+-import { money } from "../utils/currency";
++import { money, nonNegativeMoney } from "../utils/currency";
+ 
+ export type GastronomyFulfillmentMode = "delivery" | "takeout" | "dine_in";
+ export type DeliveryFulfillmentMode =
+@@ -102,7 +102,7 @@ export function resolveDeliveryFeeForFulfillment(
+   mode: GastronomyFulfillmentMode,
+ ): number {
+   return mode === "delivery"
+-    ? money(business.gastronomy_profile.delivery_fee ?? 0)
++    ? nonNegativeMoney(business.gastronomy_profile.delivery_fee ?? 0)
+     : 0;
+ }
+ 
+@@ -117,7 +117,10 @@ export function applyFulfillmentToCart(
+     normalizedMode,
+   );
+   const subtotal = money(
+-    cart.items.reduce((total, item) => total + item.subtotal, 0),
++    cart.items.reduce(
++      (total, item) => total + nonNegativeMoney(item.subtotal),
++      0,
++    ),
+   );
+ 
+   return {
+diff --git a/src/modules/business/gastronomy/utils/currency.spec.ts b/src/modules/business/gastronomy/utils/currency.spec.ts
+new file mode 100644
+index 0000000..2e912be
+--- /dev/null
++++ b/src/modules/business/gastronomy/utils/currency.spec.ts
+@@ -0,0 +1,27 @@
++import { describe, expect, it } from "vitest";
++
++import { money } from "./currency";
++
++describe("money (primitivo monetário da gastronomia)", () => {
++  it("arredonda para 2 casas", () => {
++    expect(money(7.556)).toBe(7.56);
++    expect(money(10)).toBe(10);
++  });
++
++  it("preserva sinal de ajuste negativo legítimo (desconto de variação)", () => {
++    expect(money(-5)).toBe(-5);
++    expect(money(-5.554)).toBe(-5.55);
++  });
++
++  it("neutraliza valores não finitos para 0 em vez de envenenar totais", () => {
++    expect(money(Number.NaN)).toBe(0);
++    expect(money(Number.POSITIVE_INFINITY)).toBe(0);
++    expect(money(Number.NEGATIVE_INFINITY)).toBe(0);
++  });
++
++  it("neutraliza entrada que não é número", () => {
++    expect(money("12" as unknown as number)).toBe(0);
++    expect(money(undefined as unknown as number)).toBe(0);
++    expect(money(null as unknown as number)).toBe(0);
++  });
++});
+diff --git a/src/modules/business/gastronomy/utils/currency.ts b/src/modules/business/gastronomy/utils/currency.ts
+index 1606f56..a662725 100644
+--- a/src/modules/business/gastronomy/utils/currency.ts
++++ b/src/modules/business/gastronomy/utils/currency.ts
+@@ -10,7 +10,21 @@ export { formatBrl, formatBrlCompact } from '@/shared/utils/currency';
+ /**
+  * Normaliza valor monetário para 2 casas decimais
+  * Usado em cálculos internos de carrinho e preços
++ *
++ * Contrato: entrada que não é número finito (NaN, ±Infinity, string,
++ * null/undefined vindos de perfil/banco) vira 0 — nunca envenena somas
++ * de sacola/checkout. O sinal é preservado: `price_adjustment` negativo
++ * é desconto legítimo de variação (ver MenuNumbersOnda25).
+  */
+ export function money(value: number): number {
++  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+   return Number(value.toFixed(2));
+ }
++
++/**
++ * Valor monetário de cobrança (taxa, subtotal, total): além do contrato
++ * de `money`, nunca é negativo — cobrança corrompida para baixo vira 0.
++ */
++export function nonNegativeMoney(value: number): number {
++  return Math.max(0, money(value));
++}

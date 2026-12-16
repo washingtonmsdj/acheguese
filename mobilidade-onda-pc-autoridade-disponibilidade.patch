@@ -1,0 +1,16 @@
+diff --git a/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts b/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts
+index d927fb4..0dd4e9f 100644
+--- a/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts
++++ b/src/modules/mobility/__tests__/MobilityAvailabilityAuthority.test.ts
+@@ -40,7 +40,10 @@ describe("Mobility availability authority", () => {
+     expect(broker).toContain("updateDriverAvailability: true");
+     expect(broker).toContain("reconcileStaleDriverAvailability: true");
+     expect(broker).toContain("profileBelongsToUser");
+-    expect(broker).toContain('"Admin authority is required to reconcile stale drivers"');
++    expect(broker).toContain(
++      'await requireAdminMfa(\n    supabaseAdmin,\n    auth,\n    "reconcileStaleDriverAvailability",\n  )',
++    );
++    expect(broker).toContain('"Project admin authority is required"');
+ 
+     expect(rpcService).toContain('"updateDriverAvailability"');
+     expect(rpcService).toContain('"reconcileStaleDriverAvailability"');

@@ -1,0 +1,22 @@
+diff --git a/src/modules/mobility/__tests__/MobilityCanonicalOnboardingRoutes.test.ts b/src/modules/mobility/__tests__/MobilityCanonicalOnboardingRoutes.test.ts
+index 6a25c1a..87f5dbf 100644
+--- a/src/modules/mobility/__tests__/MobilityCanonicalOnboardingRoutes.test.ts
++++ b/src/modules/mobility/__tests__/MobilityCanonicalOnboardingRoutes.test.ts
+@@ -26,14 +26,14 @@ describe("mobility canonical onboarding routes", () => {
+   it("keeps central mobility CTAs on canonical central cadastro routes", () => {
+     const motoristaSource = readProjectFile("src/modules/mobility/pages/MotoristaPage.tsx");
+     const motoboySource = readProjectFile("src/modules/mobility/pages/MotoboyPage.tsx");
+-    const centralHubSource = readProjectFile("src/modules/central/pages/CentralHubPage.tsx");
++    const managedProfilesSource = readProjectFile("src/modules/profile/components/ManagedProfilesPanel.tsx");
+     const centralMotoboySource = readProjectFile("src/modules/central/pages/CentralMotoboyPage.tsx");
+     const centralMotoristaSource = readProjectFile("src/modules/central/pages/CentralMotoristaPage.tsx");
+ 
+     expect(motoristaSource).toContain("mobilityUrls.motorista.cadastro");
+     expect(motoboySource).toContain("mobilityUrls.motoboy.cadastro");
+-    expect(centralHubSource).toContain("centralRoutes.motorista.cadastro");
+-    expect(centralHubSource).toContain("centralRoutes.motoboy.cadastro");
++    expect(managedProfilesSource).toContain("centralRoutes.motorista.cadastro");
++    expect(managedProfilesSource).toContain("centralRoutes.motoboy.cadastro");
+     expect(centralMotoboySource).toContain("appUrls.profile.mobilidade.motoboy.cadastro");
+     expect(centralMotoristaSource).toContain("appUrls.profile.mobilidade.motorista.cadastro");
+   });

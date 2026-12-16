@@ -1,0 +1,516 @@
+diff --git a/src/core/admin/services/AdminCouponsService.ts b/src/core/admin/services/AdminCouponsService.ts
+index 8cbaeb6..b3772f0 100644
+--- a/src/core/admin/services/AdminCouponsService.ts
++++ b/src/core/admin/services/AdminCouponsService.ts
+@@ -333,14 +333,29 @@ class AdminCouponsServiceClass {
+ 
+   async getActiveCoupons(): Promise<CouponData[]> {
+     try {
+-      const { data, error } = await db
+-        .from<CouponRow>("coupons")
+-        .select("*")
+-        .eq("is_active", true)
+-        .order("created_at", { ascending: false });
+-
+-      if (error) throw error;
+-      return (data || []).map(mapCoupon);
++      // Pagina ate esgotar (admin2 onda-pc): a consulta unica sem
++      // range era cortada pelo PostgREST em 1.000 cupons arbitrarios.
++      // Ordem estavel (created_at desc com desempate por id) e erro
++      // em qualquer pagina propaga — nenhuma lista parcial
++      // disfarcada de completa.
++      const PAGE_SIZE = 1000;
++      const rows: CouponRow[] = [];
++      for (let from = 0; ; from += PAGE_SIZE) {
++        const { data, error } = await db
++          .from<CouponRow>("coupons")
++          .select("*")
++          .eq("is_active", true)
++          .order("created_at", { ascending: false })
++          .order("id", { ascending: false })
++          .range(from, from + PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data || [];
++        rows.push(...page);
++        if (page.length < PAGE_SIZE) break;
++      }
++      return rows.map(mapCoupon);
+     } catch (error) {
+       logger.error("Error in AdminCouponsService.getActiveCoupons", error);
+       throw error;
+diff --git a/src/core/admin/services/AdminPromotionsService.ts b/src/core/admin/services/AdminPromotionsService.ts
+index e20c29a..087dadc 100644
+--- a/src/core/admin/services/AdminPromotionsService.ts
++++ b/src/core/admin/services/AdminPromotionsService.ts
+@@ -447,24 +447,39 @@ class AdminPromotionsServiceClass {
+       const futureDate = new Date();
+       futureDate.setDate(futureDate.getDate() + daysAhead);
+ 
+-      const { data, error } = await db.from<PromotionRow>("promotions").select(
+-        `
+-          *,
+-          business:business_data(
+-            id,
+-            business_name,
+-            slug
+-          )
+-        `,
+-      )
+-        .eq("is_active", true)
+-        .not("expires_at", "is", null)
+-        .gte("expires_at", now.toISOString())
+-        .lte("expires_at", futureDate.toISOString())
+-        .order("expires_at", { ascending: true });
+-
+-      if (error) throw error;
+-      return (data ?? []).map(mapPromotion);
++      // Pagina ate esgotar (admin2 onda-pc): a consulta unica sem
++      // range era cortada pelo PostgREST em 1.000 promocoes
++      // arbitrarias da janela. Ordem estavel (expires_at asc com
++      // desempate por id); erro em qualquer pagina cai no catch e
++      // devolve [] — nenhuma lista parcial disfarcada de completa.
++      const PAGE_SIZE = 1000;
++      const rows: PromotionRow[] = [];
++      for (let from = 0; ; from += PAGE_SIZE) {
++        const { data, error } = await db.from<PromotionRow>("promotions").select(
++          `
++            *,
++            business:business_data(
++              id,
++              business_name,
++              slug
++            )
++          `,
++        )
++          .eq("is_active", true)
++          .not("expires_at", "is", null)
++          .gte("expires_at", now.toISOString())
++          .lte("expires_at", futureDate.toISOString())
++          .order("expires_at", { ascending: true })
++          .order("id", { ascending: true })
++          .range(from, from + PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        rows.push(...page);
++        if (page.length < PAGE_SIZE) break;
++      }
++      return rows.map(mapPromotion);
+     } catch (error) {
+       logger.error("AdminPromotionsService.getExpiringPromotions", error as Error, {
+         daysAhead,
+@@ -486,6 +501,7 @@ class AdminPromotionsServiceClass {
+         `,
+       )
+         .order("usage_count", { ascending: false })
++        .order("id", { ascending: true })
+         .limit(limit);
+ 
+       if (error) throw error;
+diff --git a/src/core/admin/services/AdminSuspendedDriverMetricsService.ts b/src/core/admin/services/AdminSuspendedDriverMetricsService.ts
+index 9a93d2b..4e70457 100644
+--- a/src/core/admin/services/AdminSuspendedDriverMetricsService.ts
++++ b/src/core/admin/services/AdminSuspendedDriverMetricsService.ts
+@@ -11,6 +11,8 @@ type QueryPayload<TRow> = {
+ type QueryBuilder<TRow> = PromiseLike<QueryPayload<TRow>> & {
+   select(columns: string): QueryBuilder<TRow>;
+   in(column: string, values: readonly string[]): QueryBuilder<TRow>;
++  order(column: string, options: { ascending: boolean }): QueryBuilder<TRow>;
++  range(from: number, to: number): QueryBuilder<TRow>;
+ };
+ type AdminSuspendedDriverDbClient = {
+   from<TRow = Record<string, unknown>>(table: string): QueryBuilder<TRow>;
+@@ -33,14 +35,27 @@ export class AdminSuspendedDriverMetricsService {
+     }
+ 
+     try {
+-      const { data, error } = await db
+-        .from<DriverProfileIdRow>("driver_data")
+-        .select("profile_id")
+-        .in("profile_id", uniqueProfileIds);
++      // Pagina ate esgotar (admin2 onda-pc): o .in() unico sem range
++      // era cortado pelo PostgREST em 1.000 linhas — acima de 1.000
++      // suspensos motoristas, o restante sumia da intersecao em
++      // silencio. Ordem estavel por profile_id e erro em qualquer
++      // pagina propaga.
++      const PAGE_SIZE = 1000;
++      const driverProfileIds: string[] = [];
++      for (let from = 0; ; from += PAGE_SIZE) {
++        const { data, error } = await db
++          .from<DriverProfileIdRow>("driver_data")
++          .select("profile_id")
++          .in("profile_id", uniqueProfileIds)
++          .order("profile_id", { ascending: true })
++          .range(from, from + PAGE_SIZE - 1);
+ 
+-      if (error) throw error;
++        if (error) throw error;
+ 
+-      const driverProfileIds = (data ?? []).map((row) => row.profile_id);
++        const page = data ?? [];
++        driverProfileIds.push(...page.map((row) => row.profile_id));
++        if (page.length < PAGE_SIZE) break;
++      }
+       return AdminDriverLifecycleMetricsService.load(driverProfileIds);
+     } catch (error) {
+       logger.error("AdminSuspendedDriverMetricsService.load", error as Error, {
+diff --git a/src/core/admin/services/__tests__/AdminActiveCouponsExpiringSuspendedExhaustiveOndaPc.spec.ts b/src/core/admin/services/__tests__/AdminActiveCouponsExpiringSuspendedExhaustiveOndaPc.spec.ts
+new file mode 100644
+index 0000000..333aef0
+--- /dev/null
++++ b/src/core/admin/services/__tests__/AdminActiveCouponsExpiringSuspendedExhaustiveOndaPc.spec.ts
+@@ -0,0 +1,294 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++// Admin/Dados-2 onda-pc: tres leituras da mesma familia de teto
++// silencioso fechada nas ondas 9-21 e na lane admin anterior
++// (getStats de cupons/promocoes):
++// 1. AdminCouponsService.getActiveCoupons() e o getActiveCoupons() de
++//    business.admin.ts (consumidor vivo: CuponsPage) — UMA consulta
++//    sem .range(): acima de 1.000 cupons ativos, a lista voltava
++//    cortada em 1.000 arbitrarios, sem erro nem aviso.
++// 2. AdminPromotionsService.getExpiringPromotions() (consumidor vivo:
++//    AdminPromocoes) — idem na janela de expiracao.
++// 3. AdminSuspendedDriverMetricsService.load() — .in() unico sobre
++//    driver_data sem .range(): a intersecao com os suspensos truncava
++//    em 1.000 e o motorista alem da janela sumia das metricas.
++// Correcao: paginar com .range() em paginas de 1.000 com ordem
++// estavel (desempate por id/profile_id) ate esgotar, preservando a
++// postura de erro de cada metodo (admin de cupons lanca; os demais
++// devolvem vazio — nunca lista parcial disfarcada de completa).
++// Fake PostgREST com semantica real: teto de 1.000 sem range, range
++// fatia, ordens encadeadas, erro injetavel por numero de consulta.
++
++type Row = Record<string, unknown>;
++
++const POSTGREST_DEFAULT_MAX_ROWS = 1000;
++
++const fake = vi.hoisted(() => {
++  const tables = new Map<string, Row[]>();
++  const failAtQuery = new Map<string, number>();
++  const queryCount = new Map<string, number>();
++
++  function makeBuilder(table: string) {
++    const filters: Array<(row: Row) => boolean> = [];
++    const orders: Array<{ column: string; ascending: boolean }> = [];
++    let rangeSelection: [number, number] | null = null;
++    let limitValue: number | null = null;
++
++    const builder: Record<string, unknown> = {
++      select: () => builder,
++      eq: (column: string, value: unknown) => {
++        filters.push((row) => row[column] === value);
++        return builder;
++      },
++      not: (column: string, operator: string, value: unknown) => {
++        if (operator === "is" && value === null) {
++          filters.push((row) => row[column] !== null && row[column] !== undefined);
++        }
++        return builder;
++      },
++      gte: (column: string, value: unknown) => {
++        filters.push((row) => String(row[column]) >= String(value));
++        return builder;
++      },
++      lte: (column: string, value: unknown) => {
++        filters.push((row) => String(row[column]) <= String(value));
++        return builder;
++      },
++      in: (column: string, values: readonly unknown[]) => {
++        const set = new Set(values);
++        filters.push((row) => set.has(row[column]));
++        return builder;
++      },
++      order: (column: string, options?: { ascending: boolean }) => {
++        orders.push({ column, ascending: options?.ascending !== false });
++        return builder;
++      },
++      range: (from: number, to: number) => {
++        rangeSelection = [from, to];
++        return builder;
++      },
++      limit: (value: number) => {
++        limitValue = value;
++        return builder;
++      },
++      then: (
++        resolve: (value: { data: Row[] | null; error: { message: string } | null; count: number | null }) => unknown,
++        reject?: (reason: unknown) => unknown,
++      ) =>
++        Promise.resolve()
++          .then(() => {
++            const current = (queryCount.get(table) ?? 0) + 1;
++            queryCount.set(table, current);
++            if (failAtQuery.get(table) === current) {
++              return { data: null, error: { message: "falha na pagina" }, count: null };
++            }
++            let rows = (tables.get(table) ?? []).filter((row) =>
++              filters.every((filter) => filter(row)),
++            );
++            rows = [...rows].sort((a, b) => {
++              for (const order of orders) {
++                const x = a[order.column] as string | number;
++                const y = b[order.column] as string | number;
++                if (x === y) continue;
++                const compared = x < y ? -1 : 1;
++                return order.ascending ? compared : -compared;
++              }
++              return 0;
++            });
++            let sliced = rangeSelection
++              ? rows.slice(rangeSelection[0], rangeSelection[1] + 1)
++              : rows.slice(0, POSTGREST_DEFAULT_MAX_ROWS);
++            if (limitValue !== null) sliced = sliced.slice(0, limitValue);
++            return { data: sliced, error: null, count: rows.length };
++          })
++          .then(resolve, reject),
++    };
++    return builder;
++  }
++
++  return {
++    tables,
++    failAtQuery,
++    mockFrom: (table: string) => makeBuilder(table),
++    reset() {
++      tables.clear();
++      failAtQuery.clear();
++      queryCount.clear();
++    },
++  };
++});
++
++vi.mock("@/integrations/supabase", () => ({
++  supabase: { from: fake.mockFrom },
++}));
++
++vi.mock("@/core/profiles/services/ProfileService", () => ({
++  profileService: {},
++}));
++
++vi.mock("@/core/analytics/AnalyticsService", () => ({
++  AnalyticsService: {},
++}));
++
++vi.mock("@/core/reviews/services/ReviewsService", () => ({
++  ReviewsService: {},
++}));
++
++vi.mock("@/core/infrastructure/edge-functions/edgeFunctionBroker", () => ({
++  invokeSupabaseBroker: vi.fn(),
++  invokeSupabaseBrokerCommand: vi.fn(),
++}));
++
++import { adminCouponsService } from "../AdminCouponsService";
++import { adminPromotionsService } from "../AdminPromotionsService";
++import { AdminSuspendedDriverMetricsService } from "../AdminSuspendedDriverMetricsService";
++import { getActiveCoupons as getBusinessActiveCoupons } from "../../../business/services/business.admin";
++
++function couponRow(index: number): Row {
++  return {
++    id: `coupon-${String(index).padStart(5, "0")}`,
++    codigo: `CUPOM${index}`,
++    titulo: "Cupom",
++    description: null,
++    desconto: "10",
++    tipo: "porcentagem",
++    max_usos: 100,
++    usos: 1,
++    is_active: true,
++    validade: null,
++    created_at: "2026-01-01T00:00:00.000Z",
++    updated_at: "2026-01-01T00:00:00.000Z",
++    business_name: null,
++    business_logo: null,
++    neighborhood: null,
++  };
++}
++
++function promotionRow(index: number, expiresAt: string): Row {
++  return {
++    id: `promo-${String(index).padStart(5, "0")}`,
++    business_id: null,
++    code: `PROMO${index}`,
++    title: "Promocao",
++    description: null,
++    type: "percentage",
++    discount_value: 10,
++    min_purchase: null,
++    max_discount: null,
++    usage_limit: null,
++    usage_count: 2,
++    starts_at: "2020-01-01T00:00:00.000Z",
++    expires_at: expiresAt,
++    is_active: true,
++    created_at: "2026-01-01T00:00:00.000Z",
++    updated_at: "2026-01-01T00:00:00.000Z",
++  };
++}
++
++describe("Admin/Dados-2 onda-pc — leituras exaustivas sem teto silencioso", () => {
++  beforeEach(() => {
++    fake.reset();
++  });
++
++  it("AdminCouponsService.getActiveCoupons devolve todos os 1.100 cupons ativos", async () => {
++    fake.tables.set(
++      "coupons",
++      Array.from({ length: 1100 }, (_, i) => couponRow(i)),
++    );
++    const result = await adminCouponsService.getActiveCoupons();
++    expect(result).toHaveLength(1100);
++    expect(new Set(result.map((c) => c.id)).size).toBe(1100);
++  });
++
++  it("AdminCouponsService.getActiveCoupons propaga erro da 2a pagina", async () => {
++    fake.tables.set(
++      "coupons",
++      Array.from({ length: 1100 }, (_, i) => couponRow(i)),
++    );
++    fake.failAtQuery.set("coupons", 2);
++    await expect(adminCouponsService.getActiveCoupons()).rejects.toEqual(
++      expect.objectContaining({ message: "falha na pagina" }),
++    );
++  });
++
++  it("business.admin getActiveCoupons devolve todos os 1.050 cupons ativos da CuponsPage", async () => {
++    fake.tables.set(
++      "coupons",
++      Array.from({ length: 1050 }, (_, i) => couponRow(i)),
++    );
++    const result = await getBusinessActiveCoupons();
++    expect(result).toHaveLength(1050);
++    expect(new Set(result.map((c) => c.id)).size).toBe(1050);
++  });
++
++  it("business.admin getActiveCoupons devolve [] se a 2a pagina falhar (sem lista parcial)", async () => {
++    fake.tables.set(
++      "coupons",
++      Array.from({ length: 1050 }, (_, i) => couponRow(i)),
++    );
++    fake.failAtQuery.set("coupons", 2);
++    await expect(getBusinessActiveCoupons()).resolves.toEqual([]);
++  });
++
++  it("AdminPromotionsService.getExpiringPromotions devolve todas as 1.050 promocoes da janela", async () => {
++    const expiresAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
++    fake.tables.set(
++      "promotions",
++      Array.from({ length: 1050 }, (_, i) => promotionRow(i, expiresAt)),
++    );
++    const result = await adminPromotionsService.getExpiringPromotions(7);
++    expect(result).toHaveLength(1050);
++    expect(new Set(result.map((p) => p.id)).size).toBe(1050);
++  });
++
++  it("AdminPromotionsService.getExpiringPromotions devolve [] se a 2a pagina falhar", async () => {
++    const expiresAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
++    fake.tables.set(
++      "promotions",
++      Array.from({ length: 1050 }, (_, i) => promotionRow(i, expiresAt)),
++    );
++    fake.failAtQuery.set("promotions", 2);
++    await expect(adminPromotionsService.getExpiringPromotions(7)).resolves.toEqual([]);
++  });
++
++  it("AdminSuspendedDriverMetricsService.load cruza todos os 1.100 suspensos motoristas", async () => {
++    const ids = Array.from(
++      { length: 1100 },
++      (_, i) => `profile-${String(i).padStart(5, "0")}`,
++    );
++    fake.tables.set(
++      "driver_data",
++      ids.map((profile_id) => ({ profile_id })),
++    );
++    fake.tables.set("ride_requests", []);
++    fake.tables.set("driver_moderation_events", []);
++    const result = await AdminSuspendedDriverMetricsService.load(ids);
++    expect(result.size).toBe(1100);
++    expect(result.has("profile-01099")).toBe(true);
++  });
++
++  it("AdminSuspendedDriverMetricsService.load propaga erro da 2a pagina da intersecao", async () => {
++    const ids = Array.from(
++      { length: 1100 },
++      (_, i) => `profile-${String(i).padStart(5, "0")}`,
++    );
++    fake.tables.set(
++      "driver_data",
++      ids.map((profile_id) => ({ profile_id })),
++    );
++    fake.failAtQuery.set("driver_data", 2);
++    await expect(AdminSuspendedDriverMetricsService.load(ids)).rejects.toEqual(
++      expect.objectContaining({ message: "falha na pagina" }),
++    );
++  });
++
++  it("conjuntos vazios seguem vazios", async () => {
++    fake.tables.set("coupons", []);
++    fake.tables.set("promotions", []);
++    await expect(adminCouponsService.getActiveCoupons()).resolves.toEqual([]);
++    await expect(getBusinessActiveCoupons()).resolves.toEqual([]);
++    await expect(adminPromotionsService.getExpiringPromotions(7)).resolves.toEqual([]);
++    const empty = await AdminSuspendedDriverMetricsService.load([]);
++    expect(empty.size).toBe(0);
++  });
++});
+diff --git a/src/core/business/services/business.admin.ts b/src/core/business/services/business.admin.ts
+index 1f768bd..6bf0d8b 100644
+--- a/src/core/business/services/business.admin.ts
++++ b/src/core/business/services/business.admin.ts
+@@ -472,24 +472,41 @@ function sanitizeCouponRecord(row: CouponRecord): CouponRecord {
+   };
+ }
+ 
++const ACTIVE_COUPONS_PAGE_SIZE = 1000;
++
+ /**
+  * Cupons ativos
++ *
++ * Leitura exaustiva (admin2 onda-pc): pagina com `.range()` ate
++ * esgotar o conjunto de cupons ativos, com desempate por `id`.
++ * Sem isto, a consulta unica era cortada pelo PostgREST em 1.000
++ * linhas e os cupons alem da janela sumiam da CuponsPage em
++ * silencio. Erro em qualquer pagina preserva a postura historica
++ * do metodo: registra e devolve [] — nenhuma lista parcial
++ * disfarcada de completa.
+  */
+ export async function getActiveCoupons(): Promise<CouponRecord[]> {
+   try {
+-    const { data, error } = await supabase
+-      .from("coupons")
+-      .select("*")
+-      .eq("is_active", true)
+-      .order("created_at", { ascending: false });
++    const rows: CouponRecord[] = [];
++    let from = 0;
+ 
+-    if (error) {
+-      logger.error("Error fetching coupons:", error);
+-      return [];
++    for (;;) {
++      const { data, error } = await supabase
++        .from("coupons")
++        .select("*")
++        .eq("is_active", true)
++        .order("created_at", { ascending: false })
++        .order("id", { ascending: false })
++        .range(from, from + ACTIVE_COUPONS_PAGE_SIZE - 1);
++
++      if (error) throw error;
++
++      const page = (data ?? []) as CouponRecord[];
++      rows.push(...page);
++      if (page.length < ACTIVE_COUPONS_PAGE_SIZE) break;
++      from += ACTIVE_COUPONS_PAGE_SIZE;
+     }
+-    return (data ?? []).map((row) =>
+-      sanitizeCouponRecord(row as CouponRecord),
+-    );
++    return rows.map((row) => sanitizeCouponRecord(row));
+   } catch (error) {
+     logger.error("Error in getActiveCoupons:", error);
+     return [];

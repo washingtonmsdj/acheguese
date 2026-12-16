@@ -1,0 +1,13 @@
+diff --git a/src/modules/mobility/__tests__/DriverStatsSemanticsG88.test.ts b/src/modules/mobility/__tests__/DriverStatsSemanticsG88.test.ts
+index 6746bde..6a88546 100644
+--- a/src/modules/mobility/__tests__/DriverStatsSemanticsG88.test.ts
++++ b/src/modules/mobility/__tests__/DriverStatsSemanticsG88.test.ts
+@@ -19,7 +19,7 @@ describe("G88 driver stats semantics", () => {
+ 
+   it("resolves a driver from the canonical session user/profile identity", () => {
+     for (const source of [compact, card]) {
+-      expect(source).toContain('activeProfile.profileType === "driver"');
++      expect(source).toContain('getProfileByType(activeProfile.userId, "driver")');
+       expect(source).toContain("activeProfile.userId");
+       expect(source).not.toContain("getProfileByType(\n        activeProfile.id");
+     }

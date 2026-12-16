@@ -1,0 +1,211 @@
+diff --git a/src/core/business/pages/CategoryBusinessPage.tsx b/src/core/business/pages/CategoryBusinessPage.tsx
+index 0c05980..a760998 100644
+--- a/src/core/business/pages/CategoryBusinessPage.tsx
++++ b/src/core/business/pages/CategoryBusinessPage.tsx
+@@ -24,6 +24,7 @@ import { cn } from "@/shared/utils/cn";
+ import { extractErrorMessage } from "@/shared/utils/friendlyError";
+ import { buildTelUrl, buildWhatsAppUrl, openContactUrl } from "@/shared/utils/contactLinks";
+ import { useBusinessList } from "@/core/business/hooks/useBusinessList";
++import { isOpenNow } from "@/core/business/utils/openingHoursHelpers";
+ import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
+ import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
+ import { useUserPosition } from "@/core/business/hooks/useUserPosition";
+@@ -42,42 +43,12 @@ interface CategoryBusinessPageProps {
+ }
+ 
+ // ── Open-now helper ──────────────────────────────────────────────────
++// SSOT: a decisão aberto/fechado é de `isOpenNow`
++// (core/business/utils/openingHoursHelpers), que cobre expediente que
++// cruza a meia-noite (ex.: 18:00–02:00) e a virada do dia anterior.
+ function isBusinessOpenNow(hours: Business["horario_funcionamento"]): boolean | null {
+   if (!hours || typeof hours !== "object") return null;
+-  const now = new Date();
+-  const dayNumber = now.getDay();
+-  let dayKey = "domingo";
+-  switch (dayNumber) {
+-    case 0:
+-      dayKey = "domingo";
+-      break;
+-    case 1:
+-      dayKey = "segunda";
+-      break;
+-    case 2:
+-      dayKey = "terca";
+-      break;
+-    case 3:
+-      dayKey = "quarta";
+-      break;
+-    case 4:
+-      dayKey = "quinta";
+-      break;
+-    case 5:
+-      dayKey = "sexta";
+-      break;
+-    case 6:
+-      dayKey = "sabado";
+-      break;
+-    default:
+-      break;
+-  }
+-  const entry = Object.entries(
+-    (hours ?? {}) as Record<string, { open: string; close: string; closed?: boolean }>,
+-  ).find(([key]) => key === dayKey)?.[1] ?? null;
+-  if (!entry || entry.closed) return false;
+-  const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+-  return currentTime >= entry.open && currentTime <= entry.close;
++  return isOpenNow(hours);
+ }
+ 
+ // ── Skeleton ─────────────────────────────────────────────────────────
+diff --git a/src/modules/business/company/utils/businessHelpers.spec.ts b/src/modules/business/company/utils/businessHelpers.spec.ts
+new file mode 100644
+index 0000000..d41e0c1
+--- /dev/null
++++ b/src/modules/business/company/utils/businessHelpers.spec.ts
+@@ -0,0 +1,72 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++
++import { isCurrentlyOpen } from "./businessHelpers";
++
++// 2026-09-25 = sexta-feira; 2026-09-26 = sábado (getDay: sexta=5, sábado=6)
++const overnightHours = {
++  sexta: { open: "18:00", close: "02:00", closed: false },
++  sabado: { open: "18:00", close: "02:00", closed: false },
++};
++
++describe("isCurrentlyOpen (horário que cruza a meia-noite)", () => {
++  afterEach(() => {
++    vi.useRealTimers();
++  });
++
++  it("marca aberto às 20h quando o fechamento é 02:00 do dia seguinte", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 20, 0, 0)); // sexta 20:00
++
++    expect(isCurrentlyOpen(overnightHours)).toEqual({
++      open: true,
++      todayHours: "18:00 – 02:00",
++    });
++  });
++
++  it("mantém aberto à 01h pela virada do dia anterior", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 26, 1, 0, 0)); // sábado 01:00
++
++    const status = isCurrentlyOpen({
++      sexta: { open: "18:00", close: "02:00", closed: false },
++      sabado: { open: "10:00", close: "14:00", closed: false },
++    });
++
++    expect(status.open).toBe(true);
++  });
++
++  it("marca fechado à 01h quando o dia anterior fechou às 23:00", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 26, 1, 0, 0)); // sábado 01:00
++
++    const status = isCurrentlyOpen({
++      sexta: { open: "18:00", close: "23:00", closed: false },
++      sabado: { open: "10:00", close: "14:00", closed: false },
++    });
++
++    expect(status.open).toBe(false);
++  });
++
++  it("preserva o comportamento em horário comum (abre 08:00, fecha 18:00)", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 12, 0, 0)); // sexta 12:00
++
++    expect(
++      isCurrentlyOpen({ sexta: { open: "08:00", close: "18:00", closed: false } }),
++    ).toEqual({ open: true, todayHours: "08:00 – 18:00" });
++
++    vi.setSystemTime(new Date(2026, 8, 25, 19, 0, 0)); // sexta 19:00
++    expect(
++      isCurrentlyOpen({ sexta: { open: "08:00", close: "18:00", closed: false } }).open,
++    ).toBe(false);
++  });
++
++  it("respeita o dia marcado como fechado", () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(new Date(2026, 8, 25, 12, 0, 0)); // sexta 12:00
++
++    expect(
++      isCurrentlyOpen({ sexta: { open: "08:00", close: "18:00", closed: true } }),
++    ).toEqual({ open: false, todayHours: "Fechado hoje" });
++  });
++});
+diff --git a/src/modules/business/company/utils/businessHelpers.ts b/src/modules/business/company/utils/businessHelpers.ts
+index 81257b2..d0bd366 100644
+--- a/src/modules/business/company/utils/businessHelpers.ts
++++ b/src/modules/business/company/utils/businessHelpers.ts
+@@ -7,6 +7,8 @@
+ 
+ import type { OpenStatus } from "../sections/types";
+ import { getRecordValue } from "@/shared/utils/recordLookup";
++import type { BusinessHours } from "@/core/business/types";
++import { isOpenNow } from "@/core/business/utils/openingHoursHelpers";
+ 
+ type DaySchedule = {
+   closed?: boolean;
+@@ -34,7 +36,12 @@ function isDaySchedule(value: unknown): value is DaySchedule {
+ }
+ 
+ /**
+- * Verifica se empresa está aberta no momento
++ * Verifica se empresa está aberta no momento.
++ *
++ * A decisão aberto/fechado é da SSOT `isOpenNow`
++ * (core/business/utils/openingHoursHelpers), que cobre expediente que
++ * cruza a meia-noite (ex.: 18:00–02:00) e a virada do dia anterior.
++ * Aqui só montamos o texto de exibição do horário vigente.
+  */
+ export function isCurrentlyOpen(
+   hours: unknown,
+@@ -45,8 +52,27 @@ export function isCurrentlyOpen(
+   const now = new Date();
+   const dayKey = days.at(now.getDay());
+   const todaySchedule = dayKey ? getRecordValue(hours, dayKey) : undefined;
++  const open = isOpenNow(hours as BusinessHours);
+ 
+   if (!isDaySchedule(todaySchedule) || todaySchedule.closed) {
++    if (open) {
++      // Aberto pela virada do dia anterior: exibe o expediente que segue vigente.
++      const previousDayKey = days.at((now.getDay() + 6) % 7);
++      const previousSchedule = previousDayKey
++        ? getRecordValue(hours, previousDayKey)
++        : undefined;
++      if (
++        isDaySchedule(previousSchedule)
++        && !previousSchedule.closed
++        && typeof previousSchedule.open === "string"
++        && typeof previousSchedule.close === "string"
++      ) {
++        return {
++          open: true,
++          todayHours: `${previousSchedule.open} – ${previousSchedule.close}`,
++        };
++      }
++    }
+     return { open: false, todayHours: "Fechado hoje" };
+   }
+ 
+@@ -60,16 +86,9 @@ export function isCurrentlyOpen(
+     return { open: false, todayHours: null };
+   }
+ 
+-  const todayHours = `${todaySchedule.open} – ${todaySchedule.close}`;
+-  const [openH, openM] = todaySchedule.open.split(":").map(Number);
+-  const [closeH, closeM] = todaySchedule.close.split(":").map(Number);
+-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+-  const openMinutes = openH * 60 + openM;
+-  const closeMinutes = closeH * 60 + closeM;
+-
+   return {
+-    open: currentMinutes >= openMinutes && currentMinutes <= closeMinutes,
+-    todayHours,
++    open,
++    todayHours: `${todaySchedule.open} – ${todaySchedule.close}`,
+   };
+ }
+ 

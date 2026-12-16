@@ -1,0 +1,297 @@
+diff --git a/src/core/admin/services/AdminCouponsService.ts b/src/core/admin/services/AdminCouponsService.ts
+index 8cbaeb6..74014ed 100644
+--- a/src/core/admin/services/AdminCouponsService.ts
++++ b/src/core/admin/services/AdminCouponsService.ts
+@@ -156,14 +156,28 @@ function toCouponWrite(data: Partial<CouponData>): Partial<CouponInsert> {
+ class AdminCouponsServiceClass {
+   async getStats(): Promise<CouponsStats> {
+     try {
+-      const { data, error } = await db
+-        .from<Pick<CouponRow, "is_active" | "usos" | "validade">>("coupons")
+-        .select("is_active, usos, validade");
+-
+-      if (error) throw error;
++      // Pagina ate esgotar (onda-pc): uma consulta unica sem range
++      // deriva total/ativos/expirados/uso de ate 1.000 cupons
++      // arbitrarios — o teto padrao do PostgREST. Ordem estavel por
++      // id e erro em qualquer pagina propaga: nenhum numero parcial
++      // disfarcado de completo.
++      const PAGE_SIZE = 1000;
++      const rows: Array<Pick<CouponRow, "is_active" | "usos" | "validade">> = [];
++      for (let from = 0; ; from += PAGE_SIZE) {
++        const { data, error } = await db
++          .from<Pick<CouponRow, "is_active" | "usos" | "validade">>("coupons")
++          .select("is_active, usos, validade")
++          .order("id", { ascending: true })
++          .range(from, from + PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data || [];
++        rows.push(...page);
++        if (page.length < PAGE_SIZE) break;
++      }
+ 
+       const now = Date.now();
+-      const rows = data || [];
+       return {
+         total: rows.length,
+         active: rows.filter((coupon) => {
+diff --git a/src/core/admin/services/AdminPromotionsService.ts b/src/core/admin/services/AdminPromotionsService.ts
+index e20c29a..d867a29 100644
+--- a/src/core/admin/services/AdminPromotionsService.ts
++++ b/src/core/admin/services/AdminPromotionsService.ts
+@@ -234,13 +234,27 @@ function toPromotionWrite(data: Partial<Promotion>): PromotionInsertRow {
+ class AdminPromotionsServiceClass {
+   async getStats(): Promise<PromotionStats> {
+     try {
+-      const { data, error } = await db
+-        .from<PromotionRow>("promotions")
+-        .select("*");
+-
+-      if (error) throw error;
++      // Pagina ate esgotar (onda-pc): uma consulta unica sem range
++      // deriva total/ativos/uso/valor de ate 1.000 promocoes
++      // arbitrarias — o teto padrao do PostgREST. Ordem estavel por
++      // id e erro em qualquer pagina propaga: nenhum numero parcial
++      // disfarcado de completo.
++      const PAGE_SIZE = 1000;
++      const promotions: PromotionRow[] = [];
++      for (let from = 0; ; from += PAGE_SIZE) {
++        const { data, error } = await db
++          .from<PromotionRow>("promotions")
++          .select("*")
++          .order("id", { ascending: true })
++          .range(from, from + PAGE_SIZE - 1);
++
++        if (error) throw error;
++
++        const page = data ?? [];
++        promotions.push(...page);
++        if (page.length < PAGE_SIZE) break;
++      }
+ 
+-      const promotions = data ?? [];
+       const now = new Date();
+       const stats: PromotionStats = {
+         total: promotions.length,
+diff --git a/src/core/admin/services/__tests__/AdminCouponsPromotionsStatsExhaustiveOndaPc.spec.ts b/src/core/admin/services/__tests__/AdminCouponsPromotionsStatsExhaustiveOndaPc.spec.ts
+new file mode 100644
+index 0000000..d64ed15
+--- /dev/null
++++ b/src/core/admin/services/__tests__/AdminCouponsPromotionsStatsExhaustiveOndaPc.spec.ts
+@@ -0,0 +1,214 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++// Admin/Dados onda-pc (reposicao): getStats() de cupons e de promocoes
++// derivava TODAS as estatisticas (total, ativos, expirados, uso total,
++// valor total de desconto, por tipo, linhas invalidas) de UMA consulta
++// sem .range() e sem ordem — o PostgREST corta a resposta em 1.000
++// linhas arbitrarias, entao acima de 1.000 cupons/promocoes o painel
++// admin mostrava numeros de um subconjunto como se fossem o todo.
++// Correcao: paginar com .range() em paginas de 1.000 com ordem estavel
++// por id ate esgotar; erro em qualquer pagina propaga (nenhum numero
++// parcial disfarcado de completo). Fake PostgREST com semantica real:
++// teto padrao de 1.000 sem range, range fatia, ordens encadeadas.
++
++type Row = Record<string, unknown>;
++
++const fake = vi.hoisted(() => {
++  const tables = new Map<string, Row[]>();
++  const failAtQuery = new Map<string, number>();
++  const queryCount = new Map<string, number>();
++
++  function makeBuilder(table: string) {
++    const filters: Array<(row: Row) => boolean> = [];
++    const orders: Array<{ column: string; ascending: boolean }> = [];
++    let rangeSelection: [number, number] | null = null;
++
++    const builder: Record<string, unknown> = {
++      select: () => builder,
++      eq: (column: string, value: unknown) => {
++        filters.push((row) => row[column] === value);
++        return builder;
++      },
++      order: (column: string, options?: { ascending: boolean }) => {
++        orders.push({ column, ascending: options?.ascending !== false });
++        return builder;
++      },
++      range: (from: number, to: number) => {
++        rangeSelection = [from, to];
++        return builder;
++      },
++      then: (
++        resolve: (value: { data: Row[] | null; error: { message: string } | null; count: number | null }) => unknown,
++        reject?: (reason: unknown) => unknown,
++      ) =>
++        Promise.resolve()
++          .then(() => {
++            const current = (queryCount.get(table) ?? 0) + 1;
++            queryCount.set(table, current);
++            if (failAtQuery.get(table) === current) {
++              return { data: null, error: { message: "falha na pagina" }, count: null };
++            }
++            let rows = (tables.get(table) ?? []).filter((row) =>
++              filters.every((filter) => filter(row)),
++            );
++            for (const order of [...orders].reverse()) {
++              rows = [...rows].sort((a, b) => {
++                const x = a[order.column] as string | number;
++                const y = b[order.column] as string | number;
++                const compared = x < y ? -1 : x > y ? 1 : 0;
++                return order.ascending ? compared : -compared;
++              });
++            }
++            const sliced = rangeSelection
++              ? rows.slice(rangeSelection[0], rangeSelection[1] + 1)
++              : rows.slice(0, 1000);
++            return { data: sliced, error: null, count: rows.length };
++          })
++          .then(resolve, reject),
++    };
++    return builder;
++  }
++
++  return {
++    tables,
++    failAtQuery,
++    mockFrom: (table: string) => makeBuilder(table),
++    reset() {
++      tables.clear();
++      failAtQuery.clear();
++      queryCount.clear();
++    },
++  };
++});
++
++vi.mock("@/integrations/supabase", () => ({
++  supabase: { from: fake.mockFrom },
++}));
++
++import { adminCouponsService } from "../AdminCouponsService";
++import { adminPromotionsService } from "../AdminPromotionsService";
++
++function couponRow(index: number): Row {
++  return {
++    id: `coupon-${String(index).padStart(5, "0")}`,
++    codigo: `CUPOM${index}`,
++    titulo: "Cupom",
++    description: null,
++    desconto: "10",
++    tipo: "porcentagem",
++    max_usos: 100,
++    usos: 1,
++    is_active: true,
++    validade: null,
++    created_at: "2026-01-01T00:00:00.000Z",
++    updated_at: "2026-01-01T00:00:00.000Z",
++    business_name: null,
++    business_logo: null,
++    neighborhood: null,
++  };
++}
++
++function promotionRow(index: number): Row {
++  return {
++    id: `promo-${String(index).padStart(5, "0")}`,
++    business_id: null,
++    code: `PROMO${index}`,
++    title: "Promocao",
++    description: null,
++    type: "percentage",
++    discount_value: 10,
++    min_purchase: null,
++    max_discount: null,
++    usage_limit: null,
++    usage_count: 2,
++    starts_at: "2020-01-01T00:00:00.000Z",
++    expires_at: null,
++    is_active: true,
++    created_at: "2026-01-01T00:00:00.000Z",
++    updated_at: "2026-01-01T00:00:00.000Z",
++  };
++}
++
++beforeEach(() => {
++  fake.reset();
++});
++
++describe("AdminCouponsService.getStats exaustivo (onda-pc)", () => {
++  it("1.100 cupons: total/ativos/uso somam o conjunto inteiro, nao 1.000", async () => {
++    fake.tables.set(
++      "coupons",
++      Array.from({ length: 1100 }, (_, i) => couponRow(i + 1)),
++    );
++
++    const stats = await adminCouponsService.getStats();
++
++    expect(stats.total).toBe(1100);
++    expect(stats.active).toBe(1100);
++    expect(stats.expired).toBe(0);
++    expect(stats.totalUsage).toBe(1100);
++    expect(stats.invalidRows).toBe(0);
++  });
++
++  it("erro na 2a pagina propaga — nada de estatistica parcial", async () => {
++    fake.tables.set(
++      "coupons",
++      Array.from({ length: 1100 }, (_, i) => couponRow(i + 1)),
++    );
++    fake.failAtQuery.set("coupons", 2);
++
++    await expect(adminCouponsService.getStats()).rejects.toThrow("falha na pagina");
++  });
++
++  it("conjunto vazio: estatisticas zeradas", async () => {
++    fake.tables.set("coupons", []);
++
++    const stats = await adminCouponsService.getStats();
++
++    expect(stats).toEqual({
++      total: 0,
++      active: 0,
++      expired: 0,
++      totalUsage: 0,
++      invalidRows: 0,
++    });
++  });
++});
++
++describe("AdminPromotionsService.getStats exaustivo (onda-pc)", () => {
++  it("1.050 promocoes: total/uso/valor/porTipo cobrem o conjunto inteiro", async () => {
++    fake.tables.set(
++      "promotions",
++      Array.from({ length: 1050 }, (_, i) => promotionRow(i + 1)),
++    );
++
++    const stats = await adminPromotionsService.getStats();
++
++    expect(stats.total).toBe(1050);
++    expect(stats.active).toBe(1050);
++    expect(stats.totalUsage).toBe(2100);
++    expect(stats.totalDiscountValue).toBe(21000);
++    expect(stats.byType).toEqual({ percentage: 1050 });
++    expect(stats.invalidMoneyRows).toBe(0);
++  });
++
++  it("erro na 2a pagina propaga — nada de estatistica parcial", async () => {
++    fake.tables.set(
++      "promotions",
++      Array.from({ length: 1050 }, (_, i) => promotionRow(i + 1)),
++    );
++    fake.failAtQuery.set("promotions", 2);
++
++    await expect(adminPromotionsService.getStats()).rejects.toThrow("falha na pagina");
++  });
++
++  it("conjunto vazio: estatisticas zeradas", async () => {
++    fake.tables.set("promotions", []);
++
++    const stats = await adminPromotionsService.getStats();
++
++    expect(stats.total).toBe(0);
++    expect(stats.totalUsage).toBe(0);
++    expect(stats.totalDiscountValue).toBe(0);
++    expect(stats.byType).toEqual({});
++  });
++});

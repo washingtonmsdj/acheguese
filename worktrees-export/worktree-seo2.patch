@@ -1,0 +1,271 @@
+diff --git a/src/core/maps/runtime/loadMapLibreRuntime.ts b/src/core/maps/runtime/loadMapLibreRuntime.ts
+index 4f20508..077c26e 100644
+--- a/src/core/maps/runtime/loadMapLibreRuntime.ts
++++ b/src/core/maps/runtime/loadMapLibreRuntime.ts
+@@ -1,7 +1,44 @@
+ import type * as MapLibreRuntime from "maplibre-gl";
++import { OPENFREEMAP_TILEJSON_URL } from "@/shared/config/mapDefaults";
+ 
+ let runtimePromise: Promise<typeof MapLibreRuntime> | null = null;
+ let workersPrewarmed = false;
++let tileHostPreconnected = false;
++
++/**
++ * Aquece DNS/TLS do host de tiles no momento em que um mapa realmente
++ * vai montar. O index.html é compartilhado por todas as rotas do SPA,
++ * então o preconnect NÃO pode ser estático lá (orçamento de conexões
++ * da raiz, travado pelos testes de fronteira da entrada); ele nasce
++ * aqui, no loader canônico por onde toda superfície de mapa passa,
++ * uma única vez por documento.
++ */
++export function ensureTileHostPreconnect(): void {
++  if (tileHostPreconnected || typeof document === "undefined") return;
++  tileHostPreconnected = true;
++
++  let url: URL;
++  try {
++    url = new URL(OPENFREEMAP_TILEJSON_URL);
++  } catch {
++    return;
++  }
++
++  if (document.querySelector('link[data-tile-host-preconnect="true"]')) return;
++
++  const preconnect = document.createElement("link");
++  preconnect.rel = "preconnect";
++  preconnect.href = url.origin;
++  preconnect.crossOrigin = "anonymous";
++  preconnect.dataset.tileHostPreconnect = "true";
++  document.head.appendChild(preconnect);
++
++  const dnsPrefetch = document.createElement("link");
++  dnsPrefetch.rel = "dns-prefetch";
++  dnsPrefetch.href = `//${url.host}`;
++  dnsPrefetch.dataset.tileHostPreconnect = "true";
++  document.head.appendChild(dnsPrefetch);
++}
+ 
+ /**
+  * Owner canônico do runtime MapLibre.
+@@ -11,6 +48,7 @@ let workersPrewarmed = false;
+  * importar `maplibre-gl` diretamente.
+  */
+ export function loadMapLibreRuntime(): Promise<typeof MapLibreRuntime> {
++  ensureTileHostPreconnect();
+   if (!runtimePromise) {
+     runtimePromise = Promise.all([
+       import("maplibre-gl"),
+diff --git a/tests/regression/public/root-entry-boundary-font-performance.test.ts b/tests/regression/public/root-entry-boundary-font-performance.test.ts
+index 969d376..6f6b6ba 100644
+--- a/tests/regression/public/root-entry-boundary-font-performance.test.ts
++++ b/tests/regression/public/root-entry-boundary-font-performance.test.ts
+@@ -57,8 +57,14 @@ describe("root boundary and font performance", () => {
+   it("keeps monitoring out of the deferred bootstrap utility", () => {
+     const deferred = read("src/shared/utils/deferredInit.ts");
+ 
+-    expect(deferred).not.toContain('import { logger } from "@/shared/utils/logger"');
+-    expect(deferred).toContain('import("@/shared/utils/logger")');
++    // O logger compartilhado é leve: ele fala com o Sentry só pela
++    // ponte lazy sentryClient (fronteira travada por
++    // sentry-lazy-module-boundary, que EXIGE o import estático do
++    // logger aqui). O que não pode entrar no bootstrap deferido é o
++    // monitoramento pesado em si (config do Sentry / errorTracking).
++    expect(deferred).not.toContain("sentry.config");
++    expect(deferred).not.toContain("errorTracking");
++    expect(deferred).not.toContain("webVitals");
+     expect(deferred).toContain("reportDeferredError");
+   });
+ });
+diff --git a/tests/regression/public/root-entry-head-resource-budget.test.ts b/tests/regression/public/root-entry-head-resource-budget.test.ts
+index 56745e8..8b41df4 100644
+--- a/tests/regression/public/root-entry-head-resource-budget.test.ts
++++ b/tests/regression/public/root-entry-head-resource-budget.test.ts
+@@ -24,19 +24,32 @@ describe("public root head resource budget", () => {
+ 
+   it("keeps the initial connection budget focused on OpenFreeMap", () => {
+     const html = read("index.html");
+-
+-    expect(html).toContain('rel="preconnect" href="https://tiles.openfreemap.org" crossorigin');
+-    expect(html).toContain('rel="dns-prefetch" href="//tiles.openfreemap.org"');
++    const loader = read("src/core/maps/runtime/loadMapLibreRuntime.ts");
++
++    // O index.html serve TODAS as rotas do SPA: preconnect estático de
++    // host de mapa/fontes na raiz gastaria conexão em rotas sem mapa
++    // (fronteira travada por root-entry-official-boundary-priority e
++    // root-entry-boundary-font-performance). O aquecimento do host de
++    // tiles acontece sob demanda, no loader canônico do runtime de
++    // mapa, derivado da SSOT OPENFREEMAP_TILEJSON_URL.
++    expect(html).not.toContain("tiles.openfreemap.org");
+     expect(html).not.toContain("services6.arcgis.com");
+     expect(html).not.toContain('rel="preconnect" href="https://fonts.googleapis.com"');
+     expect(html).not.toContain('rel="preconnect" href="https://fonts.gstatic.com"');
++    expect(loader).toContain("OPENFREEMAP_TILEJSON_URL");
++    expect(loader).toContain("ensureTileHostPreconnect");
++    expect(loader).toContain('preconnect.rel = "preconnect"');
++    expect(loader).toContain('dnsPrefetch.rel = "dns-prefetch"');
+   });
+ 
+   it("does not precache the heavy sidebar logo during service-worker install", () => {
+     const sw = read("public/sw.js");
+     const staticAssetsBlock = sw.match(/const STATIC_ASSETS = \[([\s\S]*?)\];/)?.[1] ?? "";
+ 
+-    expect(sw).toContain("const SW_VERSION = '2.0.7'");
++    // Sem pin literal de versão: o literal quebra a cada bump legítimo
++    // do SW (2.0.7 -> 2.0.9 quebrou este teste sem regressão real).
++    // O orçamento é sobre os assets precacheados, não sobre o número.
++    expect(sw).toMatch(/const SW_VERSION = '\d+\.\d+\.\d+';/);
+     expect(staticAssetsBlock).not.toContain("/images/logo-icon.png");
+     expect(staticAssetsBlock).toContain("/icon-192x192.png");
+     expect(staticAssetsBlock).toContain("/icon-512x512.png");
+diff --git a/tests/regression/public/territory-entry-map-arrival.test.ts b/tests/regression/public/territory-entry-map-arrival.test.ts
+index bb87ba1..b22a058 100644
+--- a/tests/regression/public/territory-entry-map-arrival.test.ts
++++ b/tests/regression/public/territory-entry-map-arrival.test.ts
+@@ -9,6 +9,7 @@ const wrapper = read("src/app/components/territory-vivo/TerritoryEntryMap.tsx");
+ const runtime = read("src/app/components/territory-vivo/TerritoryEntryMapRuntime.tsx");
+ const arrival = read("src/app/components/territory-vivo/TerritoryEntryMapArrival.tsx");
+ const readiness = read("src/shared/utils/publicRootReadiness.ts");
++const loader = read("src/core/maps/runtime/loadMapLibreRuntime.ts");
+ const tailwind = read("tailwind.config.ts");
+ 
+ describe("territory entry map arrival", () => {
+@@ -17,7 +18,11 @@ describe("territory entry map arrival", () => {
+     expect(wrapper).toContain("Promise.all([");
+     expect(wrapper).toContain('import("./TerritoryEntryMapRuntime")');
+     expect(wrapper).toContain('import("@/core/maps/components/v3/MapLibreAdapterPreload")');
+-    expect(wrapper).toContain("preloadPassiveMapLibreAdapterRuntime");
++    // O wrapper aquece o runtime COMPLETO do adapter (o mapa de
++    // entrada promove para interativo); o preload passivo segue
++    // existindo no preloader para as superfícies somente-leitura.
++    expect(wrapper).toContain("preloadFullMapLibreAdapterRuntime");
++    expect(wrapper).not.toContain("preloadPassiveMapLibreAdapterRuntime");
+     expect(wrapper).toContain("LazyTerritoryEntryMapRuntime");
+     expect(wrapper).toContain("<Suspense");
+     expect(wrapper).not.toContain("shouldMountRuntime");
+@@ -48,12 +53,18 @@ describe("territory entry map arrival", () => {
+     expect(runtime).not.toContain("Mapa territorial de {territoryName}");
+   });
+ 
+-  it("discovers style before render and starts official boundary only after map readiness", () => {
+-    expect(main).toContain("DEFAULT_TILE_STYLE");
+-    expect(main).toContain('mapStylePreload.setAttribute("fetchpriority", "high")');
+-    expect(main.indexOf("data-entry-map-style-preload")).toBeLessThan(
+-      main.indexOf("root.render(<App />)"),
+-    );
++  it("warms the tile host in the loader instead of preloading style in the shared bootstrap, and starts official boundary only after map readiness", () => {
++    // O bootstrap compartilhado (main.tsx) NÃO preload de estilo de
++    // mapa: ele serve todas as rotas e a fronteira da raiz proíbe rede
++    // de mapa no boot. O aquecimento vigente é o preconnect do host de
++    // tiles no loader canônico do runtime de mapa, sob demanda, uma
++    // única vez por documento (frente SEO, patch preconnect-loader).
++    expect(main).not.toContain("DEFAULT_TILE_STYLE");
++    expect(main).not.toContain("mapStylePreload");
++    expect(main).not.toContain("data-entry-map-style-preload");
++    expect(loader).toContain("OPENFREEMAP_TILEJSON_URL");
++    expect(loader).toContain("ensureTileHostPreconnect");
++    expect(loader).toContain('preconnect.rel = "preconnect"');
+     expect(wrapper).not.toContain("preloadEntryMapStyle");
+     expect(wrapper).not.toContain("preloadEntryOfficialBoundary");
+     expect(wrapper).not.toContain("loadOfficialFeatureServerBoundaries");
+@@ -66,7 +77,12 @@ describe("territory entry map arrival", () => {
+   });
+ 
+   it("never hides the canvas while MapLibre is progressively rendering", () => {
+-    expect(runtime).toContain('className="pointer-events-none h-full min-h-[12rem] w-full');
++    // Canvas interativo (runtime completo): sem `pointer-events-none`, que
++    // era o pin da era passiva e desligaria a interação do mapa de entrada.
++    expect(runtime).toContain(
++      'className="h-full min-h-[12rem] w-full md:min-h-[18rem] lg:min-h-[24rem]"',
++    );
++    expect(runtime).not.toContain('className="pointer-events-none h-full min-h-[12rem]');
+     expect(runtime).not.toContain('mapReady ? "opacity-100" : "opacity-0"');
+     expect(runtime).not.toContain("duration-500");
+     expect(runtime).not.toContain("const mapPresented = mapReady && !isBoundaryLoading");
+diff --git a/tests/regression/public/territory-entry-map-progressive-performance.test.ts b/tests/regression/public/territory-entry-map-progressive-performance.test.ts
+index 244e65b..ae24ef1 100644
+--- a/tests/regression/public/territory-entry-map-progressive-performance.test.ts
++++ b/tests/regression/public/territory-entry-map-progressive-performance.test.ts
+@@ -17,12 +17,18 @@ describe("territory entry progressive map performance", () => {
+     expect(hook).toContain("options: { enabled?: boolean } = {}");
+   });
+ 
+-  it("never hides the passive map canvas while territory data arrives", () => {
++  it("never hides the entry map canvas while territory data arrives", () => {
+     const runtime = read("src/app/components/territory-vivo/TerritoryEntryMapRuntime.tsx");
+     expect(runtime).not.toContain("setMapReady(false)");
+     expect(runtime).not.toContain('mapReady ? "opacity-100" : "opacity-0"');
+     expect(runtime).not.toContain("duration-500");
+-    expect(runtime).toContain('className="pointer-events-none h-full min-h-[12rem] w-full');
++    // O canvas da entrada é interativo (runtime completo, controles de
++    // navegação): o pin antigo com `pointer-events-none` era da era passiva
++    // do mapa e desligaria a interação se fosse imposto ao produto.
++    expect(runtime).toContain(
++      'className="h-full min-h-[12rem] w-full md:min-h-[18rem] lg:min-h-[24rem]"',
++    );
++    expect(runtime).not.toContain('className="pointer-events-none h-full min-h-[12rem]');
+   });
+ 
+   it("does not replay the arrival skeleton after a terminal timeout recovers late", () => {
+@@ -74,7 +80,7 @@ describe("territory entry progressive map performance", () => {
+     expect(runtime).not.toContain("isLoading: boolean");
+   });
+ 
+-  it("preloads style and TileJSON before React while runtime, engine and workers start together", () => {
++  it("warms the map runtime outside the shared bootstrap while runtime, engine and workers start together", () => {
+     const main = read("src/main.tsx");
+     const defaults = read("src/shared/config/mapDefaults.ts");
+     const wrapper = read("src/app/components/territory-vivo/TerritoryEntryMap.tsx");
+@@ -86,26 +92,25 @@ describe("territory entry progressive map performance", () => {
+ 
+     expect(defaults).toContain('styleUrl: "https://tiles.openfreemap.org/styles/positron"');
+     expect(defaults).toContain('OPENFREEMAP_TILEJSON_URL = "https://tiles.openfreemap.org/planet"');
+-    expect(main).toContain("DEFAULT_TILE_STYLE");
+-    expect(main).toContain("OPENFREEMAP_TILEJSON_URL");
+-    expect(main).toContain('mapStylePreload.rel = "preload"');
+-    expect(main).toContain('mapStylePreload.as = "fetch"');
+-    expect(main).toContain('mapStylePreload.setAttribute("fetchpriority", "high")');
+-    expect(main).toContain('tileJsonPreload.rel = "preload"');
+-    expect(main).toContain('tileJsonPreload.as = "fetch"');
+-    expect(main).toContain('tileJsonPreload.setAttribute("fetchpriority", "high")');
+-    expect(main.indexOf("data-entry-map-style-preload")).toBeLessThan(
+-      main.indexOf("root.render(<App />)"),
+-    );
+-    expect(main.indexOf("data-entry-map-tilejson-preload")).toBeLessThan(
+-      main.indexOf("root.render(<App />)"),
+-    );
++    // O bootstrap compartilhado (main.tsx) NÃO preload de mapa: ele
++    // serve todas as rotas e a fronteira da raiz proíbe rede de mapa
++    // no boot (root-entry-boundary-font-performance). O aquecimento
++    // (preconnect do host de tiles) vive no loader canônico, acionado
++    // só quando uma superfície de mapa monta/precarrega.
++    expect(main).not.toContain("DEFAULT_TILE_STYLE");
++    expect(main).not.toContain("OPENFREEMAP_TILEJSON_URL");
++    expect(main).not.toContain("data-entry-map-style-preload");
++    expect(main).not.toContain("data-entry-map-tilejson-preload");
++    expect(loader).toContain("ensureTileHostPreconnect");
+     expect(wrapper).not.toContain("preloadEntryMapStyle");
+     expect(wrapper).toContain("const loadTerritoryEntryMapRuntime = async () =>");
+     expect(wrapper).toContain("const [runtimeModule] = await Promise.all([");
+     expect(wrapper).toContain('import("./TerritoryEntryMapRuntime")');
+     expect(wrapper).toContain('import("@/core/maps/components/v3/MapLibreAdapterPreload")');
+-    expect(wrapper).toContain("preloadPassiveMapLibreAdapterRuntime");
++    // O wrapper aquece o runtime COMPLETO do adapter (o mapa de
++    // entrada promove para interativo); o preload passivo segue
++    // existindo no preloader para as superfícies somente-leitura.
++    expect(wrapper).toContain("preloadFullMapLibreAdapterRuntime");
+     expect(wrapper).not.toContain("preloadEntryMapEngine");
+     expect(wrapper).not.toContain("void loadTerritoryEntryMapRuntime()");
+ 
+@@ -136,8 +141,10 @@ describe("territory entry progressive map performance", () => {
+ 
+     expect(passive).toContain('data-maplibre-runtime="passive"');
+     expect(passive).toContain('from "@/core/maps/runtime/mapRuntimeState"');
+-    expect(passive).toContain('import("@/shared/utils/logger")');
+-    expect(passive).not.toContain('import { logger } from "@/shared/utils/logger"');
++    // Logger leve via ponte sentryClient: import estático é a
++    // fronteira vigente (sentry-lazy-module-boundary), não lazy edge.
++    expect(passive).toContain('import { logger } from "@/shared/utils/logger"');
++    expect(passive).not.toContain('import("@/shared/utils/logger")');
+     expect(passive).not.toContain("MapLibreAdapter.helpers");
+     expect(passive).not.toContain("useRobustGeolocation");
+     expect(passive).not.toContain("useMapClustering");

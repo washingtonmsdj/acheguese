@@ -1,0 +1,16 @@
+diff --git a/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts b/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts
+index ed674be..69e1ffd 100644
+--- a/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts
++++ b/src/modules/mobility/__tests__/MobilityAdminMfaAuthorityG84.test.ts
+@@ -43,9 +43,9 @@ describe("G84 mobility admin MFA authority", () => {
+ 
+   it("requires AAL2 for pure admin mobility commands", () => {
+     for (const [start, end] of [
+-      ["async function handleEnsureAdminDriverProfile(", "async function dispatchAction("],
++      ["async function handleEnsureAdminDriverProfile(", "async function handleAcceptRide("],
+       ["async function handleAdminRedispatch(", "async function handleUpdateDriverAvailability("],
+-      ["async function handleUpdateFailedDeliveryResolution(", "async function handleAcceptRide("],
++      ["async function handleUpdateFailedDeliveryResolution(", "function isDriverLicenseExpiryCurrent("],
+       ["async function handleReconcileStaleDriverAvailability(", "async function handleGetDriverRideHistory("],
+     ] as const) {
+       const handler = sliceBetween(broker, start, end);

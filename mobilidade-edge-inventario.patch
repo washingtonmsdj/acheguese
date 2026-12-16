@@ -1,0 +1,119 @@
+diff --git a/tests/security/edge-cors-preflight-onda35.test.ts b/tests/security/edge-cors-preflight-onda35.test.ts
+index 1a4ccae..45fffae 100644
+--- a/tests/security/edge-cors-preflight-onda35.test.ts
++++ b/tests/security/edge-cors-preflight-onda35.test.ts
+@@ -13,7 +13,7 @@ import { join } from "node:path";
+ // fora da lista vira o literal 'null', nunca '*'), mas isso só
+ // protege quem de fato passa por ele no preflight.
+ //
+-// Resultado da auditoria (69 funções): 33 respondem o preflight
++// Resultado da auditoria (70 funções): 34 respondem o preflight
+ // direto pelo compartilhado (getAllSecurityHeaders/getCorsHeaders na
+ // janela do OPTIONS), 34 via helper local (responseHeaders,
+ // getAiCorsHeaders) cuja definição resolve — conferida uma a uma —
+@@ -25,7 +25,7 @@ import { join } from "node:path";
+ // - ci-auth-fixture-session respondia o preflight com
+ //   `new Response(null, { status: 204 })` PURO — sem nenhum header
+ //   CORS, divergindo da regra do próprio módulo ("toda Edge Function
+-//   deve reutilizar este módulo. Não crie CORS '*'") e das outras 67
++//   deve reutilizar este módulo. Não crie CORS '*'") e das outras 68
+ //   funções. O chamador atual é servidor-servidor (broker de CI), que
+ //   não faz preflight; mas qualquer chamador de navegador quebraria
+ //   em silêncio e a divergência ficava invisível sem trava.
+@@ -55,6 +55,7 @@ const SHARED_DIRECT = [
+   "billing-create-portal",
+   "billing-webhook",
+   "create-professional-lead",
++  "driver-document-upload",
+   "get-push-config",
+   "health-check",
+   "media-assets",
+@@ -177,7 +178,7 @@ function classifyPreflight(source: string): PreflightClass {
+ }
+ 
+ describe("onda 35 — CORS/preflight das Edge Functions", () => {
+-  it("o inventário de funções é exatamente o congelado (69)", () => {
++  it("o inventário de funções é exatamente o congelado (70)", () => {
+     const all = [
+       ...SHARED_DIRECT,
+       ...SHARED_VIA_HELPER,
+@@ -185,7 +186,7 @@ describe("onda 35 — CORS/preflight das Edge Functions", () => {
+       "ci-auth-fixture-session",
+     ].sort();
+     expect(listFunctions()).toEqual(all);
+-    expect(all.length).toBe(69);
++    expect(all.length).toBe(70);
+   });
+ 
+   it("cada função classifica no preflight congelado dela", () => {
+diff --git a/tests/security/edge-rate-limit-onda36.test.ts b/tests/security/edge-rate-limit-onda36.test.ts
+index 29d0dd5..b3810c6 100644
+--- a/tests/security/edge-rate-limit-onda36.test.ts
++++ b/tests/security/edge-rate-limit-onda36.test.ts
+@@ -11,7 +11,7 @@ import { join } from "node:path";
+ // a resposta 429 é de fato devolvida (chamar e ignorar o retorno
+ // seria o mesmo que não ter limite).
+ //
+-// Resultado da auditoria (69 funções): 68 chamam o middleware
++// Resultado da auditoria (70 funções): 69 chamam o middleware
+ // exatamente 1 vez, com o retorno devolvido no ato
+ // (`if (x) return x`), e exatamente 1 defeito real:
+ //
+@@ -90,6 +90,7 @@ const EXPECTED_LIMITS: Record<string, [number, number]> = {
+   "contact-rpc": [60, 60_000],
+   "create-professional-lead": [5, 60_000],
+   "delivery-rpc": [120, 60_000],
++  "driver-document-upload": [20, 60_000],
+   "education-lead-rpc": [8, 60_000],
+   "event-rpc": [120, 60_000],
+   "get-push-config": [100, 60_000],
+@@ -221,9 +222,9 @@ describe("onda 36 — rate limit de perímetro das Edge Functions", () => {
+   const functions = listFunctions();
+   const sources = new Map(functions.map((f) => [f, readFunctionSource(f)]));
+ 
+-  it("inventário exato: 69 funções", () => {
++  it("inventário exato: 70 funções", () => {
+     expect(functions).toEqual(Object.keys(EXPECTED_LIMITS).sort());
+-    expect(functions).toHaveLength(69);
++    expect(functions).toHaveLength(70);
+   });
+ 
+   it("toda função chama o rateLimitMiddleware exatamente 1 vez, com limite/janela congelados", () => {
+diff --git a/tests/security/edge-service-role-gates-onda33.test.ts b/tests/security/edge-service-role-gates-onda33.test.ts
+index 760f0fe..7a5fac8 100644
+--- a/tests/security/edge-service-role-gates-onda33.test.ts
++++ b/tests/security/edge-service-role-gates-onda33.test.ts
+@@ -11,7 +11,7 @@ import { join } from "node:path";
+ // cruzado o inventário completo de quem segura a chave com o portão
+ // de cada um.
+ //
+-// Resultado da auditoria (69 funções): 66 seguram service_role
++// Resultado da auditoria (70 funções): 67 seguram service_role
+ // (referência direta à chave, fábrica getSupabaseAdminClient do
+ // _shared/adminAuth, gateway _ai compartilhado ou cache _shared) e
+ // TODAS têm portão provado no código — classificação congelada
+@@ -188,7 +188,7 @@ const functionDirs = readdirSync(FUNCTIONS_DIR, { withFileTypes: true })
+   .sort();
+ 
+ describe("onda33: capacidade service_role × portão de autorização", () => {
+-  it("o inventário é completo: 69 funções, 66 classificadas + 3 sem a chave", () => {
++  it("o inventário é completo: 70 funções, 67 classificadas + 3 sem a chave", () => {
+     expect(functionDirs).toEqual(
+       [...Object.keys(SERVICE_ROLE_GATES), ...WITHOUT_SERVICE_ROLE].sort(),
+     );
+diff --git a/tests/security/edge-verify-jwt-onda32.test.ts b/tests/security/edge-verify-jwt-onda32.test.ts
+index b6b7b75..6cb1335 100644
+--- a/tests/security/edge-verify-jwt-onda32.test.ts
++++ b/tests/security/edge-verify-jwt-onda32.test.ts
+@@ -12,9 +12,9 @@ import { join } from "node:path";
+ // webhook, OIDC, Turnstile, usuário autenticado ou conteúdo público
+ // por desenho com rate limit).
+ //
+-// Resultado da auditoria (69 funções com seção no config; 69
++// Resultado da auditoria (70 funções com seção no config; 70
+ // diretórios em supabase/functions, sem órfãos dos dois lados):
+-// 54 com verify_jwt = true (gateway exige JWT) e exatamente 15 com
++// 55 com verify_jwt = true (gateway exige JWT) e exatamente 15 com
+ // verify_jwt = false, TODAS com controle compensatório provado no
+ // código (classificação congelada abaixo):
+ // - segredo de cron (_shared requireCronSecret): auto-dispatch-ride,

@@ -1,0 +1,482 @@
+diff --git a/src/core/admin/services/AdminCommunityInterestService.ts b/src/core/admin/services/AdminCommunityInterestService.ts
+index 8e94042..00f72b2 100644
+--- a/src/core/admin/services/AdminCommunityInterestService.ts
++++ b/src/core/admin/services/AdminCommunityInterestService.ts
+@@ -10,6 +10,7 @@
+ import { supabase } from "@/integrations/supabase";
+ import { logger } from "@/shared/utils/logger";
+ import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
++import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+ 
+ type ErrorLike = { message?: string | null; code?: string | null } | null;
+ 
+@@ -117,7 +118,7 @@ function applyFilters<T>(
+ ): TableClient<T> {
+   let q = query;
+   if (filters.search && filters.search.trim().length > 0) {
+-    const term = filters.search.trim().replace(/[%_,]/g, "").slice(0, 80);
++    const term = sanitizeForILike(filters.search);
+     q = q.or(
+       `full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%,message.ilike.%${term}%`,
+     );
+diff --git a/src/core/classifieds/jobs/services/VagasService.ts b/src/core/classifieds/jobs/services/VagasService.ts
+index 9ecd7ba..c98ccc9 100644
+--- a/src/core/classifieds/jobs/services/VagasService.ts
++++ b/src/core/classifieds/jobs/services/VagasService.ts
+@@ -19,6 +19,7 @@ import { getErrorDetails } from "@/shared/utils/friendlyError";
+  * @version 3.0.0 - Service Completo AAA
+  */
+ import { logger } from '@/shared/utils/logger';
++import { quotePostgrestOrValue } from '@/shared/utils/sqlSanitization';
+ import { supabase } from '@/integrations/supabase';
+ import { PublicViewTrackingService } from '@/core/analytics/services/PublicViewTrackingService';
+ import {
+@@ -498,13 +499,34 @@ export class VagasService {
+         return [];
+       }
+ 
+-      // Buscar vagas com mesma categoria ou tags similares
++      // Buscar vagas com mesma categoria ou tags similares.
++      // categoria/tags sao valores gravados por usuarios e vao citados
++      // (quotePostgrestOrValue): crus, virgula/chaves injetariam
++      // condicoes extras na gramatica do .or() do PostgREST.
++      const relatedConditions: string[] = [];
++      if (vagaBase.categoria) {
++        relatedConditions.push(
++          `categoria.eq.${quotePostgrestOrValue(vagaBase.categoria)}`,
++        );
++      }
++      const relatedTags = (vagaBase.tags ?? []).filter(
++        (tag) => typeof tag === 'string' && tag.length > 0,
++      );
++      if (relatedTags.length > 0) {
++        relatedConditions.push(
++          `tags.ov.{${relatedTags.map(quotePostgrestOrValue).join(',')}}`,
++        );
++      }
++      if (relatedConditions.length === 0) {
++        return [];
++      }
++
+       const { data, error } = await supabase
+         .from('vagas')
+         .select('*')
+         .eq('location_id', locationId)
+         .neq('id', vagaId)
+-        .or(`categoria.eq.${vagaBase.categoria},tags.ov.{${vagaBase.tags.join(',')}}`)
++        .or(relatedConditions.join(','))
+         .order('published_at', { ascending: false })
+         .limit(safeLimit);
+ 
+diff --git a/src/core/community-recommendations/services/CommunityQAService.ts b/src/core/community-recommendations/services/CommunityQAService.ts
+index 8f457e5..15a0e66 100644
+--- a/src/core/community-recommendations/services/CommunityQAService.ts
++++ b/src/core/community-recommendations/services/CommunityQAService.ts
+@@ -81,6 +81,19 @@ interface MentionBusiness {
+   neighborhood?: string;
+ }
+ 
++const QUESTION_CURSOR_UUID_PATTERN =
++  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
++
++function normalizeQuestionCursor(
++  cursor: QuestionFilters["cursor"],
++): { createdAt: string; id: string } | null {
++  if (!cursor) return null;
++  if (!QUESTION_CURSOR_UUID_PATTERN.test(cursor.id)) return null;
++  const timestamp = new Date(cursor.createdAt);
++  if (Number.isNaN(timestamp.getTime())) return null;
++  return { createdAt: timestamp.toISOString(), id: cursor.id };
++}
++
+ export class CommunityQAService {
+   // ── Perguntas ──────────────────────────────────────────────────────────────
+ 
+@@ -204,9 +217,13 @@ export class CommunityQAService {
+       );
+       if (searchFilter) query = query.or(searchFilter);
+ 
+-      if (filters.cursor) {
++      // Cursor interpolado cru na gramatica do .or() injetaria
++      // condicoes extras; normaliza como o LostFound (UUID + data
++      // valida -> ISO canonico). Cursor invalido = primeira pagina.
++      const safeCursor = normalizeQuestionCursor(filters.cursor);
++      if (safeCursor) {
+         query = query.or(
+-          `created_at.lt.${filters.cursor.createdAt},and(created_at.eq.${filters.cursor.createdAt},id.lt.${filters.cursor.id})`,
++          `created_at.lt.${safeCursor.createdAt},and(created_at.eq.${safeCursor.createdAt},id.lt.${safeCursor.id})`,
+         );
+       }
+ 
+diff --git a/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts b/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts
+index 07216c6..fe75cd8 100644
+--- a/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts
++++ b/src/core/community/access/__tests__/CommunitySocialProductionHardening.spec.ts
+@@ -672,7 +672,8 @@ describe("community social production hardening", () => {
+     );
+     expect(postFeedQueries).toContain('.order("id", { ascending: false })');
+     expect(postFeedQueries).toContain("postFeedKeysetFilter");
+-    expect(postFeedCursor).toContain("created_at.lt.${cursor.createdAt}");
++    expect(postFeedCursor).toContain("created_at.lt.${createdAt}");
++    expect(postFeedCursor).toContain("timestamp.toISOString()");
+     expect(postFeedCursor).toContain("id.lt.${cursor.id}");
+     expect(communityFeedIndexMigration).toContain(
+       "idx_posts_community_feed_location_visible_created_id",
+diff --git a/src/core/posts/services/postFeedCursor.ts b/src/core/posts/services/postFeedCursor.ts
+index 6bbc1e5..a62dc5f 100644
+--- a/src/core/posts/services/postFeedCursor.ts
++++ b/src/core/posts/services/postFeedCursor.ts
+@@ -90,5 +90,14 @@ export function encodePostFeedCursor(cursor: Required<PostFeedCursor>): string {
+ 
+ export function postFeedKeysetFilter(cursor: PostFeedCursor): string | null {
+   if (!cursor.id) return null;
+-  return `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`;
++  // Canonicaliza ANTES de interpolar na gramatica do .or(): o decode
++  // aceita formas legadas de timestamp via Date.parse (ex.: "Jan 1,
++  // 2024", com virgula), e virgula crua no valor injetaria condicoes
++  // extras no filtro. Os sites irmaos (LostFound, NotificationService)
++  // ja re-serializam via toISOString(); aqui era a excecao.
++  if (!UUID_PATTERN.test(cursor.id)) return null;
++  const timestamp = new Date(cursor.createdAt);
++  if (Number.isNaN(timestamp.getTime())) return null;
++  const createdAt = timestamp.toISOString();
++  return `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${cursor.id})`;
+ }
+diff --git a/src/core/professional/services/ProfessionalService.ts b/src/core/professional/services/ProfessionalService.ts
+index ef60742..275e422 100644
+--- a/src/core/professional/services/ProfessionalService.ts
++++ b/src/core/professional/services/ProfessionalService.ts
+@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase";
+ import { ReviewsService } from "@/core/reviews";
+ import type { TerritoryFilter } from "@/core/location/types";
+ import { profileService } from "@/core/profiles/services/ProfileService";
++import { isValidUUID } from "@/shared/utils/validation";
+ import { logger } from "@/shared/utils/logger";
+ import { PAGINATION } from "@/shared/constants";
+ import {
+@@ -264,7 +265,13 @@ export class ProfessionalService {
+   ): Promise<Array<{ id: string; name: string }>> {
+     try {
+       if (ids.length === 0) return [];
+-      const idList = ids.join(",");
++      // Fail-closed: os ids sao interpolados crus na gramatica do
++      // .or()/.in() do PostgREST; id fora do formato UUID (virgula,
++      // parentese) injetaria condicoes extras no filtro. Id invalido
++      // simplesmente nao casa nenhum registro.
++      const validIds = ids.filter((id) => isValidUUID(id));
++      if (validIds.length === 0) return [];
++      const idList = validIds.join(",");
+ 
+       const { data, error } = await professionalDb
+         .from<{
+diff --git a/src/core/professional/services/professional.queries.ts b/src/core/professional/services/professional.queries.ts
+index 58fc1bf..ad09b9d 100644
+--- a/src/core/professional/services/professional.queries.ts
++++ b/src/core/professional/services/professional.queries.ts
+@@ -14,6 +14,7 @@ import { ReviewsService } from "@/core/reviews";
+ import { PublicIdentityService } from "@/core/public-identity";
+ import { EntityContactService } from "@/core/contact";
+ import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
++import { isValidUUID } from "@/shared/utils/validation";
+ import { mapProfessionalRow, mapProfessionalRows } from "./professional.mappers";
+ import type { TerritoryFilter } from "@/core/location/types";
+ import type {
+@@ -400,6 +401,14 @@ export async function getProfessionalById(id: string): Promise<Professional> {
+ export async function getProfessionalMutationSnapshot(
+   idOrProfileId: string,
+ ): Promise<ProfessionalMutationSnapshot | null> {
++  // Fail-closed: o id e interpolado cru na gramatica do .or() do
++  // PostgREST; sem a trava de UUID, virgula/parentese no valor injeta
++  // condicoes extras no filtro e o snapshot — que decide QUAL
++  // profissional sera atualizado/desativado — pode mirar outro registro.
++  if (!isValidUUID(idOrProfileId)) {
++    return null;
++  }
++
+   const { data, error } = await professionalQueriesDb
+     .from<ProfessionalMutationSnapshot>("professional_data")
+     .select("id, profile_id, slug, metadata, professional_name, is_verified")
+diff --git a/src/shared/utils/sqlSanitization.ts b/src/shared/utils/sqlSanitization.ts
+index 1cefe9f..1485b1b 100644
+--- a/src/shared/utils/sqlSanitization.ts
++++ b/src/shared/utils/sqlSanitization.ts
+@@ -76,6 +76,19 @@ export function buildSafeOrILikeFilter(
+     .join(',');
+ }
+ 
++/**
++ * Cita um valor para interpolacao segura num filtro `.or()` do
++ * PostgREST. Na gramatica do filtro, virgula separa condicoes,
++ * parenteses/chaves delimitam listas e aspas duplas citam o valor:
++ * um valor cru contendo qualquer um deles injeta condicoes extras
++ * (filter injection). Aspas e barra invertida sao removidas e o
++ * valor vai sempre entre aspas duplas, onde virgula e chaves sao
++ * literais.
++ */
++export function quotePostgrestOrValue(value: string): string {
++  return `"${String(value ?? '').replace(/["\\]/g, '')}"`;
++}
++
+ /**
+  * Sanitiza array de strings para uso em queries
+  * 
+diff --git a/tests/security/postgrest-or-filter-injection-onda37.test.ts b/tests/security/postgrest-or-filter-injection-onda37.test.ts
+new file mode 100644
+index 0000000..6a585e3
+--- /dev/null
++++ b/tests/security/postgrest-or-filter-injection-onda37.test.ts
+@@ -0,0 +1,254 @@
++import { describe, expect, it } from "vitest";
++import { readFileSync, readdirSync, statSync } from "node:fs";
++import { join, relative } from "node:path";
++import { quotePostgrestOrValue, sanitizeForILike } from "../../src/shared/utils/sqlSanitization";
++import { postFeedKeysetFilter } from "../../src/core/posts/services/postFeedCursor";
++
++// Onda 37: injecao de filtro PostgREST via `.or()` — a superficie que
++// faltava depois de RLS/grants (ondas 26-31), gateway (32),
++// service_role (33), CORS (35) e rate limit (36). O `.or()` do
++// supabase-js recebe UMA string na gramatica de filtros do
++// PostgREST: virgula separa condicoes, parenteses/chaves delimitam
++// grupos e listas, aspas duplas citam valores. Interpolar valor cru
++// nessa string e o equivalente a SQL injection nessa gramatica:
++// quem controla o valor injeta condicoes extras no filtro.
++//
++// Auditoria (classificador estatico sobre src/ + supabase/functions,
++// conferido por duas implementacoes — esta spec e o classificador da
++// lane): TODAS as interpolacoes `.or()` do repo foram classificadas.
++// Classes seguras por desenho, congeladas no inventario abaixo:
++// - busca sanitizada: sanitizeForILike / buildSafeOrILikeFilter
++//   (search, sanitizedSearch, safeQuery, sanitizedQuery, term,
++//   searchFilter) — removem (),%_\ e aspas antes de interpolar;
++// - cursor validado: UUID + data -> toISOString() ANTES de interpolar
++//   (LostFound normalizedCursor, NotificationService, posts
++//   postFeedKeysetFilter);
++// - servidor/DB: timestamps (now, startIso, Date), ids da sessao
++//   (userId, userProfileId, activeProfile.id), UUIDs vindos de
++//   colunas (location_ids, parentCityId), path de sistema
++//   (geographic_path/pathPrefix), enums + ISO (clauses do
++//   EventReadService), helper generico (supabaseHelpers
++//   filter.expression, que recebe a expressao pronta do chamador).
++//
++// DEFEITOS REAIS corrigidos nesta onda (6 pontos, 4 classes):
++// 1. professional.queries getProfessionalMutationSnapshot: o id do
++//    chamador era interpolado cru (`id.eq.${idOrProfileId}`). O
++//    snapshot decide QUAL profissional update/delete vai atingir —
++//    virgula/parentese no id injetava condicoes e podia mirar outro
++//    registro. Correcao: fail-closed com isValidUUID (padrao da casa,
++//    admin-verify-profile) — id invalido devolve null e os chamadores
++//    lancam "nao encontrado", sem tocar o banco.
++// 2. ProfessionalService getProfessionalsByIdsSimple (superficie
++//    admin): ids crus em `id.in.(${idList})`. Correcao: filtra para
++//    UUIDs validos; nenhum valido = [] sem tocar o banco.
++// 3. VagasService vagas relacionadas: categoria/tags GRAVADOS por
++//    usuarios interpolados crus (`tags.ov.{${tags.join(',')}}`) —
++//    stored filter injection: a tag do proprio anuncio quebrava a
++//    lista {} e injetava condicoes. Correcao na raiz: helper novo
++//    quotePostgrestOrValue (sqlSanitization) cita cada valor; sem
++//    condicao valida, retorna [].
++// 4. CommunityQAService: cursor (createdAt/id do chamador) cru no
++//    `.or()`, enquanto os DOIS sites irmaos de cursor (LostFound e
++//    NotificationService) validam UUID + data e canonicalizam.
++//    Correcao: normalizeQuestionCursor espelhando o LostFound;
++//    cursor invalido = primeira pagina, sem interpolar nada cru.
++// 5. postFeedCursor postFeedKeysetFilter: o decode aceita timestamp
++//    legado via Date.parse ("Jan 1, 2024" — COM virgula) e o filtro
++//    interpolava a string crua, sem a canonicalizacao que os irmaos
++//    fazem. Correcao: keyset revalida UUID e re-serializa via
++//    toISOString() no ponto da interpolacao.
++// 6. AdminCommunityInterestService: sanitizacao local parcial
++//    (removia [%_,] mas NAO parenteses/chaves/aspas). Correcao:
++//    converge para o sanitizeForILike canonico.
++
++const ROOT = process.cwd();
++const SRC_DIR = join(ROOT, "src");
++
++// Arquivos fora da auditoria: `.or` de schema zod (nao e PostgREST).
++const EXCLUDED_FILES = new Set([
++  "src/core/routing/components/CommunityInterestPage.tsx",
++  "src/modules/profile/schemas/profile.schema.ts",
++  "src/shared/validation/schemas/profile.schema.ts",
++]);
++
++// Inventario congelado: arquivo -> expressoes interpoladas em `.or()`
++// (TPL: = template literal, VAR: = variavel/construida, CONCAT: =
++// concatenacao com Date do servidor), ordenadas.
++const EXPECTED_OR_INTERPOLATIONS: Record<string, string[]> = {
++  "src/core/admin/services/AdminCommunityAlertsService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminCommunityInterestService.ts": ["TPL:term", "TPL:term", "TPL:term", "TPL:term"],
++  "src/core/admin/services/AdminCommunityIssuesService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminMessagingService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminMobilityAnalyticsReadService.ts": ["TPL:startIso", "TPL:startIso", "TPL:startIso", "TPL:startIso"],
++  "src/core/admin/services/AdminNotificationsService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminPromotionsService.ts": ["TPL:now", "VAR:searchFilter"],
++  "src/core/admin/services/AdminRolesService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminSubscriptionsService.ts": ["VAR:searchFilter"],
++  "src/core/admin/services/AdminVagasService.ts": ["VAR:searchFilter"],
++  "src/core/business/promotions/services/AdCampaignAdminService.ts": ["VAR:searchFilter"],
++  "src/core/business/services/MenuService.ts": ["TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/business/services/business.queries.ts": ["TPL:safeQuery", "TPL:safeQuery", "TPL:safeQuery", "TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/business/services/gastronomy.queries.ts": ["TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/business/services/menu.queries.ts": ["TPL:sanitizedSearch", "TPL:sanitizedSearch"],
++  "src/core/classifieds/jobs/services/VagasService.ts": ["VAR:relatedConditions.join(',')"],
++  "src/core/classifieds/services/classifieds.map-queries.ts": ["TPL:parentCityId", "TPL:resolvedFilter.location_ids.join(\",\")"],
++  "src/core/classifieds/services/classifieds.queries.ts": ["TPL:parentCityId", "TPL:resolvedFilter.location_ids.join(\",\")", "VAR:searchFilter"],
++  "src/core/community-events/services/EventReadService.ts": ["TPL:search", "TPL:search", "TPL:search", "VAR:clauses.join(\",\")"],
++  "src/core/community-experience/repositories/CommunityEntityLinkRepository.ts": ["TPL:now", "TPL:now"],
++  "src/core/community-experience/repositories/CommunityExperienceRepository.ts": ["VAR:searchFilter"],
++  "src/core/community-lost-found/services/LostFoundService.ts": ["TPL:normalizedCursor.createdAt", "TPL:normalizedCursor.createdAt", "TPL:normalizedCursor.id"],
++  "src/core/community-recommendations/services/CommunityQAService.ts": ["TPL:safeCursor.createdAt", "TPL:safeCursor.createdAt", "TPL:safeCursor.id", "VAR:searchFilter"],
++  "src/core/family/services/FamilyService.ts": ["TPL:userId", "TPL:userId"],
++  "src/core/governance/repositories/GovernanceRepositorySupabase.ts": ["CONCAT:Date", "CONCAT:Date"],
++  "src/core/guide/tourist-points/services/TouristPointService.ts": ["TPL:search", "TPL:search", "TPL:search", "TPL:search"],
++  "src/core/location/repositories/LocationRepositorySupabase.ts": ["TPL:pathPrefix", "TPL:self.geographic_path"],
++  "src/core/mobility/services/mobility.queries.ts": ["TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:activeProfile.id", "TPL:userProfileId", "TPL:userProfileId"],
++  "src/core/notifications/services/NotificationService.ts": ["TPL:createdAt", "TPL:createdAt", "TPL:filters.cursor.id"],
++  "src/core/posts/services/posts.feed.queries.ts": ["VAR:keysetFilter"],
++  "src/core/pricing/services/PricingService.ts": ["TPL:now", "TPL:now"],
++  "src/core/professional/services/ProfessionalService.ts": ["TPL:idList", "TPL:idList"],
++  "src/core/professional/services/professional.queries.ts": ["TPL:idOrProfileId", "TPL:idOrProfileId", "TPL:sanitizedQuery", "TPL:sanitizedQuery", "TPL:sanitizedQuery"],
++  "src/core/profiles/services/profile.queries.ts": ["TPL:search", "TPL:search", "TPL:term", "TPL:term", "TPL:term", "TPL:term"],
++  "src/core/territorial/highlights/TerritorialHighlightRepositorySupabase.ts": ["TPL:now", "TPL:now"],
++  "src/integrations/supabase/services/supabaseHelpers.ts": ["VAR:filter.expression"],
++  "supabase/functions/mobility-pricing-rpc/index.ts": ["TPL:now", "TPL:now"],
++};
++
++function walk(dir: string, acc: string[] = []): string[] {
++  for (const entry of readdirSync(dir)) {
++    const full = join(dir, entry);
++    if (statSync(full).isDirectory()) {
++      if (entry !== "__tests__") walk(full, acc);
++    } else if (/\.(ts|tsx)$/.test(entry) && !/\.(test|spec)\./.test(entry)) {
++      acc.push(full);
++    }
++  }
++  return acc;
++}
++
++function extractOrInterpolations(content: string): string[] {
++  const exprs: string[] = [];
++  for (const match of content.matchAll(/\.or\(\s*`([^`]*)`/gs)) {
++    for (const inner of match[1].matchAll(/\$\{([^}]*)\}/g)) {
++      exprs.push(`TPL:${inner[1].trim()}`);
++    }
++  }
++  for (const match of content.matchAll(/\.or\(\s*'[^']*'\s*\+/g)) {
++    void match;
++    exprs.push("CONCAT:Date");
++  }
++  for (const match of content.matchAll(/\.or\(\s*([A-Za-z_$][\w$.]*?(?:\([^)]*\))?)\s*\)/g)) {
++    exprs.push(`VAR:${match[1]}`);
++  }
++  return exprs.sort();
++}
++
++function readSrc(rel: string): string {
++  return readFileSync(join(ROOT, rel), "utf8");
++}
++
++describe("onda 37 — injecao de filtro PostgREST via .or()", () => {
++  it("inventario congelado: nenhuma interpolacao .or() fora das classes seguras", () => {
++    const files = [
++      ...walk(SRC_DIR),
++      join(ROOT, "supabase", "functions", "mobility-pricing-rpc", "index.ts"),
++    ];
++    const actual: Record<string, string[]> = {};
++    for (const file of files) {
++      const rel = relative(ROOT, file);
++      if (EXCLUDED_FILES.has(rel)) continue;
++      const exprs = extractOrInterpolations(readFileSync(file, "utf8"));
++      if (exprs.length > 0) actual[rel] = exprs;
++    }
++    expect(actual).toEqual(EXPECTED_OR_INTERPOLATIONS);
++  });
++
++  it("defeito 1 travado: snapshot de mutacao profissional e fail-closed por UUID", () => {
++    const source = readSrc("src/core/professional/services/professional.queries.ts");
++    const fnStart = source.indexOf("getProfessionalMutationSnapshot");
++    const fnSlice = source.slice(fnStart, fnStart + 900);
++    const guardIdx = fnSlice.indexOf("isValidUUID(idOrProfileId)");
++    const orIdx = fnSlice.indexOf(".or(`id.eq.");
++    expect(guardIdx).toBeGreaterThan(-1);
++    expect(orIdx).toBeGreaterThan(guardIdx);
++    expect(fnSlice).toContain("return null");
++  });
++
++  it("defeito 2 travado: lista admin de profissionais filtra UUIDs antes do .in()", () => {
++    const source = readSrc("src/core/professional/services/ProfessionalService.ts");
++    const fnStart = source.indexOf("getProfessionalsByIdsSimple");
++    const fnSlice = source.slice(fnStart, fnStart + 1400);
++    expect(fnSlice).toContain("ids.filter((id) => isValidUUID(id))");
++    expect(fnSlice.indexOf("isValidUUID")).toBeLessThan(fnSlice.indexOf("idList ="));
++  });
++
++  it("defeito 3 travado: vagas relacionadas citam categoria/tags e nao interpolam o registro cru", () => {
++    const source = readSrc("src/core/classifieds/jobs/services/VagasService.ts");
++    expect(source).not.toContain("categoria.eq.${vagaBase.categoria}");
++    expect(source).not.toContain("vagaBase.tags.join");
++    expect(source).toContain("quotePostgrestOrValue(vagaBase.categoria)");
++    expect(source).toContain("relatedTags.map(quotePostgrestOrValue)");
++    expect(source).toContain(".or(relatedConditions.join(','))");
++  });
++
++  it("defeito 4 travado: cursor do QA e normalizado antes de interpolar", () => {
++    const source = readSrc("src/core/community-recommendations/services/CommunityQAService.ts");
++    expect(source).toContain("normalizeQuestionCursor(filters.cursor)");
++    expect(source).toContain("QUESTION_CURSOR_UUID_PATTERN");
++    expect(source).not.toContain("${filters.cursor.createdAt}");
++    expect(source).not.toContain("${filters.cursor.id}");
++    expect(source).toContain("${safeCursor.createdAt}");
++  });
++
++  it("defeito 5 travado: keyset de posts canonicaliza o timestamp no ponto da interpolacao", () => {
++    const source = readSrc("src/core/posts/services/postFeedCursor.ts");
++    const fnStart = source.indexOf("postFeedKeysetFilter");
++    const fnSlice = source.slice(fnStart, fnStart + 1200);
++    expect(fnSlice).toContain("UUID_PATTERN.test(cursor.id)");
++    expect(fnSlice).toContain("timestamp.toISOString()");
++    expect(fnSlice).not.toContain("${cursor.createdAt}");
++  });
++
++  it("defeito 6 travado: interesse admin usa o sanitizeForILike canonico", () => {
++    const source = readSrc("src/core/admin/services/AdminCommunityInterestService.ts");
++    expect(source).toContain("sanitizeForILike(filters.search)");
++    expect(source).not.toContain('replace(/[%_,]/g');
++  });
++
++  it("quotePostgrestOrValue neutraliza a gramatica do filtro", () => {
++    expect(quotePostgrestOrValue("a,b")).toBe('"a,b"');
++    expect(quotePostgrestOrValue('x"},id.eq.1')).toBe('"x},id.eq.1"');
++    expect(quotePostgrestOrValue('a"b\\c')).toBe('"abc"');
++    const quoted = quotePostgrestOrValue('"},and(id.eq.00000000-0000-4000-8000-000000000000)');
++    expect(quoted.startsWith('"') && quoted.endsWith('"')).toBe(true);
++    expect(quoted.slice(1, -1)).not.toContain('"');
++    expect(quoted.slice(1, -1)).not.toContain("\\");
++  });
++
++  it("sanitizeForILike remove os caracteres estruturais do filtro", () => {
++    const sanitized = sanitizeForILike("a,(b)%_\\'\";,c");
++    expect(sanitized).not.toMatch(/[(),%_\\'";]/);
++  });
++
++  it("keyset de posts: timestamp legado com virgula sai canonicalizado em ISO", () => {
++    const id = "11111111-1111-4111-8111-111111111111";
++    const filter = postFeedKeysetFilter({ createdAt: "Jan 1, 2026", id });
++    expect(filter).toBe(
++      "created_at.lt.2026-01-01T00:00:00.000Z,and(created_at.eq.2026-01-01T00:00:00.000Z,id.lt." +
++        id +
++        ")",
++    );
++    expect(postFeedKeysetFilter({ createdAt: "2026-01-01T00:00:00.000Z", id: "x,id.eq.1" })).toBeNull();
++    expect(postFeedKeysetFilter({ createdAt: "nao-e-data", id })).toBeNull();
++    expect(postFeedKeysetFilter({ createdAt: "2026-01-01T00:00:00.000Z" })).toBeNull();
++  });
++
++  it("detectores mordem: interpolacao crua sintetica sai do inventario congelado", () => {
++    const synthetic = "query.or(`id.eq.${body.id},profile_id.eq.${body.id}`)";
++    expect(extractOrInterpolations(synthetic)).toEqual(["TPL:body.id", "TPL:body.id"]);
++    const source = readSrc("src/core/professional/services/professional.queries.ts");
++    const withoutGuard = source.replace("if (!isValidUUID(idOrProfileId))", "if (false)");
++    expect(withoutGuard).not.toContain("isValidUUID(idOrProfileId)");
++    expect(withoutGuard).toContain(".or(");
++  });
++});
