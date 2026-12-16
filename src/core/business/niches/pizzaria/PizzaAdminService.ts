@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase";
 import { BusinessOwnershipService } from "@/core/business/services/BusinessOwnershipService";
 import { resolveGastronomyBusinessId } from "../../services/resolveGastronomyBusinessId";
+import { fetchAllRows } from "@/shared/utils/exhaustiveRead";
 import type {
   PizzaCatalog,
   PizzaDough,
@@ -21,6 +22,7 @@ interface QueryBuilder<TRow> {
   upsert(values: unknown, options?: { onConflict?: string }): QueryBuilder<TRow>;
   eq(column: string, value: unknown): QueryBuilder<TRow>;
   order(column: string, options?: { ascending?: boolean }): QueryBuilder<TRow>;
+  range(from: number, to: number): QueryBuilder<TRow>;
   maybeSingle(): QueryResult<TRow | null>;
   single(): QueryResult<TRow>;
   then<TResult1 = { data: TRow[]; error: QueryError }, TResult2 = never>(
@@ -166,26 +168,42 @@ export class PizzaAdminService {
           .select("*")
           .eq("business_id", resolvedBusinessId)
           .maybeSingle(),
-        supabase
-          .from("pizza_sizes")
-          .select("*")
-          .eq("business_id", resolvedBusinessId)
-          .order("display_order", { ascending: true }),
-        supabase
-          .from("pizza_flavors")
-          .select("*")
-          .eq("business_id", resolvedBusinessId)
-          .order("display_order", { ascending: true }),
-        supabase
-          .from("pizza_edges")
-          .select("*")
-          .eq("business_id", resolvedBusinessId)
-          .order("display_order", { ascending: true }),
-        supabase
-          .from("pizza_doughs")
-          .select("*")
-          .eq("business_id", resolvedBusinessId)
-          .order("display_order", { ascending: true }),
+        fetchAllRows<PizzaSize>((from, to) =>
+          supabase
+            .from("pizza_sizes")
+            .select("*")
+            .eq("business_id", resolvedBusinessId)
+            .order("display_order", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
+        fetchAllRows<PizzaFlavor>((from, to) =>
+          supabase
+            .from("pizza_flavors")
+            .select("*")
+            .eq("business_id", resolvedBusinessId)
+            .order("display_order", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
+        fetchAllRows<PizzaEdge>((from, to) =>
+          supabase
+            .from("pizza_edges")
+            .select("*")
+            .eq("business_id", resolvedBusinessId)
+            .order("display_order", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
+        fetchAllRows<PizzaDough>((from, to) =>
+          supabase
+            .from("pizza_doughs")
+            .select("*")
+            .eq("business_id", resolvedBusinessId)
+            .order("display_order", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
       ]);
 
     if (configResult.error) throw configResult.error;

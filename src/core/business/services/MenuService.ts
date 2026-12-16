@@ -12,6 +12,7 @@ import { PlanTier, type PlanEntitlements } from '@/core/billing/types';
 import { isMediaAssetReference, resolveMediaAssetSource } from '@/core/media';
 import { PAGINATION } from '@/shared/constants';
 import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import { chunkIds, fetchAllRows, fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
 import {
   parseMenuPrice,
   parsePriceAdjustment,
@@ -347,16 +348,20 @@ function mapMenuItem(row: LooseRow, menuId?: string | null): MenuItem {
 }
 
 async function listCategoryIds(menuId: string): Promise<string[]> {
-  const { data, error } = await db
-    .from('menu_categories')
-    .select('id')
-    .eq('menu_id', menuId);
+  const { data, error } = await fetchAllRows<{ id: string }>((from, to) =>
+    db
+      .from('menu_categories')
+      .select('id')
+      .eq('menu_id', menuId)
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 
   if (error || !Array.isArray(data)) {
     return [];
   }
 
-  return data.map((row: { id: string }) => row.id);
+  return data.map((row) => row.id);
 }
 
 async function resolveBusinessIdFromMenu(menuId: string): Promise<string | null> {
@@ -452,27 +457,32 @@ async function countMenuCategories(menuId: string): Promise<number> {
   return count || 0;
 }
 
-async function countMenuItems(menuId: string): Promise<number> {
+async function countMenuItemsInChunks(
+  menuId: string,
+  onlyWithImage: boolean,
+): Promise<number> {
   const categoryIds = await listCategoryIds(menuId);
-  if (categoryIds.length === 0) return 0;
+  let total = 0;
+  for (const chunk of chunkIds(categoryIds)) {
+    let query = db
+      .from('menu_items')
+      .select('*', { count: 'exact', head: true })
+      .in('category_id', chunk);
+    if (onlyWithImage) query = query.not('image_url', 'is', null);
+    const { count, error } = await query;
+    // Erro em lote nao vira soma parcial de quota: devolve 0 como antes.
+    if (error) return 0;
+    total += count || 0;
+  }
+  return total;
+}
 
-  const { count } = await db
-    .from('menu_items')
-    .select('*', { count: 'exact', head: true })
-    .in('category_id', categoryIds);
-  return count || 0;
+async function countMenuItems(menuId: string): Promise<number> {
+  return countMenuItemsInChunks(menuId, false);
 }
 
 async function countMenuItemsWithImage(menuId: string): Promise<number> {
-  const categoryIds = await listCategoryIds(menuId);
-  if (categoryIds.length === 0) return 0;
-
-  const { count } = await db
-    .from('menu_items')
-    .select('*', { count: 'exact', head: true })
-    .in('category_id', categoryIds)
-    .not('image_url', 'is', null);
-  return count || 0;
+  return countMenuItemsInChunks(menuId, true);
 }
 
 async function resolveFallbackCategoryId(menuId: string): Promise<string | null> {
@@ -502,11 +512,15 @@ function requirePlanContext(context: PlanContext | null): ServiceResult<true> {
 export const MenuService = {
   async listCategories(menuId: string): Promise<ServiceResult<MenuCategory[]>> {
     try {
-      const { data, error } = await db
-    .from('menu_categories')
-        .select('*')
-        .eq('menu_id', menuId)
-        .order('display_order', { ascending: true });
+      const { data, error } = await fetchAllRows<Record<string, unknown>>((from, to) =>
+        db
+          .from('menu_categories')
+          .select('*')
+          .eq('menu_id', menuId)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
 
       if (error) {
         logger.error('[MenuService] listCategories error', error);
@@ -692,42 +706,84 @@ export const MenuService = {
         };
       }
 
-      let query = db
-        .from('menu_items')
-        .select('*', options ? { count: 'exact' } : undefined)
-        .in('category_id', categoryIds);
+      const buildQuery = (chunk: string[]) => {
+        let query = db
+          .from('menu_items')
+          .select('*', options ? { count: 'exact' } : undefined)
+          .in('category_id', chunk);
 
-      if (options?.searchQuery) {
-        const sanitizedSearch = sanitizeForILike(options.searchQuery);
-        if (sanitizedSearch) {
-          query = query.or(
-            `name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
-          );
+        if (options?.searchQuery) {
+          const sanitizedSearch = sanitizeForILike(options.searchQuery);
+          if (sanitizedSearch) {
+            query = query.or(
+              `name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
+            );
+          }
         }
-      }
 
-      if (options?.status === 'available') {
-        query = query
-          .eq('is_available', true)
-          .or('metadata->>stock_quantity.neq.0,metadata->>stock_quantity.is.null');
-      } else if (options?.status === 'paused') {
-        query = query
-          .eq('is_available', false)
-          .or('metadata->>stock_quantity.neq.0,metadata->>stock_quantity.is.null');
-      } else if (options?.status === 'soldOut') {
-        query = query.eq('metadata->>stock_quantity', '0');
-      }
+        if (options?.status === 'available') {
+          query = query
+            .eq('is_available', true)
+            .or('metadata->>stock_quantity.neq.0,metadata->>stock_quantity.is.null');
+        } else if (options?.status === 'paused') {
+          query = query
+            .eq('is_available', false)
+            .or('metadata->>stock_quantity.neq.0,metadata->>stock_quantity.is.null');
+        } else if (options?.status === 'soldOut') {
+          query = query.eq('metadata->>stock_quantity', '0');
+        }
 
-      const orderedQuery = query.order('display_order', { ascending: true });
+        return query
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true });
+      };
+
       const page = Math.max(1, Math.floor(options?.page ?? 1));
       const pageSize = Math.min(
         Math.max(1, Math.floor(options?.pageSize ?? PAGINATION.MEDIUM_LIMIT)),
         PAGINATION.LARGE_LIMIT,
       );
-      const paginatedQuery = options
-        ? orderedQuery.range((page - 1) * pageSize, page * pageSize - 1)
-        : orderedQuery;
-      const { data, error, count } = await paginatedQuery;
+
+      // Com options: pagina declarada. Sem options: conjunto inteiro,
+      // paginado ate esgotar por lote de categorias (antes truncava no
+      // teto do PostgREST e ainda estourava a URL do .in()).
+      let data: unknown[] | null;
+      let error: { code?: string; message?: string } | null;
+      let count: number | null | undefined;
+      if (options) {
+        if (categoryIds.length > 100) {
+          // Pagina sobre muitos lotes nao tem ordem global numa consulta
+          // so; busca exaustiva e corta a pagina no cliente.
+          const exhaustive = await fetchAllRowsInChunks<Record<string, unknown>, string>(
+            categoryIds,
+            (chunk, from, to) => buildQuery(chunk).range(from, to),
+          );
+          error = exhaustive.error;
+          const sorted = [...(exhaustive.data ?? [])].sort((a, b) => {
+            const orderA = typeof a.display_order === 'number' ? a.display_order : 0;
+            const orderB = typeof b.display_order === 'number' ? b.display_order : 0;
+            return orderA - orderB || String(a.id).localeCompare(String(b.id));
+          });
+          count = sorted.length;
+          data = error ? null : sorted.slice((page - 1) * pageSize, page * pageSize);
+        } else {
+          const result = await buildQuery(categoryIds).range(
+            (page - 1) * pageSize,
+            page * pageSize - 1,
+          );
+          data = result.data as unknown[] | null;
+          error = result.error;
+          count = result.count;
+        }
+      } else {
+        const exhaustive = await fetchAllRowsInChunks<Record<string, unknown>, string>(
+          categoryIds,
+          (chunk, from, to) => buildQuery(chunk).range(from, to),
+        );
+        data = exhaustive.data;
+        error = exhaustive.error;
+        count = data?.length;
+      }
 
       if (error) {
         logger.error('[MenuService] listItems error', error);
@@ -1039,11 +1095,15 @@ export const MenuService = {
 
   async listVariations(itemId: string): Promise<ServiceResult<MenuItemVariation[]>> {
     try {
-      const { data, error } = await db
-    .from('menu_item_variants')
-        .select('*')
-        .eq('item_id', itemId)
-        .order('display_order', { ascending: true });
+      const { data, error } = await fetchAllRows<Record<string, unknown>>((from, to) =>
+        db
+          .from('menu_item_variants')
+          .select('*')
+          .eq('item_id', itemId)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
 
       if (error) {
         logger.error('[MenuService] listVariations error', error);
@@ -1130,11 +1190,15 @@ export const MenuService = {
 
   async listAddons(itemId: string): Promise<ServiceResult<MenuItemAddon[]>> {
     try {
-      const { data, error } = await db
-    .from('menu_item_addons')
-        .select('*')
-        .eq('item_id', itemId)
-        .order('display_order', { ascending: true });
+      const { data, error } = await fetchAllRows<Record<string, unknown>>((from, to) =>
+        db
+          .from('menu_item_addons')
+          .select('*')
+          .eq('item_id', itemId)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
 
       if (error) {
         logger.error('[MenuService] listAddons error', error);
