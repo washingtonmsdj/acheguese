@@ -132,16 +132,20 @@ type SentryEventLike = {
  * breadcrumbs de navegação (from/to) e nome da transação automaticamente,
  * fora do nosso controle de chamador. Redige tudo que pareça URL/path.
  */
-export function scrubSentryEventUrls<T extends SentryEventLike>(event: T): T {
-  if (event.request && typeof event.request.url === "string") {
-    event.request.url = sanitizeUrlForSentry(event.request.url);
+export function scrubSentryEventUrls<T extends object>(event: T): T {
+  // O tipo do SDK (ErrorEvent/TransactionEvent) nao e atribuivel ao
+  // SentryEventLike estrutural (breadcrumbs/request mais estreitos);
+  // a redacao opera sobre a visao estrutural e devolve o mesmo objeto.
+  const view = event as unknown as SentryEventLike;
+  if (view.request && typeof view.request.url === "string") {
+    view.request.url = sanitizeUrlForSentry(view.request.url);
   }
-  if (typeof event.transaction === "string" && /^https?:\/\//.test(event.transaction)) {
-    event.transaction = sanitizeUrlForSentry(event.transaction);
-  } else if (typeof event.transaction === "string" && event.transaction.startsWith("/")) {
-    event.transaction = sanitizePathnameForSentry(event.transaction);
+  if (typeof view.transaction === "string" && /^https?:\/\//.test(view.transaction)) {
+    view.transaction = sanitizeUrlForSentry(view.transaction);
+  } else if (typeof view.transaction === "string" && view.transaction.startsWith("/")) {
+    view.transaction = sanitizePathnameForSentry(view.transaction);
   }
-  for (const breadcrumb of event.breadcrumbs ?? []) {
+  for (const breadcrumb of view.breadcrumbs ?? []) {
     const data = breadcrumb.data;
     if (!data) continue;
     for (const key of ["url", "from", "to", "pathname"] as const) {
@@ -152,8 +156,8 @@ export function scrubSentryEventUrls<T extends SentryEventLike>(event: T): T {
         : sanitizePathnameForSentry(value);
     }
   }
-  if (event.extra && typeof event.extra.pathname === "string") {
-    event.extra.pathname = sanitizePathnameForSentry(event.extra.pathname);
+  if (view.extra && typeof view.extra.pathname === "string") {
+    view.extra.pathname = sanitizePathnameForSentry(view.extra.pathname);
   }
   return event;
 }

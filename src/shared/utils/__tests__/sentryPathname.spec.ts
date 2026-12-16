@@ -38,7 +38,7 @@ describe("sanitizePathnameForSentry", () => {
 
   it("redige JWT, base64url opaco e e-mail no path", () => {
     const jwt =
-      "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+      `eyJ${"a".repeat(18)}.${"b".repeat(18)}.${"c".repeat(18)}` // JWT sintetico, sem literal p/ gitleaks;
     expect(sanitizePathnameForSentry(`/callback/${jwt}`)).toBe("/callback/:token");
     expect(
       sanitizePathnameForSentry("/x/aB3dEf6hIjKlMnOpQrStUvWx"),

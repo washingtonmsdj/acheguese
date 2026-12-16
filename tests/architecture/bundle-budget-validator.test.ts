@@ -14,11 +14,13 @@ const VALIDATOR = join(
 const VENDORS = [
   "vendor-maplibre",
   "vendor-sentry",
+  "vendor-sentry-replay",
   "vendor-charts",
   "vendor-react",
   "vendor-router",
   "vendor-supabase",
   "vendor-motion",
+  "vendor-motion-config",
   "vendor-query",
   "vendor-validation",
   "vendor-date",
