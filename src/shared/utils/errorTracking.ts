@@ -11,6 +11,7 @@ import {
   addSentryBreadcrumb,
   captureSentryMessage,
 } from "@/shared/config/sentryClient";
+import { sanitizePathnameForSentry } from "@/shared/utils/sentryPathname";
 
 export interface ErrorContext {
   component?: string;
@@ -54,6 +55,56 @@ export function trackError(
   // abaixo (antes eram dois eventos Sentry por erro rastreado).
   logger.error("Error tracked", errorObj, sentryContext, { skipMonitoring: true });
   captureSentryException(errorObj, sentryContext);
+}
+
+/**
+ * 404 não é exceção da aplicação: é navegação para rota inexistente
+ * (link quebrado, URL digitada, varredura de bot). Reportar cada acesso
+ * como captureException inunda o Sentry e mascara erro real.
+ *
+ * Política: breadcrumb sempre (custo zero de rede; só viaja se um erro
+ * real acontecer depois na mesma sessão) + mensagem amostrada para
+ * manter visibilidade agregada de links quebrados. Dedupe por pathname
+ * na sessão evita repetição em navegação de ida/volta e o teto impede
+ * crescimento ilimitado sob varredura de muitas rotas.
+ */
+export const NOT_FOUND_SAMPLE_RATE = 0.01;
+const NOT_FOUND_MAX_PATHS_PER_SESSION = 100;
+const reportedNotFoundPaths = new Set<string>();
+
+export function trackNotFound(rawPathname: string): void {
+  // Pathname cru pode carregar token/id (reset, convite, compartilhamento):
+  // só a forma sanitizada sai daqui — dedupe, logger, breadcrumb e mensagem.
+  const pathname = sanitizePathnameForSentry(rawPathname);
+  if (
+    reportedNotFoundPaths.has(pathname) ||
+    reportedNotFoundPaths.size >= NOT_FOUND_MAX_PATHS_PER_SESSION
+  ) {
+    return;
+  }
+  reportedNotFoundPaths.add(pathname);
+
+  const sampled = Math.random() < NOT_FOUND_SAMPLE_RATE;
+
+  logger.info("404 page not found", {
+    component: "NotFound",
+    action: "pageAccess",
+    pathname,
+    sampled,
+  });
+
+  addSentryBreadcrumb(`404: ${pathname}`, "navigation", "warning", {
+    pathname,
+  });
+
+  if (sampled) {
+    captureSentryMessage("404 page not found (sampled)", "warning", {
+      component: "NotFound",
+      action: "pageAccess",
+      pathname,
+      sampleRate: NOT_FOUND_SAMPLE_RATE,
+    });
+  }
 }
 
 /**

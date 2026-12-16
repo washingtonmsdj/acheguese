@@ -54,6 +54,45 @@ describe("Sentry lazy module boundary", () => {
     );
   });
 
+  it("keeps Session Replay code out of the always-downloaded Sentry chunk", () => {
+    const sentry = read("src/shared/config/sentry.config.ts");
+    const replay = read("src/shared/config/sentryReplay.ts");
+    const vite = read("vite.config.ts");
+
+    // The integration factory lives only in the lazy module; the config
+    // reaches it through a dynamic import and registers it on demand.
+    expect(sentry).not.toContain("replayIntegration(");
+    // A namespace import of @sentry/react would retain every integration
+    // export (replay included) in vendor-sentry; the core facade lists
+    // only the named functions the config actually uses.
+    expect(sentry).not.toContain('import("@sentry/react")');
+    expect(sentry).toContain('import("./sentryCore")');
+    const core = read("src/shared/config/sentryCore.ts");
+    expect(core).not.toContain("replayIntegration");
+    expect(core).not.toContain("getReplay");
+    expect(sentry).toContain('import("./sentryReplay")');
+    expect(sentry).toContain("Sentry.addIntegration(");
+    expect(replay).toContain("replayIntegration({");
+    expect(replay).toContain("maskAllText: true");
+    expect(replay).toContain("blockAllMedia: true");
+
+    // Sampling is decided before the chunk loads, and revoking consent
+    // never downloads it just to stop a replay that never started.
+    expect(sentry.indexOf('optionalReplayMode === "off"')).toBeLessThan(
+      sentry.indexOf("loadOptionalReplayController(Sentry)"),
+    );
+    expect(sentry).toContain(
+      "if (!optionalReplayRecording || !optionalReplayController) return;",
+    );
+
+    // The replay packages get their own manual chunk, checked before the
+    // generic @sentry rule that would pull them back into vendor-sentry.
+    expect(vite).toContain('"vendor-sentry-replay"');
+    expect(vite.indexOf("@sentry-internal/replay")).toBeLessThan(
+      vite.indexOf('id.includes("@sentry")'),
+    );
+  });
+
   it("keeps explicit initialization on deferred bootstrap paths", () => {
     const main = read("src/main.tsx");
     const bootstrapBoundary = read(

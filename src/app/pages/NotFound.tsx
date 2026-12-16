@@ -2,20 +2,14 @@ import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useLocation } from "react-router-dom";
 
-import { trackError } from "@/shared/utils/errorTracking";
+import { trackNotFound } from "@/shared/utils/errorTracking";
 
 const NotFound = () => {
   const location = useLocation();
 
   useEffect(() => {
-    trackError(
-      new Error("404 Error: User attempted to access non-existent route"),
-      {
-        component: "NotFound",
-        action: "pageAccess",
-        metadata: { pathname: location.pathname },
-      },
-    );
+    // Breadcrumb + amostragem, nunca exceção: 404 é navegação, não falha.
+    trackNotFound(location.pathname);
   }, [location.pathname]);
 
   return (

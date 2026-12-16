@@ -13,6 +13,7 @@ import {
   subscribeAccessibilityPreferences,
 } from "@/shared/accessibility/preferences";
 import { queryClient } from "@/shared/utils/queryClient";
+import { AppMotionProvider } from "@/shared/components/motion/AppMotionProvider";
 
 const GlobalOverlays = lazy(() =>
   import("@/app/components/GlobalOverlays").then((module) => ({
@@ -61,6 +62,7 @@ export default function PublicRuntimeShell() {
   }, []);
   return (
     <ErrorBoundary onReset={() => window.location.reload()}>
+      <AppMotionProvider>
       <HelmetProvider>
         <QueryClientProvider client={queryClient}>
         {PUBLIC_ROUTES_WITHOUT_OWN_SKIP_LINK.has(pathname) ? (
@@ -74,6 +76,7 @@ export default function PublicRuntimeShell() {
         </Suspense>
         </QueryClientProvider>
       </HelmetProvider>
+      </AppMotionProvider>
     </ErrorBoundary>
   );
 }
