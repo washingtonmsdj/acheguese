@@ -87,7 +87,11 @@ Playwright e gates especializados devem ser executados pelos scripts versionados
 
 Nenhum workflow de PR chama `test:all` ou `test:e2e`: o CI usa seleções curadas (`test:e2e:ci`, `test:mvp:unit`, gates SSOT/Heavy). Ampliar os agregadores não aumenta o custo do CI; só torna o nome honesto para quem roda localmente. O guard `tests/architecture/test-scripts-coherence.test.ts` trava essa semântica.
 
-Scripts `test*` fora do CI (39 no tip: 37 da medição em `2a8c041` + `test:coverage`/`test:certify:modules` manuais; subconjuntos Vitest/E2E manuais, agregadores locais, watch/ui/report) estão classificados no guard `tests/architecture/test-scripts-orphan-ratchet.test.ts`: script novo fora do CI reprova até ser ligado a um workflow ou classificado conscientemente, e script apontando para arquivo inexistente reprova sempre.
+Scripts `test*` fora do CI (41 no tip: 37 da medição em `2a8c041` + `test:coverage`/`test:certify:modules`/`test:impact*` manuais; subconjuntos Vitest/E2E manuais, agregadores locais, watch/ui/report) estão classificados no guard `tests/architecture/test-scripts-orphan-ratchet.test.ts`: script novo fora do CI reprova até ser ligado a um workflow ou classificado conscientemente, e script apontando para arquivo inexistente reprova sempre.
+
+### Seleção por impacto (triagem de PR)
+
+`npm run test:impact -- --base origin/main` lista os testes que o diff toca: importadores do arquivo alterado (grafo reverso, incluindo `vi.mock`), guards que citam o caminho como texto e testes co-localizados. `npm run test:impact:run -- --base origin/main` executa essa seleção. É fail-closed: arquivo global (package/lock, configs, setup, workflows) ou código sem teste relacionado escala para a suíte completa; migração seleciona `tests/security` + `tests/architecture`; doc seleciona guard que cita o caminho (sem citação, nenhum); caminho fora das regras conhecidas, `vercel.json`/`supabase/config.toml`/`.env*` e grafo truncado no teto de saltos escalam para a suíte completa — nunca fecham em "nenhum teste" por desconhecimento. Mudança em `tools/` ou `supabase/functions/` (Edge/`_shared`) soma sempre `tests/scripts` + `tests/security` aos relacionados. Spec e2e selecionado é listado, não executado pela ferramenta. O spec da própria ferramenta roda em `test:mvp:architecture`. Seleção por impacto é triagem rápida antes/durante o PR e **não substitui** os checks canônicos (Heavy, SSOT Enforcement, All Tests, Canonical, security-scan).
 
 ## Critério de organização
 

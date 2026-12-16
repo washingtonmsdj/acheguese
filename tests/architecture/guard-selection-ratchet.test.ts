@@ -83,7 +83,7 @@ const TEST_EXT = "(?:tsx|ts|jsx|js|mjs|cjs|mts|cts)";
 // tsx antes de ts + fronteira: sem isso `.spec.tsx` casa truncado como
 // `.spec.ts`, fora do universo, e a seleção explícita some em silêncio.
 const TEST_PATH_RE = new RegExp(
-  `(?:tests|src)\\/[A-Za-z0-9_./-]+\\.(?:test|spec)\\.${TEST_EXT}(?![A-Za-z])`,
+  `(?:tests|src|tools|api)\\/[A-Za-z0-9_./-]+\\.(?:test|spec)\\.${TEST_EXT}(?![A-Za-z])`,
   "g",
 );
 const TEST_FILE_RE = new RegExp(`\\.(?:test|spec)\\.${TEST_EXT}$`);
@@ -102,11 +102,18 @@ function walk(dir: string): string[] {
 
 const universe = AREAS.flatMap((area) => walk(area)).sort();
 const universeSet = new Set(universe);
-// Todo arquivo de teste no disco (tests/ inteiro + src/): alvo fora do
-// universo (tests/regression, tests/ssot-*.test.ts na raiz) é alvo
-// legível sem selecionar nada — e glob/filtro que não casa nem no disco
-// com --passWithNoTests é verde vazio, não gate.
-const diskTestFiles = [...walk("tests"), ...walk("src")].sort();
+// Todo arquivo de teste no disco (tests/ inteiro + src/ + tools/ + api/):
+// alvo fora do universo (tests/regression, tests/ssot-*.test.ts na raiz,
+// tools/ci/__tests__/*.spec.mjs) é alvo legível sem selecionar nada — e
+// glob/filtro que não casa nem no disco com --passWithNoTests é verde
+// vazio, não gate. Sem tools/api aqui, selecionar o spec da ferramenta
+// de impacto invalidava o segmento inteiro como "filtro sem match".
+const diskTestFiles = [
+  ...walk("tests"),
+  ...walk("src"),
+  ...walk("tools"),
+  ...walk("api"),
+].sort();
 
 // Glob de verdade, ancorado no path inteiro: * não cruza /, ** cruza,
 // **/ também casa zero diretórios, ? é um caractere sem /, {a,b} alterna
@@ -543,7 +550,7 @@ function addPathsFromCommand(
         const next = tokens[i + 1];
         if (
           next !== undefined &&
-          (/^(?:tests|src)\//.test(next) || /[*?{]/.test(next))
+          (/^(?:tests|src|tools|api)\//.test(next) || /[*?{]/.test(next))
         ) {
           sel.unknown.push(
             `${source}: vitest com flag desconhecida (${token}) antes de alvo: ${segment.text}`,
@@ -576,7 +583,7 @@ function addPathsFromCommand(
         }
       } else if (
         new RegExp(
-          `^(?:tests|src)\\/[A-Za-z0-9_./-]+\\.(?:test|spec)\\.${TEST_EXT}$`,
+          `^(?:tests|src|tools|api)\\/[A-Za-z0-9_./-]+\\.(?:test|spec)\\.${TEST_EXT}$`,
         ).test(token)
       ) {
         if (!existsSync(resolve(ROOT, token)) && passWithNoTests) {
@@ -587,7 +594,7 @@ function addPathsFromCommand(
         }
         hasTarget = true;
         if (universeSet.has(token)) segmentSelected.add(token);
-      } else if (/^(?:tests|src)\/[A-Za-z0-9_./-]+$/.test(token)) {
+      } else if (/^(?:tests|src|tools|api)\/[A-Za-z0-9_./-]+$/.test(token)) {
         addDir(token);
       } else {
         // Filtro por substring do nome do arquivo (vitest --run BuscaPage):
@@ -828,7 +835,7 @@ function extractRunnerSelection(body: string): {
     }
   }
   const collect = (value: string) => {
-    if (!/^(?:tests|src)\//.test(value)) return false;
+    if (!/^(?:tests|src|tools|api)\//.test(value)) return false;
     if (TEST_FILE_RE.test(value)) paths.add(value);
     else dirs.add(value);
     return true;
