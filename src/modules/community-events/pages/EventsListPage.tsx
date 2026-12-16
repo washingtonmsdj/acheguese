@@ -300,7 +300,7 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
               }
               transition={
                 reduceMotion
-                  ? { duration: 0 }
+                  ? { duration: MOTION_DURATION_S.instant }
                   : { duration: 10, repeat: Infinity, ease: "easeInOut" }
               }
             />
@@ -313,7 +313,7 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
               }
               transition={
                 reduceMotion
-                  ? { duration: 0 }
+                  ? { duration: MOTION_DURATION_S.instant }
                   : { duration: 10, repeat: Infinity, ease: "easeInOut", delay: 2 }
               }
             />
@@ -440,7 +440,7 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
           <motion.div
             className="absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 sm:block"
             animate={reduceMotion ? { y: 0 } : { y: [0, 8, 0] }}
-            transition={reduceMotion ? { duration: 0 } : { repeat: Infinity, duration: 2 }}
+            transition={reduceMotion ? { duration: MOTION_DURATION_S.instant } : { repeat: Infinity, duration: 2 }}
           >
             <div className="flex h-10 w-6 items-start justify-center rounded-full border-2 border-white/30 p-1.5">
               <div className="h-2.5 w-1.5 rounded-full bg-white/60" />
