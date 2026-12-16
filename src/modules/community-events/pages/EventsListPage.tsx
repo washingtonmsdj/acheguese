@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import {
   Search,
@@ -76,6 +76,11 @@ export interface EventsListPageProps {
 
 
 export default function EventsListPage({ resolved, activeMemberIds }: EventsListPageProps = {}) {
+  // MotionConfig (reducedMotion="user") desliga transform/layout, mas
+  // nao a opacidade: sem isto os blobs decorativos do hero pulsam
+  // opacity em repeat Infinity mesmo sob prefers-reduced-motion, e
+  // CSS nenhum alcanca animacao JS. Guard: motion-infinite-reduced.
+  const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const { count: favoritesCount } = useFavorites();
   const eventUrls = useCommunityUrls(resolved);
@@ -288,28 +293,29 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
           <div className="absolute inset-0 overflow-hidden">
             <motion.div
               className="absolute -left-1/4 top-1/4 h-96 w-96 rounded-full bg-primary/20 blur-3xl"
-              animate={{
-                scale: [1, 1.3, 1],
-                opacity: [0.3, 0.6, 0.3],
-              }}
-              transition={{
-                duration: 10,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
+              animate={
+                reduceMotion
+                  ? { scale: 1, opacity: 0.3 }
+                  : { scale: [1, 1.3, 1], opacity: [0.3, 0.6, 0.3] }
+              }
+              transition={
+                reduceMotion
+                  ? { duration: MOTION_DURATION_S.instant }
+                  : { duration: 10, repeat: Infinity, ease: "easeInOut" }
+              }
             />
             <motion.div
               className="absolute -right-1/4 bottom-1/4 h-96 w-96 rounded-full bg-purple-500/20 blur-3xl"
-              animate={{
-                scale: [1.3, 1, 1.3],
-                opacity: [0.6, 0.3, 0.6],
-              }}
-              transition={{
-                duration: 10,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: 2,
-              }}
+              animate={
+                reduceMotion
+                  ? { scale: 1.3, opacity: 0.6 }
+                  : { scale: [1.3, 1, 1.3], opacity: [0.6, 0.3, 0.6] }
+              }
+              transition={
+                reduceMotion
+                  ? { duration: MOTION_DURATION_S.instant }
+                  : { duration: 10, repeat: Infinity, ease: "easeInOut", delay: 2 }
+              }
             />
           </div>
 
@@ -433,8 +439,8 @@ export default function EventsListPage({ resolved, activeMemberIds }: EventsList
           {/* Scroll Indicator - Hidden on mobile */}
           <motion.div
             className="absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 sm:block"
-            animate={{ y: [0, 8, 0] }}
-            transition={{ repeat: Infinity, duration: 2 }}
+            animate={reduceMotion ? { y: 0 } : { y: [0, 8, 0] }}
+            transition={reduceMotion ? { duration: MOTION_DURATION_S.instant } : { repeat: Infinity, duration: 2 }}
           >
             <div className="flex h-10 w-6 items-start justify-center rounded-full border-2 border-white/30 p-1.5">
               <div className="h-2.5 w-1.5 rounded-full bg-white/60" />

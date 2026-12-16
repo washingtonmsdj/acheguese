@@ -41,6 +41,8 @@ export const MOTION_DURATION_MS = {
 
 /** Mesma escala em segundos, formato do framer-motion. */
 export const MOTION_DURATION_S = {
+  /** Reduced-motion: sem transicao. */
+  instant: 0,
   fast: MOTION_DURATION_MS.fast / 1000,
   normal: MOTION_DURATION_MS.normal / 1000,
   slow: MOTION_DURATION_MS.slow / 1000,
