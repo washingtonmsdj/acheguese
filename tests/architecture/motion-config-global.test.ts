@@ -81,4 +81,17 @@ describe("MotionConfig global de movimento reduzido", () => {
     const budget = read("tools/release/validate-bundle-budget.mjs");
     expect(budget).toContain('"vendor-motion-config"');
   });
+
+  it("provider importa so MotionConfig, sem arrastar vendor-motion", () => {
+    // Qualquer outro simbolo (motion, AnimatePresence, hooks) no
+    // provider puxaria o vendor-motion inteiro para os shells lazy,
+    // furando o carve-out vendor-motion-config.
+    const provider = read(PROVIDER);
+    expect(provider).toMatch(
+      /import\s*\{\s*MotionConfig\s*\}\s*from\s*["']framer-motion["']/,
+    );
+    expect(provider).not.toMatch(
+      /import\s*\{[^}]*\b(?:motion|AnimatePresence|useReducedMotion|LazyMotion)\b[^}]*\}\s*from\s*["']framer-motion["']/,
+    );
+  });
 });

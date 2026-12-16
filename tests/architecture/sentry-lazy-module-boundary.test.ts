@@ -104,4 +104,48 @@ describe("Sentry lazy module boundary", () => {
       'import("@/shared/config/sentry.config")',
     );
   });
+
+  it("keeps the shared config barrel from re-exporting the Sentry config", () => {
+    // A barrel re-export would pull sentry.config into the static graph
+    // of any barrel consumer, defeating the lazy bridge even though no
+    // consumer imports the barrel today.
+    const barrel = read("src/shared/config/index.ts");
+    expect(barrel).not.toMatch(/export\s+[^;]*from\s+["']\.\/sentry/);
+    expect(barrel).not.toMatch(/@sentry\//);
+  });
+
+  it("has no static import of sentry.config/core/replay anywhere in src", () => {
+    const offenders: string[] = [];
+    const walk = (directory: string): void => {
+      for (const entry of fs.readdirSync(directory, {
+        withFileTypes: true,
+      })) {
+        const absolute = path.join(directory, entry.name);
+        if (entry.isDirectory()) walk(absolute);
+        else if (/\.(?:ts|tsx)$/.test(entry.name)) {
+          const source = fs.readFileSync(absolute, "utf8");
+          if (
+            /(?:^|\n)\s*import\s+(?!type\b)[^;]*?from\s+["'][^"']*sentry(?:\.config|Core|Replay)["']/.test(
+              source,
+            ) ||
+            /(?:^|\n)\s*import\s+(?!type\b)[^;]*?from\s+["']@sentry\//.test(
+              source,
+            )
+          ) {
+            // The facade modules themselves are the only static SDK
+            // importers, and both are reached only via dynamic import.
+            const relative = path.relative(ROOT, absolute).split(path.sep).join("/");
+            if (
+              relative !== "src/shared/config/sentryCore.ts" &&
+              relative !== "src/shared/config/sentryReplay.ts"
+            ) {
+              offenders.push(relative);
+            }
+          }
+        }
+      }
+    };
+    walk(path.join(ROOT, "src"));
+    expect(offenders).toEqual([]);
+  });
 });
