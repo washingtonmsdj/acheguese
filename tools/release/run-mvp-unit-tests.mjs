@@ -34,6 +34,8 @@ const EXPLICIT_MVP_CONTRACTS = [
   "tests/architecture/map-business-bounded-read.test.ts",
   "tests/architecture/nearby-proximity-truthfulness.test.ts",
   "tests/architecture/business-mvp-public-flow.test.ts",
+  "tests/architecture/gastronomy-exhaustive-pagination.test.ts",
+  "src/shared/utils/exhaustiveRead.test.ts",
   "tests/architecture/production-sitemap-release-boundary.test.ts",
   "tests/architecture/territory-home-owner.test.ts",
   "tests/architecture/launch-scope-e2e-alignment.test.ts",
