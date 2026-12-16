@@ -1,3 +1,3 @@
-import { useToast, toast } from "@/shared/hooks";
+import { useToast, toast } from "@/shared/hooks/use-toast";
 
 export { useToast, toast };

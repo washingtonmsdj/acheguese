@@ -8,7 +8,7 @@
  */
 
 import { useState, useCallback, useEffect } from 'react';
-import { useRobustGeolocation } from '@/shared/hooks';
+import { useRobustGeolocation } from '@/shared/hooks/useRobustGeolocation';
 import { GeolocationService } from '@/shared/services/GeolocationService';
 import type { Coordinates } from '../types/core';
 

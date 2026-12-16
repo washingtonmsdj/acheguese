@@ -12,7 +12,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { locationGeocodingService } from '@/core/location/services/LocationGeocodingService';
 import { residenceService, type UserResidenceWithRelations } from '@/core/residence/services/ResidenceService';
 import { GastronomyUrlService } from '@/core/verticals/gastronomy/services/GastronomyUrlService';
-import { useRobustGeolocation } from '@/shared/hooks';
+import { useRobustGeolocation } from '@/shared/hooks/useRobustGeolocation';
 import type { ResolvedTerritory } from '@/core/routing/hooks/useResolveTerritoryFromUrl';
 import {
   type DeliveryDestination,

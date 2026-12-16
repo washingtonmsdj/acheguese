@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Navigation, Loader2, MapPin, Database } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
-import { useRobustGeolocation } from '@/shared/hooks';
+import { useRobustGeolocation } from '@/shared/hooks/useRobustGeolocation';
 import { cn } from '@/shared/utils/cn';
 
 interface LocationButtonProps {

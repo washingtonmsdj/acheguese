@@ -24,7 +24,7 @@ import { filterPostsBySearchText } from "@/core/community-feed/utils/communityFe
 import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
 import type { CommunityAction } from "@/core/community-experience/access";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
-import { InfiniteScrollTrigger } from "@/shared/components/ui";
+import { InfiniteScrollTrigger } from "@/shared/components/ui/InfiniteScrollTrigger";
 import type { UnifiedPost } from "@/shared/types/posts";
 import type { PostType } from "@/core/posts/types";
 import { UnifiedFeedWithMessages } from "./UnifiedFeedWithMessages";

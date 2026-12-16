@@ -21,7 +21,7 @@ import { CATEGORY_CONFIGS } from '@/core/business/config/categoryFilters';
 import * as maplibregl from "maplibre-gl";
 import { useViewportBridge } from './useViewportBridge';
 import { getMarkerConfig } from '../../config/markerConfig';
-import { useRobustGeolocation } from '@/shared/hooks';
+import { useRobustGeolocation } from '@/shared/hooks/useRobustGeolocation';
 import { useMapClustering } from '../../hooks/useMapClustering';
 import { MapSearchControl } from './controls/MapSearchControl';
 import { matchesMapEntitySearch } from '../../utils/mapMarkerSearch';
