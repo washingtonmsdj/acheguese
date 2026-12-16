@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
  * Ratchet de scripts de teste órfãos (nunca chamados pelo CI).
  *
  * Medição na main 2a8c041: 49 scripts `test*`, 12 alcançáveis a partir dos
- * workflows (direto ou transitivo via `npm run`), 39 órfãos classificados (37 na medição original + test:coverage #724 e test:certify:modules #725, manuais declarados)
+ * workflows (direto ou transitivo via `npm run`), 37 órfãos classificados;
+ * depois somaram test:coverage (#724), test:certify:modules (#725) e
+ * test:impact* (triagem local), todos manuais declarados: teto atual 41
  * abaixo. Órfão não é sinônimo de inútil: subconjunto Vitest tem os arquivos
  * cobertos pela suíte geral `test` (Heavy manual + diagnóstico), subconjunto
  * E2E é seleção manual e watch/ui/report são ferramentas de dev. O problema
@@ -19,7 +21,7 @@ import { describe, expect, it } from "vitest";
  * tocar no teto e o ratchet não se aperta sozinho. Piorar (órfão novo)
  * reprova até ser classificado e o teto subir declarado no mesmo PR.
  */
-const ORPHAN_CEILING = 39; // 37 originais + test:coverage/test:certify:modules (manual-dev, declarados)
+const ORPHAN_CEILING = 41; // 37 originais + coverage/certify (#724/#725) + test:impact* (manual-dev, declarados)
 
 /**
  * Motivos fechados de classificação. Categoria nova é decisão consciente:
@@ -44,6 +46,8 @@ const CLASSIFIED_ORPHANS: Record<string, OrphanReason> = {
   // Cobertura/certificação manuais de fechamento (#724/#725), fora do CI de PR.
   "test:coverage": "manual-dev",
   "test:certify:modules": "manual-dev",
+  "test:impact": "manual-dev",
+  "test:impact:run": "manual-dev",
   // Agregadores locais de fechamento, fora do CI de PR por desenho (#696).
   "test:all": "aggregator-local",
   "test:e2e": "aggregator-local",
