@@ -1,4 +1,5 @@
 import type { SeverityLevel } from "@sentry/react";
+import { scrubSentryEventUrls } from "@/shared/utils/sentryPathname";
 
 export interface SentryConfig {
   dsn: string;
@@ -9,17 +10,13 @@ export interface SentryConfig {
   replaysOnErrorSampleRate: number;
 }
 
-type SentryModule = typeof import("@sentry/react");
+type SentryModule = typeof import("./sentryCore").sentryCore;
 type SentryReportDialogOptions = Record<string, unknown>;
 type OptionalReplayMode = "session" | "buffer" | "off";
 type ReplayController = {
   start: () => void | Promise<void>;
   startBuffering: () => void | Promise<void>;
   stop: () => void | Promise<void>;
-};
-
-type SentryModuleWithReplay = SentryModule & {
-  getReplay?: () => ReplayController | undefined;
 };
 
 let sentryModulePromise: Promise<SentryModule> | null = null;
@@ -29,9 +26,15 @@ let optionalTelemetryEnabled = false;
 let optionalReplayMode: OptionalReplayMode | null = null;
 let optionalReplayRecording = false;
 let optionalReplaySyncPromise: Promise<void> = Promise.resolve();
+let optionalReplayController: ReplayController | null = null;
+let optionalReplayLoadPromise: Promise<ReplayController | null> | null = null;
 
 function loadSentryModule(): Promise<SentryModule> {
-  sentryModulePromise ??= import("@sentry/react");
+  // Named-import facade (sentryCore) instead of the @sentry/react
+  // namespace, so unused integrations stay out of vendor-sentry.
+  sentryModulePromise ??= import("./sentryCore").then(
+    ({ sentryCore }) => sentryCore,
+  );
   return sentryModulePromise;
 }
 
@@ -60,19 +63,50 @@ function chooseOptionalReplayMode(config: SentryConfig): OptionalReplayMode {
   return "off";
 }
 
+/**
+ * Downloads the replay chunk and registers the integration on first use.
+ * This runs only after analytics consent and a sampled-in mode, so the
+ * replay/rrweb code is never fetched for visitors who do not opt in.
+ * The integration is added with the SDK's addIntegration (the documented
+ * path for conditionally loaded integrations); the sample rates stay 0 in
+ * Sentry.init, so recording remains under the manual start/stop below.
+ */
+function loadOptionalReplayController(
+  Sentry: SentryModule,
+): Promise<ReplayController | null> {
+  if (optionalReplayController) {
+    return Promise.resolve(optionalReplayController);
+  }
+
+  optionalReplayLoadPromise ??= import("./sentryReplay")
+    .then(({ createSentryReplayIntegration, getReplay }) => {
+      Sentry.addIntegration(createSentryReplayIntegration());
+      optionalReplayController = getReplay() ?? null;
+      return optionalReplayController;
+    })
+    .catch((error: unknown) => {
+      // Allow a later consent sync to retry a failed chunk download
+      // instead of caching the failure for the document lifetime.
+      optionalReplayLoadPromise = null;
+      logSentryDebug("Erro ao carregar Session Replay:", error);
+      return null;
+    });
+
+  return optionalReplayLoadPromise;
+}
+
 async function syncOptionalReplayNow(
   Sentry: SentryModule,
   config: SentryConfig,
 ): Promise<void> {
-  const replay = (Sentry as SentryModuleWithReplay).getReplay?.();
-  if (!replay) return;
-
   // Read the current global preference only when this queued transition runs.
   // A rapid off -> on toggle therefore converges to the latest consent state
   // instead of replaying an obsolete stop/start request captured earlier.
   if (!optionalTelemetryEnabled) {
-    if (!optionalReplayRecording) return;
+    // Nothing to stop (and no chunk to download) if replay never started.
+    if (!optionalReplayRecording || !optionalReplayController) return;
 
+    const replay = optionalReplayController;
     try {
       await Promise.resolve(replay.stop());
       optionalReplayRecording = false;
@@ -88,8 +122,16 @@ async function syncOptionalReplayNow(
 
   // Keep the sampled mode stable for the lifetime of this document. Consent
   // can pause/resume optional telemetry without repeatedly resampling the user.
+  // Sampling happens before loading the chunk: a sampled-out session
+  // never downloads the replay code.
   optionalReplayMode ??= chooseOptionalReplayMode(config);
   if (optionalReplayMode === "off") return;
+
+  const replay = await loadOptionalReplayController(Sentry);
+  if (!replay) return;
+
+  // Consent may have been revoked while the chunk was downloading.
+  if (!optionalTelemetryEnabled) return;
 
   try {
     if (optionalReplayMode === "session") {
@@ -134,13 +176,11 @@ function ensureSentryInitialized(): Promise<SentryModule | null> {
       Sentry.init({
         dsn: config.dsn,
         environment: config.environment,
-        integrations: [
-          Sentry.browserTracingIntegration(),
-          Sentry.replayIntegration({
-            maskAllText: true,
-            blockAllMedia: true,
-          }),
-        ],
+        // Replay is intentionally absent here: it is lazy-loaded and
+        // registered via addIntegration only after analytics consent
+        // and sampling (see loadOptionalReplayController), so its code
+        // stays out of the vendor-sentry chunk downloaded by everyone.
+        integrations: [Sentry.browserTracingIntegration()],
         // Error monitoring stays available independently. Performance spans are
         // sampled only while the product-level analytics permission is active.
         tracesSampler: () =>
@@ -174,9 +214,18 @@ function ensureSentryInitialized(): Promise<SentryModule | null> {
             }
           }
 
-          return event;
+          // URL/breadcrumbs/transação capturados pelo SDK podem trazer
+          // token ou id no path/query: redigir antes de sair do cliente.
+          return scrubSentryEventUrls(event);
+        },
+        beforeSendTransaction(event) {
+          return scrubSentryEventUrls(event);
         },
         ignoreErrors: [
+          // Defesa em profundidade: 404 é breadcrumb/amostra via
+          // trackNotFound, nunca exceção. Se algum chamador (ou bundle
+          // antigo em cache) ainda criar este Error, ele não vira evento.
+          "404 Error: User attempted to access non-existent route",
           "NetworkError",
           "Failed to fetch",
           "Load failed",

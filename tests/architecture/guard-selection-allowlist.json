@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "tests/architecture": 210,
+  "tests/architecture": 209,
   "tests/security": 264
  },
  "entries": [
@@ -762,10 +762,6 @@
   },
   {
    "path": "tests/architecture/security-documentation-hygiene.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/sentry-lazy-module-boundary.test.ts",
    "reason": "diagnostics-only"
   },
   {

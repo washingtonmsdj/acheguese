@@ -38,6 +38,17 @@ function getVendorChunk(id: string): string | undefined {
     return "vendor-qr";
   }
 
+  // Session Replay (rrweb) fica em chunk proprio, carregado so apos
+  // consentimento de analytics + amostragem (sentryReplay.ts). Sem esta
+  // excecao, o manual chunk generico abaixo arrastaria o replay de volta
+  // para vendor-sentry, baixado por todos os visitantes.
+  if (
+    id.includes("@sentry-internal/replay") ||
+    id.includes("@sentry-internal/replay-canvas")
+  ) {
+    return "vendor-sentry-replay";
+  }
+
   if (id.includes("@sentry")) {
     return "vendor-sentry";
   }
@@ -89,6 +100,26 @@ function getVendorChunk(id: string): string | undefined {
   // Radix fica fora dos manual chunks de proposito: juntar todos os
   // primitivos num vendor unico fazia o toast global puxar ~306 KB de
   // componentes de rotas lazy para a entrada. O Rollup separa por rota.
+  // O MotionConfig global mora nos shells lazy; sem carve-out, o
+  // shell publico importaria o vendor-motion inteiro (~123 KiB raw)
+  // antes da home, que nem usa motion. Os modulos do config/contexto
+  // e da preferencia de movimento reduzido sao pequenos e ficam num
+  // chunk proprio com teto no bundle budget: se um upgrade da
+  // biblioteca reorganizar os caminhos internos, o chunk cresce e o
+  // gate reprova em vez de a regressao passar em silencio.
+  if (
+    (id.includes("framer-motion") &&
+      /MotionConfig|reduced-motion|use-constant|filter-props|valid-prop/.test(
+        id,
+      )) ||
+    (id.includes("motion-dom") &&
+      /resolve-transition|is-motion-value|reduced-motion/.test(id)) ||
+    (id.includes("motion-utils") &&
+      /warn-once|format-error-message/.test(id))
+  ) {
+    return "vendor-motion-config";
+  }
+
   if (id.includes("framer-motion")) {
     return "vendor-motion";
   }

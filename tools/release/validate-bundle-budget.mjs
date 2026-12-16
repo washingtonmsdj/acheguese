@@ -41,12 +41,19 @@ export const BUNDLE_BUDGETS = {
   // renomear/remover vendor exige atualizar este budget conscientemente.
   vendors: {
     "vendor-maplibre": { rawKiB: 1100, gzipKiB: 300 },
-    "vendor-sentry": { rawKiB: 550, gzipKiB: 180 },
+    // Replay lazy (2026-12-14): vendor-sentry 133/46 + replay 124/40,
+    // este ultimo so apos consentimento de analytics + amostragem.
+    "vendor-sentry": { rawKiB: 170, gzipKiB: 60 },
+    "vendor-sentry-replay": { rawKiB: 160, gzipKiB: 52 },
     "vendor-charts": { rawKiB: 475, gzipKiB: 125 },
     "vendor-react": { rawKiB: 170, gzipKiB: 55 },
     "vendor-router": { rawKiB: 50, gzipKiB: 20 },
     "vendor-supabase": { rawKiB: 220, gzipKiB: 60 },
     "vendor-motion": { rawKiB: 160, gzipKiB: 55 },
+    // So o MotionConfig global (shells lazy): teto pequeno de
+    // proposito. Se crescer, o shell publico voltou a pagar a
+    // biblioteca de animacao antes da home.
+    "vendor-motion-config": { rawKiB: 16, gzipKiB: 6 },
     "vendor-query": { rawKiB: 55, gzipKiB: 18 },
     "vendor-validation": { rawKiB: 105, gzipKiB: 30 },
     "vendor-date": { rawKiB: 35, gzipKiB: 11 },

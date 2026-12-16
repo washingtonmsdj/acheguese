@@ -58,7 +58,7 @@ async function createIdentity(label) {
   };
   identities.push(identity);
 
-  let { data: profile, error: profileError } = await admin
+  const { data: initialProfile, error: profileError } = await admin
     .from("profiles")
     .select("id")
     .eq("user_id", identity.userId)
@@ -69,6 +69,7 @@ async function createIdentity(label) {
     );
   }
 
+  let profile = initialProfile;
   if (!profile) {
     const { data: insertedProfile, error: insertProfileError } = await admin
       .from("profiles")
