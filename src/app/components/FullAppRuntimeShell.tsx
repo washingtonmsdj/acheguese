@@ -8,6 +8,7 @@ import { SEO } from "@/app/components/SEO";
 import { queryClient } from "@/shared/utils/queryClient";
 import { AccessibilityProvider } from "@/shared/components/accessibility/AccessibilityProvider";
 import { SkipToContent } from "@/shared/components/accessibility/SkipToContent";
+import { AppMotionProvider } from "@/shared/components/motion/AppMotionProvider";
 import { scheduleBrowserIdleWork } from "@/shared/utils/browserIdle";
 import "@/styles/accessibility.css";
 
@@ -55,6 +56,7 @@ export default function FullAppRuntimeShell({
 
   return (
     <ErrorBoundary onReset={() => window.location.reload()}>
+      <AppMotionProvider>
       <HelmetProvider>
         <SEO />
         <QueryClientProvider client={queryClient}>
@@ -70,6 +72,7 @@ export default function FullAppRuntimeShell({
           </AccessibilityProvider>
         </QueryClientProvider>
       </HelmetProvider>
+      </AppMotionProvider>
     </ErrorBoundary>
   );
 }

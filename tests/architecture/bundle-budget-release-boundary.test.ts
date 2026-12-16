@@ -41,6 +41,7 @@ describe("bundle budget release boundary", () => {
       "initialGzipKiB",
       '"vendor-maplibre"',
       '"vendor-sentry"',
+      '"vendor-sentry-replay"',
       '"vendor-charts"',
       '"vendor-router"',
       '"vendor-supabase"',

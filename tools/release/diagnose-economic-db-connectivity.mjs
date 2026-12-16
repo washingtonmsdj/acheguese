@@ -19,7 +19,9 @@ function candidateRefs() {
     try {
       const ref = new URL(fromVar).hostname.split(".")[0];
       if (ref && ref !== "your-project") refs.add(ref);
-    } catch {}
+    } catch {
+      // URL inválida na env: ignora e segue para os arquivos .env
+    }
   }
   for (const f of [".env.local", ".env", ".env.remote", ".env.production", ".env.test"]) {
     if (!fs.existsSync(f)) continue;
