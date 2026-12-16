@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, memo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
 import { ArrowLeft, Navigation, X, Car } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -197,13 +197,21 @@ function SearchPanel({
   suggestedPrice?: number;
   onCancel: () => void;
 }) {
+  // MotionConfig reducedMotion="user" desliga transform/layout, nao
+  // opacidade: sem isto os pontos pulsam opacity em repeat Infinity
+  // sob prefers-reduced-motion. Guard: motion-infinite-reduced.
+  const reduceMotion = useReducedMotion();
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-3 mb-5">
         <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
           <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+            animate={{ rotate: reduceMotion ? 0 : 360 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { duration: 2, repeat: Infinity, ease: "linear" }
+            }
           >
             <Navigation className="h-5 w-5 text-primary" />
           </motion.div>
@@ -219,8 +227,12 @@ function SearchPanel({
             <motion.div
               key={i}
               className="w-2 h-2 rounded-full bg-primary"
-              animate={{ opacity: [0.3, 1, 0.3] }}
-              transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
+              animate={{ opacity: reduceMotion ? 1 : [0.3, 1, 0.3] }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { duration: 1.2, repeat: Infinity, delay: i * 0.2 }
+              }
             />
           ))}
         </div>
@@ -351,6 +363,7 @@ export default function BuscandoMotoristaPage() {
     r?.dropoff_address?.street ||
     r?.dropoff_location?.name ||
     BUSCANDO_MOTORISTA_PAGE_LABELS.ROUTE_DESTINATION_DEFAULT;
+  const reduceMotion = useReducedMotion();
 
   return (
     <div className="fixed inset-0 bg-background flex flex-col md:flex-row overflow-hidden">
@@ -379,13 +392,21 @@ export default function BuscandoMotoristaPage() {
                 key={i}
                 className="absolute rounded-full border-2 border-primary/50"
                 initial={{ width: 56, height: 56, opacity: 0.7 }}
-                animate={{ width: 56 + i * 48, height: 56 + i * 48, opacity: 0 }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  delay: i * 0.5,
-                  ease: "easeOut",
-                }}
+                animate={
+                  reduceMotion
+                    ? { width: 56 + i * 48, height: 56 + i * 48, opacity: 0.25 }
+                    : { width: 56 + i * 48, height: 56 + i * 48, opacity: 0 }
+                }
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : {
+                        duration: 2,
+                        repeat: Infinity,
+                        delay: i * 0.5,
+                        ease: "easeOut",
+                      }
+                }
               />
             ))}
             <div className="w-14 h-14 rounded-full bg-primary flex items-center justify-center shadow-xl shadow-primary/40 z-10">
