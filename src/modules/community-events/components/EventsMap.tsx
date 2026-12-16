@@ -4,13 +4,12 @@ import { Layers, MapPin, Navigation, X } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import { MAP_DEFAULT_COORDINATES, MAP_DEFAULT_ZOOM } from '@/shared/config/mapDefaults';
-import {
-  DEFAULT_TILE_STYLE,
-  MapLibreAdapter,
-  mapEntityProjection,
-  type MapLibreAdapterHandle,
-  type MapMarker,
-} from '@/core/maps';
+// Import por arquivo, nunca pelo barrel @/core/maps: o barrel reexporta
+// clustering (supercluster) e geocoding, que esta tela nao usa.
+import { MapLibreAdapter, type MapLibreAdapterHandle } from '@/core/maps/components/v3/MapLibreAdapter';
+import { DEFAULT_TILE_STYLE } from '@/core/maps/providers/MapProvider';
+import { mapEntityProjection } from '@/core/maps/services/MapEntityProjectionService';
+import type { MapMarker } from '@/core/maps/types/core';
 import type { Event } from '../types';
 
 interface EventsMapProps {
