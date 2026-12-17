@@ -41,7 +41,7 @@ describe("signup Turnstile contract", () => {
     );
     expect(signupHook).toContain("await AuthService.signUp({");
     expect(signupHook).toContain("captchaToken,");
-    expect(authService).toContain("const captchaToken = data.captchaToken?.trim();");
+    expect(authService).toContain("const captchaToken = normalizeCaptchaToken(data.captchaToken);");
     expect(authService).toContain("...(captchaToken ? { captchaToken } : {})");
   });
 

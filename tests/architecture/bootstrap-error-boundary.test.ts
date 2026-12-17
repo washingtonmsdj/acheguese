@@ -24,7 +24,10 @@ describe("bootstrap error boundary", () => {
     expect(boundary).toContain('role="alert"');
     expect(boundary).toContain('aria-live="assertive"');
     expect(boundary).toContain("Não foi possível iniciar o Achegue-se");
-    expect(boundary).toContain("Recarregue a página para tentar novamente.");
+    expect(boundary).toContain(
+      "Não presuma que sua sessão ou seus dados",
+    );
+    expect(boundary).toContain("recarregue a página para tentar novamente.");
     expect(boundary).toContain("window.location.reload()");
     expect(boundary).toContain("bg-territory-canvas");
     expect(boundary).toContain("bg-territory-surface");

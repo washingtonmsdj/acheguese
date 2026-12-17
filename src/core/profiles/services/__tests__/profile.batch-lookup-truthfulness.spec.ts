@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   select: vi.fn(),
   in: vi.fn(),
+  order: vi.fn(),
+  range: vi.fn(),
   trackError: vi.fn(),
 }));
 
@@ -15,6 +17,7 @@ vi.mock("@/shared/utils/errorTracking", () => ({
   trackError: mocks.trackError,
 }));
 
+import { EXHAUSTIVE_READ_PAGE_SIZE } from "@/shared/utils/exhaustiveRead";
 import {
   getProfilesByIds,
   getProfilesSummary,
@@ -30,8 +33,23 @@ const readers = [
 describe("Profile: consultas em lote devolvem vazio apenas quando confirmado", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mocks.from.mockReturnValue({ select: mocks.select });
-    mocks.select.mockReturnValue({ in: mocks.in });
+
+    // As leituras em lote paginam via fetchAllRowsInChunks (SSOT
+    // exhaustiveRead): a consulta e remontada por pagina como
+    // from().select().in().order().range(from, to), e so o range()
+    // resolve a promessa. Mockar o in() como terminal esconde essa
+    // cadeia e quebra a spec sem tocar o comportamento real.
+    const chain = {
+      select: mocks.select,
+      in: mocks.in,
+      order: mocks.order,
+      range: mocks.range,
+    };
+
+    mocks.from.mockReturnValue(chain);
+    mocks.select.mockReturnValue(chain);
+    mocks.in.mockReturnValue(chain);
+    mocks.order.mockReturnValue(chain);
   });
 
   for (const reader of readers) {
@@ -41,16 +59,18 @@ describe("Profile: consultas em lote devolvem vazio apenas quando confirmado", (
     });
 
     it(`${reader.name}: vazio confirmado mantem []`, async () => {
-      mocks.in.mockResolvedValueOnce({ data: [], error: null });
+      mocks.range.mockResolvedValueOnce({ data: [], error: null });
 
       await expect(reader.read(["profile-1"])).resolves.toEqual([]);
       expect(mocks.from).toHaveBeenCalledWith("public_profiles");
       expect(mocks.in).toHaveBeenCalledWith("id", ["profile-1"]);
+      expect(mocks.order).toHaveBeenCalledWith("id", { ascending: true });
+      expect(mocks.range).toHaveBeenCalledWith(0, EXHAUSTIVE_READ_PAGE_SIZE - 1);
       expect(mocks.trackError).not.toHaveBeenCalled();
     });
 
     it(`${reader.name}: nao repete IDs no filtro do owner`, async () => {
-      mocks.in.mockResolvedValueOnce({ data: [], error: null });
+      mocks.range.mockResolvedValueOnce({ data: [], error: null });
 
       await reader.read(["profile-1", "profile-1", "profile-2"]);
 
@@ -59,7 +79,7 @@ describe("Profile: consultas em lote devolvem vazio apenas quando confirmado", (
 
     it(`${reader.name}: erro PostgREST propaga sem simular ausencia`, async () => {
       const error = { code: "PGRST301", message: "PostgREST authorization failure" };
-      mocks.in.mockResolvedValueOnce({ data: null, error });
+      mocks.range.mockResolvedValueOnce({ data: null, error });
 
       await expect(reader.read(["profile-1"])).rejects.toBe(error);
       expect(mocks.trackError).toHaveBeenCalledWith(
@@ -74,7 +94,7 @@ describe("Profile: consultas em lote devolvem vazio apenas quando confirmado", (
 
     it(`${reader.name}: erro de transporte nao se transforma em lista vazia`, async () => {
       const error = new Error("profile database unavailable");
-      mocks.in.mockRejectedValueOnce(error);
+      mocks.range.mockRejectedValueOnce(error);
 
       await expect(reader.read(["profile-1"])).rejects.toBe(error);
     });
@@ -82,13 +102,58 @@ describe("Profile: consultas em lote devolvem vazio apenas quando confirmado", (
 
   it("getProfilesByIds preserva a colecao real do PostgREST", async () => {
     const profiles = [{ id: "profile-1", name: "Perfil Um" }];
-    mocks.in.mockResolvedValueOnce({ data: profiles, error: null });
+    mocks.range.mockResolvedValueOnce({ data: profiles, error: null });
 
-    await expect(getProfilesByIds(["profile-1"])).resolves.toBe(profiles);
+    // A leitura exaustiva agrega as paginas numa lista nova: o contrato
+    // e o conteudo, nao a identidade do array da pagina.
+    await expect(getProfilesByIds(["profile-1"])).resolves.toEqual(profiles);
+  });
+
+  it("getProfilesByIds pagina alem do teto de linhas sem truncar em silencio", async () => {
+    const firstPage = Array.from({ length: EXHAUSTIVE_READ_PAGE_SIZE }, (_, index) => ({
+      id: `profile-${index}`,
+      name: `Perfil ${index}`,
+    }));
+    const lastProfile = { id: "profile-extra", name: "Perfil Extra" };
+    mocks.range
+      .mockResolvedValueOnce({ data: firstPage, error: null })
+      .mockResolvedValueOnce({ data: [lastProfile], error: null });
+
+    const profiles = await getProfilesByIds(["profile-1"]);
+
+    expect(profiles).toHaveLength(EXHAUSTIVE_READ_PAGE_SIZE + 1);
+    expect(profiles[profiles.length - 1]).toEqual(lastProfile);
+    expect(mocks.range).toHaveBeenNthCalledWith(1, 0, EXHAUSTIVE_READ_PAGE_SIZE - 1);
+    expect(mocks.range).toHaveBeenNthCalledWith(
+      2,
+      EXHAUSTIVE_READ_PAGE_SIZE,
+      EXHAUSTIVE_READ_PAGE_SIZE * 2 - 1,
+    );
+  });
+
+  it("getProfilesByIds nao devolve lista parcial quando uma pagina seguinte falha", async () => {
+    const firstPage = Array.from({ length: EXHAUSTIVE_READ_PAGE_SIZE }, (_, index) => ({
+      id: `profile-${index}`,
+      name: `Perfil ${index}`,
+    }));
+    const error = { code: "PGRST301", message: "PostgREST authorization failure" };
+    mocks.range
+      .mockResolvedValueOnce({ data: firstPage, error: null })
+      .mockResolvedValueOnce({ data: null, error });
+
+    await expect(getProfilesByIds(["profile-1"])).rejects.toBe(error);
+    expect(mocks.trackError).toHaveBeenCalledWith(
+      error,
+      expect.objectContaining({
+        component: "profile.queries",
+        action: "getProfilesByIds",
+        metadata: { ids: ["profile-1"] },
+      }),
+    );
   });
 
   it("getProfilesSummary usa apenas o mapper canonico de resumo", async () => {
-    mocks.in.mockResolvedValueOnce({
+    mocks.range.mockResolvedValueOnce({
       data: [{ id: "profile-1", display_name: null, name: "Perfil Um", avatar_url: null, verified: true }],
       error: null,
     });
@@ -99,7 +164,7 @@ describe("Profile: consultas em lote devolvem vazio apenas quando confirmado", (
   });
 
   it("getProfilesSummaryExtended mantem visibilidade publica sem dados privados", async () => {
-    mocks.in.mockResolvedValueOnce({
+    mocks.range.mockResolvedValueOnce({
       data: [{
         id: "profile-1",
         display_name: "Perfil Um",

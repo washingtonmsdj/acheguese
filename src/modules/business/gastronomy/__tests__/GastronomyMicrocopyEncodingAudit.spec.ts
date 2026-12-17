@@ -44,8 +44,9 @@ describe("gastronomy production microcopy audit", () => {
     const premiumDetailSource = readProjectFile(
       "src/modules/business/gastronomy/pages/GastronomyPremiumDetailPage.tsx",
     );
+    // CheckoutPage virou casca fina que delega à Surface (SSOT do checkout).
     const checkoutPageSource = readProjectFile(
-      "src/modules/business/gastronomy/pages/GastronomyCheckoutPage.tsx",
+      "src/modules/business/gastronomy/pages/GastronomyCheckoutSurface.tsx",
     );
     const checkoutSheetSource = readProjectFile(
       "src/modules/business/gastronomy/components/GastronomyCheckoutSheet.tsx",
@@ -58,12 +59,14 @@ describe("gastronomy production microcopy audit", () => {
     );
 
     expect(premiumDetailSource).toContain("Explorar cardápio");
-    expect(checkoutPageSource).toContain("CheckoutOrderNotesField");
+    expect(checkoutPageSource).toContain(
+      'aria-label="Observações do pedido (opcional)"',
+    );
     expect(checkoutSheetSource).toContain("CheckoutOrderNotesField");
     expect(checkoutSectionsSource).toContain("Observações do pedido");
     expect(landingSource).toContain(
-      "Restaurantes, cardápios e sabores perto de você",
+      "Descubra restaurantes e cardápios de gastronomia em",
     );
-    expect(landingSource).toContain("itens de cardápio no território");
+    expect(landingSource).toContain("Restaurantes e cardápios em");
   });
 });

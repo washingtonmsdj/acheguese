@@ -19,9 +19,6 @@ export interface MFAStatus {
   /** Compatibilidade de leitura; o projeto não habilita recovery codes no Auth. */
   backupCodesGenerated: boolean;
   backupCodesCount: number;
-  gracePeriodExpiresAt: string | null;
-  isExempt: boolean;
-  exemptionReason: string | null;
 }
 
 export interface MFAEnrollmentData {
@@ -32,9 +29,10 @@ export interface MFAEnrollmentData {
 }
 
 export interface MFARequirement {
+  // Autoridade única: broker session-rpc (política server-side). Sinais de
+  // carência/dispensa do tracker não são inputs de autorização (G42) e não
+  // são expostos ao cliente para não virarem dispensa implícita.
   required: boolean;
-  gracePeriodExpiresAt: string | null;
-  daysRemaining: number | null;
 }
 
 class MFAService {
@@ -57,7 +55,7 @@ class MFAService {
       const user = await SessionService.getCurrentUser();
 
       if (!user) {
-        return { required: false, gracePeriodExpiresAt: null, daysRemaining: null };
+        return { required: false };
       }
 
       const required = await SessionRpcService.checkMfaRequired();
@@ -65,32 +63,7 @@ class MFAService {
         throw new Error('session-rpc returned no MFA requirement');
       }
 
-      const { data: statusData, error: statusError } = await supabase
-        .from('user_mfa_status')
-        .select('grace_period_expires_at')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (statusError) {
-        logger.warn('MFAService.checkMFARequired.gracePeriod', statusError);
-      }
-
-      const gracePeriodExpiresAt = statusData?.grace_period_expires_at || null;
-      let daysRemaining: number | null = null;
-
-      if (gracePeriodExpiresAt) {
-        const expiresAt = new Date(gracePeriodExpiresAt);
-        if (!Number.isNaN(expiresAt.getTime())) {
-          const diffTime = expiresAt.getTime() - Date.now();
-          daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        }
-      }
-
-      return {
-        required,
-        gracePeriodExpiresAt,
-        daysRemaining,
-      };
+      return { required };
     } catch (error) {
       logger.error('MFAService.checkMFARequired', error);
       throw error;
@@ -122,9 +95,7 @@ class MFAService {
 
       const { data: policyData, error: policyError } = await supabase
         .from('user_mfa_status')
-        .select(
-          'enrolled_at,last_verified_at,grace_period_expires_at,is_exempt,exemption_reason',
-        )
+        .select('enrolled_at,last_verified_at')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -139,9 +110,6 @@ class MFAService {
         lastVerifiedAt: policyData?.last_verified_at ?? null,
         backupCodesGenerated: false,
         backupCodesCount: 0,
-        gracePeriodExpiresAt: policyData?.grace_period_expires_at ?? null,
-        isExempt: policyData?.is_exempt === true,
-        exemptionReason: policyData?.exemption_reason ?? null,
       };
     } catch (error) {
       logger.error('MFAService.getMFAStatus', error);

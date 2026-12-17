@@ -6,6 +6,9 @@ const ROOT = process.cwd();
 const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 
 const launchScope = read("src/app/config/launchScope.ts");
+const productModuleRegistry = read(
+  "src/app/config/productModuleRegistry.ts",
+);
 const billingCheckout = read(
   "supabase/functions/billing-create-checkout/index.ts",
 );
@@ -39,7 +42,15 @@ function expectPrivateFailClosedRolloutGate(
 
 describe("MVP paused cost backends", () => {
   it("keeps public billing paused for the MVP", () => {
-    expect(launchScope).toMatch(/billing:\s*false/);
+    // SSOT: o lifecycle mora no productModuleRegistry; launchScope so
+    // delega. O literal antigo `billing: false` nao existe mais.
+    expect(productModuleRegistry).toMatch(
+      /billing:\s*\{\s*status:\s*"paused"\s*\}/,
+    );
+    expect(launchScope).toContain(
+      'billing: isProductModuleEnabled("billing")',
+    );
+    expect(launchScope).not.toMatch(/billing:\s*true/);
   });
 
   it("keeps Stripe checkout fail-closed behind a private backend rollout flag", () => {

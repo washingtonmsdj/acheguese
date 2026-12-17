@@ -24,7 +24,29 @@ describe("profile rpc broker security", () => {
     expect(config).toMatch(/\[functions\.profile-rpc\]\s+verify_jwt = true/);
 
     expect(edgeFunction).toContain("function requireUser(");
-    expect(edgeFunction).toContain("[89ab][0-9a-f]{3}-[0-9a-f]{12}");
+    // UUID SSOT (decisão 2026-12-14): a Edge importa `isValidUUID` da fonte
+    // canônica `_shared/security.ts` — nunca regex inline (ratchet
+    // tests/architecture/uuid-regex-variants-ratchet.test.ts, baseline
+    // vazio). O formato canônico é 8-4-4-4-12 de qualquer versão/variante
+    // rejeitando nil/max; a antiga regex estrita v1-v5 inline rejeitaria
+    // IDs semeados fora de v1-v5 que o Postgres aceita.
+    const sharedSecurity = readProjectFile("supabase/functions/_shared/security.ts");
+    const verifiedJwt = readProjectFile("supabase/functions/_shared/verifiedJwt.ts");
+    expect(edgeFunction).toContain("isValidUUID,");
+    expect(edgeFunction).toContain('} from "../_shared/security.ts";');
+    expect(edgeFunction).toContain("if (!isValidUUID(value))");
+    expect(edgeFunction).not.toContain("[89ab][0-9a-f]{3}");
+    expect(edgeFunction).not.toContain("[0-9a-f]{8}-");
+    expect(sharedSecurity).toContain("export function isValidUUID(");
+    expect(sharedSecurity).toContain(
+      "/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i",
+    );
+    expect(sharedSecurity).toContain("normalized !== NIL_UUID");
+    expect(sharedSecurity).toContain("normalized !== MAX_UUID");
+    // requireUser delega a identidade ao verificador canônico, que valida
+    // o subject do JWT com o mesmo `isValidUUID` (fail-closed).
+    expect(edgeFunction).toContain("verifyAuthenticatedSubject(supabaseAdmin, token)");
+    expect(verifiedJwt).toContain("!isValidUUID(subject)");
     expect(edgeFunction).toContain('getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY")');
     expect(edgeFunction).toContain('"createPersonal"');
     expect(edgeFunction).toContain('"profile_rpc_create_personal"');

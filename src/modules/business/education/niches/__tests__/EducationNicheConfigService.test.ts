@@ -49,7 +49,7 @@ describe('EducationNicheConfigService', () => {
   it('validateForNiche returns error for non-existing niche', () => {
     const result = EducationNicheConfigService.validateForNiche('non_existent', {});
     expect(result.isValid).toBe(false);
-    expect(result.errors).toContain("Nicho 'non_existent' nao existe");
+    expect(result.errors).toContain("Nicho 'non_existent' não existe");
   });
 
   it('getEffectiveCapabilities returns enabled capabilities', () => {

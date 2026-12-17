@@ -44,7 +44,9 @@ describe("gastronomy onboarding hardening", () => {
       "src/modules/business/gastronomy/pages/GastronomySetupPage.tsx",
     );
 
-    expect(setupHook).toContain("toast.warning(result.error);");
+    expect(setupHook).toContain(
+      "toast.warning(getFriendlyErrorMessage(result.error));",
+    );
     expect(setupHook).toContain(
       "return Boolean(result.data) || !result.error;",
     );
@@ -163,8 +165,9 @@ describe("gastronomy onboarding hardening", () => {
     const detailDrawer = read(
       "src/modules/business/gastronomy/components/MenuItemDetailDrawer.tsx",
     );
+    // CheckoutPage virou casca fina; a superfície é GastronomyCheckoutSurface.
     const checkoutPage = read(
-      "src/modules/business/gastronomy/pages/GastronomyCheckoutPage.tsx",
+      "src/modules/business/gastronomy/pages/GastronomyCheckoutSurface.tsx",
     );
     const checkoutSheet = read(
       "src/modules/business/gastronomy/components/GastronomyCheckoutSheet.tsx",

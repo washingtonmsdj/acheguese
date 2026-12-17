@@ -78,6 +78,29 @@ describe("password recovery session disposal", () => {
     expect(recoveryPage).toContain("Sua nova senha já foi salva.");
   });
 
+  it("revokes other sessions before disposing the recovery session", () => {
+    const handler = authService.indexOf(
+      "static async updateRecoveredPassword(newPassword: string): Promise<void>",
+    );
+    const update = authService.indexOf("await supabase.auth.updateUser({", handler);
+    const errorGuard = authService.indexOf("if (error) throw error;", update);
+    const revoke = authService.indexOf(
+      "await AuthService.signOutOtherSessions();",
+      errorGuard,
+    );
+    const signOut = authService.indexOf("await AuthService.signOut();", revoke);
+
+    expect(revoke).toBeGreaterThan(errorGuard);
+    expect(signOut).toBeGreaterThan(revoke);
+    expect(authService).toContain('"RECOVERY_OTHER_SESSIONS_REVOKE_FAILED"');
+    expect(authMessages).toContain(
+      'code === "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED"',
+    );
+    expect(recoveryPage).toContain("isRecoveryOtherSessionsRevokeError(error)");
+    expect(recoveryPage).toContain('setView("revoke-error")');
+    expect(recoveryPage).toContain("Outras sessões podem continuar abertas.");
+  });
+
   it("retries only temporary-session disposal and never repeats the password mutation", () => {
     const retryHandler = recoveryPage.indexOf(
       "const retryRecoverySessionDisposal = async () => {",

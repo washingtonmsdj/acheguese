@@ -54,6 +54,9 @@ describe("AuthService recovery password authority", () => {
     const signOut = vi
       .spyOn(AuthService, "signOut")
       .mockResolvedValue(undefined);
+    const signOutOtherSessions = vi
+      .spyOn(AuthService, "signOutOtherSessions")
+      .mockResolvedValue(undefined);
 
     await expect(
       AuthService.updateRecoveredPassword("NovaSenha@2026"),
@@ -64,6 +67,7 @@ describe("AuthService recovery password authority", () => {
 
     expect(mocks.checkPasswordCompromise).not.toHaveBeenCalled();
     expect(mocks.updateUser).not.toHaveBeenCalled();
+    expect(signOutOtherSessions).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
   });
 
@@ -95,9 +99,12 @@ describe("AuthService recovery password authority", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("mutates and disposes the temporary session only after verified recovery authority", async () => {
+  it("mutates, revokes other sessions, then disposes the temporary session only after verified recovery authority", async () => {
     mocks.isCurrentSessionRecovery.mockResolvedValue(true);
     mocks.updateUser.mockResolvedValue({ error: null });
+    const signOutOtherSessions = vi
+      .spyOn(AuthService, "signOutOtherSessions")
+      .mockResolvedValue(undefined);
     const signOut = vi
       .spyOn(AuthService, "signOut")
       .mockResolvedValue(undefined);
@@ -110,12 +117,62 @@ describe("AuthService recovery password authority", () => {
     expect(mocks.updateUser).toHaveBeenCalledWith({
       password: "NovaSenha@2026",
     });
+    expect(signOutOtherSessions).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledTimes(1);
+    // Revocation needs the still-valid recovery session: others before local.
+    expect(signOutOtherSessions.mock.invocationCallOrder[0]).toBeLessThan(
+      signOut.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("reports partial success and still disposes locally when revoking other sessions fails", async () => {
+    mocks.isCurrentSessionRecovery.mockResolvedValue(true);
+    mocks.updateUser.mockResolvedValue({ error: null });
+    const signOutOtherSessions = vi
+      .spyOn(AuthService, "signOutOtherSessions")
+      .mockRejectedValue(new Error("revoke failed"));
+    const signOut = vi
+      .spyOn(AuthService, "signOut")
+      .mockResolvedValue(undefined);
+
+    await expect(
+      AuthService.updateRecoveredPassword("NovaSenha@2026"),
+    ).rejects.toMatchObject({
+      code: "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED",
+      status: 500,
+    });
+
+    expect(mocks.updateUser).toHaveBeenCalledTimes(1);
+    expect(signOutOtherSessions).toHaveBeenCalledTimes(1);
+    // Temporary session must not stay alive even when revocation failed.
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports revoke partial success when both revocation and local disposal fail", async () => {
+    mocks.isCurrentSessionRecovery.mockResolvedValue(true);
+    mocks.updateUser.mockResolvedValue({ error: null });
+    vi.spyOn(AuthService, "signOutOtherSessions").mockRejectedValue(
+      new Error("revoke failed"),
+    );
+    const signOut = vi
+      .spyOn(AuthService, "signOut")
+      .mockRejectedValue(new Error("local cleanup failed"));
+
+    await expect(
+      AuthService.updateRecoveredPassword("NovaSenha@2026"),
+    ).rejects.toMatchObject({
+      code: "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED",
+      status: 500,
+    });
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
   it("reports partial success when password changed but temporary session disposal fails", async () => {
     mocks.isCurrentSessionRecovery.mockResolvedValue(true);
     mocks.updateUser.mockResolvedValue({ error: null });
+    const signOutOtherSessions = vi
+      .spyOn(AuthService, "signOutOtherSessions")
+      .mockResolvedValue(undefined);
     const signOut = vi
       .spyOn(AuthService, "signOut")
       .mockRejectedValue(new Error("local cleanup failed"));
@@ -127,6 +184,7 @@ describe("AuthService recovery password authority", () => {
       status: 500,
     });
 
+    expect(signOutOtherSessions).toHaveBeenCalledTimes(1);
     expect(mocks.updateUser).toHaveBeenCalledTimes(1);
     expect(mocks.updateUser).toHaveBeenCalledWith({
       password: "NovaSenha@2026",
@@ -139,6 +197,9 @@ describe("AuthService recovery password authority", () => {
     mocks.updateUser.mockResolvedValue({
       error: new Error("recovery mutation failed"),
     });
+    const signOutOtherSessions = vi
+      .spyOn(AuthService, "signOutOtherSessions")
+      .mockResolvedValue(undefined);
     const signOut = vi
       .spyOn(AuthService, "signOut")
       .mockResolvedValue(undefined);
@@ -147,6 +208,7 @@ describe("AuthService recovery password authority", () => {
       AuthService.updateRecoveredPassword("NovaSenha@2026"),
     ).rejects.toThrow("recovery mutation failed");
 
+    expect(signOutOtherSessions).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
   });
 

@@ -43,7 +43,7 @@ describe("login Turnstile contract", () => {
 
   it("keeps captcha optional when the gate is disabled while forwarding it when present", () => {
     expect(types).toContain("captchaToken?: string;");
-    expect(service).toContain("const captchaToken = data.captchaToken?.trim();");
+    expect(service).toContain("const captchaToken = normalizeCaptchaToken(data.captchaToken);");
     expect(service).toContain("...(captchaToken ? { options: { captchaToken } } : {})");
     expect(service).toContain("...(captchaToken ? { captchaToken } : {})");
   });

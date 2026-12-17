@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase";
+import { trackError } from "@/shared/utils/errorTracking";
 import type {
   ProfileLikeActivityRecord,
   ProfilePollVoteActivityRecord,
@@ -27,6 +28,23 @@ interface ProfileActivityDbClient {
 
 const profileActivityDb = supabase as unknown as ProfileActivityDbClient;
 
+
+// Erro de leitura nao e atividade vazia: propagar para o consumidor
+// (useUserActivity ja expoe isError) em vez de simular ausencia.
+function throwOnActivityError(
+  error: QueryError | null,
+  action: string,
+  metadata: Record<string, unknown>,
+): void {
+  if (!error) return;
+  trackError(error as Error, {
+    component: "profile.activity.queries",
+    action,
+    metadata,
+  });
+  throw error;
+}
+
 type PollVoteActivityRow = ProfilePollVoteActivityRecord;
 type LikeActivityRow = ProfileLikeActivityRecord;
 type SaveActivityRow = ProfileSaveActivityRecord;
@@ -49,7 +67,11 @@ export async function getUserLikeActivityQuery(
     .order("created_at", { ascending: false })
     .range(from, to);
 
-  if (error) return [];
+  throwOnActivityError(error, "getUserLikeActivityQuery", {
+    profileId: likerProfileId,
+    from,
+    to,
+  });
   return data ?? [];
 }
 
@@ -71,7 +93,11 @@ export async function getUserSaveActivityQuery(
     .order("created_at", { ascending: false })
     .range(from, to);
 
-  if (error) return [];
+  throwOnActivityError(error, "getUserSaveActivityQuery", {
+    profileId: saverProfileId,
+    from,
+    to,
+  });
   return data ?? [];
 }
 
@@ -92,6 +118,10 @@ export async function getUserPollVoteActivityQuery(
     .order("created_at", { ascending: false })
     .range(from, to);
 
-  if (error) return [];
+  throwOnActivityError(error, "getUserPollVoteActivityQuery", {
+    userId,
+    from,
+    to,
+  });
   return data ?? [];
 }

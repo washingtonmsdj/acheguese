@@ -518,11 +518,29 @@ describe("varredura de .from das Edge Functions x tabelas/colunas (onda 14)", ()
     () => {
       const { buckets, dynamicSites } = collectCalls();
       expect(buckets).toEqual(["ai-images", "tryon"]);
+      // driver-document-upload: upload + remove de rollback no bucket
+      // privado canônico (G5, sem política de navegador; broker
+      // service_role) — inventário atualizado na onda 31, com a
+      // identidade do bucket amarrada abaixo p/ a constante não trocar
+      // de bucket em silêncio.
       expect(dynamicSites).toEqual([
+        "supabase/functions/driver-document-upload/index.ts (storage)",
+        "supabase/functions/driver-document-upload/index.ts (storage)",
         "supabase/functions/media-assets-cleanup/index.ts (storage)",
         "supabase/functions/media-assets/index.ts (storage)",
         "supabase/functions/media-assets/index.ts (storage)",
       ]);
+      expect(
+        read("supabase/functions/driver-document-upload/index.ts"),
+      ).toContain(
+        'const VERIFICATION_DOCUMENTS_BUCKET = "verification-documents";',
+      );
+      expect(read("supabase/functions/media-assets/index.ts")).toContain(
+        'const MEDIA_ASSET_BUCKET = "media-assets";',
+      );
+      expect(
+        read("supabase/functions/media-assets-cleanup/index.ts"),
+      ).toContain('const MEDIA_ASSET_BUCKET = "media-assets";');
     },
     180_000,
   );

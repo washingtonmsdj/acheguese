@@ -31,6 +31,7 @@ import {
 import {
   getAuthErrorMessage,
   isAuthRateLimitError,
+  isRecoveryOtherSessionsRevokeError,
   isRecoverySessionDisposalError,
 } from "@/core/auth/utils/authMessages";
 import { checkPasswordCompromise } from "@/core/auth/utils/compromisedPassword";
@@ -56,6 +57,7 @@ type RecoveryView =
   | "checking"
   | "reset"
   | "dispose-error"
+  | "revoke-error"
   | "success"
   | "invalid";
 
@@ -202,6 +204,10 @@ export default function ResetPasswordPage() {
       await AuthService.updateRecoveredPassword(data.newPassword);
       setView("success");
     } catch (error) {
+      if (isRecoveryOtherSessionsRevokeError(error)) {
+        setView("revoke-error");
+        return;
+      }
       if (isRecoverySessionDisposalError(error)) {
         setView("dispose-error");
         return;
@@ -243,7 +249,7 @@ export default function ResetPasswordPage() {
         ? "Confira seu e-mail"
         : view === "reset"
           ? "Nova senha"
-          : view === "dispose-error"
+          : view === "dispose-error" || view === "revoke-error"
             ? "Finalizar recuperação"
             : view === "success"
               ? "Senha atualizada"
@@ -644,6 +650,43 @@ export default function ResetPasswordPage() {
                   {disposingRecoverySession
                     ? "Encerrando sessão…"
                     : "Tentar encerrar sessão"}
+                </button>
+                <Link
+                  to={SUPPORT_PATH}
+                  className="mx-auto mt-3 flex min-h-9 w-fit items-center gap-2 rounded px-2 text-[11px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                >
+                  <AuthConceptIcon name="help" />
+                  Preciso de ajuda
+                </Link>
+              </div>
+            ) : null}
+
+            {view === "revoke-error" ? (
+              <div className="rounded-xl border border-warning/30 bg-warning/10 p-5">
+                <div className="flex items-start gap-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                    <AuthConceptIcon name="warning" />
+                  </span>
+                  <div>
+                    <p className="text-[11px] text-territory-muted">Senha atualizada</p>
+                    <h1 className="mt-1 font-heading text-[18px] font-extrabold text-territory-ink">
+                      Outras sessões podem continuar abertas.
+                    </h1>
+                    <p className="mt-2 text-[12px] leading-5 text-territory-muted">
+                      Sua nova senha já foi salva, mas não conseguimos encerrar as sessões de outros dispositivos. Não repita a troca de senha: entre com a nova senha e use &apos;encerrar outras sessões&apos; em Conta &gt; Segurança.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(buildPasswordResetSuccessLoginPath(), {
+                      replace: true,
+                    })
+                  }
+                  className="mt-4 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
+                  Ir para entrar
                 </button>
                 <Link
                   to={SUPPORT_PATH}
