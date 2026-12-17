@@ -148,7 +148,7 @@ jobs:
           if [ "$status" = "200" ]; then
             cp "$direct_path" "$path"
             source_label="Migrations: Read"
-          elif [ "$status" = "403" ]; then
+          elif [ "$status" = "403" ] || [ "$status" = "544" ]; then
             readonly_path="$RUNNER_TEMP/acheguese-migration-history-readonly-query.json"
             readonly_sql='SELECT version::text AS version FROM supabase_migrations.schema_migrations ORDER BY version'
             readonly_body="$(node -e 'process.stdout.write(JSON.stringify({ query: process.argv[1] }))' "$readonly_sql")"
