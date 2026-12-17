@@ -45,6 +45,16 @@ export function isRecoverySessionDisposalError(error: unknown): boolean {
   return getErrorDetails(error).code === "RECOVERY_SESSION_DISPOSAL_FAILED";
 }
 
+/**
+ * Password already changed, but revoking other sessions failed: partial
+ * success that must not be retried as a new password mutation.
+ */
+export function isRecoveryOtherSessionsRevokeError(error: unknown): boolean {
+  return (
+    getErrorDetails(error).code === "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED"
+  );
+}
+
 export function getAuthErrorMessage(
   error: unknown,
   fallback = "Não foi possível concluir a operação. Tente novamente.",

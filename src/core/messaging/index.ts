@@ -49,6 +49,7 @@ export type {
 
 export {
   getMessagingProvider,
+  getRegisteredMessagingProviderIds,
   getRegisteredMessagingProviders,
   isMessagingProviderId,
 } from "./providers/messagingProviderRegistry";

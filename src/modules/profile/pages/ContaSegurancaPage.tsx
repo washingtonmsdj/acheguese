@@ -51,6 +51,13 @@ import {
   type ResetPasswordFormInput,
 } from "@/shared/validation/schemas/user.schema";
 
+// Fonte única da declaração de escopo do MFA (fase 1): o enforcement
+// server-side é só admin/super_admin (supabase/functions/_shared/mfaPolicy.ts);
+// não há desafio AAL2 no login comum. Toda superfície desta página usa esta
+// constante — não duplicar a promessa em copy solta.
+const MFA_SCOPE_NOTE =
+  "Hoje o código é exigido nas ações administrativas; o desafio no login comum ainda não está ativo.";
+
 function Surface({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <section className={`rounded-2xl border border-territory-border bg-territory-surface ${className}`}>
@@ -152,6 +159,8 @@ export default function ContaSegurancaPage() {
   const {
     isMFAEnabled,
     isMFAStatusResolved,
+    isMFARequired,
+    isMFARequirementResolved,
     loading: mfaLoading,
     error: mfaError,
     loadStatus,
@@ -667,7 +676,7 @@ export default function ContaSegurancaPage() {
           eyebrow="Configurar autenticação"
           title="Adicione uma camada de proteção"
           mobileDescription=""
-          desktopDescription="Use um aplicativo autenticador para confirmar novos acessos."
+          desktopDescription="Use um aplicativo autenticador para proteger as ações administrativas da sua conta."
         >
           {enrollment ? (
             <section className="lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-5">
@@ -752,7 +761,7 @@ export default function ContaSegurancaPage() {
                 </span>
                 <div>
                   <h2 className="font-heading text-base font-bold text-territory-ink">Proteção já ativada</h2>
-                  <p className="mt-1 text-sm leading-5 text-territory-muted">Sua conta já está protegida por um aplicativo autenticador.</p>
+                  <p className="mt-1 text-sm leading-5 text-territory-muted">Sua conta já tem um aplicativo autenticador cadastrado. {MFA_SCOPE_NOTE}</p>
                 </div>
               </div>
               <Button type="button" variant="outline" className="mt-4 min-h-11 w-full" onClick={() => navigate(ACCOUNT_PATHS.security, { replace: true })}>
@@ -932,7 +941,10 @@ export default function ContaSegurancaPage() {
                     <span className="rounded-full bg-territory-raised px-2 py-1 text-xs font-semibold text-territory-muted">Indisponível</span>
                   ) : null}
                 </div>
-                <p className="mt-2 text-sm leading-5 text-territory-muted">Use um aplicativo autenticador para confirmar seu acesso.</p>
+                <p className="mt-2 text-sm leading-5 text-territory-muted">Use um aplicativo autenticador para proteger as ações administrativas da sua conta. {MFA_SCOPE_NOTE}</p>
+                {isMFARequirementResolved && isMFARequired ? (
+                  <p className="mt-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive" role="alert">Esta conta precisa concluir esta proteção para realizar ações administrativas.</p>
+                ) : null}
               </div>
             </div>
 
@@ -961,7 +973,7 @@ export default function ContaSegurancaPage() {
                   <AlertDialogContent className="max-w-md rounded-2xl">
                     <AlertDialogHeader>
                       <AlertDialogTitle>Desativar proteção adicional?</AlertDialogTitle>
-                      <AlertDialogDescription>Os aplicativos autenticadores cadastrados serão removidos. Novos acessos deixarão de exigir o código de segurança.</AlertDialogDescription>
+                      <AlertDialogDescription>Os aplicativos autenticadores cadastrados serão removidos e esta conta voltará a ficar sem a proteção exigida para ações administrativas.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Manter ativada</AlertDialogCancel>

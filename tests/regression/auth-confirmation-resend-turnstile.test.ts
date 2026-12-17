@@ -21,7 +21,7 @@ describe("signup confirmation resend Turnstile contract", () => {
     expect(authService).toContain("email: string,");
     expect(authService).toContain("captchaToken?: string,");
     expect(authService).toContain(
-      "const normalizedCaptchaToken = captchaToken?.trim();",
+      "const normalizedCaptchaToken = normalizeCaptchaToken(captchaToken);",
     );
     expect(authService).toContain("supabase.auth.resend({");
     expect(authService).toContain("captchaToken: normalizedCaptchaToken");

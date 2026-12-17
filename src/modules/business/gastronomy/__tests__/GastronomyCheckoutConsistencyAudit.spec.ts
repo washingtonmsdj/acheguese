@@ -15,8 +15,9 @@ describe("Gastronomy checkout consistency audit", () => {
     const sheetSource = readProjectFile(
       "src/modules/business/gastronomy/components/GastronomyCheckoutSheet.tsx",
     );
+    // CheckoutPage virou casca fina que delega à Surface (SSOT do checkout).
     const pageSource = readProjectFile(
-      "src/modules/business/gastronomy/pages/GastronomyCheckoutPage.tsx",
+      "src/modules/business/gastronomy/pages/GastronomyCheckoutSurface.tsx",
     );
     const checkoutRulesSource = readProjectFile(
       "src/modules/business/gastronomy/checkout/checkoutRules.ts",
@@ -38,8 +39,10 @@ describe("Gastronomy checkout consistency audit", () => {
     expect(pageSource).toContain("isStructuredDeliveryDestinationReady");
     expect(pageSource).toContain("isCheckoutSubmitDisabled");
     expect(pageSource).toContain("CheckoutDeliveryAddressFields");
-    expect(pageSource).toContain('idPrefix="checkout"');
-    expect(pageSource).toContain('id="checkout-order-notes"');
+    expect(pageSource).toContain('idPrefix="concept-checkout"');
+    expect(pageSource).toContain(
+      'aria-label="Observações do pedido (opcional)"',
+    );
 
     expect(checkoutRulesSource).toContain(
       "export function buildCheckoutDeliveryAddress",

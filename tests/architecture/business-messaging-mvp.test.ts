@@ -158,7 +158,8 @@ describe("Business Messaging boundary", () => {
     expect(providerRegistry).not.toContain("@/app/");
     expect(providerScope).toContain('isPlatformCapabilityEnabled("messaging")');
     expect(providerScope).toContain("isProductModuleEnabled(productModule)");
-    expect(providerScope).toContain("getMessagingProvider(providerId) !== null");
+    expect(providerScope).toContain("getRegisteredMessagingProviderIds()");
+    expect(providerScope).not.toContain("PROVIDER_ORDER");
     expect(inboxWrapper).toContain("getActiveMessagingProviderIds()");
     expect(provider).toContain('providerId: "business"');
     expect(inbox).toContain("providerIds");

@@ -45,6 +45,19 @@ const GOOGLE_IDENTITY_SCOPES = [
   "https://www.googleapis.com/auth/userinfo.profile",
 ].join(" ");
 
+/**
+ * Fonte única da normalização do token Turnstile: trim e vazio/whitespace
+ * viram `undefined` (omitido do payload). Os 5 fluxos (signUp, signIn,
+ * username, reset, resend) consomem este helper — divergência num fluxo
+ * não pode mais quebrar só aquele fluxo.
+ */
+function normalizeCaptchaToken(
+  captchaToken: string | undefined,
+): string | undefined {
+  const normalized = captchaToken?.trim();
+  return normalized ? normalized : undefined;
+}
+
 type SignOutAttemptResult =
   | { kind: "completed"; error: unknown | null }
   | { kind: "failed"; error: unknown }
@@ -160,7 +173,7 @@ export class AuthService {
     // the same compromised-password rule used by later password mutations.
     await AuthService.assertPasswordNotCompromised(data.password);
 
-    const captchaToken = data.captchaToken?.trim();
+    const captchaToken = normalizeCaptchaToken(data.captchaToken);
     const { data: authData, error } = await supabase.auth.signUp({
       email: AuthService.normalizeEmail(data.email),
       password: data.password,
@@ -199,7 +212,7 @@ export class AuthService {
   }
 
   static async signIn(data: import("./types").SignInData): Promise<void> {
-    const captchaToken = data.captchaToken?.trim();
+    const captchaToken = normalizeCaptchaToken(data.captchaToken);
     const { error } = await supabase.auth.signInWithPassword({
       email: AuthService.normalizeEmail(data.email),
       password: data.password,
@@ -226,7 +239,7 @@ export class AuthService {
       throw new Error("E-mail, usuário ou senha incorretos.");
     }
 
-    const captchaToken = data.captchaToken?.trim();
+    const captchaToken = normalizeCaptchaToken(data.captchaToken);
     const response = await fetch(buildSupabaseFunctionUrl("auth-username-login"), {
       method: "POST",
       headers: {
@@ -340,7 +353,7 @@ export class AuthService {
   }
 
   static async resetPassword(email: string, captchaToken?: string): Promise<void> {
-    const normalizedCaptchaToken = captchaToken?.trim();
+    const normalizedCaptchaToken = normalizeCaptchaToken(captchaToken);
     const { error } = await supabase.auth.resetPasswordForEmail(AuthService.normalizeEmail(email), {
       redirectTo: AuthService.getPasswordResetRedirectUrl(),
       ...(normalizedCaptchaToken ? { captchaToken: normalizedCaptchaToken } : {}),
@@ -370,7 +383,7 @@ export class AuthService {
     email: string,
     captchaToken?: string,
   ): Promise<void> {
-    const normalizedCaptchaToken = captchaToken?.trim();
+    const normalizedCaptchaToken = normalizeCaptchaToken(captchaToken);
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: AuthService.normalizeEmail(email),
@@ -413,7 +426,12 @@ export class AuthService {
   /**
    * Password mutation for the public recovery flow. URL/query markers are not
    * authority: the current verified JWT must still advertise AMR=recovery at
-   * mutation time. A successful recovery is always followed by local sign-out.
+   * mutation time. Recovery implies a possibly compromised account, so a
+   * successful mutation first revokes other sessions (scope "others", while
+   * the recovery session is still valid) and then disposes the temporary
+   * local session. Already-issued access JWTs remain valid until expiry
+   * (<=1h); revocation kills the refresh/session chain. Failures after the
+   * password changed are declared partial success, never fake success.
    */
   static async updateRecoveredPassword(newPassword: string): Promise<void> {
     const isRecoverySession =
@@ -434,19 +452,45 @@ export class AuthService {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
 
+    // The password already changed: from here on, failures are partial
+    // success. Revoke other sessions first, while the recovery session is
+    // still valid, then dispose it locally even if revocation failed so the
+    // temporary session never stays alive.
+    let revokeError: unknown;
+    try {
+      await AuthService.signOutOtherSessions();
+    } catch (caught) {
+      revokeError = caught;
+      logger.error(
+        "AuthService.updateRecoveredPassword other sessions revoke failed after password update",
+        {
+          error: caught instanceof Error ? caught.message : String(caught),
+        },
+      );
+    }
+
     // Recovery is a temporary authentication path, not a durable app login.
+    let disposalError: unknown;
     try {
       await AuthService.signOut();
-    } catch (signOutError) {
+    } catch (caught) {
+      disposalError = caught;
       logger.error(
         "AuthService.updateRecoveredPassword recovery session disposal failed after password update",
         {
-          error:
-            signOutError instanceof Error
-              ? signOutError.message
-              : String(signOutError),
+          error: caught instanceof Error ? caught.message : String(caught),
         },
       );
+    }
+
+    if (revokeError !== undefined) {
+      throw new AuthError(
+        "Sua senha foi atualizada, mas não conseguimos encerrar as sessões de outros dispositivos. Entre e use 'encerrar outras sessões' em Conta > Segurança.",
+        "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED",
+        500,
+      );
+    }
+    if (disposalError !== undefined) {
       throw new AuthError(
         "Sua senha foi atualizada, mas não conseguimos encerrar a sessão temporária com segurança.",
         "RECOVERY_SESSION_DISPOSAL_FAILED",

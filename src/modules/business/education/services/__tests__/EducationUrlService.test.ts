@@ -5,7 +5,7 @@ describe('EducationUrlService', () => {
   describe('buildListingUrl', () => {
     it('builds URL with state and city', () => {
       const url = EducationUrlService.buildListingUrl({ state: 'ba', city: 'salvador' });
-      expect(url).toBe('/educacao/ba/salvador');
+      expect(url).toBe('/ba/salvador/educacao');
     });
 
     it('builds URL with state, city and district', () => {
@@ -14,7 +14,7 @@ describe('EducationUrlService', () => {
         city: 'salvador',
         district: 'barra',
       });
-      expect(url).toBe('/educacao/ba/salvador/barra');
+      expect(url).toBe('/ba/salvador/barra/educacao');
     });
   });
 
@@ -26,14 +26,14 @@ describe('EducationUrlService', () => {
         district: 'barra',
         slug: 'escola-exemplo',
       });
-      expect(url).toBe('/educacao/ba/salvador/barra/escola-exemplo');
+      expect(url).toBe('/ba/salvador/barra/educacao/escola-exemplo');
     });
   });
 
   describe('buildLaunchUrl', () => {
     it('returns launch territory URL', () => {
       const url = EducationUrlService.buildLaunchUrl();
-      expect(url).toBe('/educacao/ba/salvador');
+      expect(url).toBe('/ba/salvador/educacao');
     });
   });
 

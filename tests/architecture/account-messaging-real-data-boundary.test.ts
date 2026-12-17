@@ -84,7 +84,7 @@ describe("account and horizontal messaging real-data boundary", () => {
     expect(providerRegistry).not.toContain("@/app/");
     expect(providerScope).toContain('isPlatformCapabilityEnabled("messaging")');
     expect(providerScope).toContain("isProductModuleEnabled(productModule)");
-    expect(providerScope).toContain("getMessagingProvider(providerId) !== null");
+    expect(providerScope).toContain("getRegisteredMessagingProviderIds().filter((providerId) => {");
 
     expect(businessProvider).toContain("businessDirectMessagingService");
     expect(businessProvider).not.toContain("community");

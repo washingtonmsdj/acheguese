@@ -234,7 +234,5 @@ export function useMFA() {
     isMFAStatusResolved,
     isMFARequired: requirement?.required ?? true,
     isMFARequirementResolved,
-    gracePeriodDaysRemaining: requirement?.daysRemaining ?? null,
-    isInGracePeriod: (requirement?.daysRemaining ?? 0) > 0,
   };
 }

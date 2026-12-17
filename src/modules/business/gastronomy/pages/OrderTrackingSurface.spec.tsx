@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import OrderTrackingSurface from "./OrderTrackingSurface";
 import { useOrderTracking } from "../hooks/useOrderTracking";
@@ -104,6 +104,10 @@ describe("OrderTrackingSurface", () => {
     mockTracking();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("separa cozinha e entrega durante o preparo sem prometer rastreamento", () => {
     renderSurface();
 
@@ -179,6 +183,10 @@ describe("OrderTrackingSurface", () => {
   });
 
   it("destaca comprovante e avaliação quando o pedido foi concluído", () => {
+    // Fixture entregue em 2026-09-11: sem relógio fixo, "Hoje às" só
+    // passava nesse dia (bomba-relógio). Fixa o hoje na data da fixture.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-11T15:00:00.000Z"));
     renderSurface({
       ...baseOrder,
       status: "delivered",

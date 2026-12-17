@@ -119,7 +119,8 @@ describe("Classified Messaging SSOT", () => {
     }
 
     expect(providerScope).toContain("classifieds: \"classifieds\"");
-    expect(providerScope).toContain("getMessagingProvider(providerId) !== null");
+    expect(providerScope).toContain("getRegisteredMessagingProviderIds()");
+    expect(providerScope).not.toContain("PROVIDER_ORDER");
     expect(providerRegistry).not.toContain("classifiedsMessagingProvider");
   });
 

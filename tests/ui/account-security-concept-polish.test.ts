@@ -13,7 +13,7 @@ describe("account security concept polish", () => {
     expect(security).toContain('eyebrow="Configurar autenticação"');
     expect(security).toContain('title="Adicione uma camada de proteção"');
     expect(security).toContain('mobileDescription=""');
-    expect(security).toContain('desktopDescription="Use um aplicativo autenticador para confirmar novos acessos."');
+    expect(security).toContain('desktopDescription="Use um aplicativo autenticador para proteger as ações administrativas da sua conta."');
     expect(security).toContain("lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-5");
     expect(security).toContain('className="h-40 w-40 sm:h-44 sm:w-44"');
     expect(security).toContain("Não consigo escanear");

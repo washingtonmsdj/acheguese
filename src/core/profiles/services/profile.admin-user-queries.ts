@@ -47,6 +47,23 @@ interface ProfileAdminQueriesDbClient {
 
 const profileAdminQueriesDb = supabase as unknown as ProfileAdminQueriesDbClient;
 
+/**
+ * SSOT erro≠vazio das leituras admin deste modulo: erro PostgREST nunca
+ * vira lista vazia (falso "nenhum suspenso/ranking vazio"); propaga para
+ * o caller, que ja trata com toast. Vazio confirmado segue [].
+ */
+function throwOnAdminProfileReadError(error: unknown, action: string): void {
+  if (!error) return;
+  trackError(error instanceof Error ? error : new Error(
+    (error as QueryError).message ?? `Error in ${action}`,
+  ), {
+    component: "profile.queries",
+    action,
+    metadata: { error },
+  });
+  throw error;
+}
+
 export async function getSuspendedUsers(limit = 100): Promise<
   Array<{
     id: string;
@@ -66,14 +83,7 @@ export async function getSuspendedUsers(limit = 100): Promise<
     .order("created_at", { ascending: false })
     .limit(boundedLimit);
 
-  if (error) {
-    trackError(new Error("Error fetching suspended profile ids"), {
-      component: "profile.queries",
-      action: "getSuspendedUsers",
-      metadata: { error },
-    });
-    return [];
-  }
+  throwOnAdminProfileReadError(error, "getSuspendedUsers");
 
   const profileIds = (data ?? []).map((profile) => profile.id);
   if (profileIds.length === 0) return [];
@@ -89,7 +99,7 @@ export async function resolveOwnedProfileIds(userId: string): Promise<string[]> 
     .from(TABLE)
     .select("id")
     .eq("user_id", userId);
-  if (byUserIdError) return [];
+  throwOnAdminProfileReadError(byUserIdError, "resolveOwnedProfileIds");
 
   const idsByUser = ((byUserId as Array<{ id: string }> | null) || []).map((p) => p.id);
   if (idsByUser.length > 0) return idsByUser;
@@ -99,7 +109,7 @@ export async function resolveOwnedProfileIds(userId: string): Promise<string[]> 
     .select("id")
     .eq("id", userId)
     .limit(1);
-  if (byProfileIdError) return [];
+  throwOnAdminProfileReadError(byProfileIdError, "resolveOwnedProfileIds");
 
   return ((byProfileId as Array<{ id: string }> | null) || []).map((p) => p.id);
 }
@@ -120,27 +130,22 @@ export async function getPassengerRatings(params: {
   maxRating?: number;
   errorLabel: string;
 }): Promise<PassengerRatingRow[]> {
-  try {
-    let query = profileAdminQueriesDb
-      .from<PassengerRatingRow>(TABLE)
-      .select(
-        "id, name, avatar_url, passenger_rating, passenger_trust_level, passenger_completed_rides",
-      )
-      .gte("passenger_completed_rides", params.minRides)
-      .order("passenger_rating", { ascending: params.ascending })
-      .limit(params.limit);
+  let query = profileAdminQueriesDb
+    .from<PassengerRatingRow>(TABLE)
+    .select(
+      "id, name, avatar_url, passenger_rating, passenger_trust_level, passenger_completed_rides",
+    )
+    .gte("passenger_completed_rides", params.minRides)
+    .order("passenger_rating", { ascending: params.ascending })
+    .limit(params.limit);
 
-    if (typeof params.maxRating === "number") {
-      query = query.lte("passenger_rating", params.maxRating);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-    return (data as PassengerRatingRow[] | null) || [];
-  } catch (error) {
-    logger.error(`Error fetching ${params.errorLabel}:`, error);
-    return [];
+  if (typeof params.maxRating === "number") {
+    query = query.lte("passenger_rating", params.maxRating);
   }
+
+  const { data, error } = await query;
+  throwOnAdminProfileReadError(error, `getPassengerRatings:${params.errorLabel}`);
+  return (data as PassengerRatingRow[] | null) || [];
 }
 
 export async function isUsernameAvailable(
