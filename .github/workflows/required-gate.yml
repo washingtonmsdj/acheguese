@@ -105,6 +105,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ssot == 'true'
     uses: ./.github/workflows/ssot-tests.yml
+    # ssot-tests declara id-token: write num job (if: != pull_request);
+    # sem conceder aqui, o GitHub recusa o reusable inteiro no startup.
+    permissions:
+      contents: read
+      id-token: write
     # Só os 2 nomes que o ssot-tests referencia; o job que os usa é
     # if: != pull_request, então em PR eles não são consumidos.
     # Nunca secrets: inherit (privilégio mínimo).
