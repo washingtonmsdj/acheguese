@@ -24,7 +24,6 @@ import {
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { cn } from '@/shared/utils/cn';
-import QRCode from 'qrcode';
 import { openSafeExternalUrl } from '@/shared/utils/safeRedirect';
 import { buildMailtoShareUrl, openContactUrl } from '@/shared/utils/contactLinks';
 
@@ -70,6 +69,7 @@ export function EventShareModal({
   const handleGenerateQRCode = async () => {
     setActionError(null);
     try {
+      const { default: QRCode } = await import('qrcode');
       const qr = await QRCode.toDataURL(fullUrl, {
         width: 300,
         margin: 2,

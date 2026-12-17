@@ -5,7 +5,7 @@
  */
 
 import { Copy, Download, Facebook, MessageCircle } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { lazy, Suspense } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/shared/components/ui/button';
@@ -18,6 +18,12 @@ import {
   DialogTitle,
 } from '@/shared/components/ui/dialog';
 import { Input } from '@/shared/components/ui/input';
+
+// vendor-qr so baixa quando o dialogo de compartilhar abre; a pagina
+// de detalhe nao paga o QR de quem nunca compartilha.
+const QRCodeSVG = lazy(() =>
+  import('qrcode.react').then((module) => ({ default: module.QRCodeSVG })),
+);
 
 interface GastronomyShareDialogProps {
   open: boolean;
@@ -97,13 +103,22 @@ export function GastronomyShareDialog({
         <div className="space-y-6">
           {/* QR Code */}
           <div className="flex flex-col items-center gap-3">
-            <QRCodeSVG
-              id="gastronomy-qr-code"
-              value={businessUrl}
-              size={160}
-              level="M"
-              includeMargin
-            />
+            <Suspense
+              fallback={
+                <div
+                  aria-hidden="true"
+                  className="h-[160px] w-[160px] animate-pulse rounded bg-muted"
+                />
+              }
+            >
+              <QRCodeSVG
+                id="gastronomy-qr-code"
+                value={businessUrl}
+                size={160}
+                level="M"
+                includeMargin
+              />
+            </Suspense>
             <Button variant="outline" size="sm" className="h-11" onClick={downloadQRCode}>
               <Download className="mr-2 h-4 w-4" />
               Baixar QR Code

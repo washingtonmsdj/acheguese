@@ -23,7 +23,6 @@ import {
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import { cn } from '@/shared/utils/cn';
-import QRCodeLib from 'qrcode';
 import { useToast } from '@/shared/hooks/use-toast';
 import { useSessionContext } from '@/core/session';
 import { eventRuntimeService } from '@/core/community-events';
@@ -114,6 +113,7 @@ export function EventCheckin({ event }: EventCheckinProps) {
         timestamp: new Date().toISOString(),
       };
 
+      const { default: QRCodeLib } = await import('qrcode');
       const qr = await QRCodeLib.toDataURL(JSON.stringify(checkinData), {
         width: 400,
         margin: 2,
