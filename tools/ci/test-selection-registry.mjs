@@ -80,6 +80,10 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/profiles/services/__tests__/profile.admin-user-read-errors.spec.ts",
   "tests/security/mensagens-auth-ssot-onda17.test.ts",
   "tests/security/mfa-scope-declaration-onda14.test.ts",
+  "tests/architecture/business-public-reads-ssot-ratchet.test.ts",
+  "src/core/community-recommendations/services/CommunityQAService.searchMentions.spec.ts",
+  "src/core/landing/services/landing.queries.business-errors.spec.ts",
+  "src/modules/business/hooks/useBusinessServices.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [
