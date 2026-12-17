@@ -1,5 +1,22 @@
 import { supabase } from "@/integrations/supabase";
+import { ProfileRpcService } from "@/core/profiles/services/ProfileRpcService";
+import { BusinessBrokerOutcomeUnknownError } from "./BusinessBrokerOutcomeUnknownError";
 
+/**
+ * Extensao de perfil da empresa (editor /conta/editar).
+ *
+ * Leitura: select direto em business_data (leitura nao e autoridade de
+ * escrita). Escrita: broker profile-rpc (ProfileRpcService.updateBusiness),
+ * a mesma autoridade de business.mutations.ts — nao reintroduzir update
+ * direto em business_data aqui. O patch e uma allowlist estreita, subconjunto
+ * de BUSINESS_PATCH_KEYS da Edge profile-rpc: os campos que o editor expoe
+ * (legal_name/cnpj/company_type/industry + endereco textual legado) e os de
+ * round-trip (employee_count/founded_year). business_hours NAO entra: o
+ * editor nao edita horarios e o SSOT de horarios e o dashboard
+ * (updateBusiness horario_funcionamento -> linhas business_hours + shadow);
+ * reescrever a coluna legada a partir do round-trip era fonte paralela.
+ * tax_id/profile_id/timestamps sao server-owned e descartados.
+ */
 export interface BusinessProfileExtensionRecord {
   profile_id: string;
   legal_name: string | null;
@@ -21,7 +38,7 @@ export interface BusinessProfileExtensionRecord {
 export type BusinessProfileExtensionUpdate = Partial<
   Omit<
     BusinessProfileExtensionRecord,
-    "profile_id" | "created_at" | "updated_at" | "tax_id"
+    "profile_id" | "created_at" | "updated_at" | "tax_id" | "business_hours"
   >
 >;
 
@@ -34,10 +51,8 @@ type QuerySingleResult<T> = {
 
 type QueryBuilder<T> = {
   select(columns?: string): QueryBuilder<T>;
-  update(values: BusinessProfileExtensionUpdate): QueryBuilder<T>;
   eq(column: string, value: unknown): QueryBuilder<T>;
   maybeSingle(): Promise<QuerySingleResult<T>>;
-  single(): Promise<QuerySingleResult<T>>;
 };
 
 type BusinessProfileExtensionDb = {
@@ -64,6 +79,78 @@ const BUSINESS_PROFILE_EXTENSION_SELECT = [
   "updated_at",
 ].join(",");
 
+/** Campos gravaveis pelo editor; espelho do subconjunto aceito pela Edge. */
+const BROKER_PATCH_FIELDS = [
+  "legal_name",
+  "cnpj",
+  "company_type",
+  "industry",
+  "employee_count",
+  "founded_year",
+  "business_address",
+  "business_city",
+  "business_state",
+  "business_zip",
+] as const;
+
+/**
+ * Chaves que o round-trip do editor carrega mas nao sao gravaveis aqui:
+ * server-owned (profile_id/tax_id/timestamps) e business_hours (SSOT e o
+ * dashboard). Qualquer outra chave e erro de programacao e falha alto,
+ * como a Edge faria com "Unsupported business field".
+ */
+const IGNORED_ROUND_TRIP_FIELDS = new Set([
+  "profile_id",
+  "tax_id",
+  "created_at",
+  "updated_at",
+  "business_hours",
+]);
+
+interface BusinessBrokerResult {
+  success: boolean;
+  data?: {
+    profile_id: string;
+    business_data_id: string;
+    slug?: string | null;
+    status?: string | null;
+  };
+  error?: string;
+}
+
+interface BusinessOperationReceipt {
+  found: boolean;
+  status?: "pending" | "committed" | "rejected";
+  result?: BusinessBrokerResult | null;
+}
+
+const RECONCILIATION_DELAYS_MS = [0, 250, 750] as const;
+
+async function reconcileExtensionOperation(
+  operationId: string,
+): Promise<BusinessBrokerResult | null> {
+  for (const delayMs of RECONCILIATION_DELAYS_MS) {
+    if (delayMs > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+    }
+    try {
+      const receipt =
+        await ProfileRpcService.getBusinessOperation<BusinessOperationReceipt>(
+          operationId,
+        );
+      if (
+        receipt?.found &&
+        (receipt.status === "committed" || receipt.status === "rejected")
+      ) {
+        return receipt.result ?? null;
+      }
+    } catch {
+      // Leitura de reconciliacao falhou; tenta o proximo delay.
+    }
+  }
+  return null;
+}
+
 export async function getBusinessProfileExtension(
   profileId: string,
 ): Promise<BusinessProfileExtensionRecord | null> {
@@ -84,27 +171,57 @@ export async function updateBusinessProfileExtension(
   profileId: string,
   updates: BusinessProfileExtensionUpdate,
 ): Promise<BusinessProfileExtensionRecord> {
-  // Immutable/server-owned fields are stripped defensively at the persistence
-  // boundary even though the public TypeScript contract excludes them.
-  const mutableUpdates = { ...updates } as Record<string, unknown>;
-  delete mutableUpdates.profile_id;
-  delete mutableUpdates.tax_id;
-  delete mutableUpdates.created_at;
-  delete mutableUpdates.updated_at;
+  const raw = updates as Record<string, unknown>;
+  const businessPatch: Record<string, unknown> = {};
 
-  const { data, error } = await db
-    .from<BusinessProfileExtensionRecord>("business_data")
-    .update(mutableUpdates as BusinessProfileExtensionUpdate)
-    .eq("profile_id", profileId)
-    .select(BUSINESS_PROFILE_EXTENSION_SELECT)
-    .single();
-
-  if (error) {
-    throw new Error(error.message || "Failed to update business profile extension");
+  for (const key of Object.keys(raw)) {
+    if (IGNORED_ROUND_TRIP_FIELDS.has(key)) continue;
+    if (!(BROKER_PATCH_FIELDS as readonly string[]).includes(key)) {
+      throw new Error(`Unsupported business profile extension field: ${key}`);
+    }
+    if (raw[key] !== undefined) {
+      businessPatch[key] = raw[key];
+    }
   }
+
+  if (Object.keys(businessPatch).length > 0) {
+    const operationId = crypto.randomUUID();
+    let result: BusinessBrokerResult;
+    try {
+      result = await ProfileRpcService.updateBusiness<BusinessBrokerResult>(
+        profileId,
+        {
+          operationId,
+          businessPatch,
+          addressPatch: null,
+          contactChannels: null,
+          businessHours: null,
+        },
+      );
+    } catch {
+      const reconciled = await reconcileExtensionOperation(operationId);
+      if (reconciled?.success && reconciled.data?.profile_id === profileId) {
+        result = reconciled;
+      } else if (reconciled && !reconciled.success) {
+        throw new Error(
+          reconciled.error || "Broker rejeitou atualizacao da empresa",
+        );
+      } else {
+        throw new BusinessBrokerOutcomeUnknownError("update", operationId);
+      }
+    }
+
+    if (!result.success) {
+      throw new Error(result.error || "Broker rejeitou atualizacao da empresa");
+    }
+    if (result.data?.profile_id !== profileId) {
+      throw new Error("Broker nao retornou recibo valido da empresa atualizada");
+    }
+  }
+
+  const data = await getBusinessProfileExtension(profileId);
   if (!data) {
     throw new Error("Business profile extension not found after update");
   }
-
   return data;
 }

@@ -85,7 +85,9 @@ describe("admin/menu/galeria/familia/educacao confirma linha afetada", () => {
   it("galeria: remover/destacar/reordenar sem linha nao finge sucesso", async () => {
     await expect(businessGalleryService.remove("b1", "p1")).rejects.toThrow(/sem permissao/);
     await expect(businessGalleryService.setFeatured("b1", "p1")).rejects.toThrow(/sem permissao/);
-    await expect(businessGalleryService.reorder("b1", ["p1"])).rejects.toThrow(/sem permissao/);
+    // Onda 18: reordenar exige permutacao exata; galeria vazia x ["p1"] e
+    // conflito (recarregar), nao mais sucesso parcial nem erro de permissao.
+    await expect(businessGalleryService.reorder("b1", ["p1"])).rejects.toThrow(/recarregue/);
     ok();
     await expect(businessGalleryService.setFeatured("b1", "p1")).resolves.toBeUndefined();
   });

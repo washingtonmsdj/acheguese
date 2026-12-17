@@ -51,7 +51,6 @@ export type {
   UpdateBusinessInput,
   Business,
   BusinessStats,
-  CreateProductInput,
   BusinessInput,
 } from "@/core/business/types";
 

@@ -67,6 +67,10 @@ export function useNationalFeatured() {
 
   return useMemo(() => ({
     businesses: businesses.data ?? [],
+    // Erro visivel (onda 21): sem isto a vitrine mostrava o estado
+    // vazio ("em breve") durante outage da leitura de empresas.
+    businessesError: businesses.isError,
+    refetchBusinesses: businesses.refetch,
     services: services.data ?? [],
     classifieds: classifieds.data ?? [],
     stats: stats.data ?? DEFAULT_STATS,
@@ -80,6 +84,8 @@ export function useNationalFeatured() {
   }), [
     businesses.data,
     businesses.isLoading,
+    businesses.isError,
+    businesses.refetch,
     services.data,
     services.isLoading,
     classifieds.data,

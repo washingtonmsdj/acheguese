@@ -25,7 +25,7 @@ export async function isBusinessFavorited(
 
     if (!businessDataId) return false;
 
-    return BusinessFavoriteStore.isFavorited(businessDataId);
+    return await BusinessFavoriteStore.isFavorited(businessDataId);
   } catch (error) {
     logger.error("[favorites.queries] Error checking if business is favorited:", error);
     trackError(error as Error, {
@@ -43,7 +43,7 @@ export async function isBusinessFavorited(
 export async function getCurrentUserBusinessFavorites(): Promise<string[]> {
   try {
     const favorites = await BusinessFavoriteStore.list({ limit: 100 });
-    return resolveBusinessProfileIdsByDataIds(
+    return await resolveBusinessProfileIdsByDataIds(
       favorites.map((favorite) => favorite.business_id),
     );
   } catch (error) {

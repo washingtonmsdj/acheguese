@@ -5,9 +5,13 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
  * Escritas do agregado Business passam pelo profile-rpc. Address permanece um
  * agregado separado, protegido por owner_user_id/RLS. NetworkService continua
  * sendo a única autoridade para brand hubs e filiais.
+ *
+ * Catálogo (business_products/business_services) NÃO escreve aqui: o único
+ * writer é businessCatalogService (dashboard), até eventual broker pós-#660.
+ * O createProduct legado que inseria direto nesta camada foi removido
+ * (onda 15) por duplicar esse writer com defaults divergentes.
  */
 import { logger } from "@/shared/utils/logger";
-import { supabase } from "@/integrations/supabase";
 import { PublicViewTrackingService } from "@/core/analytics/services/PublicViewTrackingService";
 import { PublicIdentityService } from "@/core/public-identity";
 import {
@@ -26,8 +30,7 @@ import {
   sanitizeEmail,
   sanitizePhone,
 } from "@/shared/utils/sanitization";
-import { isValidBusinessId } from "./validators";
-import { mapProductRecordToProduct, toBusinessData } from "./business.mappers";
+import { toBusinessData } from "./business.mappers";
 import { BusinessUrlService } from "./BusinessUrlService";
 import { getBusinessById } from "./business.queries";
 import {
@@ -49,9 +52,6 @@ import {
 import { BusinessProvenanceService } from "./BusinessProvenanceService";
 import type {
   CreateBusinessInput,
-  CreateProductInput,
-  Product,
-  ProductRecord,
   UpdateBusinessInput,
 } from "../types";
 
@@ -792,43 +792,6 @@ export async function deleteBusiness(id: string): Promise<void> {
   } catch (error) {
     const message = extractErrorMessage(error);
     throw new Error(`Erro ao deletar empresa: ${message}`);
-  }
-}
-
-export async function createProduct(
-  businessId: string,
-  productData: CreateProductInput,
-): Promise<Product> {
-  if (!isValidBusinessId(businessId)) {
-    throw new Error("ID de empresa invalido");
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("business_products")
-      .insert({
-        profile_id: businessId,
-        nome: productData.nome,
-        descricao: productData.descricao || null,
-        preco: productData.preco,
-        preco_promocional: productData.preco_promocional ?? null,
-        imagem: productData.imagem || null,
-        categoria: productData.categoria || null,
-        estoque: productData.estoque ?? 0,
-        ativo: productData.ativo ?? true,
-        destaque: productData.destaque ?? false,
-        promocao: productData.promocao ?? false,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    if (!data) throw new Error("Erro ao carregar produto criado");
-
-    return mapProductRecordToProduct(data as ProductRecord);
-  } catch (error) {
-    const message = extractErrorMessage(error);
-    throw new Error(`Erro ao criar produto: ${message}`);
   }
 }
 

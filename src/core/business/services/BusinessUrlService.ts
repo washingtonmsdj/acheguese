@@ -20,6 +20,11 @@ import { buildPublicEntityUrl } from '@/core/routing/policies';
 import { normalizePublicTerritoryPath } from '@/core/routing/utils/territoryUrls';
 import { businessManagementRoutes } from '@/core/business/utils/businessManagementRoutes';
 import { buildBusinessPremiumUrl } from '@/core/business/utils/businessPublicUrls';
+import {
+  PUBLIC_BUSINESS_ROLES,
+  PUBLIC_BUSINESS_STATUS,
+  isPublicBusinessRole,
+} from '@/core/business/constants/businessVisibility';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -172,8 +177,8 @@ export class BusinessUrlService {
           location:locations!public_business_search_location_id_fkey(geographic_path)
         `)
         .eq('slug', slug)
-        .eq('status', 'active')
-        .in('business_role', ['standalone', 'branch'])
+        .eq('status', PUBLIC_BUSINESS_STATUS)
+        .in('business_role', [...PUBLIC_BUSINESS_ROLES])
         .maybeSingle();
 
       if (error) throw error;
@@ -233,8 +238,8 @@ export class BusinessUrlService {
         !business.profile_id ||
         !business.slug ||
         !business.is_premium ||
-        business.status !== "active" ||
-        !["standalone", "branch"].includes(business.business_role ?? "")
+        business.status !== PUBLIC_BUSINESS_STATUS ||
+        !isPublicBusinessRole(business.business_role)
       ) {
         return null;
       }
@@ -271,8 +276,8 @@ export class BusinessUrlService {
           location:locations!public_business_search_location_id_fkey(geographic_path)
         `)
         .eq('profile_id', id)
-        .eq('status', 'active')
-        .in('business_role', ['standalone', 'branch'])
+        .eq('status', PUBLIC_BUSINESS_STATUS)
+        .in('business_role', [...PUBLIC_BUSINESS_ROLES])
         .maybeSingle();
 
       if (error) throw error;
@@ -316,8 +321,8 @@ export class BusinessUrlService {
           location:locations!public_business_search_location_id_fkey(geographic_path)
         `)
         .eq('slug', slug)
-        .eq('status', 'active')
-        .in('business_role', ['standalone', 'branch'])
+        .eq('status', PUBLIC_BUSINESS_STATUS)
+        .in('business_role', [...PUBLIC_BUSINESS_ROLES])
         .maybeSingle();
 
       if (error) throw error;

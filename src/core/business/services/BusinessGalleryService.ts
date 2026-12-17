@@ -1,20 +1,17 @@
 import { mediaService } from "@/core/media/services/MediaService";
 import { MEDIA_PRESET_CLIENT_CONFIG } from "@/core/media/config/mediaPresets";
 import { BUSINESS_GALLERY_CONFIG } from "@/core/business/config/businessGalleryConfig";
-import { supabase, type Database } from "@/integrations/supabase";
+import { supabase } from "@/integrations/supabase";
+import {
+  listBusinessGalleryPhotos,
+  type BusinessGalleryPhoto,
+} from "./businessGallery.read";
 
-export type BusinessGalleryPhoto = Database["public"]["Tables"]["business_gallery"]["Row"];
+export type { BusinessGalleryPhoto };
 
-async function list(businessDataId: string): Promise<BusinessGalleryPhoto[]> {
-  const { data, error } = await supabase
-    .from("business_gallery")
-    .select("id,business_id,image_url,caption,display_order,is_featured,created_at,updated_at")
-    .eq("business_id", businessDataId)
-    .order("display_order", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return data ?? [];
-}
+// Leitura delega a fonte tipada unica (businessGallery.read); este servico
+// fica com as escritas de gestao (upload/remover/destaque/reordenar).
+const list = listBusinessGalleryPhotos;
 
 async function upload(
   ownerProfileId: string,
@@ -34,15 +31,28 @@ async function upload(
   }
   const nextOrder = existing.reduce((order, photo) => Math.max(order, photo.display_order + 1), 0);
 
+  if (files.length === 0) return;
+  // Contrato broker (onda 16), parte que cabe sem backend: assets primeiro,
+  // depois UM insert com todas as linhas — statement unico e atomico, sem
+  // galeria parcial se a insercao falhar (asset orfao segue p/ limpeza do
+  // owner de midia, como antes). Falha de upload nao grava linha alguma.
+  const rows = [];
   for (const [index, file] of files.entries()) {
     const asset = await mediaService.uploadMediaAsset(ownerProfileId, file, "business_gallery");
-    const { error } = await supabase.from("business_gallery").insert({
+    rows.push({
       business_id: businessDataId,
       image_url: asset.reference,
       display_order: nextOrder + index,
       is_featured: existing.length === 0 && index === 0,
     });
-    if (error) throw error;
+  }
+  const { data: inserted, error } = await supabase
+    .from("business_gallery")
+    .insert(rows)
+    .select("id");
+  if (error) throw error;
+  if (!Array.isArray(inserted) || inserted.length !== rows.length) {
+    throw new Error("Nao foi possivel adicionar as fotos a galeria.");
   }
 }
 
@@ -72,14 +82,41 @@ async function remove(businessDataId: string, photoId: string): Promise<void> {
       .select("id")
       .eq("business_id", businessDataId)
       .order("display_order", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .limit(1)
       .maybeSingle();
-    if (nextError) throw nextError;
-    if (nextPhoto?.id) await setFeatured(businessDataId, nextPhoto.id);
+    if (nextError) {
+      throw new Error(
+        "Foto removida, mas não foi possível definir a nova foto de capa. Recarregue a galeria.",
+      );
+    }
+    if (nextPhoto?.id) {
+      try {
+        await setFeatured(businessDataId, nextPhoto.id);
+      } catch {
+        // A foto ja saiu: reportar "nao removida" faria o dono tentar de
+        // novo e receber "nao encontrada". Sucesso parcial dito como tal.
+        throw new Error(
+          "Foto removida, mas não foi possível definir a nova foto de capa. Recarregue a galeria.",
+        );
+      }
+    }
   }
 }
 
 async function setFeatured(businessDataId: string, photoId: string): Promise<void> {
+  // Sem transacao no browser (broker pos-#660): ler a capa atual antes
+  // para poder compensar se desmarcar as outras falhar — sem isto a
+  // galeria fica com duas capas e a vitrine escolhe pela ordem antiga.
+  const { data: priorFeatured, error: priorError } = await supabase
+    .from("business_gallery")
+    .select("id")
+    .eq("business_id", businessDataId)
+    .eq("is_featured", true);
+  if (priorError) throw priorError;
+  const priorIds = (priorFeatured ?? []).map((photo) => photo.id);
+
   const { data: featured, error: featureError } = await supabase
     .from("business_gallery")
     .update({ is_featured: true })
@@ -97,24 +134,71 @@ async function setFeatured(businessDataId: string, photoId: string): Promise<voi
     .update({ is_featured: false })
     .eq("business_id", businessDataId)
     .neq("id", photoId);
-  if (error) throw error;
+  if (error) {
+    // Compensacao best-effort: restaurar o conjunto de capas anterior.
+    // Se a compensacao tambem falhar, o erro original segue sendo o
+    // reportado e o refresh da tela mostra o estado real.
+    try {
+      if (!priorIds.includes(photoId)) {
+        await supabase
+          .from("business_gallery")
+          .update({ is_featured: false })
+          .eq("business_id", businessDataId)
+          .eq("id", photoId);
+      }
+      for (const priorId of priorIds) {
+        if (priorId === photoId) continue;
+        await supabase
+          .from("business_gallery")
+          .update({ is_featured: true })
+          .eq("business_id", businessDataId)
+          .eq("id", priorId);
+      }
+    } catch {
+      // best-effort: nao mascarar o erro original
+    }
+    throw error;
+  }
 }
 
 async function reorder(businessDataId: string, orderedIds: string[]): Promise<void> {
-  const results = await Promise.allSettled(orderedIds.map(async (photoId, displayOrder) => {
+  // Contrato broker (onda 16): orderedIds tem de ser permutacao exata das
+  // fotos atuais. Sem transacao no browser, pre-validar antes de qualquer
+  // UPDATE evita a ordem furada parcial do allSettled; divergencia = a
+  // galeria mudou em outra aba, recarregar em vez de gravar por cima.
+  const current = await list(businessDataId);
+  const currentIds = new Set(current.map((photo) => photo.id));
+  if (
+    orderedIds.length !== current.length ||
+    new Set(orderedIds).size !== orderedIds.length ||
+    orderedIds.some((photoId) => !currentIds.has(photoId))
+  ) {
+    throw new Error(
+      "A galeria mudou; recarregue as fotos antes de reordenar.",
+    );
+  }
+  let applied = 0;
+  for (const [displayOrder, photoId] of orderedIds.entries()) {
     const { data, error } = await supabase
       .from("business_gallery")
       .update({ display_order: displayOrder })
       .eq("business_id", businessDataId)
       .eq("id", photoId)
       .select("id");
-    if (error) throw error;
-    if (!Array.isArray(data) || data.length === 0) {
+    if (error || !Array.isArray(data) || data.length === 0) {
+      // Sem transacao: parte da ordem pode ja ter sido gravada. Dizer
+      // "parcialmente" evita o dono assumir que nada mudou; a proxima
+      // reordenacao continua valida (permutacao exata do estado atual).
+      if (applied > 0) {
+        throw new Error(
+          "A ordem foi aplicada parcialmente; recarregue as fotos e tente de novo.",
+        );
+      }
+      if (error) throw error;
       throw new Error("Foto nao encontrada ou sem permissao para reordenar.");
     }
-  }));
-  const failure = results.find((result) => result.status === "rejected");
-  if (failure?.status === "rejected") throw failure.reason;
+    applied += 1;
+  }
 }
 
 export const businessGalleryService = {

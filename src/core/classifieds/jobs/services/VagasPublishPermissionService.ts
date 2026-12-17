@@ -1,7 +1,10 @@
 import { RoleService } from "@/core/authorization/services/RoleService";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { ProfileMembersService } from "@/core/profiles/services/multi-profile/profileMembersService";
-import { supabase } from "@/integrations/supabase";
+import {
+  getBusinessJobPostingStateByProfileId,
+  type BusinessJobPostingState,
+} from "@/core/business/services/businessIdentity.read";
 import { logger } from "@/shared/utils/logger";
 
 export type VagaPublishDeniedReason =
@@ -123,21 +126,13 @@ export class VagasPublishPermissionService {
         return this.denied("INSUFFICIENT_PROFILE_ROLE", isAdmin);
       }
 
-      const { data: businessData, error: businessError } = await supabase
-        .from("business_data")
-        .select("id, business_name, status, can_post_vagas")
-        .eq("profile_id", activeProfileId)
-        .maybeSingle();
-      const businessDataTyped = businessData as
-        | {
-            id?: string;
-            business_name?: string | null;
-            status?: string | null;
-            can_post_vagas?: boolean | null;
-          }
-        | null;
-
-      if (businessError) {
+      // Leitura tipada na fonte unica (core/business, onda 18): a regra
+      // can_post_vagas/status e do dominio Empresas; vagas so pergunta.
+      let businessDataTyped: BusinessJobPostingState | null;
+      try {
+        businessDataTyped =
+          await getBusinessJobPostingStateByProfileId(activeProfileId);
+      } catch (businessError) {
         logger.error(
           "[VagasPublishPermissionService] Erro ao carregar business_data",
           businessError,
@@ -157,7 +152,7 @@ export class VagasPublishPermissionService {
         return this.denied("BUSINESS_INACTIVE", isAdmin);
       }
 
-      if (!isAdmin && businessDataTyped?.can_post_vagas === false) {
+      if (!isAdmin && businessDataTyped?.canPostVagas === false) {
         return this.denied("BUSINESS_POSTING_DISABLED", isAdmin);
       }
 
@@ -168,8 +163,8 @@ export class VagasPublishPermissionService {
           ? "Permissão liberada (admin)."
           : "Permissão liberada para publicar vagas.",
         activeProfileId,
-        businessId: businessDataTyped?.id ?? undefined,
-        businessName: businessDataTyped?.business_name ?? undefined,
+        businessId: businessDataTyped?.businessDataId ?? undefined,
+        businessName: businessDataTyped?.businessName ?? undefined,
       };
     } catch (error) {
       logger.error("[VagasPublishPermissionService] Erro inesperado", error);

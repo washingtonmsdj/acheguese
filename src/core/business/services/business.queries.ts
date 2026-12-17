@@ -22,18 +22,26 @@ import {
   sanitizeSearchQuery,
   isValidSlug,
 } from "./validators";
-import {
-  mapBusinessDataToBusiness,
-  mapProductRecordToProduct,
-} from "./business.mappers";
+import { mapBusinessDataToBusiness } from "./business.mappers";
 import type {
   Business,
   BusinessFilters,
   BusinessDataWithProfiles,
   Product,
-  ProductRecord,
 } from "../types";
 import type { TerritoryFilter } from "@/core/location/types";
+import {
+  businessCatalogService,
+  type BusinessCatalogItem,
+} from "./businessCatalogService";
+import {
+  listBusinessGalleryPhotos,
+  toPublicGalleryImageUrls,
+} from "./businessGallery.read";
+import {
+  PUBLIC_BUSINESS_ROLES,
+  PUBLIC_BUSINESS_STATUS,
+} from "../constants/businessVisibility";
 
 interface QueryError {
   message?: string | null;
@@ -79,8 +87,6 @@ export class BusinessNotFoundError extends Error {
     this.name = "BusinessNotFoundError";
   }
 }
-
-type BusinessServiceRow = Record<string, unknown>;
 
 interface BusinessCommunityLinkEligibilityRow {
   id: string;
@@ -150,208 +156,30 @@ const BUSINESS_CANONICAL_RELATIONS_SELECT = `
   )
 `;
 
-/**
- * Buscar empresas (com filtros)
- * ETAPA 9: Carrega relações canônicas quando disponíveis
- */
-export async function getBusinesses(
-  filters: BusinessFilters = {},
-): Promise<Business[]> {
-  try {
-    // Check if table exists first
-    const { error: checkError } = await supabase
-      .from("business_data")
-      .select("profile_id")
-      .limit(1);
-
-    if (checkError) {
-      logger.warn(
-        " business_data table not accessible, returning empty array:",
-        extractErrorMessage(checkError),
-      );
-      return [];
-    }
-
-    let query = supabase
-      .from("business_data")
-      .select(`*, ${BUSINESS_CANONICAL_RELATIONS_SELECT}`)
-      .eq("status", "active")
-      .in("business_role", ["standalone", "branch"]);
-
-    // Aplicar filtros
-    if (filters.category && filters.category !== "todos") {
-      query = (
-        query as unknown as {
-          eq: (field: string, value: string) => typeof query;
-        }
-      ).eq("category", filters.category);
-    }
-
-    if (filters.search) {
-      const sanitizedSearch = sanitizeForILike(filters.search);
-      if (sanitizedSearch) {
-        query = (
-          query as unknown as { or: (condition: string) => typeof query }
-        ).or(
-          `business_name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
-        );
-      }
-    }
-
-    if (filters.neighborhood) {
-      query = (
-        query as unknown as {
-          eq: (field: string, value: string) => typeof query;
-        }
-      ).eq("metadata->>neighborhood", filters.neighborhood);
-    }
-
-    if (filters.hasDelivery) {
-      query = (
-        query as unknown as {
-          eq: (field: string, value: string) => typeof query;
-        }
-      ).eq("metadata->>tem_delivery", "true");
-    }
-
-    // SSOT - Filtro territorial usando utilitário compartilhado
-    if (filters.territoryFilter) {
-      applyTerritoryFilter(
-        query as unknown as {
-          eq: (field: string, value: string) => unknown;
-          in: (field: string, values: string[]) => unknown;
-        },
-        filters.territoryFilter,
-      );
-    }
-
-    // Ordenação
-    switch (filters.sortBy) {
-      case "rating":
-        query = (
-          query as unknown as {
-            order: (
-              field: string,
-              opts: { ascending: boolean },
-            ) => typeof query;
-          }
-        ).order("rating", { ascending: false });
-        break;
-      case "recommendations_count":
-        query = (
-          query as unknown as {
-            order: (
-              field: string,
-              opts: { ascending: boolean },
-            ) => typeof query;
-          }
-        ).order("recommendations_count", { ascending: false });
-        query = (
-          query as unknown as {
-            order: (
-              field: string,
-              opts: { ascending: boolean },
-            ) => typeof query;
-          }
-        ).order("rating", { ascending: false });
-        break;
-      case "name":
-        query = (
-          query as unknown as {
-            order: (
-              field: string,
-              opts: { ascending: boolean },
-            ) => typeof query;
-          }
-        ).order("business_name", { ascending: true });
-        break;
-      default:
-        query = (
-          query as unknown as {
-            order: (
-              field: string,
-              opts: { ascending: boolean },
-            ) => typeof query;
-          }
-        ).order("created_at", { ascending: false });
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      logger.warn(
-        " Error fetching businesses:",
-        extractErrorMessage(error),
-      );
-      return [];
-    }
-
-    // Fetch profiles separately to avoid join issues
-    const profileIds =
-      ((data as Array<{ profile_id: string }>) || [])
-        .map((d) => d.profile_id)
-        .filter(Boolean) || [];
-    const profilesMap = new Map<string, { id: string; name: string }>();
-
-    if (profileIds.length > 0) {
-      // Importação dinâmica para evitar circular dependency
-      const profilesData = await profileService.getProfilesByIds(profileIds);
-      profilesData.forEach((p: { id: string; name: string }) =>
-        profilesMap.set(p.id, p),
-      );
-    }
-
-    const businesses = ((data as BusinessDataWithProfiles[]) || []).map((d) =>
-      mapBusinessDataToBusiness({
-        ...d,
-        profiles: profilesMap.get(d.profile_id) || {
-          id: d.profile_id,
-          name:
-            (d as unknown as { business_name?: string }).business_name ||
-            "Empresa",
-        },
-      } as BusinessDataWithProfiles),
-    );
-
-    return businesses;
-  } catch (error) {
-    const message = extractErrorMessage(error);
-    logger.warn(" Unexpected error in getBusinesses:", message);
-    return [];
-  }
-}
-
 export async function getLaunchVisibleBusinessProfileIds(
   profileIds: readonly string[],
 ): Promise<Set<string>> {
   const uniqueProfileIds = [...new Set(profileIds.filter(Boolean))];
   if (uniqueProfileIds.length === 0) return new Set();
 
-  try {
-    const { data, error } = await supabase
-      .from("public_business_search")
-      .select("profile_id")
-      .in("profile_id", uniqueProfileIds);
-    if (error) {
-      logger.error(
-        "[BusinessQueries] launch-visible profile lookup failed",
-        error,
-      );
-      return new Set();
-    }
-
-    return new Set(
-      (data ?? [])
-        .map((row) => row.profile_id)
-        .filter((profileId): profileId is string => Boolean(profileId)),
-    );
-  } catch (error) {
+  const { data, error } = await supabase
+    .from("public_business_search")
+    .select("profile_id")
+    .in("profile_id", uniqueProfileIds)
+    .in("business_role", [...PUBLIC_BUSINESS_ROLES]);
+  if (error) {
     logger.error(
       "[BusinessQueries] launch-visible profile lookup failed",
       error,
     );
-    return new Set();
+    throw error;
   }
+
+  return new Set(
+    (data ?? [])
+      .map((row) => row.profile_id)
+      .filter((profileId): profileId is string => Boolean(profileId)),
+  );
 }
 
 /**
@@ -395,7 +223,7 @@ export async function getBusinessesList(
     let query = supabase
       .from("public_business_search")
       .select(PUBLIC_BUSINESS_LIST_SELECT)
-      .in("business_role", ["standalone", "branch"]);
+      .in("business_role", [...PUBLIC_BUSINESS_ROLES]);
 
     // Aplicar filtros
     if (category && category !== "todos") {
@@ -550,83 +378,6 @@ export async function getBusinessesList(
   }
 }
 
-export async function getRecentBusinesses(
-  limit = 10,
-): Promise<Array<{ id: string; name: string; created_at: string }>> {
-  try {
-    const safeLimit = Math.max(1, Math.min(limit, 50));
-    const { data, error } = await supabase
-      .from("business_data")
-      .select("profile_id, business_name, created_at")
-      .eq("status", "active")
-      .in("business_role", ["standalone", "branch"])
-      .order("created_at", { ascending: false })
-      .limit(safeLimit);
-
-    if (error) {
-      logger.error("Error fetching recent businesses", error);
-      return [];
-    }
-
-    return ((data as unknown[]) || []).map((row) => {
-      const business = row as {
-        profile_id?: string | null;
-        business_name?: string | null;
-        created_at?: string | null;
-      };
-
-      return {
-        id: business.profile_id ?? "",
-        name: business.business_name ?? "Empresa",
-        created_at: business.created_at ?? "",
-      };
-    });
-  } catch (error) {
-    logger.error("Error in getRecentBusinesses", error as Error);
-    return [];
-  }
-}
-
-/**
- * Buscar perfil básico da empresa (para URLs e metadados)
- */
-export async function getBusinessProfile(id: string): Promise<{
-  slug: string;
-  nicho: string;
-  city: string;
-  neighborhood: string;
-  is_premium: boolean;
-} | null> {
-  try {
-    const { data, error } = await supabase
-      .from("business_data")
-      .select("slug, category, metadata, is_premium")
-      .eq("profile_id", id)
-      .single();
-
-    if (error || !data) return null;
-
-    const typedData = data as {
-      slug?: string;
-      category?: string;
-      is_premium?: boolean;
-      metadata?: { city?: string; neighborhood?: string };
-    };
-    const metadata = typedData.metadata || {};
-
-    return {
-      slug: typedData.slug || "",
-      nicho: typedData.category || "",
-      city: metadata.city || "",
-      neighborhood: metadata.neighborhood || "",
-      is_premium: typedData.is_premium || false,
-    };
-  } catch (error) {
-    logger.error("Error fetching business profile:", error);
-    return null;
-  }
-}
-
 /**
  * Buscar empresa por ID
  * ETAPA 9: Carrega relações canônicas
@@ -685,7 +436,7 @@ export async function getBusinessDataIdByProfileId(
       .from("business_data")
       .select("id, business_role, updated_at")
       .eq("profile_id", profileId)
-      .in("business_role", ["standalone", "branch"])
+      .in("business_role", [...PUBLIC_BUSINESS_ROLES])
       .order("updated_at", { ascending: false })
       .limit(1);
 
@@ -717,7 +468,7 @@ export async function isBusinessCommunityLinkEligibleByDataId(
       .from<BusinessCommunityLinkEligibilityRow>("business_data")
       .select("id, status")
       .eq("id", businessDataId)
-      .eq("status", "active")
+      .eq("status", PUBLIC_BUSINESS_STATUS)
       .maybeSingle();
 
     if (error) {
@@ -755,7 +506,7 @@ export async function getBusinessBySlug(slug: string): Promise<{
       .from("business_data")
       .select("id, profile_id, slug, business_name, is_premium")
       .eq("slug", slug)
-      .eq("status", "active")
+      .eq("status", PUBLIC_BUSINESS_STATUS)
       .maybeSingle();
 
     if (error) throw error;
@@ -825,7 +576,8 @@ export async function getBusinessesByIds(ids: string[]): Promise<
         )
       `,
       )
-      .in("profile_id", ids);
+      .in("profile_id", ids)
+      .in("business_role", [...PUBLIC_BUSINESS_ROLES]);
 
     if (error) throw error;
 
@@ -887,13 +639,13 @@ export async function searchBusinessesByName(
     const { data, error } = await supabase
       .from("business_data")
       .select("profile_id, business_name, category")
-      .eq("status", "active")
+      .eq("status", PUBLIC_BUSINESS_STATUS)
       .ilike("business_name", `%${sanitizedQuery}%`)
       .limit(limit);
 
     if (error) {
       logger.error("Error searching businesses by name", error, { query });
-      return [];
+      throw error;
     }
 
     return ((data as unknown[]) || []).map((b: unknown) => {
@@ -912,29 +664,50 @@ export async function searchBusinessesByName(
     logger.error("Error searching businesses by name", error as Error, {
       query,
     });
-    return [];
+    throw error;
   }
 }
 
 /**
- * Obter produtos de uma empresa
+ * Projecao publica pura do item tipado do catalogo (sem remapear coluna
+ * de banco: destaque/promocao/preco promocional/estoque ja vem traduzidos
+ * da fonte unica). Semantica legada preservada: preco ausente vira 0 no
+ * contrato Product e preco promocional 0/ausente vira undefined.
+ */
+export function toPublicProduct(
+  item: BusinessCatalogItem,
+  profileId: string,
+): Product {
+  return {
+    id: item.id,
+    profile_id: profileId,
+    name: item.name,
+    description: item.description,
+    price: item.price ?? 0,
+    promotional_price: item.promotionalPrice || undefined,
+    image_url: item.image || undefined,
+    category: item.category,
+    stock: item.stock ?? undefined,
+    active: item.active,
+    featured: item.featured,
+    promotion: item.promotion,
+    created_at: item.createdAt,
+  };
+}
+
+/**
+ * Produtos publicos de uma empresa (profile_id), mais recentes primeiro,
+ * inativos preservados (quem exibe decide). Delega a fonte tipada unica
+ * do catalogo (businessCatalogService.listProducts); nao manter
+ * query/mapper paralelo aqui. Erro propaga (erro != vazio).
  */
 export async function getProducts(businessId: string): Promise<Product[]> {
-  // Validação
   if (!isValidBusinessId(businessId)) {
     throw new Error("ID de empresa inválido");
   }
-
   try {
-    const { data, error } = await businessQueriesDb
-      .from<ProductRecord>("business_products")
-      .select("*")
-      .eq("profile_id", businessId)
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-
-    return (data || []).map(mapProductRecordToProduct);
+    const items = await businessCatalogService.listProducts(businessId);
+    return items.map((item) => toPublicProduct(item, businessId));
   } catch (error) {
     const message = extractErrorMessage(error);
     throw new Error(`Erro ao buscar produtos: ${message}`);
@@ -942,14 +715,15 @@ export async function getProducts(businessId: string): Promise<Product[]> {
 }
 
 /**
- * Buscar página de produtos ativos
+ * Pagina da vitrine publica de produtos (so ativos, destaque >
+ * categoria > nome). Delega a fonte tipada unica do catalogo
+ * (businessCatalogService.listProductsPage). Erro propaga.
  */
 export async function getProductsPage(
   businessId: string,
   page: number,
   pageSize: number,
 ): Promise<Product[]> {
-  // Validação
   if (!isValidBusinessId(businessId)) {
     throw new Error("ID de empresa inválido");
   }
@@ -959,45 +733,33 @@ export async function getProductsPage(
   if (!isValidPageSize(pageSize)) {
     throw new Error("Tamanho de página inválido");
   }
-
-  const from = page * pageSize;
-  const to = from + pageSize - 1;
-
-  const { data, error } = await businessQueriesDb
-    .from<ProductRecord>("business_products")
-    .select("*")
-    .eq("profile_id", businessId)
-    .eq("ativo", true)
-    .order("destaque", { ascending: false })
-    .order("categoria", { ascending: true })
-    .order("nome", { ascending: true })
-    .range(from, to);
-
-  if (error) {
+  try {
+    const items = await businessCatalogService.listProductsPage(
+      businessId,
+      page,
+      pageSize,
+    );
+    return items.map((item) => toPublicProduct(item, businessId));
+  } catch (error) {
     throw new Error(
       `Erro ao buscar página de produtos: ${extractErrorMessage(error)}`,
     );
   }
-
-  return (data || []).map(mapProductRecordToProduct);
 }
 
 /**
- * Buscar serviços de uma empresa
+ * Servicos publicos de uma empresa (profile_id).
+ * Delega a fonte tipada unica do catalogo (businessCatalogService);
+ * nao manter query/mapper paralelo aqui. Erro propaga (erro != vazio).
  */
-export async function getServices(businessId: string): Promise<unknown[]> {
+export async function getServices(
+  profileId: string,
+): Promise<BusinessCatalogItem[]> {
   try {
-    const { data, error } = await businessQueriesDb
-      .from<BusinessServiceRow>("business_services")
-      .select("*")
-      .eq("business_id", businessId)
-      .order("name");
-
-    if (error) throw error;
-    return data || [];
+    return await businessCatalogService.listServices(profileId);
   } catch (error) {
     logger.error("Error fetching business services:", error);
-    return [];
+    throw error;
   }
 }
 
@@ -1023,13 +785,14 @@ export async function getSimilarBusinesses(
       `,
       )
       .eq("category", category)
-      .eq("status", "active")
+      .eq("status", PUBLIC_BUSINESS_STATUS)
+      .in("business_role", [...PUBLIC_BUSINESS_ROLES])
       .neq("profile_id", profileId)
       .limit(limit);
 
     if (error) {
       logger.error("Error fetching similar businesses:", error);
-      return [];
+      throw error;
     }
 
     return ((data as unknown[]) || []).map((item: unknown) => {
@@ -1053,32 +816,22 @@ export async function getSimilarBusinesses(
     });
   } catch (error) {
     logger.error("Error in getSimilarBusinesses:", error);
-    return [];
+    throw error;
   }
 }
 
 /**
- * Buscar galeria de imagens
+ * Galeria publica (URLs, destaque primeiro).
+ * Leitura delega a fonte tipada unica (businessGallery.read), a mesma da
+ * gestao; aqui fica so a resolucao de identidade: tenta o id recebido e,
+ * se vazio, resolve profile_id -> business_data.id (FK real da galeria).
+ * Erro propaga (erro != vazio); vazio genuino continua [].
  */
 export async function getGallery(businessId: string): Promise<string[]> {
   try {
-    const { data, error } = await supabase
-      .from("business_gallery")
-      .select("image_url")
-      .eq("business_id", businessId)
-      .order("is_featured", { ascending: false })
-      .order("display_order", { ascending: true })
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      logger.error("Error fetching business gallery:", error);
-      return [];
-    }
-
-    const directImages = ((data as Array<{ image_url?: string }>) || [])
-      .map((item) => item.image_url)
-      .filter((url): url is string => Boolean(url));
-
+    const directImages = toPublicGalleryImageUrls(
+      await listBusinessGalleryPhotos(businessId),
+    );
     if (directImages.length > 0) {
       return directImages;
     }
@@ -1088,27 +841,11 @@ export async function getGallery(businessId: string): Promise<string[]> {
       return [];
     }
 
-    const { data: fallbackData, error: fallbackError } = await supabase
-      .from("business_gallery")
-      .select("image_url")
-      .eq("business_id", businessDataId)
-      .order("is_featured", { ascending: false })
-      .order("display_order", { ascending: true })
-      .order("created_at", { ascending: true });
-
-    if (fallbackError) {
-      logger.error(
-        "Error fetching business gallery by profile fallback:",
-        fallbackError,
-      );
-      return [];
-    }
-
-    return ((fallbackData as Array<{ image_url?: string }>) || [])
-      .map((item) => item.image_url)
-      .filter((url): url is string => Boolean(url));
+    return toPublicGalleryImageUrls(
+      await listBusinessGalleryPhotos(businessDataId),
+    );
   } catch (error) {
     logger.error("Error in getGallery:", error);
-    return [];
+    throw error;
   }
 }

@@ -21,6 +21,7 @@ interface AnswerFormProps {
   showMention: boolean;
   mentionSearch: string;
   mentionResults: AnswerMentionResult[];
+  mentionError?: "erro" | "parcial" | null;
   selectedPro: string | null;
   selectedBiz: string | null;
   onAnswerTextChange: (text: string) => void;
@@ -37,6 +38,7 @@ export function AnswerForm({
   showMention,
   mentionSearch,
   mentionResults,
+  mentionError = null,
   selectedPro,
   selectedBiz,
   onAnswerTextChange,
@@ -57,6 +59,13 @@ export function AnswerForm({
             onChange={(e) => onMentionSearchChange(e.target.value)}
             className="h-8 text-xs"
           />
+          {mentionError && (
+            <p role="alert" className="text-xs text-destructive">
+              {mentionError === "erro"
+                ? "Não foi possível buscar indicações agora. Tente de novo."
+                : "Parte das indicações pode estar faltando — busca parcialmente indisponível."}
+            </p>
+          )}
           {mentionResults.length > 0 && (
             <div className="max-h-32 overflow-y-auto space-y-1">
               {mentionResults.map((result) => (

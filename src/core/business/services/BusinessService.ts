@@ -18,7 +18,6 @@ export {
 export {
   getBusinessesList,
   BusinessNotFoundError,
-  getBusinessProfile,
   getBusinessById,
   getBusinessDataIdByProfileId,
   isBusinessCommunityLinkEligibleByDataId,
@@ -34,6 +33,15 @@ export {
   getGallery,
 } from "./business.queries";
 
+// Re-exports de identidade/permissao (fonte unica businessIdentity.read)
+export {
+  resolveBusinessDataIdFromProfileId,
+  resolveBusinessProfileIdsFromDataIds,
+  getBusinessFavoritesCountByDataId,
+  getBusinessJobPostingStateByProfileId,
+} from "./businessIdentity.read";
+export type { BusinessJobPostingState } from "./businessIdentity.read";
+
 export type { BusinessCreationReceipt, BusinessUpdateReceipt } from "./business.mutations";
 export { BusinessBrokerOutcomeUnknownError } from "./BusinessBrokerOutcomeUnknownError";
 
@@ -42,7 +50,6 @@ export {
   createBusiness,
   updateBusiness,
   deleteBusiness,
-  createProduct,
   incrementViews,
 } from "./business.mutations";
 
@@ -104,7 +111,6 @@ export type {
   BusinessMetadata,
   Product,
   ProductRecord,
-  CreateProductInput,
   Review,
   ReviewRecord,
   ReviewWithUser,
@@ -114,6 +120,7 @@ import * as BusinessMappers from "./business.mappers";
 import * as BusinessQueries from "./business.queries";
 import * as BusinessMutations from "./business.mutations";
 import * as BusinessAdmin from "./business.admin";
+import * as BusinessIdentity from "./businessIdentity.read";
 import type { Business, BusinessFilters } from "../types";
 
 const PUBLIC_BUSINESS_COMPAT_PAGE_SIZE = 100;
@@ -178,7 +185,6 @@ export class BusinessService {
   static getBusinessesList = BusinessQueries.getBusinessesList;
   static getLaunchVisibleBusinessProfileIds =
     BusinessQueries.getLaunchVisibleBusinessProfileIds;
-  static getBusinessProfile = BusinessQueries.getBusinessProfile;
   static getBusinessById = BusinessQueries.getBusinessById;
   static getBusinessDataIdByProfileId =
     BusinessQueries.getBusinessDataIdByProfileId;
@@ -195,6 +201,14 @@ export class BusinessService {
   static getServices = BusinessQueries.getServices;
   static getSimilarBusinesses = BusinessQueries.getSimilarBusinesses;
   static getGallery = BusinessQueries.getGallery;
+  static resolveBusinessDataIdFromProfileId =
+    BusinessIdentity.resolveBusinessDataIdFromProfileId;
+  static resolveBusinessProfileIdsFromDataIds =
+    BusinessIdentity.resolveBusinessProfileIdsFromDataIds;
+  static getBusinessFavoritesCountByDataId =
+    BusinessIdentity.getBusinessFavoritesCountByDataId;
+  static getBusinessJobPostingStateByProfileId =
+    BusinessIdentity.getBusinessJobPostingStateByProfileId;
   static async getRecentBusinesses(
     limit = 10,
   ): Promise<Array<{ id: string; name: string; created_at: string }>> {
@@ -215,7 +229,6 @@ export class BusinessService {
   static createBusiness = BusinessMutations.createBusiness;
   static updateBusiness = BusinessMutations.updateBusiness;
   static deleteBusiness = BusinessMutations.deleteBusiness;
-  static createProduct = BusinessMutations.createProduct;
   static incrementViews = BusinessMutations.incrementViews;
 
   // ===== ADMIN =====

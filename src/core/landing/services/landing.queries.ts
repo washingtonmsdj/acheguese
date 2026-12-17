@@ -344,8 +344,10 @@ export async function getVerifiedBusinesses(limit: number = 6): Promise<Verified
         geographic_path: business.geographic_path || '',
       }));
   } catch (error) {
+    // Erro != vazio (onda 21): quem chama decide o estado de erro;
+    // [] aqui fazia outage parecer "nenhuma empresa verificada".
     logger.error('landing.queries.getVerifiedBusinesses', error);
-    return [];
+    throw error;
   }
 }
 
@@ -375,7 +377,7 @@ export async function getNationalBusinesses(limit: number = 6): Promise<National
 
     if (error) {
       logger.error('landing.queries.getNationalBusinesses', error);
-      return [];
+      throw error;
     }
 
     return ((data || []) as Array<{
@@ -402,7 +404,7 @@ export async function getNationalBusinesses(limit: number = 6): Promise<National
     }));
   } catch (error) {
     logger.error('landing.queries.getNationalBusinesses', error);
-    return [];
+    throw error;
   }
 }
 

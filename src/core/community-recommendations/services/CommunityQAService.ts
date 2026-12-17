@@ -454,16 +454,41 @@ export class CommunityQAService {
 
   // ── Menções ────────────────────────────────────────────────────────────────
 
-  static async searchMentions(query: string): Promise<MentionResult[]> {
-    if (query.length < 2) return [];
-    try {
-      const [professionals, businesses] = await Promise.all([
-        ProfessionalService.searchProfessionals(query),
-        BusinessService.searchBusinessesByName(query),
-      ]);
-      const typedProfessionals = professionals as MentionProfessional[];
-      const typedBusinesses = businesses as MentionBusiness[];
-      return [
+  /**
+   * Erro != vazio (onda 21): falha de uma fonte nao apaga a outra nem
+   * vira "nenhuma mencao" silencioso — retorna o parcial com
+   * `partialError: true` p/ a UI avisar; se as duas falham, rejeita.
+   * (A busca de profissionais ainda achata o proprio erro em [] em
+   * professional.queries — residual do dono professional/search.)
+   */
+  static async searchMentions(
+    query: string,
+  ): Promise<{ results: MentionResult[]; partialError: boolean }> {
+    if (query.length < 2) return { results: [], partialError: false };
+    const [professionalsResult, businessesResult] = await Promise.allSettled([
+      ProfessionalService.searchProfessionals(query),
+      BusinessService.searchBusinessesByName(query),
+    ]);
+    const failures = [professionalsResult, businessesResult].filter(
+      (r): r is PromiseRejectedResult => r.status === "rejected",
+    );
+    for (const failure of failures) {
+      trackError(new Error("Error searching mentions"), {
+        component: "CommunityQAService",
+        action: "searchMentions",
+        metadata: { query, error: failure.reason },
+      });
+    }
+    if (failures.length === 2) throw failures[0].reason;
+    const typedProfessionals = (
+      professionalsResult.status === "fulfilled" ? professionalsResult.value : []
+    ) as MentionProfessional[];
+    const typedBusinesses = (
+      businessesResult.status === "fulfilled" ? businessesResult.value : []
+    ) as MentionBusiness[];
+    return {
+      partialError: failures.length > 0,
+      results: [
         ...typedProfessionals.map((p) => ({
           id: p.id, name: p.name, type: "professional" as const,
           category: p.category, service: p.service, rating: p.rating,
@@ -472,15 +497,8 @@ export class CommunityQAService {
           id: b.id, name: b.name, type: "business" as const,
           category: b.category, slug: b.slug, neighborhood: b.neighborhood,
         })),
-      ];
-    } catch (error) {
-      trackError(new Error("Error searching mentions"), {
-        component: "CommunityQAService",
-        action: "searchMentions",
-        metadata: { query, error },
-      });
-      return [];
-    }
+      ],
+    };
   }
 }
 

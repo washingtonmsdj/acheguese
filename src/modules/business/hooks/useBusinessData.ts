@@ -31,15 +31,19 @@ export function useBusinessData(idOrSlug: string) {
   const { products, isLoading: productsLoading } = useBusinessProducts(
     business?.id,
   );
-  const { services, isLoading: servicesLoading } = useBusinessServices(
-    business?.id,
-  );
+  const {
+    services,
+    isLoading: servicesLoading,
+    error: servicesError,
+  } = useBusinessServices(business?.id);
   const { reviews, isLoading: reviewsLoading } = useBusinessReviews(
     business?.id,
   );
-  const { gallery, isLoading: galleryLoading } = useBusinessGallery(
-    business?.id,
-  );
+  const {
+    gallery,
+    isLoading: galleryLoading,
+    error: galleryError,
+  } = useBusinessGallery(business?.id);
 
   const isLoading =
     businessLoading ||
@@ -64,6 +68,9 @@ export function useBusinessData(idOrSlug: string) {
     gallery: gallery || [],
     isLoading,
     error: businessError,
+    // Aditivos: falha de servicos/galeria nao vira lista vazia silenciosa.
+    servicesError,
+    galleryError,
     averageRating,
     totalReviews,
   };

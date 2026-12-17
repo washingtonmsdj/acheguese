@@ -1,32 +1,38 @@
-import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { BusinessService } from "@/core/business/services/BusinessService";
-import { logger } from "@/shared/utils/logger";
 
-export function useBusinessGallery(businessId: string | undefined) {
-  const [gallery, setGallery] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+interface UseBusinessGalleryReturn {
+  gallery: string[];
+  isLoading: boolean;
+  isError: boolean;
+  error: Error | null;
+  refetch: () => void;
+}
 
-  useEffect(() => {
-    async function fetchGallery() {
-      if (!businessId) {
-        setGallery([]);
-        return;
-      }
+/**
+ * Galeria publica. Mesmo padrao de useBusinessProducts/useBusinessReviews:
+ * erro exposto (falha de consulta != galeria vazia), sem achatar em [].
+ * Nao confundir com o homonimo de gestao em dashboard/hooks.
+ */
+export function useBusinessGallery(
+  businessId: string | undefined,
+): UseBusinessGalleryReturn {
+  const query = useQuery({
+    queryKey: ["business", "gallery", businessId || ""],
+    queryFn: async () => {
+      if (!businessId) return [];
+      return await BusinessService.getGallery(businessId);
+    },
+    enabled: !!businessId,
+    staleTime: 5 * 60 * 1000,
+    retry: 2,
+  });
 
-      setIsLoading(true);
-      try {
-        const images = await BusinessService.getGallery(businessId);
-        setGallery(images);
-      } catch (err) {
-        logger.error("Erro na busca da galeria:", err);
-        setGallery([]);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchGallery();
-  }, [businessId]);
-
-  return { gallery, isLoading };
+  return {
+    gallery: query.data || [],
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }

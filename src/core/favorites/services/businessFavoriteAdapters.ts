@@ -1,41 +1,21 @@
-import { supabase } from "@/integrations/supabase";
-import { isValidUUID } from "@/shared/utils/validation";
+import {
+  resolveBusinessDataIdFromProfileId,
+  resolveBusinessProfileIdsFromDataIds,
+} from "@/core/business/services/businessIdentity.read";
 
+/**
+ * Adaptadores de identidade de favoritos: delegam a fonte unica em
+ * `core/business` (businessIdentity.read, onda 18). Favoritos nao le
+ * `business_data` direto; nomes/contratos preservados p/ os chamadores.
+ */
 export async function resolveBusinessDataIdFromProfile(
   businessProfileId: string,
 ): Promise<string | null> {
-  if (!isValidUUID(businessProfileId)) return null;
-
-  const { data, error } = await supabase
-    .from("business_data")
-    .select("id")
-    .eq("profile_id", businessProfileId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return typeof data?.id === "string" ? data.id : null;
+  return resolveBusinessDataIdFromProfileId(businessProfileId);
 }
 
 export async function resolveBusinessProfileIdsByDataIds(
   businessDataIds: string[],
 ): Promise<string[]> {
-  const validIds = businessDataIds.filter((businessId) => isValidUUID(businessId));
-  if (validIds.length === 0) return [];
-
-  const { data: businesses, error: businessesError } = await supabase
-    .from("business_data")
-    .select("id, profile_id")
-    .in("id", validIds);
-
-  if (businessesError) throw businessesError;
-
-  const profileIdByBusinessDataId = new Map(
-    (businesses ?? [])
-      .filter((row) => isValidUUID(row.id) && isValidUUID(row.profile_id))
-      .map((row) => [row.id, row.profile_id]),
-  );
-
-  return validIds
-    .map((businessDataId) => profileIdByBusinessDataId.get(businessDataId))
-    .filter((profileId): profileId is string => Boolean(profileId));
+  return resolveBusinessProfileIdsFromDataIds(businessDataIds);
 }
