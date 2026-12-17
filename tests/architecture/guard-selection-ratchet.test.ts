@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  * que só encolhe. Spec novo em src/ nasce selecionado ou nomeado.
  *
  * Seleção é reconstruída das fontes reais: workflows com trigger
- * pull_request (blocos run, excluindo job/step com
+ * pull_request e reusables por eles chamados via uses: (blocos run, excluindo job/step com
  * if: github.event_name != 'pull_request'), scripts do package.json por
  * eles invocados (recursivo) e os runners MVP. Path trigger NÃO conta
  * como seleção. Comando de teste que o parser não sabe ler reprova
@@ -391,7 +391,7 @@ function addPathsFromCommand(
   segments.forEach((segment, index) => {
     const { word, args } = segmentCommand(segment.text);
     if (word !== "vitest") {
-      if (/\bvitest\b/.test(segment.text) && !NON_TEST_COMMANDS.has(word)) {
+      if (/\bvitest\b(?!\.)/.test(segment.text) && !NON_TEST_COMMANDS.has(word)) {
         sel.unknown.push(
           `${source}: vitest fora de posição de comando: ${segment.text}`,
         );
@@ -1537,17 +1537,39 @@ function reconstructSelection(): Selection {
   const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
   const scripts: Record<string, string> = pkg.scripts ?? {};
   const workflowsDir = resolve(ROOT, ".github/workflows");
+  const texts = new Map<string, string>();
   for (const file of readdirSync(workflowsDir).sort()) {
     if (!/\.ya?ml$/.test(file)) continue;
-    const text = readFileSync(join(workflowsDir, file), "utf8");
+    texts.set(file, readFileSync(join(workflowsDir, file), "utf8"));
+  }
+  // Seleção de PR: workflow com trigger pull_request E workflow reusable
+  // chamado por ele via `uses: ./.github/workflows/x.yml` (aggregator
+  // Required Gate chama security/ssot/heavy; sem isto os guards das
+  // suítes chamadas nascem "não selecionados" mesmo rodando em PR).
+  // Recursivo, fail-closed: uses local para arquivo inexistente reprova.
+  const queue: string[] = [];
+  const seen = new Set<string>();
+  for (const [file, text] of texts) {
     const head = text.split("\njobs:")[0];
-    if (!/^\s*pull_request(?:_target)?:/m.test(head)) continue;
-    selectionFromWorkflow(
-      text,
-      scripts,
-      `.github/workflows/${file}`,
-      sel,
-    );
+    if (/^\s*pull_request(?:_target)?:/m.test(head)) queue.push(file);
+  }
+  while (queue.length > 0) {
+    const file = queue.shift()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const text = texts.get(file)!;
+    for (const m of text.matchAll(
+      /^\s*uses:\s*\.\/\.github\/workflows\/([A-Za-z0-9_.-]+\.ya?ml)\s*$/gm,
+    )) {
+      if (!texts.has(m[1])) {
+        sel.unknown.push(
+          `.github/workflows/${file}: uses local inexistente: ${m[1]}`,
+        );
+      } else if (!seen.has(m[1])) {
+        queue.push(m[1]);
+      }
+    }
+    selectionFromWorkflow(text, scripts, `.github/workflows/${file}`, sel);
   }
   return sel;
 }
