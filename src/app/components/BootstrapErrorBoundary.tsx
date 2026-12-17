@@ -49,12 +49,14 @@ export class BootstrapErrorBoundary extends Component<
           <h1 className="text-lg font-semibold text-territory-ink">
             Não foi possível iniciar o Achegue-se
           </h1>
-          <p className="mt-2 text-sm text-territory-muted">
-            Recarregue a página para tentar novamente.
+          <p id="bootstrap-error-hint" className="mt-2 text-sm text-territory-muted">
+            A tela não foi carregada. Não presuma que sua sessão ou seus dados
+            foram afetados: recarregue a página para tentar novamente.
           </p>
           <button
-            className="mt-5 rounded-xl bg-territory-brand px-4 py-2 text-sm font-medium text-territory-on-image transition-colors hover:bg-territory-brand/90"
+            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-medium text-territory-on-image transition-colors hover:bg-territory-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/40"
             type="button"
+            aria-describedby="bootstrap-error-hint"
             onClick={() => window.location.reload()}
           >
             Recarregar

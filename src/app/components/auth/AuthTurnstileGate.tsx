@@ -42,7 +42,7 @@ export function AuthTurnstileGate({
         onError={onError}
         action={action}
       />
-      <p className="text-[0.7rem] text-territory-muted">
+      <p className="text-xs text-territory-muted">
         Protegido por Cloudflare Turnstile
       </p>
     </div>

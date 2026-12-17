@@ -46,7 +46,15 @@ const qrDb = supabase as unknown as QrDbClient;
 export interface ServiceResult<T> {
   data: T | null;
   error: string | null;
+  /**
+   * Natureza do erro na resolução por token: ausência/inatividade
+   * provadas são distintas de leitura indisponível — erro de rede/RLS
+   * nunca vira "QR Code não encontrado".
+   */
+  errorKind?: QrResolveErrorKind | null;
 }
+
+export type QrResolveErrorKind = "not_found" | "inactive" | "unavailable";
 
 // ══════════════════════════════════════════════════════════════════════════
 // QR CODE SERVICE
@@ -154,15 +162,26 @@ export class QrCodeService {
         .from('qr_codes')
         .select('*')
         .eq('token', token)
-        .single();
-      
+        .maybeSingle();
+
       if (error) throw error;
-      
-      return { data: data as QrCode, error: null };
+
+      if (!data) {
+        return {
+          data: null,
+          error: 'QR Code não encontrado',
+          errorKind: 'not_found',
+        };
+      }
+
+      return { data: data as QrCode, error: null, errorKind: null };
     } catch (error) {
-      const message = getFriendlyErrorMessage(error, 'QR Code não encontrado');
       logger.error('[QrCodeService] Erro ao buscar QR Code por token:', error);
-      return { data: null, error: message };
+      return {
+        data: null,
+        error: 'Ainda não conseguimos verificar este QR Code',
+        errorKind: 'unavailable',
+      };
     }
   }
   
@@ -258,15 +277,36 @@ export class QrCodeService {
     try {
       const result = await this.getByToken(token);
       
-      if (result.error || !result.data) {
-        return { data: null, error: 'QR Code não encontrado' };
+      if (result.errorKind === 'unavailable') {
+        return {
+          data: null,
+          error: 'Ainda não conseguimos verificar este QR Code',
+          errorKind: 'unavailable',
+        };
       }
-      
+
+      if (result.error || !result.data) {
+        return {
+          data: null,
+          error: 'QR Code não encontrado',
+          errorKind: 'not_found',
+        };
+      }
+
       const qrCode = result.data;
-      
-      // Verificar se está ativo
-      if (!qrCode.is_active) {
-        return { data: null, error: 'QR Code inativo' };
+
+      // Só literal provado declara o estado: false é inativo, qualquer
+      // outro valor sem leitura é indisponível, nunca presumido.
+      if (qrCode.is_active === false) {
+        return { data: null, error: 'QR Code inativo', errorKind: 'inactive' };
+      }
+
+      if (qrCode.is_active !== true) {
+        return {
+          data: null,
+          error: 'Ainda não conseguimos verificar este QR Code',
+          errorKind: 'unavailable',
+        };
       }
       
       // Determinar URL de destino baseado na variante
@@ -282,11 +322,22 @@ export class QrCodeService {
           break;
       }
       
-      return { data: destinationUrl, error: null };
+      if (!destinationUrl?.trim()) {
+        return {
+          data: null,
+          error: 'Ainda não conseguimos verificar este QR Code',
+          errorKind: 'unavailable',
+        };
+      }
+
+      return { data: destinationUrl, error: null, errorKind: null };
     } catch (error) {
-      const message = getFriendlyErrorMessage(error, 'Erro ao resolver token');
       logger.error('[QrCodeService] Erro ao resolver token:', error);
-      return { data: null, error: message };
+      return {
+        data: null,
+        error: 'Ainda não conseguimos verificar este QR Code',
+        errorKind: 'unavailable',
+      };
     }
   }
   
