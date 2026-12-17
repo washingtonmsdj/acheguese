@@ -96,7 +96,7 @@ describe("production sitemap release boundary", () => {
     );
     const normalizedWorkflow = workflow.replace(/\r\n/g, "\n");
     const pushBlock =
-      normalizedWorkflow.match(/\n  push:\n[\s\S]*?(?=\n  pull_request:)/)?.[0] ?? "";
+      normalizedWorkflow.match(/\n  push:\n[\s\S]*?(?=\n  pull_request:|\nconcurrency:)/)?.[0] ?? "";
     expect(pushBlock).toContain("branches: [main]");
     expect(pushBlock).toContain("paths-ignore:");
     expect(pushBlock).toContain('- "docs/**"');

@@ -138,7 +138,7 @@
     "test:trust:ssot": "vitest --run tests/security/trust-operational-commands-security.test.ts src/modules/business/gastronomy/__tests__/GastronomyOperationalSSOT.test.ts tests/security/notification-outbox-security.test.ts",
     "security:trust:authz-probe": "node tools/security/trust-operational-authz-probe.mjs",
     "test:e2e": "playwright test --project=chromium --reporter=list",
-    "test:e2e:mvp": "playwright test tests/e2e/territory-home-operational.spec.ts tests/e2e/launch-scope-public.spec.ts --project=chromium --reporter=list",
+    "test:e2e:mvp": "playwright test tests/e2e/territory-home-operational.spec.ts tests/e2e/launch-scope-public.spec.ts --project=chromium",
     "test:e2e:ci": "npm run test:e2e:mvp",
     "test:e2e:seo": "playwright test tests/e2e/territorial-seo.spec.ts tests/e2e/community-social-seo.spec.ts --project=chromium --reporter=list",
     "test:e2e:ui": "playwright test --project=chromium --ui",
