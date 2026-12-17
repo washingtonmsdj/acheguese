@@ -76,6 +76,10 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "tests/security/paused-mobility-operational-rpc-client-grants.test.ts",
   "tests/security/paused-safety-rpc-client-grants.test.ts",
   "tests/security/tracked-public-env-safety.test.ts",
+  "src/core/profiles/services/__tests__/profile.activity-truthfulness.spec.ts",
+  "src/core/profiles/services/__tests__/profile.admin-user-read-errors.spec.ts",
+  "tests/security/mensagens-auth-ssot-onda17.test.ts",
+  "tests/security/mfa-scope-declaration-onda14.test.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [
