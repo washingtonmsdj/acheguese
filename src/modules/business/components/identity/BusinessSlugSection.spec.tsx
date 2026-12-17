@@ -19,8 +19,8 @@ describe("BusinessSlugSection", () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText(/\/empresas\/:uf\/:cidade\/:bairro\/seu-link/)).toBeInTheDocument();
-    expect(screen.getByText(/\/empresas\/:uf\/:cidade\/:bairro\/padaria-x/)).toBeInTheDocument();
+    expect(screen.getByText(/\/:uf\/:cidade\/:territorio\/empresas\/seu-link/)).toBeInTheDocument();
+    expect(screen.getByText(/\/:uf\/:cidade\/:territorio\/empresas\/padaria-x/)).toBeInTheDocument();
     expect(screen.getByText(/\/p\/padaria-x/)).toBeInTheDocument();
   });
 });

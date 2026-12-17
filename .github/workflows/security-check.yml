@@ -18,23 +18,7 @@ on:
       - ".eslintrc*.json"
       - ".gitignore"
       - ".github/workflows/security-check.yml"
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "tools/**"
-      - "supabase/**"
-      - ".env"
-      - ".env.production"
-      - "tools/security/validate-env-production-placeholders.mjs"
-      - "package.json"
-      - "package-lock.json"
-      - "tsconfig*.json"
-      - "eslint.config.js"
-      - ".eslintrc*.json"
-      - ".gitignore"
-      - ".github/workflows/security-check.yml"
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
@@ -43,6 +27,9 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+permissions:
+  contents: read
 
 jobs:
   security-validation:

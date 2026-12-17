@@ -3,7 +3,7 @@
   "src/app": 25,
   "src/core": 263,
   "src/resto": 21,
-  "src/modules/business": 85,
+  "src/modules/business": 84,
   "src/modules/mobility": 125,
   "src/shared": 40
  },
@@ -1269,10 +1269,6 @@
   },
   {
    "path": "src/integrations/supabase/__tests__/supabaseConfig.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/modules/business/components/identity/BusinessSlugSection.spec.tsx",
    "reason": "diagnostics-only"
   },
   {

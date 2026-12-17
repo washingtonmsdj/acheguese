@@ -10,14 +10,18 @@ const result = spawnSync(
     "test",
     "tests/e2e/messaging-authenticated.spec.ts",
     "--project=chromium",
-    "--reporter=list",
     "--retries=0",
     ...process.argv.slice(2),
   ],
   {
     stdio: "inherit",
     shell: false,
-    env: process.env,
+    env: {
+      ...process.env,
+      E2E_RESULTS_JSON_PATH:
+        process.env.E2E_RESULTS_JSON_PATH ||
+        "test-results/e2e-results-messaging.json",
+    },
   },
 );
 

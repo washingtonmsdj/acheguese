@@ -16,6 +16,9 @@ describe("coverage gate", () => {
 
   it("runner trava seleção unitária pura e pisos medidos", () => {
     const runner = read("tools/release/run-coverage.mjs");
+    // Roots têm fonte única (SSOT onda 14): o guard lê a autoridade, não a cópia.
+    expect(runner).toContain("test-selection-registry.mjs");
+    const roots = read("tools/ci/test-selection-registry.mjs");
     for (const scope of [
       "src/app/config",
       "src/core/auth",
@@ -24,7 +27,7 @@ describe("coverage gate", () => {
       "src/core/maps",
       "src/core/privacy",
     ]) {
-      expect(runner).toContain(`"${scope}"`);
+      expect(roots).toContain(`"${scope}"`);
     }
     expect(runner).toContain("statements: 23");
     expect(runner).toContain("branches: 20");

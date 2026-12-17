@@ -1,22 +1,7 @@
 name: Heavy PR Certification (Auto)
 
 on:
-  pull_request:
-    branches:
-      - main
-    types:
-      - opened
-      - synchronize
-      - reopened
-    # Heavy Playwright/regression certification protects product, DB and test
-    # changes. Docs-only and workflow-only PRs use their own focused checks.
-    # Product PRs run on GitHub-hosted Windows so certification does not depend
-    # on the availability of a developer machine or repository self-hosted runner.
-    # GitHub paths-ignore skips only when every changed path matches.
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".github/workflows/**"
+  workflow_call:
   push:
     branches:
       - main
@@ -243,12 +228,16 @@ jobs:
               "tests/e2e/territory-home-operational.spec.ts",
               "tests/e2e/launch-scope-public.spec.ts",
               "--project=chromium",
-              "--reporter=list",
               "--output=test-results/public"
             )
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force ".gate-status" | Out-Null
           Set-Content -Path ".gate-status/public-e2e.success" -Value "success" -Encoding ASCII
+
+      - name: E2E skip summary (heavy PR public, baseline)
+        if: always() && (steps.public_e2e.outcome == 'success' || steps.public_e2e.outcome == 'failure')
+        shell: powershell
+        run: node tools/ci/e2e-skip-summary.mjs --baseline heavy-pr-public
 
       - name: Print public E2E failure diagnostics
         if: always()

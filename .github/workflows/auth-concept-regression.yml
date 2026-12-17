@@ -134,6 +134,9 @@ concurrency:
   group: auth-concept-regression-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   contract:
     name: auth contract
@@ -233,6 +236,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run auth browser regression and captures
+        id: auth_concept_e2e
         env:
           CI: "true"
           VITE_AUTH_GOOGLE_ENABLED: "true"
@@ -244,6 +248,10 @@ jobs:
           tests/e2e/auth-oauth-recovery.spec.ts
           tests/e2e/auth-keyboard-accessibility.spec.ts
           --project=chromium
+
+      - name: E2E skip summary (auth concept, baseline)
+        if: always() && (steps.auth_concept_e2e.outcome == 'success' || steps.auth_concept_e2e.outcome == 'failure')
+        run: node tools/ci/e2e-skip-summary.mjs --baseline auth-concept
 
       - name: Upload account/access screenshots
         if: always()

@@ -277,6 +277,7 @@ jobs:
         run: npx playwright install chromium
 
       - name: Run deterministic MVP public E2E
+        id: mvp_e2e
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:8099
@@ -286,7 +287,16 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ci-public-fixture-key
         run: npm run test:e2e:mvp
 
+      # Skip visível (QA onda14 + baseline onda18): job nomeado no
+      # registry tools/ci/e2e-skip-baseline.mjs; unmeasured reporta e
+      # emite candidato, ratchet reprova skip novo. Antes do E2E
+      # autenticado de propósito: o JSON do MVP ainda é o vigente.
+      - name: E2E skip summary (heavy MVP, baseline)
+        if: always() && (steps.mvp_e2e.outcome == 'success' || steps.mvp_e2e.outcome == 'failure')
+        run: node tools/ci/e2e-skip-summary.mjs --baseline heavy-mvp
+
       - name: Run non-destructive authenticated Account E2E
+        id: authenticated_e2e
         shell: powershell
         env:
           CI: true
@@ -334,12 +344,27 @@ jobs:
           '@
 
             Set-Content -Path "playwright.vercel-preview.config.ts" -Value $protectedPreviewConfig -Encoding UTF8
-            npm run test:e2e:account-authenticated -- --config=playwright.vercel-preview.config.ts --retries=0
+            # Explicito (onda17): "npm run <script-composto> -- --config=..."
+            # anexa os args ao "npm run" interno da cadeia, que os engole;
+            # o config de preview nunca chegava ao Playwright.
+            npx playwright test tests/e2e/account-authenticated.spec.ts --project=chromium --retries=0 --config=playwright.vercel-preview.config.ts
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            node tools/release/run-business-lifecycle-authenticated.mjs --config=playwright.vercel-preview.config.ts
           } else {
-            npm run test:e2e:account-authenticated -- --retries=0
+            npm run test:e2e:account-authenticated
           }
 
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: E2E skip summary (authenticated account, baseline)
+        if: always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')
+        shell: powershell
+        run: node tools/ci/e2e-skip-summary.mjs --baseline heavy-account
+
+      - name: E2E skip summary (authenticated business, baseline)
+        if: always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')
+        shell: powershell
+        run: node tools/ci/e2e-skip-summary.mjs test-results/e2e-results-business.json --baseline heavy-business
 
       - name: Run regression tests with non-empty discovery
         shell: powershell
