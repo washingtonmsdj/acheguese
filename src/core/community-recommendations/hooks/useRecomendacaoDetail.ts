@@ -37,6 +37,9 @@ export function useRecomendacaoDetail() {
 
   const [mentionSearch, setMentionSearch] = useState("");
   const [mentionResults, setMentionResults] = useState<MentionResult[]>([]);
+  // Erro visivel das mencoes (onda 21): "erro" = busca falhou,
+  // "parcial" = uma fonte falhou e a lista pode estar incompleta.
+  const [mentionError, setMentionError] = useState<"erro" | "parcial" | null>(null);
   const [selectedPro, setSelectedPro] = useState<string | null>(null);
   const [selectedBiz, setSelectedBiz] = useState<string | null>(null);
   const [showMention, setShowMention] = useState(false);
@@ -144,12 +147,22 @@ export function useRecomendacaoDetail() {
     if (query.length < 2) {
       mentionGateRef.current.invalidate();
       setMentionResults([]);
+      setMentionError(null);
       return;
     }
     const token = mentionGateRef.current.begin();
-    const results = await CommunityQAService.searchMentions(query);
-    if (mentionGateRef.current.isCurrent(token)) {
-      setMentionResults(results);
+    try {
+      const { results, partialError } =
+        await CommunityQAService.searchMentions(query);
+      if (mentionGateRef.current.isCurrent(token)) {
+        setMentionResults(results);
+        setMentionError(partialError ? "parcial" : null);
+      }
+    } catch {
+      if (mentionGateRef.current.isCurrent(token)) {
+        setMentionResults([]);
+        setMentionError("erro");
+      }
     }
   };
 
@@ -165,6 +178,7 @@ export function useRecomendacaoDetail() {
     setShowMention(false);
     setMentionSearch("");
     setMentionResults([]);
+    setMentionError(null);
   };
 
   const clearMention = () => { setSelectedPro(null); setSelectedBiz(null); };
@@ -174,7 +188,7 @@ export function useRecomendacaoDetail() {
   return {
     question, answers, loading, notFound, user,
     answerText, setAnswerText, submitting,
-    mentionSearch, mentionResults, selectedPro, selectedBiz, showMention, setShowMention,
+    mentionSearch, mentionResults, mentionError, selectedPro, selectedBiz, showMention, setShowMention,
     isAuthor,
     submitAnswer, toggleLike, markBestAnswer, searchMentions, selectMention, clearMention, handleGoBack,
   };

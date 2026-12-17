@@ -26,19 +26,12 @@ type BusinessClaimDocument = {
 function normalizeOfficialEvidenceUrls(
   values: string[] | undefined,
 ): BusinessClaimDocument[] {
-  const normalized = Array.from(
-    new Set(
-      (values ?? [])
-        .map((value) => value.trim())
-        .filter(Boolean),
-    ),
-  );
+  const documents: BusinessClaimDocument[] = [];
+  const seen = new Set<string>();
 
-  if (normalized.length > 5) {
-    throw new Error("Envie no maximo 5 referencias oficiais.");
-  }
-
-  return normalized.map((value) => {
+  for (const raw of values ?? []) {
+    const value = raw.trim();
+    if (!value) continue;
     if (value.length > 1200) {
       throw new Error("Uma referencia oficial excede o tamanho permitido.");
     }
@@ -53,30 +46,57 @@ function normalizeOfficialEvidenceUrls(
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
       throw new Error("A referencia oficial deve usar http ou https.");
     }
+    // Evidencia e referencia publica de revisao humana: credencial
+    // embutida (usuario:senha@host) nunca pode ser gravada no claim.
+    if (parsed.username || parsed.password) {
+      throw new Error(
+        "A referencia oficial nao pode conter credencial embutida.",
+      );
+    }
 
-    return {
-      kind: "official_source_url" as const,
-      url: parsed.toString(),
-    };
-  });
+    // Dedupe depois de normalizar: "https://exemplo.com" e
+    // "https://exemplo.com/" sao a mesma referencia e contam uma vez
+    // para o teto de 5.
+    const url = parsed.toString();
+    if (seen.has(url)) continue;
+    seen.add(url);
+    documents.push({ kind: "official_source_url", url });
+  }
+
+  if (documents.length > 5) {
+    throw new Error("Envie no maximo 5 referencias oficiais.");
+  }
+  return documents;
 }
 
 export const BusinessClaimService = {
   async requestClaim(
     input: BusinessClaimRequest,
   ): Promise<BusinessClaimRequestResult> {
+    // Contrato broker (onda 16): limite rejeita, nunca trunca em silencio —
+    // a mensagem gravada tem de ser a que o solicitante escreveu.
+    const businessId = input.businessId?.trim();
+    if (!businessId) {
+      throw new Error("Informe a empresa a reivindicar.");
+    }
+    const trimmedMessage = input.message?.trim() ?? "";
+    if (trimmedMessage.length > 1000) {
+      throw new Error("A mensagem deve ter no maximo 1000 caracteres.");
+    }
+
+    const documents = normalizeOfficialEvidenceUrls(input.officialEvidenceUrls);
+
     const user = await SessionService.getCurrentUser();
     if (!user) {
       throw new Error("Entre na sua conta para solicitar a administracao.");
     }
 
-    const message = input.message?.trim().slice(0, 1000) || null;
-    const documents = normalizeOfficialEvidenceUrls(input.officialEvidenceUrls);
+    const message = trimmedMessage || null;
 
     const existing = await supabase
       .from("business_claims")
       .select("id,status")
-      .eq("business_id", input.businessId)
+      .eq("business_id", businessId)
       .eq("user_id", user.id)
       .eq("status", "pendente")
       .maybeSingle();
@@ -129,7 +149,7 @@ export const BusinessClaimService = {
     const created = await supabase
       .from("business_claims")
       .insert({
-        business_id: input.businessId,
+        business_id: businessId,
         user_id: user.id,
         claimer_id: user.id,
         mensagem: message,

@@ -20,6 +20,10 @@ import type {
   EducationEvent,
 } from '../types';
 import { isValidUUID } from '@/shared/utils/validation';
+import {
+  PUBLIC_BUSINESS_ROLES,
+  PUBLIC_BUSINESS_STATUS,
+} from '@/core/business/constants/businessVisibility';
 
 function isValidUuid(value?: string | null): value is string {
   return Boolean(value && isValidUUID(value));
@@ -887,8 +891,8 @@ export async function getEducationProfileByTerritory(
     .select('id, profile_id, business_name, slug, is_claimable')
     .eq('slug', slug)
     .eq('location_id', locationData.id)
-    .eq('status', 'active')
-    .in('business_role', ['standalone', 'branch'])
+    .eq('status', PUBLIC_BUSINESS_STATUS)
+    .in('business_role', [...PUBLIC_BUSINESS_ROLES])
     .maybeSingle();
 
   if (businessError) {

@@ -230,19 +230,6 @@ export interface ProductRecord {
   created_at: string;
 }
 
-export interface CreateProductInput {
-  nome: string;
-  descricao?: string;
-  preco: number;
-  preco_promocional?: number;
-  imagem?: string;
-  categoria?: string;
-  estoque?: number;
-  ativo?: boolean;
-  destaque?: boolean;
-  promocao?: boolean;
-}
-
 export interface Review {
   id: string;
   profile_id: string;

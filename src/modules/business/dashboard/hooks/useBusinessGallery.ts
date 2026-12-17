@@ -31,7 +31,7 @@ export function useBusinessGallery(businessDataId?: string, ownerProfileId?: str
     onSuccess: () => {
       toast.success("Foto removida.");
     },
-    onError: () => toast.error("Não foi possível remover a foto."),
+    onError: (error: Error) => toast.error(getFriendlyErrorMessage(error, "Não foi possível remover a foto.")),
     onSettled: refresh,
   });
   const feature = useMutation({
@@ -39,12 +39,12 @@ export function useBusinessGallery(businessDataId?: string, ownerProfileId?: str
     onSuccess: () => {
       toast.success("Foto de capa atualizada.");
     },
-    onError: () => toast.error("Não foi possível definir a foto de capa."),
+    onError: (error: Error) => toast.error(getFriendlyErrorMessage(error, "Não foi possível definir a foto de capa.")),
     onSettled: refresh,
   });
   const reorder = useMutation({
     mutationFn: (orderedIds: string[]) => businessGalleryService.reorder(businessDataId!, orderedIds),
-    onError: () => toast.error("Não foi possível reordenar as fotos."),
+    onError: (error: Error) => toast.error(getFriendlyErrorMessage(error, "Não foi possível reordenar as fotos.")),
     onSettled: refresh,
   });
 

@@ -42,7 +42,14 @@ describe("Business management authority SSOT", () => {
     expect(queries).not.toContain("supabaseTyped");
     expect(queries).toContain('.from("business_data")');
     expect(queries).toContain('.from("public_business_search")');
-    expect(queries).toContain('.from("business_gallery")');
+    // Galeria saiu de business.queries (pilha Empresas): SSOT de leitura
+    // e businessGallery.read.ts; queries nao volta a ler a tabela.
+    expect(queries).not.toContain('.from("business_gallery")');
+    const galleryRead = read(
+      "src/core/business/services/businessGallery.read.ts",
+    );
+    expect(galleryRead).toContain('.from("business_gallery")');
+    expect(galleryRead).not.toContain("AdminSupabaseClient");
   });
 
   it("keeps Business slug reads on the generated Supabase schema", () => {

@@ -5,10 +5,10 @@ import { businessCatalogService, type CatalogInput } from "./businessCatalogServ
 
 function query(result: { data: unknown; error: unknown }) {
   const chain = {
-    select: vi.fn(), eq: vi.fn(), insert: vi.fn(), update: vi.fn(), delete: vi.fn(), single: vi.fn(),
+    select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn(), insert: vi.fn(), update: vi.fn(), delete: vi.fn(), single: vi.fn(),
     then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
   };
-  for (const method of [chain.select, chain.eq, chain.insert, chain.update, chain.delete]) method.mockReturnValue(chain);
+  for (const method of [chain.select, chain.eq, chain.order, chain.range, chain.insert, chain.update, chain.delete]) method.mockReturnValue(chain);
   chain.single.mockResolvedValue(result);
   return chain;
 }
@@ -17,13 +17,14 @@ beforeEach(() => database.from.mockReset());
 describe("businessCatalogService", () => {
   it("reads both tables, preserving inactive items and unset prices", async () => {
     const products = query({ data: [{ id: "p", nome: "Livro", preco: null, ativo: false, created_at: "2026-01-01" }], error: null });
-    const services = query({ data: [{ id: "s", name: "Aula", price: 0, is_active: true, created_at: "2026-01-01" }], error: null });
+    const services = query({ data: [{ id: "s", name: "Aula", price: 0, is_active: true, duration: 60, created_at: "2026-01-01" }], error: null });
     database.from.mockReturnValueOnce(products).mockReturnValueOnce(services);
     const result = await businessCatalogService.list("owner");
     expect(products.eq).toHaveBeenCalledWith("profile_id", "owner");
     expect(services.eq).toHaveBeenCalledWith("business_id", "owner");
     expect(result[0]).toMatchObject({ kind: "product", price: null, active: false });
-    expect(result[1]).toMatchObject({ kind: "service", price: 0, active: true });
+    expect(services.order).toHaveBeenCalledWith("name", { ascending: true });
+    expect(result[1]).toMatchObject({ kind: "service", price: 0, active: true, duration: 60 });
   });
   it("updates services using the actual is_active column and owner scope", async () => {
     const request = query({ data: { id: "s" }, error: null });

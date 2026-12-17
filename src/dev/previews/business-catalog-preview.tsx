@@ -36,6 +36,11 @@ const sampleItems: BusinessCatalogItem[] = [
     active: true,
     category: "",
     image: null,
+    duration: null,
+    promotionalPrice: null,
+    stock: null,
+    featured: false,
+    promotion: false,
     createdAt: "2026-01-05",
   },
   {
@@ -47,6 +52,11 @@ const sampleItems: BusinessCatalogItem[] = [
     active: true,
     category: "",
     image: null,
+    duration: null,
+    promotionalPrice: null,
+    stock: null,
+    featured: false,
+    promotion: false,
     createdAt: "2026-01-03",
   },
   {
@@ -58,6 +68,11 @@ const sampleItems: BusinessCatalogItem[] = [
     active: false,
     category: "",
     image: null,
+    duration: null,
+    promotionalPrice: null,
+    stock: null,
+    featured: false,
+    promotion: false,
     createdAt: "2026-01-01",
   },
   {
@@ -69,6 +84,11 @@ const sampleItems: BusinessCatalogItem[] = [
     active: true,
     category: "",
     image: null,
+    duration: null,
+    promotionalPrice: null,
+    stock: null,
+    featured: false,
+    promotion: false,
     createdAt: "2026-01-04",
   },
   {
@@ -80,6 +100,11 @@ const sampleItems: BusinessCatalogItem[] = [
     active: true,
     category: "",
     image: null,
+    duration: null,
+    promotionalPrice: null,
+    stock: null,
+    featured: false,
+    promotion: false,
     createdAt: "2026-01-02",
   },
 ];
@@ -160,6 +185,14 @@ export function Preview() {
                       {
                         ...input,
                         id: crypto.randomUUID(),
+                        // Fusao onda 20: campos que a pilha B acrescentou
+                        // ao item tipado e o preview nao preenchia ao criar
+                        // (unico erro do typecheck completo da fusao).
+                        duration: null,
+                        promotionalPrice: null,
+                        stock: null,
+                        featured: false,
+                        promotion: false,
                         createdAt: new Date().toISOString(),
                       },
                       ...current,

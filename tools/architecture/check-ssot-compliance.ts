@@ -32,6 +32,10 @@ const PROTECTED_TABLES = [
   'tourist_points',
   'community_memberships',
   'community_entity_links',
+  'business_claims',
+  'business_gallery',
+  'business_products',
+  'business_services',
 ];
 
 const TABLE_SSOTS: Record<string, string[]> = {
@@ -81,7 +85,15 @@ const TABLE_SSOTS: Record<string, string[]> = {
   profile_username_history: ['ProfileService.ts', 'ProfileIdentityAdapter.ts'],
   profile_members: ['ProfileService.ts'],
   business_views: ['BusinessService.ts'],
-  business_claims: ['BusinessService.ts'],
+  // Writers reais (onda 15): claim pede via BusinessClaimService e e
+  // resolvido/lido via business.admin (broker admin-business-rpc);
+  // galeria/catalogo escrevem direto so via services do dashboard,
+  // leituras publicas via business.queries. business.mutations.ts
+  // (broker) nao e writer de nenhuma destas tabelas.
+  business_claims: ['BusinessClaimService.ts', 'business.admin.ts'],
+  business_gallery: ['BusinessGalleryService.ts', 'business.queries.ts'],
+  business_products: ['businessCatalogService.ts', 'business.queries.ts'],
+  business_services: ['businessCatalogService.ts', 'business.queries.ts'],
 };
 
 const ALLOWED_PATH_PATTERNS = [
@@ -156,6 +168,10 @@ function getSuggestedService(table: string): string {
     menu_categories: 'MenuService',
     menu_items: 'MenuService',
     tourist_points: 'TouristPointService',
+    business_claims: 'BusinessClaimService/business.admin',
+    business_gallery: 'BusinessGalleryService',
+    business_products: 'businessCatalogService',
+    business_services: 'businessCatalogService',
     layer_boundary: 'module service layer',
   };
 

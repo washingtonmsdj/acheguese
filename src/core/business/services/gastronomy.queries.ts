@@ -7,6 +7,10 @@
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import { BusinessService } from './BusinessService';
+import {
+  PUBLIC_BUSINESS_ROLES,
+  PUBLIC_BUSINESS_STATUS,
+} from '../constants/businessVisibility';
 import type { Business } from '../types';
 import { applyTerritoryFilter } from '@/core/location/utils';
 import type { TerritoryFilter } from '@/core/location/types';
@@ -278,9 +282,9 @@ async function fetchBusinessDataRecords(params: {
       address:addresses!address_id(*),
       location:locations!location_id(*)
     `)
-      .eq('status', 'active')
+      .eq('status', PUBLIC_BUSINESS_STATUS)
       .in('id', chunk)
-      .in('business_role', ['standalone', 'branch']);
+      .in('business_role', [...PUBLIC_BUSINESS_ROLES]);
 
     if (territoryFilter && territoryFilter.scope !== 'none') {
       query = applyTerritoryFilter(query, territoryFilter);
@@ -389,8 +393,8 @@ export async function getGastronomyBusiness(identifier: string): Promise<Gastron
         address:addresses!address_id(*),
         location:locations!location_id(*)
       `)
-      .eq('status', 'active')
-      .in('business_role', ['standalone', 'branch'])
+      .eq('status', PUBLIC_BUSINESS_STATUS)
+      .in('business_role', [...PUBLIC_BUSINESS_ROLES])
       .eq('slug', normalizedIdentifier)
       .maybeSingle();
 
@@ -415,8 +419,8 @@ export async function getGastronomyBusiness(identifier: string): Promise<Gastron
         address:addresses!address_id(*),
         location:locations!location_id(*)
       `)
-      .eq('status', 'active')
-      .in('business_role', ['standalone', 'branch'])
+      .eq('status', PUBLIC_BUSINESS_STATUS)
+      .in('business_role', [...PUBLIC_BUSINESS_ROLES])
       .eq('id', normalizedIdentifier)
       .maybeSingle();
 
@@ -466,8 +470,8 @@ export async function getGastronomyBusinessByTerritorySlug(
         address:addresses!address_id(*),
         location:locations!location_id(*)
       `)
-      .eq('status', 'active')
-      .in('business_role', ['standalone', 'branch'])
+      .eq('status', PUBLIC_BUSINESS_STATUS)
+      .in('business_role', [...PUBLIC_BUSINESS_ROLES])
       .eq('slug', slug)
       .eq('location_id', locationData.id)
       .maybeSingle();

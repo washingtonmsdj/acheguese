@@ -1,3 +1,4 @@
+import { getBusinessFavoritesCountByDataId } from '@/core/business/services/businessIdentity.read';
 import { supabase, type Database } from '@/integrations/supabase';
 import { logger } from '@/shared/utils/logger';
 import { isValidUUID } from '@/shared/utils/validation';
@@ -169,21 +170,15 @@ export class BusinessFavoriteStore {
   }
 
   static async getBusinessFavoritesCount(businessDataId: string): Promise<number> {
-    if (!isValidUUID(businessDataId)) return 0;
-
-    const { data, error } = await supabase
-      .from('business_data')
-      .select('favorites_count')
-      .eq('id', businessDataId)
-      .maybeSingle();
-
-    if (error) {
+    // Leitura na fonte unica de identidade (core/business, onda 18);
+    // aqui so o log do dominio de favoritos. Erro propaga.
+    try {
+      return await getBusinessFavoritesCountByDataId(businessDataId);
+    } catch (error) {
       logger.error('[BusinessFavoriteStore] Failed to read favorite count', error, {
         businessDataId,
       });
       throw error;
     }
-
-    return data?.favorites_count ?? 0;
   }
 }

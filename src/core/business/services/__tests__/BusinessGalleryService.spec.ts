@@ -31,7 +31,10 @@ describe("BusinessGalleryService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mocks.from.mockReturnValue({ update: mocks.update });
+    // Onda 19: setFeatured le a capa atual antes de escrever (compensacao).
+    const priorEq = vi.fn().mockResolvedValue({ data: [], error: null });
+    const priorSelect = vi.fn(() => ({ eq: vi.fn(() => ({ eq: priorEq })) }));
+    mocks.from.mockReturnValue({ update: mocks.update, select: priorSelect });
     mocks.update
       .mockReturnValueOnce({ eq: mocks.featureBusinessEq })
       .mockReturnValueOnce({ eq: mocks.siblingBusinessEq });
@@ -54,6 +57,7 @@ describe("BusinessGalleryService", () => {
 
     expect(mocks.from).toHaveBeenNthCalledWith(1, "business_gallery");
     expect(mocks.from).toHaveBeenNthCalledWith(2, "business_gallery");
+    expect(mocks.from).toHaveBeenNthCalledWith(3, "business_gallery");
 
     expect(mocks.update).toHaveBeenNthCalledWith(1, { is_featured: true });
     expect(mocks.featureBusinessEq).toHaveBeenCalledWith(

@@ -24,7 +24,7 @@ export async function setBusinessFavorite(
       throw new Error("Empresa indisponivel para favorito");
     }
 
-    return BusinessFavoriteStore.setFavorited(businessDataId, favorited);
+    return await BusinessFavoriteStore.setFavorited(businessDataId, favorited);
   } catch (error) {
     logger.error("[favorites.mutations] Error setting business favorite:", error);
     trackError(error as Error, {

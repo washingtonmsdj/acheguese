@@ -5,6 +5,10 @@ import { supabase } from "@/integrations/supabase";
 import { PUBLIC_READ_LIMITS } from "@/shared/config/publicReadLimits";
 import { logger } from "@/shared/utils/logger";
 import { normalizeNearbyRating } from "@/core/nearby/utils/nearbyRating";
+import {
+  PUBLIC_BUSINESS_ROLES,
+  PUBLIC_BUSINESS_STATUS,
+} from "../constants/businessVisibility";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -110,7 +114,8 @@ class BusinessMapQueryService {
         .select(
           "id, profile_id, business_name, slug, latitude, longitude, rating, is_premium, is_verified, category, location_id, status, location:locations!public_business_search_location_id_fkey(geographic_path)",
         )
-        .eq("status", "active")
+        .eq("status", PUBLIC_BUSINESS_STATUS)
+        .in("business_role", [...PUBLIC_BUSINESS_ROLES])
         .gte("longitude", west)
         .lte("longitude", east)
         .gte("latitude", south)

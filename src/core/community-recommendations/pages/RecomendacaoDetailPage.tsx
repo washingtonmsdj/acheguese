@@ -38,6 +38,7 @@ export default function RecomendacaoDetailPage() {
     // Mentions
     mentionSearch,
     mentionResults,
+    mentionError,
     selectedPro,
     selectedBiz,
     showMention,
@@ -151,6 +152,7 @@ export default function RecomendacaoDetailPage() {
         showMention={showMention}
         mentionSearch={mentionSearch}
         mentionResults={mentionResults}
+        mentionError={mentionError}
         selectedPro={selectedPro}
         selectedBiz={selectedBiz}
         onAnswerTextChange={setAnswerText}

@@ -46,7 +46,7 @@ export function BrasilShowcasePage() {
   const { activeLocation } = useActiveTerritory();
   const [searchQuery, setSearchQuery] = useState('');
   const { sessionLoading, isAuthorized } = useBrasilShowcaseAdminAccess();
-  const { stats: platformStats, territories, businesses, isLoading } = useNationalFeatured();
+  const { stats: platformStats, territories, businesses, businessesError, refetchBusinesses, isLoading } = useNationalFeatured();
 
 
   const cities = useMemo(() => territories.locations.filter(l => l.type === 'city'), [territories.locations]);
@@ -378,6 +378,14 @@ export function BrasilShowcasePage() {
           {isLoading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : businessesError ? (
+            <div className="rounded-xl border border-dashed border-destructive/50 bg-destructive/5 px-4 py-8 text-center" role="alert">
+              <AlertTriangle className="h-8 w-8 text-destructive mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground mb-3">Não foi possível carregar as empresas verificadas agora.</p>
+              <Button variant="outline" onClick={() => void refetchBusinesses()}>
+                Tentar de novo
+              </Button>
             </div>
           ) : verifiedBusinesses.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

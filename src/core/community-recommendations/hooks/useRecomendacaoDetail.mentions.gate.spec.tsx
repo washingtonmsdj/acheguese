@@ -67,8 +67,8 @@ describe("useRecomendacaoDetail — autocomplete de menções com portão (onda 
   });
 
   it("resposta lenta do termo anterior não sobrescreve as sugestões do termo atual", async () => {
-    const slow = deferred<MentionResult[]>();
-    const fast = deferred<MentionResult[]>();
+    const slow = deferred<{ results: MentionResult[]; partialError: boolean }>();
+    const fast = deferred<{ results: MentionResult[]; partialError: boolean }>();
     searchMentions
       .mockReturnValueOnce(slow.promise)
       .mockReturnValueOnce(fast.promise);
@@ -83,14 +83,14 @@ describe("useRecomendacaoDetail — autocomplete de menções com portão (onda 
     });
 
     await act(async () => {
-      fast.resolve([mention("b2", "Pizzaria do Bairro")]);
+      fast.resolve({ results: [mention("b2", "Pizzaria do Bairro")], partialError: false });
       await pFast;
     });
     expect(result.current.mentionResults.map((m) => m.id)).toEqual(["b2"]);
 
     // A lenta resolve depois: não pode trocar as sugestões exibidas.
     await act(async () => {
-      slow.resolve([mention("b1", "Pintura Residencial")]);
+      slow.resolve({ results: [mention("b1", "Pintura Residencial")], partialError: false });
       await pSlow;
     });
     expect(result.current.mentionResults.map((m) => m.id)).toEqual(["b2"]);
@@ -98,7 +98,7 @@ describe("useRecomendacaoDetail — autocomplete de menções com portão (onda 
   });
 
   it("selecionar uma menção invalida a busca em voo — resposta tardia não repovoa a lista", async () => {
-    const pending = deferred<MentionResult[]>();
+    const pending = deferred<{ results: MentionResult[]; partialError: boolean }>();
     searchMentions.mockReturnValueOnce(pending.promise);
 
     const { result } = renderHook(() => useRecomendacaoDetail());
@@ -113,7 +113,7 @@ describe("useRecomendacaoDetail — autocomplete de menções com portão (onda 
     expect(result.current.mentionResults).toEqual([]);
 
     await act(async () => {
-      pending.resolve([mention("b9", "Resultado Tardio")]);
+      pending.resolve({ results: [mention("b9", "Resultado Tardio")], partialError: false });
       await p;
     });
     expect(result.current.mentionResults).toEqual([]);
@@ -121,7 +121,7 @@ describe("useRecomendacaoDetail — autocomplete de menções com portão (onda 
   });
 
   it("encurtar o termo pra menos de 2 caracteres limpa e invalida a busca em voo", async () => {
-    const pending = deferred<MentionResult[]>();
+    const pending = deferred<{ results: MentionResult[]; partialError: boolean }>();
     searchMentions.mockReturnValueOnce(pending.promise);
 
     const { result } = renderHook(() => useRecomendacaoDetail());
@@ -136,14 +136,14 @@ describe("useRecomendacaoDetail — autocomplete de menções com portão (onda 
     expect(result.current.mentionResults).toEqual([]);
 
     await act(async () => {
-      pending.resolve([mention("b9", "Resultado Tardio")]);
+      pending.resolve({ results: [mention("b9", "Resultado Tardio")], partialError: false });
       await p;
     });
     expect(result.current.mentionResults).toEqual([]);
   });
 
   it("busca atual aplica as sugestões (sem regressão)", async () => {
-    searchMentions.mockResolvedValueOnce([mention("b1", "Açaí da Lu")]);
+    searchMentions.mockResolvedValueOnce({ results: [mention("b1", "Açaí da Lu")], partialError: false });
 
     const { result } = renderHook(() => useRecomendacaoDetail());
 
@@ -152,5 +152,29 @@ describe("useRecomendacaoDetail — autocomplete de menções com portão (onda 
     });
     expect(result.current.mentionResults.map((m) => m.id)).toEqual(["b1"]);
     expect(result.current.mentionSearch).toBe("acai");
+    expect(result.current.mentionError).toBeNull();
+  });
+
+  it("falha da busca vira erro visível, não lista vazia silenciosa (onda 21)", async () => {
+    searchMentions.mockRejectedValueOnce(new Error("outage"));
+    const { result } = renderHook(() => useRecomendacaoDetail());
+    await act(async () => {
+      await result.current.searchMentions("pizza");
+    });
+    expect(result.current.mentionResults).toEqual([]);
+    expect(result.current.mentionError).toBe("erro");
+  });
+
+  it("falha parcial mantém sugestões e sinaliza incompletude (onda 21)", async () => {
+    searchMentions.mockResolvedValueOnce({
+      results: [mention("b1", "Açaí da Lu")],
+      partialError: true,
+    });
+    const { result } = renderHook(() => useRecomendacaoDetail());
+    await act(async () => {
+      await result.current.searchMentions("acai");
+    });
+    expect(result.current.mentionResults.map((m) => m.id)).toEqual(["b1"]);
+    expect(result.current.mentionError).toBe("parcial");
   });
 });

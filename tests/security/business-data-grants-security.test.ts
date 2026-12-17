@@ -102,18 +102,17 @@ describe("business_data grants security", () => {
     );
 
     expect(extension).toContain('"tax_id"');
+    // Escrita via broker profile-rpc (pilha Empresas): sem update direto,
+    // tax_id/profile_id/timestamps server-owned fora do patch gravavel.
     expect(extension).toContain(
-      '"profile_id" | "created_at" | "updated_at" | "tax_id"',
+      '"profile_id" | "created_at" | "updated_at" | "tax_id" | "business_hours"',
     );
-    expect(extension).toContain("delete mutableUpdates.profile_id");
-    expect(extension).toContain("delete mutableUpdates.tax_id");
-    expect(extension).toContain("delete mutableUpdates.created_at");
-    expect(extension).toContain("delete mutableUpdates.updated_at");
+    expect(extension).toContain("IGNORED_ROUND_TRIP_FIELDS");
+    expect(extension).toContain("BROKER_PATCH_FIELDS");
+    expect(extension).toContain("ProfileRpcService.updateBusiness");
     expect(extension).toContain(".maybeSingle()");
-    expect(extension).toContain(
-      ".update(mutableUpdates as BusinessProfileExtensionUpdate)",
-    );
-    expect(extension).not.toContain(".update(updates)");
+    expect(extension).not.toContain(".update(");
+    expect(extension).not.toContain("mutableUpdates");
   });
 
   it("keeps public business discovery on a sanitized read-only projection", () => {
