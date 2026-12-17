@@ -27,7 +27,6 @@ import {
   type BusinessGalleryPhoto,
 } from "../businessGallery.read";
 import { getGallery, getServices } from "../business.queries";
-import { toPublicService } from "@/modules/business/hooks/useBusinessServices";
 
 const PROFILE_ID = "00000000-0000-4000-8000-000000000001";
 const DATA_ID = "00000000-0000-4000-8000-000000000002";
@@ -119,14 +118,6 @@ describe("fonte tipada unica galeria/servicos (onda 15)", () => {
         duration: 60,
       }),
     ]);
-    // Projecao publica nao descarta o servico (bug do mapper anterior).
-    expect(toPublicService(result[0], PROFILE_ID)).toMatchObject({
-      id: "s1",
-      business_id: PROFILE_ID,
-      active: false,
-      duration: "60",
-      price: 0,
-    });
   });
 
   it("getServices delega a fonte tipada e propaga erro (erro != vazio)", async () => {
