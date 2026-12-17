@@ -25,10 +25,16 @@ describe("business favorites count RPC security", () => {
     expect(gastronomyAdapter).not.toContain(".select('favorites_count')");
     expect(gastronomyAdapter).toContain("BusinessFavoriteService.getFavoritesCount");
     expect(store).not.toMatch(/rpc(?:<[^>]+>)?\(\s*["']get_business_favorites_count/);
-    expect(store).toContain(".from('business_data')");
-    expect(store).toContain(".select('favorites_count')");
-    expect(store).toContain(".maybeSingle()");
-    expect(store).toContain("data?.favorites_count ?? 0");
+    // Contador mudou p/ o SSOT businessIdentity.read (pilha Empresas);
+    // a store delega, nao le business_data direto.
+    expect(store).toContain("getBusinessFavoritesCountByDataId");
+    expect(store).not.toContain(".from('business_data')");
+    const identityRead = readProjectFile(
+      "src/core/business/services/businessIdentity.read.ts",
+    );
+    expect(identityRead).toContain('.from("business_data")');
+    expect(identityRead).toContain('.select("favorites_count")');
+    expect(identityRead).toContain("data?.favorites_count ?? 0");
     expect(legacyRemoval).toContain(
       "DROP FUNCTION IF EXISTS public.get_business_favorites_count(UUID)",
     );

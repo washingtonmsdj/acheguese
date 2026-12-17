@@ -10,7 +10,6 @@ export {
   toBusinessReadModel,
   mapBusinessDataToBusiness,
   toBusinessData,
-  mapProductRecordToProduct,
   mapReviewRecordToReview,
 } from "./business.mappers";
 
@@ -110,7 +109,6 @@ export type {
   BusinessDataWithProfiles,
   BusinessMetadata,
   Product,
-  ProductRecord,
   Review,
   ReviewRecord,
   ReviewWithUser,

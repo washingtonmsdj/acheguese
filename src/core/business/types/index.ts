@@ -214,22 +214,6 @@ export interface Product {
   created_at: string;
 }
 
-export interface ProductRecord {
-  id: string;
-  profile_id: string;
-  nome: string;
-  descricao?: string;
-  preco?: number;
-  preco_promocional?: number;
-  imagem?: string;
-  categoria?: string;
-  estoque?: number;
-  ativo: boolean;
-  destaque: boolean;
-  promocao: boolean;
-  created_at: string;
-}
-
 export interface Review {
   id: string;
   profile_id: string;

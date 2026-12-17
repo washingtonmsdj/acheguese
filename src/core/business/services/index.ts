@@ -36,7 +36,6 @@ export type {
   BusinessDataWithProfiles,
   BusinessMetadata,
   Product,
-  ProductRecord,
 } from "../types";
 
 export { BusinessReviewService } from "./BusinessReviewService";

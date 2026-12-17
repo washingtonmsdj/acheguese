@@ -42,7 +42,6 @@ export type {
   BusinessMetadata,
   BusinessDataRecord,
   BusinessDataWithProfiles,
-  ProductRecord,
   Product,
   ReviewRecord,
   ReviewWithUser,

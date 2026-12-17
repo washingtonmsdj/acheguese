@@ -12,7 +12,12 @@ export function useCanonicalBusinessFavorite(
   const queryClient = useQueryClient();
   const userId = user?.id;
 
-  const { data: isFavorite = false } = useQuery({
+  const {
+    data: isFavorite = false,
+    isPending: isCheckPending,
+    isError: favoriteError,
+    refetch: refetchFavorite,
+  } = useQuery({
     queryKey: businessFavoriteKeys.status(userId || '', businessDataId || ''),
     queryFn: async () => {
       if (!businessDataId || !userId) return false;
@@ -63,9 +68,20 @@ export function useCanonicalBusinessFavorite(
     },
   });
 
+  const checkEnabled = Boolean(businessDataId && userId);
+  // Estado desconhecido (check pendente/falho) nao pode virar toggle:
+  // isFavorite=false e so o default; setFavorite(!false) reafirmaria um
+  // favorito existente e o usuario nunca conseguiria desfavoritar em outage.
+  const favoriteUnknown = checkEnabled && (isCheckPending || favoriteError);
+
   const toggleFavorite = async (): Promise<boolean | null> => {
     if (!userId) {
       toast.error('Faca login para favoritar');
+      return null;
+    }
+    if (favoriteUnknown) {
+      toast.error('Nao foi possivel confirmar seu favorito. Tente novamente.');
+      void refetchFavorite();
       return null;
     }
 
@@ -75,7 +91,9 @@ export function useCanonicalBusinessFavorite(
   return {
     isFavorite,
     toggleFavorite,
-    loading: isPending,
+    loading: isPending || favoriteUnknown,
+    favoriteError,
+    refetchFavorite,
   };
 }
 
@@ -88,6 +106,8 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
     data: favorites = [],
     isLoading,
     isFetching,
+    isPending: isCheckPending,
+    isError: favoritesError,
     refetch,
   } = useQuery({
     queryKey: businessFavoriteKeys.ids(userId || '', businessDataIds),
@@ -146,9 +166,20 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
   const isFavorite = (businessDataId: string | undefined) =>
     Boolean(businessDataId && favorites.includes(businessDataId));
 
+  // Idem ao singular: lista desconhecida (pendente/falha) nao e "nenhum
+  // favorito"; alternar a partir dela reafirma em vez de desfavoritar.
+  const favoritesUnknown =
+    Boolean(userId && businessDataIds.length > 0) &&
+    (isCheckPending || favoritesError);
+
   const toggleFavorite = async (businessDataId: string) => {
     if (!userId) {
       toast.error('Faca login para favoritar');
+      return null;
+    }
+    if (favoritesUnknown) {
+      toast.error('Nao foi possivel confirmar seus favoritos. Tente novamente.');
+      void refetch();
       return null;
     }
 
@@ -157,9 +188,10 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
 
   return {
     favorites,
-    loading: isLoading || isFetching || isPending,
+    loading: isLoading || isFetching || isPending || favoritesUnknown,
     isFavorite,
     toggleFavorite,
+    favoritesError,
     refetch,
   };
 }

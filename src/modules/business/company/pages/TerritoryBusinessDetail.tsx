@@ -66,6 +66,7 @@ interface TerritoryBusinessDetailProps {
   territoryUrl: string;
   businessDirectoryUrl: string;
   isFavorite: boolean;
+  favoriteLoading: boolean;
   isRecommended: boolean;
   recommendationLoading: boolean;
   onToggleFavorite: () => void;
@@ -128,6 +129,7 @@ export function TerritoryBusinessDetail({
   territoryUrl,
   businessDirectoryUrl,
   isFavorite,
+  favoriteLoading,
   isRecommended,
   recommendationLoading,
   onToggleFavorite,
@@ -296,7 +298,7 @@ export function TerritoryBusinessDetail({
                     <span className="bd-review-count-long">({reviewCount} avaliações)</span>
                     <span className="bd-review-count-short">({reviewCount})</span>
                   </span>
-                  <button type="button" onClick={onToggleFavorite} aria-pressed={isFavorite}>
+                  <button type="button" onClick={onToggleFavorite} aria-pressed={isFavorite} disabled={favoriteLoading}>
                     <Heart className={isFavorite ? "is-filled" : ""} /><span>{isFavorite ? "Salvo" : "Salvar"}</span>
                   </button>
                   <button

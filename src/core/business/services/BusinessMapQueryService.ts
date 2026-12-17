@@ -169,7 +169,9 @@ class BusinessMapQueryService {
         "BusinessMapQueryService.getBusinessesByBounds",
         error as Error,
       );
-      return [];
+      // Erro != territorio sem empresas: propaga (contrato erro != vazio);
+      // vazio genuino segue [] e scope "none" segue [] sem consulta.
+      throw error;
     }
   }
 }

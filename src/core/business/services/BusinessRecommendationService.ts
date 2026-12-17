@@ -22,13 +22,15 @@ export class BusinessRecommendationService {
           businessId,
           userId,
         });
-        return false;
+        // Erro != "nao recomendado": achatar em false faz o clique no
+        // toggle inverter o estado real (remove recomendacao existente).
+        throw error;
       }
 
       return data === true;
     } catch (error) {
       logger.error('[BusinessRecommendationService] Error in isRecommendedByUser', error);
-      return false;
+      throw error;
     }
   }
 
