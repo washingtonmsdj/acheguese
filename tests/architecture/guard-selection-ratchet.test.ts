@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -664,6 +664,7 @@ function addPathsFromCommand(
 const RUNNER_SELECTION_ARRAYS = [
   "ACTIVE_OWNER_ROOTS",
   "EXPLICIT_MVP_CONTRACTS",
+  "ARCHITECTURE_GATE_FILES",
   "MVP_REGRESSION_FILES",
   "PHASE1_COMMANDS",
 ];
@@ -819,7 +820,10 @@ function arrayElements(
   return elements;
 }
 
-function extractRunnerSelection(body: string): {
+function extractRunnerSelection(
+  body: string,
+  onlyNames?: Set<string>,
+): {
   paths: string[];
   dirs: string[];
   unknown: string[];
@@ -842,6 +846,7 @@ function extractRunnerSelection(body: string): {
   };
   // Arrays nomeados de seleção.
   for (const name of RUNNER_SELECTION_ARRAYS) {
+    if (onlyNames && !onlyNames.has(name)) continue;
     let decl = -1;
     for (let i = 0; i + 2 < tokens.length; i++) {
       if (
@@ -861,7 +866,10 @@ function extractRunnerSelection(body: string): {
       unknown.push(`${name}: definição não-array (condicional?) não reconstruível`);
       continue;
     }
-    if ((identCount.get(name) ?? 0) < 2) {
+    // `export const` e referencia externa (registry importado pelo runner):
+    // nao e array morto. Sem export e sem uso local, segue reprovando.
+    const exported = tokens[decl - 1]?.value === "export";
+    if (!exported && (identCount.get(name) ?? 0) < 2) {
       unknown.push(`${name}: array de seleção morto (nunca referenciado)`);
       continue;
     }
@@ -1023,6 +1031,47 @@ function expandRunner(
     return;
   }
   const found = extractRunnerSelection(body);
+  // Registry de selecao importado: segue import relativo (um nivel) e le
+  // SO os arrays nomeados que o runner importa. Import relativo de .mjs
+  // inexistente ou array importado sem definicao legivel reprova nomeado
+  // (fail-closed): mover a lista para o registry nao pode apagar o gate.
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].kind !== "ident" || tokens[i].value !== "import") continue;
+    let spec: string | null = null;
+    const imported = new Set<string>();
+    for (let j = i + 1; j < Math.min(i + 40, tokens.length); j++) {
+      if (tokens[j].value === ";") break;
+      if (tokens[j].kind === "ident" && RUNNER_SELECTION_ARRAYS.includes(tokens[j].value)) {
+        imported.add(tokens[j].value);
+      }
+      if (tokens[j].kind === "ident" && tokens[j].value === "from") {
+        if (tokens[j + 1]?.kind === "string") spec = tokens[j + 1].value;
+        break;
+      }
+      if (tokens[j].kind === "string") { spec = tokens[j].value; break; }
+    }
+    if (!spec || !spec.startsWith(".")) continue;
+    if (imported.size === 0) continue;
+    const target = join(dirname(runner), spec).replace(/\\/g, "/");
+    if (!existsSync(resolve(ROOT, target))) {
+      sel.unknown.push(`runner ${runner}: registry importado inexistente: ${target}`);
+      continue;
+    }
+    const sub = extractRunnerSelection(
+      readFileSync(resolve(ROOT, target), "utf8"),
+      imported,
+    );
+    for (const u of sub.unknown) {
+      sel.unknown.push(`runner ${runner} -> ${target}: ${u}`);
+    }
+    if (sub.paths.length === 0 && sub.dirs.length === 0) {
+      sel.unknown.push(
+        `runner ${runner} -> ${target}: array importado sem selecao legivel (${[...imported].join(", ")})`,
+      );
+    }
+    found.paths.push(...sub.paths);
+    found.dirs.push(...sub.dirs);
+  }
   for (const u of found.unknown) sel.unknown.push(`runner ${runner}: ${u}`);
   for (const path of found.paths) {
     if (universeSet.has(path)) sel.selected.add(path);
@@ -1347,7 +1396,14 @@ function isTestCommand(command: string): boolean {
       word === "vitest" ||
       (word === "npm" && args.includes("run")) ||
       (word === "node" &&
-        args.some((a) => /^tools\/[A-Za-z0-9_./-]+\.mjs$/.test(a)))
+        args.some(
+          (a) =>
+            /^tools\/[A-Za-z0-9_./-]+\.mjs$/.test(a) &&
+            // Reporter pos-teste (wiring15/17/18): le o JSON e reprova
+            // skip, mas nao seleciona arquivo de teste nenhum; o if
+            // always()+outcome dele nao e selecao nao provada.
+            a !== "tools/ci/e2e-skip-summary.mjs",
+        ))
     );
   });
 }
@@ -1602,6 +1658,23 @@ describe("guard-selection ratchet", () => {
     );
     expect(runner.paths).toEqual([tsx]);
     expect(runner.dirs).toEqual([]);
+    // Registry: array exportado nao e morto; filtro onlyNames le so o
+    // importado (array vizinho nao importado nao empresta selecao).
+    const registry = [
+      `export const ARCHITECTURE_GATE_FILES = ["tests/architecture/guard-selection-ratchet.test.ts"];`,
+      'export const EXPLICIT_MVP_CONTRACTS = ["tests/security/outro.test.ts"];',
+    ].join("\n");
+    const onlyArch = extractRunnerSelection(
+      registry,
+      new Set(["ARCHITECTURE_GATE_FILES"]),
+    );
+    expect(onlyArch.paths).toEqual(["tests/architecture/guard-selection-ratchet.test.ts"]);
+    expect(onlyArch.unknown).toEqual([]);
+    const dead = extractRunnerSelection(
+      `const ARCHITECTURE_GATE_FILES = ["tests/architecture/guard-selection-ratchet.test.ts"];`,
+    );
+    expect(dead.paths).toEqual([]);
+    expect(dead.unknown.join(" ")).toContain("morto");
   });
 
   it("segmentação: echo/comentário/eslint vizinho não seleciona; || true reprova", () => {
@@ -1864,6 +1937,30 @@ describe("guard-selection ratchet", () => {
       expect(sel.unknown, stepIf).toHaveLength(1);
       expect(sel.unknown[0], stepIf).toContain("if não provado");
     }
+    // Summary de skip com if always()+outcome: reporter, nao selecao.
+    const summarySel: Selection = { selected: new Set(), unknown: [] };
+    selectionFromWorkflow(
+      [
+        "on:",
+        "  pull_request:",
+        "jobs:",
+        "    gate:",
+        "        runs-on: ubuntu-latest",
+        "        steps:",
+        "            - name: summary",
+        "              if: always() && (steps.e2e.outcome == 'success' || steps.e2e.outcome == 'failure')",
+        "              run: node tools/ci/e2e-skip-summary.mjs --baseline ssot-public",
+        "            - name: encadeado",
+        "              if: matrix.shard == '1'",
+        `              run: npx vitest --run ${target} && node tools/ci/e2e-skip-summary.mjs --baseline x`,
+      ].join("\n"),
+      {},
+      "teste.yml",
+      summarySel,
+    );
+    expect([...summarySel.selected]).toEqual([]);
+    expect(summarySel.unknown).toHaveLength(1);
+    expect(summarySel.unknown[0]).toContain("vitest");
     // Runner por tokens: colchete em string/comentário não distorce,
     // array morto/condicional reprova, label de outra ferramenta em
     // PHASE1_COMMANDS não vira diretório, --run em comentário/variável

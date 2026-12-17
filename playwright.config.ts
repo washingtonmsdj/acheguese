@@ -2,7 +2,7 @@ import { dirname, join } from "path";
 import dotenv from "dotenv";
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "url";
-import { getRemoteMutationTargetSafety } from "./tools/supabase/remote-mutation-safety.ts";
+import { activeE2eIgnorePatterns } from "./tools/ci/e2e-ignore-policy.mjs";
 
 dotenv.config({ path: ".env.test" });
 dotenv.config({ path: ".env.local", override: true });
@@ -16,35 +16,10 @@ const usesLocalWebServer = ["127.0.0.1", "localhost"].includes(webServerHost);
 // Keep the existing Vite DEV server behavior for local Playwright use.
 const skipWebServer = process.env.PLAYWRIGHT_SKIP_WEBSERVER === "1";
 
-const mutationTargetSafety = getRemoteMutationTargetSafety(
-  process.env.VITE_SUPABASE_URL,
-);
-const authenticatedBusinessLifecycleEnabled =
-  process.env.E2E_BUSINESS_LIFECYCLE_AUTHENTICATED === "true";
-const authenticatedBusinessLifecycleIgnore =
-  authenticatedBusinessLifecycleEnabled
-    ? []
-    : [/[\\/]business-lifecycle-authenticated\.spec\.ts$/];
-
-const authenticatedEducationLifecycleEnabled =
-  process.env.E2E_EDUCATION_LIFECYCLE_AUTHENTICATED === "true";
-const authenticatedEducationLifecycleIgnore =
-  authenticatedEducationLifecycleEnabled
-    ? []
-    : [/[\\/]education-lifecycle-authenticated\.spec\.ts$/];
-
-const mutatingE2EIgnore = mutationTargetSafety.safe
-  ? []
-  : [
-      /[\\/]admin-pricing\.spec\.ts$/,
-      /[\\/]auth-business\.spec\.ts$/,
-      /[\\/]business-recommendation-operational\.spec\.ts$/,
-      /[\\/]communication-territorial-operational\.spec\.ts$/,
-      /[\\/]community-access-gate\.spec\.ts$/,
-      /[\\/]gastronomy-onboarding\.spec\.ts$/,
-      /[\\/]gastronomy-operational\.spec\.ts$/,
-      /[\\/]education[\\/].*\.spec\.ts$/,
-    ];
+// Padrões condicionais vivem em tools/ci/e2e-ignore-policy.mjs (fonte única
+// config + e2e-skip-summary): spec ignorado passa a ser declarado no summary,
+// não some em silêncio. dotenv acima já populou process.env neste ponto.
+const conditionalE2eIgnore = activeE2eIgnorePatterns();
 
 // Compatible with ESM and CJS.
 const __filename = typeof __dirname !== "undefined" ? "" : fileURLToPath(import.meta.url);
@@ -57,17 +32,24 @@ const EDUCATION_AUTH_FILE = join(
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testIgnore: [
-    /\.test\.ts$/,
-    ...authenticatedBusinessLifecycleIgnore,
-    ...authenticatedEducationLifecycleIgnore,
-    ...mutatingE2EIgnore,
-  ],
+  testIgnore: [/\.test\.ts$/, ...conditionalE2eIgnore],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: "html",
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        ["json",
+          {
+            outputFile:
+              process.env.E2E_RESULTS_JSON_PATH ||
+              "test-results/e2e-results.json",
+          },
+        ],
+        ["html", { open: "never" }],
+      ]
+    : "list",
 
   use: {
     baseURL,

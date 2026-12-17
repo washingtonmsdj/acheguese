@@ -18,6 +18,9 @@ concurrency:
   group: visual-regression-onboarding-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   visual-regression:
     name: ${{ matrix.label }}
@@ -67,11 +70,16 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run visual regression (${{ matrix.label }})
+        id: visual_e2e
         env:
           CI: "true"
         # Fails the job (and therefore the PR check) on any pixel diff
         # above the tolerance defined in each spec (maxDiffPixelRatio: 0.01).
         run: npx playwright test ${{ matrix.spec }} --project=chromium
+
+      - name: E2E skip summary (visual ${{ matrix.label }}, baseline)
+        if: always() && (steps.visual_e2e.outcome == 'success' || steps.visual_e2e.outcome == 'failure')
+        run: node tools/ci/e2e-skip-summary.mjs --baseline visual-${{ matrix.label }}
 
       - name: Upload Playwright report on failure
         if: failure()

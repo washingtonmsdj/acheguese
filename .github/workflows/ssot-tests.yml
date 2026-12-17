@@ -2,6 +2,12 @@ name: SSOT Territorial Tests
 
 on:
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      E2E_USER_EMAIL:
+        required: false
+      E2E_USER_PASSWORD:
+        required: false
   push:
     branches: [main]
     # Documentation-only changes are validated by focused SSOT/docs workflows.
@@ -9,22 +15,6 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - ".github/workflows/ssot-tests.yml"
-      - "README.md"
-      - "SECURITY.md"
-      - "docs/**"
-      - "package.json"
-      - "package-lock.json"
-      - "playwright.config.ts"
-      - "tools/seeds/seed-e2e-users.ts"
-      - "src/app/**"
-      - "src/core/**"
-      - "src/modules/**"
-      - "tests/**"
-      - "supabase/migrations/**"
 
 concurrency:
   group: ssot-tests-${{ github.event.pull_request.number || github.ref }}
@@ -32,6 +22,9 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+permissions:
+  contents: read
 
 jobs:
   phase-core-gate:
@@ -137,7 +130,16 @@ jobs:
           key: e2e-dist-${{ runner.os }}-${{ hashFiles('src/**', 'api/**', 'public/**', 'index.html', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json', '.env', '.env.production', 'package-lock.json', 'tools/release/run-preview-e2e.mjs') }}-fixture-v1
 
       - name: Run deterministic public territorial E2E
+        id: public_e2e
         run: npm run test:e2e:ci
+
+      # Skip visível (patch QA onda14): neste gate público skipped > 0
+      # reprova. Roda mesmo se o E2E falhar (summary do que rodou), mas
+      # não se o passo nem executou. Requer o patch QA no mesmo PR ou
+      # antes: sem ele não há reporter JSON nem e2e-skip-summary.mjs.
+      - name: E2E skip summary (gate)
+        if: always() && (steps.public_e2e.outcome == 'success' || steps.public_e2e.outcome == 'failure')
+        run: node tools/ci/e2e-skip-summary.mjs --baseline ssot-public
 
       - name: Record remote-only test contract
         if: always()
@@ -243,10 +245,28 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run authenticated Account and Business lifecycle E2E
+        id: authenticated_e2e
         run: npm run test:e2e:account-authenticated
 
+      # Skip visivel autenticado (onda17/18): baseline por job no
+      # registry tools/ci/e2e-skip-baseline.mjs (unmeasured ate medir
+      # em run real); account e business tem JSONs distintos (runner
+      # define E2E_RESULTS_JSON_PATH proprio), nada e sobrescrito.
+      - name: E2E skip summary (authenticated account, baseline)
+        if: always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')
+        run: node tools/ci/e2e-skip-summary.mjs --baseline ssot-account
+
+      - name: E2E skip summary (authenticated business, baseline)
+        if: always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')
+        run: node tools/ci/e2e-skip-summary.mjs test-results/e2e-results-business.json --baseline ssot-business
+
       - name: Run authenticated Business Messaging E2E
+        id: messaging_e2e
         run: node tests/release/run-messaging-authenticated.mjs
+
+      - name: E2E skip summary (authenticated messaging, baseline)
+        if: always() && (steps.messaging_e2e.outcome == 'success' || steps.messaging_e2e.outcome == 'failure')
+        run: node tools/ci/e2e-skip-summary.mjs test-results/e2e-results-messaging.json --baseline ssot-messaging
 
       - name: Record authenticated fixture contract
         if: always()

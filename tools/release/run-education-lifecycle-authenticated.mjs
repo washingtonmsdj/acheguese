@@ -10,7 +10,6 @@ const result = spawnSync(
     "test",
     "tests/e2e/education-lifecycle-authenticated.spec.ts",
     "--project=chromium",
-    "--reporter=list",
     "--retries=0",
     ...process.argv.slice(2),
   ],
@@ -20,6 +19,10 @@ const result = spawnSync(
     env: {
       ...process.env,
       E2E_EDUCATION_LIFECYCLE_AUTHENTICATED: "true",
+      // JSON proprio: nao sobrescreve o do account na cadeia composta.
+      E2E_RESULTS_JSON_PATH:
+        process.env.E2E_RESULTS_JSON_PATH ||
+        "test-results/e2e-results-education.json",
     },
   },
 );

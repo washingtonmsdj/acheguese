@@ -1,0 +1,158 @@
+# RASCUNHO Onda 10 (v3: v2 + checkout merge-commit, achado Onda 10) — NÃO aplicado ao clone, sem push. Destino futuro:
+# .github/workflows/required-gate.yml (lote próprio, autorização nomeada).
+# Aggregator always-run: único check required na branch protection da main.
+# Ele chama os 3 workflows dos 6 checks como reusable workflows somente
+# quando os paths do PR os tornam aplicáveis; N/A vira job skipped, e o
+# job final (if: always()) reprova se suíte aplicável não for success
+# (skipped/failure/cancelled em suíte aplicável = vermelho, fail-closed).
+name: Required Gate
+
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+    # SEM paths/paths-ignore de propósito: é isso que permite virar required.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: required-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Classify changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      security: ${{ steps.classify.outputs.security }}
+      ssot: ${{ steps.classify.outputs.ssot }}
+      heavy: ${{ steps.classify.outputs.heavy }}
+    steps:
+      # SEM ref: checkout padrão de PR é o merge commit, cujo histórico
+      # (fetch-depth: 0) contém base E head — o git diff base...head abaixo
+      # funciona mesmo com PR desatualizado (base avançou e não é ancestral
+      # do head). Com ref=head, o commit da base pode não existir no clone
+      # e a classificação falharia por infra (gate vermelho sem causa).
+      # Só nomes de arquivo são lidos; conteúdo do merge não é usado.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: classify
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          set -euo pipefail
+          security=false; ssot=false; heavy_candidate=false
+          # Espelho fiel dos paths atuais de security-check.yml (PR) e
+          # ssot-tests.yml (PR), com supersets intencionais declarados:
+          # (1) .github/workflows/** torna security+ssot aplicáveis (hoje um
+          # PR só de workflows pularia os 6; mudar o próprio gate não pode
+          # passar sem gate); (2) v3.1: config sensível de raiz/api/public
+          # torna security aplicável — sem isso, PR de fork/develop só com
+          # esses arquivos rodaria zero suítes (heavy é main+same-repo) e o
+          # gate fecharia verde por N/A total. Heavy mantém o paths-ignore.
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              src/*|tests/*|tools/*|supabase/*|.env|.env.production|\
+              package.json|package-lock.json|tsconfig*.json|\
+              eslint.config.js|.eslintrc*.json|.gitignore|\
+              .github/workflows/*|vercel.json|.gitleaks.toml|\
+              .gitleaksignore|eslint.config.*.mjs|.env*|api/*|\
+              index.html|vite.config.ts|vitest.config.ts|\
+              public/*.js|.github/CODEOWNERS|.github/dependabot.yml)
+                security=true ;;
+            esac
+            case "$f" in
+              .github/workflows/*|README.md|SECURITY.md|docs/*|\
+              package.json|package-lock.json|playwright.config.ts|\
+              tools/seeds/seed-e2e-users.ts|src/app/*|src/core/*|\
+              src/modules/*|tests/*|supabase/migrations/*)
+                ssot=true ;;
+            esac
+            case "$f" in
+              docs/*|*.md|.github/workflows/*) ;;
+              *) heavy_candidate=true ;;
+            esac
+          done < <(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          heavy=false
+          if [ "$heavy_candidate" = true ] && [ "$BASE_REF" = main ] \
+             && [ "$SAME_REPO" = true ]; then
+            heavy=true
+          fi
+          {
+            echo "security=$security"
+            echo "ssot=$ssot"
+            echo "heavy=$heavy"
+          } >> "$GITHUB_OUTPUT"
+          echo "security=$security ssot=$ssot heavy=$heavy" >> "$GITHUB_STEP_SUMMARY"
+
+  security:
+    name: Security suite
+    needs: changes
+    if: needs.changes.outputs.security == 'true'
+    uses: ./.github/workflows/security-check.yml
+
+  ssot:
+    name: SSOT suite
+    needs: changes
+    if: needs.changes.outputs.ssot == 'true'
+    uses: ./.github/workflows/ssot-tests.yml
+    # Só os 2 nomes que o ssot-tests referencia; o job que os usa é
+    # if: != pull_request, então em PR eles não são consumidos.
+    # Nunca secrets: inherit (privilégio mínimo).
+    secrets:
+      E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+      E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+
+  heavy:
+    name: Heavy suite
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    uses: ./.github/workflows/certify-heavy-pr-auto.yml
+
+  required-gate:
+    name: Required Gate
+    needs: [changes, security, ssot, heavy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          SECURITY_APPLICABLE: ${{ needs.changes.outputs.security }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          SSOT_APPLICABLE: ${{ needs.changes.outputs.ssot }}
+          SSOT_RESULT: ${{ needs.ssot.result }}
+          HEAVY_APPLICABLE: ${{ needs.changes.outputs.heavy }}
+          HEAVY_RESULT: ${{ needs.heavy.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          check() { # nome aplicável resultado
+            echo "$1: applicable=$2 result=$3" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$2" = true ] && [ "$3" != success ]; then
+              echo "::error::$1 era aplicável mas result=$3 (esperado success)"
+              fail=1
+            fi
+            if [ "$2" != true ] && [ "$3" = failure ]; then
+              echo "::error::$1 era N/A mas falhou"
+              fail=1
+            fi
+          }
+          if [ "$CHANGES_RESULT" != success ]; then
+            echo "::error::classificação de paths falhou: $CHANGES_RESULT"
+            fail=1
+          fi
+          check security "$SECURITY_APPLICABLE" "$SECURITY_RESULT"
+          check ssot "$SSOT_APPLICABLE" "$SSOT_RESULT"
+          check heavy "$HEAVY_APPLICABLE" "$HEAVY_RESULT"
+          exit "$fail"
