@@ -90,9 +90,8 @@ export default function EmpresaDetailLandingPage(
     trackedBusinessViews.current.add(institutionalBusinessDataId);
     void AnalyticsService.trackPageView("business", institutionalBusinessDataId);
   }, [activeProfile?.id, institutionalBusinessDataId, snapshotBusiness]);
-  const { isFavorite, toggleFavorite } = useCanonicalBusinessFavorite(
-    institutionalBusinessDataId,
-  );
+  const { isFavorite, toggleFavorite, loading: favoriteLoading } =
+    useCanonicalBusinessFavorite(institutionalBusinessDataId);
   const {
     isRecommended,
     toggleRecommendation,
@@ -456,6 +455,7 @@ export default function EmpresaDetailLandingPage(
         territoryUrl={territoryUrl}
         businessDirectoryUrl={businessDirectoryUrl}
         isFavorite={isFavorite}
+        favoriteLoading={favoriteLoading}
         isRecommended={isRecommended}
         recommendationLoading={recommendationLoading}
         onToggleFavorite={() => void toggleFavorite()}

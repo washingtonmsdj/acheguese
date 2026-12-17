@@ -14,7 +14,13 @@ export class BusinessIdentityPolicy implements IdentityPolicy {
   readonly minLength = 3;
   readonly maxLength = 60;
   readonly cooldownDays = 0;
-  readonly historyTable = 'business_data';
+  // Sem tabela de historico: business_slug_history foi removida do schema
+  // (migration 20260523120000), BusinessIdentityAdapter.recordChange e
+  // no-op e getHistory devolve []. Era 'business_data' (tabela principal)
+  // -- forma generica que escapava do ratchet SSOT (onda 24) e do
+  // check:ssot; qualquer writer generico de historico gravaria direto na
+  // tabela principal, fora da autoridade de escrita de Empresas.
+  readonly historyTable = null;
 
 
   private readonly regex = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;

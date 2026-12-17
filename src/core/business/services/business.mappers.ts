@@ -14,8 +14,6 @@ import type {
   BusinessDataWithProfiles,
   BusinessMetadata,
   CreateBusinessInput,
-  Product,
-  ProductRecord,
   Review,
   ReviewWithUser,
   UpdateBusinessInput,
@@ -272,27 +270,6 @@ export function mapBusinessDataToBusiness(
  */
 export function toBusinessReadModel(data: BusinessDataWithProfiles): Business {
   return mapBusinessDataToBusiness(data);
-}
-
-/**
- * Mapper: ProductRecord -> Product
- */
-export function mapProductRecordToProduct(record: ProductRecord): Product {
-  return {
-    id: record.id,
-    profile_id: record.profile_id,
-    name: record.nome,
-    description: record.descricao || "",
-    price: record.preco || 0,
-    promotional_price: record.preco_promocional || undefined,
-    image_url: record.imagem || undefined,
-    category: record.categoria || "",
-    stock: record.estoque,
-    active: record.ativo,
-    featured: record.destaque,
-    promotion: record.promocao,
-    created_at: record.created_at,
-  };
 }
 
 /**

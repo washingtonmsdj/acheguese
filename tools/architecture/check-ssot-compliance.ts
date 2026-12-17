@@ -41,7 +41,7 @@ const PROTECTED_TABLES = [
 const TABLE_SSOTS: Record<string, string[]> = {
   locations: ['LocationService.ts', 'GeospatialRepository'],
   profiles: ['ProfileService.ts', 'ProfileRepository'],
-  business_data: ['BusinessService.ts', 'BusinessRepository'],
+  business_data: ['BusinessService.ts'],
   professional_data: ['ProfessionalService.ts', 'ProfessionalRepository'],
   driver_data: [
     'MobilityRuntimeService.ts',
@@ -77,7 +77,6 @@ const TABLE_SSOTS: Record<string, string[]> = {
     'CommunityEntityLinkRepository.ts',
     'CommunityEntityLinkService.ts',
   ],
-  business_slug_history: ['BusinessService.ts', 'BusinessIdentityAdapter.ts'],
   professional_slug_history: [
     'ProfessionalService.ts',
     'ProfessionalIdentityAdapter.ts',

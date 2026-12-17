@@ -14,7 +14,12 @@ export function useBusinessRecommendation(businessId: string | undefined) {
   const queryClient = useQueryClient();
   const userId = user?.id;
 
-  const { data: isRecommended = false } = useQuery({
+  const {
+    data: isRecommended = false,
+    isPending: isCheckPending,
+    isError: recommendationError,
+    refetch: refetchRecommendation,
+  } = useQuery({
     queryKey: recommendationKeys.check(businessId || '', userId || ''),
     queryFn: async () => {
       if (!businessId || !userId) return false;
@@ -51,9 +56,20 @@ export function useBusinessRecommendation(businessId: string | undefined) {
     },
   });
 
+  const checkEnabled = Boolean(businessId && userId);
+  // Estado desconhecido (check pendente/falho) nao pode virar toggle:
+  // alternaria o estado real na direcao oposta a exibida.
+  const recommendationUnknown =
+    checkEnabled && (isCheckPending || recommendationError);
+
   const toggleRecommendation = async (): Promise<boolean | null> => {
     if (!userId) {
       toast.error('Faca login para recomendar');
+      return null;
+    }
+    if (recommendationUnknown) {
+      toast.error('Nao foi possivel confirmar sua recomendacao. Tente novamente.');
+      void refetchRecommendation();
       return null;
     }
 
@@ -63,6 +79,8 @@ export function useBusinessRecommendation(businessId: string | undefined) {
   return {
     isRecommended,
     toggleRecommendation,
-    loading: isPending,
+    loading: isPending || recommendationUnknown,
+    recommendationError,
+    refetchRecommendation,
   };
 }

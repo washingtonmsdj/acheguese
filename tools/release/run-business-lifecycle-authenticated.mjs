@@ -11,6 +11,10 @@ const result = spawnSync(
     "tests/e2e/business-lifecycle-authenticated.spec.ts",
     "--project=chromium",
     "--retries=0",
+    // outputDir proprio: o Playwright limpa o outputDir a cada run e o
+    // padrao apagaria test-results/e2e-results.json do account (cadeia
+    // composta), quebrando o e2e-skip-summary ssot-account.
+    "--output=test-results-business",
     ...process.argv.slice(2),
   ],
   {

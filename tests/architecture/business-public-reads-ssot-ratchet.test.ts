@@ -180,6 +180,11 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
     // BusinessMapQueryService (1) ja tinham virado PUBLIC_BUSINESS_STATUS
     // (SSOT 16A) e gastronomia caiu 7 -> 3, mas o teto velho permitia
     // todos voltarem sem falhar. Restam so os 9 abaixo.
+    // Onda 24: os 9 restantes NAO sao visibilidade de business -- sao
+    // status de anuncios (AdRepository, 3) e enum proprio de
+    // gastronomy_profiles (6); businessVisibility.ts proibe confundi-los
+    // com PUBLIC_BUSINESS_STATUS. Ficam congelados como estao; nao
+    // migrar para a constante de business nem remover sem dono proprio.
     expectRatchet(
       countByFile(/\.eq\(['"]status['"]\s*,\s*['"]active['"]\)/g, (path) =>
         path.startsWith("src/core/business/"),
@@ -328,6 +333,59 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
       "src/core/business/services/BusinessService.ts",
       "src/core/business/services/business.mutations.ts",
     ]);
+  });
+
+  it("mapper de produto legado removido: teto zero", () => {
+    // Onda 22 (lane B): mapProductRecordToProduct/ProductRecord ficaram
+    // orfaos apos o writer legado sair (item19 fundido C); a fonte unica
+    // e businessCatalogService.mapProductRow + toPublicProduct. O teste
+    // de regressao que afirmava o writer removido saiu junto. Nao pode
+    // ressuscitar mapper/tipo paralelo de produto em src/.
+    for (const name of ["mapProductRecordToProduct", "ProductRecord"]) {
+      const hits = files
+        .filter((f) => new RegExp(`\\b${name}\\b`).test(f.text))
+        .map((f) => f.path);
+      expect(hits, `${name} legado reapareceu (teto zero onda 22)`).toEqual([]);
+    }
+  });
+
+  it("BusinessRepository legado removido: teto zero e sem tabela generica", () => {
+    // Onda 24 (lane B): src/core/infrastructure/database/repositories/
+    // BusinessRepository.ts (581 linhas, 25+ metodos) se declarava
+    // "SSOT unica" de business_data, mas tinha zero consumidores em
+    // src/tests/tools (so o re-export do barrel, tambem removido) e
+    // escapava deste ratchet: lia/escrevia via .from(this.table) com
+    // table = 'business_data', forma que o fromTable nao casa -- um
+    // bypass invisivel de 6 sites + CRUD herdado do BaseRepository,
+    // incluindo escritas (updateStatus/activate/suspend/contadores)
+    // fora da autoridade de escrita vigente. Removido junto da entrada
+    // na allowlist de tools/architecture/check-ssot-compliance.ts.
+    // Teto zero: o nome nao volta em src runtime e nenhum repositorio
+    // generico volta a apontar a tabela via propriedade.
+    for (const file of files) {
+      expect(
+        /\bBusinessRepository\b/.test(file.text),
+        `${file.path} referencia BusinessRepository removido; use a fachada BusinessService/fonte tipada`,
+      ).toBe(false);
+      expect(
+        /\btable\s*=\s*['"]business_data['"]/.test(file.text),
+        `${file.path} aponta business_data via tabela generica (bypass do ratchet); use a fachada/fonte tipada`,
+      ).toBe(false);
+      // Onda 25 (lane B): a forma acima nao casava historyTable =
+      // 'business_data' (BusinessIdentityPolicy) -- \b antes de "table"
+      // falha dentro de historyTable. Era a ultima atribuicao generica a
+      // tabela protegida de Empresas em src/ (medido): metadado sem
+      // consumidor apontando a tabela principal como "historico"
+      // (business_slug_history removida do schema, adapter no-op).
+      // Teto zero generalizado: nenhuma propriedade *Table* aponta
+      // tabela protegida de Empresas; historico inexistente e null.
+      expect(
+        /\b\w*[Tt]able\w*\s*=\s*['"](business_data|business_gallery|business_products|business_services|public_business_search)['"]/.test(
+          file.text,
+        ),
+        `${file.path} aponta tabela protegida de Empresas via propriedade generica *Table* (bypass do ratchet); use a fachada/fonte tipada ou null`,
+      ).toBe(false);
+    }
   });
 
   it("public_business_search: leitores da view congelados", () => {

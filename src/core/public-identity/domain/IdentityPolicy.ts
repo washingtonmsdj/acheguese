@@ -12,7 +12,15 @@ export interface IdentityPolicy {
   readonly minLength: number;
   readonly maxLength: number;
   readonly cooldownDays: number;
-  readonly historyTable: string;
+  /**
+   * Tabela de historico do identificador, ou null quando a entidade nao
+   * tem tabela de historico. Nunca apontar para a tabela principal da
+   * entidade: um writer generico de historico gravaria nela (bypass da
+   * autoridade de escrita). Onda 25 (Empresas B): business era
+   * 'business_data' sem consumidor -- business_slug_history foi removida
+   * do schema (migration 20260523120000) e o adapter nao grava historico.
+   */
+  readonly historyTable: string | null;
 
   /**
    * Normaliza um nome para o formato do identificador
