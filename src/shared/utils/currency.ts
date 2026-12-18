@@ -180,3 +180,42 @@ export function brlAmountToCents(value: number, fieldName = 'value'): number {
 export function centsToBrlAmount(valueInCents: number): number {
   return assertCents(valueInCents) / 100;
 }
+
+/**
+ * Parser SSOT de preço digitado em pt-BR (cartão 196): ponto é milhar
+ * em grupos de 3, vírgula é decimal de 1–2 casas, `R$`/espaços ok.
+ * Fail-closed: vazio, ponto-decimal ("25.50"), >2 casas, lixo ou
+ * negativo viram null — nunca um valor 1000× menor em silêncio
+ * ("1.500" é mil e quinhentos, não R$ 1,50). Zero é válido (grátis
+ * ≠ sem preço; ausência quem chama representa antes, ex.: null).
+ */
+export function parseBrlInputToCents(raw: string): number | null {
+  const text = raw.trim().replace(/^R\$\s*/i, '');
+  if (!text) return null;
+  const match = /^(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?$/.exec(text);
+  if (!match) return null;
+  const cents =
+    Number(match[1].replace(/\./g, '')) * 100 +
+    Number((match[2] ?? '0').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+const BRL_INPUT_FORMATTER = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Valor salvo → texto do campo de preço (round-trip com
+ * parseBrlInputToCents): 1500 → "1.500,00". Reabrir edição com
+ * String(value) gerava ponto-decimal que o parser recusa.
+ */
+export function formatBrlForInput(value: number): string {
+  return BRL_INPUT_FORMATTER.format(assertFiniteAmount(value));
+}
+
+/** Valor em reais a partir de texto pt-BR, ou null se inválido. */
+export function parseBrlInput(raw: string): number | null {
+  const cents = parseBrlInputToCents(raw);
+  return cents === null ? null : cents / 100;
+}
