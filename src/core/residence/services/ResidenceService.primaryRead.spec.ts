@@ -24,6 +24,8 @@ vi.mock("@/integrations/supabase", () => ({
       builder.select = () => builder;
       builder.eq = () => builder;
       builder.in = () => builder;
+      builder.order = () => builder;
+      builder.range = () => builder;
       builder.maybeSingle = () => next();
       builder.then = (
         onFulfilled: (value: Result) => unknown,
