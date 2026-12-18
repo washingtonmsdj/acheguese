@@ -2,29 +2,24 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import type { SourceType } from "../constants";
 import { profileService } from "@/core/profiles/services/ProfileService";
+import {
+  resolveSourceBusinessDataSummary,
+  resolveSourceBusinessId,
+  resolveSourceLocationSummary,
+  resolveSourcePlanCode,
+  resolveSourceProfileSummary,
+  type SourceBusinessDataSummary,
+  type SourceLocationSummary,
+  type SourceProfileSummary,
+} from "./motoboySourceSummary";
 
-export interface SourceBusinessDataSummary {
-  id: string;
-  profile_id: string | null;
-  business_name: string | null;
-  location_id: string | null;
-  business_city: string | null;
-}
-
-export interface SourceProfileSummary {
-  id: string;
-  name: string | null;
-  city: string | null;
-  neighborhood: string | null;
-  location_id: string | null;
-}
-
-export interface SourceLocationSummary {
-  id: string;
-  name: string | null;
-  full_name: string | null;
-  metadata: Record<string, unknown> | null;
-}
+// Summary contracts live in motoboySourceSummary.ts (single source,
+// onda43/44); re-exported here so existing import paths keep working.
+export type {
+  SourceBusinessDataSummary,
+  SourceLocationSummary,
+  SourceProfileSummary,
+} from "./motoboySourceSummary";
 
 export class MotoboySourceResolverService {
   static async resolveBusinessDataIdFromSource(
@@ -44,7 +39,8 @@ export class MotoboySourceResolverService {
     if (gastronomyByIdError) {
       logger.warn("MotoboySourceResolverService.resolveBusinessDataIdFromSource.gastronomyById", gastronomyByIdError);
     }
-    if (gastronomyById?.business_id) return gastronomyById.business_id;
+    const gastronomyBusinessId = resolveSourceBusinessId(gastronomyById);
+    if (gastronomyBusinessId) return gastronomyBusinessId;
 
     return undefined;
   }
@@ -74,8 +70,9 @@ export class MotoboySourceResolverService {
 
     if (currentPlanError) {
       logger.warn("MotoboySourceResolverService.resolvePlanTier.userSubscriptions", currentPlanError);
-    } else if (currentPlan?.plan_code) {
-      return currentPlan.plan_code;
+    } else {
+      const planCode = resolveSourcePlanCode(currentPlan);
+      if (planCode) return planCode;
     }
 
     return undefined;
@@ -103,23 +100,7 @@ export class MotoboySourceResolverService {
   ): Promise<SourceProfileSummary | null> {
     try {
       const profile = await profileService.getProfileById(sourceId);
-      if (!profile) return null;
-      const profileRecord = profile as {
-        id: string;
-        name?: string | null;
-        city?: string | null;
-        neighborhood?: string | null;
-        locationId?: string | null;
-        location_id?: string | null;
-      };
-      const resolvedLocationId = profileRecord.locationId ?? profileRecord.location_id ?? null;
-      return {
-        id: profile.id,
-        name: profile.name ?? null,
-        city: profileRecord.city ?? null,
-        neighborhood: profileRecord.neighborhood ?? null,
-        location_id: resolvedLocationId,
-      };
+      return resolveSourceProfileSummary(profile, sourceId);
     } catch (error) {
       logger.warn("MotoboySourceResolverService.getProfileSummaryById", error);
       return null;
@@ -146,11 +127,13 @@ export class MotoboySourceResolverService {
       return null;
     }
 
-    if (!byGastronomyProfileId?.business_id) {
+    const gastronomyBusinessId =
+      resolveSourceBusinessId(byGastronomyProfileId);
+    if (!gastronomyBusinessId) {
       return null;
     }
 
-    return this.getBusinessDataByBusinessId(byGastronomyProfileId.business_id);
+    return this.getBusinessDataByBusinessId(gastronomyBusinessId);
   }
 
   static async getLocationSummaryById(
@@ -167,7 +150,7 @@ export class MotoboySourceResolverService {
       return null;
     }
 
-    return (data as SourceLocationSummary | null) ?? null;
+    return resolveSourceLocationSummary(data, locationId);
   }
 
   private static async getBusinessDataByBusinessId(
@@ -184,7 +167,7 @@ export class MotoboySourceResolverService {
       return null;
     }
 
-    return (data as SourceBusinessDataSummary | null) ?? null;
+    return resolveSourceBusinessDataSummary(data, { id: businessId });
   }
 
   private static async getBusinessDataByProfileId(
@@ -201,7 +184,7 @@ export class MotoboySourceResolverService {
       return null;
     }
 
-    return (data as SourceBusinessDataSummary | null) ?? null;
+    return resolveSourceBusinessDataSummary(data, { profileId });
   }
 }
 

@@ -13,6 +13,38 @@ import type {
 } from '../types/dispatch.types';
 import { RIDE_MODE, SOURCE_TYPE } from '../constants';
 
+type RideMode = typeof RIDE_MODE[keyof typeof RIDE_MODE];
+type SourceType = typeof SOURCE_TYPE[keyof typeof SOURCE_TYPE];
+
+/**
+ * Juízes únicos do vocabulário de dispatch (onda49): a fonte é
+ * RIDE_MODE/SOURCE_TYPE — validateContext e createContext julgam
+ * pelos mesmos guards, sem lista paralela. O vocabulário de
+ * validators.ts (que admite 'shared') não é o do dispatch.
+ */
+function isRideMode(value: unknown): value is RideMode {
+  return (Object.values(RIDE_MODE) as string[]).includes(value as string);
+}
+
+function isSourceType(value: unknown): value is SourceType {
+  return (Object.values(SOURCE_TYPE) as string[]).includes(value as string);
+}
+
+/**
+ * Juiz único do agendamento (onda51): scheduled_for só existe como
+ * string de data parseável. Sem ele, data inválida virava NaN e as
+ * comparações de janela do validateContext aprovavam por omissão.
+ * A janela (mín./máx. de antecedência) segue política do
+ * validateContext — aqui só se prova que a data existe.
+ */
+function isValidScheduledFor(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
+
 // ============================================
 // CONFIGURAÇÃO GLOBAL (SSOT)
 // ============================================
@@ -66,26 +98,48 @@ export class MobilityDispatchConfigService {
    * Determina estratégia de dispatch baseada no contexto
    */
   static determineStrategy(context: DispatchContext): DispatchStrategy {
+    // Fail-closed (onda51): contexto fora do contrato não ganha
+    // estratégia inventada. O fallback antigo devolvia
+    // exclusive_offer (passageiro) p/ modo desconhecido ou contexto
+    // contraditório montado à mão; agora lança e o aceite para no
+    // catch do caller, antes de acceptOffer. Só os campos que
+    // decidem a estratégia são julgados aqui.
+    if (
+      typeof context.isScheduled !== 'boolean' ||
+      typeof context.isImmediate !== 'boolean' ||
+      context.isScheduled === context.isImmediate
+    ) {
+      throw new Error(
+        `Invalid dispatch context: isScheduled=${String(context.isScheduled)} isImmediate=${String(context.isImmediate)}`,
+      );
+    }
+
     // 1. Corridas agendadas → Reservation Board
     if (context.isScheduled) {
+      if (!isValidScheduledFor(context.scheduledFor)) {
+        throw new Error(
+          `Invalid dispatch context: scheduled_for=${String(context.scheduledFor)}`,
+        );
+      }
       logger.info('DispatchConfig: Strategy = reservation_board', { context });
       return 'reservation_board';
     }
-    
+
+    if (!isRideMode(context.rideMode)) {
+      throw new Error(
+        `Invalid dispatch context: ride_mode=${String(context.rideMode)}`,
+      );
+    }
+
     // 2. Entrega/motoboy imediata → Open Board
     if (context.rideMode === RIDE_MODE.MOTOBOY) {
       logger.info('DispatchConfig: Strategy = open_board (motoboy)', { context });
       return 'open_board';
     }
-    
+
     // 3. Corrida de passageiro imediata → Exclusive Offer
-    if (context.rideMode === RIDE_MODE.RIDE && context.isImmediate) {
-      logger.info('DispatchConfig: Strategy = exclusive_offer (passenger)', { context });
-      return 'exclusive_offer';
-    }
-    
-    // 4. Fallback para exclusive offer
-    logger.warn('DispatchConfig: Fallback to exclusive_offer', { context });
+    // (isImmediate já provado true e rideMode já provado do SSOT)
+    logger.info('DispatchConfig: Strategy = exclusive_offer (passenger)', { context });
     return 'exclusive_offer';
   }
   
@@ -181,19 +235,32 @@ export class MobilityDispatchConfigService {
     const errors: string[] = [];
     
     // Validar ride_mode
-    if (!Object.values(RIDE_MODE).includes(context.rideMode)) {
+    if (!isRideMode(context.rideMode)) {
       errors.push(`Invalid ride_mode: ${context.rideMode}`);
     }
     
     // Validar source_type
-    if (!Object.values(SOURCE_TYPE).includes(context.sourceType)) {
+    if (!isSourceType(context.sourceType)) {
       errors.push(`Invalid source_type: ${context.sourceType}`);
     }
     
+    // Validar tipos do agendamento (onda51): truthy não-booleano
+    // (ex.: "false") não é agendamento provado.
+    if (typeof context.isScheduled !== 'boolean') {
+      errors.push(`Invalid is_scheduled: ${String(context.isScheduled)}`);
+    }
+    if (typeof context.isImmediate !== 'boolean') {
+      errors.push(`Invalid is_immediate: ${String(context.isImmediate)}`);
+    }
+
     // Validar agendamento
-    if (context.isScheduled) {
+    if (context.isScheduled === true) {
       if (!context.scheduledFor) {
         errors.push('scheduled_for is required for scheduled rides');
+      } else if (!isValidScheduledFor(context.scheduledFor)) {
+        // Sem este ramo, data inválida virava NaN e as comparações
+        // de janela abaixo aprovavam por omissão (onda51).
+        errors.push(`Invalid scheduled_for: ${context.scheduledFor}`);
       } else {
         const scheduledDate = new Date(context.scheduledFor);
         const now = new Date();
@@ -229,22 +296,70 @@ export class MobilityDispatchConfigService {
    * Cria contexto de dispatch a partir de dados da corrida
    */
   static createContext(rideData: {
-    ride_mode?: string;
-    source_type?: string;
-    is_scheduled?: boolean;
-    scheduled_for?: string;
+    ride_mode?: string | null;
+    source_type?: string | null;
+    is_scheduled?: boolean | null;
+    scheduled_for?: string | null;
   }): DispatchContext {
-    const rideMode = rideData.ride_mode || RIDE_MODE.RIDE;
-    const sourceType = rideData.source_type || SOURCE_TYPE.PASSENGER;
-    const isScheduled = rideData.is_scheduled || false;
-    const scheduledFor = rideData.scheduled_for;
-    
+    // Fail-closed no nascimento (onda49): valor presente fora do
+    // vocabulário SSOT não nasce tipado via cast — quem consome sem
+    // validateContext (acceptRide) recebia modo inventado e caía no
+    // fallback exclusive_offer. Ausente/vazio mantém o default
+    // legado (ride/passenger); desconhecido lança e o aceite para
+    // antes de acceptOffer, no catch do caller.
+    if (rideData.ride_mode && !isRideMode(rideData.ride_mode)) {
+      throw new Error(`Invalid ride_mode: ${rideData.ride_mode}`);
+    }
+    if (rideData.source_type && !isSourceType(rideData.source_type)) {
+      throw new Error(`Invalid source_type: ${rideData.source_type}`);
+    }
+
+    const rideMode: RideMode = isRideMode(rideData.ride_mode)
+      ? rideData.ride_mode
+      : RIDE_MODE.RIDE;
+    const sourceType: SourceType = isSourceType(rideData.source_type)
+      ? rideData.source_type
+      : SOURCE_TYPE.PASSENGER;
+
+    // Juiz do agendamento no nascimento (onda51), mesmo padrão:
+    // is_scheduled presente não-booleano ("false" é truthy!) não
+    // nasce agendado; scheduled_for presente inválido não nasce
+    // data; agendado sem data não nasce reservation_board.
+    // is_scheduled é a autoridade: imediato não carrega
+    // scheduledFor residual. Ausente/null mantém imediato legado.
+    // A janela de antecedência não é julgada aqui (política do
+    // validateContext; a query já deriva is_scheduled dela).
+    if (
+      rideData.is_scheduled != null &&
+      typeof rideData.is_scheduled !== 'boolean'
+    ) {
+      throw new Error(
+        `Invalid is_scheduled: ${String(rideData.is_scheduled)}`,
+      );
+    }
+    if (
+      rideData.scheduled_for != null &&
+      rideData.scheduled_for !== '' &&
+      !isValidScheduledFor(rideData.scheduled_for)
+    ) {
+      throw new Error(
+        `Invalid scheduled_for: ${String(rideData.scheduled_for)}`,
+      );
+    }
+    const isScheduled = rideData.is_scheduled ?? false;
+    if (isScheduled && !isValidScheduledFor(rideData.scheduled_for)) {
+      throw new Error('scheduled_for is required for scheduled rides');
+    }
+
     return {
-      rideMode: rideMode as typeof RIDE_MODE[keyof typeof RIDE_MODE],
-      sourceType: sourceType as typeof SOURCE_TYPE[keyof typeof SOURCE_TYPE],
+      rideMode,
+      sourceType,
       isScheduled,
       isImmediate: !isScheduled,
-      scheduledFor,
+      scheduledFor:
+        isScheduled && isValidScheduledFor(rideData.scheduled_for)
+          ? rideData.scheduled_for
+          : undefined,
     };
   }
   

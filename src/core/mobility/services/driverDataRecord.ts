@@ -57,6 +57,19 @@ import type { DriverDataRecord } from "@/core/mobility/types/DriverDataRecord";
  * proves exactly the six projected fields — no field outside the
  * projection is born in the summary — and the row only resolves when
  * its proven `profile_id` is the requested profile.
+ *
+ * Since onda47 the stats summary resolves here too:
+ * `MobilityQueries.getDriverStatsDetailed` selects thirteen fields and
+ * returns `unknown`, and `DriverService.getDriverStats` adopted that
+ * payload with an integral cast (`as Partial<DriverDataRecord> | null`)
+ * — a row of another profile was never refused, so another driver's
+ * rating/ride count was born as the requested driver's stats, and any
+ * truthy non-record payload "proved" stats existed (0/0 plus the
+ * earnings sum). `resolveDriverStatsSummary` proves exactly the fields
+ * the service consumes (`profile_id`, `rating`, `total_rides`) under
+ * the same stored contract as the summary above — no field outside
+ * that set is born — and the row only resolves when its proven
+ * `profile_id` is the requested profile.
  */
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -178,5 +191,40 @@ export function resolveDriverDataSummary(
     is_verified: nullableBoolean(data.is_verified),
     created_at: nullableDateString(data.created_at),
     updated_at: nullableDateString(data.updated_at),
+  };
+}
+
+/**
+ * The partial contract consumed by `DriverService.getDriverStats`
+ * (onda47): exactly `profile_id`, `rating` and `total_rides` of the
+ * `getDriverStatsDetailed` projection, each proven per field; a field
+ * that does not match the stored contract becomes null (absence),
+ * never a coerced value.
+ */
+export interface DriverStatsSummary {
+  profile_id: string;
+  rating: number | null;
+  total_rides: number | null;
+}
+
+export function resolveDriverStatsSummary(
+  data: unknown,
+  expectedProfileId: string,
+): DriverStatsSummary | null {
+  if (!isRecord(data)) return null;
+
+  const profileId = data.profile_id;
+  if (
+    typeof profileId !== "string" ||
+    profileId.length === 0 ||
+    profileId !== expectedProfileId
+  ) {
+    return null;
+  }
+
+  return {
+    profile_id: profileId,
+    rating: nullableRating(data.rating),
+    total_rides: nullableRideCount(data.total_rides),
   };
 }

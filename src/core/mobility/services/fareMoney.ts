@@ -82,3 +82,51 @@ export function sumFareAmounts(
   );
   return totalCents / 100;
 }
+
+/**
+ * Forma da linha de pagamento de corrida concluída (onda47).
+ *
+ * `getCompletedRidePaymentsByDriver` devolve `unknown[]` de propósito —
+ * a projeção de 3 campos (`created_at`, `actual_fare`, `final_price`)
+ * não é contrato provado — mas `DriverService` adotava o payload com
+ * cast integral (`as DbRideData[]`) nos dois consumidores: o total de
+ * ganhos e o gráfico semanal. O dinheiro já era julgado aqui, mas a
+ * forma não: uma linha nula/não-objeto derrubava a soma e o gráfico
+ * com TypeError, e um `created_at` numérico/booleano nascia semana
+ * (epoch) no gráfico em vez de ausência. A linha só nasce como
+ * registro; `created_at` só nasce string que parseia como data (senão
+ * null — a linha ainda conta no total, só não inventa semana); os
+ * fares nascem já julgados por `parseFareMoney`; campo fora da
+ * projeção não nasce. Payload que não é array vira lista vazia.
+ */
+export interface CompletedRidePaymentRow {
+  created_at: string | null;
+  final_price: number | null;
+  actual_fare: number | null;
+}
+
+export function resolveCompletedRidePaymentRows(
+  data: unknown,
+): CompletedRidePaymentRow[] {
+  if (!Array.isArray(data)) return [];
+
+  const rows: CompletedRidePaymentRow[] = [];
+  for (const value of data) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      continue;
+    }
+    const row = value as Record<string, unknown>;
+    const createdAt =
+      typeof row.created_at === "string" &&
+      row.created_at.length > 0 &&
+      !Number.isNaN(Date.parse(row.created_at))
+        ? row.created_at
+        : null;
+    rows.push({
+      created_at: createdAt,
+      final_price: parseFareMoney(row.final_price),
+      actual_fare: parseFareMoney(row.actual_fare),
+    });
+  }
+  return rows;
+}

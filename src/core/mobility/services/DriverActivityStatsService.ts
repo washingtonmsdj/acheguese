@@ -3,6 +3,7 @@ import { logger } from "@/shared/utils/logger";
 import { DriverAvailabilityService } from "@/core/mobility/services/DriverAvailabilityService";
 import {
   aggregateCompletedRideSessions,
+  resolveCompletedRideSessionPage,
   type CompletedRideSession,
 } from "@/core/mobility/services/driverActivityAggregates";
 
@@ -19,17 +20,15 @@ export interface DriverActivityStats {
   completedRideMinutesThisMonth: number;
 }
 
-type RideSession = CompletedRideSession;
-
 const DRIVER_ACTIVITY_SESSION_PAGE_SIZE = 300;
 
 async function listCompletedRideSessions(
   driverProfileId: string,
-): Promise<RideSession[]> {
+): Promise<CompletedRideSession[]> {
   // Pagina até esgotar: o agregado se chama "Histórico/Total", então um
   // LIMIT silencioso (a versão anterior parava em 300) subnotificava
   // contagem e minutos de qualquer motorista com mais de 300 corridas.
-  const sessions: RideSession[] = [];
+  const sessions: CompletedRideSession[] = [];
   for (let page = 0; ; page += 1) {
     const from = page * DRIVER_ACTIVITY_SESSION_PAGE_SIZE;
     const { data, error } = await supabase
@@ -42,9 +41,12 @@ async function listCompletedRideSessions(
       .range(from, from + DRIVER_ACTIVITY_SESSION_PAGE_SIZE - 1);
 
     if (error) throw error;
-    const rows = (data ?? []) as RideSession[];
-    sessions.push(...rows);
-    if (rows.length < DRIVER_ACTIVITY_SESSION_PAGE_SIZE) return sessions;
+    // Forma provada na barreira do agregador (onda48), sem cast
+    // integral; a paginação mede a página crua, não a filtrada —
+    // linha descartada não encerra a busca antes do histórico antigo.
+    const sessionPage = resolveCompletedRideSessionPage(data);
+    sessions.push(...sessionPage.sessions);
+    if (sessionPage.rawRowCount < DRIVER_ACTIVITY_SESSION_PAGE_SIZE) return sessions;
   }
 }
 

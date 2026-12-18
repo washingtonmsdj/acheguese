@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 20,
-  "src/core": 262,
+  "src/core": 261,
   "src/resto": 21,
   "src/modules/business": 84,
   "src/modules/mobility": 125,
@@ -897,11 +897,6 @@
   },
   {
    "path": "src/core/mobility/services/__tests__/rideTransitionGate.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
-   "path": "src/core/mobility/services/__tests__/statusFailClosed.spec.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },
