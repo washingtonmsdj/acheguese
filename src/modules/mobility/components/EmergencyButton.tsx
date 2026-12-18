@@ -11,7 +11,12 @@ import {
 import { toast } from "sonner";
 
 import type { RideRequest } from "@/core/mobility/types";
-import { useEmergencyAlerts } from "@/core/safety";
+import {
+  assessSosLocation,
+  buildSosOutcomeMessage,
+  useEmergencyAlerts,
+  type SosLocationCandidate,
+} from "@/core/safety";
 import { useSessionContext } from "@/core/session";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -50,40 +55,90 @@ export function EmergencyButton({
   const { createAlert } = useEmergencyAlerts();
   const [isOpen, setIsOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [locationPreview, setLocationPreview] = useState<string | null>(null);
+
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (open) {
+      // Prévia honesta: o que existe agora é, no máximo, última
+      // posição conhecida com fonte+idade — nunca "sua localização".
+      const cached = GeolocationService.getCachedLocation();
+      setLocationPreview(
+        cached
+          ? assessSosLocation({
+              latitude: cached.coords.latitude,
+              longitude: cached.coords.longitude,
+              accuracy: cached.coords.accuracy,
+              source: cached.source,
+              capturedAtMs: cached.coords.timestamp,
+            }).label
+          : "Sem posição conhecida no aparelho",
+      );
+    } else {
+      setRegistered(false);
+      setLocationPreview(null);
+    }
+  };
 
   const handleTrigger = async () => {
     if (!activeProfile?.id) {
       toast.error("Usuário não autenticado");
       return;
     }
+    if (registered) return;
 
     setSending(true);
 
     try {
-      let location: {
-        latitude: number;
-        longitude: number;
-        accuracy?: number;
-      } | null = null;
-
+      // SOS busca GPS fresco: sem cache (até 15 min) e sem fallback
+      // de IP fingindo posição atual. Se o GPS falhar, a última
+      // posição conhecida segue rotulada com fonte+idade.
+      let candidate: SosLocationCandidate | null = null;
       try {
         const geoResult = await GeolocationService.getCurrentLocation({
-          useCache: true,
+          useCache: false,
+          allowIpFallback: false,
         });
-        location = {
+        candidate = {
           latitude: geoResult.coords.latitude,
           longitude: geoResult.coords.longitude,
           accuracy: geoResult.coords.accuracy,
+          source: geoResult.source,
+          capturedAtMs: geoResult.coords.timestamp,
         };
       } catch (gpsError) {
-        logger.warn("GPS não disponível para o alerta de emergência:", gpsError);
+        logger.warn("GPS fresco indisponível para o SOS:", gpsError);
+        const cached = GeolocationService.getCachedLocation();
+        if (cached) {
+          candidate = {
+            latitude: cached.coords.latitude,
+            longitude: cached.coords.longitude,
+            accuracy: cached.coords.accuracy,
+            source: cached.source,
+            capturedAtMs: cached.coords.timestamp,
+          };
+        }
       }
+
+      const assessment = assessSosLocation(candidate);
 
       const result = await createAlert({
         profileId: activeProfile.id,
         rideId: ride?.id,
         alertType: "sos",
-        location,
+        location: candidate
+          ? {
+              latitude: candidate.latitude,
+              longitude: candidate.longitude,
+              accuracy: candidate.accuracy,
+              source: candidate.source,
+              capturedAt:
+                candidate.capturedAtMs != null
+                  ? new Date(candidate.capturedAtMs).toISOString()
+                  : undefined,
+            }
+          : null,
         metadata: {
           driverProfileId: ride?.driver?.id,
           driverName: ride?.driver?.name,
@@ -92,7 +147,9 @@ export function EmergencyButton({
           destination: ride?.destination,
           timestamp: new Date().toISOString(),
         },
-        description: `Alerta SOS acionado${ride ? ` durante corrida ${ride.id}` : ""}`,
+        description:
+          `Alerta SOS acionado${ride ? ` durante corrida ${ride.id}` : ""}. ` +
+          `${assessment.label}.`,
       });
 
       if (!result.success) {
@@ -101,12 +158,24 @@ export function EmergencyButton({
         return;
       }
 
-      setIsOpen(false);
-      toast.success("Alerta de emergência registrado", {
-        description: location
-          ? "Sua localização e os dados disponíveis da corrida foram registrados."
-          : "Os dados disponíveis da corrida foram registrados. GPS indisponível.",
+      // Registrar ≠ notificar: zero contatos/falha/erro viram aviso
+      // explícito, nunca o mesmo sucesso de contato notificado.
+      setRegistered(true);
+      const message = buildSosOutcomeMessage({
+        delivery: result.delivery,
+        locationLabel: assessment.label,
       });
+      if (message.tone === "success") {
+        handleOpenChange(false);
+        toast.success(message.title, { description: message.description });
+      } else {
+        // Mantém o diálogo aberto (compartilhar/fechar) e bloqueia
+        // re-disparo duplicado do mesmo alerta.
+        toast.warning(message.title, {
+          description: message.description,
+          duration: 12_000,
+        });
+      }
     } catch (error) {
       logger.error("Erro ao acionar emergência:", error);
       toast.error("Erro ao enviar alerta. Tente novamente.");
@@ -145,7 +214,7 @@ export function EmergencyButton({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setIsOpen(true)}
+          onClick={() => handleOpenChange(true)}
           className={cn(
             "h-8 border-destructive/30 bg-destructive/10 text-xs font-semibold text-destructive hover:bg-destructive/15 hover:text-destructive",
             className,
@@ -156,7 +225,9 @@ export function EmergencyButton({
         </Button>
         <EmergencyDialog
           open={isOpen}
-          onOpenChange={setIsOpen}
+          onOpenChange={handleOpenChange}
+          locationPreview={locationPreview}
+          registered={registered}
           ride={ride}
           onTrigger={handleTrigger}
           onShare={handleShareRide}
@@ -225,7 +296,7 @@ export function EmergencyButton({
         <Button
           type="button"
           variant="destructive"
-          onClick={() => setIsOpen(true)}
+          onClick={() => handleOpenChange(true)}
           className="w-full font-bold"
         >
           <AlertTriangle className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -235,7 +306,9 @@ export function EmergencyButton({
 
       <EmergencyDialog
         open={isOpen}
-        onOpenChange={setIsOpen}
+        onOpenChange={handleOpenChange}
+        locationPreview={locationPreview}
+        registered={registered}
         ride={ride}
         onTrigger={handleTrigger}
         onShare={handleShareRide}
@@ -252,6 +325,10 @@ interface EmergencyDialogProps {
   onTrigger: () => Promise<void>;
   onShare: () => Promise<void>;
   sending?: boolean;
+  /** Fonte+idade da última posição conhecida, exibidas antes do envio. */
+  locationPreview?: string | null;
+  /** Alerta já registrado nesta abertura: sem re-disparo duplicado. */
+  registered?: boolean;
 }
 
 function EmergencyDialog({
@@ -261,6 +338,8 @@ function EmergencyDialog({
   onTrigger,
   onShare,
   sending = false,
+  locationPreview = null,
+  registered = false,
 }: EmergencyDialogProps) {
   const handleOpenChange = (nextOpen: boolean) => {
     if (sending) return;
@@ -274,10 +353,18 @@ function EmergencyDialog({
           Emergência
         </DialogTitle>
         <DialogDescription className="text-center text-sm">
-          Ao confirmar, o alerta será registrado com os dados disponíveis da
-          corrida e sua localização, quando o GPS estiver disponível. Se houver
-          contatos de emergência configurados, o sistema tentará notificá-los.
+          Ao confirmar, buscaremos seu GPS atual: só posição GPS fresca é
+          enviada como atual; posição antiga ou aproximada é registrada
+          rotulada com fonte e idade, nunca como atual. Se houver contatos
+          de emergência configurados, tentaremos notificá-los e você verá
+          o resultado real — sem contatos, ninguém é avisado por este alerta.
         </DialogDescription>
+
+        {locationPreview ? (
+          <p className="rounded-xl border border-border bg-muted/30 px-3 py-2 text-center text-xs text-muted-foreground">
+            {locationPreview}
+          </p>
+        ) : null}
 
         <div className="space-y-4 text-center">
           <div className="mx-auto flex h-20 w-20 animate-pulse items-center justify-center rounded-full border-4 border-destructive/30 bg-destructive/10">
@@ -306,7 +393,7 @@ function EmergencyDialog({
               type="button"
               variant="destructive"
               onClick={() => void onTrigger()}
-              disabled={sending}
+              disabled={sending || registered}
               aria-busy={sending}
               className="h-12 w-full text-base font-bold"
             >
@@ -314,6 +401,11 @@ function EmergencyDialog({
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden="true" />
                   Registrando alerta...
+                </>
+              ) : registered ? (
+                <>
+                  <Check className="mr-2 h-5 w-5" aria-hidden="true" />
+                  Alerta já registrado
                 </>
               ) : (
                 <>
@@ -341,7 +433,7 @@ function EmergencyDialog({
               disabled={sending}
               className="w-full text-muted-foreground"
             >
-              Cancelar. Estou bem
+              {registered ? "Fechar" : "Cancelar. Estou bem"}
             </Button>
           </div>
         </div>

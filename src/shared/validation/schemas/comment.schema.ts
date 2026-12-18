@@ -19,8 +19,11 @@ export const CreateCommentSchema = z.object({
     validationMessages.required,
   ),
 
+  // Trim antes de medir: o servidor julga trim(content) >= 1 e o teto
+  // sobre o texto persistido (trigger guard_community_comment_write).
   content: z
     .string({ required_error: validationMessages.required })
+    .trim()
     .min(COMMENT_LIMITS.MIN_CONTENT_LENGTH, validationMessages.fields.content.empty)
     .max(COMMENT_LIMITS.MAX_CONTENT_LENGTH, validationMessages.fields.content.tooLong),
 
@@ -33,6 +36,7 @@ export const CreateCommentSchema = z.object({
 export const UpdateCommentSchema = z.object({
   content: z
     .string()
+    .trim()
     .min(COMMENT_LIMITS.MIN_CONTENT_LENGTH, validationMessages.fields.content.empty)
     .max(COMMENT_LIMITS.MAX_CONTENT_LENGTH, validationMessages.fields.content.tooLong),
 });

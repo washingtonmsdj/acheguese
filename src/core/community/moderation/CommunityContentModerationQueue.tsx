@@ -28,12 +28,17 @@ import {
 } from "@/shared/components/ui/tabs";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { usePendingComments } from "./hooks/usePendingComments";
+import { usePendingRecordOnlyReports } from "./hooks/usePendingRecordOnlyReports";
 import { usePendingPosts } from "./hooks/usePendingPosts";
 import { useCommunityModerationStats } from "./hooks/useCommunityModerationStats";
 import {
   communityContentModerationService,
   type CommunityContentModerationDecision,
 } from "./CommunityContentModerationService";
+import type {
+  CommunityReportTargetType,
+  PendingRecordOnlyReport,
+} from "@/core/moderation/services/CommunityReportService";
 import type { PendingComment, PendingPost } from "./types";
 import { logger } from "@/shared/utils/logger";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
@@ -104,23 +109,30 @@ function asCommentItem(comment: PendingComment): QueueItem {
 function QueueList({
   targetType,
   items,
+  total,
+  truncated,
   loading,
   error,
   hasMore,
   loadingMore,
   onLoadMore,
+  onRetry,
   onReview,
 }: {
   targetType: "post" | "comment";
   items: QueueItem[];
+  /** Exact queue total; null = unknown, never shown as 0 or as items.length. */
+  total: number | null;
+  truncated: boolean;
   loading: boolean;
   error: boolean;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
+  onRetry: () => void;
   onReview: (target: ReviewTarget) => void;
 }) {
-  if (loading) {
+  if (loading && items.length === 0) {
     return (
       <div className="flex min-h-40 items-center justify-center text-muted-foreground">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden="true" />
@@ -129,10 +141,14 @@ function QueueList({
     );
   }
 
-  if (error) {
+  // Error with nothing loaded is not an empty queue.
+  if (error && items.length === 0) {
     return (
-      <div className="py-10 text-center text-sm text-destructive">
-        Nao foi possivel carregar a fila de moderacao.
+      <div className="space-y-3 py-10 text-center text-sm text-destructive">
+        <p>Nao foi possivel carregar a fila de moderacao.</p>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          Tentar novamente
+        </Button>
       </div>
     );
   }
@@ -147,6 +163,30 @@ function QueueList({
 
   return (
     <div className="space-y-3">
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        {total !== null
+          ? `Mostrando ${items.length} de ${total} ${
+              total === 1 ? "item pendente" : "itens pendentes"
+            }`
+          : `Mostrando ${items.length} ${
+              items.length === 1 ? "item" : "itens"
+            } (total da fila indisponivel)`}
+      </p>
+      {error ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">
+          <span>
+            Falha ao atualizar a fila; os itens ja carregados foram mantidos.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
       {items.map((item) => {
         const reasons = Array.from(
           new Set(
@@ -178,6 +218,33 @@ function QueueList({
             <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">
               {item.content}
             </p>
+
+            {item.reports.some(
+              (report) =>
+                typeof report.description === "string" &&
+                report.description.trim(),
+            ) ? (
+              <ul
+                className="mt-3 space-y-1.5"
+                aria-label="Relatos das denuncias"
+              >
+                {item.reports
+                  .filter(
+                    (report) =>
+                      typeof report.description === "string" &&
+                      report.description.trim(),
+                  )
+                  .slice(0, 4)
+                  .map((report, index) => (
+                    <li
+                      key={typeof report.id === "string" ? report.id : index}
+                      className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground"
+                    >
+                      {String(report.description)}
+                    </li>
+                  ))}
+              </ul>
+            ) : null}
 
             {reasons.length > 0 ? (
               <div
@@ -260,6 +327,116 @@ function QueueList({
           Carregar mais
         </Button>
       ) : null}
+
+      {truncated ? (
+        <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">
+          A fila continua alem do limite de navegacao desta tela; itens mais
+          antigos nao sao exibidos aqui. Revise os itens acima e atualize a
+          fila para avancar.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const RECORD_ONLY_TARGET_LABELS: Partial<
+  Record<CommunityReportTargetType, string>
+> = {
+  profile: "Perfil",
+  lost_found_post: "Anuncio de achado ou perdido",
+  lost_found_comment: "Comentario de achado ou perdido",
+  question: "Pergunta",
+  answer: "Resposta",
+};
+
+function RecordOnlyList({
+  items,
+  loading,
+  error,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+}: {
+  items: PendingRecordOnlyReport[];
+  loading: boolean;
+  error: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+}) {
+  if (loading) {
+    return (
+      <div className="flex min-h-40 items-center justify-center text-muted-foreground">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden="true" />
+        Carregando fila
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="py-10 text-center text-sm text-destructive">
+        Nao foi possivel carregar estas denuncias.
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <div className="py-10 text-center text-sm text-muted-foreground">
+        Nenhuma denuncia pendente para estes tipos de conteudo.
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Estes alvos ainda nao tem acao de revisao no servidor. O registro
+        fica visivel aqui e na triagem federada, sem resolucao pela tela ate
+        existir destino server-side.
+      </p>
+      {items.map((item) => (
+        <article
+          key={item.id}
+          className="rounded-md border bg-card p-4 text-card-foreground"
+        >
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {RECORD_ONLY_TARGET_LABELS[item.targetType] ?? item.targetType}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>alvo {item.targetId.slice(0, 8)}</span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={item.createdAt}>
+              {new Date(item.createdAt).toLocaleString("pt-BR")}
+            </time>
+            <Badge variant="outline" className="ml-auto">
+              Sem acao de revisao
+            </Badge>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <Badge variant="secondary">{item.reason}</Badge>
+            <Badge variant="outline">{item.status}</Badge>
+          </div>
+          {item.description ? (
+            <p className="mt-3 whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+              {item.description}
+            </p>
+          ) : null}
+        </article>
+      ))}
+      {hasMore ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={loadingMore}
+          onClick={onLoadMore}
+        >
+          {loadingMore ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : null}
+          Carregar mais
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -267,6 +444,7 @@ function QueueList({
 export function CommunityContentModerationQueue() {
   const postsQuery = usePendingPosts({ pageSize: 12 });
   const commentsQuery = usePendingComments({ pageSize: 12 });
+  const recordOnlyQuery = usePendingRecordOnlyReports({ pageSize: 12 });
   const statsQuery = useCommunityModerationStats();
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
   const [reason, setReason] = useState("");
@@ -285,6 +463,7 @@ export function CommunityContentModerationQueue() {
     await Promise.all([
       postsQuery.refetch(),
       commentsQuery.refetch(),
+      recordOnlyQuery.refetch(),
       statsQuery.refetch(),
     ]);
   }
@@ -331,6 +510,9 @@ export function CommunityContentModerationQueue() {
   }
 
   const stats = statsQuery.data;
+  // Loading/error is not zero: unknown totals render as unavailable.
+  const statValue = (value: number | undefined) =>
+    statsQuery.isLoading ? "…" : statsQuery.isError || value === undefined ? "—" : value;
 
   return (
     <section
@@ -365,7 +547,7 @@ export function CommunityContentModerationQueue() {
         <div className="rounded-md border px-3 py-2">
           <span className="text-xs text-muted-foreground">Posts pendentes</span>
           <p className="text-xl font-semibold">
-            {stats?.pending_reports.posts ?? 0}
+            {statValue(stats?.pending_reports.posts)}
           </p>
         </div>
         <div className="rounded-md border px-3 py-2">
@@ -373,25 +555,32 @@ export function CommunityContentModerationQueue() {
             Comentarios pendentes
           </span>
           <p className="text-xl font-semibold">
-            {stats?.pending_reports.comments ?? 0}
+            {statValue(stats?.pending_reports.comments)}
           </p>
         </div>
         <div className="rounded-md border px-3 py-2">
           <span className="text-xs text-muted-foreground">Ocultos</span>
           <p className="text-xl font-semibold">
-            {stats?.content_actions.hidden ?? 0}
+            {statValue(stats?.content_actions.hidden)}
           </p>
         </div>
         <div className="rounded-md border px-3 py-2">
           <span className="text-xs text-muted-foreground">Removidos</span>
           <p className="text-xl font-semibold">
-            {stats?.content_actions.removed ?? 0}
+            {statValue(stats?.content_actions.removed)}
           </p>
         </div>
       </div>
 
+      {statsQuery.isError ? (
+        <p className="text-sm text-destructive">
+          Nao foi possivel carregar os totais de moderacao; os numeros acima
+          estao indisponiveis, nao zerados.
+        </p>
+      ) : null}
+
       <Tabs defaultValue="posts">
-        <TabsList className="grid w-full grid-cols-2 sm:w-80">
+        <TabsList className="grid w-full grid-cols-3 sm:w-[28rem]">
           <TabsTrigger value="posts" className="gap-2">
             <Flag className="h-4 w-4" aria-hidden="true" />
             Posts
@@ -400,28 +589,48 @@ export function CommunityContentModerationQueue() {
             <MessageSquare className="h-4 w-4" aria-hidden="true" />
             Comentarios
           </TabsTrigger>
+          <TabsTrigger value="record-only" className="gap-2">
+            <Flag className="h-4 w-4" aria-hidden="true" />
+            Outros alvos
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="posts" className="mt-3">
           <QueueList
             targetType="post"
             items={posts}
+            total={postsQuery.total}
+            truncated={postsQuery.truncated}
             loading={postsQuery.isLoading}
             error={postsQuery.isError}
             hasMore={postsQuery.hasNextPage}
             loadingMore={postsQuery.isFetchingNextPage}
             onLoadMore={() => void postsQuery.loadMore()}
+            onRetry={() => void postsQuery.refetch()}
             onReview={setReviewTarget}
+          />
+        </TabsContent>
+        <TabsContent value="record-only" className="mt-3">
+          <RecordOnlyList
+            items={recordOnlyQuery.reports}
+            loading={recordOnlyQuery.isLoading}
+            error={recordOnlyQuery.isError}
+            hasMore={recordOnlyQuery.hasNextPage}
+            loadingMore={recordOnlyQuery.isFetchingNextPage}
+            onLoadMore={() => void recordOnlyQuery.loadMore()}
           />
         </TabsContent>
         <TabsContent value="comments" className="mt-3">
           <QueueList
             targetType="comment"
             items={comments}
+            total={commentsQuery.total}
+            truncated={commentsQuery.truncated}
             loading={commentsQuery.isLoading}
             error={commentsQuery.isError}
             hasMore={commentsQuery.hasNextPage}
             loadingMore={commentsQuery.isFetchingNextPage}
             onLoadMore={() => void commentsQuery.loadMore()}
+            onRetry={() => void commentsQuery.refetch()}
             onReview={setReviewTarget}
           />
         </TabsContent>

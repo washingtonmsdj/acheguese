@@ -131,16 +131,14 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
   const {
     data: passengerRating = 0,
     isLoading: isLoadingRating,
+    error: passengerRatingError,
   } = useQuery({
     queryKey: MOBILITY_QUERY_KEYS.passengerRating(user?.id),
+    // Erro != vazio (onda 294B): falha de leitura vira estado de erro da
+    // query (passengerRatingError), nunca rating 0/"Sem avaliacoes".
     queryFn: async () => {
       if (!user) return 0;
-      try {
-        return await getPassengerRating(user.id);
-      } catch (error) {
-        logger.error("useMobilidade.getPassengerRating", error as Error);
-        return 0;
-      }
+      return getPassengerRating(user.id);
     },
     enabled: Boolean(user),
     staleTime: TIMEOUTS.CACHE_STALE_TIME_VERY_LONG,
@@ -343,5 +341,6 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
     activeRides: rides.filter((ride: RideRequest) => isDriverOwnedOpenRideStatus(ride.status)),
     passengerRating,
     isLoadingRating,
+    passengerRatingError: passengerRatingError as Error | null,
   };
 }

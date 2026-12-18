@@ -32,7 +32,12 @@ export function IssueFeedSection({
   const [modalOpen, setModalOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  const { data: issues = [], isLoading } = useIssues({ territoryFilter, limit: 5 });
+  const {
+    data: issues = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useIssues({ territoryFilter, limit: 5 });
 
   const handleOpenCreateIssue = () => {
     if (!canCreateIssue) {
@@ -88,12 +93,37 @@ export function IssueFeedSection({
               <IssueCardSkeleton />
               <IssueCardSkeleton />
             </>
+          ) : isError && issues.length === 0 ? (
+            <div className="space-y-2 py-2" role="alert">
+              <p className="text-xs text-destructive">
+                Não foi possível carregar os problemas desta região.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => void refetch()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
           ) : issues.length === 0 ? (
             <p className="text-xs text-muted-foreground py-2">
               Nenhum problema registrado nesta regiao.
             </p>
           ) : (
-            issues.map((issue) => <IssueCard key={issue.id} issue={issue} />)
+            <>
+              {isError ? (
+                <p className="text-xs text-destructive" role="alert">
+                  Não foi possível atualizar os problemas; mostrando a última
+                  lista carregada.
+                </p>
+              ) : null}
+              {issues.map((issue) => (
+                <IssueCard key={issue.id} issue={issue} />
+              ))}
+            </>
           )}
         </div>
       )}

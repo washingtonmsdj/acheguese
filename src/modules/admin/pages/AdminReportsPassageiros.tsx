@@ -106,7 +106,7 @@ export default function AdminReportsPassageiros() {
   const [adminNotes, setAdminNotes] = useState("");
 
   // Buscar reports
-  const { data: reports = [], isLoading } = useQuery({
+  const { data: reports = [], isLoading, isError: reportsIsError, refetch: refetchReports } = useQuery({
     queryKey: ["admin-ride-reports", statusFilter, severityFilter],
     queryFn: async () => {
       const filters: Record<string, unknown> = {};
@@ -119,7 +119,7 @@ export default function AdminReportsPassageiros() {
   });
 
   // Buscar estatisticas
-  const { data: stats } = useQuery({
+  const { data: stats, isError: statsIsError, refetch: refetchStats } = useQuery({
     queryKey: ["admin-ride-reports-stats"],
     queryFn: () => RideReportsService.getReportStats(),
     enabled: canModerate && !isChecking,
@@ -203,6 +203,26 @@ export default function AdminReportsPassageiros() {
         <h1 className="text-3xl font-bold">Reports de Corridas</h1>
         <p className="text-muted-foreground">Gestao de problemas reportados</p>
       </div>
+
+      {(reportsIsError || statsIsError) && (
+        <Card>
+          <CardContent className="py-8 text-center space-y-3">
+            <AlertCircle className="h-10 w-10 text-destructive mx-auto" />
+            <p className="text-muted-foreground">
+              Nao foi possivel carregar os reports. A fila nao esta necessariamente vazia.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                void refetchReports();
+                void refetchStats();
+              }}
+            >
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Estatisticas */}
       {stats && (

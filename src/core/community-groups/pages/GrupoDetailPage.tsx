@@ -26,7 +26,7 @@ export default function GrupoDetailPage() {
     resolved: territorialContext.resolved,
     activeMemberIds: territorialContext.activeMemberIds,
   });
-  const { group, members, isMember, userRole, loading, refetch } =
+  const { group, members, isMember, userRole, loading, error, isStale, refetch } =
     useGroupDetail(id);
   const joinGroupMutation = useJoinGroup();
   const leaveGroupMutation = useLeaveGroup();
@@ -111,12 +111,21 @@ export default function GrupoDetailPage() {
       return;
     }
 
-    await updateRoleMutation.mutateAsync({ groupId: id, memberProfileId, role });
+    try {
+      await updateRoleMutation.mutateAsync({ groupId: id, memberProfileId, role });
+    } catch (err: unknown) {
+      // Onda 290B: sem sucesso falso — falha vira toast de erro, sem
+      // "Função atualizada" e sem refetch que mascararia o estado.
+      toast.error(getFriendlyErrorMessage(err, "Erro ao alterar função. Tente novamente."));
+      return;
+    }
     toast.success("Função atualizada");
     refetch();
   };
 
-  if (communityAccess.isLoading || loading) {
+  // Refetch com grupo já na tela não desmonta a página (chat incluso):
+  // spinner só sem grupo; com grupo, falha vira banner stale abaixo.
+  if ((communityAccess.isLoading || loading) && !group) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-territory-canvas text-territory-ink">
         <Loader2 className="h-8 w-8 animate-spin text-territory-brand motion-reduce:animate-none" aria-label="Carregando grupo" />
@@ -132,6 +141,35 @@ export default function GrupoDetailPage() {
           activeMemberIds={territorialContext.activeMemberIds}
           action="join_group"
         />
+      </div>
+    );
+  }
+
+  if (!group && error) {
+    // Onda 290B: falha de leitura != grupo inexistente.
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-territory-canvas px-6 text-center text-territory-ink">
+        <Users className="h-16 w-16 text-territory-muted" aria-hidden="true" />
+        <div role="alert" className="flex flex-col items-center gap-2">
+          <h2 className="text-lg font-semibold text-territory-ink">
+            Não foi possível carregar o grupo
+          </h2>
+          <p className="text-sm text-territory-muted">
+            {getFriendlyErrorMessage(error, "Verifique sua conexão e tente novamente.")}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={() => refetch()} className="bg-territory-brand text-[hsl(var(--territory-on-image))] hover:bg-territory-brand-strong">
+            Tentar novamente
+          </Button>
+          <Button
+            onClick={() => navigate(appUrls.community.groups)}
+            variant="outline"
+            className="border-territory-brand/35 text-territory-brand hover:bg-territory-raised"
+          >
+            Ver todos os grupos
+          </Button>
+        </div>
       </div>
     );
   }
@@ -239,6 +277,15 @@ export default function GrupoDetailPage() {
           ))}
         </div>
       </div>
+
+      {isStale && error && (
+        <div role="alert" className="flex items-center justify-between gap-2 border-b border-territory-border bg-territory-raised px-4 py-2 text-xs text-territory-ink">
+          <span>Não foi possível atualizar — exibindo dados anteriores, que podem estar desatualizados.</span>
+          <Button size="sm" variant="outline" onClick={() => refetch()} className="shrink-0 border-territory-brand/35 text-territory-brand hover:bg-territory-canvas">
+            Tentar novamente
+          </Button>
+        </div>
+      )}
 
       <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden">
         {activeTab === "chat" && (

@@ -309,6 +309,34 @@ export async function getRideDispatchContextById(
 }
 
 /**
+ * Paginacao exaustiva SSOT das listas de corridas do usuario
+ * (onda302b): sem `range`, o PostgREST trunca em 1000 linhas e a
+ * lista parcial era afirmada como total (historico/stats errados).
+ * Ordem total estavel (created_at + id) para paginas nao se
+ * sobreporem; erro em qualquer pagina propaga (nunca parcial como
+ * total) e payload nulo sem erro lanca (erro != vazio).
+ */
+const USER_RIDE_PAGE_SIZE = 500;
+
+async function fetchAllUserRideRows(
+  query: TableClient<RideRequestReadRow>,
+): Promise<RideRequestReadRow[]> {
+  const rows: RideRequestReadRow[] = [];
+  for (let from = 0; ; from += USER_RIDE_PAGE_SIZE) {
+    const { data, error } = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + USER_RIDE_PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data) {
+      throw new Error("MobilityQueries: payload nulo em lista de corridas");
+    }
+    rows.push(...data);
+    if (data.length < USER_RIDE_PAGE_SIZE) return rows;
+  }
+}
+
+/**
  * Buscar entregas do usuario ja recortadas por origem no servidor
  * (onda entregas-12, projecao minima da lista de entregas).
  *
@@ -342,15 +370,10 @@ export async function getUserDeliveries(
       query = query.eq("source_id", sourceId);
     }
 
-    const { data, error } = await query.order("created_at", {
-      ascending: false,
-    });
-
-    if (error) throw error;
-    return (data || []).map(toRideRequestReadModel);
+    return (await fetchAllUserRideRows(query)).map(toRideRequestReadModel);
   } catch (error) {
     logger.error("MobilityQueries.getUserDeliveries", error as Error);
-    return [];
+    throw error;
   }
 }
 
@@ -360,17 +383,15 @@ export async function getUserRides(userId: string): Promise<RideRequest[]> {
     const activeProfile = await profileService.getActiveProfile(userId);
     if (!activeProfile?.id) return [];
 
-    const { data, error } = await supabaseClient
+    const query = supabaseClient
       .from<RideRequestReadRow>("ride_requests")
       .select(RIDE_REQUEST_READ_SELECT)
-      .or(`passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`)
-      .order("created_at", { ascending: false });
+      .or(`passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`);
 
-    if (error) throw error;
-    return (data || []).map(toRideRequestReadModel);
+    return (await fetchAllUserRideRows(query)).map(toRideRequestReadModel);
   } catch (error) {
     logger.error("MobilityQueries.getUserRides", error as Error);
-    return [];
+    throw error;
   }
 }
 
@@ -393,22 +414,24 @@ export async function getUserRides(userId: string): Promise<RideRequest[]> {
  * getUserRides.
  */
 export async function getUserRideHistory(userId: string): Promise<RideRequest[]> {
-  try {
-    const activeProfile = await profileService.getActiveProfile(userId);
-    if (!activeProfile?.id) return [];
+  // Erro de leitura nao e historico vazio: falha ao resolver o perfil, erro
+  // da consulta ou payload nulo sem erro propagam para o consumidor exibir
+  // estado de erro. [] so com ausencia comprovada (sem perfil ativo ou
+  // consulta concluida sem linhas).
+  const activeProfile = await profileService.getActiveProfile(userId);
+  if (!activeProfile?.id) return [];
 
-    const { data, error } = await supabaseClient
+  try {
+    const query = supabaseClient
       .from<RideRequestReadRow>("ride_requests")
       .select(RIDE_REQUEST_READ_SELECT)
       .or(`passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`)
-      .in("status", QUERYABLE_CLOSED_RIDE_STATUSES)
-      .order("created_at", { ascending: false });
+      .in("status", QUERYABLE_CLOSED_RIDE_STATUSES);
 
-    if (error) throw error;
-    return (data || []).map(toRideRequestReadModel);
+    return (await fetchAllUserRideRows(query)).map(toRideRequestReadModel);
   } catch (error) {
     logger.error("MobilityQueries.getUserRideHistory", error as Error);
-    return [];
+    throw error;
   }
 }
 

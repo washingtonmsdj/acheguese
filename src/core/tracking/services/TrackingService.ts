@@ -55,9 +55,16 @@ interface TrackingRow {
   vehicle_id?: string | null;
 }
 
+interface ActiveTrackingSubscription extends TrackingSubscription {
+  callback: (position: TrackingPosition) => void;
+}
+
+/** Tempo máximo aguardando evidência SUBSCRIBED numa reconexão manual. */
+const FORCE_RECONNECT_TIMEOUT_MS = 10_000;
+
 export class TrackingService {
   private static instance: TrackingService;
-  private subscriptions = new Map<string, TrackingSubscription>();
+  private subscriptions = new Map<string, ActiveTrackingSubscription>();
   private config: TrackingServiceConfig;
   private heartbeatTimers = new Map<string, NodeJS.Timeout>();
   private supabaseClient: SupabaseClient;
@@ -76,8 +83,9 @@ export class TrackingService {
       heartbeatInterval: TIMEOUTS.DEFAULT_REQUEST,
     };
     
-    // GATE 4: Inicializar gerenciador de reconexão
-    this.reconnectionManager = new ReconnectionManager(this.supabaseClient);
+    // Estado de conexão derivado de evidência de canal (fail-closed):
+    // nasce disconnected e só vira connected com canal SUBSCRIBED.
+    this.reconnectionManager = new ReconnectionManager();
     this.reconnectionManager.start();
     
     // Monitorar mudanças de estado de conexão
@@ -235,6 +243,10 @@ export class TrackingService {
     // Remove subscription existente se houver
     this.unsubscribe(subscriptionId);
 
+    // Registra o canal antes de assinar: sem evidência SUBSCRIBED do
+    // transporte, o estado de conexão não pode afirmar connected.
+    this.reconnectionManager.start();
+    this.reconnectionManager.registerChannel(subscriptionId);
     try {
       const realtimeSubscription = this.realtimeClient.subscribe(
         this.getRealtimeTopic(entityType),
@@ -245,19 +257,24 @@ export class TrackingService {
             const position = this.mapToPosition(row as unknown as TrackingRow);
             callback(position);
           },
+          onStatusChange: (status) => {
+            this.reconnectionManager.reportChannelStatus(subscriptionId, status);
+          },
         },
       );
 
-      const subscription: TrackingSubscription = {
+      const subscription: ActiveTrackingSubscription = {
         id: subscriptionId,
         config: {
           entityId,
           entityType,
           ...config,
         },
+        callback,
         unsubscribe: () => {
           realtimeSubscription.unsubscribe();
           this.subscriptions.delete(subscriptionId);
+          this.reconnectionManager.unregisterChannel(subscriptionId);
         },
         isActive: true,
       };
@@ -265,6 +282,7 @@ export class TrackingService {
       this.subscriptions.set(subscriptionId, subscription);
       return subscription;
     } catch (error) {
+      this.reconnectionManager.unregisterChannel(subscriptionId);
       trackError(error as Error, {
         component: 'TrackingService',
         action: 'subscribeToPosition',
@@ -532,32 +550,41 @@ export class TrackingService {
   }
 
   /**
-   * Força reconexão manual
+   * Força reconexão manual recriando as subscriptions ativas com o callback
+   * original. Resolve `true` somente quando todos os canais recriados
+   * comprovarem SUBSCRIBED; sem subscription ativa, com falha ao recriar
+   * alguma ou no timeout, resolve `false` — nunca sucesso presumido.
    */
-  async forceReconnect(): Promise<void> {
+  async forceReconnect(): Promise<boolean> {
     logger.info('[TrackingService] Forcing manual reconnection');
-    
-    // Parar e reiniciar gerenciador
-    this.reconnectionManager.stop();
     this.reconnectionManager.start();
-    
-    // Recriar todas as subscriptions
-    const activeSubscriptions = this.getActiveSubscriptions();
-    
-    for (const sub of activeSubscriptions) {
-      const { entityId, entityType } = sub.config;
-      
-      // Unsubscribe e resubscribe
-      this.unsubscribe(sub.id);
-      
-      // Nota: callback original foi perdido, precisaria ser armazenado
-      // Por enquanto, apenas logamos
-      logger.warn('[TrackingService] Subscription needs manual recreation', {
-        id: sub.id,
-        entityId,
-        entityType,
-      });
+
+    const activeSubscriptions = Array.from(this.subscriptions.values())
+      .filter((sub) => sub.isActive);
+    if (activeSubscriptions.length === 0) {
+      logger.warn('[TrackingService] Manual reconnection without active subscriptions');
+      return false;
     }
+
+    let recreatedAll = true;
+    for (const sub of activeSubscriptions) {
+      const { entityId, entityType, ...config } = sub.config;
+      this.unsubscribe(sub.id);
+      try {
+        this.subscribeToPosition(entityId, sub.callback, entityType, config);
+      } catch (error) {
+        recreatedAll = false;
+        logger.error('[TrackingService] Failed to recreate subscription', {
+          id: sub.id,
+          entityId,
+          entityType,
+          error,
+        });
+      }
+    }
+    if (!recreatedAll) return false;
+
+    return this.reconnectionManager.waitForConnected(FORCE_RECONNECT_TIMEOUT_MS);
   }
 
   /**
@@ -629,11 +656,8 @@ export class TrackingService {
     logger.info('[TrackingService] Connection state changed', { state });
 
     if (state.status === 'connected') {
-      // Conexão restaurada - reprocessar operações pendentes
-      this.retryPendingOperations();
-    } else if (state.status === 'failed') {
-      // Conexão falhou permanentemente
-      logger.error('[TrackingService] Connection failed permanently');
+      // Conexão comprovada por evidência de canal: reprocessar pendentes.
+      void this.retryPendingOperations();
     }
   }
 

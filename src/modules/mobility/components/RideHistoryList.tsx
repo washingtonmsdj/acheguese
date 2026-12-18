@@ -39,7 +39,11 @@ export function RideHistoryList() {
   const [showFilters, setShowFilters] = useState(false);
   const [typeFilter, setTypeFilter] = useState("all");
 
-  const { rides, stats, isLoading } = useRideHistory(filters, page, 10);
+  const { rides, stats, isLoading, isError, refetch } = useRideHistory(
+    filters,
+    page,
+    10,
+  );
 
   if (isLoading) {
     return (
@@ -48,6 +52,22 @@ export function RideHistoryList() {
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-24 w-full" />
       </div>
+    );
+  }
+
+  // Erro de leitura nao e historico vazio nem stats zeradas.
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center space-y-4">
+          <p role="alert" className="text-muted-foreground">
+            Não foi possível carregar seu histórico de corridas.
+          </p>
+          <Button variant="outline" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 

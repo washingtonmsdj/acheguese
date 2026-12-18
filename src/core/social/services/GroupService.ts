@@ -105,7 +105,9 @@ export class GroupService {
         action: "getGroupById",
         metadata: { groupId },
       });
-      return null;
+      // Onda 290B: falha != inexistente. null so quando a RPC responde
+      // sem grupo; erro relanca para a pagina nao afirmar "nao encontrado".
+      throw error;
     }
   }
 
@@ -136,7 +138,9 @@ export class GroupService {
         action: "getGroupMembers",
         metadata: { groupId },
       });
-      return [];
+      // Onda 290B: falha != grupo vazio. [] afirmaria "0 membros" e
+      // apagaria isMember/userRole; relanca para o hook expor o erro.
+      throw error;
     }
   }
 
@@ -153,7 +157,9 @@ export class GroupService {
         component: "GroupService",
         action: "getGroupMessageById",
       });
-      return null;
+      // Onda 291B: nao engolir a falha do servico canonico como
+      // "mensagem inexistente"; propaga para o consumidor decidir.
+      throw error;
     }
   }
 }

@@ -60,28 +60,6 @@ export interface UpdateReportInput {
 
 type RideReportRow = Database["public"]["Tables"]["ride_reports"]["Row"];
 
-function getEmptyReportStats() {
-  return {
-    total: 0,
-    pending: 0,
-    underReview: 0,
-    resolved: 0,
-    dismissed: 0,
-    bySeverity: { low: 0, medium: 0, high: 0, critical: 0 },
-    byType: {
-      safety_concern: 0,
-      driver_behavior: 0,
-      passenger_behavior: 0,
-      route_issue: 0,
-      payment_issue: 0,
-      vehicle_condition: 0,
-      cancellation_abuse: 0,
-      fraud_suspicion: 0,
-      other: 0,
-    },
-  };
-}
-
 function normalizeRideReport(row: RideReportRow): RideReport | null {
   // Fail-closed (onda35): enums so entram como literais exatos do contrato,
   // coordenadas so como par provado e evidencias so como strings; linha com
@@ -153,17 +131,22 @@ export class RideReportsService {
 
       const { data, error } = await query;
 
+      // Erro != vazio (onda290b): falha de leitura propaga — [] afirmaria
+      // "nenhuma denuncia" na moderacao e esconderia o estado de erro.
       if (error) {
         logger.error("RideReportsService.listReports - error", error);
-        return [];
+        throw error;
+      }
+      if (!Array.isArray(data)) {
+        throw new Error("[RideReportsService] Resposta inesperada ao listar reports");
       }
 
-      return (data ?? [])
+      return data
         .map(normalizeRideReport)
         .filter((report): report is RideReport => report !== null);
     } catch (error) {
       logger.error("RideReportsService.listReports - exception", error as Error);
-      return [];
+      throw error;
     }
   }
 
@@ -173,17 +156,19 @@ export class RideReportsService {
         .from("ride_reports")
         .select("*")
         .eq("id", reportId)
-        .single();
+        .maybeSingle();
 
-      if (error || !data) {
+      // Erro != inexistente (onda290b): so a ausencia provada vira null.
+      if (error) {
         logger.error("RideReportsService.getReportById - error", error);
-        return null;
+        throw error;
       }
+      if (!data) return null;
 
       return normalizeRideReport(data);
     } catch (error) {
       logger.error("RideReportsService.getReportById - exception", error as Error);
-      return null;
+      throw error;
     }
   }
 
@@ -227,9 +212,13 @@ export class RideReportsService {
         .from("ride_reports")
         .select("status, severity, report_type");
 
-      if (error || !data) {
+      // Erro != zero (onda290b): stats zeradas afirmariam fila limpa.
+      if (error) {
         logger.error("RideReportsService.getReportStats - error", error);
-        return getEmptyReportStats();
+        throw error;
+      }
+      if (!Array.isArray(data)) {
+        throw new Error("[RideReportsService] Resposta inesperada ao ler estatisticas");
       }
 
       // So linhas com os tres enums provados contam — no total e nos baldes —
@@ -268,7 +257,7 @@ export class RideReportsService {
       };
     } catch (error) {
       logger.error("RideReportsService.getReportStats - exception", error as Error);
-      return getEmptyReportStats();
+      throw error;
     }
   }
 }

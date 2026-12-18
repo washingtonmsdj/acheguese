@@ -31,26 +31,25 @@ export function ConnectionStatusBanner({
   const {
     isConnected,
     isReconnecting,
-    isFailed,
-    isStale,
     reconnectAttempts,
     forceReconnect,
   } = useConnectionState();
 
-  // Não mostrar se conectado e configurado para mostrar apenas quando desconectado
-  if (isConnected && !isStale && showOnlyWhenDisconnected) {
+  // Não mostrar se conectado (comprovado por canal) e configurado assim
+  if (isConnected && showOnlyWhenDisconnected) {
     return null;
   }
 
   const handleReconnect = async () => {
-    await forceReconnect();
-    if (onReconnected) {
+    // onReconnected só dispara com reconexão comprovada, nunca presumida.
+    const reconnected = await forceReconnect();
+    if (reconnected && onReconnected) {
       onReconnected();
     }
   };
 
   // Conectado
-  if (isConnected && !isStale) {
+  if (isConnected) {
     return (
       <Alert className="bg-green-50 border-green-200">
         <Wifi className="h-4 w-4 text-green-600" />
@@ -73,33 +72,13 @@ export function ConnectionStatusBanner({
     );
   }
 
-  // Falhou permanentemente
-  if (isFailed) {
-    return (
-      <Alert className="bg-red-50 border-red-200">
-        <AlertCircle className="h-4 w-4 text-red-600" />
-        <AlertDescription className="text-red-800 flex items-center justify-between">
-          <span>Falha na conexão. Verifique sua internet.</span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleReconnect}
-            className="ml-2"
-          >
-            Tentar novamente
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  // Desconectado ou stale
+  // Desconectado (sem evidência de canal)
   return (
     <Alert className="bg-orange-50 border-orange-200">
       <WifiOff className="h-4 w-4 text-orange-600" />
       <AlertDescription className="text-orange-800 flex items-center justify-between">
         <span>
-          {isStale ? 'Conexão instável' : 'Desconectado'}
+          Desconectado
         </span>
         <Button
           size="sm"

@@ -59,21 +59,67 @@ function isAcceptedHandoff(
   );
 }
 
+function malformedHandoffOffer(reason: string): Error {
+  return new Error(
+    `Oferta de transferencia de custodia fora do contrato do broker: ${reason}.`,
+  );
+}
+
+/**
+ * Linha comum do open board (sem `offer_kind`) nao e handoff: fora.
+ * Linha que se declara handoff mas esta fora do contrato NAO e
+ * descartada em silencio — descartar afirmaria "sem transferencia
+ * pendente" a partir de payload quebrado (erro != vazio) e o motoboy
+ * receptor nunca saberia da custodia esperando. Expirada comprovada
+ * (prazo valido no passado) continua fora: nao esta pendente.
+ */
 function toPendingOffer(
-  offer: DriverOfferBrokerRow,
+  row: unknown,
 ): FailedDeliveryHandoffOffer | null {
-  if (offer.offer_kind !== "failed_delivery_handoff") return null;
-  if (offer.location_precision !== "coarse_2dp") return null;
+  if (!row || typeof row !== "object" || Array.isArray(row)) {
+    throw malformedHandoffOffer("linha nao e um objeto");
+  }
+  const offer = row as DriverOfferBrokerRow;
+  if (offer.offer_kind == null) return null;
+  if (offer.offer_kind !== "failed_delivery_handoff") {
+    throw malformedHandoffOffer("offer_kind desconhecido");
+  }
+  if (offer.location_precision !== "coarse_2dp") {
+    throw malformedHandoffOffer("location_precision nao comprovada");
+  }
+
+  const rideId = nonEmptyString(offer.id);
+  const origin = nonEmptyString(offer.origin);
+  const destination = nonEmptyString(offer.destination);
+  const paymentMethod = nonEmptyString(offer.payment_method);
+  if (!rideId || !origin || !destination || !paymentMethod) {
+    throw malformedHandoffOffer("identidade/rota/pagamento ausentes");
+  }
+  if (
+    offer.package_size != null &&
+    typeof offer.package_size !== "string"
+  ) {
+    throw malformedHandoffOffer("package_size invalido");
+  }
 
   const expiresAt = nonEmptyString(offer.handoff_request_expires_at);
   const requestedAt = nonEmptyString(offer.created_at);
-  if (!expiresAt || !requestedAt) return null;
+  if (!expiresAt || !requestedAt) {
+    throw malformedHandoffOffer("prazos ausentes");
+  }
 
   const expiry = new Date(expiresAt).getTime();
-  if (!Number.isFinite(expiry) || expiry <= Date.now()) return null;
+  const requested = new Date(requestedAt).getTime();
+  if (!Number.isFinite(expiry) || !Number.isFinite(requested)) {
+    throw malformedHandoffOffer("prazos invalidos");
+  }
+  if (requested > expiry) {
+    throw malformedHandoffOffer("solicitacao posterior ao prazo");
+  }
+  if (expiry <= Date.now()) return null;
 
   // Par invalido (fora do globo, NaN, meia-pareja) nao vira oferta de
-  // custodia com localizacao falsa: sem par valido, sem oferta.
+  // custodia com localizacao falsa nem some em silencio: e erro.
   const originCoords = normalizeCoordinatePair(offer.origin_lat, offer.origin_lng);
   const destinationCoords = normalizeCoordinatePair(
     offer.destination_lat,
@@ -85,15 +131,15 @@ function toPendingOffer(
     destinationCoords.lat == null ||
     destinationCoords.lng == null
   ) {
-    return null;
+    throw malformedHandoffOffer("coordenadas invalidas");
   }
 
   return {
-    rideId: offer.id,
+    rideId,
     requestedAt,
     expiresAt,
-    origin: offer.origin,
-    destination: offer.destination,
+    origin,
+    destination,
     originLat: originCoords.lat,
     originLng: originCoords.lng,
     destinationLat: destinationCoords.lat,
@@ -101,7 +147,7 @@ function toPendingOffer(
     locationPrecision: "coarse_2dp",
     packageSize: offer.package_size,
     suggestedPrice: parseFareMoney(offer.suggested_price),
-    paymentMethod: offer.payment_method,
+    paymentMethod,
   };
 }
 
@@ -119,7 +165,12 @@ export class FailedDeliveryHandoffService {
     limit = 10,
   ): Promise<FailedDeliveryHandoffOffer[]> {
     const driver = driverProfileId.trim();
-    if (!driver) return [];
+    if (!driver) {
+      throw new Error("Perfil do motoboy receptor e obrigatorio.");
+    }
+    if (!Number.isFinite(limit)) {
+      throw new Error("Limite de ofertas de handoff invalido.");
+    }
 
     const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 50));
     const data = await MobilityRpcService.listDriverOffers({
@@ -128,9 +179,22 @@ export class FailedDeliveryHandoffService {
       limit: safeLimit,
     });
 
-    return data.offers
+    // Payload sem a lista nao e "sem handoff": e leitura quebrada.
+    if (!data || !Array.isArray(data.offers)) {
+      throw malformedHandoffOffer("payload sem a lista offers");
+    }
+
+    const pending = data.offers
       .map(toPendingOffer)
       .filter((offer): offer is FailedDeliveryHandoffOffer => offer !== null);
+    const seen = new Set<string>();
+    for (const offer of pending) {
+      if (seen.has(offer.rideId)) {
+        throw malformedHandoffOffer("oferta duplicada para a mesma corrida");
+      }
+      seen.add(offer.rideId);
+    }
+    return pending;
   }
 
   static async accept(

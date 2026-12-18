@@ -240,6 +240,8 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
     updateFilters,
     results,
     isLoading,
+    error: searchError,
+    refetch: refetchSearch,
     suggestions,
     history,
   } = useGlobalSearch(
@@ -301,6 +303,9 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
       map: buildModuleTerritoryUrl(MODULE_SLUGS.map, territoryBase),
       search: buildModuleTerritoryUrl(MODULE_SLUGS.search, territoryBase),
       education: buildModuleTerritoryUrl(MODULE_SLUGS.education, territoryBase),
+      // Pre-flip Comunidade: URL canonica derivada do slug SSOT; a colecao
+      // abaixo so aparece quando o registry ativar "community".
+      community: buildModuleTerritoryUrl(MODULE_SLUGS.community, territoryBase),
     }),
     [territoryBase],
   );
@@ -474,6 +479,14 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
       tone: string;
       surface?: ProductModuleKey;
     }> = [
+      {
+        label: "Comunidade",
+        description: "Feed e grupos do território",
+        href: moduleUrls.community,
+        icon: Users,
+        tone: "bg-[hsl(var(--category-discussion)/0.14)] text-category-discussion",
+        surface: "community",
+      },
       {
         label: "Empresas",
         description: "Comércio local cadastrado",
@@ -715,6 +728,22 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
               />
             ) : isLoading || !searchEnabled ? (
               <LoadingState />
+            ) : searchError && displayResults.total === 0 ? (
+              <TerritoryState
+                role="alert"
+                testId="busca-erro"
+                icon={<Search className="h-5 w-5" aria-hidden="true" />}
+                title="Não foi possível buscar agora."
+                description="A busca falhou — isso não significa que não haja resultados. Tente de novo em instantes."
+                primaryAction={{
+                  label: "Tentar de novo",
+                  onClick: () => void refetchSearch(),
+                }}
+                secondaryAction={{
+                  label: "Voltar ao território",
+                  href: moduleUrls.home,
+                }}
+              />
             ) : displayResults.total === 0 ? (
               <TerritoryState
                 icon={<Search className="h-5 w-5" aria-hidden="true" />}

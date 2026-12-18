@@ -39,9 +39,16 @@ export interface CommentStats {
   replies_count: number;
 }
 
-export interface PaginationParams {
+export interface CommentsPageParams {
   limit?: number;
-  offset?: number;
+  /** Cursor opaco devolvido em `nextCursor` da página anterior. */
+  cursor?: string | null;
+}
+
+export interface CommentsPage {
+  comments: CommentWithReplies[];
+  /** `null` quando não há mais comentários além desta página. */
+  nextCursor: string | null;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
 
@@ -17,6 +18,9 @@ import {
 } from "@/core/moderation";
 import { ConfirmActionDialog } from "@/shared/components/ConfirmActionDialog";
 import { ScrollArea } from "@/shared/components/ui/scroll-area";
+
+import { postService } from "@/core/posts/services";
+import { pollCommentsAllowed } from "@/shared/utils/pollMath";
 
 import { CommentsList } from "./CommentsList";
 import { CommentsModalComposer } from "./CommentsModalComposer";
@@ -57,8 +61,32 @@ export function PostCommentsPanel({
   scrollable = false,
 }: PostCommentsPanelProps) {
   const { user, activeProfile } = useSessionContext();
-  const { comments, loading, fetchComments, addComment, removeComment } =
-    useComments(postId, activeProfile?.id);
+  // Toggle allow_comments da enquete com efeito real em toda superfície de
+  // comentários (feed e detalhe passam por este painel): só bloqueia quando
+  // o servidor confirma allow_comments=false; post comum (sem enquete) e
+  // erro de leitura não fecham a conversa. Enforcement no servidor é
+  // bloqueio de migration à parte.
+  const pollGateQuery = useQuery({
+    queryKey: ["post-poll-comments-gate", postId],
+    queryFn: () => postService.getPollByPostId(postId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const pollAllowsComments = pollCommentsAllowed(pollGateQuery.data);
+  const effectiveCanComment = canComment && pollAllowsComments;
+  const effectiveBlockedMessage = pollAllowsComments
+    ? commentBlockedMessage
+    : "Comentários desativados pelo autor desta enquete.";
+  const {
+    comments,
+    loading,
+    loadingMore,
+    hasMore,
+    fetchComments,
+    loadMoreComments,
+    addComment,
+    removeComment,
+  } = useComments(postId, activeProfile?.id);
   const { handleLike, getCommentState, initializeComment, isProcessing } =
     useCommentInteractions(postId);
   const { submitting, submitComment, deleteComment } = useCommentActions(
@@ -86,9 +114,16 @@ export function PostCommentsPanel({
     void refreshComments();
   }, [refreshComments]);
 
+  const handleLoadMore = async () => {
+    const fetched = await loadMoreComments();
+    visitComments(fetched, (comment) => {
+      initializeComment(comment.id, comment.is_liked, comment.likes_count);
+    });
+  };
+
   const handleSubmitComment = async () => {
-    if (!canComment) {
-      toast.info(commentBlockedMessage);
+    if (!effectiveCanComment) {
+      toast.info(effectiveBlockedMessage);
       return;
     }
 
@@ -133,8 +168,8 @@ export function PostCommentsPanel({
       isProcessing={isProcessing}
       onLike={handleLike}
       onReply={(id, name) => {
-        if (!canComment) {
-          toast.info(commentBlockedMessage);
+        if (!effectiveCanComment) {
+          toast.info(effectiveBlockedMessage);
           return;
         }
         setReplyTo({ id, name });
@@ -155,8 +190,9 @@ export function PostCommentsPanel({
             {(() => {
               const n = countComments(comments);
               if (n === 0) return "Ainda ninguém comentou · seja o primeiro";
-              if (n === 1) return "1 vizinho comentou";
-              return `${n} vizinhos comentaram`;
+              if (hasMore) return `Mostrando ${n} comentários · há mais`;
+              if (n === 1) return "1 comentário";
+              return `${n} comentários`;
             })()}
           </p>
         </div>
@@ -166,6 +202,19 @@ export function PostCommentsPanel({
         ) : (
           <div className="px-1 py-4">{list}</div>
         )}
+
+        {hasMore ? (
+          <div className="border-t border-white/10 px-4 py-3">
+            <button
+              type="button"
+              onClick={() => void handleLoadMore()}
+              disabled={loadingMore}
+              className="w-full rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 disabled:opacity-60"
+            >
+              {loadingMore ? "Carregando…" : "Carregar mais comentários"}
+            </button>
+          </div>
+        ) : null}
 
         <CommentsModalComposer
           value={newComment}
@@ -177,8 +226,8 @@ export function PostCommentsPanel({
           userAvatar={activeProfile?.avatarUrl}
           userName={activeProfile?.name}
           isLoggedIn={Boolean(user)}
-          canComment={canComment}
-          blockedMessage={commentBlockedMessage}
+          canComment={effectiveCanComment}
+          blockedMessage={effectiveBlockedMessage}
         />
       </div>
 

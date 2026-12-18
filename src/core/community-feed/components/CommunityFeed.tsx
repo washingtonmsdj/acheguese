@@ -24,6 +24,7 @@ import { filterPostsBySearchText } from "@/core/community-feed/utils/communityFe
 import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
 import type { CommunityAction } from "@/core/community-experience/access";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
 import { InfiniteScrollTrigger } from "@/shared/components/ui/InfiniteScrollTrigger";
 import type { UnifiedPost } from "@/shared/types/posts";
 import type { PostType } from "@/core/posts/types";
@@ -125,6 +126,7 @@ export function CommunityFeed({
     hasNextPage,
     isFetchingNextPage,
     loadMore,
+    refetch,
   } = useCommunityFeedSimple({ locationScope, territoryFilter });
 
   const [searchText, setSearchText] = useState(initialSearchText);
@@ -331,7 +333,15 @@ export function CommunityFeed({
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>
           {COMMUNITY_FEED_COPY.errorLoadingFeedPrefix}{" "}
-          {error?.message || COMMUNITY_FEED_COPY.unknownError}
+          {error?.message || COMMUNITY_FEED_COPY.unknownError}{" "}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+          >
+            {COMMUNITY_FEED_COPY.retry}
+          </Button>
         </AlertDescription>
       </Alert>
     );

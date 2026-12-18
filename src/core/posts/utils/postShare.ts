@@ -46,31 +46,44 @@ export function buildPostShareUrl(
   return url.toString();
 }
 
-export interface SharePostOptions {
-  postId: string;
+export interface ShareLinkOptions {
+  url: string;
   title?: string;
   text?: string;
-  /** Callback opcional para registrar o share no backend. */
-  onShared?: () => void | Promise<void>;
+  /** Toast de sucesso quando o link cai no clipboard. */
+  copiedMessage?: string;
+  /** Toast quando share/clipboard falham (cancelamento do usuário não avisa). */
+  errorMessage?: string;
+  /** Toast do fallback manual (sem Web Share nem clipboard). */
+  manualCopyMessage?: string;
 }
 
 /**
- * Dispara o fluxo de compartilhamento:
+ * Fluxo SSOT de compartilhamento de link:
  * 1. Web Share API (mobile / navegadores compatíveis).
  * 2. Fallback: copia o link para a área de transferência.
  * 3. Fallback final: exibe o link em um toast para cópia manual.
+ *
+ * Falha de share/clipboard avisa o usuário (erro nunca vira clique morto nem
+ * sucesso falso); só o cancelamento do share nativo (AbortError) é silencioso.
+ * Retorna `true` apenas quando o share/cópia realmente aconteceu.
  */
-export async function sharePost(options: SharePostOptions): Promise<boolean> {
-  const { postId, title = "Post da Comunidade", text, onShared } = options;
-  const url = buildPostShareUrl(postId);
+export async function shareLink(options: ShareLinkOptions): Promise<boolean> {
+  const {
+    url,
+    title = "Post da Comunidade",
+    text,
+    copiedMessage = "Link do post copiado",
+    errorMessage = "Não foi possível compartilhar o post",
+    manualCopyMessage = "Copie o link do post",
+  } = options;
 
   if (!url) {
-    toast.error("Não foi possível gerar o link do post");
+    toast.error(errorMessage);
     return false;
   }
 
   const shareData: ShareData = { title, url, ...(text ? { text } : {}) };
-  let succeeded = false;
 
   try {
     const canWebShare =
@@ -81,28 +94,46 @@ export async function sharePost(options: SharePostOptions): Promise<boolean> {
 
     if (canWebShare) {
       await navigator.share(shareData);
-      succeeded = true;
-    } else if (
-      typeof navigator !== "undefined" &&
-      navigator.clipboard?.writeText
-    ) {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link do post copiado", { description: url });
-      succeeded = true;
-    } else {
-      toast.info("Copie o link do post", { description: url, duration: 8000 });
-      return false;
+      return true;
     }
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      toast.success(copiedMessage, { description: url });
+      return true;
+    }
+    toast.info(manualCopyMessage, { description: url, duration: 8000 });
+    return false;
   } catch (error) {
     const name = (error as Error)?.name;
     if (name === "AbortError") {
       // Usuário cancelou o share nativo — não é erro.
       return false;
     }
-    logger.error("[sharePost] falha ao compartilhar", error);
-    toast.error("Não foi possível compartilhar o post");
+    logger.error("[shareLink] falha ao compartilhar", error);
+    toast.error(errorMessage);
     return false;
   }
+}
+
+export interface SharePostOptions {
+  postId: string;
+  title?: string;
+  text?: string;
+  /** Callback opcional para registrar o share no backend. */
+  onShared?: () => void | Promise<void>;
+}
+
+/** Compartilha o link canônico do post via `shareLink` (SSOT). */
+export async function sharePost(options: SharePostOptions): Promise<boolean> {
+  const { postId, title = "Post da Comunidade", text, onShared } = options;
+  const url = buildPostShareUrl(postId);
+
+  if (!url) {
+    toast.error("Não foi possível gerar o link do post");
+    return false;
+  }
+
+  const succeeded = await shareLink({ url, title, text });
 
   if (succeeded && onShared) {
     try {

@@ -79,7 +79,7 @@ export function useRideHistory(
       } satisfies Record<string, unknown>)
     : undefined;
 
-  const { data, isLoading } = useQuery<RideHistoryResult>({
+  const { data, isLoading, isError, error, refetch } = useQuery<RideHistoryResult>({
     queryKey: MOBILITY_QUERY_KEYS.rideHistory(
       user?.id || "",
       queryFilters,
@@ -148,5 +148,14 @@ export function useRideHistory(
     enabled: Boolean(user),
   });
 
-  return { rides: data?.rides || [], stats: data?.stats, isLoading };
+  // Erro nunca vira historico vazio/stats zeradas: o consumidor decide o
+  // estado de erro a partir de isError/error e pode tentar de novo.
+  return {
+    rides: data?.rides || [],
+    stats: data?.stats,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  };
 }

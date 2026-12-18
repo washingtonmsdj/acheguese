@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { formatDistanceToNow, differenceInMinutes } from "date-fns";
 import { ptBR } from "@/shared/utils/dateLocale";
-import { AlertTriangle, Clock, Eye, ThumbsDown, Flag, Info } from "lucide-react";
+import { AlertTriangle, Clock, Flag, Info } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
@@ -26,8 +26,6 @@ interface AlertCardProps {
 
 export function AlertCard({ alert, onSeeGuidelines }: AlertCardProps) {
   const [reportOpen, setReportOpen] = useState(false);
-  const [seenCount, setSeenCount] = useState(0);
-  const [notProceedCount, setNotProceedCount] = useState(0);
 
   const minutesLeft = differenceInMinutes(new Date(alert.expires_at), new Date());
   const isExpiringSoon = minutesLeft <= 15 && minutesLeft > 0;
@@ -97,28 +95,6 @@ export function AlertCard({ alert, onSeeGuidelines }: AlertCardProps) {
       </p>
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1 border-territory-border bg-territory-surface text-xs text-territory-ink hover:bg-territory-raised"
-          onClick={() => setSeenCount((count) => count + 1)}
-          aria-label="Vi isso também"
-        >
-          <Eye className="h-3 w-3" aria-hidden="true" />
-          Vi isso {seenCount > 0 && `(${seenCount})`}
-        </Button>
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1 border-territory-border bg-territory-surface text-xs text-territory-ink hover:bg-territory-raised"
-          onClick={() => setNotProceedCount((count) => count + 1)}
-          aria-label="Não procede"
-        >
-          <ThumbsDown className="h-3 w-3" aria-hidden="true" />
-          Não procede {notProceedCount > 0 && `(${notProceedCount})`}
-        </Button>
-
         {onSeeGuidelines ? (
           <Button
             variant="ghost"

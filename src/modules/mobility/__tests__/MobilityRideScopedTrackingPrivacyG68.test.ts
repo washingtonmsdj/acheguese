@@ -67,7 +67,7 @@ describe("G68 ride-scoped precise tracking privacy", () => {
       "access.data.driverProfileId !== driverProfileId",
     );
     expect(hook).toContain("!access.data.trackingAllowed");
-    expect(hook).toContain("setLocation(null)");
+    expect(hook).toContain("applyLocation(null)");
 
     const genericReadIndex = hook.indexOf(
       "trackingService.getCurrentPosition(\n          driverProfileId",

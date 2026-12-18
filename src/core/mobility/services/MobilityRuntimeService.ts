@@ -109,29 +109,19 @@ const DRIVER_RUNTIME_IDENTITY_SELECT = [
 
 class MobilityServiceInstance {
   private async resolveDriverProfileId(identifier: string): Promise<string | null> {
-    try {
-      const profile = await profileService.getProfileById(identifier);
-      if (profile?.profile_type === "driver") {
-        return profile.id;
-      }
-    } catch (error) {
-      logger.warn("mobilityService.resolveDriverProfileId:getProfileById", {
-        identifier,
-        error,
-      });
+    // Erro != ausencia (onda291b): profileService devolve null para
+    // ausencia provada e lanca em falha de leitura. Engolir a falha aqui
+    // convertia erro de rede/RLS em "sem perfil de motorista" — e o
+    // useDriverProfileIdentity, ao ver null com bootstrap admin liberado,
+    // criava perfil operacional a partir de uma leitura que nunca provou
+    // ausencia. A falha propaga; null so nasce de ausencia provada.
+    const profile = await profileService.getProfileById(identifier);
+    if (profile?.profile_type === "driver") {
+      return profile.id;
     }
 
-    try {
-      const driverProfile = await profileService.getProfileByType(identifier, "driver");
-      return driverProfile?.id ?? null;
-    } catch (error) {
-      logger.error(
-        "mobilityService.resolveDriverProfileId:getProfileByType",
-        error as Error,
-        { identifier },
-      );
-      return null;
-    }
+    const driverProfile = await profileService.getProfileByType(identifier, "driver");
+    return driverProfile?.id ?? null;
   }
 
   private async getDriverAvailabilityPresence(
@@ -150,34 +140,31 @@ class MobilityServiceInstance {
   // -- Driver --------------------------------------------------------------
 
   async getDriverData(identifier: string): Promise<DriverDataRecord | null> {
-    try {
-      const driverProfileId = await this.resolveDriverProfileId(identifier);
-      if (!driverProfileId) return null;
+    // Erro propaga (onda291b): null e ausencia provada (sem perfil, sem
+    // linha ou linha fora do contrato), nunca falha de leitura disfarcada.
+    const driverProfileId = await this.resolveDriverProfileId(identifier);
+    if (!driverProfileId) return null;
 
-      const { data, error } = await db
-        .from<DriverDataRecord>("driver_data")
-        .select(DRIVER_RUNTIME_IDENTITY_SELECT)
-        .eq("profile_id", driverProfileId)
-        .maybeSingle();
+    const { data, error } = await db
+      .from<DriverDataRecord>("driver_data")
+      .select(DRIVER_RUNTIME_IDENTITY_SELECT)
+      .eq("profile_id", driverProfileId)
+      .maybeSingle();
 
-      if (error) throw error;
-      // The row was typed only by the generic declared at this call
-      // site — a declared type is not a proof. It resolves through the
-      // same fail-closed barrier as the admin bootstrap (onda39,
-      // driverDataRecord.ts) before becoming driver identity: a field
-      // outside the stored contract of driver_data becomes absence,
-      // never a coerced value — a string "false" in can_do_delivery is
-      // truthy and decided the delivery authorization in
-      // MotoboyAuthorizationService. The cast only reaffirms this
-      // service's declared row type over the barrier's proven record
-      // (the identity select is a partial projection by design; the
-      // presence fields it does not fetch resolve as absence and the
-      // caller overwrites them canonically).
-      return resolveDriverDataRecord(data) as DriverDataRecord | null;
-    } catch (error) {
-      logger.error("mobilityService.getDriverData", error as Error);
-      return null;
-    }
+    if (error) throw error;
+    // The row was typed only by the generic declared at this call
+    // site — a declared type is not a proof. It resolves through the
+    // same fail-closed barrier as the admin bootstrap (onda39,
+    // driverDataRecord.ts) before becoming driver identity: a field
+    // outside the stored contract of driver_data becomes absence,
+    // never a coerced value — a string "false" in can_do_delivery is
+    // truthy and decided the delivery authorization in
+    // MotoboyAuthorizationService. The cast only reaffirms this
+    // service's declared row type over the barrier's proven record
+    // (the identity select is a partial projection by design; the
+    // presence fields it does not fetch resolve as absence and the
+    // caller overwrites them canonically).
+    return resolveDriverDataRecord(data) as DriverDataRecord | null;
   }
 
   async updateDriverData(
@@ -229,19 +216,18 @@ class MobilityServiceInstance {
   // Ride lifecycle mutations are owned by RideOperationalService/mobility-rpc.
 
   async checkSuspensionExpiry(profileId: string): Promise<void> {
-    try {
-      const profile = await profileService.getProfileById(profileId);
+    // Erro propaga (onda291b): o chamador (DriverSuspensionAlert) ja tem
+    // catch proprio que registra a falha; engolir aqui afirmava
+    // "reconciliado" sem ter lido nem levantado a suspensao.
+    const profile = await profileService.getProfileById(profileId);
 
-      if (!profile?.is_suspended || !profile?.suspended_until) return;
+    if (!profile?.is_suspended || !profile?.suspended_until) return;
 
-      const suspendedUntil = new Date(profile.suspended_until);
-      if (suspendedUntil < new Date()) {
-        await profileService.clearExpiredSuspension(profileId);
+    const suspendedUntil = new Date(profile.suspended_until);
+    if (suspendedUntil < new Date()) {
+      await profileService.clearExpiredSuspension(profileId);
 
-        logger.info("mobilityService.checkSuspensionExpiry - suspension lifted", { profileId });
-      }
-    } catch (error) {
-      logger.error("mobilityService.checkSuspensionExpiry", error as Error);
+      logger.info("mobilityService.checkSuspensionExpiry - suspension lifted", { profileId });
     }
   }
 
@@ -261,31 +247,30 @@ class MobilityServiceInstance {
   }
 
   async getDriverStatsDetailed(driverProfileId: string): Promise<DriverStatsDetailedRow | null> {
-    try {
-      const [driverResult, availability] = await Promise.all([
-        db
-          .from<Omit<DriverStatsDetailedRow, "is_online" | "is_available" | "last_location_update">>("driver_data")
-          .select(
-            "rating, total_rides, total_rides_completed, total_rides_cancelled, acceptance_rate, cancellation_rate, is_verified, subscription_active",
-          )
-          .eq("profile_id", driverProfileId)
-          .maybeSingle(),
-        this.getDriverAvailabilityPresence(driverProfileId),
-      ]);
+    // Erro propaga (onda291b): null e ausencia provada da linha; falha de
+    // leitura nao vira "estatisticas nao disponiveis" nem esconde a
+    // suspensao no DriverSuspensionAlert (que trata a falha das metricas
+    // sem derrubar o status de suspensao ja provado).
+    const [driverResult, availability] = await Promise.all([
+      db
+        .from<Omit<DriverStatsDetailedRow, "is_online" | "is_available" | "last_location_update">>("driver_data")
+        .select(
+          "rating, total_rides, total_rides_completed, total_rides_cancelled, acceptance_rate, cancellation_rate, is_verified, subscription_active",
+        )
+        .eq("profile_id", driverProfileId)
+        .maybeSingle(),
+      this.getDriverAvailabilityPresence(driverProfileId),
+    ]);
 
-      if (driverResult.error) throw driverResult.error;
-      if (!driverResult.data) return null;
+    if (driverResult.error) throw driverResult.error;
+    if (!driverResult.data) return null;
 
-      return {
-        ...driverResult.data,
-        is_online: availability?.is_online ?? false,
-        is_available: availability?.is_available ?? false,
-        last_location_update: availability?.last_location_update ?? null,
-      };
-    } catch (error) {
-      logger.error("mobilityService.getDriverStatsDetailed", error as Error);
-      return null;
-    }
+    return {
+      ...driverResult.data,
+      is_online: availability?.is_online ?? false,
+      is_available: availability?.is_available ?? false,
+      last_location_update: availability?.last_location_update ?? null,
+    };
   }
 
   async getDriverVerificationStatus(driverProfileId: string): Promise<{
@@ -293,39 +278,34 @@ class MobilityServiceInstance {
     is_online: boolean;
     subscription_active: boolean;
   }> {
-    try {
-      const [driverResult, availability] = await Promise.all([
-        db
-          .from<DriverVerificationStatusRow>("driver_data")
-          .select("is_verified, subscription_active")
-          .eq("profile_id", driverProfileId)
-          .maybeSingle(),
-        this.getDriverAvailabilityPresence(driverProfileId),
-      ]);
+    // Erro propaga (onda291b): {false,false,false} afirmava "nao
+    // verificado/offline/sem assinatura" a partir de falha de leitura.
+    const [driverResult, availability] = await Promise.all([
+      db
+        .from<DriverVerificationStatusRow>("driver_data")
+        .select("is_verified, subscription_active")
+        .eq("profile_id", driverProfileId)
+        .maybeSingle(),
+      this.getDriverAvailabilityPresence(driverProfileId),
+    ]);
 
-      if (driverResult.error) throw driverResult.error;
-      return {
-        is_verified: driverResult.data?.is_verified ?? false,
-        is_online: availability?.is_online ?? false,
-        subscription_active: driverResult.data?.subscription_active ?? false,
-      };
-    } catch (error) {
-      logger.error("mobilityService.getDriverVerificationStatus", error as Error);
-      return { is_verified: false, is_online: false, subscription_active: false };
-    }
+    if (driverResult.error) throw driverResult.error;
+    return {
+      is_verified: driverResult.data?.is_verified ?? false,
+      is_online: availability?.is_online ?? false,
+      subscription_active: driverResult.data?.subscription_active ?? false,
+    };
   }
 
   async getDriverEarnings(driverProfileId: string, days = 30): Promise<number> {
-    try {
-      const since = new Date();
-      since.setDate(since.getDate() - days);
-      return await DriverEarningsReadService.total(driverProfileId, {
-        sinceIso: since.toISOString(),
-      });
-    } catch (error) {
-      logger.error("mobilityService.getDriverEarnings", error as Error);
-      return 0;
-    }
+    // Erro propaga (onda291b): 0 afirmava "ganhou R$ 0 em 30 dias" a
+    // partir de falha de leitura; o DriverProfilePage ja mostra
+    // "Nao informado" quando a query de metricas falha.
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+    return DriverEarningsReadService.total(driverProfileId, {
+      sinceIso: since.toISOString(),
+    });
   }
 
 }

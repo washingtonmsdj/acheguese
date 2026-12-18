@@ -9,7 +9,7 @@ import {
 import {
   communityReportService,
   type CommunityReportTargetType,
-} from "./CommunityReportService";
+} from "@/core/moderation/services/CommunityReportService";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface CommunityReportContentDialogProps {
@@ -46,13 +46,20 @@ export function CommunityReportContentDialog({
     }
 
     try {
-      await communityReportService.report({
+      const { destination } = await communityReportService.report({
         targetType,
         targetId,
         reason,
         details,
       });
-      toast.success("Denuncia enviada para moderacao");
+      // Feedback honesto: so post/comentario tem fila de revisao no
+      // servidor; os demais alvos ficam registrados (triagem federada +
+      // aba "Outros alvos"), sem promessa de revisao que nao existe.
+      toast.success(
+        destination === "moderation_queue"
+          ? "Denuncia enviada para moderacao"
+          : "Denuncia registrada. Este tipo de conteudo ainda nao tem fila de revisao; o registro fica visivel para a equipe.",
+      );
     } catch (error) {
       toast.error(
         getFriendlyErrorMessage(error, "Erro ao enviar denuncia"),

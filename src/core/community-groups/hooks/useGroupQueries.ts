@@ -73,8 +73,21 @@ export function useGroupMessages(groupId: string | undefined) {
           return;
         }
 
-        const fullMessage = await GroupService.getGroupMessageById(row.id);
-        if (!fullMessage) return;
+        let fullMessage: Record<string, unknown> | null;
+        try {
+          fullMessage = await GroupService.getGroupMessageById(row.id);
+        } catch {
+          // Onda 291B: falha ao enriquecer != mensagem inexistente.
+          // Reconcilia pela lista (refetch = retry) em vez de perder o
+          // evento em silencio ou deixar rejeicao nao tratada.
+          queryClient.invalidateQueries({ queryKey });
+          return;
+        }
+        if (!fullMessage) {
+          // Sumiu/invisivel entre o evento e a busca: reconcilia.
+          queryClient.invalidateQueries({ queryKey });
+          return;
+        }
 
         const message = fullMessage as unknown as GroupMessage;
         queryClient.setQueryData<GroupMessage[]>(queryKey, (current = []) => {

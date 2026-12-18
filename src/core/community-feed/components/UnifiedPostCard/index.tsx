@@ -319,7 +319,7 @@ const UnifiedPostCardComponent = ({
           <AlertConfirmation
             confirmationsCount={post.confirmations_count}
             hasUserConfirmed={post.has_user_confirmed}
-            onConfirm={handleConfirm}
+            onConfirm={onConfirm ? handleConfirm : undefined}
           />
         )}
 

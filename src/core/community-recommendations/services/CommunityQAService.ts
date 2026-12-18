@@ -122,7 +122,8 @@ export class CommunityQAService {
         action: "getQuestionById",
         metadata: { questionId, error },
       });
-      return null;
+      // Erro != inexistente: null só quando a pergunta não existe.
+      throw error;
     }
   }
 
@@ -292,9 +293,11 @@ export class CommunityQAService {
               .eq("user_id", userId)
               .in("answer_id", answerIds)
               .returns<QuestionAnswerLikeRow[]>()
-              .then(({ data: likes }) =>
-                new Set((likes ?? []).map((l) => l.answer_id))
-              )
+              .then(({ data: likes, error: likesError }) => {
+                // Erro != "não curtiu": sem a leitura, liked é desconhecido.
+                if (likesError) throw likesError;
+                return new Set((likes ?? []).map((l) => l.answer_id));
+              })
           : Promise.resolve(new Set<string>()),
       ]);
 
@@ -346,7 +349,8 @@ export class CommunityQAService {
         metadata: { questionId, userId, error },
         severity: "medium",
       });
-      return [];
+      // Erro != zero respostas.
+      throw error;
     }
   }
 
@@ -416,13 +420,13 @@ export class CommunityQAService {
         metadata: { questionId, answerId, error },
         severity: "medium",
       });
-      return false;
+      throw error;
     }
   }
 
   static async toggleAnswerLike(
     answerId: string,
-  ): Promise<{ liked: boolean; newCount: number } | null> {
+  ): Promise<{ liked: boolean; newCount: number }> {
     try {
       const { data, error } = await supabase.rpc("toggle_question_answer_like", {
         p_answer_id: answerId,
@@ -448,7 +452,7 @@ export class CommunityQAService {
         metadata: { answerId, error },
         severity: "low",
       });
-      return null;
+      throw error;
     }
   }
 

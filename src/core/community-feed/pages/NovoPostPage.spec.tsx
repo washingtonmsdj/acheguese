@@ -43,6 +43,10 @@ vi.mock("@/core/community-experience/access", async () => {
   };
 });
 
+vi.mock("@/core/community-experience/access/useCommunityAccess", () => ({
+  useCommunityAccess: mocks.useCommunityAccess,
+}));
+
 vi.mock("@/core/routing/hooks", () => ({
   useAppUrls: () => ({
     auth: { login: "/login" },
@@ -108,6 +112,8 @@ function accessDecision(canCreatePost: boolean): UseCommunityAccessResult {
     membership: null,
     membershipStatus: null,
     canRequestMembership: false,
+    membershipError: null,
+    refreshMembership: vi.fn(async () => undefined),
     isRequestingMembership: false,
     requestMembership: vi.fn(async () => null),
     reason: canCreatePost ? "allowed" : "missing_residence",

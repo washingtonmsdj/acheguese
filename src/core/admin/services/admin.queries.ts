@@ -35,6 +35,7 @@ import type {
   RealtimeMetrics,
   ReputationStats,
 } from "./types";
+import { getAverageDriverRating } from "./driverRatingAverage";
 
 type RawRecord = Record<string, unknown>;
 
@@ -86,16 +87,30 @@ function calcStatus(count: number, pendingCount: number): AdminOperationalHealth
 
 function toOnlineDriver(raw: RawRecord): OnlineDriver {
   const id = getString(raw.profile_id);
-  const rating = getNumeric(raw.rating, 0);
-  const totalRides = getNumeric(raw.total_rides, 0);
+  // Presenca sem linha no diretorio (ou campo nao provado) fica null:
+  // nunca nome/nota/corridas inventados. O diretorio ja valida o
+  // contrato na fronteira; aqui so o provado atravessa.
+  const rating =
+    typeof raw.rating === "number" &&
+    Number.isFinite(raw.rating) &&
+    raw.rating > 0 &&
+    raw.rating <= 5
+      ? Number(raw.rating.toFixed(2))
+      : null;
+  const totalRides =
+    typeof raw.total_rides === "number" &&
+    Number.isInteger(raw.total_rides) &&
+    raw.total_rides >= 0
+      ? raw.total_rides
+      : null;
 
   return {
     id,
-    name: getString(raw.name) || "Motorista",
+    name: getString(raw.name).trim() || null,
     avatar_url: getString(raw.avatar_url) || undefined,
     vehicle_model: getString(raw.vehicle_model) || undefined,
     vehicle_plate: getString(raw.vehicle_plate) || undefined,
-    rating: Number(rating.toFixed(2)),
+    rating,
     total_rides: totalRides,
     last_location_update:
       getString(raw.last_location_update) || getString(raw.last_seen_at) || undefined,
@@ -285,17 +300,12 @@ export async function getRealtimeMetrics(): Promise<{
         ? Number(((completedCount / resolvedRidesCount) * 100).toFixed(1))
         : 0;
 
+    // Sem avaliação não é nota 0: média só sobre avaliados; sem amostra, null.
+    const averageRating = getAverageDriverRating(
+      driverMetrics.map((driver) => ({ rating: driver.rating })),
+    );
     const avgRating =
-      driverMetrics.length > 0
-        ? Number(
-            (
-              driverMetrics.reduce(
-                (sum, driver) => sum + getNumeric(driver.rating, 0),
-                0,
-              ) / driverMetrics.length
-            ).toFixed(2),
-          )
-        : 0;
+      averageRating === null ? null : Number(averageRating.toFixed(2));
 
     const avgResponseTime = getAverageDriverResponseTimeMinutes(rides);
     const driversVerified = driverMetrics.filter((driver) =>

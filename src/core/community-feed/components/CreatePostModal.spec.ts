@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { resolveCreatePostPublicationPermissionError } from "./CreatePostModal.permissions";
+import {
+  DEFAULT_BLOCKED_OPPORTUNITY_MESSAGE,
+  resolveCreatePostPublicationPermissionError,
+} from "./CreatePostModal.permissions";
 
 describe("resolveCreatePostPublicationPermissionError", () => {
   it("permite post comum quando create_post esta liberado", () => {
@@ -47,5 +50,31 @@ describe("resolveCreatePostPublicationPermissionError", () => {
         blockedIssueMessage: "sem permissao para problema",
       }),
     ).toBe("sem permissao para problema");
+  });
+
+  // Oportunidade esta pausada no MVP: o bloqueio precisa existir ANTES da
+  // publicacao (botao desabilitado + motivo no rodape), nao como toast de
+  // erro seguido do fluxo de sucesso que limpa rascunho/form e fecha o modal.
+  it("bloqueia oportunidade pausada mesmo com create_post liberado", () => {
+    expect(
+      resolveCreatePostPublicationPermissionError({
+        intent: "oportunidade",
+        canCreatePost: true,
+        canCreateAlert: true,
+        canCreateIssue: true,
+      }),
+    ).toBe(DEFAULT_BLOCKED_OPPORTUNITY_MESSAGE);
+  });
+
+  it("nao bloqueia edicao de post existente com intent oportunidade", () => {
+    expect(
+      resolveCreatePostPublicationPermissionError({
+        intent: "oportunidade",
+        canCreatePost: true,
+        canCreateAlert: false,
+        canCreateIssue: false,
+        isEditing: true,
+      }),
+    ).toBeNull();
   });
 });

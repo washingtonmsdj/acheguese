@@ -3,6 +3,11 @@
  *
  * Servico centralizado para os blocos de destaque da landing territorial.
  * Queries leves, limitadas, respeitando TerritoryFilter canonico.
+ *
+ * Contrato erro != vazio (onda 287B): falha de leitura propaga para o
+ * consumidor (react-query renderiza alerta + retry), nunca vira lista
+ * vazia nem contagem zero. `[]`/`0` so significam "nada publicado".
+ * Excecao honesta: `schools: null` = contagem retida/desconhecida.
  */
 import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
 import { logger } from "@/shared/utils/logger";
@@ -201,6 +206,15 @@ function getErrorMessage(err: unknown): string {
   return String(err);
 }
 
+function throwFeaturedError(context: string, error: unknown): never {
+  const message =
+    error && typeof error === "object" && "message" in error
+      ? String((error as ErrorLike).message ?? "")
+      : getErrorMessage(error);
+  logger.warn(context, message);
+  throw new Error(message || context);
+}
+
 function getLogoUrl(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== "object") return undefined;
   const candidate = (metadata as { logo_url?: unknown }).logo_url;
@@ -359,11 +373,9 @@ export class LandingFeaturedService {
 
       const { data, error } = await query;
       if (error) {
-        logger.warn(
-          "LandingFeaturedService.getFeaturedBusinesses",
-          error.message,
-        );
-        return [];
+
+        throwFeaturedError("LandingFeaturedService.getFeaturedBusinesses", error);
+
       }
 
       const rows = (data ?? []) as FeaturedBusinessRow[];
@@ -371,11 +383,13 @@ export class LandingFeaturedService {
         .filter((row) => !hasTestProfileIdentity(row.owner_profile))
         .map(mapFeaturedBusinessRow);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getFeaturedBusinesses unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -405,11 +419,11 @@ export class LandingFeaturedService {
       const { data, error } = await query;
 
       if (error) {
-        logger.warn(
-          "LandingFeaturedService.getCommunityFeaturedBusinesses",
-          error.message,
-        );
-        return [];
+
+
+        throwFeaturedError("LandingFeaturedService.getCommunityFeaturedBusinesses", error);
+
+
       }
 
       return orderRowsByLinkedEntityIds(
@@ -420,11 +434,13 @@ export class LandingFeaturedService {
         .slice(0, limit)
         .map(mapFeaturedBusinessRow);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getCommunityFeaturedBusinesses unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -442,11 +458,13 @@ export class LandingFeaturedService {
         .slice(0, limit)
         .map(mapGastronomyBusinessToFeaturedBusiness);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getFeaturedGastronomyBusinesses unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -479,11 +497,13 @@ export class LandingFeaturedService {
         .slice(0, limit)
         .map(mapGastronomyBusinessToFeaturedBusiness);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getCommunityFeaturedGastronomyBusinesses unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -511,11 +531,9 @@ export class LandingFeaturedService {
 
       const { data, error } = await query;
       if (error) {
-        logger.warn(
-          "LandingFeaturedService.getFeaturedServices",
-          error.message,
-        );
-        return [];
+
+        throwFeaturedError("LandingFeaturedService.getFeaturedServices", error);
+
       }
 
       const rows = (data ?? []) as FeaturedServiceRow[];
@@ -523,11 +541,13 @@ export class LandingFeaturedService {
         .filter((row) => !hasTestProfileIdentity(row.owner_profile))
         .map(mapFeaturedServiceRow);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getFeaturedServices unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -556,11 +576,11 @@ export class LandingFeaturedService {
         .in("id", linkedIds);
 
       if (error) {
-        logger.warn(
-          "LandingFeaturedService.getCommunityFeaturedServices",
-          error.message,
-        );
-        return [];
+
+
+        throwFeaturedError("LandingFeaturedService.getCommunityFeaturedServices", error);
+
+
       }
 
       return orderRowsByLinkedEntityIds(
@@ -570,11 +590,13 @@ export class LandingFeaturedService {
         .filter((row) => !hasTestProfileIdentity(row.owner_profile))
         .map(mapFeaturedServiceRow);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getCommunityFeaturedServices unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -613,11 +635,9 @@ export class LandingFeaturedService {
 
       const { data, error } = await query;
       if (error) {
-        logger.warn(
-          "LandingFeaturedService.getFeaturedClassifieds",
-          error.message,
-        );
-        return [];
+
+        throwFeaturedError("LandingFeaturedService.getFeaturedClassifieds", error);
+
       }
 
       const rows = (data ?? []) as FeaturedClassifiedRow[];
@@ -625,11 +645,13 @@ export class LandingFeaturedService {
         .filter((row) => !isTestClassifiedRow(row))
         .map(mapFeaturedClassifiedRow);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getFeaturedClassifieds unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -672,11 +694,11 @@ export class LandingFeaturedService {
         .in("id", linkedIds);
 
       if (error) {
-        logger.warn(
-          "LandingFeaturedService.getCommunityFeaturedClassifieds",
-          error.message,
-        );
-        return [];
+
+
+        throwFeaturedError("LandingFeaturedService.getCommunityFeaturedClassifieds", error);
+
+
       }
 
       return orderRowsByLinkedEntityIds(
@@ -686,11 +708,13 @@ export class LandingFeaturedService {
         .filter((row) => !isTestClassifiedRow(row))
         .map(mapFeaturedClassifiedRow);
     } catch (err) {
-      logger.warn(
+      throwFeaturedError(
+
         "LandingFeaturedService.getCommunityFeaturedClassifieds unexpected",
-        getErrorMessage(err),
+
+        err,
+
       );
-      return [];
     }
   }
 
@@ -809,15 +833,35 @@ export class LandingFeaturedService {
         schoolCountPromise,
       ]);
 
+    // Erro != zero: contagem que falhou propaga; o consumidor mostra
+    // "desconhecido" + retry em vez de afirmar 0. Escolas seguem null
+    // (retido) quando a contagem nao e confiavel.
+    const countOrThrow = (
+      result: PromiseSettledResult<LandingQueryPayload<{ id: string }>>,
+      context: string,
+    ): number => {
+      if (result.status === "rejected") {
+        throwFeaturedError(context, result.reason);
+      }
+      if (result.value.error) {
+        throwFeaturedError(context, result.value.error);
+      }
+      return result.value.count ?? 0;
+    };
+
     return {
-      businesses:
-        businessRes.status === "fulfilled" ? (businessRes.value.count ?? 0) : 0,
-      services:
-        serviceRes.status === "fulfilled" ? (serviceRes.value.count ?? 0) : 0,
-      classifieds:
-        classifiedRes.status === "fulfilled"
-          ? (classifiedRes.value.count ?? 0)
-          : 0,
+      businesses: countOrThrow(
+        businessRes,
+        "LandingFeaturedService.getTerritoryStats.businesses",
+      ),
+      services: countOrThrow(
+        serviceRes,
+        "LandingFeaturedService.getTerritoryStats.services",
+      ),
+      classifieds: countOrThrow(
+        classifiedRes,
+        "LandingFeaturedService.getTerritoryStats.classifieds",
+      ),
       schools:
         schoolRes.status === "fulfilled" ? schoolRes.value : null,
     };

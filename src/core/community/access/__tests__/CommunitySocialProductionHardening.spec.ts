@@ -236,7 +236,7 @@ const groupInteractions = readFileSync(
   "utf8",
 );
 const communityReportService = readFileSync(
-  join(root, "src/core/community/moderation/CommunityReportService.ts"),
+  join(root, "src/core/moderation/services/CommunityReportService.ts"),
   "utf8",
 );
 const realtimeService = readFileSync(

@@ -8,6 +8,7 @@ import { communityFeedQueryKeys } from "@/core/feed";
 import {
   resolvePollExpiry,
   resolvePollResults,
+  resolvePollVoteGate,
   sanitizeVoteCount,
 } from "@/shared/utils/pollMath";
 /**
@@ -25,6 +26,8 @@ interface PollState {
   poll: Poll;
   isVoting: boolean;
   hasVoted: boolean;
+  /** Opções já votadas por este perfil (múltipla escolha: várias). */
+  selectedOptionIds: string[];
 }
 
 interface VoteMutationResult {
@@ -57,6 +60,9 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
     poll: initialPollWithPercentages,
     isVoting: false,
     hasVoted: initialPoll.user_voted,
+    selectedOptionIds: initialPoll.user_vote_option_id
+      ? [initialPoll.user_vote_option_id]
+      : [],
   });
 
   /**
@@ -116,10 +122,13 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
           })),
           total_votes: results.totalVotes,
           user_voted: true,
-          user_vote_option_id: optionId,
+          user_vote_option_id: state.selectedOptionIds[0] ?? optionId,
         },
         isVoting: true,
         hasVoted: true,
+        selectedOptionIds: state.selectedOptionIds.includes(optionId)
+          ? state.selectedOptionIds
+          : [...state.selectedOptionIds, optionId],
       });
 
       return { previousState };
@@ -139,9 +148,12 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
           })),
           total_votes: results.totalVotes,
           user_voted: true,
-          user_vote_option_id: data.optionId, // Manter opção votada
+          user_vote_option_id: prev.selectedOptionIds[0] ?? data.optionId,
         },
         isVoting: false,
+        selectedOptionIds: prev.selectedOptionIds.includes(data.optionId)
+          ? prev.selectedOptionIds
+          : [...prev.selectedOptionIds, data.optionId],
       }));
 
       // Invalidate cache do feed
@@ -175,24 +187,38 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
   const expiry = resolvePollExpiry(state.poll.expires_at, state.poll.ends_at);
 
   const vote = async (optionId: string) => {
-    // Prevenir voto duplo ou votação durante processamento
-    if (state.hasVoted || state.isVoting) {
-      toast({
-        title: "Você já votou",
-        description: "Não é possível votar mais de uma vez na mesma enquete.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Fail-closed: enquete encerrada (ou com data inválida) não aceita voto,
+    // Gate único (pollMath): múltipla escolha libera opções distintas,
+    // escolha única mantém um voto por perfil, encerrada é fail-closed —
     // mesmo se algum consumidor chamar vote() fora do PollCard.
-    if (expiry.expired) {
-      toast({
-        title: "Enquete encerrada",
-        description: "O prazo de votação desta enquete já terminou.",
-        variant: "destructive",
-      });
+    const gate = resolvePollVoteGate({
+      allowMultipleChoice: state.poll.allow_multiple_choice,
+      selectedOptionIds: state.selectedOptionIds,
+      optionId,
+      expired: expiry.expired,
+      isVoting: state.isVoting,
+    });
+    if (!gate.allowed) {
+      if (gate.reason === "expired") {
+        toast({
+          title: "Enquete encerrada",
+          description: "O prazo de votação desta enquete já terminou.",
+          variant: "destructive",
+        });
+      } else if (gate.reason === "already_voted_option") {
+        toast({
+          title: "Você já votou nesta opção",
+          description: state.poll.allow_multiple_choice
+            ? "Escolha outra opção para votar também nela."
+            : "Não é possível votar mais de uma vez na mesma enquete.",
+          variant: "destructive",
+        });
+      } else if (gate.reason === "already_voted_single_choice") {
+        toast({
+          title: "Você já votou",
+          description: "Não é possível votar mais de uma vez na mesma enquete.",
+          variant: "destructive",
+        });
+      }
       return;
     }
 
@@ -245,6 +271,8 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
     poll: state.poll,
     isVoting: state.isVoting,
     hasVoted: state.hasVoted,
+    selectedOptionIds: state.selectedOptionIds,
+    allowMultipleChoice: state.poll.allow_multiple_choice,
     isExpired: isExpired(),
     timeRemaining: getTimeRemaining(),
     vote,

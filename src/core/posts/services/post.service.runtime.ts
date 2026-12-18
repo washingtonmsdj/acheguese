@@ -436,21 +436,10 @@ export class PostService {
     isSaved: boolean;
     hasConfirmed: boolean;
   }> {
-    try {
-      void postType;
-      return queries.getPostUserInteractions(postId, userId);
-    } catch (error) {
-      trackError(error as Error, {
-        component: "PostService",
-        action: "getPostUserInteractions",
-        metadata: { postId, userId },
-      });
-      return {
-        isLiked: false,
-        isSaved: false,
-        hasConfirmed: false,
-      };
-    }
+    // Propaga erro (onda 288B): o catch anterior era morto (return sem
+    // await) e mascararia falha como nao-curtido/nao-salvo.
+    void postType;
+    return queries.getPostUserInteractions(postId, userId);
   }
 
   // ============================================================================

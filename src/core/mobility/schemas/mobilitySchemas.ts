@@ -11,6 +11,12 @@ import { z } from "zod/v3";
 import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { RIDE_STATUS } from "@/core/mobility/constants";
 import {
+  MOBILITY_AVAILABLE_SEATS_MAX,
+  MOBILITY_AVAILABLE_SEATS_MIN,
+  MOBILITY_PASSENGER_COUNT_MAX,
+  MOBILITY_PASSENGER_COUNT_MIN,
+} from "@/core/mobility/core/mobilityLoadCapacity";
+import {
   ALERT_STATUS,
   PAYMENT_METHOD,
 } from "@/shared/types/constants";
@@ -59,41 +65,66 @@ export const PaymentMethodSchema = z.enum([
 // MIGRATED FROM LIB/VALIDATION/SCHEMAS.TS
 // ============================================================================
 
-export const rideRequestSchema = z.object({
-  origin: z
-    .string()
-    .min(1, "Origem é obrigatória")
-    .max(200, "Origem deve ter no máximo 200 caracteres"),
+export const rideRequestSchema = z
+  .object({
+    origin: z
+      .string()
+      .min(1, "Origem é obrigatória")
+      .max(200, "Origem deve ter no máximo 200 caracteres"),
 
-  destination: z
-    .string()
-    .min(1, "Destino é obrigatório")
-    .max(200, "Destino deve ter no máximo 200 caracteres"),
+    destination: z
+      .string()
+      .min(1, "Destino é obrigatório")
+      .max(200, "Destino deve ter no máximo 200 caracteres"),
 
-  passenger_count: z
-    .number()
-    .int("Número de passageiros deve ser inteiro")
-    .min(1, "Deve ter pelo menos 1 passageiro")
-    .max(4, "Máximo de 4 passageiros"),
+    passenger_count: z
+      .number()
+      .int("Número de passageiros deve ser inteiro")
+      .min(
+        MOBILITY_PASSENGER_COUNT_MIN,
+        `Deve ter pelo menos ${MOBILITY_PASSENGER_COUNT_MIN} passageiro`,
+      )
+      .max(
+        MOBILITY_PASSENGER_COUNT_MAX,
+        `Máximo de ${MOBILITY_PASSENGER_COUNT_MAX} passageiros`,
+      ),
 
-  payment_method: z.enum(
-    [
-      PAYMENT_METHOD.PIX,
-      PAYMENT_METHOD.DINHEIRO,
-      PAYMENT_METHOD.CARTAO,
-      PAYMENT_METHOD.CREDITO,
-      PAYMENT_METHOD.DEBITO,
-    ],
+    // Capacidade opcional do pedido; quando declarada, a carga
+    // (passenger_count) tem de caber nela — ver refine abaixo.
+    available_seats: z
+      .number()
+      .int("Assentos disponíveis devem ser inteiros")
+      .min(MOBILITY_AVAILABLE_SEATS_MIN)
+      .max(MOBILITY_AVAILABLE_SEATS_MAX)
+      .optional(),
+
+    payment_method: z.enum(
+      [
+        PAYMENT_METHOD.PIX,
+        PAYMENT_METHOD.DINHEIRO,
+        PAYMENT_METHOD.CARTAO,
+        PAYMENT_METHOD.CREDITO,
+        PAYMENT_METHOD.DEBITO,
+      ],
+      {
+        errorMap: () => ({ message: "Método de pagamento inválido" }),
+      },
+    ),
+
+    notes: z
+      .string()
+      .max(500, "Observações devem ter no máximo 500 caracteres")
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      data.available_seats === undefined ||
+      data.passenger_count <= data.available_seats,
     {
-      errorMap: () => ({ message: "Método de pagamento inválido" }),
+      message: "Número de passageiros excede os assentos disponíveis.",
+      path: ["passenger_count"],
     },
-  ),
-
-  notes: z
-    .string()
-    .max(500, "Observações devem ter no máximo 500 caracteres")
-    .optional(),
-});
+  );
 
 export type RideRequestFormData = z.infer<typeof rideRequestSchema>;
 
@@ -188,7 +219,11 @@ export const RideRequestSchema = z.object({
   updated_at: z.string(),
 
   shared_ride_id: uuidSchema().nullable().optional(),
-  available_seats: z.number().int().min(1).max(8).nullable().optional(),
+  available_seats: z
+    .number()
+    .int()
+    .min(MOBILITY_AVAILABLE_SEATS_MIN)
+    .max(MOBILITY_AVAILABLE_SEATS_MAX).nullable().optional(),
 
   is_scheduled: z.boolean().nullable().optional(),
   scheduled_for: z.string().nullable().optional(),
@@ -218,7 +253,11 @@ export const CreateRideDataSchema = z
       .string()
       .max(500, "Observação muito longa (máx 500 caracteres)")
       .optional(),
-    available_seats: z.number().int().min(1).max(8).optional(),
+    available_seats: z
+      .number()
+      .int()
+      .min(MOBILITY_AVAILABLE_SEATS_MIN)
+      .max(MOBILITY_AVAILABLE_SEATS_MAX).optional(),
 
     origin_lat: z.number().min(-90).max(90).optional(),
     origin_lng: z.number().min(-180).max(180).optional(),

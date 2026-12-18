@@ -9,6 +9,10 @@
 import { logger } from '@/shared/utils/logger';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { safetyService } from '../services/SafetyService';
+import {
+  buildSosOutcomeMessage,
+  sosLocationLabelFromAlert,
+} from '../config/sosPolicy';
 import { toast } from 'sonner';
 import type {
   CreateEmergencyAlertInput,
@@ -26,10 +30,24 @@ export function useEmergencyAlert() {
     onSuccess: (result) => {
       if (result.success) {
         queryClient.invalidateQueries({ queryKey: ['emergency-alerts'] });
-        toast.error('Alerta de emergência enviado', {
-          description: 'Sua localização e dados foram salvos.',
-          duration: 8000,
+        // Mesmo desfecho honesto do EmergencyButton: zero contatos/
+        // falha/erro não viram "enviado", e a posição vai com
+        // fonte+idade (ou a ausência dela), nunca genérica.
+        const message = buildSosOutcomeMessage({
+          delivery: result.delivery,
+          locationLabel: sosLocationLabelFromAlert(result.data),
         });
+        if (message.tone === 'success') {
+          toast.success(message.title, {
+            description: message.description,
+            duration: 8000,
+          });
+        } else {
+          toast.warning(message.title, {
+            description: message.description,
+            duration: 12000,
+          });
+        }
       } else {
         logger.error('[useEmergencyAlert] Error creating alert:', result.error);
         toast.error('Erro ao enviar alerta. Tente novamente.');

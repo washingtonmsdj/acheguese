@@ -6,6 +6,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { getAverageDriverRating } from "@/core/admin/services/driverRatingAverage";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 
@@ -22,22 +23,13 @@ interface DriverOperationalMetricsProps {
   drivers: readonly DriverOperationalMetricRow[];
 }
 
-function averageRating(drivers: readonly DriverOperationalMetricRow[]): number | null {
-  const ratedDrivers = drivers.filter(
-    (driver) => Number.isFinite(driver.rating) && driver.rating > 0,
-  );
-  if (ratedDrivers.length === 0) return null;
-
-  return ratedDrivers.reduce((sum, driver) => sum + driver.rating, 0) / ratedDrivers.length;
-}
-
 export function DriverOperationalMetrics({ drivers }: DriverOperationalMetricsProps) {
   const onlineDrivers = drivers.filter((driver) => driver.is_online).length;
   const totalRides = drivers.reduce(
     (sum, driver) => sum + Math.max(0, driver.total_rides || 0),
     0,
   );
-  const avgRating = averageRating(drivers);
+  const avgRating = getAverageDriverRating(drivers);
   const topRated = [...drivers]
     .filter((driver) => driver.total_rides >= 5 && driver.rating > 0)
     .sort((a, b) => b.rating - a.rating || b.total_rides - a.total_rides)

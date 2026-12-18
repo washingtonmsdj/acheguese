@@ -32,7 +32,11 @@ import { cn } from "@/shared/utils/cn";
 import { motion } from "framer-motion";
 import { ProfileService } from "@/core/profiles/services/ProfileService";
 import { getLostFoundCategoryLabel } from "@/shared/validation/schemas/lostfound.schema";
-import type { LostFoundComment } from "@/core/community-lost-found/services";
+import type {
+  LostFoundComment,
+  LostFoundCommentsPage,
+  LostFoundPost,
+} from "@/core/community-lost-found/services";
 import { SafeImage } from "@/shared/components/security/SafeImage";
 import { resolveMediaAssetSource } from "@/core/media";
 type CommentProfileSummary = {
@@ -87,6 +91,11 @@ export default function AchadoPerdidoDetailPage() {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [commentsError, setCommentsError] = useState(false);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [commentsTruncated, setCommentsTruncated] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -97,7 +106,18 @@ export default function AchadoPerdidoDetailPage() {
 
   async function loadPost() {
     if (!id) return;
-    const data = await lostFoundService.getPostById(id);
+    if (!post) setLoading(true);
+    setLoadError(false);
+    setNotFound(false);
+    let data: LostFoundPost | null;
+    try {
+      data = await lostFoundService.getPostById(id);
+    } catch {
+      // Erro ≠ não-encontrado (onda 286B).
+      setLoadError(true);
+      setLoading(false);
+      return;
+    }
 
     if (!data) {
       setNotFound(true);
@@ -105,9 +125,9 @@ export default function AchadoPerdidoDetailPage() {
       return;
     }
 
-    const [profile] = await profileServiceInstance.getProfilesSummary([
-      data.autor_id,
-    ]);
+    const [profile] = await profileServiceInstance
+      .getProfilesSummary([data.autor_id])
+      .catch(() => []);
 
     setPost({
       id: data.id,
@@ -138,18 +158,27 @@ export default function AchadoPerdidoDetailPage() {
 
   async function loadComments() {
     if (!id) return;
-    const data = await lostFoundService.getComments(id);
+    let page: LostFoundCommentsPage;
+    try {
+      page = await lostFoundService.getComments(id);
+    } catch {
+      // Erro ≠ vazio: mantém comentários já carregados (stale) e sinaliza.
+      setCommentsError(true);
+      return;
+    }
+    setCommentsError(false);
+    setCommentsLoaded(true);
+    setCommentsTruncated(page.truncated);
+    const data = page.items;
 
-    if (!data) return;
-
-    const autorIds = [
+    const autorIds: string[] = [
       ...new Set(data.map((c: LostFoundComment) => c.autor_id)),
     ];
     const profiles =
       autorIds.length > 0
-        ? ((await profileServiceInstance.getProfilesSummary(
-            autorIds,
-          )) as unknown as CommentProfileSummary[])
+        ? ((await profileServiceInstance
+            .getProfilesSummary(autorIds)
+            .catch(() => [])) as unknown as CommentProfileSummary[])
         : [];
 
     const profileMap = new Map(
@@ -187,10 +216,12 @@ export default function AchadoPerdidoDetailPage() {
 
     setSubmitting(true);
     try {
-      await lostFoundService.createComment({
+      const created = await lostFoundService.createComment({
         post_id: id,
         conteudo: commentText.trim(),
       });
+      // null = falha: sem sucesso falso e sem perder o texto (onda 286B).
+      if (!created) throw new Error("lost_found_comment_failed");
       setCommentText("");
       toast({ title: "Comentário enviado!" });
       await loadComments();
@@ -202,14 +233,27 @@ export default function AchadoPerdidoDetailPage() {
   }
 
   async function handleMarkResolved() {
-    if (!post || post.autor_id !== activeProfile?.id) return;
-    await lostFoundService.toggleResolved(post.id);
-    toast({
-      title: post.resolvido
-        ? "Marcado como não resolvido"
-        : "Marcado como resolvido!",
-    });
-    loadPost();
+    if (!post || post.autor_id !== activeProfile?.id || resolving) return;
+    setResolving(true);
+    try {
+      const toggled = await lostFoundService.toggleResolved(post.id);
+      // false = escrita não confirmada: sem sucesso falso (onda 286B).
+      if (!toggled) {
+        toast({
+          title: "Não foi possível atualizar o status. Tente novamente.",
+          variant: "destructive",
+        });
+        return;
+      }
+      toast({
+        title: post.resolvido
+          ? "Marcado como não resolvido"
+          : "Marcado como resolvido!",
+      });
+      await loadPost();
+    } finally {
+      setResolving(false);
+    }
   }
 
   if (loading)
@@ -218,6 +262,24 @@ export default function AchadoPerdidoDetailPage() {
         <Skeleton className="h-48 w-full rounded-xl" />
         <Skeleton className="h-6 w-3/4" />
         <Skeleton className="h-4 w-1/2" />
+      </div>
+    );
+
+  if (loadError)
+    return (
+      <div className="p-4 text-center">
+        <p>Não foi possível carregar esta publicação.</p>
+        <div className="mt-4 flex justify-center gap-2">
+          <Button variant="outline" onClick={() => loadPost()}>
+            Tentar novamente
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => navigate(appUrls.community.lostAndFound)}
+          >
+            Voltar
+          </Button>
+        </div>
       </div>
     );
 
@@ -346,6 +408,7 @@ export default function AchadoPerdidoDetailPage() {
               variant={post.resolvido ? "outline" : "default"}
               className="w-full"
               onClick={handleMarkResolved}
+              disabled={resolving}
             >
               <CheckCircle2 className="h-4 w-4 mr-2" />
               {post.resolvido
@@ -356,13 +419,40 @@ export default function AchadoPerdidoDetailPage() {
 
           <div>
             <h3 className="text-sm font-bold mb-3">
-              Comentários ({comments.length})
+              Comentários
+              {commentsLoaded
+                ? ` (${comments.length}${commentsTruncated ? "+" : ""})`
+                : ""}
             </h3>
-            {comments.length === 0 ? (
+            {commentsError && (
+              <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                <p className="text-sm text-destructive">
+                  Não foi possível carregar os comentários.
+                  {commentsLoaded
+                    ? " Exibindo os comentários já carregados."
+                    : ""}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => loadComments()}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            )}
+            {commentsTruncated && (
+              <p className="mb-3 text-xs text-muted-foreground">
+                Mostrando os comentários mais antigos; comentários mais
+                recentes não estão exibidos.
+              </p>
+            )}
+            {comments.length === 0 && commentsLoaded && !commentsError ? (
               <p className="text-sm text-muted-foreground">
                 Nenhum comentário ainda.
               </p>
-            ) : (
+            ) : comments.length === 0 ? null : (
               <div className="space-y-3">
                 {comments.map((c, i) => (
                   <motion.div

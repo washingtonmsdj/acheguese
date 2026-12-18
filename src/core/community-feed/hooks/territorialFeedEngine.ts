@@ -185,5 +185,9 @@ export function rebalanceTerritorialMix(posts: UnifiedPost[]): UnifiedPost[] {
     keptOpportunityCount += 1;
   }
 
+  // Rebalancear é reordenar, nunca filtrar: o excedente de oportunidades
+  // vai para o fim do feed em vez de desaparecer dele.
+  result.push(...skippedOpportunityBuffer);
+
   return result;
 }

@@ -79,7 +79,12 @@ export default function ProblemasPage({
     }
     : routeTerritoryPresentation;
 
-  const { data: issues = [], isLoading } = useIssues({
+  const {
+    data: issues = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useIssues({
     territoryFilter,
     status: filterStatus,
     limit: 30,
@@ -165,13 +170,38 @@ export default function ProblemasPage({
                 <Wrench className="h-8 w-8 mx-auto mb-3 opacity-30" />
                 <p className="text-sm">Territorio nao resolvido para carregar problemas.</p>
               </div>
+            ) : isError && issues.length === 0 ? (
+              <div className="text-center py-12 space-y-3" role="alert">
+                <Wrench className="h-8 w-8 mx-auto opacity-30" />
+                <p className="text-sm text-destructive">
+                  Não foi possível carregar os problemas desta região.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void refetch()}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
             ) : issues.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Wrench className="h-8 w-8 mx-auto mb-3 opacity-30" />
                 <p className="text-sm">Nenhum problema encontrado nesta regiao.</p>
               </div>
             ) : (
-              issues.map((issue) => <IssueCard key={issue.id} issue={issue} />)
+              <>
+                {isError ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    Não foi possível atualizar os problemas; mostrando a
+                    última lista carregada.
+                  </p>
+                ) : null}
+                {issues.map((issue) => (
+                  <IssueCard key={issue.id} issue={issue} />
+                ))}
+              </>
             )}
           </div>
         </div>

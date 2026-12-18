@@ -110,22 +110,28 @@ export interface IssueFeedFilters {
   limit?: number;
 }
 
-export type IssueRpcError =
-  | "not_authenticated"
-  | "profile_not_found"
-  | "location_id_required"
-  | "location_not_found"
-  | "location_must_be_district"
-  | "verified_residence_required"
-  | "rate_limit_exceeded"
-  | "invalid_category"
-  | "invalid_title_length"
-  | "invalid_description_length"
-  | "invalid_address_reference"
-  | "invalid_priority"
-  | "invalid_images"
-  | "duplicate_issue"
-  | "internal_error";
+// Conjunto fechado dos códigos que a RPC create_community_issue devolve
+// em jsonb {error} — SSOT runtime + tipo, para o serviço julgar a
+// resposta em vez de cast cego (código fora do conjunto = internal_error).
+export const ISSUE_RPC_ERRORS = [
+  "not_authenticated",
+  "profile_not_found",
+  "location_id_required",
+  "location_not_found",
+  "location_must_be_district",
+  "verified_residence_required",
+  "rate_limit_exceeded",
+  "invalid_category",
+  "invalid_title_length",
+  "invalid_description_length",
+  "invalid_address_reference",
+  "invalid_priority",
+  "invalid_images",
+  "duplicate_issue",
+  "internal_error",
+] as const;
+
+export type IssueRpcError = (typeof ISSUE_RPC_ERRORS)[number];
 
 export interface IssueRpcResult {
   success?: boolean;

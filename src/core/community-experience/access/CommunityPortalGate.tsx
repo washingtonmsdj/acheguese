@@ -169,7 +169,21 @@ export function CommunityPortalGate({
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {copy.description}
         </p>
-        {access.primaryAction === "request_membership" ? (
+        {access.membershipError ? (
+          <>
+            <p className="mt-3 text-sm leading-6 text-destructive" role="alert">
+              Nao foi possivel verificar sua participacao agora. Tente
+              novamente em instantes.
+            </p>
+            <Button
+              className="mt-5 w-full"
+              variant="outline"
+              onClick={() => void access.refreshMembership()}
+            >
+              Tentar novamente
+            </Button>
+          </>
+        ) : access.primaryAction === "request_membership" ? (
           <Button
             className="mt-5 w-full"
             disabled={

@@ -48,6 +48,8 @@ function accessDecision(
     membership: null,
     membershipStatus: null,
     canRequestMembership: false,
+    membershipError: null,
+    refreshMembership: vi.fn(async () => undefined),
     isRequestingMembership: false,
     requestMembership: vi.fn(async () => null),
     reason: "visitor",

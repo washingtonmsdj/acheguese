@@ -8,6 +8,7 @@ import { useAppUrls } from "@/core/routing/hooks";
 import { useRecomendacoes } from "@/core/community-recommendations/hooks/useRecomendacoes";
 import { CategoryFilters } from "@/shared/components/recomendacoes/CategoryFilters";
 import { QuestionsList } from "@/core/community-recommendations/components/QuestionsList";
+import { CommunityReportContentDialog } from "@/core/community/moderation";
 import { CommunityPortalGate, useCommunityAccess } from "@/core/community-experience/access";
 import type { TerritorialLayoutContext } from "@/core/routing/components/TerritorialLayout";
 import { useUserTerritory } from "@/core/location/hooks/useUserTerritory";
@@ -33,6 +34,7 @@ export default function RecomendacoesPage() {
     () => territorialContext?.activeMemberIds ?? [],
     [territorialContext?.activeMemberIds],
   );
+  const [reportQuestionId, setReportQuestionId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("todos");
   const communityAccess = useCommunityAccess({
@@ -133,6 +135,18 @@ export default function RecomendacoesPage() {
           loading={loading}
           initialLoading={initialLoading}
           sentinelRef={sentinelRef}
+          onReportQuestion={setReportQuestionId}
+        />
+      )}
+
+      {reportQuestionId && (
+        <CommunityReportContentDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReportQuestionId(null);
+          }}
+          targetType="question"
+          targetId={reportQuestionId}
         />
       )}
     </div>

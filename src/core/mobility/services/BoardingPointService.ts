@@ -56,6 +56,12 @@ async function listRecentPickupLocations(): Promise<ResolvedRecentPickupLocation
     .limit(RECENT_BOARDING_POINT_SAMPLE_LIMIT);
 
   if (error) throw error;
+  // Erro != vazio (onda289b): payload nao-lista sem erro e leitura
+  // malformada, nunca "nenhum ponto" — o painel tem estado de erro
+  // proprio (isError + retry) que so acende se a falha propagar.
+  if (!Array.isArray(data)) {
+    throw new Error("[BoardingPointService] Resposta inesperada ao listar pontos de embarque");
+  }
   // Fail-closed read barrier (onda36): every row is proven field by field
   // by boardingPoint.ts — no integral cast over the raw query result.
   return resolveRecentPickupLocationRows(data);
@@ -98,8 +104,10 @@ export class BoardingPointService {
         .sort((left, right) => right.rides_count - left.rides_count)
         .slice(0, normalizeBoardingPointLimit(limit));
     } catch (error) {
+      // Nunca converter falha em lista vazia: [] afirmaria "nenhum ponto
+      // nesta categoria" e esconderia o estado de erro do painel.
       logger.error("[BoardingPointService] Unexpected error listing boarding points:", error);
-      return [];
+      throw error;
     }
   }
 

@@ -20,7 +20,8 @@ export interface RealtimeMetrics {
   completedValueWeek: number;
   completedValueMonth: number;
   avgResponseTime: number | null;
-  avgRating: number;
+  /** Null = nenhum motorista avaliado (sem amostra), nunca nota 0 fingida. */
+  avgRating: number | null;
   completionRate: number;
   lastUpdate: string;
   systemHealth: "healthy" | "warning" | "critical";
@@ -46,12 +47,15 @@ export interface ActiveRide {
  */
 export interface OnlineDriver {
   id: string;
-  name: string;
+  /** Null = nome nao provado (sem linha no diretorio ou perfil sem nome). */
+  name: string | null;
   avatar_url?: string;
   vehicle_model?: string;
   vehicle_plate?: string;
-  rating: number;
-  total_rides: number;
+  /** Null = sem avaliacao; nunca nota 0 afirmada. */
+  rating: number | null;
+  /** Null = nao provado (presenca sem linha no diretorio). */
+  total_rides: number | null;
   last_location_update?: string;
   is_available: boolean;
   current_ride_id?: string;

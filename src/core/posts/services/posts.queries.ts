@@ -553,7 +553,15 @@ export async function getPostBasicInfo(
     if (error instanceof PostError) throw error;
 
     logger.error("[posts.queries] Error fetching post basic info:", error);
-    return null;
+    trackError(error as Error, {
+      component: "posts.queries",
+      action: "getPostBasicInfo",
+      metadata: { postId },
+    });
+    // Erro != inexistente (onda 288B): null aqui afirmava "post nao
+    // existe" (postExists/getPostAuthorId) em falha real. PGRST116
+    // acima continua sendo o unico null legitimo.
+    throw new PostError("Erro ao buscar informacoes do post", "FETCH_ERROR");
   }
 }
 

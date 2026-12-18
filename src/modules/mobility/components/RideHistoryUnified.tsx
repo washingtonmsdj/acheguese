@@ -88,7 +88,12 @@ export function RideHistoryUnified({
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
-  const { data: rides = [], isLoading } = useQuery<RideRequest[]>({
+  const {
+    data: rides = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<RideRequest[]>({
     queryKey: MOBILITY_QUERY_KEYS.rideHistory(user?.id || ""),
     queryFn: async () => {
       if (!user) return [];
@@ -192,6 +197,20 @@ export function RideHistoryUnified({
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-24 w-full" />
+      </div>
+    );
+  }
+
+  // Erro de leitura nao e historico vazio.
+  if (isError) {
+    return (
+      <div className="text-center py-16 space-y-4">
+        <p role="alert" className="text-sm text-muted-foreground">
+          Não foi possível carregar seu histórico de corridas.
+        </p>
+        <Button variant="outline" onClick={() => void refetch()}>
+          Tentar novamente
+        </Button>
       </div>
     );
   }

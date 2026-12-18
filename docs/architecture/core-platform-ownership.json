@@ -185,10 +185,10 @@
     {
       "name": "community_reports",
       "status": "canonical",
-      "currentOwner": "src/core/community/moderation/CommunityReportService.ts",
-      "targetOwner": "src/core/community/moderation/CommunityReportService.ts",
-      "allowedReaders": [],
-      "allowedWriters": [{"path": "src/core/community/moderation/CommunityReportService.ts", "maxCalls": 1, "role": "report-command"}]
+      "currentOwner": "src/core/moderation/services/CommunityReportService.ts",
+      "targetOwner": "src/core/moderation/services/CommunityReportService.ts",
+      "allowedReaders": [{"path": "src/core/moderation/services/CommunityReportService.ts", "maxCalls": 1, "role": "report-queue-read"}],
+      "allowedWriters": [{"path": "src/core/moderation/services/CommunityReportService.ts", "maxCalls": 1, "role": "report-command"}]
     },
     {
       "name": "community_social_audit_log",

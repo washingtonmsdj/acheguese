@@ -158,11 +158,17 @@ export class MotoboyAuthorizationService {
     activeRideId?: string,
   ): Promise<AuthorizationResult> {
     try {
+      // Sem catch->null na leitura do perfil: erro de leitura virava
+      // "perfil ausente" e isProfileSuspended(null) e false, ou seja, um
+      // motorista suspenso era autorizado a operar sempre que a leitura
+      // do perfil falhava (fail-open). Erro propaga para o catch externo
+      // (allowed:false) e perfil comprovadamente ausente tambem bloqueia:
+      // sem perfil nao ha como provar que nao esta suspenso.
       const [driverData, profile] = await Promise.all([
         mobilityService.getDriverData(driverProfileId),
-        profileService.getProfileById(driverProfileId).catch(() => null),
+        profileService.getProfileById(driverProfileId),
       ]);
-      if (!driverData) {
+      if (!driverData || !profile) {
         return {
           allowed: false,
           reason: "Perfil de motorista nao encontrado.",
@@ -170,7 +176,7 @@ export class MotoboyAuthorizationService {
         };
       }
 
-      if (this.isProfileSuspended(profile as Record<string, unknown> | null)) {
+      if (this.isProfileSuspended(profile as unknown as Record<string, unknown> | null)) {
         return {
           allowed: false,
           reason: "Motorista suspenso.",
@@ -178,7 +184,9 @@ export class MotoboyAuthorizationService {
         };
       }
 
-      if (!driverData.can_do_delivery) {
+      // So o booleano true habilita: valor truthy nao-booleano (ex.: a
+      // string "false" de uma linha suja) nao e prova de habilitacao.
+      if (driverData.can_do_delivery !== true) {
         return {
           allowed: false,
           reason: "Motorista nao habilitado para entregas.",
@@ -305,7 +313,7 @@ export class MotoboyAuthorizationService {
       };
     }
 
-    if (this.isProfileSuspended(profile as Record<string, unknown> | null)) {
+    if (this.isProfileSuspended(profile as unknown as Record<string, unknown> | null)) {
       return {
         allowed: false,
         reason: "Usuario suspenso.",

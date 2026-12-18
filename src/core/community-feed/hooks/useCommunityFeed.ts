@@ -75,6 +75,7 @@ export function useCommunityFeedSimple(options: UseCommunityFeedOptions = {}) {
     error: query.error,
     hasNextPage: query.hasNextPage ?? false,
     isFetchingNextPage: query.isFetchingNextPage,
+    isRefetching: query.isRefetching,
     loadMore: () => {
       if (query.hasNextPage && !query.isFetchingNextPage) {
         query.fetchNextPage();

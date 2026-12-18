@@ -92,6 +92,12 @@ export interface LostFoundComment {
   created_at: string;
 }
 
+export interface LostFoundCommentsPage {
+  items: LostFoundComment[];
+  /** true quando há comentários além do teto de leitura (não exibidos). */
+  truncated: boolean;
+}
+
 export type CreateLostFoundPostInput = Omit<
   LostFoundPost,
   "id" | "autor_id" | "resolvido" | "created_at" | "updated_at"
@@ -144,8 +150,11 @@ class LostFoundServiceClass {
       if (error) throw error;
       return data;
     } catch (error) {
+      // Erro ≠ não-encontrado: null só para ausência legítima (maybeSingle
+      // sem linha). Engolir o erro fazia o detalhe afirmar "Publicação não
+      // encontrada" em falha de leitura (onda 286B).
       logger.error("LostFoundService.getPostById", error);
-      return null;
+      throw error;
     }
   }
 
@@ -226,20 +235,28 @@ class LostFoundServiceClass {
     }
   }
 
-  async getComments(postId: string): Promise<LostFoundComment[]> {
+  async getComments(postId: string): Promise<LostFoundCommentsPage> {
     try {
+      const max = COMMUNITY_RUNTIME_LIMITS.LOST_FOUND_COMMENTS_MAX;
       const { data, error } = await lostFoundDb
         .from<LostFoundComment>("lost_found_comments")
         .select(LOST_FOUND_COMMENT_SELECT)
         .eq("post_id", postId)
         .order("created_at", { ascending: true })
-        .limit(COMMUNITY_RUNTIME_LIMITS.LOST_FOUND_COMMENTS_MAX);
+        // Teto+1: truncamento sinalizado, nunca silencioso (onda 286B).
+        .limit(max + 1);
 
       if (error) throw error;
-      return data || [];
+      const rows = data ?? [];
+      return {
+        items: rows.slice(0, max),
+        truncated: rows.length > max,
+      };
     } catch (error) {
+      // Erro ≠ vazio: devolver [] fazia o detalhe afirmar "Nenhum
+      // comentário ainda" com contador 0 em falha de leitura.
       logger.error("LostFoundService.getComments", error);
-      return [];
+      throw error;
     }
   }
 

@@ -83,3 +83,51 @@ export function resolvePollExpiry(
 
   return { hasDeadline: true, expired: endDate < now, endDate };
 }
+
+export type PollVoteBlockReason =
+  | "expired"
+  | "voting_in_progress"
+  | "already_voted_option"
+  | "already_voted_single_choice";
+
+export interface PollVoteGate {
+  allowed: boolean;
+  reason?: PollVoteBlockReason;
+}
+
+/**
+ * Gate puro do voto (onda 279): os toggles da criação precisam ter efeito
+ * real no cliente. `allow_multiple_choice` já era suportado pelo servidor
+ * (voto único por perfil+opção), mas o cliente bloqueava qualquer segundo
+ * voto — a promessa do toggle não se cumpria. Aqui: múltipla escolha libera
+ * votar em opções distintas (nunca repetir a mesma); escolha única mantém
+ * um voto por perfil.
+ */
+export function resolvePollVoteGate(input: {
+  allowMultipleChoice: boolean;
+  selectedOptionIds: readonly string[];
+  optionId: string;
+  expired: boolean;
+  isVoting: boolean;
+}): PollVoteGate {
+  if (input.expired) return { allowed: false, reason: "expired" };
+  if (input.isVoting) return { allowed: false, reason: "voting_in_progress" };
+  if (input.selectedOptionIds.includes(input.optionId)) {
+    return { allowed: false, reason: "already_voted_option" };
+  }
+  if (!input.allowMultipleChoice && input.selectedOptionIds.length > 0) {
+    return { allowed: false, reason: "already_voted_single_choice" };
+  }
+  return { allowed: true };
+}
+
+/**
+ * `allow_comments=false` desativa comentários da enquete no cliente.
+ * Sem enquete (post comum) comentários seguem permitidos; o enforcement
+ * no servidor é bloqueio separado (migration fora do escopo da onda).
+ */
+export function pollCommentsAllowed(
+  poll: { allow_comments: boolean } | null | undefined,
+): boolean {
+  return poll == null || poll.allow_comments !== false;
+}

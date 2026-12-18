@@ -9,6 +9,7 @@ import {
 import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
 import { mapPostsWithImagesRows } from "./post.service.rules";
+import { PostError } from "../types";
 
 interface PostWithImageRow {
   id: string;
@@ -33,24 +34,21 @@ export async function getPostsCreatedInPeriod(
       .lte("created_at", endDate.toISOString());
 
     if (error) {
-      trackError(error, {
-        component: "posts.queries",
-        action: "getPostsCreatedInPeriod",
-        metadata: {
-          startDate: startDate.toISOString(),
-          endDate: endDate.toISOString(),
-        },
-      });
-      return 0;
+      throw new PostError(error.message, error.code || "COUNT_FAILED");
     }
 
     return count || 0;
   } catch (error) {
+    // Erro != zero posts no periodo (onda 288B), mesmo criterio da
+    // irma getPostsCreatedAtInPeriod. Consumidor admin degrada para
+    // trends desconhecidas ({}) em vez de tendencia calculada de 0.
+    if (error instanceof PostError) throw error;
+
     trackError(error as Error, {
       component: "posts.queries",
       action: "getPostsCreatedInPeriod",
     });
-    return 0;
+    throw new PostError("Erro ao contar posts do periodo", "COUNT_ERROR");
   }
 }
 
@@ -172,14 +170,20 @@ export async function getPostsWithImages(options: {
     }
 
     const { data, error } = await query;
-    if (error || !data) return [];
+    // Erro != nenhuma foto (onda 288B). [] legitimo so nos retornos
+    // acima (cidade/bairro nao resolvidos) e em data vazia sem erro.
+    if (error) {
+      throw new PostError(error.message, error.code || "FETCH_FAILED");
+    }
 
-    return mapPostsWithImagesRows((data as PostWithImageRow[]) ?? []);
+    return mapPostsWithImagesRows((data as PostWithImageRow[] | null) ?? []);
   } catch (error) {
+    if (error instanceof PostError) throw error;
+
     trackError(error as Error, {
       component: "posts.queries",
       action: "getPostsWithImages",
     });
-    return [];
+    throw new PostError("Erro ao buscar posts com imagens", "FETCH_ERROR");
   }
 }

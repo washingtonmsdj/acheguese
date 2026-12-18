@@ -141,7 +141,7 @@ export function resolveModerationAdminNames(
     if (!isRecord(row)) continue;
     const id = nullableId(row.id);
     if (!id || !expectedAdminProfileIds.includes(id)) continue;
-    if (typeof row.name === "string" && row.name.length > 0) {
+    if (typeof row.name === "string" && row.name.trim().length > 0) {
       names.set(id, row.name);
     }
   }

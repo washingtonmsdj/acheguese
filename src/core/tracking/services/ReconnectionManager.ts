@@ -1,40 +1,40 @@
 /**
- * GATE 4: RECONNECTION MANAGER
- * 
- * Gerencia reconexão automática de WebSocket/Realtime
- * Recupera estado após desconexão
- * Sincroniza dados perdidos
- * Retry de operações falhadas
- * Detecção de stale state
+ * Estado de conexão do tracking derivado de evidência de canal.
+ *
+ * SSOT de transporte é o Supabase Realtime (via RealtimeService), que já
+ * possui heartbeat, reconexão e backoff próprios. Este manager NÃO abre,
+ * fecha nem reconecta canais e NÃO faz ping REST: ele apenas agrega o
+ * status reportado por cada canal registrado e mantém a fila de operações
+ * pendentes para reprocessamento quando a conexão volta a ser comprovada.
+ *
+ * Fail-closed: `connected` só existe com pelo menos um canal registrado e
+ * TODOS os canais registrados em `SUBSCRIBED`. Sem canais, sem evidência:
+ * o estado é `disconnected`, nunca um sucesso presumido. Erro/timeout/
+ * fechamento de qualquer canal derruba o estado na hora.
+ *
+ * Autoridade de escrita (broker/CAS pós-#660) é do servidor; este estado é
+ * apenas telemetria de transporte do cliente e não autoriza operação alguma.
  */
 import { logger } from '@/shared/utils/logger';
-import type { SupabaseClient, RealtimeChannel } from '@/integrations/supabase';
 
 // ============================================
 // TIPOS
 // ============================================
 
-export interface ReconnectionConfig {
-  /** Intervalo inicial de retry (ms) */
-  initialRetryDelay: number;
-  /** Intervalo máximo de retry (ms) */
-  maxRetryDelay: number;
-  /** Fator de backoff exponencial */
-  backoffMultiplier: number;
-  /** Número máximo de tentativas */
-  maxRetries: number;
-  /** Timeout para considerar conexão stale (ms) */
-  staleTimeout: number;
-  /** Intervalo de health check (ms) */
-  healthCheckInterval: number;
-}
+/** Status de canal reportado pelo transporte (espelha RealtimeService). */
+export type TrackedChannelStatus =
+  | 'CONNECTING'
+  | 'SUBSCRIBED'
+  | 'TIMED_OUT'
+  | 'CLOSED'
+  | 'CHANNEL_ERROR';
 
 export interface ConnectionState {
-  status: 'connected' | 'disconnected' | 'reconnecting' | 'failed';
+  status: 'connected' | 'disconnected' | 'reconnecting';
   lastConnectedAt?: string;
   lastDisconnectedAt?: string;
+  /** Quedas de canal desde a última conexão comprovada. */
   reconnectAttempts: number;
-  isStale: boolean;
 }
 
 export interface PendingOperation {
@@ -50,312 +50,109 @@ export interface PendingOperation {
 // ============================================
 
 export class ReconnectionManager {
-  private config: ReconnectionConfig;
-  private connectionState: ConnectionState;
-  private pendingOperations: Map<string, PendingOperation>;
-  private healthCheckTimer?: NodeJS.Timeout;
-  private reconnectTimer?: NodeJS.Timeout;
-  private channels: Map<string, RealtimeChannel>;
-  private supabaseClient: SupabaseClient;
+  private connectionState: ConnectionState = {
+    status: 'disconnected',
+    reconnectAttempts: 0,
+  };
+  private readonly pendingOperations = new Map<string, PendingOperation>();
+  private readonly channels = new Map<string, TrackedChannelStatus>();
+  private readonly connectedWaiters = new Set<(connected: boolean) => void>();
+  private started = false;
   private onStateChange?: (state: ConnectionState) => void;
-
-  constructor(
-    supabaseClient: SupabaseClient,
-    config?: Partial<ReconnectionConfig>
-  ) {
-    this.supabaseClient = supabaseClient;
-    this.config = {
-      initialRetryDelay: 1000,      // 1s
-      maxRetryDelay: 30000,         // 30s
-      backoffMultiplier: 2,
-      maxRetries: 10,
-      staleTimeout: 60000,          // 1min
-      healthCheckInterval: 15000,   // 15s
-      ...config,
-    };
-
-    this.connectionState = {
-      status: 'disconnected',
-      reconnectAttempts: 0,
-      isStale: false,
-    };
-
-    this.pendingOperations = new Map();
-    this.channels = new Map();
-  }
 
   // ============================================
   // LIFECYCLE
   // ============================================
 
   /**
-   * Inicia monitoramento de conexão
+   * Inicia o monitoramento. Não afirma conexão: sem canal `SUBSCRIBED`
+   * registrado, o estado permanece `disconnected`/`reconnecting`.
    */
   start(): void {
+    if (this.started) return;
+    this.started = true;
     logger.info('[ReconnectionManager] Starting connection monitoring');
-    
-    // Iniciar health check
-    this.startHealthCheck();
-    
-    // Marcar como conectado inicialmente
-    this.updateConnectionState('connected');
+    this.refreshState();
   }
 
   /**
-   * Para monitoramento de conexão
+   * Para o monitoramento: estado volta a `disconnected` e a fila pendente
+   * é descartada (teardown explícito não deve replayar posição velha numa
+   * sessão futura).
    */
   stop(): void {
     logger.info('[ReconnectionManager] Stopping connection monitoring');
-    
-    this.stopHealthCheck();
-    this.stopReconnect();
+    this.started = false;
     this.channels.clear();
     this.pendingOperations.clear();
+    this.refreshState();
   }
 
-  /**
-   * Registra callback de mudança de estado
-   */
   onConnectionStateChange(callback: (state: ConnectionState) => void): void {
     this.onStateChange = callback;
   }
 
   // ============================================
-  // CONNECTION MANAGEMENT
+  // CHANNEL EVIDENCE
   // ============================================
 
   /**
-   * Registra canal para monitoramento
+   * Registra um canal cuja saúde compõe o estado. Nasce `CONNECTING`
+   * (desconhecido ≠ conectado) e derruba um eventual `connected` até o
+   * transporte comprovar `SUBSCRIBED`. Re-registrar o mesmo id (re-subscribe)
+   * reseta a evidência anterior.
    */
-  registerChannel(channelId: string, channel: RealtimeChannel): void {
-    this.channels.set(channelId, channel);
-    
-    // Monitorar eventos do canal
-    channel.on('system', {}, (payload) => {
-      if (payload.extension === 'postgres_changes') {
-        if (payload.status === 'ok') {
-          this.handleChannelConnected(channelId);
-        } else if (payload.status === 'error') {
-          this.handleChannelError(channelId, payload);
-        }
-      }
-    });
+  registerChannel(channelId: string): void {
+    this.channels.set(channelId, 'CONNECTING');
+    this.refreshState();
   }
 
   /**
-   * Remove canal do monitoramento
+   * Remove o canal do monitoramento. Remover o último canal volta o estado
+   * a `disconnected`: sem canal não há evidência de conexão.
    */
   unregisterChannel(channelId: string): void {
-    this.channels.delete(channelId);
+    if (this.channels.delete(channelId)) {
+      this.refreshState();
+    }
   }
 
   /**
-   * Reconecta todos os canais
+   * Recebe o status real do transporte para um canal registrado.
+   * Status de canal desconhecido (callback atrasado de subscription já
+   * removida) é ignorado: não pode ressuscitar um `connected` sem dono.
    */
-  private async reconnectAllChannels(): Promise<void> {
-    logger.info('[ReconnectionManager] Reconnecting all channels', {
-      count: this.channels.size,
+  reportChannelStatus(channelId: string, status: TrackedChannelStatus): void {
+    const previous = this.channels.get(channelId);
+    if (previous === undefined) return;
+
+    const isDrop = status === 'CHANNEL_ERROR' || status === 'TIMED_OUT';
+    const wasDrop = previous === 'CHANNEL_ERROR' || previous === 'TIMED_OUT';
+    if (isDrop && !wasDrop) {
+      this.connectionState.reconnectAttempts += 1;
+    }
+
+    this.channels.set(channelId, status);
+    this.refreshState();
+  }
+
+  /**
+   * Resolve `true` somente quando `connected` for comprovado por evidência
+   * de canal; `false` no timeout. Sem canais registrados nunca comprova.
+   */
+  waitForConnected(timeoutMs: number): Promise<boolean> {
+    if (this.connectionState.status === 'connected') {
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      const waiter = (connected: boolean) => {
+        clearTimeout(timer);
+        this.connectedWaiters.delete(waiter);
+        resolve(connected);
+      };
+      const timer = setTimeout(() => waiter(false), timeoutMs);
+      this.connectedWaiters.add(waiter);
     });
-
-    const reconnectPromises = Array.from(this.channels.entries()).map(
-      async ([channelId, channel]) => {
-        try {
-          await channel.unsubscribe();
-          await channel.subscribe();
-          logger.info('[ReconnectionManager] Channel reconnected', { channelId });
-        } catch (error) {
-          logger.error('[ReconnectionManager] Failed to reconnect channel', {
-            channelId,
-            error,
-          });
-        }
-      }
-    );
-
-    await Promise.allSettled(reconnectPromises);
-  }
-
-  // ============================================
-  // HEALTH CHECK
-  // ============================================
-
-  /**
-   * Inicia health check periódico
-   */
-  private startHealthCheck(): void {
-    this.stopHealthCheck();
-
-    this.healthCheckTimer = setInterval(() => {
-      this.performHealthCheck();
-    }, this.config.healthCheckInterval);
-  }
-
-  /**
-   * Para health check
-   */
-  private stopHealthCheck(): void {
-    if (this.healthCheckTimer) {
-      clearInterval(this.healthCheckTimer);
-      this.healthCheckTimer = undefined;
-    }
-  }
-
-  /**
-   * Executa health check
-   */
-  private async performHealthCheck(): Promise<void> {
-    try {
-      // Sem canais realtime registrados, não há o que reconectar nem monitorar como stale.
-      if (this.channels.size === 0) {
-        if (this.connectionState.status !== 'connected') {
-          this.updateConnectionState('connected');
-        }
-        return;
-      }
-
-      // Verificar se conexão está stale
-      const isStale = this.isConnectionStale();
-      
-      if (isStale && this.connectionState.status === 'connected') {
-        logger.info('[ReconnectionManager] Connection is stale, triggering reconnect');
-        this.handleDisconnection();
-        return;
-      }
-
-      // Ping simples para verificar conectividade
-      const { error } = await this.supabaseClient
-        .from('driver_locations')
-        .select('driver_profile_id')
-        .limit(1);
-
-      if (error) {
-        logger.warn('[ReconnectionManager] Health check failed', { error });
-        this.handleDisconnection();
-      } else {
-        // Conexão OK
-        if (this.connectionState.status !== 'connected') {
-          this.updateConnectionState('connected');
-        }
-      }
-    } catch (error) {
-      logger.error('[ReconnectionManager] Health check error', { error });
-      this.handleDisconnection();
-    }
-  }
-
-  /**
-   * Verifica se conexão está stale
-   */
-  private isConnectionStale(): boolean {
-    if (this.channels.size === 0) {
-      return false;
-    }
-
-    if (!this.connectionState.lastConnectedAt) {
-      return false;
-    }
-
-    const lastConnected = new Date(this.connectionState.lastConnectedAt).getTime();
-    const now = Date.now();
-    const elapsed = now - lastConnected;
-
-    return elapsed > this.config.staleTimeout;
-  }
-
-  // ============================================
-  // RECONNECTION
-  // ============================================
-
-  /**
-   * Trata desconexão
-   */
-  private handleDisconnection(): void {
-    if (this.connectionState.status === 'disconnected' || 
-        this.connectionState.status === 'reconnecting') {
-      return; // Já está tratando
-    }
-
-    logger.info('[ReconnectionManager] Connection lost, starting reconnection');
-    
-    this.updateConnectionState('disconnected');
-    this.startReconnect();
-  }
-
-  /**
-   * Inicia processo de reconexão
-   */
-  private startReconnect(): void {
-    this.stopReconnect();
-
-    const attempt = this.connectionState.reconnectAttempts;
-    
-    if (attempt >= this.config.maxRetries) {
-      logger.error('[ReconnectionManager] Max reconnection attempts reached');
-      this.updateConnectionState('failed');
-      return;
-    }
-
-    // Calcular delay com backoff exponencial
-    const delay = Math.min(
-      this.config.initialRetryDelay * Math.pow(this.config.backoffMultiplier, attempt),
-      this.config.maxRetryDelay
-    );
-
-    logger.info('[ReconnectionManager] Scheduling reconnection', {
-      attempt: attempt + 1,
-      delay,
-    });
-
-    this.reconnectTimer = setTimeout(() => {
-      this.attemptReconnect();
-    }, delay);
-  }
-
-  /**
-   * Para processo de reconexão
-   */
-  private stopReconnect(): void {
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = undefined;
-    }
-  }
-
-  /**
-   * Tenta reconectar
-   */
-  private async attemptReconnect(): Promise<void> {
-    this.updateConnectionState('reconnecting');
-
-    try {
-      logger.info('[ReconnectionManager] Attempting reconnection', {
-        attempt: this.connectionState.reconnectAttempts + 1,
-      });
-
-      // Reconectar canais
-      await this.reconnectAllChannels();
-
-      // Reprocessar operações pendentes
-      await this.retryPendingOperations();
-
-      // GATE 5: Sincronizar status de disponibilidade para motoristas
-      // Nota: Precisa ser chamado externamente com driverProfileId específico
-      // pois ReconnectionManager não sabe qual motorista está reconectando
-
-      // Sucesso
-      logger.info('[ReconnectionManager] Reconnection successful');
-      this.updateConnectionState('connected');
-      
-      // Reset contador de tentativas
-      this.connectionState.reconnectAttempts = 0;
-
-    } catch (error) {
-      logger.error('[ReconnectionManager] Reconnection failed', { error });
-      
-      // Incrementar contador e tentar novamente
-      this.connectionState.reconnectAttempts++;
-      this.startReconnect();
-    }
   }
 
   // ============================================
@@ -363,145 +160,73 @@ export class ReconnectionManager {
   // ============================================
 
   /**
-   * Adiciona operação pendente
+   * Enfileira operação para reprocessamento na próxima conexão comprovada.
+   * Uma operação nova do mesmo tipo para a mesma entidade substitui a
+   * anterior: retry que falha e re-enfileira não acumula duplicatas nem
+   * replaya posição superada.
    */
   addPendingOperation(operation: Omit<PendingOperation, 'retries'>): void {
-    const pending: PendingOperation = {
-      ...operation,
-      retries: 0,
-    };
-
-    this.pendingOperations.set(operation.id, pending);
-    
+    const entityId = operation.payload.entityId;
+    if (typeof entityId === 'string') {
+      for (const [id, pending] of this.pendingOperations) {
+        if (pending.type === operation.type && pending.payload.entityId === entityId) {
+          this.pendingOperations.delete(id);
+        }
+      }
+    }
+    this.pendingOperations.set(operation.id, { ...operation, retries: 0 });
     logger.debug('[ReconnectionManager] Operation queued', {
       id: operation.id,
       type: operation.type,
     });
   }
 
-  /**
-   * Remove operação pendente
-   */
   removePendingOperation(operationId: string): void {
     this.pendingOperations.delete(operationId);
   }
 
-  /**
-   * Reprocessa operações pendentes
-   */
-  private async retryPendingOperations(): Promise<void> {
-    if (this.pendingOperations.size === 0) {
-      return;
-    }
-
-    logger.info('[ReconnectionManager] Retrying pending operations', {
-      count: this.pendingOperations.size,
-    });
-
-    const operations = Array.from(this.pendingOperations.values());
-    
-    for (const operation of operations) {
-      try {
-        await this.retryOperation(operation);
-        this.pendingOperations.delete(operation.id);
-      } catch (error) {
-        logger.error('[ReconnectionManager] Failed to retry operation', {
-          id: operation.id,
-          error,
-        });
-        
-        operation.retries++;
-        
-        // Remover se excedeu tentativas
-        if (operation.retries >= this.config.maxRetries) {
-          logger.error('[ReconnectionManager] Operation max retries exceeded', {
-            id: operation.id,
-          });
-          this.pendingOperations.delete(operation.id);
-        }
-      }
-    }
-  }
-
-  /**
-   * Tenta executar operação novamente
-   */
-  private async retryOperation(operation: PendingOperation): Promise<void> {
-    logger.debug('[ReconnectionManager] Retrying operation', {
-      id: operation.id,
-      type: operation.type,
-      retry: operation.retries + 1,
-    });
-
-    // Implementação específica por tipo será feita pelo TrackingService
-    // Este método é um placeholder para a interface
-    throw new Error('Operation retry must be implemented by caller');
-  }
-
-  // ============================================
-  // STATE MANAGEMENT
-  // ============================================
-
-  /**
-   * Atualiza estado da conexão
-   */
-  private updateConnectionState(status: ConnectionState['status']): void {
-    const now = new Date().toISOString();
-    
-    if (status === 'connected') {
-      this.connectionState.lastConnectedAt = now;
-      this.connectionState.isStale = false;
-    } else if (status === 'disconnected') {
-      this.connectionState.lastDisconnectedAt = now;
-    }
-
-    this.connectionState.status = status;
-
-    logger.info('[ReconnectionManager] Connection state changed', {
-      status,
-      reconnectAttempts: this.connectionState.reconnectAttempts,
-    });
-
-    // Notificar callback
-    if (this.onStateChange) {
-      this.onStateChange({ ...this.connectionState });
-    }
-  }
-
-  /**
-   * Obtém estado atual da conexão
-   */
-  getConnectionState(): ConnectionState {
-    return { ...this.connectionState };
-  }
-
-  /**
-   * Obtém operações pendentes
-   */
   getPendingOperations(): PendingOperation[] {
     return Array.from(this.pendingOperations.values());
   }
 
   // ============================================
-  // EVENT HANDLERS
+  // STATE
   // ============================================
 
-  /**
-   * Trata conexão de canal
-   */
-  private handleChannelConnected(channelId: string): void {
-    logger.info('[ReconnectionManager] Channel connected', { channelId });
-    
-    if (this.connectionState.status !== 'connected') {
-      this.updateConnectionState('connected');
-    }
+  getConnectionState(): ConnectionState {
+    return { ...this.connectionState };
   }
 
-  /**
-   * Trata erro de canal
-   */
-  private handleChannelError(channelId: string, payload: unknown): void {
-    logger.error('[ReconnectionManager] Channel error', { channelId, payload });
-    this.handleDisconnection();
+  private deriveStatus(): ConnectionState['status'] {
+    if (!this.started || this.channels.size === 0) return 'disconnected';
+    const statuses = Array.from(this.channels.values());
+    if (statuses.every((status) => status === 'SUBSCRIBED')) return 'connected';
+    return 'reconnecting';
+  }
+
+  private refreshState(): void {
+    const next = this.deriveStatus();
+    const previous = this.connectionState.status;
+    if (next === previous) return;
+
+    const now = new Date().toISOString();
+    if (next === 'connected') {
+      this.connectionState.lastConnectedAt = now;
+      this.connectionState.reconnectAttempts = 0;
+    } else if (previous === 'connected') {
+      this.connectionState.lastDisconnectedAt = now;
+    }
+    this.connectionState.status = next;
+
+    logger.info('[ReconnectionManager] Connection state changed', {
+      status: next,
+      channels: this.channels.size,
+      reconnectAttempts: this.connectionState.reconnectAttempts,
+    });
+
+    if (next === 'connected') {
+      for (const waiter of Array.from(this.connectedWaiters)) waiter(true);
+    }
+    this.onStateChange?.({ ...this.connectionState });
   }
 }

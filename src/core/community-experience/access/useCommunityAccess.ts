@@ -45,6 +45,8 @@ export interface UseCommunityAccessResult extends Omit<
   readonly membership: CommunityMembershipRecord | null;
   readonly membershipStatus: CommunityMembershipRecord["status"] | null;
   readonly canRequestMembership: boolean;
+  readonly membershipError: Error | null;
+  readonly refreshMembership: () => Promise<void>;
   readonly isRequestingMembership: boolean;
   readonly requestMembership: () => Promise<CommunityMembershipRecord | null>;
 }
@@ -280,13 +282,28 @@ export function useCommunityAccess({
     communityId,
     membership: membershipQuery.data ?? null,
     membershipStatus: membershipQuery.data?.status ?? null,
+    // Fail-closed (onda 289B): com a leitura da participacao em erro,
+    // "sem participacao" e desconhecido — nao oferecer pedir entrada
+    // (duplicaria pedido de quem ja e membro). Erro exposto p/ retry.
     canRequestMembership: Boolean(
       communityId &&
       activeProfile?.id &&
       user?.id &&
       !membershipQuery.data &&
-      !membershipQuery.isLoading,
+      !membershipQuery.isLoading &&
+      !membershipQuery.isError &&
+      !communityProfileQuery.isError,
     ),
+    membershipError:
+      (membershipQuery.error as Error | null) ??
+      (communityProfileQuery.error as Error | null) ??
+      null,
+    refreshMembership: async () => {
+      await Promise.all([
+        communityProfileQuery.refetch(),
+        membershipQuery.refetch(),
+      ]);
+    },
     isRequestingMembership: requestMembershipMutation.isPending,
     requestMembership: async () => requestMembershipMutation.mutateAsync(),
   };
