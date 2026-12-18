@@ -30,6 +30,7 @@ import {
 } from "@/core/admin";
 import {
   AdminDataState,
+  AdminErrorState,
   AdminFiltersBar,
   AdminPageHeader,
   AdminPagination,
@@ -40,6 +41,7 @@ import {
   type FilterOption,
 } from "@/core/admin/components";
 import { useSessionContext } from "@/core/session";
+import { buildCsv, downloadCsv } from "@/shared/utils/csv";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -127,15 +129,6 @@ function formatDate(iso: string): string {
   }
 }
 
-function csvEscape(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  const str = String(value);
-  if (/[",;\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
 function toCsv(rows: CommunityInterestRegistration[]): string {
   const headers = [
     "id",
@@ -158,47 +151,30 @@ function toCsv(rows: CommunityInterestRegistration[]): string {
     "message",
     "admin_notes",
   ];
-  const lines = [headers.join(",")];
-  for (const row of rows) {
-    lines.push(
-      [
-        row.id,
-        row.created_at,
-        row.updated_at,
-        row.full_name,
-        row.email,
-        row.phone ?? "",
-        row.role,
-        row.community_id ?? "",
-        row.community_slug ?? "",
-        row.territory_path ?? "",
-        row.wants_updates ? "sim" : "nao",
-        row.turnstile_verified ? "sim" : "nao",
-        row.admin_status ?? "new",
-        row.reviewed_at ?? "",
-        row.reviewed_by ?? "",
-        row.user_id ?? "",
-        row.source ?? "",
-        (row.message ?? "").replace(/\s+/g, " ").slice(0, 500),
-        (row.admin_notes ?? "").replace(/\s+/g, " ").slice(0, 500),
-      ]
-        .map(csvEscape)
-        .join(","),
-    );
-  }
-  return lines.join("\n");
-}
-
-function downloadCsv(filename: string, content: string) {
-  const blob = new Blob([`\ufeff${content}`], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  return buildCsv([
+    headers,
+    ...rows.map((row) => [
+      row.id,
+      row.created_at,
+      row.updated_at,
+      row.full_name,
+      row.email,
+      row.phone ?? "",
+      row.role,
+      row.community_id ?? "",
+      row.community_slug ?? "",
+      row.territory_path ?? "",
+      row.wants_updates ? "sim" : "nao",
+      row.turnstile_verified ? "sim" : "nao",
+      row.admin_status ?? "new",
+      row.reviewed_at ?? "",
+      row.reviewed_by ?? "",
+      row.user_id ?? "",
+      row.source ?? "",
+      (row.message ?? "").replace(/\s+/g, " ").slice(0, 500),
+      (row.admin_notes ?? "").replace(/\s+/g, " ").slice(0, 500),
+    ]),
+  ]);
 }
 
 export default function AdminCommunityInterest() {
@@ -362,7 +338,7 @@ export default function AdminCommunityInterest() {
               <Download className="mr-2 h-4 w-4" />
               {isExportingPage ? "Gerando..." : "Exportar página"}
             </Button>
-            <Button onClick={handleExport} disabled={isExporting || total === 0}>
+            <Button onClick={handleExport} disabled={isExporting || (listQuery.data !== undefined && total === 0)}>
               <Download className="mr-2 h-4 w-4" />
               {isExporting ? "Gerando..." : "Exportar tudo"}
             </Button>
@@ -370,29 +346,37 @@ export default function AdminCommunityInterest() {
         }
       />
 
+      {statsQuery.isError ? (
+        <AdminErrorState
+          title="Falha ao carregar as métricas de interesse"
+          description="Os contadores abaixo estão indisponíveis — não são zero. Tente novamente."
+          onRetry={() => void statsQuery.refetch()}
+        />
+      ) : null}
+
       <AdminStatsGrid>
         <AdminStatsCard
           title="Total de interessados"
-          value={stats?.total ?? 0}
+          value={stats ? stats.total : "—"}
           icon={Users}
           loading={statsQuery.isLoading}
           subtitle="Considerando os filtros aplicados"
         />
         <AdminStatsCard
           title="Últimos 7 dias"
-          value={stats?.last7d ?? 0}
+          value={stats ? stats.last7d : "—"}
           icon={CalendarDays}
           loading={statsQuery.isLoading}
         />
         <AdminStatsCard
           title="Últimos 30 dias"
-          value={stats?.last30d ?? 0}
+          value={stats ? stats.last30d : "—"}
           icon={CalendarDays}
           loading={statsQuery.isLoading}
         />
         <AdminStatsCard
           title="Aceitam novidades"
-          value={stats?.wantsUpdates ?? 0}
+          value={stats ? stats.wantsUpdates : "—"}
           icon={BellRing}
           loading={statsQuery.isLoading}
           subtitle={
@@ -474,9 +458,24 @@ export default function AdminCommunityInterest() {
 
       <AdminSectionCard
         title="Top comunidades"
-        description="Distribuição de interessados por comunidade nos filtros atuais (amostra de até 2.000 registros)."
+        description="Distribuição de interessados por comunidade nos filtros atuais (contagem exata sobre todos os registros filtrados)."
         icon={MapPin}
       >
+        {breakdownQuery.isError && breakdown.length === 0 ? (
+          <AdminErrorState
+            title="Falha ao carregar a distribuição por comunidade"
+            description="A distribuição está indisponível — não significa ausência de cadastros."
+            onRetry={() => void breakdownQuery.refetch()}
+          />
+        ) : (
+          <>
+            {breakdownQuery.isError ? (
+              <AdminErrorState
+                title="A distribuição exibida pode estar desatualizada"
+                description="A atualização mais recente falhou; os valores abaixo são da última leitura confirmada."
+                onRetry={() => void breakdownQuery.refetch()}
+              />
+            ) : null}
         <AdminDataState
           loading={breakdownQuery.isLoading}
           isEmpty={breakdown.length === 0}
@@ -502,12 +501,33 @@ export default function AdminCommunityInterest() {
             ))}
           </div>
         </AdminDataState>
+          </>
+        )}
       </AdminSectionCard>
 
       <AdminSectionCard
         title="Registros de interesse"
-        description={`${total} registro(s) com os filtros atuais.`}
+        description={
+          listQuery.data
+            ? `${total} registro(s) com os filtros atuais.`
+            : "Quantidade de registros indisponível no momento."
+        }
       >
+        {listQuery.isError && !listQuery.data ? (
+          <AdminErrorState
+            title="Falha ao carregar os registros de interesse"
+            description="A lista está indisponível — não significa que não há cadastros."
+            onRetry={() => void listQuery.refetch()}
+          />
+        ) : (
+          <>
+            {listQuery.isError ? (
+              <AdminErrorState
+                title="A lista exibida pode estar desatualizada"
+                description="A atualização mais recente falhou; os registros abaixo são da última leitura confirmada."
+                onRetry={() => void listQuery.refetch()}
+              />
+            ) : null}
         <AdminDataState
           loading={listQuery.isLoading}
           isEmpty={!listQuery.isLoading && items.length === 0}
@@ -607,6 +627,8 @@ export default function AdminCommunityInterest() {
             </TableBody>
           </AdminTable>
         </AdminDataState>
+          </>
+        )}
       </AdminSectionCard>
 
       <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>

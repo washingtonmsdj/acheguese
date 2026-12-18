@@ -1,13 +1,31 @@
 import React from "react";
-import { Users, Star, TrendingUp, Shield } from "lucide-react";
+import { Users, Star, TrendingUp, Shield, AlertCircle, RefreshCw } from "lucide-react";
 import { StatCard } from "./stats/StatCard";
 import { useReputationStats } from "@/core/admin/hooks/useReputationStats";
 
 export function ReputationStats() {
-  const { stats, loading } = useReputationStats();
+  const { stats, loading, error, refetch } = useReputationStats();
 
   if (loading) {
     return <div className="text-center p-8">Carregando...</div>;
+  }
+
+  if (error || !stats) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 space-y-3">
+        <AlertCircle className="h-8 w-8 text-destructive" />
+        <p className="text-sm text-muted-foreground">
+          Erro ao carregar estatísticas de reputação.
+        </p>
+        <button
+          onClick={() => void refetch()}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+        >
+          <RefreshCw className="h-4 w-4" />
+          Tentar novamente
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -17,12 +35,6 @@ export function ReputationStats() {
         value={stats.totalPassengers}
         icon={Users}
         color="text-blue-500"
-      />
-      <StatCard
-        label="Rating Médio Passageiros"
-        value={stats.avgPassengerRating.toFixed(2)}
-        icon={Star}
-        color="text-yellow-500"
       />
       <StatCard
         label="Passageiros Verificados"

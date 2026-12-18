@@ -33,7 +33,7 @@ import {
   type AdCampaignStatus,
   type AdPlacementKey,
 } from "@/core/business/promotions";
-import { AdminPagination, AdminStatsCard } from "@/core/admin/components";
+import { AdminErrorState, AdminPagination, AdminStatsCard } from "@/core/admin/components";
 import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
 import { formatBrl } from "@/shared/utils/currency";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
@@ -218,6 +218,16 @@ export default function AdminAnuncios() {
         </p>
       </div>
 
+      {statsQuery.isError ? (
+        <AdminErrorState
+          title="Metricas indisponiveis"
+          description={getFriendlyErrorMessage(
+            statsQuery.error,
+            "Nao foi possivel carregar as metricas de anuncios.",
+          )}
+          onRetry={() => void statsQuery.refetch()}
+        />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         <AdminStatsCard
           title="Total"
@@ -248,6 +258,14 @@ export default function AdminAnuncios() {
           loading={statsQuery.isLoading}
         />
       </div>
+      )}
+
+      {stats && stats.invalidBudgetRows > 0 && (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
+          {stats.invalidBudgetRows} campanha(s) com orcamento invalido foram excluidas
+          dos totais de orcamento acima.
+        </p>
+      )}
 
       <Card>
         <CardHeader>
@@ -351,7 +369,27 @@ export default function AdminAnuncios() {
                   </TableCell>
                 </TableRow>
               )}
-              {!campaignsQuery.isLoading && campaigns.length === 0 && (
+              {campaignsQuery.isError && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    <p className="text-destructive">
+                      {getFriendlyErrorMessage(
+                        campaignsQuery.error,
+                        "Nao foi possivel carregar os anuncios.",
+                      )}
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2"
+                      onClick={() => void campaignsQuery.refetch()}
+                    >
+                      Tentar novamente
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )}
+              {!campaignsQuery.isLoading && !campaignsQuery.isError && campaigns.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-muted-foreground">
                     Nenhuma campanha encontrada.

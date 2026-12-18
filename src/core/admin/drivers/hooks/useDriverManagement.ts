@@ -275,24 +275,21 @@ export function useDriverManagement(canModerate: boolean, isChecking: boolean) {
     }
   };
 
+  // Erro propaga para a pagina (toast + historico limpo): [] esconderia
+  // suspensoes reais atras de um historico aparentemente vazio.
   const loadSuspensionHistory = async (driverProfileId: string): Promise<SuspensionHistoryEntry[]> => {
-    try {
-      const events = await adminMobilityRuntimeService.listDriverModerationEvents(driverProfileId);
-      if (events.length > 0) {
-        return events.map((event) => ({
-          id: event.id,
-          action: event.action,
-          reason: event.reason || undefined,
-          admin_name: event.admin_name || "Admin",
-          created_at: event.created_at,
-        }));
-      }
-
-      return await AdminDriverModerationService.getFallbackSuspensionHistory(driverProfileId) as SuspensionHistoryEntry[];
-    } catch (error) {
-      logger.error("useDriverManagement.loadSuspensionHistory", error as Error);
-      return [];
+    const events = await adminMobilityRuntimeService.listDriverModerationEvents(driverProfileId);
+    if (events.length > 0) {
+      return events.map((event) => ({
+        id: event.id,
+        action: event.action,
+        reason: event.reason || undefined,
+        admin_name: event.admin_name || "Admin",
+        created_at: event.created_at,
+      }));
     }
+
+    return await AdminDriverModerationService.getFallbackSuspensionHistory(driverProfileId) as SuspensionHistoryEntry[];
   };
 
   return {

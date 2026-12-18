@@ -199,17 +199,29 @@ function buildStatePayload(input: AdminAdCampaignStateInput): Record<string, unk
   return payload;
 }
 
+const STATS_PAGE_SIZE = 1000;
+
 export class AdCampaignAdminService {
   static async getStats(): Promise<AdminAdCampaignStats> {
-    const { data, error } = await adsAdminDb
-      .from<AdminAdCampaignRow>(CAMPAIGNS_TABLE)
-      .select(
-        "status,review_status,billing_status,budget_total,budget_spent",
-      );
+    // Leitura exaustiva paginada: um select unico e truncado pelo teto
+    // padrao do PostgREST (1000 linhas) e subcontaria total/orcamento em
+    // silencio. Erro em qualquer pagina aborta — metrica parcial nunca
+    // e apresentada como completa.
+    const rows: AdminAdCampaignRow[] = [];
+    for (let from = 0; ; from += STATS_PAGE_SIZE) {
+      const { data, error } = await adsAdminDb
+        .from<AdminAdCampaignRow>(CAMPAIGNS_TABLE)
+        .select("id,status,review_status,billing_status,budget_total,budget_spent")
+        .order("id", { ascending: true })
+        .range(from, from + STATS_PAGE_SIZE - 1);
 
-    if (error) throw new Error(error.message ?? "Nao foi possivel carregar metricas.");
+      if (error) throw new Error(error.message ?? "Nao foi possivel carregar metricas.");
 
-    const rows = data ?? [];
+      const pageRows = data ?? [];
+      rows.push(...pageRows);
+      if (pageRows.length < STATS_PAGE_SIZE) break;
+    }
+
     return rows.reduce<AdminAdCampaignStats>(
       (stats, row) => ({
         total: stats.total + 1,

@@ -1,12 +1,13 @@
 import React from "react";
 import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "@/shared/utils/dateLocale";
 import { usePricingAuditLog } from "../../hooks/usePricingAuditLog";
 import type { ComponentProps } from "react";
 
 export function PricingAuditLog() {
-  const { logs, loading } = usePricingAuditLog(20);
+  const { logs, loading, error, refetch } = usePricingAuditLog(20);
   const typedLogs = logs as Array<{ id: string; action: string; created_at: string; new_values?: Record<string, unknown> }>;
   type BadgeVariant = ComponentProps<typeof Badge>["variant"];
 
@@ -14,6 +15,22 @@ export function PricingAuditLog() {
     return (
       <div className="flex items-center justify-center py-8">
         <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (error && typedLogs.length === 0) {
+    return (
+      <div className="text-center py-8 space-y-3" role="alert">
+        <p className="text-sm text-destructive font-medium">
+          Não foi possível carregar a auditoria de precificação.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {error} — isso não significa que não haja registros de auditoria.
+        </p>
+        <Button variant="outline" size="sm" onClick={refetch}>
+          Tentar novamente
+        </Button>
       </div>
     );
   }
@@ -47,6 +64,19 @@ export function PricingAuditLog() {
 
   return (
     <div className="space-y-3">
+      {error && (
+        <div className="border border-destructive/50 rounded-lg p-3 space-y-2" role="alert">
+          <p className="text-sm text-destructive font-medium">
+            A atualização da auditoria falhou: {error}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Os registros abaixo podem estar desatualizados.
+          </p>
+          <Button variant="outline" size="sm" onClick={refetch}>
+            Tentar novamente
+          </Button>
+        </div>
+      )}
       <h3 className="font-semibold text-sm text-foreground">
         Histórico de Alterações
       </h3>

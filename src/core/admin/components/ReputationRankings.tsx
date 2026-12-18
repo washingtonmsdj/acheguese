@@ -10,6 +10,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/shared/components/ui/avatar";
+import { Button } from "@/shared/components/ui/button";
 import { PassengerTrustBadge } from "@/shared/components/badges/PassengerTrustBadge";
 import { Star, Users, Car } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +47,7 @@ export function ReputationRankings() {
   const [topPassengers, setTopPassengers] = useState<TopPassenger[]>([]);
   const [topDrivers, setTopDrivers] = useState<TopDriver[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     loadRankings();
@@ -70,8 +72,10 @@ export function ReputationRankings() {
         .map(mapTopDriver)
         .filter((driver): driver is TopDriver => Boolean(driver));
       setTopDrivers(drivers);
+      setLoadError(false);
     } catch (error) {
       logger.error("Error loading rankings:", error);
+      setLoadError(true);
       toast.error("Erro ao carregar rankings");
     } finally {
       setLoading(false);
@@ -80,6 +84,19 @@ export function ReputationRankings() {
 
   if (loading) {
     return <div className="text-center p-8">Carregando...</div>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="text-center p-8 space-y-3">
+        <p className="text-sm text-destructive">
+          Não foi possível carregar os rankings.
+        </p>
+        <Button variant="outline" size="sm" onClick={() => void loadRankings()}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
   }
 
   return (

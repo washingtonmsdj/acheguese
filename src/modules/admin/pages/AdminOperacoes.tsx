@@ -2,6 +2,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  isAdminPanelEnabled,
+  isAdminScopePolicyEnabled,
+  isAdminSurfaceEnabled,
+  type AdminScopePolicy,
+  type AdminSurfaceKey,
+} from "@/shared/config/adminSurfaceScope";
+import {
   AlertCircle,
   ArrowRight,
   Car,
@@ -25,6 +32,8 @@ import { useLocationContext } from "@/core/location";
 import { mobilityRolloutService } from "@/core/mobility/services/runtime";
 import { RolloutSource, RolloutStatus } from "@/core/rollout/types";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
+import { AdminPanelGate } from "@/modules/admin/components/AdminPanelGate";
+import { resolveAdminNavPath } from "@/modules/admin/config/adminNavigation.config";
 import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
 import {
   operationalDiagnosticsService,
@@ -50,34 +59,92 @@ import {
 } from "./adminOperacoesMobilitySave";
 import { logger } from "@/shared/utils/logger";
 
-const RUNTIME_CHECK_TABLES: OperationalTable[] = [
-  { table: "module_rollouts", label: "Rollout de módulos", required: true },
-  { table: "locations", label: "Hierarquia territorial", required: true },
-  { table: "driver_profiles", label: "Cadastros de motoristas", required: true },
-  { table: "driver_data", label: "Status operacional de motoristas", required: true },
-  { table: "ride_requests", label: "Corridas e entregas", required: true },
-  { table: "ride_reports", label: "Reports de corrida", required: true },
+/**
+ * Diagnóstico com escopo por tabela: tabela de módulo pausado não é
+ * obrigatória nem entra na contagem — a prontidão do admin não fica refém
+ * de módulo fora do lifecycle. O escopo deriva do mesmo registry SSOT.
+ */
+const RUNTIME_CHECK_TABLES: (OperationalTable & { scope: AdminScopePolicy })[] = [
+  {
+    table: "module_rollouts",
+    label: "Rollout de módulos",
+    required: true,
+    scope: { kind: "platform" },
+  },
+  {
+    table: "locations",
+    label: "Hierarquia territorial",
+    required: true,
+    scope: { kind: "capability", capability: "location" },
+  },
+  {
+    table: "driver_profiles",
+    label: "Cadastros de motoristas",
+    required: true,
+    scope: { kind: "product", module: "mobility" },
+  },
+  {
+    table: "driver_data",
+    label: "Status operacional de motoristas",
+    required: true,
+    scope: { kind: "product", module: "mobility" },
+  },
+  {
+    table: "ride_requests",
+    label: "Corridas e entregas",
+    required: true,
+    scope: { kind: "product", module: "mobility" },
+  },
+  {
+    table: "ride_reports",
+    label: "Reports de corrida",
+    required: true,
+    scope: { kind: "product", module: "mobility" },
+  },
   {
     table: "driver_moderation_events",
     label: "Histórico de moderação de motoristas",
     required: true,
+    scope: { kind: "product", module: "mobility" },
   },
-  { table: "pickup_points", label: "Pontos de embarque", required: false },
-  { table: "pricing_rules", label: "Regras de pricing", required: false },
+  {
+    table: "pickup_points",
+    label: "Pontos de embarque",
+    required: false,
+    scope: { kind: "product", module: "mobility" },
+  },
+  {
+    table: "pricing_rules",
+    label: "Regras de pricing",
+    required: false,
+    scope: { kind: "product", module: "mobility" },
+  },
 ];
 
-const QUICK_TOOLS = [
-  { label: "Gestão de Motoristas", to: "/admin/motoristas" },
-  { label: "Operações Motoboy", to: "/admin/motoboy-operacoes" },
-  { label: "Identidade", to: "/admin/identidade" },
-  { label: "Mapa", to: "/admin/mapa" },
-  { label: "Pricing", to: "/admin/pricing" },
-  { label: "Territórios", to: "/admin/territory-management" },
-  { label: "Locations", to: "/admin/locations" },
-  { label: "Notificações", to: "/admin/notifications" },
-  { label: "Verificações", to: "/admin/verificacoes" },
-  { label: "Roles e Permissões", to: "/admin/roles" },
+const VISIBLE_CHECK_TABLES: OperationalTable[] = RUNTIME_CHECK_TABLES.filter(
+  (definition) => isAdminScopePolicyEnabled(definition.scope),
+).map(({ table, label, required }) => ({ table, label, required }));
+
+/**
+ * Ferramentas declaram a superfície dona; o path resolve da nav SSOT e
+ * superfície pausada some da lista (sem link morto para rota suprimida).
+ */
+const QUICK_TOOLS: { label: string; surface: AdminSurfaceKey }[] = [
+  { label: "Gestão de Motoristas", surface: "motoristas" },
+  { label: "Operações Motoboy", surface: "motoboy-operacoes" },
+  { label: "Identidade", surface: "identidade" },
+  { label: "Mapa", surface: "mapa" },
+  { label: "Pricing", surface: "pricing" },
+  { label: "Territórios", surface: "territory-management" },
+  { label: "Locations", surface: "locations" },
+  { label: "Notificações", surface: "notifications" },
+  { label: "Verificações", surface: "verificacoes" },
+  { label: "Roles e Permissões", surface: "roles" },
 ];
+
+const VISIBLE_QUICK_TOOLS = QUICK_TOOLS.filter((tool) =>
+  isAdminSurfaceEnabled(tool.surface),
+).map((tool) => ({ label: tool.label, to: resolveAdminNavPath(tool.surface) }));
 
 function describeRolloutSource(source: RolloutSource | null): string {
   if (source === RolloutSource.LOCAL) return "local";
@@ -146,6 +213,11 @@ export default function AdminOperacoes() {
   );
 
   const loadMobilityState = useCallback(async () => {
+    // Painel de módulo pausado não busca rollout (gate SSOT, defesa em
+    // profundidade além de não montar a seção).
+    if (!isAdminPanelEnabled("operacoes.mobility-rollout")) {
+      return;
+    }
     if (!activeLocationId) {
       setModuleEnabled(false);
       setMotoboyEnabled(false);
@@ -187,8 +259,12 @@ export default function AdminOperacoes() {
     setDiagnosticsError(null);
     try {
       const checks = await operationalDiagnosticsService.checkTables(
-        RUNTIME_CHECK_TABLES,
+        VISIBLE_CHECK_TABLES,
       );
+      if (checks.length === 0 && VISIBLE_CHECK_TABLES.length > 0) {
+        // Resposta vazia para tabelas pedidas é falha, não "tudo vazio".
+        throw new Error("Diagnóstico operacional retornou sem resultados.");
+      }
       setTableResults(checks);
     } catch (error) {
       logger.error(
@@ -238,6 +314,15 @@ export default function AdminOperacoes() {
   }, [canModerate, isChecking, refreshAll]);
 
   const saveMobilityControls = async () => {
+    if (!isAdminPanelEnabled("operacoes.mobility-rollout")) {
+      toast({
+        title: "Módulo pausado",
+        description:
+          "Mobilidade está pausada no lifecycle; controles de rollout não podem ser salvos.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (!activeLocationId) {
       toast({
         title: "Localização obrigatória",
@@ -348,7 +433,7 @@ export default function AdminOperacoes() {
     <div className="space-y-6 text-foreground">
       <AdminPageHeader
         title="Operações do Sistema"
-        description="Controles administrativos críticos, rollout de mobilidade e diagnóstico de prontidão operacional."
+        description="Controles administrativos críticos e diagnóstico de prontidão operacional."
         icon={Settings2}
         actions={
           <Button
@@ -367,6 +452,7 @@ export default function AdminOperacoes() {
       />
 
       <AdminStatsGrid>
+        <AdminPanelGate panel="operacoes.mobility-rollout">
         <AdminStatsCard
           title="Rollout mobility"
           value={moduleEnabled ? "Ativo" : "Desligado"}
@@ -386,6 +472,7 @@ export default function AdminOperacoes() {
           icon={Settings2}
           iconColor="text-info"
         />
+        </AdminPanelGate>
         <AdminStatsCard
           title="Tabelas obrigatórias"
           value={`${requiredTables.filter((item) => item.state === "ok").length}/${requiredTables.length || 0}`}
@@ -397,7 +484,7 @@ export default function AdminOperacoes() {
         />
         <AdminStatsCard
           title="Ferramentas operacionais"
-          value={QUICK_TOOLS.length}
+          value={VISIBLE_QUICK_TOOLS.length}
           subtitle={`${optionalTables.length} tabela(s) opcional(is) no diagnóstico`}
           icon={Shield}
           iconColor="text-primary"
@@ -414,6 +501,7 @@ export default function AdminOperacoes() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr),minmax(320px,1fr)]">
         <div className="space-y-4">
+          <AdminPanelGate panel="operacoes.mobility-rollout">
           <AdminSectionCard
             title="Mobilidade por localização"
             description="Controle oficial do rollout mobility e do modo motoboy no admin."
@@ -460,7 +548,9 @@ export default function AdminOperacoes() {
               </div>
             </div>
           </AdminSectionCard>
+          </AdminPanelGate>
 
+          <AdminPanelGate panel="operacoes.diagnostics">
           <AdminSectionCard
             title="Diagnóstico de tabelas operacionais"
             description="Visão objetiva do que está pronto no banco para administração do sistema."
@@ -477,7 +567,7 @@ export default function AdminOperacoes() {
                 loading={tableCheckRunning && !tableResults.length}
                 isEmpty={!tableCheckRunning && !tableResults.length}
                 emptyTitle="Sem diagnóstico operacional"
-                emptyDescription="Não foi possível consolidar as tabelas operacionais deste ambiente."
+                emptyDescription="Nenhuma tabela operacional no escopo ativo deste ambiente."
               >
                 <div className="space-y-3">
                   {diagnosticsError ? (
@@ -539,6 +629,7 @@ export default function AdminOperacoes() {
               </AdminDataState>
             )}
           </AdminSectionCard>
+          </AdminPanelGate>
         </div>
 
         <div className="space-y-4">
@@ -548,7 +639,7 @@ export default function AdminOperacoes() {
             icon={Settings2}
           >
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-1">
-              {QUICK_TOOLS.map((tool) => (
+              {VISIBLE_QUICK_TOOLS.map((tool) => (
                 <Button
                   key={tool.to}
                   variant="outline"
@@ -571,13 +662,13 @@ export default function AdminOperacoes() {
             contentClassName="space-y-2 text-sm text-muted-foreground"
           >
             <p>
-              Esta superfície concentra controles críticos de rollout e diagnóstico de
-              schema sem acessar tabelas sensíveis diretamente da página.
+              Esta superfície concentra controles críticos dos módulos ativos e
+              diagnóstico de schema sem acessar tabelas sensíveis diretamente da página.
             </p>
             <p>
-              O admin central governa rollout, moderação e políticas globais; dashboards
-              de negócio e mobilidade permanecem responsáveis pela operação do próprio
-              perfil e execução diária.
+              O admin central governa moderação e políticas globais; painéis de
+              módulos pausados não montam aqui — o lifecycle do registry é a
+              autoridade sobre o que está ativo.
             </p>
             <p>
               Prontidão total depende de zerar tabelas obrigatórias ausentes ou com erro e

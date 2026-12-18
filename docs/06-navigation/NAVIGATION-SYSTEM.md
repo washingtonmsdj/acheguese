@@ -143,9 +143,9 @@ hipótese de evolução, não o contrato vigente. Qualquer retomada deve:
 
 ## Referências
 
-- `src/app/config/productModuleRegistry.ts`;
-- `src/app/config/platformCapabilityRegistry.ts`;
-- `src/app/config/lifecycleRegistry.ts`;
+- `src/shared/config/productModuleRegistry.ts`;
+- `src/shared/config/platformCapabilityRegistry.ts`;
+- `src/shared/config/lifecycleRegistry.ts`;
 - `src/app/config/territoryNavigationScope.ts`;
 - `src/core/navigation/territoryNavigationModes.ts`;
 - `docs/03-architecture/PRODUCT_MODULE_LIFECYCLE.md`;

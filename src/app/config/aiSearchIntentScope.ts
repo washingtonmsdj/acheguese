@@ -5,8 +5,8 @@ import {
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "./lifecycleRegistry";
-import type { ProductModuleKey } from "./productModuleRegistry";
+} from "@/shared/config/lifecycleRegistry";
+import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 
 const INTENT_PRODUCT_MODULE: Record<
   AIExecutableIntentType,

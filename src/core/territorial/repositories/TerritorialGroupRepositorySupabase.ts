@@ -7,6 +7,11 @@
 
 import { supabase } from '@/integrations/supabase';
 import type { SupabaseClient } from '@/integrations/supabase';
+import {
+  fetchAllRows,
+  fetchAllRowsInChunks,
+  type ExhaustiveReadResult,
+} from '@/shared/utils/exhaustiveRead';
 import type { Location } from '@/core/location/types';
 import type { TerritorialGroup, TerritorialGroupWithMembers } from '../contracts';
 import type {
@@ -17,7 +22,13 @@ import type {
 
 interface TerritorialMembershipLocationRow {
   group_id: string;
+  location_id: string;
   locations: Location | null;
+}
+
+interface TerritorialMembershipGroupRow {
+  group_id: string;
+  territorial_groups: TerritorialGroup | null;
 }
 
 export class TerritorialGroupRepositorySupabase implements ITerritorialGroupRepository {
@@ -56,12 +67,20 @@ export class TerritorialGroupRepositorySupabase implements ITerritorialGroupRepo
   }
 
   async listMembers(groupId: string): Promise<Location[]> {
-    const { data, error } = await this.db
-      .from('territorial_group_members')
-      .select('locations(*)')
-      .eq('group_id', groupId);
+    // Conjunto inteiro: pagina ate esgotar (teto PostgREST truncava em
+    // 1000 em silencio). PK (group_id, location_id): com group_id fixo,
+    // location_id e ordem total estavel entre paginas. Erro em qualquer
+    // pagina rejeita — nunca devolve parcial como se fosse completo.
+    const { data, error } = await fetchAllRows<TerritorialMembershipLocationRow>((from, to) =>
+      this.db
+        .from('territorial_group_members')
+        .select('group_id, location_id, locations(*)')
+        .eq('group_id', groupId)
+        .order('location_id', { ascending: true })
+        .range(from, to) as unknown as PromiseLike<ExhaustiveReadResult<TerritorialMembershipLocationRow>>,
+    );
     if (error) throw error;
-    return ((data ?? []) as unknown as Array<{ locations: Location | null }>)
+    return (data ?? [])
       .map((row) => row.locations)
       .filter((location): location is Location => Boolean(location));
   }
@@ -80,37 +99,64 @@ export class TerritorialGroupRepositorySupabase implements ITerritorialGroupRepo
   }
 
   async findGroupsContainingLocation(locationId: string): Promise<TerritorialGroup[]> {
-    const { data, error } = await this.db
-      .from('territorial_group_members')
-      .select('territorial_groups(*)')
-      .eq('location_id', locationId);
+    // Idem listMembers: com location_id fixo, group_id (PK) e ordem total.
+    const { data, error } = await fetchAllRows<TerritorialMembershipGroupRow>((from, to) =>
+      this.db
+        .from('territorial_group_members')
+        .select('group_id, territorial_groups(*)')
+        .eq('location_id', locationId)
+        .order('group_id', { ascending: true })
+        .range(from, to) as unknown as PromiseLike<ExhaustiveReadResult<TerritorialMembershipGroupRow>>,
+    );
     if (error) throw error;
-    return ((data ?? []) as unknown as Array<{ territorial_groups: TerritorialGroup | null }>)
+    return (data ?? [])
       .map((row) => row.territorial_groups)
       .filter((group): group is TerritorialGroup => Boolean(group));
   }
 
   private async listWithMembers(status?: 'active'): Promise<TerritorialGroupWithMembers[]> {
-    let groupsQuery = this.db
-      .from('territorial_groups')
-      .select('*');
-
-    if (status) groupsQuery = groupsQuery.eq('status', status);
-
-    const { data: groups, error: groupsError } = await groupsQuery.order('name');
+    // Painel admin promete o inventario inteiro: grupos e membros paginam
+    // ate esgotar via SSOT exhaustiveRead. Sem isso, >1000 grupos ou
+    // >1000 membros truncavam em silencio no teto do PostgREST e o painel
+    // exibia contagens/arvore incompletas como se fossem o total.
+    // Ordem total estavel: grupos por (name, id); membros pela PK
+    // (group_id, location_id). Membros vao em lotes de ids
+    // (fetchAllRowsInChunks) para o .in() nao estourar a URL; cada grupo
+    // cai num unico lote, entao a ordem dos membros dele se preserva.
+    // Erro em qualquer pagina/lote rejeita — nunca parcial.
+    const { data: groups, error: groupsError } = await fetchAllRows<TerritorialGroup>(
+      (from, to) => {
+        let groupsQuery = this.db.from('territorial_groups').select('*');
+        if (status) groupsQuery = groupsQuery.eq('status', status);
+        return groupsQuery
+          .order('name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to);
+      },
+    );
     if (groupsError) throw groupsError;
     if (!groups || groups.length === 0) return [];
 
     const groupIds = groups.map((group) => group.id);
-    const { data: membershipData, error: membershipError } = await this.db
-      .from('territorial_group_members')
-      .select('group_id, locations(*)')
-      .in('group_id', groupIds);
+    const { data: membershipData, error: membershipError } =
+      await fetchAllRowsInChunks<TerritorialMembershipLocationRow, string>(
+        groupIds,
+        (chunk, from, to) =>
+          this.db
+            .from('territorial_group_members')
+            .select('group_id, location_id, locations(*)')
+            .in('group_id', chunk)
+            .order('group_id', { ascending: true })
+            .order('location_id', { ascending: true })
+            .range(from, to) as unknown as PromiseLike<
+              ExhaustiveReadResult<TerritorialMembershipLocationRow>
+            >,
+      );
 
     if (membershipError) throw membershipError;
 
     const membersByGroup = new Map<string, Location[]>();
-    for (const row of (membershipData ?? []) as unknown as TerritorialMembershipLocationRow[]) {
+    for (const row of membershipData ?? []) {
       if (!row.locations) continue;
       const members = membersByGroup.get(row.group_id) ?? [];
       members.push(row.locations);

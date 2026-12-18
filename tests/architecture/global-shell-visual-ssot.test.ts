@@ -26,7 +26,7 @@ describe("global shell visual SSOT", () => {
   it("keeps the global app shell on territorial canvas tokens", () => {
     expect(appLayout).toContain("bg-territory-canvas");
     expect(appLayout).not.toContain("bg-background");
-    expect(appLayout).not.toContain("@/app/config/lifecycleRegistry");
+    expect(appLayout).not.toContain("@/shared/config/lifecycleRegistry");
   });
 
   it("keeps bootstrap loading on territorial presentation tokens", () => {

@@ -62,6 +62,42 @@ export class TerritorialGroupService {
   }
 
   /**
+   * Validar membros candidatos ANTES de qualquer escrita e devolver os IDs
+   * deduplicados. Sem isso, um membro inválido na criação deixava grupo
+   * órfão com o slug queimado (retry falhava "already exists") e IDs
+   * duplicados no replaceMembers só falhavam no insert — depois do delete
+   * que já tinha esvaziado o grupo.
+   */
+  private async validateMemberLocations(
+    anchorCityId: string,
+    locationIds: string[],
+  ): Promise<string[]> {
+    const uniqueIds = [...new Set(locationIds)];
+
+    for (const locationId of uniqueIds) {
+      const location = await this.locationRepository.findById(locationId);
+
+      if (!location) {
+        throw new Error(`Location ${locationId} not found`);
+      }
+
+      if (!this.isSelectableLocality(location)) {
+        throw new Error(`Location ${locationId} must be a neighborhood or district, got ${location.type}`);
+      }
+
+      if (location.parent_id !== anchorCityId) {
+        throw new Error(`Location ${locationId} does not belong to anchor city ${anchorCityId}`);
+      }
+
+      if (String(location.status) !== EntityStatus.ACTIVE) {
+        throw new Error(`Location ${locationId} is not active`);
+      }
+    }
+
+    return uniqueIds;
+  }
+
+  /**
    * Buscar grupo por ID
    */
   async getGroupById(groupId: string): Promise<TerritorialGroup | null> {
@@ -184,6 +220,12 @@ export class TerritorialGroupService {
       throw new Error(`Group with slug '${input.slug}' already exists in city ${input.anchor_city_id}`);
     }
 
+    // Validar membros antes de criar: membro inválido não pode deixar
+    // grupo órfão ocupando o slug.
+    const memberIds = input.member_location_ids?.length
+      ? await this.validateMemberLocations(input.anchor_city_id, input.member_location_ids)
+      : [];
+
     const group = await this.repository.create({
       slug: input.slug,
       name: input.name,
@@ -192,8 +234,8 @@ export class TerritorialGroupService {
       status: EntityStatus.INACTIVE,
     });
 
-    if (input.member_location_ids && input.member_location_ids.length > 0) {
-      await this.addMembers(group.id, input.member_location_ids);
+    if (memberIds.length > 0) {
+      await this.repository.addMembers(group.id, memberIds);
     }
 
     return group;
@@ -224,9 +266,11 @@ export class TerritorialGroupService {
     }
 
     if (input.status === EntityStatus.ACTIVE) {
-      const members = await this.listAllMembers(groupId);
+      // Membro válido = location ativa; membros inativos são ignorados nas
+      // queries, então grupo só com inativos é vazio na prática.
+      const members = await this.listActiveMembers(groupId);
       if (members.length === 0) {
-        throw new Error('Cannot activate group with no members');
+        throw new Error('Cannot activate group with no active members');
       }
     }
 
@@ -261,30 +305,15 @@ export class TerritorialGroupService {
       throw new Error(`Group ${groupId} not found`);
     }
 
-    for (const locationId of locationIds) {
-      const location = await this.locationRepository.findById(locationId);
-
-      if (!location) {
-        throw new Error(`Location ${locationId} not found`);
-      }
-
-      if (!this.isSelectableLocality(location)) {
-        throw new Error(`Location ${locationId} must be a neighborhood or district, got ${location.type}`);
-      }
-
-      if (location.parent_id !== group.anchor_city_id) {
-        throw new Error(`Location ${locationId} does not belong to anchor city ${group.anchor_city_id}`);
-      }
-
-      if (String(location.status) !== EntityStatus.ACTIVE) {
-        throw new Error(`Location ${locationId} is not active`);
-      }
-    }
-
-    await this.repository.addMembers(groupId, locationIds);
+    const memberIds = await this.validateMemberLocations(group.anchor_city_id, locationIds);
+    await this.repository.addMembers(groupId, memberIds);
   }
 
-  /** Remover membros do grupo. */
+  /**
+   * Remover membros do grupo.
+   * Grupo ativo não pode ficar sem membro válido — mesma invariante do
+   * replaceMembers, que o removeMembers contornava.
+   */
   async removeMembers(groupId: string, locationIds: string[]): Promise<void> {
     if (!groupId) {
       throw new Error('Group ID is required');
@@ -298,12 +327,29 @@ export class TerritorialGroupService {
       throw new Error(`Group ${groupId} not found`);
     }
 
-    await this.repository.removeMembers(groupId, locationIds);
+    const removalIds = [...new Set(locationIds)];
+
+    if (String(group.status) === EntityStatus.ACTIVE) {
+      const current = await this.repository.listMembers(groupId);
+      const remainingActive = current.filter(
+        (member) =>
+          !removalIds.includes(member.id) &&
+          String(member.status) === EntityStatus.ACTIVE,
+      );
+      const currentActive = current.filter(
+        (member) => String(member.status) === EntityStatus.ACTIVE,
+      );
+      if (currentActive.length > 0 && remainingActive.length === 0) {
+        throw new Error('Cannot remove all active members from active group');
+      }
+    }
+
+    await this.repository.removeMembers(groupId, removalIds);
   }
 
   /**
    * Substituir todos os membros do grupo.
-   * Valida os novos membros antes da troca.
+   * Valida e deduplica os novos membros antes da troca (delete+insert).
    */
   async replaceMembers(groupId: string, locationIds: string[]): Promise<void> {
     if (!groupId) {
@@ -315,33 +361,15 @@ export class TerritorialGroupService {
       throw new Error(`Group ${groupId} not found`);
     }
 
-    if (locationIds.length > 0) {
-      for (const locationId of locationIds) {
-        const location = await this.locationRepository.findById(locationId);
+    const memberIds = locationIds.length > 0
+      ? await this.validateMemberLocations(group.anchor_city_id, locationIds)
+      : [];
 
-        if (!location) {
-          throw new Error(`Location ${locationId} not found`);
-        }
-
-        if (!this.isSelectableLocality(location)) {
-          throw new Error(`Location ${locationId} must be a neighborhood or district, got ${location.type}`);
-        }
-
-        if (location.parent_id !== group.anchor_city_id) {
-          throw new Error(`Location ${locationId} does not belong to anchor city ${group.anchor_city_id}`);
-        }
-
-        if (String(location.status) !== EntityStatus.ACTIVE) {
-          throw new Error(`Location ${locationId} is not active`);
-        }
-      }
-    }
-
-    if (String(group.status) === EntityStatus.ACTIVE && locationIds.length === 0) {
+    if (String(group.status) === EntityStatus.ACTIVE && memberIds.length === 0) {
       throw new Error('Cannot remove all members from active group');
     }
 
-    await this.repository.replaceMembers(groupId, locationIds);
+    await this.repository.replaceMembers(groupId, memberIds);
   }
 }
 

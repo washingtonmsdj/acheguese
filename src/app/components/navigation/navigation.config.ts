@@ -30,9 +30,9 @@ import {
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from '@/app/config/lifecycleRegistry';
-import type { PlatformCapabilityKey } from '@/app/config/platformCapabilityRegistry';
-import type { ProductModuleKey } from '@/app/config/productModuleRegistry';
+} from '@/shared/config/lifecycleRegistry';
+import type { PlatformCapabilityKey } from '@/shared/config/platformCapabilityRegistry';
+import type { ProductModuleKey } from '@/shared/config/productModuleRegistry';
 import { messagingRoutes } from '@/core/messaging/routes/messagingRoutes';
 import { notificationRoutes } from '@/core/notifications/routes/notificationRoutes';
 import { centralRoutes } from '@/core/routing/config/centralRoutes';

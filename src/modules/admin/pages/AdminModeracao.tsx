@@ -4,6 +4,7 @@ import {
 } from "@/core/admin/components";
 import { CommunityContentModerationQueue } from "@/core/community/moderation";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
+import { AdminPanelGate } from "@/modules/admin/components/AdminPanelGate";
 import { FederatedModerationQueue } from "@/modules/admin/components/moderation/FederatedModerationQueue";
 import { TrustAdminActionsLog } from "@/modules/admin/components/moderation/TrustAdminActionsLog";
 import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
@@ -25,11 +26,21 @@ export default function AdminModeracao() {
         </p>
       </div>
 
-      <CommunityRpcOperationsPanel />
-      <FederatedModerationQueue />
-      <CommunityContentModerationQueue />
-      <TrustEventsQueue />
-      <TrustAdminActionsLog />
+      <AdminPanelGate panel="moderacao.community-rpc">
+        <CommunityRpcOperationsPanel />
+      </AdminPanelGate>
+      <AdminPanelGate panel="moderacao.federated">
+        <FederatedModerationQueue />
+      </AdminPanelGate>
+      <AdminPanelGate panel="moderacao.community-content">
+        <CommunityContentModerationQueue />
+      </AdminPanelGate>
+      <AdminPanelGate panel="moderacao.trust">
+        <TrustEventsQueue />
+      </AdminPanelGate>
+      <AdminPanelGate panel="moderacao.trust-log">
+        <TrustAdminActionsLog />
+      </AdminPanelGate>
     </div>
   );
 }

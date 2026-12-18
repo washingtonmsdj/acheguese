@@ -2,6 +2,12 @@ import { ExternalLink, RefreshCw, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import {
+  isAdminPanelEnabled,
+  isAdminSurfaceEnabled,
+  type AdminSurfaceKey,
+} from "@/shared/config/adminSurfaceScope";
+import { resolveAdminNavPath } from "@/modules/admin/config/adminNavigation.config";
 import { useFederatedModerationQueue } from "@/modules/admin/hooks/useFederatedModerationQueue";
 import {
   FEDERATED_MODERATION_DOMAINS,
@@ -30,16 +36,52 @@ const DOMAIN_LABELS: Record<FederatedModerationDomain, string> = {
   business_profile: "Perfis de empresas",
 };
 
-const DOMAIN_ROUTES: Partial<Record<FederatedModerationDomain, string>> = {
-  classified: "/admin/classificados/denuncias#denuncias-anuncios",
-  vaga: "/admin/vagas",
-  review: "/admin/servicos",
-  ride: "/admin/reports-passageiros",
-  group_message: "/admin/mensagens",
-  community_direct: "/admin/mensagens",
-  community_alert: "/admin/community-alerts",
-  community_issue: "/admin/community-issues",
+/**
+ * Domínio federado → superfície admin dona (null = painel embutido nesta
+ * página). O link e a visibilidade derivam do registry SSOT: domínio de
+ * módulo pausado não aparece no filtro, não lista itens e não gera link
+ * para rota suprimida. Nenhum literal "/admin/..." aqui.
+ */
+const DOMAIN_SURFACES: Record<
+  FederatedModerationDomain,
+  AdminSurfaceKey | null
+> = {
+  community_content: null,
+  classified: "classificados-denuncias",
+  vaga: "vagas",
+  review: "services",
+  ride: "reports-passageiros",
+  group_message: "mensagens",
+  community_direct: "mensagens",
+  community_alert: "community-alerts",
+  community_issue: "community-issues",
+  business_profile: "empresas",
 };
+
+export function isFederatedDomainEnabled(
+  domain: FederatedModerationDomain,
+): boolean {
+  const surface = DOMAIN_SURFACES[domain];
+  if (surface === null) {
+    return isAdminPanelEnabled("moderacao.community-content");
+  }
+  return isAdminSurfaceEnabled(surface);
+}
+
+export function resolveFederatedDomainRoute(
+  domain: FederatedModerationDomain,
+): string | null {
+  const surface = DOMAIN_SURFACES[domain];
+  if (surface === null || !isAdminSurfaceEnabled(surface)) {
+    return null;
+  }
+  const path = resolveAdminNavPath(surface);
+  // Denuncias de classificados vivem na secao ancorada da pagina
+  // (destino direto da triagem, preservado da main).
+  return surface === "classificados-denuncias" && path
+    ? `${path}#denuncias-anuncios`
+    : path;
+}
 
 const STATE_LABELS: Record<FederatedModerationState, string> = {
   open: "Pendentes",
@@ -64,10 +106,16 @@ export function FederatedModerationQueue() {
   const [domain, setDomain] = useState<FederatedModerationDomain | "all">(
     "all",
   );
+  const enabledDomains = FEDERATED_MODERATION_DOMAINS.filter(
+    isFederatedDomainEnabled,
+  );
   const query = useFederatedModerationQueue({
     state,
     domain: domain === "all" ? undefined : domain,
   });
+  const visibleItems = query.items.filter((item) =>
+    isFederatedDomainEnabled(item.domain),
+  );
 
   return (
     <section
@@ -118,7 +166,7 @@ export function FederatedModerationQueue() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os dominios</SelectItem>
-              {FEDERATED_MODERATION_DOMAINS.map((value) => (
+              {enabledDomains.map((value) => (
                 <SelectItem key={value} value={value}>
                   {DOMAIN_LABELS[value]}
                 </SelectItem>
@@ -162,14 +210,16 @@ export function FederatedModerationQueue() {
             Tentar novamente
           </Button>
         </div>
-      ) : query.items.length === 0 ? (
+      ) : visibleItems.length === 0 ? (
         <p className="p-6 text-center text-sm text-muted-foreground">
-          Nenhum item neste filtro.
+          {query.items.length === 0
+            ? "Nenhum item neste filtro."
+            : "Nenhum item de domínio ativo neste filtro."}
         </p>
       ) : (
         <div className="divide-y">
-          {query.items.map((item) => {
-            const domainRoute = DOMAIN_ROUTES[item.domain];
+          {visibleItems.map((item) => {
+            const domainRoute = resolveFederatedDomainRoute(item.domain);
             return (
               <article
                 key={`${item.domain}:${item.reportId}`}
@@ -194,7 +244,8 @@ export function FederatedModerationQueue() {
                   </p>
                 </div>
 
-                {item.domain === "community_content" ? (
+                {item.domain === "community_content" &&
+                isAdminPanelEnabled("moderacao.community-content") ? (
                   <Button asChild variant="outline" size="sm">
                     <a href="#community-content-moderation-title">
                       Abrir fila

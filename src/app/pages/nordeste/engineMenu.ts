@@ -10,7 +10,7 @@
  * A query do motor entra por import dinâmico: o shell público não carrega
  * Supabase nem o motor enquanto não houver cardápio para ler.
  */
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { isProductModuleEnabled } from "@/shared/config/lifecycleRegistry";
 import type { GastronomyBusiness } from "@/core/business/types/gastronomy";
 import type { MenuWithCategories } from "@/core/business/types/gastronomyMenu";
 import { engineToPlaceMenu } from "./gastronomyBridge";

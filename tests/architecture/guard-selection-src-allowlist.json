@@ -1,11 +1,11 @@
 {
  "ceilings": {
   "src/app": 18,
-  "src/core": 246,
+  "src/core": 232,
   "src/resto": 19,
   "src/modules/business": 84,
   "src/modules/mobility": 124,
-  "src/shared": 40
+  "src/shared": 39
  },
  "entries": [
   {
@@ -89,14 +89,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/admin/services/AdminUserService.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminBusinessCommunityPickupPointsExhaustiveOnda20.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/admin/services/__tests__/AdminClassifiedsWriteModelOnda17.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -106,26 +98,6 @@
   },
   {
    "path": "src/core/admin/services/__tests__/AdminCommunityInterestStatsOnda9.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminCommunityReportsExhaustiveOnda12.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminCommunityReviewQueueOnda13.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminCouponsMoneyFailClosedOnda24.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminEventsMessagingRolesUserDetailExhaustiveOnda19.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminFraudModerationMotoboyMobilityExhaustiveOnda21.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -141,19 +113,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/admin/services/__tests__/AdminNotificationsService.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/admin/services/__tests__/AdminPromotionsMoneyFailClosedOnda22.test.ts",
    "reason": "diagnostics-only"
   },
   {
    "path": "src/core/admin/services/__tests__/AdminStatsService.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminSubscriptionsExhaustiveOnda11.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -606,11 +570,6 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/core/community/access/__tests__/CommunitySupabaseSecurityAudit.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/core/community/audit/CommunitySocialAuditReader.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
@@ -901,11 +860,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/pricing/__tests__/PricingMoneyFailClosedOnda19.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
    "path": "src/core/professional/__tests__/ProfessionalLeadSSOT.test.ts",
    "reason": "diagnostics-only"
   },
@@ -1110,23 +1064,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/territorial/services/TerritorialAIService.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/territorial/services/territorial.queries.test.ts",
    "reason": "diagnostics-only"
   },
   {
    "path": "src/core/trust/services/ActiveBanReader.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/verification/services/VerificationAdminService.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/verification/services/VerificationService.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -2381,10 +2323,6 @@
   },
   {
    "path": "src/shared/utils/imageOptimizer.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/utils/monitoring/__tests__/monitoringTotalsOnda7.spec.ts",
    "reason": "diagnostics-only"
   },
   {

@@ -146,7 +146,7 @@ class AdminBusinessServiceClass {
       return await BusinessService.getBusinessClaims(status);
     } catch (error) {
       logger.error("Error in getBusinessClaims:", error);
-      return null;
+      throw error;
     }
   }
 

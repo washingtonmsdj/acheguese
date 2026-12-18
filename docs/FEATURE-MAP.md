@@ -8,9 +8,9 @@
 > Auth, Conta/Perfis, Território, Localização, Notificações e Central.
 >
 > Owners executáveis:
-> - `src/app/config/productModuleRegistry.ts`;
-> - `src/app/config/platformCapabilityRegistry.ts`;
-> - `src/app/config/lifecycleRegistry.ts`.
+> - `src/shared/config/productModuleRegistry.ts`;
+> - `src/shared/config/platformCapabilityRegistry.ts`;
+> - `src/shared/config/lifecycleRegistry.ts`.
 
 ## Domínios ativos
 

@@ -20,6 +20,7 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   eq(column: string, value: unknown): TableClient<TRow>;
   or(filters: string): TableClient<TRow>;
   not(column: string, operator: string, value: unknown): TableClient<TRow>;
+  gte(column: string, value: unknown): TableClient<TRow>;
   lte(column: string, value: unknown): TableClient<TRow>;
   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
   range(from: number, to: number): TableClient<TRow>;
@@ -36,8 +37,8 @@ const AGGREGATE_PAGE_SIZE = 1000;
 // Onda 19: pagina com `.range()` ate esgotar o conjunto — sem o
 // teto silencioso de 1000 linhas de uma consulta unica do
 // PostgREST. Erro em qualquer pagina devolve null e cada metodo
-// preserva sua postura (getStats lanca; as listas devolvem [])
-// — nada de numero/lista parcial disfarcado de completo.
+// lanca (erro != vazio: lista vazia so quando a leitura conclui
+// sem linhas) — nada de numero/lista parcial disfarcado de completo.
 async function fetchAllRoleRows<TRow>(
   buildQuery: () => TableClient<TRow>,
 ): Promise<TRow[] | null> {
@@ -92,10 +93,21 @@ export interface UserRole {
   is_active: boolean;
 }
 
+/**
+ * Janela SSOT de "expirando": role ativo cujo `expires_at` cai em
+ * [agora, agora + 7 dias]. Card, badge da aba e lista da aba
+ * "Expirando" consomem esta mesma janela — já-expirado é
+ * `expiredRoles`, nunca "expirando nos próximos 7 dias".
+ */
+export const ROLE_EXPIRING_WINDOW_DAYS = 7;
+
 export interface RoleStats {
   totalRoles: number;
   activeRoles: number;
+  /** Já vencidos (`expires_at` no passado), ativos ou não. */
   expiredRoles: number;
+  /** Ativos vencendo dentro de ROLE_EXPIRING_WINDOW_DAYS. */
+  expiringRoles: number;
   byRole: Record<string, number>;
   recentGrants: number;
 }
@@ -202,7 +214,7 @@ class AdminRolesServiceClass {
       return data.map(mapUserRole);
     } catch (error) {
       logger.error("AdminRolesService.getRolesList", error as Error);
-      return [];
+      throw error;
     }
   }
 
@@ -219,6 +231,9 @@ class AdminRolesServiceClass {
       const roles = data;
       const now = new Date();
       const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const expiringUntil = new Date(
+        now.getTime() + ROLE_EXPIRING_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+      );
 
       const stats: RoleStats = {
         totalRoles: roles.length,
@@ -226,6 +241,11 @@ class AdminRolesServiceClass {
         expiredRoles: roles.filter(
           (role) => Boolean(role.expires_at && new Date(role.expires_at) < now),
         ).length,
+        expiringRoles: roles.filter((role) => {
+          if (!role.is_active || !role.expires_at) return false;
+          const expiresAt = new Date(role.expires_at);
+          return expiresAt >= now && expiresAt <= expiringUntil;
+        }).length,
         byRole: {},
         recentGrants: roles.filter(
           (role) => new Date(role.granted_at) > last7Days,
@@ -363,14 +383,24 @@ class AdminRolesServiceClass {
       logger.error("AdminRolesService.getUserRoleHistory", error as Error, {
         userId,
       });
-      return [];
+      throw error;
     }
   }
 
-  async getExpiringRoles(daysAhead = 7) {
+  async getExpiringRoles(daysAhead = ROLE_EXPIRING_WINDOW_DAYS) {
+    // Janela inválida é erro de chamada, não "nenhum expirando":
+    // sem esta guarda, NaN/negativo gerava data inválida/passada e
+    // a lista voltava vazia como se a leitura tivesse concluído.
+    if (!Number.isFinite(daysAhead) || daysAhead <= 0) {
+      throw new RangeError(
+        `AdminRolesService.getExpiringRoles: daysAhead deve ser positivo, recebido ${daysAhead}`,
+      );
+    }
     try {
-      const futureDate = new Date();
-      futureDate.setDate(futureDate.getDate() + daysAhead);
+      const now = new Date();
+      const futureDate = new Date(
+        now.getTime() + daysAhead * 24 * 60 * 60 * 1000,
+      );
 
       const data = await fetchAllRoleRows<UserRoleWithRelationsRow>(() =>
         db
@@ -386,6 +416,9 @@ class AdminRolesServiceClass {
           )
           .eq("is_active", true)
           .not("expires_at", "is", null)
+          // Piso da janela: sem ele, todo role já vencido (mesmo há
+          // anos) entrava em "expirando nos próximos N dias".
+          .gte("expires_at", now.toISOString())
           .lte("expires_at", futureDate.toISOString())
           .order("expires_at", { ascending: true })
           .order("id", { ascending: true }),
@@ -398,10 +431,11 @@ class AdminRolesServiceClass {
         user: normalizeUserRelation(row.user),
       }));
     } catch (error) {
+      // Erro ≠ vazio: a UI distingue falha de "nenhum expirando".
       logger.error("AdminRolesService.getExpiringRoles", error as Error, {
         daysAhead,
       });
-      return [];
+      throw error;
     }
   }
 
@@ -456,7 +490,7 @@ class AdminRolesServiceClass {
       }));
     } catch (error) {
       logger.error("AdminRolesService.getUsersByRole", error as Error, { role });
-      return [];
+      throw error;
     }
   }
 }

@@ -27,7 +27,7 @@ import {
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from './lifecycleRegistry';
+} from '@/shared/config/lifecycleRegistry';
 
 export interface ModuleConfig {
   /** Identificador único do módulo */

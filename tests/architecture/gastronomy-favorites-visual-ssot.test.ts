@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { PRODUCT_MODULE_REGISTRY } from "../../src/app/config/productModuleRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "../../src/shared/config/productModuleRegistry";
 
 const ROOT = process.cwd();
 const GASTRONOMY_UI_OWNERS = [

@@ -8,7 +8,8 @@
  *   - Apenas destaques ativos e dentro da validade são retornados por padrão
  *   - Ordenação por position ASC
  *   - Suporta bairro (location) e grupo (group)
- *   - Nunca lança para a UI — retorna [] em caso de erro
+ *   - Leitura pública (landing) degrada para [] em caso de erro;
+ *     leitura administrativa completa propaga o erro (erro ≠ vazio)
  *   - starts_at deve ser anterior a ends_at quando ambos presentes
  */
 
@@ -42,13 +43,12 @@ export class TerritorialHighlightService {
     }
   }
 
-  /** Lista TODOS os destaques de um território (uso no admin — inclui inativos/expirados). */
+  /**
+   * Lista TODOS os destaques de um território (uso no admin — inclui
+   * inativos/expirados). Erro propaga: [] só com leitura confirmada vazia.
+   */
   async listAllForTerritory(query: HighlightQuery): Promise<TerritorialHighlight[]> {
-    try {
-      return await this.repo.listForTerritory({ ...query, only_valid: false });
-    } catch {
-      return [];
-    }
+    return this.repo.listForTerritory({ ...query, only_valid: false });
   }
 
   async findById(id: string): Promise<TerritorialHighlight | null> {

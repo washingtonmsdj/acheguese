@@ -9,6 +9,10 @@ import type {
 import { logger } from "@/shared/utils/logger";
 import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
+import {
+  fetchAllQueryRows,
+  fetchAllRowsInChunks,
+} from "@/shared/utils/exhaustiveRead";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -227,16 +231,8 @@ class AdminCommunityAlertsServiceClass {
       return stats;
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getStats", error);
-      return {
-        total: 0,
-        active: 0,
-        ended: 0,
-        expired: 0,
-        removed: 0,
-        underReview: 0,
-        totalReports: 0,
-        avgReportsPerAlert: 0,
-      };
+      // Erro nao e estatistica zerada: propaga p/ pagina mostrar erro+retry.
+      throw error;
     }
   }
 
@@ -303,27 +299,34 @@ class AdminCommunityAlertsServiceClass {
       };
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getAllAlerts", error);
-      return { data: [], total: 0, page: 1, totalPages: 0 };
+      throw error;
     }
   }
 
   async getAlertsUnderReview(): Promise<AlertWithDetails[]> {
     try {
-      const { data, error } = await db
-        .from<CommunityAlertWithRelationsRow>(this.tableName)
-        .select(
-          `
-          *,
-          author_profile:profiles!community_alerts_profile_id_fkey(
-            display_name,
-            avatar_url
-          )
-          `,
-        )
-        .eq("under_review", true)
-        .in("status", ["ativo"])
-        .order("report_count", { ascending: false })
-        .limit(100);
+      // Fila completa, sem teto silencioso (antes .limit(100)): o
+      // selo da aba mostra o total exato das stats e a lista
+      // renderiza o array inteiro — pagina com range ate esgotar,
+      // ordem estavel report_count desc + desempate por id desc.
+      const { data, error } = await fetchAllQueryRows<CommunityAlertWithRelationsRow>(
+        () =>
+          db
+            .from<CommunityAlertWithRelationsRow>(this.tableName)
+            .select(
+              `
+              *,
+              author_profile:profiles!community_alerts_profile_id_fkey(
+                display_name,
+                avatar_url
+              )
+              `,
+            )
+            .eq("under_review", true)
+            .in("status", ["ativo"])
+            .order("report_count", { ascending: false })
+            .order("id", { ascending: false }),
+      );
 
       if (error) throw error;
 
@@ -334,31 +337,19 @@ class AdminCommunityAlertsServiceClass {
       );
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getAlertsUnderReview", error);
-      return [];
+      throw error;
     }
   }
 
   async getAlertReports(alertId: string): Promise<NonNullable<AlertWithDetails["reports"]>> {
     try {
-      const { data, error } = await db
-        .from<CommunityAlertReportWithRelationsRow>(this.reportsTable)
-        .select(
-          `
-          *,
-          reporter_profile:profiles!community_alert_reports_reporter_id_fkey(
-            display_name
-          )
-          `,
-        )
-        .eq("alert_id", alertId)
-        .order("created_at", { ascending: false })
-        .limit(100);
-
-      if (error) throw error;
-      return (data || []).map(mapAlertReportRow);
+      // Todas as denuncias do alerta, sem o corte de 100: reusa a
+      // leitura exaustiva das listagens (mesma ordem e postura de erro).
+      const reports = await this.getReportsForAlerts([alertId]);
+      return reports.get(alertId) ?? [];
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getAlertReports", error);
-      return [];
+      throw error;
     }
   }
 
@@ -385,23 +376,29 @@ class AdminCommunityAlertsServiceClass {
       return (data ?? []) as CommunityAlertAuditRow[];
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getAuditLog", error);
-      return [];
+      throw error;
     }
   }
 
   async getBlockedTerms(): Promise<BlockedTerm[]> {
     try {
-      const { data, error } = await db
-        .from<BlockedTermRow>(this.blockedTermsTable)
-        .select("*")
-        .order("term", { ascending: true })
-        .limit(500);
+      // Lista completa, sem teto silencioso (antes .limit(500)):
+      // termo alem do corte continuava valendo no banco, invisivel
+      // para quem administra a lista. Pagina ate esgotar, ordem
+      // estavel term asc + desempate por id.
+      const { data, error } = await fetchAllQueryRows<BlockedTermRow>(() =>
+        db
+          .from<BlockedTermRow>(this.blockedTermsTable)
+          .select("*")
+          .order("term", { ascending: true })
+          .order("id", { ascending: true }),
+      );
 
       if (error) throw error;
       return (data || []) as BlockedTerm[];
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getBlockedTerms", error);
-      return [];
+      throw error;
     }
   }
 
@@ -412,9 +409,12 @@ class AdminCommunityAlertsServiceClass {
         is_active: true,
       };
 
-      const { error } = await db.from<BlockedTermRow>(this.blockedTermsTable).insert(payload);
+      const { data, error } = await db
+        .from<BlockedTermRow>(this.blockedTermsTable)
+        .insert(payload)
+        .select("id");
       if (error) throw error;
-      return true;
+      return Array.isArray(data) && data.length > 0;
     } catch (error) {
       logger.error("AdminCommunityAlertsService.addBlockedTerm", error);
       return false;
@@ -423,9 +423,14 @@ class AdminCommunityAlertsServiceClass {
 
   async removeBlockedTerm(termId: string): Promise<boolean> {
     try {
-      const { error } = await db.from<BlockedTermRow>(this.blockedTermsTable).delete().eq("id", termId);
+      const { data, error } = await db
+        .from<BlockedTermRow>(this.blockedTermsTable)
+        .delete()
+        .eq("id", termId)
+        .select("id");
       if (error) throw error;
-      return true;
+      // 0 linhas com error=null (id inexistente/RLS) nao e sucesso.
+      return Array.isArray(data) && data.length > 0;
     } catch (error) {
       logger.error("AdminCommunityAlertsService.removeBlockedTerm", error);
       return false;
@@ -434,13 +439,14 @@ class AdminCommunityAlertsServiceClass {
 
   async toggleBlockedTerm(termId: string, isActive: boolean): Promise<boolean> {
     try {
-      const { error } = await db
+      const { data, error } = await db
         .from<BlockedTermRow>(this.blockedTermsTable)
         .update({ is_active: isActive, updated_at: new Date().toISOString() })
-        .eq("id", termId);
+        .eq("id", termId)
+        .select("id");
 
       if (error) throw error;
-      return true;
+      return Array.isArray(data) && data.length > 0;
     } catch (error) {
       logger.error("AdminCommunityAlertsService.toggleBlockedTerm", error);
       return false;
@@ -474,7 +480,7 @@ class AdminCommunityAlertsServiceClass {
       );
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getTopReportedAlerts", error);
-      return [];
+      throw error;
     }
   }
 
@@ -487,7 +493,7 @@ class AdminCommunityAlertsServiceClass {
       return (aggregate.categories ?? {}) as Record<AlertCategory, number>;
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getStatsByCategory", error);
-      return {} as Record<AlertCategory, number>;
+      throw error;
     }
   }
 
@@ -495,28 +501,38 @@ class AdminCommunityAlertsServiceClass {
     alertIds: string[],
   ): Promise<Map<string, NonNullable<AlertWithDetails["reports"]>>> {
     const result = new Map<string, NonNullable<AlertWithDetails["reports"]>>();
-    const uniqueAlertIds = [...new Set(alertIds)].slice(0, 100);
+    const uniqueAlertIds = [...new Set(alertIds)];
     if (uniqueAlertIds.length === 0) return result;
 
-    const { data, error } = await db
-      .from<CommunityAlertReportWithRelationsRow>(this.reportsTable)
-      .select(
-        `
-        *,
-        reporter_profile:profiles!community_alert_reports_reporter_id_fkey(
-          display_name
+    // Sem teto silencioso (antes: 100 alertas, 2000 denuncias no
+    // total, 100 por alerta): lotes de ids, cada um paginado com
+    // range ate esgotar, ordem estavel created_at desc + id desc.
+    // Erro em qualquer pagina propaga — nada de lista parcial
+    // disfarcada de completa.
+    const { data, error } = await fetchAllRowsInChunks<
+      CommunityAlertReportWithRelationsRow,
+      string
+    >(uniqueAlertIds, (chunk, from, to) =>
+      db
+        .from<CommunityAlertReportWithRelationsRow>(this.reportsTable)
+        .select(
+          `
+          *,
+          reporter_profile:profiles!community_alert_reports_reporter_id_fkey(
+            display_name
+          )
+          `,
         )
-        `,
-      )
-      .in("alert_id", uniqueAlertIds)
-      .order("created_at", { ascending: false })
-      .limit(2000);
+        .in("alert_id", chunk)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    );
 
     if (error) throw error;
 
     for (const row of data || []) {
       const reports = result.get(row.alert_id) ?? [];
-      if (reports.length >= 100) continue;
       reports.push(mapAlertReportRow(row));
       result.set(row.alert_id, reports);
     }

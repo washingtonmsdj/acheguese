@@ -66,7 +66,6 @@ export interface OnlineDriver {
  */
 export interface ReputationStats {
   totalPassengers: number;
-  avgPassengerRating: number;
   totalDrivers: number;
   avgDriverRating: number;
   trustedPassengers: number;
@@ -112,7 +111,7 @@ export interface AdminOperationalOverview {
   trends: Record<
     string,
     {
-      value: number;
+      value: number | null;
       direction: "up" | "down" | "neutral";
     }
   >;

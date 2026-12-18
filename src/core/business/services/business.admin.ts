@@ -45,40 +45,35 @@ const BUSINESS_CLAIMS_PAGE_SIZE = 1000;
  * esgotar o conjunto filtrado, com desempate por `id`. Sem isto,
  * a consulta unica era cortada pelo PostgREST em 1.000 linhas e
  * as reivindicacoes alem da janela sumiam da tela de moderacao
- * em silencio. Erro em qualquer pagina preserva a postura
- * historica do metodo: registra e devolve [] — nenhuma lista
- * parcial disfarcada de completa.
+ * em silencio. Erro em qualquer pagina propaga: nenhuma lista
+ * parcial disfarcada de completa e erro nunca vira lista vazia —
+ * quem chama mostra erro + retry.
  */
 export async function getBusinessClaims(filter?: string): Promise<unknown[]> {
-  try {
-    const rows: unknown[] = [];
-    let from = 0;
+  const rows: unknown[] = [];
+  let from = 0;
 
-    for (;;) {
-      let query = supabase
-        .from("business_claims")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false });
+  for (;;) {
+    let query = supabase
+      .from("business_claims")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
-      if (filter && filter !== "todos") {
-        query = query.eq("status", filter);
-      }
-
-      const { data, error } = await query.range(
-        from,
-        from + BUSINESS_CLAIMS_PAGE_SIZE - 1,
-      );
-      if (error) throw error;
-
-      const page = data ?? [];
-      rows.push(...page);
-      if (page.length < BUSINESS_CLAIMS_PAGE_SIZE) return rows;
-      from += BUSINESS_CLAIMS_PAGE_SIZE;
+    if (filter && filter !== "todos") {
+      query = query.eq("status", filter);
     }
-  } catch (error) {
-    logger.error("Error fetching business claims:", error);
-    return [];
+
+    const { data, error } = await query.range(
+      from,
+      from + BUSINESS_CLAIMS_PAGE_SIZE - 1,
+    );
+    if (error) throw error;
+
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < BUSINESS_CLAIMS_PAGE_SIZE) return rows;
+    from += BUSINESS_CLAIMS_PAGE_SIZE;
   }
 }
 

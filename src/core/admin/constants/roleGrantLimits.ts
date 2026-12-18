@@ -1,0 +1,2 @@
+export const ADMIN_ROLE_MAX_REASON_LENGTH = 500;
+export const ADMIN_ROLE_MAX_EXPIRY_DAYS = 3650;

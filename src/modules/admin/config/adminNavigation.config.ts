@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   BarChart3,
+  Bike,
   Bell,
   Briefcase,
   Building2,
@@ -20,7 +21,6 @@ import {
   Megaphone,
   MessagesSquare,
   Radio,
-  Settings2,
   Shield,
   ShieldCheck,
   Tag,
@@ -116,6 +116,13 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
         section: "mobilidade",
       },
       { id: "pricing", to: "/admin/pricing", icon: CreditCard, label: "Pricing e Tarifas", section: "mobilidade" },
+      {
+        id: "motoboy-operacoes",
+        to: "/admin/motoboy-operacoes",
+        icon: Bike,
+        label: "Operacoes Motoboy",
+        section: "mobilidade",
+      },
     ],
   },
   {
@@ -261,20 +268,13 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
         section: "territorio",
       },
       { id: "mapa", to: "/admin/mapa", icon: Map, label: "Mapa Geral", section: "territorio" },
+      { id: "locations", to: "/admin/locations", icon: MapPin, label: "Locations", section: "territorio" },
     ],
   },
   {
     id: "sistema",
     label: "CONFIGURACOES E SISTEMA",
     items: [
-      { id: "branding", to: "/admin/branding", icon: Image, label: "Identidade Visual", section: "sistema" },
-      {
-        id: "configuracoes",
-        to: "/admin/configuracoes",
-        icon: Settings2,
-        label: "Configuracoes Gerais",
-        section: "sistema",
-      },
       { id: "roles", to: "/admin/roles", icon: UserCog, label: "Roles e Permissoes", section: "sistema" },
       { id: "identidade", to: "/admin/identidade", icon: Shield, label: "Identidade e Perfis", section: "sistema" },
       { id: "operacoes", to: "/admin/operacoes", icon: Activity, label: "Operacoes", section: "sistema" },
@@ -289,3 +289,18 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
     ],
   },
 ];
+
+/**
+ * Resolve o path de uma superfície admin a partir da nav SSOT.
+ * Links internos declaram a superfície (AdminSurfaceKey), nunca um literal
+ * "/admin/..." solto: superfície sem item de nav é erro de configuração.
+ */
+export function resolveAdminNavPath(surfaceId: string): string {
+  for (const section of ADMIN_NAV_SECTIONS) {
+    const item = section.items.find((entry) => entry.id === surfaceId);
+    if (item) return item.to;
+  }
+  throw new Error(
+    `Admin surface "${surfaceId}" is missing from ADMIN_NAV_SECTIONS.`,
+  );
+}

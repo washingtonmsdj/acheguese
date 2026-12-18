@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getActiveBusinessManagementNavigation } from "../../src/app/config/businessManagementSurfaceScope";
-import * as lifecycle from "../../src/app/config/lifecycleRegistry";
+import * as lifecycle from "../../src/shared/config/lifecycleRegistry";
 
 afterEach(() => vi.restoreAllMocks());
 

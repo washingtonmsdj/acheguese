@@ -40,6 +40,7 @@ import {
 import { eventPublicRoutes } from '@/core/community-events/routes/eventPublicRoutes';
 import { EventsReadErrorBanner } from '../components/EventsReadErrorBanner';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { buildCsv, downloadCsv } from "@/shared/utils/csv";
 
 export default function EventsOrganizerDashboard() {
   const navigate = useNavigate();
@@ -243,19 +244,10 @@ export default function EventsOrganizerDashboard() {
       String(event.participants_count),
       event.capacity ? String(event.capacity) : '',
     ]);
-    const escapeCsvValue = (value: string) => `"${value.replace(/"/g, '""')}"`;
-    const csv = [csvHeader, ...csvRows]
-      .map((row) => row.map(escapeCsvValue).join(','))
-      .join('\n');
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `eventos-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadCsv(
+      `eventos-${new Date().toISOString().slice(0, 10)}.csv`,
+      buildCsv([csvHeader, ...csvRows]),
+    );
 
     toast({
       title: 'Exportacao concluida',

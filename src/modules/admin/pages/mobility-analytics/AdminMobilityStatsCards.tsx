@@ -33,7 +33,7 @@ const buildStatCards = (stats: MobilidadeStats): StatCard[] => [
   },
   {
     label: "Avaliação média geral",
-    value: `${stats.avgRating} estrela`,
+    value: stats.avgRating === null ? "Sem avaliações" : `${stats.avgRating} estrela`,
     icon: Star,
     color: "bg-amber-500/10 text-amber-600",
   },

@@ -21,6 +21,7 @@ import type { Tables } from '@/integrations/supabase';
 import { AdminMotoboyReadService } from '@/core/admin/services/AdminMotoboyReadService';
 import { BusinessService } from '@/core/business/services/BusinessService';
 import { AnalyticsService } from '@/core/analytics/AnalyticsService';
+import { PlanTier, planTierFromPlanCode } from '@/core/billing/types';
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -62,7 +63,7 @@ export interface BusinessSummary {
   id: string;
   name: string;
   slug: string;
-  plan_tier: string;
+  plan_tier: PlanTier;
   is_active: boolean;
   created_at: string;
   total_orders: number;
@@ -146,12 +147,18 @@ export const AdminService = {
    * Lista todas as empresas com resumo.
    */
   async listBusinesses(filters?: {
-    plan_tier?: string;
+    plan_tier?: PlanTier;
     is_active?: boolean;
     search?: string;
     limit?: number;
   }): Promise<ServiceResult<BusinessSummary[]>> {
     try {
+      // Filtro de plano desconhecido nao pode degradar para "todas":
+      // era exatamente o defeito (filtro oferecido e ignorado).
+      if (filters?.plan_tier !== undefined && !Object.values(PlanTier).includes(filters.plan_tier)) {
+        return { data: null, error: `Plano invalido: ${String(filters.plan_tier)}` };
+      }
+
       let query = db
         .from<BusinessDataListRow>('business_data')
         .select(`
@@ -175,7 +182,14 @@ export const AdminService = {
         }
       }
 
-      if (filters?.limit) {
+      // O plano exibido e derivado da assinatura ativa (plan_code, ou
+      // 'free' sem assinatura) — nao e coluna de business_data. Por isso
+      // o filtro de plano so pode ser aplicado depois de resolver o
+      // plano de cada candidata, e o limit conta linhas ja filtradas:
+      // aplicar limit na consulta cortaria candidatas antes do filtro.
+      const planFilter = filters?.plan_tier;
+
+      if (filters?.limit && !planFilter) {
         query = query.limit(filters.limit);
       }
 
@@ -186,9 +200,9 @@ export const AdminService = {
         return { data: null, error: error.message };
       }
 
-      const businessesWithStats = await Promise.all(
+      const candidates = await Promise.all(
         (businesses || []).map(async (business) => {
-          const { data: subscription } = await db
+          const { data: subscription, error: subscriptionError } = await db
             .from<UserSubscriptionPlanRow>('user_subscriptions')
             .select('plan_code')
             .eq('business_id', business.id)
@@ -198,15 +212,38 @@ export const AdminService = {
             .limit(1)
             .maybeSingle();
 
+          // Erro de leitura nao e "sem assinatura": virar 'free' em
+          // silencio corrompe o filtro e o badge de plano.
+          if (subscriptionError) {
+            throw new Error(subscriptionError.message || 'Erro ao ler assinatura da empresa');
+          }
+
+          return { business, planTier: planTierFromPlanCode(subscription?.plan_code) };
+        }),
+      );
+
+      const selected = (
+        planFilter
+          ? candidates.filter(({ planTier }) => planTier === planFilter)
+          : candidates
+      ).slice(0, planFilter && filters?.limit ? filters.limit : undefined);
+
+      const businessesWithStats = await Promise.all(
+        selected.map(async ({ business, planTier }) => {
           // orders nao tem business_id/total/status: o vinculo com a empresa e
           // merchant_profile_id (= business_data.profile_id, contrato do
           // GastronomyOrderOriginAdapter), o valor e order_total e o estado
           // final de entrega e logistics_status = 'delivered'.
-          const { data: orderStats } = await db
+          const { data: orderStats, error: orderError } = await db
             .from<OrderTotalRow>('orders')
             .select('order_total')
             .eq('merchant_profile_id', business.profile_id)
             .eq('logistics_status', 'delivered');
+
+          // Erro de leitura nao e "zero pedidos/receita".
+          if (orderError) {
+            throw new Error(orderError.message || 'Erro ao ler pedidos da empresa');
+          }
 
           const totalDeliveries = await AdminMotoboyReadService.countDeliveredBySource('business', business.id);
           const totalOrders = orderStats?.length || 0;
@@ -218,7 +255,7 @@ export const AdminService = {
             slug: business.slug,
             is_active: business.status === 'active',
             created_at: business.created_at,
-            plan_tier: subscription?.plan_code || 'free',
+            plan_tier: planTier,
             total_orders: totalOrders,
             total_revenue: totalRevenue,
             total_deliveries: totalDeliveries,

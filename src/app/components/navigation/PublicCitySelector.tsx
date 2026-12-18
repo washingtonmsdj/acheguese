@@ -16,9 +16,9 @@ import { buildModuleTerritoryUrl, type ModuleSlug } from "@/core/routing/utils/t
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "@/app/config/lifecycleRegistry";
-import type { PlatformCapabilityKey } from "@/app/config/platformCapabilityRegistry";
-import type { ProductModuleKey } from "@/app/config/productModuleRegistry";
+} from "@/shared/config/lifecycleRegistry";
+import type { PlatformCapabilityKey } from "@/shared/config/platformCapabilityRegistry";
+import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 import { useLocations } from "@/core/location/hooks/useLocations";
 import { usePublicBrowsingCity } from "@/core/location/hooks/usePublicBrowsingCity";
 import { useCityMetadataList } from "@/core/city/hooks/useCityMetadataList";

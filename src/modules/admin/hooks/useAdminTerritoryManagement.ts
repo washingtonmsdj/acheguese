@@ -47,7 +47,14 @@ export function useAdminTerritoryManagement() {
       ?.filter((location: TerritoryNode) => location.type === 'neighborhood' || location.type === 'district')
       .map((location: TerritoryNode) => location.id) ?? [];
 
-  const { data: districtCommunityMetrics = new Map<string, DistrictCommunityMetric>() } = useQuery({
+  // Erro/carregamento das métricas são expostos: sem isso, falha virava mapa
+  // vazio e a página inventava 0 moradores / comunidade desligada.
+  const {
+    data: districtCommunityMetrics = new Map<string, DistrictCommunityMetric>(),
+    error: districtCommunityMetricsError,
+    isLoading: isLoadingDistrictCommunityMetrics,
+    refetch: refetchDistrictCommunityMetrics,
+  } = useQuery({
     queryKey: ['admin', 'community-district-metrics', districtIds],
     enabled: districtIds.length > 0,
     queryFn: async () => {
@@ -200,25 +207,39 @@ export function useAdminTerritoryManagement() {
     },
   });
 
-  // Generic flag toggle for locations
-  const toggleLocationFlag = async (id: string, flag: VisibilityFlag, currentValue: boolean) => {
-    await TerritorialManagementService.updateMetadataFlag('locations', id, flag, !currentValue);
-
-    setTimeout(() => {
+  // Generic flag toggle (locations/groups) via mutation: antes era async solto
+  // sem onError — falha virava rejeição não tratada e nenhum feedback ao admin.
+  const toggleFlagMutation = useMutation({
+    mutationFn: async ({
+      entity,
+      id,
+      flag,
+      currentValue,
+    }: {
+      entity: 'locations' | 'territorial_groups';
+      id: string;
+      flag: VisibilityFlag;
+      currentValue: boolean;
+    }) => {
+      await TerritorialManagementService.updateMetadataFlag(entity, id, flag, !currentValue);
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'territory-management'] });
       queryClient.invalidateQueries({ queryKey: ['selector-territories'] });
-    }, 100);
-    toast.success('Visibilidade atualizada');
+      toast.success('Visibilidade atualizada');
+    },
+    onError: (err: unknown) => {
+      logger.error('Erro ao atualizar flag de visibilidade', err);
+      toast.error(getFriendlyErrorMessage(err, 'Erro ao atualizar visibilidade'));
+    },
+  });
+
+  const toggleLocationFlag = (id: string, flag: VisibilityFlag, currentValue: boolean) => {
+    toggleFlagMutation.mutate({ entity: 'locations', id, flag, currentValue });
   };
 
-  const toggleGroupFlag = async (id: string, flag: VisibilityFlag, currentValue: boolean) => {
-    await TerritorialManagementService.updateMetadataFlag('territorial_groups', id, flag, !currentValue);
-
-    setTimeout(() => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'territory-management'] });
-      queryClient.invalidateQueries({ queryKey: ['selector-territories'] });
-    }, 100);
-    toast.success('Visibilidade atualizada');
+  const toggleGroupFlag = (id: string, flag: VisibilityFlag, currentValue: boolean) => {
+    toggleFlagMutation.mutate({ entity: 'territorial_groups', id, flag, currentValue });
   };
 
   return {
@@ -235,8 +256,12 @@ export function useAdminTerritoryManagement() {
     },
     toggleLocationFlag,
     toggleGroupFlag,
-    isToggling: toggleLocationMutation.isPending || toggleGroupMutation.isPending,
+    isToggling:
+      toggleLocationMutation.isPending || toggleGroupMutation.isPending || toggleFlagMutation.isPending,
     districtCommunityMetrics,
+    districtCommunityMetricsError,
+    isLoadingDistrictCommunityMetrics,
+    refetchDistrictCommunityMetrics,
     toggleCommunityRollout: (districtId: string, enabled: boolean) =>
       toggleCommunityRolloutMutation.mutate({ districtId, enabled }),
     isTogglingCommunityRollout: toggleCommunityRolloutMutation.isPending,

@@ -16,7 +16,7 @@ describe("nearby MVP boundary", () => {
   );
   const surfaceAvailability = read("src/core/territorial/groupSurfaceAvailability.ts");
   const providerRegistry = read("src/core/nearby/providers/registry.ts");
-  const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
+  const platformRegistry = read("src/shared/config/platformCapabilityRegistry.ts");
   const hook = read("src/core/nearby/hooks/useNearbyBusinesses.ts");
   const map = read("src/core/nearby/components/NearbyMiniMap.tsx");
   const quickRoutes = read("src/core/nearby/components/NearbyQuickRoutes.tsx");

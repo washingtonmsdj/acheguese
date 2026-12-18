@@ -58,6 +58,9 @@ export default function AdminTerritoryManagement() {
     toggleGroupFlag,
     isToggling,
     districtCommunityMetrics,
+    districtCommunityMetricsError,
+    isLoadingDistrictCommunityMetrics,
+    refetchDistrictCommunityMetrics,
     toggleCommunityRollout,
     isTogglingCommunityRollout,
   } = useAdminTerritoryManagement();
@@ -88,16 +91,17 @@ export default function AdminTerritoryManagement() {
     () =>
       locations
         .filter((location) => location.type === 'neighborhood' || location.type === 'district')
+        // Sem fallback inventado: métrica ausente (erro/carregando) é
+        // undefined e a tabela mostra "—" com switch desabilitado.
         .map((district) => ({
           district,
-          metrics:
-            districtCommunityMetrics.get(district.id) ?? {
-              residentsCount: 0,
-              isCommunityEnabled: false,
-              source: 'default' as const,
-            },
+          metrics: districtCommunityMetrics.get(district.id),
         }))
-        .sort((a, b) => b.metrics.residentsCount - a.metrics.residentsCount || a.district.name.localeCompare(b.district.name)),
+        .sort(
+          (a, b) =>
+            (b.metrics?.residentsCount ?? -1) - (a.metrics?.residentsCount ?? -1) ||
+            a.district.name.localeCompare(b.district.name),
+        ),
     [locations, districtCommunityMetrics]
   );
 
@@ -207,6 +211,20 @@ export default function AdminTerritoryManagement() {
           </div>
           <Badge variant="outline">{districtRows.length} bairros</Badge>
         </div>
+        {districtCommunityMetricsError ? (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+            <p className="text-sm text-destructive">
+              Erro ao carregar métricas dos bairros:{' '}
+              {getFriendlyErrorMessage(districtCommunityMetricsError, 'Erro desconhecido')}. Os valores
+              abaixo estão indisponíveis — não são zero.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => refetchDistrictCommunityMetrics()}>
+              Tentar novamente
+            </Button>
+          </div>
+        ) : isLoadingDistrictCommunityMetrics ? (
+          <p className="mb-4 text-sm text-muted-foreground">Carregando métricas dos bairros…</p>
+        ) : null}
         <div className="overflow-x-auto">
           <table className={TABLE_CLASS_NAMES.base}>
             <thead>
@@ -224,14 +242,14 @@ export default function AdminTerritoryManagement() {
                     <div className="font-medium">{district.name}</div>
                     <div className="text-xs text-muted-foreground">{district.slug}</div>
                   </td>
-                  <td className="py-3 pr-3">{metrics.residentsCount}</td>
+                  <td className="py-3 pr-3">{metrics ? metrics.residentsCount : '—'}</td>
                   <td className="py-3 pr-3">
-                    <Badge variant="secondary">{metrics.source}</Badge>
+                    <Badge variant="secondary">{metrics ? metrics.source : '—'}</Badge>
                   </td>
                   <td className="py-3 pr-3 text-right">
                     <Switch
-                      checked={metrics.isCommunityEnabled}
-                      disabled={isTogglingCommunityRollout || district.status !== 'active'}
+                      checked={metrics?.isCommunityEnabled ?? false}
+                      disabled={isTogglingCommunityRollout || district.status !== 'active' || !metrics}
                       onCheckedChange={(checked) => toggleCommunityRollout(district.id, checked)}
                     />
                   </td>

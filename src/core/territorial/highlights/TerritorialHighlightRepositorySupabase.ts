@@ -45,23 +45,18 @@ export class TerritorialHighlightRepositorySupabase
     const onlyValid = query.only_valid !== false;
 
     if (!onlyValid) {
-      try {
-        return await invokeSupabaseBroker<TerritorialHighlight[], 'listAll'>({
-          action: 'listAll',
-          functionName: ADMIN_HIGHLIGHTS_FUNCTION,
-          params: {
-            territory_type: query.territory_type,
-            territory_ref_id: query.territory_ref_id,
-          },
-          serviceName: SERVICE_NAME,
-        });
-      } catch (error) {
-        logger.warn(
-          '[TerritorialHighlightRepositorySupabase] admin list failed',
-          error,
-        );
-        return [];
-      }
+      // Leitura administrativa completa: erro propaga. Devolver [] aqui
+      // afirmaria "nenhum destaque" sem ter lido nada (erro ≠ vazio) e o
+      // admin criaria duplicados às cegas. Só a leitura pública degrada.
+      return await invokeSupabaseBroker<TerritorialHighlight[], 'listAll'>({
+        action: 'listAll',
+        functionName: ADMIN_HIGHLIGHTS_FUNCTION,
+        params: {
+          territory_type: query.territory_type,
+          territory_ref_id: query.territory_ref_id,
+        },
+        serviceName: SERVICE_NAME,
+      });
     }
 
     const now = new Date().toISOString();

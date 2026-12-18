@@ -7,6 +7,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AdminService } from '@/core/admin/services/AdminService';
+import type { PlanTier } from '@/core/billing/types';
 import { toast } from 'sonner';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
@@ -15,7 +16,7 @@ import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 export const adminKeys = {
   all: ['admin'] as const,
   businesses: (filters?: {
-    plan_tier?: string;
+    plan_tier?: PlanTier;
     is_active?: boolean;
     search?: string;
     limit?: number;
@@ -34,7 +35,7 @@ export const adminKeys = {
  * Hook para listar empresas
  */
 export function useBusinesses(filters?: {
-  plan_tier?: string;
+  plan_tier?: PlanTier;
   is_active?: boolean;
   search?: string;
   limit?: number;

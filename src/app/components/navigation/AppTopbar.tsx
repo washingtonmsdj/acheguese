@@ -9,7 +9,7 @@ import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "@/app/config/lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 
 function getInitials(value?: string | null): string {
   if (!value) return "U";

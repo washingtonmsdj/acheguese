@@ -35,13 +35,6 @@ export interface DashboardTerritoryView {
   state?: string;
 }
 
-export type DashboardTeamMemberView = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-};
-
 export type DashboardActivityView = {
   type: "publish" | "edit" | "delete" | "draft";
   title: string;

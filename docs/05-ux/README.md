@@ -3,7 +3,7 @@
 > **Portal Nordeste (2026-12-14):** Comércio, Gastronomia, Serviços e Eventos
 > são os domínios públicos ativos, ao lado das capabilities horizontais Mapa,
 > Perto de mim, Busca, Mensagens e Notificações. A autoridade executável é
-> `src/app/config/productModuleRegistry.ts` + `lifecycleRegistry.ts`; esta
+> `src/shared/config/productModuleRegistry.ts` + `lifecycleRegistry.ts`; esta
 > pasta descreve experiência, não reativa domínio pausado.
 
 ## Documentos desta pasta

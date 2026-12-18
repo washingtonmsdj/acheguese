@@ -26,7 +26,28 @@ import { adminMobilityService } from "@/core/admin/services/AdminMobilityService
 
 export interface PremiumStats {
   total: number;
-  percentage: number;
+  /** null = sem denominador (nenhuma empresa): percentual nao medido, nao 0%. */
+  percentage: number | null;
+}
+
+export interface StatTrend {
+  /** null = periodo anterior zerado com criacoes atuais: variacao indefinida, nao 100%. */
+  value: number | null;
+  direction: "up" | "down" | "neutral";
+}
+
+/** Contagem de dominio so e aceita se for inteira e nao-negativa. */
+function assertCount(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(`AdminStatsService: contagem invalida em ${label}`);
+  }
+  return value;
+}
+
+function assertWindowDays(days: number): void {
+  if (!Number.isInteger(days) || days <= 0) {
+    throw new Error("AdminStatsService: janela de dias invalida");
+  }
 }
 
 export interface TableStats {
@@ -88,14 +109,21 @@ class AdminStatsService {
   ): Promise<PremiumStats> {
     try {
       // ✅ SSOT: Usar BusinessService.getPremiumBusinessesCount()
-      const premiumCount = await BusinessService.getPremiumBusinessesCount();
+      const total = assertCount(totalBusinesses, "totalBusinesses");
+      const premiumCount = assertCount(
+        await BusinessService.getPremiumBusinessesCount(),
+        "premiumBusinesses",
+      );
+      if (premiumCount > total) {
+        throw new Error(
+          "AdminStatsService: empresas premium acima do total de empresas",
+        );
+      }
 
       return {
         total: premiumCount,
         percentage:
-          totalBusinesses > 0
-            ? Math.round((premiumCount / totalBusinesses) * 100)
-            : 0,
+          total > 0 ? Math.round((premiumCount / total) * 100) : null,
       };
     } catch (error) {
       logger.error("Error fetching premium business stats", error as Error, {
@@ -140,15 +168,15 @@ class AdminStatsService {
       ]);
 
       const stats: TableStats = {
-        businesses: businessesCount,
-        professionals: professionalsCount,
-        classifieds: classifiedsCount,
-        events: eventsCount,
-        posts: postsCount,
-        profiles: profilesCount,
-        comments: commentsCount,
-        drivers: mobilityStats.total_drivers,
-        ride_requests: mobilityStats.total_rides,
+        businesses: assertCount(businessesCount, "businesses"),
+        professionals: assertCount(professionalsCount, "professionals"),
+        classifieds: assertCount(classifiedsCount, "classifieds"),
+        events: assertCount(eventsCount, "events"),
+        posts: assertCount(postsCount, "posts"),
+        profiles: assertCount(profilesCount, "profiles"),
+        comments: assertCount(commentsCount, "comments"),
+        drivers: assertCount(mobilityStats?.total_drivers, "drivers"),
+        ride_requests: assertCount(mobilityStats?.total_rides, "ride_requests"),
       };
 
       return stats;
@@ -170,8 +198,9 @@ class AdminStatsService {
    */
   async getTableStatsWithTrends(currentPeriodDays: number = 7): Promise<{
     stats: TableStats;
-    trends: Record<string, { value: number; direction: "up" | "down" | "neutral" }>;
+    trends: Record<string, StatTrend>;
   }> {
+    assertWindowDays(currentPeriodDays);
     try {
       // Buscar contagens atuais
       const currentStats = await this.getTableStats();
@@ -219,9 +248,15 @@ class AdminStatsService {
       ]);
 
       // Calcular tendências
-      const calculateTrend = (current: number, previous: number) => {
+      const calculateTrend = (currentRaw: number, previousRaw: number): StatTrend => {
+        const current = assertCount(currentRaw, "trend.current");
+        const previous = assertCount(previousRaw, "trend.previous");
         if (previous === 0) {
-          return { value: current > 0 ? 100 : 0, direction: current > 0 ? "up" as const : "neutral" as const };
+          // Sem base anterior nao ha percentual: 0->N e "novo" (null),
+          // nunca os 100% inventados de antes. 0->0 e 0% real.
+          return current > 0
+            ? { value: null, direction: "up" as const }
+            : { value: 0, direction: "neutral" as const };
         }
         const change = ((current - previous) / previous) * 100;
         return {
@@ -230,14 +265,16 @@ class AdminStatsService {
         };
       };
 
-      const trends = {
-        businesses: calculateTrend(currBusinesses, prevBusinesses),
-        professionals: calculateTrend(currProfessionals, prevProfessionals),
-        classifieds: calculateTrend(currClassifieds, prevClassifieds),
-        events: calculateTrend(currEvents, prevEvents),
-        posts: calculateTrend(currPosts, prevPosts),
-        profiles: calculateTrend(currProfiles, prevProfiles),
-      };
+      const trends = Object.fromEntries(
+        Object.entries({
+          businesses: calculateTrend(currBusinesses, prevBusinesses),
+          professionals: calculateTrend(currProfessionals, prevProfessionals),
+          classifieds: calculateTrend(currClassifieds, prevClassifieds),
+          events: calculateTrend(currEvents, prevEvents),
+          posts: calculateTrend(currPosts, prevPosts),
+          profiles: calculateTrend(currProfiles, prevProfiles),
+        }).filter(([, trend]) => trend !== null),
+      ) as Record<string, { value: number; direction: "up" | "down" | "neutral" }>;
 
       return { stats: currentStats, trends };
     } catch (error) {
@@ -245,9 +282,9 @@ class AdminStatsService {
         service: "AdminStatsService",
         method: "getTableStatsWithTrends",
       });
-      // Retornar stats sem trends em caso de erro
-      const stats = await this.getTableStats();
-      return { stats, trends: {} };
+      // Erro nao e "stats sem tendencia": o fallback antigo ainda
+      // re-consultava tudo e escondia a falha atras de trends {}.
+      throw error;
     }
   }
 
@@ -266,6 +303,7 @@ class AdminStatsService {
    * `days` baldes de dia local, terminando hoje (inclusive).
    */
   async getActivity(days = 30): Promise<ActivityData[]> {
+    assertWindowDays(days);
     try {
       // Janela [primeiro dia 00:00 local, amanhã 00:00 local)
       const end = new Date();
@@ -301,8 +339,18 @@ class AdminStatsService {
         field: "posts" | "users" | "businesses" | "eventos" | "classificados",
       ) => {
         dates.forEach((iso) => {
-          const entry = map.get(localDayKey(new Date(iso)));
-          if (entry) entry[field]++;
+          const parsed = new Date(iso);
+          const entry = Number.isNaN(parsed.getTime())
+            ? undefined
+            : map.get(localDayKey(parsed));
+          // Data invalida ou fora da janela pedida e payload quebrado:
+          // descartar em silencio subcontaria a serie como se fosse real.
+          if (!entry) {
+            throw new Error(
+              `AdminStatsService: data de atividade invalida ou fora da janela (${field})`,
+            );
+          }
+          entry[field]++;
         });
       };
 
@@ -318,7 +366,9 @@ class AdminStatsService {
         service: "AdminStatsService",
         method: "getActivity",
       });
-      return [];
+      // Erro nao e periodo sem atividade: [] fazia o grafico e o
+      // analytics afirmarem zero acoes e matava o erro+retry das telas.
+      throw error;
     }
   }
 
@@ -334,6 +384,9 @@ class AdminStatsService {
    * @returns Array com atividades recentes ordenadas por data
    */
   async getRecentActivity(limit = 10): Promise<RecentActivity[]> {
+    if (!Number.isInteger(limit) || limit <= 0) {
+      throw new Error("AdminStatsService: limite de atividades invalido");
+    }
     try {
       const recent: RecentActivity[] = [];
 
@@ -408,6 +461,16 @@ class AdminStatsService {
         });
       });
 
+      // Data invalida ordenaria com NaN (ordem arbitraria vendida como
+      // "mais recente"): payload quebrado rejeita, nao se disfarca.
+      for (const item of recent) {
+        if (Number.isNaN(new Date(item.date).getTime())) {
+          throw new Error(
+            `AdminStatsService: atividade recente sem data valida (${item.type})`,
+          );
+        }
+      }
+
       // Ordenar por data (mais recente primeiro) e limitar
       return recent
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
@@ -417,7 +480,8 @@ class AdminStatsService {
         service: "AdminStatsService",
         method: "getRecentActivity",
       });
-      return [];
+      // Erro nao e "nenhuma atividade recente".
+      throw error;
     }
   }
 }

@@ -50,7 +50,6 @@ export const AdminAssinaturas = lazy(() =>
 );
 export const AdminRoles = lazy(() => import("@/modules/admin/pages/AdminRoles"));
 export const AdminPricing = lazy(() => import("@/modules/admin/pages/AdminPricing"));
-export const AdminBranding = lazy(() => import("@/modules/admin/pages/AdminBranding"));
 export const AdminMensagens = lazy(() => import("@/modules/admin/pages/AdminMensagens"));
 export const AdminNotifications = lazy(() =>
   import("@/modules/admin/pages/AdminNotifications"),
@@ -69,9 +68,6 @@ export const AdminIdentidade = lazy(() =>
   import("@/core/admin/identity/pages/AdminIdentidadePage"),
 );
 export const AdminMapa = lazy(() => import("@/modules/admin/pages/AdminMapa"));
-export const AdminConfiguracoes = lazy(() =>
-  import("@/modules/admin/pages/AdminConfiguracoes"),
-);
 export const AdminOperacoes = lazy(() =>
   import("@/modules/admin/pages/AdminOperacoes"),
 );

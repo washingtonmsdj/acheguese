@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV_SECTIONS } from "@/modules/admin/config/adminNavigation.config";
 import {
+  ADMIN_NAV_SECTIONS,
+  resolveAdminNavPath,
+} from "@/modules/admin/config/adminNavigation.config";
+import {
+  ADMIN_PANEL_SCOPE,
   filterAdminNavigationSections,
+  isAdminPanelEnabled,
   isAdminSurfaceEnabled,
-} from "../adminSurfaceScope";
+  type AdminPanelKey,
+} from "@/shared/config/adminSurfaceScope";
 
 describe("adminSurfaceScope", () => {
   it("inherits product and capability lifecycle for admin surfaces", () => {
@@ -38,6 +44,9 @@ describe("adminSurfaceScope", () => {
     expect(visibleIds).toContain("gastronomia");
     expect(visibleIds).toContain("services");
     expect(visibleIds).toContain("eventos");
+    expect(visibleIds).toContain("locations");
+    expect(visibleIds).not.toContain("configuracoes");
+    expect(visibleIds).not.toContain("motoboy-operacoes");
 
     for (const pausedId of [
       "classificados",
@@ -60,5 +69,39 @@ describe("adminSurfaceScope", () => {
     ]) {
       expect(visibleIds).not.toContain(pausedId);
     }
+  });
+
+  it("gates embedded panels of paused modules inside live aggregator surfaces", () => {
+    // operacoes/moderacao são platform (vivas), mas os painéis de
+    // Mobilidade/Comunidade herdam o lifecycle pausado dos módulos donos.
+    expect(isAdminSurfaceEnabled("operacoes")).toBe(true);
+    expect(isAdminSurfaceEnabled("moderacao")).toBe(true);
+
+    expect(isAdminPanelEnabled("operacoes.mobility-rollout")).toBe(false);
+    expect(isAdminPanelEnabled("moderacao.community-rpc")).toBe(false);
+    expect(isAdminPanelEnabled("moderacao.community-content")).toBe(false);
+
+    expect(isAdminPanelEnabled("operacoes.diagnostics")).toBe(true);
+    expect(isAdminPanelEnabled("moderacao.federated")).toBe(true);
+    expect(isAdminPanelEnabled("moderacao.trust")).toBe(true);
+    expect(isAdminPanelEnabled("moderacao.trust-log")).toBe(true);
+  });
+
+  it("fails closed on an unknown admin panel key", () => {
+    expect(() =>
+      isAdminPanelEnabled("operacoes.inexistente" as AdminPanelKey),
+    ).toThrow(/ADMIN_PANEL_SCOPE/);
+    expect(Object.keys(ADMIN_PANEL_SCOPE)).toHaveLength(7);
+  });
+
+  it("resolves internal admin links from the navigation SSOT only", () => {
+    expect(resolveAdminNavPath("locations")).toBe("/admin/locations");
+    expect(resolveAdminNavPath("motoboy-operacoes")).toBe(
+      "/admin/motoboy-operacoes",
+    );
+    // Superfície duplicada removida: sem nav, sem rota, sem alias.
+    expect(() => resolveAdminNavPath("configuracoes")).toThrow(
+      /ADMIN_NAV_SECTIONS/,
+    );
   });
 });

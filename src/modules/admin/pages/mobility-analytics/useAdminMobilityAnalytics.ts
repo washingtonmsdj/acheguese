@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { AdminMobilityAnalyticsDriverReadService } from "@/core/admin/services/AdminMobilityAnalyticsDriverReadService";
 import { AdminMobilityAnalyticsReadService } from "@/core/admin/services/AdminMobilityAnalyticsReadService";
@@ -167,7 +167,7 @@ const buildStats = (
   const avgRating =
     ratings.length > 0
       ? ratings.reduce((sum, rating) => sum + rating.rating, 0) / ratings.length
-      : 0;
+      : null;
   const resolutionCount = resolvedRides.length;
 
   return {
@@ -188,17 +188,19 @@ const buildStats = (
       verifiedDrivers: verified.length,
       unverifiedDrivers: unverified.length,
       completedValue,
-      avgRating: Math.round(avgRating * 10) / 10,
+      avgRating: avgRating === null ? null : Math.round(avgRating * 10) / 10,
       verificationRate:
-        drivers.length > 0 ? Math.round((verified.length / drivers.length) * 100) : 0,
+        drivers.length > 0
+          ? Math.round((verified.length / drivers.length) * 100)
+          : null,
       completionRate:
         resolutionCount > 0
           ? Math.round((completedRides.length / resolutionCount) * 100)
-          : 0,
+          : null,
       cancellationRate:
         resolutionCount > 0
           ? Math.round((cancelledRides.length / resolutionCount) * 100)
-          : 0,
+          : null,
     },
   };
 };
@@ -208,6 +210,9 @@ export function useAdminMobilityAnalytics(days: number, enabled: boolean) {
   const [dailyData, setDailyData] = useState<DailyData[]>([]);
   const [topDrivers, setTopDrivers] = useState<TopDriverAnalytics[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
+  const refetch = useCallback(() => setReloadCount((count) => count + 1), []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -216,6 +221,7 @@ export function useAdminMobilityAnalytics(days: number, enabled: boolean) {
 
     async function loadData() {
       setLoading(true);
+      setError(null);
       try {
         const startDate = new Date();
         startDate.setHours(0, 0, 0, 0);
@@ -250,8 +256,15 @@ export function useAdminMobilityAnalytics(days: number, enabled: boolean) {
         setStats(nextStats);
         setDailyData(buildDailyData(windowRides, days));
         setTopDrivers(buildTopDrivers(completedRides, rankingDrivers));
-      } catch (error) {
-        logger.error("Error loading mobilidade analytics:", error);
+      } catch (loadError) {
+        logger.error("Error loading mobilidade analytics:", loadError);
+        // Erro nunca vira tela em branco nem metrica zerada: a pagina
+        // mostra estado de erro (sem dados) ou aviso de desatualizado.
+        if (isMounted) {
+          setError(
+            loadError instanceof Error ? loadError : new Error(String(loadError)),
+          );
+        }
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -264,7 +277,7 @@ export function useAdminMobilityAnalytics(days: number, enabled: boolean) {
     return () => {
       isMounted = false;
     };
-  }, [days, enabled]);
+  }, [days, enabled, reloadCount]);
 
-  return { stats, dailyData, topDrivers, loading };
+  return { stats, dailyData, topDrivers, loading, error, refetch };
 }

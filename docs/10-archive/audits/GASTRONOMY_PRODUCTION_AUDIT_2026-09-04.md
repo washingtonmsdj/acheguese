@@ -25,7 +25,7 @@ Gastronomia permanece **paused** no lifecycle do MVP atual. Implementação pres
 
 Autoridades vigentes:
 
-- `src/app/config/productModuleRegistry.ts` — lifecycle do domínio;
+- `src/shared/config/productModuleRegistry.ts` — lifecycle do domínio;
 - `src/modules/business/gastronomy/README.md` — contrato vivo do módulo preservado;
 - `docs/FEATURE-MAP.md` — escopo funcional atual;
 - `docs/08-roadmap/EXECUCAO_MAIN_ONLY.md` — SSOT operacional do release.

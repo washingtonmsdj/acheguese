@@ -16,8 +16,8 @@ describe("paused Edge runtime rollout", () => {
     // Billing surface now resolves through the lifecycle registry, where
     // the module is paused and any non-active status fails closed.
     expect(launchScope).toContain('billing: isProductModuleEnabled("billing")');
-    const productModules = read("src/app/config/productModuleRegistry.ts");
-    const lifecycle = read("src/app/config/lifecycleRegistry.ts");
+    const productModules = read("src/shared/config/productModuleRegistry.ts");
+    const lifecycle = read("src/shared/config/lifecycleRegistry.ts");
     expect(productModules).toContain('billing: { status: "paused" }');
     expect(lifecycle).toContain('if (config.status !== "active") return false;');
     expect(productionEnv).toMatch(

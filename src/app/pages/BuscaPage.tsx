@@ -40,8 +40,8 @@ import {
   TerritorySurface,
   TerritoryTopbar,
 } from "@/app/components/territory-vivo";
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
-import type { ProductModuleKey } from "@/app/config/productModuleRegistry";
+import { isProductModuleEnabled } from "@/shared/config/lifecycleRegistry";
+import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 import { getActiveSearchProviderBuckets } from "@/app/config/searchProviderScope";
 import { useModuleTerritoryFilter } from "@/core/location/hooks/useModuleTerritoryFilter";
 import { usePublicBrowsingCity } from "@/core/location/hooks/usePublicBrowsingCity";

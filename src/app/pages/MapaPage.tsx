@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   getActiveMapLayerProviderIds,
 } from "@/app/config/mapLayerProviderScope";
-import { isPlatformCapabilityEnabled } from "@/app/config/lifecycleRegistry";
+import { isPlatformCapabilityEnabled } from "@/shared/config/lifecycleRegistry";
 import MapaPageV4, {
   type MapaPageV4Props,
 } from "@/core/maps/pages/MapaPageV4";

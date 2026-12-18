@@ -73,9 +73,18 @@ describe("VerificationAdminService", () => {
   it("routes listing and review through the administrative Edge broker", async () => {
     mocks.invoke
       .mockResolvedValueOnce({ data: { items: [], total: 0 }, error: null })
-      .mockResolvedValueOnce({ data: { verification: {} }, error: null });
+      .mockResolvedValueOnce({
+        data: {
+          verification: {
+            id: VERIFICATION_ID,
+            profile_id: PROFILE_ID,
+            status: "rejected",
+          },
+        },
+        error: null,
+      });
 
-    await expect(VerificationAdminService.list("pending")).resolves.toEqual([]);
+    await expect(VerificationAdminService.list("pending")).resolves.toEqual({ items: [], total: 0 });
     await VerificationAdminService.review(
       VERIFICATION_ID,
       "reject",
@@ -96,7 +105,16 @@ describe("VerificationAdminService", () => {
   });
 
   it("sends a mandatory audit reason when revoking an approval", async () => {
-    mocks.invoke.mockResolvedValue({ data: { verification: {} }, error: null });
+    mocks.invoke.mockResolvedValue({
+      data: {
+        verification: {
+          id: VERIFICATION_ID,
+          profile_id: PROFILE_ID,
+          status: "revoked",
+        },
+      },
+      error: null,
+    });
 
     await VerificationAdminService.review(
       VERIFICATION_ID,

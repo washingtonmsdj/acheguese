@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRODUCT_MODULE_REGISTRY } from "@/app/config/productModuleRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "@/shared/config/productModuleRegistry";
 import { centralRoutes } from "@/core/routing/config/centralRoutes";
 import {
   isPublicRuntimeRoute,

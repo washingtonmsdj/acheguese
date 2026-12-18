@@ -134,7 +134,11 @@ describe("classificados denuncia/residuos onda 280", () => {
     const fed = read(
       "src/modules/admin/components/moderation/FederatedModerationQueue.tsx",
     );
-    expect(fed).toContain("/admin/classificados/denuncias#denuncias-anuncios");
+    // Rota deriva do registry SSOT (superficie classificados-denuncias)
+    // com a ancora da secao de anuncios preservada.
+    expect(fed).toContain('"classificados-denuncias"');
+    expect(fed).toContain("#denuncias-anuncios");
+    expect(fed).not.toContain('"/admin/classificados/denuncias');
     const trust = read("src/core/admin/components/TrustEventQueueCard.tsx");
     expect(trust).toContain(
       "/admin/classificados/denuncias#denuncias-comentarios",

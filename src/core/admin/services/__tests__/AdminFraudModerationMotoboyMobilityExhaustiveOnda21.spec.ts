@@ -42,9 +42,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // o painel passa 50 explicitamente) e `getRideSummaries`
 // (leitura pelos ids dos alertas exibidos, conjunto limitado
 // pelo proprio chamador); `AdminVagasRuntimeService` e so o
-// re-export de `AdminVagasService`, esgotado na onda 18;
-// `SiteSettingsService` le via broker RPC de configuracoes
-// (conjunto fixo de chaves, sem leitura de conjunto no cliente).
+// re-export de `AdminVagasService`, esgotado na onda 18.
+// (SiteSettings/branding removido do client na onda 281: write-only,
+// sem consumidor publico possivel client-only.)
 //
 // O fake emula a semantica do PostgREST por tabela sobre
 // datasets em memoria — inclusive o teto padrao de 1000 linhas

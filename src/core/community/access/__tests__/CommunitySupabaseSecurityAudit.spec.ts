@@ -344,7 +344,7 @@ describe("community supabase security audit", () => {
     );
     const launchScope = readProjectFile("src/app/config/launchScope.ts");
     const productRegistry = readProjectFile(
-      "src/app/config/productModuleRegistry.ts",
+      "src/shared/config/productModuleRegistry.ts",
     );
 
     expect(hardening).toContain(
@@ -563,9 +563,6 @@ describe("community supabase security audit", () => {
     const publicRpcRetirement = readProjectFile(
       "supabase/migrations/20260918122241_retire_public_get_site_setting_rpc.sql",
     );
-    const service = readProjectFile(
-      "src/core/admin/services/SiteSettingsService.ts",
-    );
 
     expect(tableReadRetirement).toContain(
       'DROP POLICY IF EXISTS "site_settings_select_public"',
@@ -579,9 +576,8 @@ describe("community supabase security audit", () => {
     expect(publicRpcRetirement).toContain("FROM PUBLIC, anon, authenticated");
     expect(publicRpcRetirement).toContain("TO service_role");
 
-    expect(service).toContain('"admin-site-settings-rpc"');
-    expect(service).not.toContain('"get_site_setting"');
-    expect(service).not.toContain("siteSettingsRpc");
+    // Onda 281: nenhum caller client de site_settings; fronteira
+    // admin/service-role acima e a unica superficie restante (server).
   });
 
   it("keeps public territorial descendant lookup invoker-scoped", () => {

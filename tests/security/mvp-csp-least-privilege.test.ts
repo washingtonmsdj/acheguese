@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRODUCT_MODULE_REGISTRY } from "../../src/app/config/productModuleRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "../../src/shared/config/productModuleRegistry";
 import { CSP_DIRECTIVES, generateCSPString } from "../../src/shared/config/security.config";
 
 const ADVERTISING_ORIGINS = [

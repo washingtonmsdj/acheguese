@@ -71,9 +71,9 @@ Não criar redirect, alias, placeholder funcional ou rota paralela para um owner
 
 Toda visibilidade deriva do registry/lifecycle. Owners executáveis:
 
-- `src/app/config/productModuleRegistry.ts`;
-- `src/app/config/platformCapabilityRegistry.ts`;
-- `src/app/config/lifecycleRegistry.ts`;
+- `src/shared/config/productModuleRegistry.ts`;
+- `src/shared/config/platformCapabilityRegistry.ts`;
+- `src/shared/config/lifecycleRegistry.ts`;
 - `src/app/config/launchScope.ts` apenas como projeção/compatibilidade de superfície.
 
 ## 8. Regra de preservação pós-MVP

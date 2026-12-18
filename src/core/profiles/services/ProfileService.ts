@@ -435,7 +435,7 @@ export class ProfileService {
 
     return result.data?.cleared ?? false;
   }
-  async getSuspendedUsers(limit = 100): Promise<
+  async getSuspendedUsers(): Promise<
     Array<{
       id: string;
       name: string;
@@ -446,7 +446,7 @@ export class ProfileService {
       reputation: number;
     }>
   > {
-    return getSuspendedUsersQuery(limit);
+    return getSuspendedUsersQuery();
   }
   // SSOT: metodos auxiliares para dados complementares de perfil
   async getUserRoles(userId: string): Promise<string[]> {

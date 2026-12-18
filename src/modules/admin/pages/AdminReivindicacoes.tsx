@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { adminBusinessService } from "@/core/admin";
+import { AdminErrorState } from "@/core/admin/components";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
 import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
@@ -113,18 +114,15 @@ export default function AdminReivindicacoes() {
   const [filter, setFilter] = useState<ClaimFilter>("pendente");
   const [processing, setProcessing] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchClaims = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await adminBusinessService.getBusinessClaims(
         filter !== "todos" ? filter : undefined,
       );
-      if (!data) {
-        toast.error("Não foi possível carregar as reivindicações.");
-        setClaims([]);
-        return;
-      }
 
       const enriched = await Promise.all(
         (data as BusinessClaimRecord[]).map(async (claim) => {
@@ -148,8 +146,9 @@ export default function AdminReivindicacoes() {
 
       setClaims(enriched);
     } catch {
-      setClaims([]);
-      toast.error("Não foi possível carregar as reivindicações.");
+      // Erro não é lista vazia: mantém o que já estava na tela e oferece
+      // retry explícito em vez de "nenhuma reivindicação encontrada".
+      setLoadError("Não foi possível carregar as reivindicações.");
     } finally {
       setLoading(false);
     }
@@ -255,12 +254,26 @@ export default function AdminReivindicacoes() {
         )}
       </div>
 
+      {loadError && claims.length > 0 ? (
+        <AdminErrorState
+          title="Falha ao atualizar reivindicações"
+          description={loadError}
+          onRetry={() => void fetchClaims()}
+        />
+      ) : null}
+
       {loading ? (
         <div className="space-y-3" role="status" aria-label="Carregando reivindicações">
           {[1, 2, 3].map((item) => (
             <Skeleton key={item} className="h-28 w-full rounded-xl" />
           ))}
         </div>
+      ) : loadError ? (
+        <AdminErrorState
+          title="Falha ao carregar reivindicações"
+          description={loadError}
+          onRetry={() => void fetchClaims()}
+        />
       ) : claims.length === 0 ? (
         <div className="py-16 text-center text-muted-foreground">
           <Building2 className="mx-auto mb-2 h-10 w-10 opacity-40" aria-hidden="true" />

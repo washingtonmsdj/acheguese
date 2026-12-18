@@ -135,7 +135,7 @@ No estado atual, módulo pausado precisa permanecer ausente de navegação, pref
 
 O registry de apresentação é `src/core/navigation/territoryNavigationModes.ts`
 e o lifecycle de produto pertence a
-`src/app/config/productModuleRegistry.ts`.
+`src/shared/config/productModuleRegistry.ts`.
 
 Os seis destinos primários do MVP são:
 

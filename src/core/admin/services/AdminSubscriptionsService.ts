@@ -27,6 +27,29 @@ type AdminSubscriptionsDbClient = {
 };
 
 const db = supabase as unknown as AdminSubscriptionsDbClient;
+
+// Leituras agregadas/listas deste painel precisam do conjunto inteiro:
+// consulta unica sem range sofre o teto padrao do PostgREST (1000 linhas)
+// e os numeros mentem em silencio. Pagina ate esgotar (ordem estavel
+// definida pelo chamador, com desempate por id); erro em qualquer pagina
+// rejeita — erro nao vira zero/vazio nem numero parcial disfarcado.
+const EXHAUSTIVE_PAGE_SIZE = 1000;
+
+async function fetchAllRows<TRow>(
+  buildQuery: () => TableClient<TRow>,
+): Promise<TRow[]> {
+  const rows: TRow[] = [];
+  for (let from = 0; ; from += EXHAUSTIVE_PAGE_SIZE) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + EXHAUSTIVE_PAGE_SIZE - 1,
+    );
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < EXHAUSTIVE_PAGE_SIZE) return rows;
+  }
+}
 // Centavos de assinatura fail-closed: só inteiro finito >= 0 é dinheiro;
 // NaN/negativo/fracionado vira ausência (não sombreia o campo válido).
 function validAmountCents(value: unknown): number | null {
@@ -167,13 +190,15 @@ function mapSubscriptionListItem(row: SubscriptionRowWithUser): SubscriptionList
 class AdminSubscriptionsServiceClass {
   async getStats(): Promise<SubscriptionStats> {
     try {
-      const { data, error } = await db
-        .from<UserSubscriptionRow>("user_subscriptions")
-        .select("*");
+      const data = await fetchAllRows<UserSubscriptionRow>(() =>
+        db
+          .from<UserSubscriptionRow>("user_subscriptions")
+          .select("*")
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
+      );
 
-      if (error) throw error;
-
-      const subscriptions = (data ?? []).map(mapSubscription);
+      const subscriptions = data.map(mapSubscription);
       const now = new Date();
       const stats: SubscriptionStats = {
         total: subscriptions.length,
@@ -279,45 +304,65 @@ class AdminSubscriptionsServiceClass {
       const futureDate = new Date();
       futureDate.setDate(futureDate.getDate() + daysAhead);
 
-      const { data, error } = await db
-        .from<SubscriptionRowWithUser>("user_subscriptions")
-        .select(`
+      const data = await fetchAllRows<SubscriptionRowWithUser>(() =>
+        db
+          .from<SubscriptionRowWithUser>("user_subscriptions")
+          .select(`
           *,
           user:auth.users!user_id(
             id,
             email
           )
         `)
-        .eq("status_v2", "active")
-        .not("current_period_end", "is", null)
-        .gte("current_period_end", now.toISOString())
-        .lte("current_period_end", futureDate.toISOString())
-        .order("current_period_end", { ascending: true });
-
-      if (error) throw error;
-      return (data ?? []).map(mapSubscriptionListItem);
+          .eq("status_v2", "active")
+          .not("current_period_end", "is", null)
+          .gte("current_period_end", now.toISOString())
+          .lte("current_period_end", futureDate.toISOString())
+          .order("current_period_end", { ascending: true })
+          .order("id", { ascending: true }),
+      );
+      return data.map(mapSubscriptionListItem);
     } catch (error) {
       logger.error("AdminSubscriptionsService.getExpiringSubscriptions", error as Error, {
         daysAhead,
       });
-      return [];
+      throw error;
     }
   }
 
   async getRevenueByPeriod(startDate: string, endDate: string) {
     try {
-      const { data, error } = await db
-        .from<
-          Pick<
-            UserSubscriptionRow,
-            "price_cents" | "amount_cents" | "created_at" | "plan_code" | "plan_type"
-          >
-        >("user_subscriptions")
-        .select("price_cents, amount_cents, created_at, plan_code, plan_type")
-        .gte("created_at", startDate)
-        .lte("created_at", endDate);
-
-      if (error) throw error;
+      const data = await fetchAllRows<
+        Pick<
+          UserSubscriptionRow,
+          | "id"
+          | "price_cents"
+          | "amount_cents"
+          | "created_at"
+          | "plan_code"
+          | "plan_type"
+        >
+      >(() =>
+        db
+          .from<
+            Pick<
+              UserSubscriptionRow,
+              | "id"
+              | "price_cents"
+              | "amount_cents"
+              | "created_at"
+              | "plan_code"
+              | "plan_type"
+            >
+          >("user_subscriptions")
+          .select(
+            "id, price_cents, amount_cents, created_at, plan_code, plan_type",
+          )
+          .gte("created_at", startDate)
+          .lte("created_at", endDate)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
+      );
 
       const revenue = {
         total: 0,
@@ -327,7 +372,7 @@ class AdminSubscriptionsServiceClass {
       const byPlanCounter = new Map<string, number>();
       const byMonthCounter = new Map<string, number>();
 
-      for (const row of data ?? []) {
+      for (const row of data) {
         const amountCents =
           validAmountCents(row.price_cents) ??
           validAmountCents(row.amount_cents) ??
@@ -350,7 +395,7 @@ class AdminSubscriptionsServiceClass {
         startDate,
         endDate,
       });
-      return { total: 0, byPlan: {}, byMonth: {} };
+      throw error;
     }
   }
 
@@ -359,16 +404,18 @@ class AdminSubscriptionsServiceClass {
       const startDate = new Date();
       startDate.setMonth(startDate.getMonth() - months);
 
-      const { data, error } = await db
-        .from<Pick<UserSubscriptionRow, "status_v2" | "status" | "canceled_at">>(
-          "user_subscriptions",
-        )
-        .select("status_v2, status, canceled_at")
-        .gte("created_at", startDate.toISOString());
-
-      if (error) throw error;
-
-      const subscriptions = data ?? [];
+      const subscriptions = await fetchAllRows<
+        Pick<UserSubscriptionRow, "id" | "status_v2" | "status" | "canceled_at">
+      >(() =>
+        db
+          .from<
+            Pick<UserSubscriptionRow, "id" | "status_v2" | "status" | "canceled_at">
+          >("user_subscriptions")
+          .select("id, status_v2, status, canceled_at")
+          .gte("created_at", startDate.toISOString())
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
+      );
       const total = subscriptions.length;
       const cancelled = subscriptions.filter(
         (subscription) =>
@@ -383,7 +430,7 @@ class AdminSubscriptionsServiceClass {
       };
     } catch (error) {
       logger.error("AdminSubscriptionsService.getChurnRate", error as Error, { months });
-      return { churnRate: 0, totalSubscriptions: 0, cancelledSubscriptions: 0 };
+      throw error;
     }
   }
 }

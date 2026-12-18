@@ -21,13 +21,29 @@ import {
 } from "@/shared/components/ui/dialog";
 import { useToast } from "@/shared/hooks/use-toast";
 import { cn } from "@/shared/utils/cn";
-import { useSessionContext } from "@/core/session";
 import {
   AdminUserService,
   type AdminUser,
   type AdminUserProfile,
 } from "@/core/admin/services/AdminUserService";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/shared/components/ui/select";
+import {
+  ADMIN_USER_PROFILE_TYPE_OPTIONS,
+  ADMIN_USER_STATUS_OPTIONS,
+  ALL_PROFILE_TYPES,
+  adminUsersEmptyMessage,
+  filterAdminUsers,
+  hasActiveAdminUserFilters,
+  type AdminUserStatusFilter,
+} from "./AdminUsuarios.model";
+import {
+  ADMIN_USER_SEARCH_MAX_LENGTH,
+  normalizeAdminUserSearch,
+  resolveAdminUserListState,
+} from "./adminUsuariosListState";
 
 const PAGE_SIZE = 20;
 
@@ -57,20 +73,21 @@ function fmt(date: string | null) {
 // ─── Página principal ────────────────────────────────────────────────────────
 
 export default function AdminUsuarios() {
-  const { activeProfile } = useSessionContext();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
-  const [filter, setFilter] = useState<"all" | "verified" | "suspended" | "admin">("all");
+  const [filter, setFilter] = useState<AdminUserStatusFilter>("all");
+  const [profileType, setProfileType] = useState<string>(ALL_PROFILE_TYPES);
   const [suspendDialogUser, setSuspendDialogUser] = useState<AdminUser | null>(null);
   const [suspendReason, setSuspendReason] = useState("");
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["admin-users", page, search],
-    queryFn: () => AdminUserService.listUsers(page, PAGE_SIZE, search || undefined),
+  const normalizedSearch = normalizeAdminUserSearch(search);
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
+    queryKey: ["admin-users", page, normalizedSearch ?? ""],
+    queryFn: () => AdminUserService.listUsers(page, PAGE_SIZE, normalizedSearch),
     staleTime: 30_000,
   });
 
@@ -78,19 +95,60 @@ export default function AdminUsuarios() {
     queryClient.invalidateQueries({ queryKey: ["admin-users"] });
   }, [queryClient]);
 
-  const users = (data?.users ?? []).filter((u) => {
-    if (filter === "verified") return u.primary_profile.verified;
-    if (filter === "suspended") return u.primary_profile.is_suspended;
-    if (filter === "admin") return u.roles.some((r) => ["admin", "super_admin"].includes(r));
-    return true;
-  });
+  // Recarrega o detalhe aberto após uma mutação. Falha de recarga não
+  // pode deixar o painel exibindo o estado anterior como se fosse o
+  // atual: avisa e mantém o detalhe marcado como desatualizado pelo
+  // toast. `null` é só "não encontrado" — fecha o detalhe obsoleto.
+  const refreshSelectedUser = useCallback(
+    (userId: string) => {
+      AdminUserService.getUserById(userId)
+        .then((u) => {
+          if (u) {
+            setSelectedUser(u);
+          } else {
+            setSelectedUser(null);
+            toast({
+              title: "Usuário não encontrado",
+              description: "O detalhe aberto foi fechado porque a conta não existe mais.",
+              variant: "destructive",
+            });
+          }
+        })
+        .catch((e: unknown) =>
+          toast({
+            title: "Detalhe não atualizado",
+            description: getFriendlyErrorMessage(
+              e,
+              "A ação foi aplicada, mas não foi possível recarregar o detalhe — ele pode estar desatualizado.",
+            ),
+            variant: "destructive",
+          }),
+        );
+    },
+    [toast],
+  );
 
-  const stats = {
-    total: data?.total ?? 0,
-    verified: data?.users.filter((u) => u.primary_profile.verified).length ?? 0,
-    suspended: data?.users.filter((u) => u.primary_profile.is_suspended).length ?? 0,
-    admins: data?.users.filter((u) => u.roles.some((r) => ["admin", "super_admin"].includes(r))).length ?? 0,
+  // Filtros incidem só sobre a página carregada (sem filtro server-side);
+  // o estado resolvido sinaliza esse escopo e nunca converte
+  // erro/loading em contagem 0.
+  const users = filterAdminUsers(data?.users ?? [], filter, profileType);
+  const filtersActive = hasActiveAdminUserFilters(search, filter, profileType);
+  const clearFilters = () => {
+    setSearch("");
+    setFilter("all");
+    setProfileType(ALL_PROFILE_TYPES);
+    setPage(0);
   };
+  const listState = resolveAdminUserListState({
+    isLoading,
+    hasError: Boolean(error),
+    data,
+    page,
+    pageSize: PAGE_SIZE,
+    filter: filter !== "all" || profileType !== ALL_PROFILE_TYPES ? filter : "all",
+    filteredCount: users.length,
+  });
+  const stats = listState.stats;
 
   const suspendMutation = useMutation({
     mutationFn: ({ userId, reason }: { userId: string; reason: string }) => {
@@ -104,7 +162,7 @@ export default function AdminUsuarios() {
       setSuspendReason("");
       refetchList();
       if (selectedUser?.user_id === vars.userId) {
-        AdminUserService.getUserById(vars.userId).then((u) => u && setSelectedUser(u));
+        refreshSelectedUser(vars.userId);
       }
     },
     onError: (e: unknown) =>
@@ -121,7 +179,7 @@ export default function AdminUsuarios() {
       toast({ title: "Suspensão removida" });
       refetchList();
       if (selectedUser?.user_id === userId) {
-        AdminUserService.getUserById(userId).then((u) => u && setSelectedUser(u));
+        refreshSelectedUser(userId);
       }
     },
     onError: (e: unknown) =>
@@ -138,7 +196,7 @@ export default function AdminUsuarios() {
       toast({ title: "Perfil verificado" });
       refetchList();
       if (selectedUser) {
-        AdminUserService.getUserById(selectedUser.user_id).then((u) => u && setSelectedUser(u));
+        refreshSelectedUser(selectedUser.user_id);
       }
     },
     onError: (e: unknown) =>
@@ -149,7 +207,7 @@ export default function AdminUsuarios() {
       }),
   });
 
-  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+  const { totalPages } = listState;
 
   return (
     <div className="space-y-5">
@@ -168,10 +226,10 @@ export default function AdminUsuarios() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {([
-          { key: "all",       label: "Total",      value: stats.total,     icon: Users,  color: "text-foreground"   },
-          { key: "verified",  label: "Verificados", value: stats.verified,  icon: Shield, color: "text-green-500"    },
-          { key: "suspended", label: "Suspensos",   value: stats.suspended, icon: Ban,    color: "text-destructive"  },
-          { key: "admin",     label: "Admins",      value: stats.admins,    icon: Crown,  color: "text-primary"      },
+          { key: "all",       label: "Total",       value: stats.total,           scope: normalizedSearch ? "para a busca" : "contas", icon: Users,  color: "text-foreground"   },
+          { key: "verified",  label: "Verificados", value: stats.verifiedOnPage,  scope: "nesta página", icon: Shield, color: "text-green-500"    },
+          { key: "suspended", label: "Suspensos",   value: stats.suspendedOnPage, scope: "nesta página", icon: Ban,    color: "text-destructive"  },
+          { key: "admin",     label: "Admins",      value: stats.adminsOnPage,    scope: "nesta página", icon: Crown,  color: "text-primary"      },
         ] as const).map((s) => (
           <button key={s.key} onClick={() => setFilter(s.key)}
             className={cn(
@@ -182,7 +240,8 @@ export default function AdminUsuarios() {
               <s.icon className={cn("h-4 w-4", s.color)} />
               <span className="text-xs text-muted-foreground">{s.label}</span>
             </div>
-            <p className={cn("text-2xl font-bold", s.color)}>{s.value}</p>
+            <p className={cn("text-2xl font-bold", s.color)}>{s.value ?? "—"}</p>
+            <p className="text-[10px] text-muted-foreground">{s.scope}</p>
           </button>
         ))}
       </div>
@@ -195,21 +254,44 @@ export default function AdminUsuarios() {
             value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }}
             className="pl-9" />
         </div>
-        <div className="flex gap-1.5 flex-wrap">
-              {(["all", "verified", "suspended", "admin"] as const).map((f) => (
-                <Button key={f} variant={filter === f ? "default" : "outline"} size="sm"
-                  onClick={() => setFilter(f)}>
-                  {f === "all"
-                    ? "Todos"
-                    : f === "verified"
-                      ? "Verificados"
-                      : f === "suspended"
-                        ? "Suspensos"
-                        : "Admins"}
-                </Button>
-              ))}
-        </div>
+        <Select value={filter} onValueChange={(v) => setFilter(v as AdminUserStatusFilter)}>
+          <SelectTrigger className="w-full sm:w-[190px]" aria-label="Filtrar por status">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ADMIN_USER_STATUS_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={profileType} onValueChange={setProfileType}>
+          <SelectTrigger className="w-full sm:w-[210px]" aria-label="Filtrar por tipo de perfil">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ADMIN_USER_PROFILE_TYPE_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {filtersActive && (
+          <Button variant="outline" size="sm" onClick={clearFilters}>
+            <X className="h-3.5 w-3.5 mr-1" /> Limpar filtros
+          </Button>
+        )}
       </div>
+
+      {search.trim().length >= ADMIN_USER_SEARCH_MAX_LENGTH && (
+        <p className="text-xs text-muted-foreground">
+          A busca é limitada a {ADMIN_USER_SEARCH_MAX_LENGTH} caracteres pelo servidor; o excedente é ignorado.
+        </p>
+      )}
+      {(filter !== "all" || profileType !== ALL_PROFILE_TYPES) && !error && (
+        <p className="text-xs text-muted-foreground">
+          Status e tipo de perfil filtram apenas os usuários desta página;
+          use a busca ou a paginação para alcançar os demais.
+        </p>
+      )}
 
       {/* Layout principal */}
       <div className={cn("grid gap-5 transition-all", selectedUser ? "grid-cols-1 lg:grid-cols-5" : "grid-cols-1")}>
@@ -220,40 +302,100 @@ export default function AdminUsuarios() {
             <CardHeader className="pb-2 pt-4 px-4">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  {isLoading ? "Carregando..." : `${users.length} usuário(s)`}
+                  {listState.kind === "loading"
+                    ? "Carregando..."
+                    : listState.kind === "error"
+                      ? "Usuários indisponíveis"
+                      : stats.total !== null
+                        ? `Exibindo ${users.length} de ${stats.total} usuário(s) · até ${PAGE_SIZE} por página`
+                        : `${users.length} usuário(s) nesta página`}
                 </CardTitle>
-                {totalPages > 1 && (
+                {(totalPages !== null && totalPages > 1) || page > 0 ? (
                   <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Button variant="ghost" size="icon" className="h-6 w-6"
-                      onClick={() => setPage((p) => p - 1)} disabled={page === 0}>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Página anterior"
+                      onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={!listState.hasPreviousPage}>
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </Button>
-                    <span>{page + 1}/{totalPages}</span>
-                    <Button variant="ghost" size="icon" className="h-6 w-6"
-                      onClick={() => setPage((p) => p + 1)} disabled={page >= totalPages - 1}>
+                    <span>{page + 1}/{totalPages ?? "—"}</span>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Próxima página"
+                      onClick={() => setPage((p) => p + 1)} disabled={!listState.hasNextPage}>
                       <ChevronRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
-                )}
+                ) : null}
               </div>
             </CardHeader>
             <CardContent className="px-2 pb-2">
-              {error ? (
-                <div className="text-center py-10 px-4">
-                  <AlertTriangle className="h-8 w-8 text-destructive mx-auto mb-2" />
-                  <p className="text-sm text-destructive font-medium">Erro ao carregar</p>
-                  <p className="text-xs text-muted-foreground mt-1">Verifique backend administrativo (Edge Functions)</p>
+              {listState.staleWithError && (
+                <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 mb-2">
+                  <p className="text-xs text-destructive">
+                    Não foi possível atualizar — mostrando os dados anteriores.
+                  </p>
+                  <Button variant="outline" size="sm" className="h-7 shrink-0"
+                    onClick={() => refetch()} disabled={isFetching}>
+                    {isFetching ? "Tentando..." : "Tentar novamente"}
+                  </Button>
                 </div>
-              ) : isLoading ? (
+              )}
+              {listState.kind === "error" ? (
+                <div role="alert" className="text-center py-10 px-4">
+                  <AlertTriangle className="h-8 w-8 text-destructive mx-auto mb-2" />
+                  <p className="text-sm text-destructive font-medium">Erro ao carregar usuários</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {getFriendlyErrorMessage(error, "Verifique o backend administrativo (Edge Functions)")}
+                  </p>
+                  <Button variant="outline" size="sm" className="mt-3"
+                    onClick={() => refetch()} disabled={isFetching}>
+                    {isFetching ? "Tentando..." : "Tentar novamente"}
+                  </Button>
+                </div>
+              ) : listState.kind === "loading" ? (
                 <div className="space-y-2 p-2">
                   {Array.from({ length: 6 }).map((_, i) => (
                     <div key={i} className="h-14 rounded-lg bg-muted/40 animate-pulse" />
                   ))}
                 </div>
-              ) : users.length === 0 ? (
-                <div className="text-center py-10">
+              ) : listState.kind === "out-of-range" ? (
+                <div className="text-center py-10 px-4">
                   <Users className="h-10 w-10 text-muted-foreground/20 mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Nenhum usuário encontrado</p>
+                  <p className="text-sm text-muted-foreground">
+                    Esta página está vazia — pode estar além do fim da lista ou os registros foram removidos.
+                  </p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={() => setPage(0)}>
+                    Voltar à primeira página
+                  </Button>
+                </div>
+              ) : listState.kind === "filtered-empty" ? (
+                <div className="text-center py-10 px-4">
+                  <Users className="h-10 w-10 text-muted-foreground/20 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    Nenhum usuário corresponde aos filtros nesta página. O filtro só olha esta página — pode haver nas outras.
+                  </p>
+                  <div className="flex gap-2 justify-center mt-3">
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      Limpar filtros
+                    </Button>
+                    {listState.hasNextPage && (
+                      <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)}>
+                        Próxima página
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : listState.kind === "empty" ? (
+                <div className="text-center py-10 px-4">
+                  <Users className="h-10 w-10 text-muted-foreground/20 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    {adminUsersEmptyMessage({
+                      search, status: filter, profileType,
+                      pageUserCount: data?.users.length ?? 0,
+                    })}
+                  </p>
+                  {filtersActive && (
+                    <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+                      Limpar filtros
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-0.5 max-h-[calc(100vh-380px)] overflow-y-auto">
