@@ -6,10 +6,15 @@
 
 import { lazy } from "react";
 import { Route, Routes } from "react-router-dom";
+import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
 import { PRELAUNCH_LOCKDOWN_ENABLED } from "@/app/config/releaseMode";
 import { AuthEntrySessionGate } from "@/app/routes/AuthEntrySessionGate";
 import { renderNordesteRoutes } from "@/app/routes/sections/nordesteRoutes";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
+import {
+  GASTRONOMY_PUBLIC_ROUTE_PARAMS,
+  gastronomyPublicRoutes,
+} from "@/core/verticals/gastronomy/routes/gastronomyPublicRoutes";
 import {
   DATA_PROTECTION_CONTACT_PATH,
   PRIVACY_POLICY_PATH,
@@ -62,6 +67,22 @@ const AdminRoutes = lazy(() =>
   import("./sections/AdminRoutes").then((module) => ({
     default: module.AdminRoutes,
   })),
+);
+// Telas de conta da gastronomia (favoritos/pedido do cliente). Lazy tambem
+// o guard: AppRoutes e renderizado pelo shell publico, e importar
+// ProtectedRoute/paginas estaticamente pesaria esse chunk. O mount mora na
+// raiz (e nao em AppLayoutRoutes, cujo /* perderia para /gastronomia/:slug
+// do portal) para o segmento estatico favoritos vencer o slug.
+const ProtectedRoute = lazy(() =>
+  import("@/core/routing/components/ProtectedRoute").then((module) => ({
+    default: module.ProtectedRoute,
+  })),
+);
+const MyFavoritesPage = lazy(
+  () => import("@/modules/business/gastronomy/pages/MyFavoritesPage"),
+);
+const OrderDetailsPage = lazy(
+  () => import("@/modules/business/gastronomy/pages/OrderDetailsPage"),
 );
 
 function LoginRoute() {
@@ -119,6 +140,28 @@ export function AppRoutes() {
 
       <Route path="/central/*" element={<CentralRoutes />} />
       <Route path="/admin/*" element={<AdminRoutes />} />
+      {isProductModuleEnabled("gastronomy") ? (
+        <>
+          <Route
+            path={gastronomyPublicRoutes.favorites()}
+            element={
+              <ProtectedRoute>
+                <MyFavoritesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={gastronomyPublicRoutes.orderDetails(
+              GASTRONOMY_PUBLIC_ROUTE_PARAMS.orderId,
+            )}
+            element={
+              <ProtectedRoute>
+                <OrderDetailsPage />
+              </ProtectedRoute>
+            }
+          />
+        </>
+      ) : null}
       {renderNordesteRoutes()}
       <Route path="/*" element={<AppLayoutRoutes />} />
     </Routes>

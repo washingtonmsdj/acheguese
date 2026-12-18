@@ -4,6 +4,7 @@ import { UserRound } from "lucide-react";
 import type { PostType } from "@/core/posts/types";
 import { useSessionContext } from "@/core/session";
 import { cn } from "@/shared/utils/cn";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface CommunityComposerEntryProps {
   communityName: string;
@@ -36,9 +37,9 @@ export function CommunityComposerEntry({
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
-          {resolvedAvatarUrl ? (
+          {resolveAvatarSource(resolvedAvatarUrl) ? (
             <img
-              src={resolvedAvatarUrl}
+              src={resolveAvatarSource(resolvedAvatarUrl) ?? undefined}
               alt=""
               className="h-full w-full object-cover"
               loading="lazy"

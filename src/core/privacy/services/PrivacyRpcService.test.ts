@@ -96,4 +96,41 @@ describe("PrivacyRpcService", () => {
     });
     expect(rpcMock).not.toHaveBeenCalled();
   });
+
+  it("accepts a deletion request only with a scheduled ack", async () => {
+    const receipt = {
+      status: "scheduled",
+      scheduledPurgeAt: "2026-11-17T12:00:00.000Z",
+      daysRemaining: 30,
+      requestId: "123e4567-e89b-42d3-a456-426614174000",
+      requestedAt: "2026-10-18T12:00:00.000Z",
+      exportRequested: false,
+      daysUntilPurge: 30,
+      recoveryPossibleUntil: "2026-11-17T12:00:00.000Z",
+    };
+    invokeSupabaseBrokerMock.mockResolvedValue(receipt);
+
+    await expect(
+      PrivacyRpcService.requestAccountDeletion({ reason: null }),
+    ).resolves.toEqual(receipt);
+  });
+
+  it("does not turn cancelled/failed/completed receipts into deletion success", async () => {
+    for (const status of ["cancelled", "failed", "completed", "processing"]) {
+      invokeSupabaseBrokerMock.mockResolvedValueOnce({
+        status,
+        scheduledPurgeAt: "2026-11-17T12:00:00.000Z",
+        daysRemaining: 30,
+        requestId: "123e4567-e89b-42d3-a456-426614174000",
+        requestedAt: "2026-10-18T12:00:00.000Z",
+        exportRequested: false,
+        daysUntilPurge: 30,
+        recoveryPossibleUntil: "2026-11-17T12:00:00.000Z",
+      });
+
+      await expect(
+        PrivacyRpcService.requestAccountDeletion({ reason: null }),
+      ).rejects.toThrow("did not confirm a scheduled deletion");
+    }
+  });
 });

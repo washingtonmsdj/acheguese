@@ -51,6 +51,12 @@ export interface UserTerritory {
   hasHome: boolean;
   /** Query loading state */
   loading: boolean;
+  /**
+   * True when reading the residence/profile/territory failed.
+   * Erro não é vazio: `hasHome=false` com `error=true` não significa
+   * "usuário sem endereço", significa "não foi possível saber".
+   */
+  error: boolean;
 }
 
 interface UseUserTerritoryOptions {
@@ -213,7 +219,11 @@ export function useUserTerritory(
   const enabled = options.enabled ?? true;
 
   // 1) Load primary residence canonical location id.
-  const { data: residence, isLoading: residenceLoading } = useQuery({
+  const {
+    data: residence,
+    isLoading: residenceLoading,
+    isError: residenceError,
+  } = useQuery({
     queryKey: ["user-residence", "primary", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -226,7 +236,11 @@ export function useUserTerritory(
   });
 
   // 1.1) SSOT fallback from active profile and optional neighborhood hint.
-  const { data: profileLocation, isLoading: profileLoading } = useQuery({
+  const {
+    data: profileLocation,
+    isLoading: profileLoading,
+    isError: profileError,
+  } = useQuery({
     queryKey: ["user-profile-location", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -246,8 +260,11 @@ export function useUserTerritory(
 
   // 2) Resolve district/city from canonical UUID. If location is city-level,
   // attempt district recovery from profile neighborhood to avoid city fallback.
-  const { data: resolved, isLoading: locationLoading } =
-    useQuery<ResolvedTerritorySnapshot | null>({
+  const {
+    data: resolved,
+    isLoading: locationLoading,
+    isError: locationError,
+  } = useQuery<ResolvedTerritorySnapshot | null>({
       queryKey: [
         "user-territory-resolved",
         effectiveLocationId,
@@ -443,8 +460,10 @@ export function useUserTerritory(
         homeCity: null,
         hasHome: false,
         loading: false,
+        error: false,
       };
     const loading = residenceLoading || profileLoading || locationLoading;
+    const error = residenceError || profileError || locationError;
 
     if (!user)
       return {
@@ -452,6 +471,7 @@ export function useUserTerritory(
         homeCity: null,
         hasHome: false,
         loading: false,
+        error: false,
       };
     if (loading)
       return {
@@ -459,6 +479,7 @@ export function useUserTerritory(
         homeCity: null,
         hasHome: false,
         loading: true,
+        error,
       };
     if (!resolved)
       return {
@@ -466,6 +487,7 @@ export function useUserTerritory(
         homeCity: null,
         hasHome: false,
         loading: false,
+        error,
       };
 
     const { district, city, state } = resolved;
@@ -494,6 +516,7 @@ export function useUserTerritory(
         : null,
       hasHome: Boolean(district || city),
       loading: false,
+      error,
     };
   }, [
     enabled,
@@ -502,5 +525,8 @@ export function useUserTerritory(
     residenceLoading,
     profileLoading,
     locationLoading,
+    residenceError,
+    profileError,
+    locationError,
   ]);
 }

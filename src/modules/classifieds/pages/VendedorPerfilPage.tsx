@@ -26,6 +26,7 @@ import { SEO } from "@/shared/components/seo/SEO";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface VendedorPerfilPageProps {
   internalMessagingEnabled?: boolean;
@@ -117,7 +118,7 @@ export default function VendedorPerfilPage({
       <SEO
         title={`${vendedor.name} — vendedor`}
         description={sellerDescription}
-        image={vendedor.avatar_url || undefined}
+        image={resolveAvatarSource(vendedor.avatar_url) ?? undefined}
         url={sellerUrl}
         type="profile"
         noIndex={!isLaunchSurfaceEnabled("classifieds")}
@@ -128,7 +129,9 @@ export default function VendedorPerfilPage({
           mainEntity: {
             "@type": "Person",
             name: vendedor.name,
-            ...(vendedor.avatar_url ? { image: vendedor.avatar_url } : {}),
+            ...(resolveAvatarSource(vendedor.avatar_url)
+              ? { image: resolveAvatarSource(vendedor.avatar_url)! }
+              : {}),
             ...(vendedor.bio ? { description: vendedor.bio } : {}),
             ...(vendedor.total_reviews > 0 && vendedor.avg_rating > 0
               ? {
@@ -174,8 +177,8 @@ export default function VendedorPerfilPage({
       >
         <div className="flex items-start gap-4">
           <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary shrink-0 overflow-hidden ring-3 ring-primary/20">
-            {vendedor.avatar_url ? (
-              <SafeImage src={vendedor.avatar_url} alt={vendedor.name} className="w-full h-full object-cover" />
+            {resolveAvatarSource(vendedor.avatar_url) ? (
+              <SafeImage src={resolveAvatarSource(vendedor.avatar_url) ?? ""} alt={vendedor.name} className="w-full h-full object-cover" />
             ) : (
               vendedor.name?.[0]?.toUpperCase() || "?"
             )}
@@ -347,8 +350,8 @@ export default function VendedorPerfilPage({
             >
               <div className="flex items-start gap-3">
                 <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0 overflow-hidden">
-                  {review.reviewer_avatar ? (
-                    <SafeImage src={review.reviewer_avatar} alt={review.reviewer_name} className="w-full h-full object-cover" />
+                  {resolveAvatarSource(review.reviewer_avatar) ? (
+                    <SafeImage src={resolveAvatarSource(review.reviewer_avatar) ?? ""} alt={review.reviewer_name} className="w-full h-full object-cover" />
                   ) : (
                     review.reviewer_name[0]
                   )}

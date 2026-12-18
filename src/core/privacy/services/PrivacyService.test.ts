@@ -6,17 +6,8 @@ const { invoke, resolveErrorMessage } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/integrations/supabase", () => ({
-  supabase: {
-    functions: { invoke },
-    from: vi.fn(),
-  },
+  supabase: { functions: { invoke }, from: vi.fn() },
   resolveSupabaseFunctionErrorMessage: resolveErrorMessage,
-}));
-
-vi.mock("./PrivacyRpcService", () => ({
-  PrivacyRpcService: {
-    requestAccountDeletion: vi.fn(),
-  },
 }));
 
 vi.mock("@/shared/utils/logger", () => ({
@@ -26,42 +17,52 @@ vi.mock("@/shared/utils/logger", () => ({
   },
 }));
 
-vi.mock("@/core/privacy/config/privacyRollout", () => ({
-  assertPrivacyDataExportEnabled: vi.fn(),
-}));
-
-
 import { PrivacyService } from "./PrivacyService";
 
-describe("PrivacyService.exportUserData", () => {
+const params = {
+  requesterName: "Pessoa Titular",
+  requesterEmail: "titular@example.com",
+  subject: "Acesso aos dados",
+  requestType: "access" as const,
+  message: "Solicito acesso aos meus dados.",
+  honeypot: "",
+  turnstileToken: "token",
+};
+
+describe("PrivacyService.createDPORequest ack", () => {
   beforeEach(() => {
     invoke.mockReset();
     resolveErrorMessage.mockReset();
     resolveErrorMessage.mockResolvedValue(null);
   });
 
-  it("derives byte size and exported section count from the canonical payload", async () => {
-    const payload = {
-      export_metadata: {
-        sections: ["account", "profiles", "billing"],
-        format_version: "2.0-draft",
-      },
-      data: {
-        account: { email: "person@example.com" },
-        profiles: { profiles: [] },
-        billing: { subscriptions: [] },
-      },
-    };
-    invoke.mockResolvedValue({ data: payload, error: null });
+  it("succeeds only with the registered ack", async () => {
+    invoke.mockResolvedValue({ data: { status: "registered" }, error: null });
 
-    const result = await PrivacyService.exportUserData();
-    const expectedBytes = new TextEncoder().encode(
-      JSON.stringify(payload, null, 2),
-    ).length;
+    await expect(PrivacyService.createDPORequest(params)).resolves.toBeUndefined();
+    expect(invoke).toHaveBeenCalledWith("submit-dpo-request", {
+      body: expect.objectContaining({ requestType: "access" }),
+    });
+  });
 
-    expect(result.data).toEqual(payload);
-    expect(result.sizeBytes).toBe(expectedBytes);
-    expect(result.tablesExported).toBe(3);
+  it("does not turn a non-registered status into success", async () => {
+    invoke.mockResolvedValue({ data: { status: "queued" }, error: null });
+
+    await expect(PrivacyService.createDPORequest(params)).rejects.toThrow(
+      "Não foi possível registrar sua solicitação de privacidade.",
+    );
+  });
+
+  it("fails closed on turnstile failure and invalid payloads", async () => {
+    invoke.mockResolvedValueOnce({ data: { status: "turnstile_failed" }, error: null });
+    await expect(PrivacyService.createDPORequest(params)).rejects.toThrow(
+      "proteção anti-spam",
+    );
+
+    invoke.mockResolvedValueOnce({ data: null, error: null });
+    await expect(PrivacyService.createDPORequest(params)).rejects.toThrow(
+      "Resposta inválida do canal de privacidade.",
+    );
   });
 
   it("preserves the safe structured Edge error", async () => {
@@ -69,28 +70,9 @@ describe("PrivacyService.exportUserData", () => {
     invoke.mockResolvedValue({ data: null, error: httpError });
     resolveErrorMessage.mockResolvedValue("Invalid or expired token");
 
-    await expect(PrivacyService.exportUserData()).rejects.toThrow(
+    await expect(PrivacyService.createDPORequest(params)).rejects.toThrow(
       "Invalid or expired token",
     );
     expect(resolveErrorMessage).toHaveBeenCalledWith(httpError);
-  });
-
-  it("fails closed when export metadata is missing", async () => {
-    invoke.mockResolvedValue({ data: { data: {} }, error: null });
-
-    await expect(PrivacyService.exportUserData()).rejects.toThrow(
-      "Invalid user export response",
-    );
-  });
-
-  it("fails closed when exported sections are not an object", async () => {
-    invoke.mockResolvedValue({
-      data: { export_metadata: { sections: [] }, data: [] },
-      error: null,
-    });
-
-    await expect(PrivacyService.exportUserData()).rejects.toThrow(
-      "Invalid user export response",
-    );
   });
 });

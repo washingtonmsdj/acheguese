@@ -5,7 +5,7 @@
  * Owner canônico da gestão de pessoas e acessos de perfis delegáveis.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useProfileMembers } from '../hooks/useProfileMembers';
 import { useAuth } from '@/core/auth/hooks/useAuth';
 import { MultiProfileService } from '../services/multi-profile';
@@ -18,21 +18,13 @@ import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { useToast } from '@/shared/hooks/use-toast';
 import { Trash2, Plus, Shield, User, Crown, Loader2 } from 'lucide-react';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
-import {
-  DEFAULT_INVITE_ROLE,
-  buildInviteConfirmation,
-  findExistingMemberByEmail,
-  isValidInviteEmail,
-  normalizeInviteEmail,
-  type InviteRole,
-} from "../services/multi-profile/profileInviteFlow";
 
 interface ProfileMembersManagerProps {
   profileId: string;
   profileType: 'business' | 'professional';
 }
 
-type EditableProfileRole = InviteRole;
+type EditableProfileRole = Exclude<ProfileRole, 'owner'>;
 
 
 export function ProfileMembersManager({ profileId, profileType }: ProfileMembersManagerProps) {
@@ -44,11 +36,19 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     user && members.some((member) => member.user_id === user.id && member.role === 'owner'),
   );
   
-  const [showAdd, setShowAdd] = useState(false);
-  const [addingMember, setAddingMember] = useState(false);
+  // O convite pertence ao perfil para o qual foi aberto. Trocar o perfil
+  // ativo com o formulário aberto não pode reaproveitar e-mail/papel
+  // escolhidos para o perfil anterior: concederia acesso ao perfil errado
+  // (inclusive com o papel padrão do outro tipo de perfil).
+  const [inviteForProfileId, setInviteForProfileId] = useState<string | null>(null);
+  const showAdd = inviteForProfileId === profileId;
+  const inviteForRef = useRef<string | null>(null);
+  const inviteInFlight = useRef(false);
+  const [addingForProfileId, setAddingForProfileId] = useState<string | null>(null);
+  const addingMember = addingForProfileId === profileId;
   const [transferringOwnerId, setTransferringOwnerId] = useState<string | null>(null);
-  // Menor privilégio: Gestor é escolha explícita, nunca o padrão.
-  const defaultInviteRole: EditableProfileRole = DEFAULT_INVITE_ROLE;
+  const defaultInviteRole: EditableProfileRole =
+    profileType === 'business' ? 'admin' : 'member';
   const [newMember, setNewMember] = useState<{
     email: string;
     role: EditableProfileRole;
@@ -57,58 +57,61 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     role: defaultInviteRole,
   });
 
+  const openAdd = () => {
+    setNewMember({ email: '', role: defaultInviteRole });
+    inviteForRef.current = profileId;
+    setInviteForProfileId(profileId);
+  };
+  const closeAdd = () => {
+    inviteForRef.current = null;
+    setInviteForProfileId(null);
+  };
+
   const handleInviteMember = async () => {
-    const email = normalizeInviteEmail(newMember.email);
-    if (!isValidInviteEmail(email)) {
+    if (inviteInFlight.current) return;
+    if (inviteForRef.current !== profileId) {
+      toast({
+        title: 'Erro ao adicionar membro',
+        description: 'O perfil mudou. Abra o convite novamente para este perfil.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    if (!newMember.email.trim()) {
       toast({
         title: 'Erro',
-        description: 'Digite um e-mail válido.',
+        description: 'Digite o email do usuário',
         variant: 'destructive',
       });
       return;
     }
 
-    // Sem reconvite silencioso: quem já está na equipe muda de nível na
-    // lista abaixo, à vista — o RPC trocaria o papel sem aviso.
-    if (findExistingMemberByEmail(members, email)) {
-      toast({
-        title: 'Pessoa já está na equipe',
-        description:
-          'Para mudar o nível de acesso dela, use o seletor ao lado do nome na lista abaixo.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Não há aceite na API atual: confirmação explícita de acesso imediato.
-    const confirmed = await confirm({
-      title: newMember.role === 'admin' ? 'Liberar acesso de Gestor?' : 'Liberar acesso?',
-      description: buildInviteConfirmation(email, newMember.role),
-      confirmLabel: 'Liberar acesso agora',
-      variant: newMember.role === 'admin' ? 'destructive' : undefined,
-    });
-    if (!confirmed) return;
-
-    setAddingMember(true);
+    const ownerProfileId = profileId;
+    inviteInFlight.current = true;
+    setAddingForProfileId(ownerProfileId);
     try {
-      const result = await inviteMemberByEmail(email, newMember.role);
+      const result = await inviteMemberByEmail(newMember.email.trim(), newMember.role);
 
       if (!result.success) {
         toast({
-          title: 'Não foi possível liberar o acesso',
-          description: result.error || 'Confira o e-mail e tente de novo.',
+          title: 'Erro ao adicionar membro',
+          description: getFriendlyErrorMessage(result.error, 'Não foi possível adicionar o membro.'),
           variant: 'destructive',
         });
         return;
       }
 
       toast({
-        title: 'Acesso liberado imediatamente',
-        description: result.data?.message || 'A pessoa já tem acesso a este perfil.',
+        title: 'Acesso concedido',
+        description: result.data?.message || 'A pessoa foi adicionada com sucesso.',
       });
       
-      setShowAdd(false);
-      setNewMember({ email: '', role: defaultInviteRole });
+      // Só fecha/limpa se o formulário aberto ainda é o deste perfil; um
+      // convite aberto para outro perfil durante o envio fica intacto.
+      if (inviteForRef.current === ownerProfileId) {
+        closeAdd();
+        setNewMember({ email: '', role: defaultInviteRole });
+      }
     } catch (error: unknown) {
       toast({
         title: 'Erro ao adicionar membro',
@@ -116,7 +119,10 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
         variant: 'destructive',
       });
     } finally {
-      setAddingMember(false);
+      inviteInFlight.current = false;
+      setAddingForProfileId((current) =>
+        current === ownerProfileId ? null : current,
+      );
     }
   };
 
@@ -264,7 +270,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
           </p>
         </div>
         {canManageAccess ? (
-          <Button onClick={() => setShowAdd(!showAdd)} size="sm">
+          <Button onClick={() => (showAdd ? closeAdd() : openAdd())} size="sm">
             <Plus className="w-4 h-4 mr-2" />
             Adicionar pessoa
           </Button>
@@ -297,8 +303,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               disabled={addingMember}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              A pessoa precisa já ter conta com esse e-mail. O acesso é liberado
-              na hora, sem convite de aceite — confira o e-mail antes de confirmar.
+              Digite o email do usuário que deseja adicionar
             </p>
           </div>
 
@@ -313,7 +318,9 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="member">Membro</SelectItem>
+                {profileType !== 'business' ? (
+                  <SelectItem value="member">Membro</SelectItem>
+                ) : null}
                 <SelectItem value="admin">Gestor</SelectItem>
               </SelectContent>
             </Select>
@@ -324,13 +331,13 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               {addingMember ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Liberando acesso...
+                  Adicionando...
                 </>
               ) : (
-                'Revisar e liberar acesso'
+                'Adicionar'
               )}
             </Button>
-            <Button onClick={() => setShowAdd(false)} variant="outline" size="sm" disabled={addingMember}>
+            <Button onClick={closeAdd} variant="outline" size="sm" disabled={addingMember}>
               Cancelar
             </Button>
           </div>

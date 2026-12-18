@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Accessibility,
   ArrowLeft,
+  Heart,
   Home,
   KeyRound,
   LockKeyhole,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
+import { resolveSafeProfileAvatarUrl } from "@/core/profiles/utils/profileVisibility";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import {
   Avatar,
@@ -40,6 +42,7 @@ const settingsItems: readonly SettingsNavItem[] = [
   { label: "Dados de acesso", href: ACCOUNT_PATHS.access, icon: KeyRound, hashes: ["#acesso", "#email"] },
   { label: "Segurança", href: ACCOUNT_PATHS.security, icon: LockKeyhole, exact: true, excludeHashes: ["#acesso", "#email"] },
   { label: "Privacidade e dados", href: ACCOUNT_PATHS.privacy, icon: Shield, exact: true },
+  { label: "Meus favoritos", href: ACCOUNT_PATHS.favorites, icon: Heart, exact: true },
   { label: "Meus perfis", href: ACCOUNT_PATHS.profiles, icon: UserRound, exact: true, search: "?section=profiles" },
   {
     label: "Preferências",
@@ -221,7 +224,7 @@ export function AccountSettingsShell({
               aria-label={`Abrir Meus perfis${activeProfile ? ` — perfil ativo ${activeProfileName}` : ""}`}
             >
               <Avatar className="h-8 w-8 border border-territory-border bg-territory-raised">
-                <AvatarImage src={activeProfile?.avatar_url || undefined} alt="" />
+                <AvatarImage src={resolveSafeProfileAvatarUrl(activeProfile?.avatar_url)} alt="" />
                 <AvatarFallback className="bg-territory-brand/10 text-xs font-bold text-territory-brand">
                   {profilesLoading ? "…" : getInitials(activeProfileName)}
                 </AvatarFallback>

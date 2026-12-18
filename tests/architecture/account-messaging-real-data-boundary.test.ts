@@ -57,7 +57,9 @@ describe("account and horizontal messaging real-data boundary", () => {
     expect(account).toContain(
       "const resolvedProfile = data.profile ?? data.activeProfile ?? null",
     );
-    expect(account).toContain("profile={resolvedProfile}");
+    // Identidade do hub e o perfil pessoal unico, sem fallback p/ ativo.
+    expect(account).toContain("personalProfile={personalProfile}");
+    expect(account).toContain("resolvePersonalProfile(");
     expect(account).toContain("data.allProfiles");
   });
 

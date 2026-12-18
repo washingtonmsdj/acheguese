@@ -77,6 +77,7 @@ import {
   territoryFilterKey,
 } from "@/core/location/hooks/useTerritoryFilter";
 import type { TerritoryFilter } from "@/core/location";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 import { useFriendlyModuleUrls } from "@/core/routing/hooks/useFriendlyModuleUrls";
 import { useCommunityUrls } from "@/core/routing/hooks/useCommunityUrls";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
@@ -2052,9 +2053,9 @@ export function CommunityOverviewSurface({
                                   >
                                     <div className="flex min-w-0 items-start gap-3">
                                       <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-territory-border bg-territory-brand/12 text-territory-brand-strong">
-                                        {avatarUrl ? (
+                                        {resolveAvatarSource(avatarUrl) ? (
                                           <SafeImage
-                                            src={avatarUrl}
+                                            src={resolveAvatarSource(avatarUrl) ?? ""}
                                             alt=""
                                             className="h-full w-full object-cover"
                                             loading="lazy"

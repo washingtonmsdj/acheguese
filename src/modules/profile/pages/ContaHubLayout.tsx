@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  Heart,
   KeyRound,
   LockKeyhole,
   LogOut,
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
+import { gastronomyPublicRoutes } from "@/core/verticals/gastronomy/routes/gastronomyPublicRoutes";
 import { AccountSettingsShell } from "@/modules/profile/components/AccountSettingsShell";
 import { ManagedProfilesPanel } from "@/modules/profile/components/ManagedProfilesPanel";
 import { ProfileHeaderCompact } from "@/modules/profile/components/hub";
@@ -25,7 +27,6 @@ import type {
   MultiProfileRecord,
   Profile as RuntimeProfile,
 } from "@/core/profiles/services/multi-profile/types";
-import type { ProfileRow } from "@/core/profiles/services/types";
 import type {
   AccountSnapshot,
   Context,
@@ -35,7 +36,6 @@ import { SUPPORT_PATH } from "@/shared/constants/legal";
 
 export interface ContaHubLayoutProps {
   readonly personalProfile: MultiProfileRecord | RuntimeProfile | null;
-  readonly profile: MultiProfileRecord | RuntimeProfile | ProfileRow | null;
   readonly allProfiles?: readonly (MultiProfileRecord | RuntimeProfile)[];
   readonly isVerified: boolean;
   readonly canOpenPublicProfile: boolean;
@@ -55,7 +55,10 @@ export interface ContaHubLayoutProps {
     readonly level: number;
     readonly rank?: string;
   };
-  readonly onAvatarChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly onAvatarChange: (
+    event: ChangeEvent<HTMLInputElement>,
+    profileId: string | null,
+  ) => void;
   readonly children: ReactNode;
   readonly pageTitle?: string;
   readonly pageDescription?: string;
@@ -98,7 +101,6 @@ function OverviewRow({
 
 export function ContaHubLayout({
   personalProfile,
-  profile,
   allProfiles,
   isVerified,
   canOpenPublicProfile,
@@ -148,8 +150,7 @@ export function ContaHubLayout({
         {!profilesView ? (
           <>
             <ProfileHeaderCompact
-              activeProfile={personalProfile}
-              profile={profile}
+              displayedProfile={personalProfile}
               allProfiles={allProfiles}
               userEmail={userEmail}
               accountSnapshot={accountSnapshot}
@@ -181,7 +182,7 @@ export function ContaHubLayout({
               <OverviewRow
                 icon={<LockKeyhole className="h-5 w-5" aria-hidden="true" />}
                 title="Senha e segurança"
-                description="Senha, recuperação e autenticação em duas etapas."
+                description="Senha, recuperação, sessões e autenticação em duas etapas."
                 onClick={() => navigate(ACCOUNT_PATHS.security)}
               />
               <OverviewRow
@@ -199,6 +200,20 @@ export function ContaHubLayout({
             </section>
 
             <section className="mt-4 rounded-xl border border-territory-border bg-territory-surface px-3 sm:rounded-2xl sm:px-5">
+              <OverviewRow
+                icon={<Heart className="h-5 w-5" aria-hidden="true" />}
+                title="Meus favoritos"
+                description="Empresas que você salvou."
+                showDescriptionOnMobile
+                onClick={() => navigate(ACCOUNT_PATHS.favorites)}
+              />
+              <OverviewRow
+                icon={<Heart className="h-5 w-5" aria-hidden="true" />}
+                title="Favoritos de gastronomia"
+                description="Restaurantes salvos na sua conta"
+                showDescriptionOnMobile
+                onClick={() => navigate(gastronomyPublicRoutes.favorites())}
+              />
               <OverviewRow
                 icon={<UsersRound className="h-5 w-5" aria-hidden="true" />}
                 title="Meus perfis"

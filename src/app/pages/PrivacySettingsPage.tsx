@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/core/auth/hooks/useAuth";
+import { ConsentService, ConsentSyncError } from "@/core/privacy/services/ConsentService";
 import {
   PrivacySettingsService,
   type ConsentHistoryRecord,
@@ -296,7 +297,14 @@ export default function PrivacySettingsPage() {
     refetch: refetchConsents,
   } = useQuery({
     queryKey: ["user-consents", user?.id],
-    queryFn: async () => PrivacySettingsService.getUserConsents(user!.id),
+    queryFn: async () => {
+      const serverConsents =
+        await PrivacySettingsService.getUserConsents(user!.id);
+      // SSOT do gate local e o ConsentService: revogacao explicita no
+      // ledger (outro aparelho/caminho antigo) para Analytics/Sentry ja.
+      ConsentService.reconcileRevocationsFromServer(serverConsents);
+      return serverConsents;
+    },
     enabled: !!user?.id,
   });
 
@@ -324,7 +332,9 @@ export default function PrivacySettingsPage() {
 
   const updateConsentMutation = useMutation({
     mutationFn: async ({ consentType, granted }: { consentType: string; granted: boolean }) => {
-      await PrivacySettingsService.recordConsent({
+      // Unica autoridade cliente: revogar derruba o gate local e notifica
+      // Analytics/Sentry imediatamente, antes do ledger no servidor.
+      await ConsentService.updateConsentPreference({
         userId: user!.id,
         consentType,
         granted,
@@ -338,8 +348,26 @@ export default function PrivacySettingsPage() {
       ]);
       toast({ title: "Preferência atualizada", description: "Sua preferência de privacidade foi salva." });
     },
-    onError: () => {
-      toast({ title: "Erro", description: "Não foi possível atualizar a preferência.", variant: "destructive" });
+    onError: async (error) => {
+      // Mostra o estado real da conta, nao o desejado.
+      await queryClient.invalidateQueries({ queryKey: ["user-consents", user?.id] });
+      if (error instanceof ConsentSyncError && error.localApplied) {
+        toast({
+          title: "Vale neste navegador, falta confirmar na conta",
+          description:
+            "A medição já parou neste aparelho, mas a conta ainda não confirmou. Toque no interruptor novamente para concluir.",
+          variant: "destructive",
+        });
+      } else if (error instanceof ConsentSyncError) {
+        toast({
+          title: "Nada foi ativado",
+          description:
+            "A conta não confirmou e a preferência continua desligada neste navegador. Tente novamente.",
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: "Erro", description: "Não foi possível atualizar a preferência.", variant: "destructive" });
+      }
     },
   });
 
@@ -376,7 +404,9 @@ export default function PrivacySettingsPage() {
       !deletionRequestAvailable ||
       deletionStatusLoading ||
       deletionStatusError ||
-      deletionStatus?.status === "scheduled"
+      // So sem solicitacao ativa (null/cancelled) um novo pedido faz sentido;
+      // scheduled/processing/completed/failed ja tem estado proprio honesto.
+      (deletionStatus?.status != null && deletionStatus.status !== "cancelled")
     ) return;
     setDeleting(true);
     try {
@@ -388,21 +418,25 @@ export default function PrivacySettingsPage() {
       setDeleteAcknowledged(false);
       setShowDeleteConfirm(false);
     } catch {
-      toast({ title: "Erro", description: "Não foi possível solicitar a exclusão da conta.", variant: "destructive" });
+      // Ack perdido nao prova que nada foi registrado: reconsulta o estado
+      // real antes de mostrar erro, sem presumir sucesso nem ausencia.
+      await queryClient.invalidateQueries({ queryKey: ["deletion-status", user.id] });
+      toast({ title: "Erro", description: "Não foi possível confirmar a solicitação de exclusão. Confira o estado da conta nesta página.", variant: "destructive" });
     } finally {
       setDeleting(false);
     }
   };
 
   const handleCancelDeletion = async () => {
-    if (cancellingDeletion) return;
+    if (cancellingDeletion || deletionStatus?.status !== "scheduled") return;
     setCancellingDeletion(true);
     try {
       await PrivacySettingsService.cancelAccountDeletion();
       await queryClient.invalidateQueries({ queryKey: ["deletion-status", user.id] });
       toast({ title: "Exclusão cancelada", description: "Sua conta não será mais excluída." });
     } catch {
-      toast({ title: "Erro", description: "Não foi possível cancelar a exclusão.", variant: "destructive" });
+      await queryClient.invalidateQueries({ queryKey: ["deletion-status", user.id] });
+      toast({ title: "Erro", description: "Não foi possível confirmar o cancelamento. Confira o estado da conta nesta página.", variant: "destructive" });
     } finally {
       setCancellingDeletion(false);
     }
@@ -430,6 +464,27 @@ export default function PrivacySettingsPage() {
 
   const scheduled = deletionStatus?.status === "scheduled";
   const scheduledDate = formatDeletionDate(deletionStatus?.scheduled_purge_at);
+  // Estados restritos sem UI propria caiam nas preferencias normais, como
+  // se nada estivesse acontecendo. Cada um ganha estado honesto explicito.
+  const deletionLifecycleNotice =
+    deletionStatus?.status === "processing"
+      ? {
+          title: "Exclusão da conta em processamento",
+          description: "Sua solicitação já está sendo processada e não pode ser cancelada nem solicitada novamente por aqui. Acompanhe pelo canal de proteção de dados.",
+        }
+      : deletionStatus?.status === "completed"
+        ? {
+            title: "Exclusão da conta concluída",
+            description: "O serviço confirma a exclusão concluída. Se você acredita que isso é um erro, fale com o canal de proteção de dados.",
+          }
+        : deletionStatus?.status === "failed"
+          ? {
+              title: "A exclusão da conta não foi concluída",
+              description: "O processamento da sua solicitação falhou. Nenhuma nova solicitação automática será presumida: fale com o canal de proteção de dados para retomar o pedido.",
+            }
+          : null;
+  const canRequestDeletion =
+    deletionStatus === null || deletionStatus?.status === "cancelled";
 
   if (exportView) {
     return (
@@ -570,6 +625,20 @@ export default function PrivacySettingsPage() {
         ) : null}
         {deletionStatusError ? (
           <div className="mb-4"><QueryErrorState message="Ações de exclusão ficam indisponíveis até que o estado atual da conta seja confirmado." onRetry={() => void refetchDeletionStatus()} /></div>
+        ) : null}
+        {deletionLifecycleNotice ? (
+          <div className="mb-4 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground" role="alert">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{deletionLifecycleNotice.title}</p>
+                <p className="mt-1 leading-5">{deletionLifecycleNotice.description}</p>
+                <Button type="button" variant="outline" className="mt-3 min-h-10 border-warning/40 bg-transparent" onClick={() => navigate(DATA_PROTECTION_CONTACT_PATH)}>
+                  Falar com proteção de dados
+                </Button>
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {scheduled ? (
@@ -749,7 +818,7 @@ export default function PrivacySettingsPage() {
           </>
         )}
 
-        {!scheduled && !deletionStatusLoading && !deletionStatusError ? (
+        {canRequestDeletion && !deletionStatusLoading && !deletionStatusError ? (
           <div className="mt-4 border-t border-territory-border pt-4">
             {deletionRequestAvailable ? (
               <AlertDialog open={showDeleteConfirm} onOpenChange={(open) => {

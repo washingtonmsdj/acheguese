@@ -1,6 +1,7 @@
 import { ResidenceAddressFormCard } from "./ResidenceAddressFormCard";
 import {
   ResidenceEmptyState,
+  ResidenceLoadErrorState,
   ResidenceManagerHeader,
   ResidenceStatusCard,
 } from "./ResidenceManagerChrome";
@@ -16,6 +17,10 @@ export function ResidenceManager() {
 
   if (manager.loading) {
     return <ResidenceStatusCard>Carregando...</ResidenceStatusCard>;
+  }
+
+  if (manager.loadError && !manager.residence) {
+    return <ResidenceLoadErrorState onRetry={manager.retryLoad} />;
   }
 
   return (

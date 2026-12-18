@@ -36,6 +36,7 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import { toast } from "@/shared/components/ui/use-toast";
 import { useConfirmActionDialog } from "@/shared/hooks/useConfirmActionDialog";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 const STATUS_OPTIONS = ["active", "blocked"] as const;
 const ALL_STATUSES = "all";
@@ -485,8 +486,8 @@ export default function AdminMensagens() {
 function ParticipantCell({ avatar, name }: { avatar?: string | null; name?: string | null }) {
   return (
     <div className="flex items-center gap-2">
-      {avatar ? (
-        <img src={avatar} alt="" className="h-6 w-6 rounded-full object-cover" />
+      {resolveAvatarSource(avatar) ? (
+        <img src={resolveAvatarSource(avatar) ?? undefined} alt="" className="h-6 w-6 rounded-full object-cover" />
       ) : null}
       {name || "-"}
     </div>

@@ -2,6 +2,7 @@
 import { Helmet } from "react-helmet-async";
 import { buildBusinessCityListingUrl } from "@/core/business/utils/businessPublicUrls";
 import { buildPublicAbsoluteUrl, getPublicAppOrigin } from "@/shared/config/publicAppOrigin";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 
 interface BusinessSEOProps {
   name: string;
@@ -125,10 +126,13 @@ export default function BusinessSEO({
 
   const title = `${name} | Achegue-se`;
   const fullDescription = description || `Conheca ${name} - ${category || "Empresa local"}`;
-  const imageUrl = image
-    ? isAbsoluteUrl(image)
-      ? image
-      : buildPublicAbsoluteUrl(image)
+  // og:image só de referência canônica media-assets (ou relativo de
+  // código); URL externa persistida não vira imagem de compartilhamento.
+  const resolvedImage = resolveMediaAssetSource(image);
+  const imageUrl = resolvedImage
+    ? isAbsoluteUrl(resolvedImage)
+      ? resolvedImage
+      : buildPublicAbsoluteUrl(resolvedImage)
     : buildPublicAbsoluteUrl("/og-image.png");
 
   const formatOpeningHours = () => {

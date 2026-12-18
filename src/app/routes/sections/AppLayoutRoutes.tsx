@@ -98,6 +98,10 @@ export function AppLayoutRoutes() {
               />
             ) : null}
             <Route
+              path={ACCOUNT_PATHS.favorites}
+              element={protectedElement(<P.ContaFavoritosPage />)}
+            />
+            <Route
               path="/conta/editar/:profileId"
               element={protectedElement(<P.ContaEditarPerfilPage />)}
             />

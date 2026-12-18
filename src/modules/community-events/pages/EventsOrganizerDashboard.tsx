@@ -40,6 +40,7 @@ import {
 import { eventPublicRoutes } from '@/core/community-events/routes/eventPublicRoutes';
 import { EventsReadErrorBanner } from '../components/EventsReadErrorBanner';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 import { buildCsv, downloadCsv } from "@/shared/utils/csv";
 
 export default function EventsOrganizerDashboard() {
@@ -689,7 +690,7 @@ export default function EventsOrganizerDashboard() {
               {participants.map((participant) => (
                 <div key={participant.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
                   <img
-                    src={participant.avatarUrl || '/placeholder.svg'}
+                    src={resolveAvatarSource(participant.avatarUrl) ?? '/placeholder.svg'}
                     alt={participant.name}
                     className="h-8 w-8 rounded-full object-cover"
                   />

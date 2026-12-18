@@ -56,3 +56,22 @@ export function ResidenceStatusCard({ children }: ResidenceStatusCardProps) {
     </Card>
   );
 }
+
+interface ResidenceLoadErrorStateProps {
+  onRetry: () => void;
+}
+
+export function ResidenceLoadErrorState({ onRetry }: ResidenceLoadErrorStateProps) {
+  return (
+    <Card className="p-6 text-center">
+      <MapPin className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+      <p className="text-sm text-muted-foreground mb-4">
+        Não foi possível carregar sua residência. Isso não significa que
+        você não tenha uma cadastrada.
+      </p>
+      <Button onClick={onRetry} variant="outline" size="sm">
+        Tentar novamente
+      </Button>
+    </Card>
+  );
+}

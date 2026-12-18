@@ -32,6 +32,7 @@ import {
   TERMS_OF_SERVICE_PATH,
   TERMS_OF_SERVICE_VERSION,
 } from "@/core/legal/termsOfService";
+import { PrivacyRpcService } from "@/core/privacy/services/PrivacyRpcService";
 import { PrivacySettingsService } from "@/core/privacy/services/PrivacySettingsService";
 import { useSessionContext } from "@/core/session/hooks/useSessionContext";
 import { Checkbox } from "@/shared/components/ui/checkbox";
@@ -190,12 +191,14 @@ export default function AceiteTermosPage() {
     acceptanceInFlight.current = true;
     setSubmitting(true);
     try {
-      await PrivacySettingsService.recordConsent({
-        userId: user.id,
+      // Aceite de termos e ledger, nao consentimento opcional: grava direto
+      // no broker, sem tocar o gate local do ConsentService (banner).
+      await PrivacyRpcService.recordConsent({
         consentType: "terms_of_service",
         granted: true,
         userAgent: navigator.userAgent,
         termsVersion: TERMS_OF_SERVICE_VERSION,
+        privacyVersion: "1.0",
       });
       toast({ title: "Aceite registrado" });
 

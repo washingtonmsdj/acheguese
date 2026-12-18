@@ -13,25 +13,24 @@ const policy = readFileSync(
   "utf8",
 );
 
-// Fase 1 (onda 14): a UI declara o escopo real do MFA. O enforcement
-// server-side é só admin/super_admin (mfaPolicy); não há desafio AAL2 no
-// login comum. A copy não pode prometer o que o servidor não impõe.
+// A UI declara o escopo real do MFA: gate do cliente desafia no login
+// (onda 281); enforcement server-side é admin/super_admin (mfaPolicy).
 describe("MFA scope declaration (fase 1)", () => {
   it("server policy remains admin-only, which is what the copy declares", () => {
     expect(policy).toContain('reason: "not_enforced"');
     expect(policy).toContain("if (!adminRole)");
   });
 
-  it("declares administrative scope and that common-login challenge is inactive", () => {
+  it("declares login challenge and administrative scope", () => {
     // SSOT: a declaração vive numa constante única, reusada nas superfícies.
     expect(page).toContain("const MFA_SCOPE_NOTE =");
     expect(page).toContain(
-      "Hoje o código é exigido nas ações administrativas; o desafio no login comum ainda não está ativo.",
+      "O código é pedido ao entrar nesta conta e exigido nas ações administrativas.",
     );
     expect(page.split("{MFA_SCOPE_NOTE}").length - 1).toBeGreaterThanOrEqual(2);
   });
 
-  it("does not promise a login challenge the server does not enforce", () => {
+  it("does not promise beyond the declared scope", () => {
     expect(page).not.toContain("para confirmar novos acessos");
     expect(page).not.toContain("para confirmar seu acesso");
     expect(page).not.toContain("Novos acessos deixarão de exigir");
@@ -43,6 +42,6 @@ describe("MFA scope declaration (fase 1)", () => {
       "Esta conta precisa concluir esta proteção para realizar ações administrativas.",
     );
     // Default fail-closed do hook é contrato G42; o consumo é que exige resolved.
-    expect(hook).toContain("isMFARequired: requirement?.required ?? true");
+    expect(hook).toContain("isMFARequired: ownRequirement?.required ?? true");
   });
 });

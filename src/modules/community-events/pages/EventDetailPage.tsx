@@ -22,6 +22,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 /** Schema.org Offer de evento gratuito: preco zero e semantica, nao preco de catalogo. */
 const SCHEMA_FREE_OFFER_PRICE = 0;
@@ -758,7 +759,7 @@ export default function EventDetailPage() {
                 <div className="rounded-2xl border border-border bg-card p-6">
                   <div className="flex items-start gap-4">
                     <img
-                      src={event.organizer.avatar_url || '/placeholder.svg'}
+                      src={resolveAvatarSource(event.organizer.avatar_url) ?? '/placeholder.svg'}
                       alt={event.organizer.name}
                       className="h-16 w-16 rounded-full border-2 border-border object-cover"
                     />

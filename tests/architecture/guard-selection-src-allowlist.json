@@ -3,9 +3,9 @@
   "src/app": 18,
   "src/core": 232,
   "src/resto": 19,
-  "src/modules/business": 84,
+  "src/modules/business": 82,
   "src/modules/mobility": 124,
-  "src/shared": 39
+  "src/shared": 37
  },
  "entries": [
   {
@@ -1269,11 +1269,6 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/__tests__/GastronomyOperationalSSOT.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/__tests__/GastronomyOrderDetailsAccessibilityAudit.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
@@ -1440,11 +1435,6 @@
   },
   {
    "path": "src/modules/business/gastronomy/pages/GastronomyDashboardPage.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/pages/OrderDetailsPage.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -2266,10 +2256,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/shared/utils/__tests__/safeRedirect.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/shared/utils/__tests__/secureRandom.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -2331,10 +2317,6 @@
   },
   {
    "path": "src/shared/utils/validationUtils.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/validation/schemas/__tests__/dpo.schema.test.ts",
    "reason": "diagnostics-only"
   },
   {

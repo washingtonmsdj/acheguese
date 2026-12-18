@@ -66,6 +66,20 @@ export function isProfileVerified(
   return Boolean(activeProfile?.verified || fallbackProfile?.is_verified);
 }
 
+/**
+ * Perfil pessoal da conta a partir da lista de perfis, sem misturar
+ * identidades: o fallback (perfil ativo) só entra quando ele próprio é
+ * pessoal — empresa/profissional ativo nunca vira "pessoal".
+ */
+export function resolvePersonalProfile<
+  T extends Pick<Profile, "profile_type">,
+>(profiles: readonly T[], activeProfile?: T | null): T | null {
+  return (
+    profiles.find((profile) => profile.profile_type === "personal") ??
+    (activeProfile?.profile_type === "personal" ? activeProfile : null)
+  );
+}
+
 export function getEditablePersonalHandle(
   profile?: Pick<Profile, "profile_type" | "handle"> | null,
 ): string | null {

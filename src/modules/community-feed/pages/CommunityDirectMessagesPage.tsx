@@ -28,6 +28,7 @@ import {
 import { useSessionContext } from "@/core/session";
 import type { SessionProfileView } from "@/core/session/types";
 import { cn } from "@/shared/utils/cn";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 type ProfileKind = "personal" | "business" | "professional" | "other";
 
@@ -110,8 +111,8 @@ function ProfileAvatar({
   size?: "sm" | "md" | "lg";
 }) {
   const sizeClass = size === "lg" ? "h-16 w-16" : size === "sm" ? "h-10 w-10" : "h-12 w-12";
-  return profile.avatarUrl ? (
-    <img src={profile.avatarUrl} alt="" className={cn(sizeClass, "shrink-0 rounded-full object-cover")} />
+  return resolveAvatarSource(profile.avatarUrl) ? (
+    <img src={resolveAvatarSource(profile.avatarUrl) ?? undefined} alt="" className={cn(sizeClass, "shrink-0 rounded-full object-cover")} />
   ) : (
     <span className={cn(sizeClass, "flex shrink-0 items-center justify-center rounded-full bg-territory-raised text-sm font-bold text-territory-brand")}>
       {getInitials(profile.name)}
@@ -259,9 +260,9 @@ function DesktopHeader({
 }
 
 function ProfileStripVisual({ profile }: { profile: InboxProfile }) {
-  return profile.avatarUrl ? (
+  return resolveAvatarSource(profile.avatarUrl) ? (
     <img
-      src={profile.avatarUrl}
+      src={resolveAvatarSource(profile.avatarUrl) ?? undefined}
       alt=""
       className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white"
     />

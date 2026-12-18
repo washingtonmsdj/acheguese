@@ -12,8 +12,23 @@ export interface AuthReturnContext {
 
 const PORTUGUESE_CONNECTORS = new Set(["a", "as", "da", "das", "de", "do", "dos", "e", "em"]);
 
+/**
+ * Slug ilegível (percent-encoding malformado, resíduo de dupla codificação,
+ * controle ou separador decodificado) retorna "" e o chamador degrada para o
+ * contexto genérico: nunca crash no render, nunca label inventado. O
+ * safeRedirect já barra o malformado simples, mas dupla/tripla codificação e
+ * `%00` passam por ele — esta é a última linha antes da UI de Auth.
+ */
 function titleCaseSlug(slug: string): string {
-  const words = decodeURIComponent(slug)
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    return "";
+  }
+  if (/[%][0-9a-fA-F]|[\p{Cc}/\\]/u.test(decoded)) return "";
+
+  const words = decoded
     .replace(/[-_]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()

@@ -24,6 +24,7 @@ import {
   getGroupCategory,
 } from "@/shared/constants/groupTaxonomy";
 import { cn } from "@/shared/utils/cn";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface GroupInfoPanelGroup {
   name: string;
@@ -157,9 +158,9 @@ export function GrupoDetailInfoPanel({
     <div className="space-y-6 px-4 py-6 text-foreground">
       <div className="text-center">
         <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/20 bg-primary/10">
-          {group.avatar_url ? (
+          {resolveAvatarSource(group.avatar_url) ? (
             <img
-              src={group.avatar_url}
+              src={resolveAvatarSource(group.avatar_url) ?? undefined}
               alt={`Avatar do grupo ${group.name}`}
               className="h-full w-full object-cover"
             />

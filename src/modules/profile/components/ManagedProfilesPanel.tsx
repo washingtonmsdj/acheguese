@@ -27,6 +27,10 @@ import {
   buildPublicProfileUrl,
 } from "@/core/profiles/utils/publicProfileUrl";
 import { getProfileTypeLabel } from "@/core/profiles/utils/profileDomainRules";
+import {
+  isEffectivelyPublicProfile,
+  resolveSafeProfileAvatarUrl,
+} from "@/core/profiles/utils/profileVisibility";
 import { centralRoutes } from "@/core/routing/config/centralRoutes";
 import {
   Avatar,
@@ -127,8 +131,9 @@ function ManagedProfileCard({
 }) {
   const navigate = useNavigate();
   const handle = profile.handle?.trim();
+  const effectivelyPublic = isEffectivelyPublicProfile(profile.is_public);
   const canOpenPublicProfile =
-    profile.profile_type === "personal" && profile.is_public === true && Boolean(handle);
+    profile.profile_type === "personal" && effectivelyPublic && Boolean(handle);
   const territory = [profile.neighborhood, profile.city]
     .filter(Boolean)
     .join(", ");
@@ -147,7 +152,7 @@ function ManagedProfileCard({
     >
       <div className="flex min-w-0 items-start gap-3">
         <Avatar className="h-14 w-14 shrink-0 border border-territory-border bg-territory-raised sm:h-16 sm:w-16">
-          <AvatarImage src={profile.avatar_url || undefined} alt="" />
+          <AvatarImage src={resolveSafeProfileAvatarUrl(profile.avatar_url)} alt="" />
           <AvatarFallback className="bg-territory-raised text-base font-bold text-territory-ink">
             {getInitials(profile.display_name)}
           </AvatarFallback>
@@ -176,15 +181,15 @@ function ManagedProfileCard({
                 Perfil ativo
               </span>
             ) : null}
-            {profile.is_public === true ? (
+            {effectivelyPublic ? (
               <span className="rounded-full bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">
                 Público
               </span>
-            ) : profile.is_public === false ? (
+            ) : (
               <span className="rounded-full bg-territory-raised px-2 py-1 font-semibold text-territory-muted">
                 Privado
               </span>
-            ) : null}
+            )}
           </div>
 
           {handle ? (
@@ -250,7 +255,8 @@ function ManagedProfileCard({
 
 export function ManagedProfilesPanel() {
   const navigate = useNavigate();
-  const { activeProfile, allProfiles, switchProfile } = useMultiProfileContext();
+  const { activeProfile, allProfiles, loading, error, refetch, switchProfile } =
+    useMultiProfileContext();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ProfileFilter>("all");
   const [switchingProfileId, setSwitchingProfileId] = useState<string | null>(null);
@@ -357,7 +363,30 @@ export function ManagedProfilesPanel() {
         </div>
       </div>
 
-      <div className="mt-3 grid gap-3" aria-live="polite" aria-busy={switchingProfileId !== null || undefined}>
+      <div className="mt-3 grid gap-3" aria-live="polite" aria-busy={loading || switchingProfileId !== null || undefined}>
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-6 text-center"
+          >
+            <p className="font-semibold text-territory-ink">
+              Não foi possível carregar seus perfis.
+            </p>
+            <p className="mt-1 text-sm text-territory-muted">
+              {allProfiles.length > 0
+                ? "A última lista carregada continua visível abaixo."
+                : "Isso não significa que você não tenha perfis. Tente carregar novamente."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={loading}
+              className="mt-3 min-h-10 rounded-xl px-3 text-sm font-semibold text-territory-brand hover:bg-territory-brand/5 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : null}
         {filteredProfiles.map((profile) => (
           <ManagedProfileCard
             key={profile.id}
@@ -367,7 +396,14 @@ export function ManagedProfilesPanel() {
             onSwitch={() => handleSwitch(profile)}
           />
         ))}
-        {filteredProfiles.length === 0 ? (
+        {loading && allProfiles.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-territory-border bg-territory-surface px-4 py-10 text-center">
+            <p className="font-semibold text-territory-ink">Carregando seus perfis…</p>
+          </div>
+        ) : null}
+        {!loading &&
+        filteredProfiles.length === 0 &&
+        (allProfiles.length > 0 || !error) ? (
           <div className="rounded-2xl border border-dashed border-territory-border bg-territory-surface px-4 py-10 text-center">
             <p className="font-semibold text-territory-ink">Nenhum perfil encontrado</p>
             <p className="mt-1 text-sm text-territory-muted">

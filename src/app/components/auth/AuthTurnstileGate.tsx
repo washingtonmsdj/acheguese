@@ -15,6 +15,8 @@ export interface AuthTurnstileGateProps {
   onVerify: (token: string) => void;
   onExpire?: () => void;
   onError?: () => void;
+  /** Sinal de useAuthTurnstile.reset(): token consumido/expirado re-desafia. */
+  resetSignal?: number;
   action?: string;
   className?: string;
 }
@@ -23,6 +25,7 @@ export function AuthTurnstileGate({
   onVerify,
   onExpire,
   onError,
+  resetSignal,
   action,
   className,
 }: AuthTurnstileGateProps) {
@@ -40,6 +43,7 @@ export function AuthTurnstileGate({
         onVerify={onVerify}
         onExpire={onExpire}
         onError={onError}
+        resetSignal={resetSignal}
         action={action}
       />
       <p className="text-xs text-territory-muted">

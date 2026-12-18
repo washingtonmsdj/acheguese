@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   residenceService,
   type UserResidenceWithRelations,
@@ -26,6 +26,12 @@ export function useResidenceManager() {
   const { user } = useSessionContext();
   const [residence, setResidence] = useState<UserResidenceWithRelations | null>(null);
   const [loading, setLoading] = useState(true);
+  // Erro de leitura nao e vazio: sem leitura bem-sucedida para o usuario
+  // atual, a UI mostra erro + retry, nunca "nenhuma residencia" (cadastrar
+  // a partir de uma falha duplicaria a residencia).
+  const [loadError, setLoadError] = useState(false);
+  const loadSeqRef = useRef(0);
+  const loadedForRef = useRef<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const addressService = useMemo(() => new AddressService(), []);
 
@@ -85,29 +91,58 @@ export function useResidenceManager() {
     onLocalityMatched: handleLocalityMatched,
   });
 
+  const userId = user?.id ?? null;
+
   const fetchResidence = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
+    const seq = ++loadSeqRef.current;
+    const isCurrent = () => loadSeqRef.current === seq;
 
     try {
       setLoading(true);
       // ETAPA 12 - Carregar com relacoes canonicas
-      const residences = await residenceService.getUserResidencesWithRelations(user.id);
+      const residences = await residenceService.getUserResidencesWithRelations(userId);
+      if (!isCurrent()) return; // conta trocou/logout: resposta velha nao publica
+      loadedForRef.current = userId;
       setResidence(residences[0] || null);
+      setLoadError(false);
     } catch (error: unknown) {
+      if (!isCurrent()) return;
       logger.error("Error fetching residence:", error);
       toast.error("Erro ao carregar residencia");
+      // Refetch apos leitura boa mantem o que ja se sabe; sem leitura boa
+      // para este usuario, erro != vazio.
+      if (loadedForRef.current !== userId) {
+        setResidence(null);
+        setLoadError(true);
+      }
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
-    if (user) {
-      fetchResidence();
+    // Troca de conta/logout com a pagina montada: nada da conta anterior
+    // permanece exibido ou editavel, e leituras em voo sao invalidadas.
+    loadSeqRef.current += 1;
+    loadedForRef.current = null;
+    setResidence(null);
+    setFormOpen(false);
+    setLoadError(false);
+    if (!userId) {
+      setLoading(false);
+      return;
     }
-  }, [user, fetchResidence]);
+    void fetchResidence();
+  }, [userId, fetchResidence]);
+
+  const retryLoad = useCallback(() => {
+    void fetchResidence();
+  }, [fetchResidence]);
 
   function openEditDialog() {
+    if (loadError) return;
+    if (residence && residence.user_id !== userId) return;
     if (residence) {
       // ETAPA 12: Carregar dados do address canonico
       const metadata = residence.address?.metadata ?? {};
@@ -457,6 +492,11 @@ export function useResidenceManager() {
       return;
     }
 
+    if (residence && residence.user_id !== user.id) {
+      toast.error("Residencia de outra conta nao pode ser editada");
+      return;
+    }
+
     if (!locationId) {
       toast.error("Selecione estado e cidade da residencia");
       return;
@@ -593,7 +633,7 @@ export function useResidenceManager() {
   }
 
   async function handleRequestVerification() {
-    if (!residence) return;
+    if (!residence || residence.user_id !== userId) return;
 
     try {
       await residenceService.requestVerification(residence.id);
@@ -605,9 +645,11 @@ export function useResidenceManager() {
     }
   }
 
+  const ownedResidence =
+    residence && userId && residence.user_id === userId ? residence : null;
   const residenceLocalNeighborhood =
-    typeof residence?.address?.metadata?.local_neighborhood === "string"
-      ? residence.address.metadata.local_neighborhood
+    typeof ownedResidence?.address?.metadata?.local_neighborhood === "string"
+      ? ownedResidence.address.metadata.local_neighborhood
       : null;
   const isCepMode = entryMode === "cep";
   const hasManualTerritorySelection =
@@ -647,13 +689,15 @@ export function useResidenceManager() {
   return {
     user,
     loading,
-    residence,
+    loadError,
+    retryLoad,
+    residence: ownedResidence,
     formOpen,
     residenceLocalNeighborhood,
     openEditDialog,
     handleRequestVerification,
     formProps: {
-      hasResidence: Boolean(residence),
+      hasResidence: Boolean(ownedResidence),
       entryMode,
       setEntryMode,
       isCepMode,

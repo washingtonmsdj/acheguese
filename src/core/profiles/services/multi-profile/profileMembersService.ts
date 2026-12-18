@@ -3,19 +3,11 @@
  * Service layer para gestão de membros de perfis
  * Fonte: ARQUITETURA_MULTI_PERFIL_DEFINITIVA.md v3.0
  */
-import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import { SessionService } from '@/core/session/services/SessionService';
 import { ProfileRpcService } from '../ProfileRpcService';
 import type { ProfileMember, ProfileRole, ServiceResponse } from './types';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
-import {
-  inviteFailureMessage,
-  inviteSuccessMessage,
-  isValidInviteEmail,
-  normalizeInviteEmail,
-  type InviteRole,
-} from "./profileInviteFlow";
 
 
 export class ProfileMembersService {
@@ -47,13 +39,15 @@ export class ProfileMembersService {
   }
 
   /**
-   * Listar membros de um perfil (via RLS)
+   * Listar membros de um perfil (via RLS).
+   *
+   * Falhas são propagadas: [] significa uma leitura válida sem membros,
+   * nunca uma consulta que falhou (erro ≠ vazio).
    */
   static async getProfileMembers(profileId: string): Promise<ProfileMember[]> {
     const result = await this.getProfileMembersResult(profileId);
     if (!result.success) {
-      logger.error('Error fetching profile members:', result.error);
-      return [];
+      throw new Error(result.error || 'Não foi possível carregar os membros.');
     }
 
     return result.data ?? [];
@@ -101,15 +95,24 @@ export class ProfileMembersService {
     role: ProfileRole = 'member'
   ): Promise<ServiceResponse<ProfileMember>> {
     try {
+      // Ator é obrigatório: deslogado confirmado falha antes do insert e
+      // erro de sessão propaga para o catch (success:false). Nunca inserir
+      // membro com `invited_by` nulo fingindo autoria desconhecida.
       const currentUser = await SessionService.getCurrentUser();
-      
+      if (!currentUser) {
+        return {
+          success: false,
+          error: 'Entre na sua conta para adicionar um membro.',
+        };
+      }
+
       const { data, error } = await supabase
         .from('profile_members')
         .insert({
           profile_id: profileId,
           user_id: userId,
           role,
-          invited_by: currentUser?.id,
+          invited_by: currentUser.id,
         })
         .select()
         .single();
@@ -136,37 +139,31 @@ export class ProfileMembersService {
     email: string,
     role: ProfileRole = 'member',
   ): Promise<ServiceResponse<{ success: boolean; message?: string }>> {
-    // Sem migration não há aceite: a API concede acesso imediato. O cliente
-    // valida antes, nunca repete o erro cru do servidor (oráculo de
-    // enumeração de contas) e nunca chama isso de "convite pendente".
-    // Ver profileInviteFlow.ts para o bloqueio de servidor declarado.
-    const normalizedEmail = normalizeInviteEmail(email);
-    if (!isValidInviteEmail(normalizedEmail)) {
-      return { success: false, error: 'Digite um e-mail válido.' };
-    }
-    if (role !== 'member' && role !== 'admin') {
-      return { success: false, error: 'Nível de acesso inválido para convite.' };
-    }
-    const inviteRole: InviteRole = role;
     try {
       const result = await ProfileRpcService.inviteMemberByEmail<{
         success?: boolean;
         error?: string;
         message?: string;
-      }>(profileId, normalizedEmail, inviteRole);
+      }>(profileId, email.trim(), role);
       if (!result.success) {
-        return { success: false, error: inviteFailureMessage() };
+        return {
+          success: false,
+          error: result.error || 'Não foi possível convidar o membro.',
+        };
       }
 
       return {
         success: true,
         data: {
           success: true,
-          message: inviteSuccessMessage(normalizedEmail, inviteRole),
+          message: result.message,
         },
       };
-    } catch {
-      return { success: false, error: inviteFailureMessage() };
+    } catch (error: unknown) {
+      return {
+        success: false,
+        error: getFriendlyErrorMessage(error, 'Não foi possível convidar o membro.'),
+      };
     }
   }
 
@@ -279,6 +276,10 @@ export class ProfileMembersService {
    *
    * Invariante de autoridade: memberships inativas não concedem gestão.
    * Mantém o runtime alinhado a private.can_manage_profile no banco.
+   *
+   * Falhas são propagadas: null significa "sem membership ativa" confirmado,
+   * nunca uma consulta que falhou — isOwner/isManager não afirmam false
+   * sobre uma leitura que não aconteceu.
    */
   static async getActiveRole(
     profileId: string,
@@ -286,8 +287,9 @@ export class ProfileMembersService {
   ): Promise<ProfileRole | null> {
     const result = await this.getActiveRoleResult(profileId, userId);
     if (!result.success) {
-      logger.error('Error resolving active profile membership role:', result.error);
-      return null;
+      throw new Error(
+        result.error || 'Não foi possível verificar sua função no perfil.',
+      );
     }
 
     return result.data ?? null;
@@ -295,6 +297,7 @@ export class ProfileMembersService {
 
   /**
    * Verificar se usuário é owner ativo de um perfil.
+   * Propaga falha de leitura em vez de afirmar false.
    */
   static async isOwner(profileId: string, userId?: string): Promise<boolean> {
     return (await this.getActiveRole(profileId, userId)) === 'owner';

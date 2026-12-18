@@ -1,6 +1,7 @@
 ﻿import { useNavigate } from "react-router-dom";
 import { usePrivateProfileWorkspace } from "./usePrivateProfileWorkspace";
 import { useAvatarUpload } from "@/core/auth/hooks/useAvatarUpload";
+import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import { useFavorites } from "@/core/favorites/hooks/useFavorites";
 import { useAppUrls } from '@/core/routing/hooks/useAppUrls';
 import { BusinessUrlService } from "@/core/business/services/BusinessUrlService";
@@ -40,16 +41,24 @@ export function useContaWorkspace() {
     notifications,
   } = workspace;
 
+  const { refetch: refetchProfiles } = useMultiProfileContext();
+
   const avatarUpload = useAvatarUpload(() => {
+    // O cabeçalho do hub lê o perfil pessoal de allProfiles; sem recarregar
+    // a projeção multi-perfil, a foto nova não aparece após o sucesso.
     void refetchWorkspace();
+    void refetchProfiles();
   });
 
   const favorites = useFavorites(profile?.id ?? null);
 
-  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    profileId: string | null,
+  ) => {
     const file = event.target.files?.[0];
     if (file) {
-      await avatarUpload.uploadAvatar(file);
+      await avatarUpload.uploadAvatar(file, profileId);
     }
   };
 

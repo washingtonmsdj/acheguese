@@ -67,6 +67,8 @@ describe("Federated Search ownership", () => {
     }
 
     expect(providers).toContain("await import(");
+    // URL de evento na busca e o path publico da agenda (SSOT moduleSlugs).
+    expect(providers).toContain("AGENDA_PUBLIC_PATH");
     expect(providers).toContain("SEARCH_PROVIDER_BUCKET_ORDER");
     expect(providers).toContain("authorizedBuckets.has(provider.bucket)");
     expect(scope).toContain('isPlatformCapabilityEnabled("search")');
@@ -177,6 +179,8 @@ describe("Federated Search ownership", () => {
     expect(contracts).toContain("`community:${string}`");
     expect(contracts).toContain("`territory:${string}`");
     expect(service).toContain("historyStorageKey(scope)");
-    expect(service).toContain("search_history:${scope}");
+    expect(service).toContain(
+      "`${SEARCH_HISTORY_SCOPED_STORAGE_PREFIX}${scope}`",
+    );
   });
 });

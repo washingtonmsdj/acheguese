@@ -34,11 +34,24 @@ describe("email confirmation callback contract", () => {
       "const { user, isLoading: sessionLoading } = useSessionContext();",
     );
     expect(login).toContain("const showEmailConfirmed =");
-    expect(login).toContain("!sessionLoading &&");
-    expect(login).toContain("user !== null &&");
-    expect(login).toContain("!emailConfirmationExchangePending;");
+    // A prova vive na decisao SSOT: sessao hidratada com emailConfirmed,
+    // sem troca de callback pendente e sem callback falho.
+    expect(login).toContain("decideEmailConfirmationReturn({");
+    expect(login).toContain(
+      "exchangePending: emailConfirmationExchangePending,",
+    );
+    expect(login).toContain(
+      'const showEmailConfirmed = emailConfirmationDecision === "confirmed";',
+    );
+    const callback = readProjectFile("src/core/auth/utils/authCallback.ts");
+    expect(callback).toContain(
+      "if (input.sessionLoading || input.exchangePending || !input.user)",
+    );
+    expect(callback).toContain(
+      'input.user.emailConfirmed ? "confirmed" : "unconfirmed-session"',
+    );
     expect(login).toContain("const emailConfirmationSettling =");
-    expect(login).toContain("user === null &&");
+    expect(login).toContain("!sessionLoading && user === null;");
     expect(login).toContain("const showEmailConfirmationProgress =");
     expect(login).toContain("if (!isEmailConfirmed || sessionLoading) return;");
     expect(login).toContain("if (user && !emailConfirmationExchangePending) return;");
@@ -65,8 +78,12 @@ describe("email confirmation callback contract", () => {
 
     expect(login).toContain("const emailConfirmationExchangePending =");
     expect(login).toContain("hasPendingAuthCallbackExchange(");
-    expect(login).toContain("const showEmailConfirmed =");
-    expect(login).toContain("!emailConfirmationExchangePending;");
+    expect(login).toContain(
+      'const showEmailConfirmed = emailConfirmationDecision === "confirmed";',
+    );
+    expect(login).toContain(
+      "exchangePending: emailConfirmationExchangePending,",
+    );
     expect(login).toContain(
       "if (user && !emailConfirmationExchangePending) return;",
     );

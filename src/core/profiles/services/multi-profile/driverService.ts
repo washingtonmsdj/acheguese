@@ -3,7 +3,6 @@
  * Service layer para atributos cadastrais de perfis driver.
  * Estado online/disponivel/localizacao pertence a DriverAvailabilityService.
  */
-import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import type { DriverData, ServiceResponse } from './types';
 import { sanitizeDriverSelfServiceUpdate } from '@/core/mobility/services/driverDataSelfService';
@@ -48,6 +47,7 @@ interface QueryBuilder<TRow> extends PromiseLike<QueryArrayResult<TRow>> {
   update: (values: unknown) => QueryBuilder<TRow>;
   eq: (column: string, value: unknown) => QueryBuilder<TRow>;
   single: () => Promise<QuerySingleResult<TRow>>;
+  maybeSingle: () => Promise<QuerySingleResult<TRow>>;
 }
 
 interface DriverDbClient {
@@ -66,20 +66,19 @@ export class DriverService {
    * Estado operacional e GPS sao lidos no owner driver_availability.
    */
   static async getDriverData(profileId: string): Promise<DriverData | null> {
-    try {
-      const { data, error } = await driverDb
-        .from<DriverData>('driver_data')
-        .select(DRIVER_DATA_PROFILE_EDITOR_SELECT)
-        .eq('profile_id', profileId)
-        .single();
+    // `null` = somente extensão ausente; erro de leitura propaga
+    // (erro ≠ vazio), mesmo contrato de getBusinessProfileExtension.
+    // Colapsar erro em `null` abria o editor vazio e fazia o save sem
+    // alterações falhar como "Driver data not found".
+    const { data, error } = await driverDb
+      .from<DriverData>('driver_data')
+      .select(DRIVER_DATA_PROFILE_EDITOR_SELECT)
+      .eq('profile_id', profileId)
+      .maybeSingle();
 
-      if (error) throw error;
+    if (error) throw error;
 
-      return data as DriverData;
-    } catch (error: unknown) {
-      logger.error('Error fetching driver data:', error);
-      return null;
-    }
+    return data;
   }
 
   /**

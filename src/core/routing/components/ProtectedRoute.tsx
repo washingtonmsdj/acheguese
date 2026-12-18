@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
+import { MfaStepUpGate } from "@/core/auth/components/MfaStepUpGate";
 import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
 import { ACCOUNT_SETTINGS_SHELL_PATHS } from "@/core/routing/config/account";
 import { PrivacySettingsService } from "@/core/privacy/services/PrivacySettingsService";
@@ -123,6 +124,9 @@ export function ProtectedRoute({
     );
   }
 
+  // A superfície de privacidade (recuperação de exclusão) permanece
+  // acessível sem step-up: é a saída de contas restritas. Todas as
+  // demais rotas protegidas passam pelo gate MFA AAL1→AAL2.
   if (isPrivacySurface) {
     return <ProtectedContent>{children}</ProtectedContent>;
   }
@@ -161,7 +165,11 @@ export function ProtectedRoute({
     );
   }
 
-  return <ProtectedContent>{children}</ProtectedContent>;
+  return (
+    <MfaStepUpGate>
+      <ProtectedContent>{children}</ProtectedContent>
+    </MfaStepUpGate>
+  );
 }
 
 export default ProtectedRoute;

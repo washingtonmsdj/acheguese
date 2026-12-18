@@ -57,6 +57,9 @@ export const ContaPreferenciasPage = lazy(
 export const ContaEnderecosPage = lazy(
   () => import("@/modules/profile/pages/ContaEnderecosPage"),
 );
+export const ContaFavoritosPage = lazy(
+  () => import("@/modules/profile/pages/ContaFavoritosPage"),
+);
 
 export const ProfileSettingsPage = lazy(
   () => import("@/app/pages/ProfileSettingsPage"),

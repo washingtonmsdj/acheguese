@@ -21,6 +21,7 @@ import {
   buildPublicProfileUrl,
 } from "@/core/profiles/utils/publicProfileUrl";
 import { getProfileTypeLabel } from "@/core/profiles/utils/profileDomainRules";
+import { resolveSafeProfileAvatarUrl } from "@/core/profiles/utils/profileVisibility";
 import { ProfileCompletenessWidget } from "@/modules/profile/components/ProfileCompletenessWidget";
 import type { ProfileCompletenessRecord } from "@/modules/profile/hooks/useProfileCompleteness";
 
@@ -28,7 +29,6 @@ import type {
   MultiProfileRecord,
   Profile as RuntimeProfile,
 } from "@/core/profiles/services/multi-profile/types";
-import type { ProfileRow } from "@/core/profiles/services/types";
 import type {
   AccountSnapshot,
   Context,
@@ -36,8 +36,9 @@ import type {
 } from "@/modules/profile/types/account";
 
 interface ProfileHeaderCompactProps {
-  activeProfile: MultiProfileRecord | RuntimeProfile | null;
-  profile: MultiProfileRecord | RuntimeProfile | ProfileRow | null;
+  // Único perfil exibido (pessoal no hub). Sem fallback para o perfil
+  // ativo da sessão: nome/foto/handle de outro perfil nunca vazam aqui.
+  displayedProfile: MultiProfileRecord | RuntimeProfile | null;
   allProfiles?: readonly (MultiProfileRecord | RuntimeProfile)[];
   userEmail: string;
   accountSnapshot: AccountSnapshot;
@@ -57,7 +58,10 @@ interface ProfileHeaderCompactProps {
     level: number;
     rank?: string;
   };
-  onAvatarChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onAvatarChange: (
+    event: React.ChangeEvent<HTMLInputElement>,
+    profileId: string | null,
+  ) => void;
   onNavigate?: (path: string) => void;
 }
 
@@ -74,25 +78,23 @@ function getInitials(name?: string | null): string {
 export function ProfileHeaderCompact(props: ProfileHeaderCompactProps) {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
-  const activeProfile = props.activeProfile;
-  const profile = props.profile;
-  const displayName =
-    activeProfile?.display_name || profile?.display_name || "Minha conta";
-  const avatarUrl = activeProfile?.avatar_url || profile?.avatar_url;
-  const editorProfileId = activeProfile?.id ?? profile?.id;
-  const profileCount = props.allProfiles?.length ?? (activeProfile ? 1 : 0);
-  const completenessProfile: ProfileCompletenessRecord | null = activeProfile
+  const displayedProfile = props.displayedProfile;
+  const displayName = displayedProfile?.display_name || "Minha conta";
+  const avatarUrl = resolveSafeProfileAvatarUrl(displayedProfile?.avatar_url);
+  const editorProfileId = displayedProfile?.id;
+  const profileCount = props.allProfiles?.length ?? (displayedProfile ? 1 : 0);
+  const completenessProfile: ProfileCompletenessRecord | null = displayedProfile
     ? {
-        id: activeProfile.id,
-        display_name: activeProfile.display_name,
-        avatar_url: activeProfile.avatar_url,
-        bio: activeProfile.bio,
-        location_id: activeProfile.location_id ?? null,
-        location: activeProfile.location,
-        contact_email: activeProfile.contact_email,
-        phone: activeProfile.phone,
-        website: activeProfile.website,
-        is_public: activeProfile.is_public,
+        id: displayedProfile.id,
+        display_name: displayedProfile.display_name,
+        avatar_url: displayedProfile.avatar_url,
+        bio: displayedProfile.bio,
+        location_id: displayedProfile.location_id ?? null,
+        location: displayedProfile.location,
+        contact_email: displayedProfile.contact_email,
+        phone: displayedProfile.phone,
+        website: displayedProfile.website,
+        is_public: displayedProfile.is_public,
       }
     : null;
 
@@ -114,25 +116,33 @@ export function ProfileHeaderCompact(props: ProfileHeaderCompactProps) {
       <div className="flex items-center gap-3 sm:gap-4">
         <div className="relative shrink-0">
           <Avatar className="h-14 w-14 border border-territory-border bg-territory-raised sm:h-20 sm:w-20">
-            <AvatarImage src={avatarUrl || undefined} alt="" />
+            <AvatarImage src={avatarUrl} alt="" />
             <AvatarFallback className="bg-territory-raised text-base font-semibold text-territory-ink sm:text-xl">
               {getInitials(displayName)}
             </AvatarFallback>
           </Avatar>
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="absolute -bottom-1 -right-1 hidden h-8 w-8 items-center justify-center rounded-full border-2 border-territory-surface bg-territory-brand text-white transition-colors hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand sm:flex"
-            aria-label="Alterar foto de perfil"
-          >
-            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          {editorProfileId ? (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="absolute -bottom-1 -right-1 hidden h-8 w-8 items-center justify-center rounded-full border-2 border-territory-surface bg-territory-brand text-white transition-colors hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand sm:flex"
+              aria-label="Alterar foto de perfil"
+            >
+              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
           <input
             ref={fileRef}
             type="file"
             accept="image/*"
             className="hidden"
-            onChange={props.onAvatarChange}
+            onChange={(event) => {
+              // Alvo = perfil exibido aqui (pessoal no hub), nunca o
+              // perfil ativo da sessão.
+              props.onAvatarChange(event, editorProfileId ?? null);
+              // Permite escolher o mesmo arquivo de novo após erro/sucesso.
+              event.target.value = "";
+            }}
             aria-label="Upload de foto de perfil"
           />
         </div>
@@ -153,7 +163,7 @@ export function ProfileHeaderCompact(props: ProfileHeaderCompactProps) {
           <div className="mt-1 hidden flex-wrap items-center gap-x-2 gap-y-1 text-xs text-territory-muted sm:flex">
             {props.handle ? <span>@{props.handle}</span> : <span>Sem nome público</span>}
             <span aria-hidden="true">·</span>
-            <span>{getProfileTypeLabel(activeProfile)}</span>
+            <span>{getProfileTypeLabel(displayedProfile)}</span>
           </div>
         </div>
 
@@ -169,10 +179,12 @@ export function ProfileHeaderCompact(props: ProfileHeaderCompactProps) {
               Ver público
             </Button>
           ) : null}
-          <Button type="button" onClick={openEditor}>
-            <Pencil className="mr-2 h-4 w-4" />
-            Editar
-          </Button>
+          {editorProfileId ? (
+            <Button type="button" onClick={openEditor}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Editar
+            </Button>
+          ) : null}
         </div>
       </div>
 

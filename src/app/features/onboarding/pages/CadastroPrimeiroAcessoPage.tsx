@@ -117,6 +117,11 @@ export default function CadastroPrimeiroAcessoPage() {
   const [savingUsername, setSavingUsername] = useState(false);
   const territorySaveInFlight = useRef(false);
   const usernameSaveInFlight = useRef(false);
+  const profileLoadVersion = useRef(0);
+  const prefilledTerritoryProfileId = useRef<string | null>(null);
+  const territoryEditedByUser = useRef(false);
+  const sessionUserIdRef = useRef<string | null>(null);
+  sessionUserIdRef.current = user?.id ?? null;
 
   const redirectTo = useMemo(() => getSignupJourneyReturnTarget(), []);
   const returnContext = useMemo(() => getAuthReturnContext(redirectTo), [redirectTo]);
@@ -156,16 +161,36 @@ export default function CadastroPrimeiroAcessoPage() {
 
   const loadProfile = useCallback(async () => {
     if (!user) return;
+    const ownerUserId = user.id;
+    const loadVersion = ++profileLoadVersion.current;
     setLoadingProfile(true);
     setProfileLoadError(false);
     try {
-      const result = await profileService.getRequiredActiveProfile(user.id);
+      // O passo final edita o perfil pessoal, nunca o perfil ativo: com uma
+      // empresa ativa, o alvo ativo sobrescreveria território/@usuário dela.
+      const result = await profileService.getProfileByType(ownerUserId, "personal");
+      if (loadVersion !== profileLoadVersion.current) return;
+      if (!result || result.profile_type !== "personal" || result.user_id !== ownerUserId) {
+        setProfile(null);
+        setProfileLoadError(true);
+        return;
+      }
       setProfile(result);
+      setTerritorySaved(
+        Boolean(
+          result.location_id ||
+            result.main_territory_location_id ||
+            (result.city && result.neighborhood),
+        ),
+      );
     } catch {
+      if (loadVersion !== profileLoadVersion.current) return;
       setProfile(null);
       setProfileLoadError(true);
     } finally {
-      setLoadingProfile(false);
+      if (loadVersion === profileLoadVersion.current) {
+        setLoadingProfile(false);
+      }
     }
   }, [user]);
 
@@ -186,6 +211,41 @@ export default function CadastroPrimeiroAcessoPage() {
 
     return () => window.clearTimeout(timeout);
   }, [loadProfile, navigate, sessionLoading, user]);
+
+  // Reentrada idempotente: pré-preenche estado/cidade/bairro já salvos no
+  // perfil pessoal (nomes + location_id) uma única vez por perfil, sem
+  // sobrescrever edição posterior do usuário.
+  useEffect(() => {
+    if (!profile || territoryEditedByUser.current || prefilledTerritoryProfileId.current === profile.id) return;
+    if (!profile.state && !profile.city && !profile.location_id) {
+      prefilledTerritoryProfileId.current = profile.id;
+      return;
+    }
+    if (!stateId) {
+      const savedState = states.find((item) => item.name === profile.state);
+      if (savedState) setStateId(savedState.id);
+      return;
+    }
+    if (!cityId) {
+      const savedCity = cities.find((item) => item.name === profile.city);
+      if (savedCity) setCityId(savedCity.id);
+      return;
+    }
+    if (!neighborhoodId) {
+      const savedNeighborhood = neighborhoods.find(
+        (item) =>
+          item.id === profile.location_id ||
+          item.id === profile.main_territory_location_id ||
+          item.name === profile.neighborhood,
+      );
+      if (savedNeighborhood) {
+        setNeighborhoodId(savedNeighborhood.id);
+        prefilledTerritoryProfileId.current = profile.id;
+      }
+      return;
+    }
+    prefilledTerritoryProfileId.current = profile.id;
+  }, [cities, cityId, neighborhoodId, neighborhoods, profile, stateId, states]);
 
   const leaveFirstAccess = (target: string) => {
     completeFirstAccessJourney();
@@ -209,6 +269,7 @@ export default function CadastroPrimeiroAcessoPage() {
 
     territorySaveInFlight.current = true;
     setSaving(true);
+    const ownerUserId = profile.user_id;
     try {
       const updated = await profileService.updateProfile(profile.id, {
         state: state.name,
@@ -216,8 +277,13 @@ export default function CadastroPrimeiroAcessoPage() {
         neighborhood: neighborhood.name,
         location_id: neighborhood.id,
         main_territory_location_id: neighborhood.id,
-        public_location_visibility: "hidden",
+        // Nunca rebaixar visibilidade já escolhida; "hidden" é só o padrão
+        // do primeiro salvamento, quando ainda não há valor.
+        ...(profile.public_location_visibility == null
+          ? { public_location_visibility: "hidden" as const }
+          : {}),
       });
+      if (sessionUserIdRef.current !== ownerUserId) return;
       setProfile(updated);
       await refreshUser();
       setTerritorySaved(true);
@@ -266,7 +332,10 @@ export default function CadastroPrimeiroAcessoPage() {
       const availability = await usernameAvailability.check(normalized);
       if (!availability || availability.status !== "available") {
         toast({
-          title: "Este @usuário não está disponível",
+          title:
+            availability?.status === "error"
+              ? "Não foi possível verificar o @usuário"
+              : "Este @usuário não está disponível",
           description: getUsernameAvailabilityCopy(
             availability?.status,
             availability?.message,
@@ -276,9 +345,11 @@ export default function CadastroPrimeiroAcessoPage() {
         return;
       }
 
+      const ownerUserId = profile.user_id;
       const updated = await profileService.updateProfile(profile.id, {
         username: normalized,
       });
+      if (sessionUserIdRef.current !== ownerUserId) return;
       setProfile(updated);
       setUsernameDraft(normalized);
       setEditingUsername(false);
@@ -288,7 +359,7 @@ export default function CadastroPrimeiroAcessoPage() {
     } catch {
       toast({
         title: "Não foi possível atualizar o @usuário",
-        description: "Tente outro nome ou faça isso depois em Meus perfis.",
+        description: "Nada foi alterado. Tente novamente ou faça isso depois em Meus perfis.",
         variant: "destructive",
       });
     } finally {
@@ -537,7 +608,11 @@ export default function CadastroPrimeiroAcessoPage() {
 
               {territorySaved ? (
                 <div role="status" className="mt-3 rounded-lg bg-success/10 px-3 py-2 text-[11px] font-medium text-success">
-                  Cidade e bairro salvos. A localização pública continua oculta por padrão.
+                  Cidade e bairro salvos
+                  {profile.city && profile.neighborhood
+                    ? `: ${profile.city} · ${profile.neighborhood}`
+                    : ""}
+                  .
                 </div>
               ) : null}
 
@@ -551,6 +626,7 @@ export default function CadastroPrimeiroAcessoPage() {
                     options={states}
                     disabled={loadingStates || saving}
                     onChange={(value) => {
+                      territoryEditedByUser.current = true;
                       setStateId(value);
                       setCityId("");
                       setNeighborhoodId("");
@@ -564,6 +640,7 @@ export default function CadastroPrimeiroAcessoPage() {
                     options={cities}
                     disabled={!stateId || loadingCities || saving}
                     onChange={(value) => {
+                      territoryEditedByUser.current = true;
                       setCityId(value);
                       setNeighborhoodId("");
                     }}
@@ -575,7 +652,10 @@ export default function CadastroPrimeiroAcessoPage() {
                     placeholder={loadingNeighborhoods ? "Carregando…" : "Selecione"}
                     options={neighborhoods}
                     disabled={!cityId || loadingNeighborhoods || saving}
-                    onChange={setNeighborhoodId}
+                    onChange={(value) => {
+                      territoryEditedByUser.current = true;
+                      setNeighborhoodId(value);
+                    }}
                   />
                   <button type="button" onClick={() => void saveTerritory()} disabled={saving || !neighborhoodId} className="h-10 w-full rounded-lg bg-territory-sun text-[12px] font-bold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55">
                     {saving ? "Salvando…" : "Salvar cidade e bairro"}
@@ -584,7 +664,7 @@ export default function CadastroPrimeiroAcessoPage() {
               ) : (
                 <div className="mt-3 space-y-2">
                   <button type="button" onClick={() => setShowTerritoryForm(true)} className="h-10 w-full rounded-lg border border-territory-border bg-territory-surface text-[12px] font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
-                    Informar cidade e bairro
+                    {territorySaved ? "Alterar cidade e bairro" : "Informar cidade e bairro"}
                   </button>
                   <button type="button" onClick={() => leaveFirstAccess(redirectTo)} className="h-10 w-full rounded-lg border border-territory-border bg-territory-surface text-[12px] font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
                     Agora não
