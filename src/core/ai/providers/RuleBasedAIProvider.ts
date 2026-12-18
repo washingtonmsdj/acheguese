@@ -54,9 +54,20 @@ function normalize(text: string): string {
     .trim();
 }
 
+// Casamento por palavra inteira (plural simples s/es na última palavra):
+// substring crua fazia "quem entrega" casar "quem e", "pet" casar em
+// "competicao"/"petisco" e "entrega" casar em "entregador".
+function hasTerm(text: string, term: string): boolean {
+  const words = term.split(" ");
+  const pattern = words
+    .map((word, index) => (index === words.length - 1 ? `${word}(?:s|es)?` : word))
+    .join(" ");
+  return new RegExp(`\\b${pattern}\\b`).test(text);
+}
+
 function hasAny(text: string, terms: Iterable<string>): string | null {
   for (const term of terms) {
-    if (text.includes(term)) return term;
+    if (hasTerm(text, term)) return term;
   }
   return null;
 }
@@ -66,7 +77,7 @@ export class RuleBasedAIProvider implements AIProvider {
     const normalized = normalize(input.query);
     const tags: string[] = [];
 
-    if (nonSearchIntents.some((term) => normalized.includes(term))) {
+    if (nonSearchIntents.some((term) => hasTerm(normalized, term))) {
       return {
         type: "unknown",
         query: input.query,
@@ -77,9 +88,12 @@ export class RuleBasedAIProvider implements AIProvider {
       };
     }
 
-    if (normalized.includes("delivery") || normalized.includes("entrega")) tags.push("delivery");
-    if (normalized.includes("barato") || normalized.includes("preco baixo")) tags.push("barato");
-    if (normalized.includes("urgente") || normalized.includes("agora")) tags.push("urgente");
+    if (hasTerm(normalized, "delivery") || hasTerm(normalized, "entrega")) tags.push("delivery");
+    if (hasTerm(normalized, "barato") || hasTerm(normalized, "preco baixo")) tags.push("barato");
+    // "aberto agora" é horário de funcionamento, não urgência: o "agora"
+    // dessa expressão não marca urgente (fora dela, continua marcando).
+    const withoutOpenNow = normalized.replace(/\babert[oa]s?\s+agora\b/g, " ");
+    if (hasTerm(normalized, "urgente") || hasTerm(withoutOpenNow, "agora")) tags.push("urgente");
     if (/\babert[oa]s?\b/.test(normalized)) tags.push("aberto_agora");
 
     const businessTerm = hasAny(normalized, businessTerms.keys());

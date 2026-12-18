@@ -68,6 +68,7 @@ import {
   matchesMapMarkerSearch,
   normalizeMapMarkerScore,
 } from '../utils/mapMarkerSearch';
+import { parseMapFocusTarget } from '../utils/mapFocusTarget';
 
 export interface MapaPageV4Props {
   resolved?: ResolvedTerritory | null;
@@ -414,37 +415,46 @@ async function resolveCanonicalCenter(resolved: ResolvedTerritory | null): Promi
     const parsed = parseLocationGeoPath(resolved.location.geographic_path);
     if (!parsed) return readLocationCenter(resolved.location);
 
-    const bounds = parsed.neighborhood
-      ? await boundaryService.getNeighborhoodBounds({
-          neighborhood: parsed.neighborhood,
-          city: parsed.city,
-          state: parsed.state,
-          locationId: resolved.location.id,
-        })
-      : await boundaryService.getCityBounds({
-          city: parsed.city,
-          state: parsed.state,
-        });
+    try {
+      const bounds = parsed.neighborhood
+        ? await boundaryService.getNeighborhoodBounds({
+            neighborhood: parsed.neighborhood,
+            city: parsed.city,
+            state: parsed.state,
+            locationId: resolved.location.id,
+          })
+        : await boundaryService.getCityBounds({
+            city: parsed.city,
+            state: parsed.state,
+          });
 
-    return toViewportCenter(bounds.center) ?? readLocationCenter(resolved.location);
+      return toViewportCenter(bounds.center) ?? readLocationCenter(resolved.location);
+    } catch {
+      // Falha de leitura do contorno: centro local, nunca centro fallback alheio.
+      return readLocationCenter(resolved.location);
+    }
   }
 
   const centers = await Promise.all(
     resolved.group.members.map(async (member) => {
       const parsed = parseLocationGeoPath(member.geographic_path);
       if (!parsed) return readLocationCenter(member);
-      const bounds = parsed.neighborhood
-        ? await boundaryService.getNeighborhoodBounds({
-            neighborhood: parsed.neighborhood,
-            city: parsed.city,
-            state: parsed.state,
-            locationId: member.id,
-          })
-        : await boundaryService.getCityBounds({
-            city: parsed.city,
-            state: parsed.state,
-          });
-      return toViewportCenter(bounds.center) ?? readLocationCenter(member);
+      try {
+        const bounds = parsed.neighborhood
+          ? await boundaryService.getNeighborhoodBounds({
+              neighborhood: parsed.neighborhood,
+              city: parsed.city,
+              state: parsed.state,
+              locationId: member.id,
+            })
+          : await boundaryService.getCityBounds({
+              city: parsed.city,
+              state: parsed.state,
+            });
+        return toViewportCenter(bounds.center) ?? readLocationCenter(member);
+      } catch {
+        return readLocationCenter(member);
+      }
     }),
   );
 
@@ -531,29 +541,13 @@ export default function MapaPageV4({
   );
   const requestedLayersKey = React.useMemo(() => requestedLayers.join(','), [requestedLayers]);
 
-  const focusTarget = React.useMemo(() => {
-    const latParam = searchParams.get('lat');
-    const lngParam = searchParams.get('lng');
-    if (!latParam || !lngParam) return null;
-
-    const rawLat = Number(latParam);
-    const rawLng = Number(lngParam);
-    const rawZoom = Number(searchParams.get('z') ?? searchParams.get('zoom') ?? 16);
-    const name = searchParams.get('name') ?? searchParams.get('highlight') ?? 'Estabelecimento';
-
-    const validLat = Number.isFinite(rawLat) && rawLat >= -90 && rawLat <= 90;
-    const validLng = Number.isFinite(rawLng) && rawLng >= -180 && rawLng <= 180;
-    if (!validLat || !validLng) return null;
-
-    const zoom = Number.isFinite(rawZoom) ? Math.min(20, Math.max(10, rawZoom)) : 16;
-
-    return {
-      latitude: rawLat,
-      longitude: rawLng,
-      zoom,
-      name,
-    };
-  }, [searchParams]);
+  // Deep-link inválido ≠ sem deep-link: erro explícito, nenhum pin inventado.
+  const focusTargetParse = React.useMemo(
+    () => parseMapFocusTarget(searchParams),
+    [searchParams],
+  );
+  const focusTarget = focusTargetParse.kind === 'valid' ? focusTargetParse.target : null;
+  const focusTargetInvalid = focusTargetParse.kind === 'invalid';
 
   const fallbackCityGeoPath = React.useMemo(
     () => buildCityGeoPath(publicBrowsingCity.state, publicBrowsingCity.city),
@@ -633,7 +627,13 @@ export default function MapaPageV4({
   const territoryFilter = moduleTerritory.territoryFilter;
   const isFocusOnlyMode = Boolean(focusTarget) && !effectiveResolved;
   const runtimeTerritoryFilter = isFocusOnlyMode ? undefined : territoryFilter;
-  const { polygons: territoryPolygons } = useTerritoryPolygon(effectiveResolved);
+  const {
+    polygons: territoryPolygons,
+    hasError: territoryPolygonError,
+    isPartial: territoryPolygonPartial,
+    isLoading: territoryPolygonLoading,
+    retry: retryTerritoryPolygon,
+  } = useTerritoryPolygon(effectiveResolved);
   const territoryLabels = useTerritoryLabels(effectiveResolved);
   const territoryName = territoryLabels.name || publicBrowsingCity.city || 'Seu território';
   const providerLinks = React.useMemo(
@@ -660,7 +660,7 @@ export default function MapaPageV4({
     return next;
   }, [providers, runtimeTerritoryFilter, visibleLayers]);
 
-  const { layerData, loadingLayers, fetchByBounds, clearLayer } = useMapViewportFetch({
+  const { layerData, loadingLayers, errors, truncatedLayers, fetchByBounds, refetchLayer, clearLayer } = useMapViewportFetch({
     fetchers,
     debounceMs: 400,
     minZoom: 10,
@@ -676,6 +676,25 @@ export default function MapaPageV4({
 
     if (!visible) clearLayer(key as MapLayerKey);
   }, [clearLayer, runtimeLayerKeys]);
+
+  // Reativar camada refaz a busca nos bounds atuais: sem isto a camada
+  // limpa ao desligar voltava vazia até o usuário mover o mapa. O efeito
+  // roda após o render em que o fetcher da camada volta a existir.
+  const prevVisibleLayersRef = useRef(visibleLayers);
+  useEffect(() => {
+    const prev = prevVisibleLayersRef.current;
+    prevVisibleLayersRef.current = visibleLayers;
+    for (const key of runtimeLayerKeys) {
+      if (prev[key] === false && visibleLayers[key] !== false) refetchLayer(key);
+    }
+  }, [visibleLayers, runtimeLayerKeys, refetchLayer]);
+
+  const layerErrors = providers.filter(
+    (provider) => visibleLayers[provider.layerKey] !== false && errors[provider.layerKey],
+  );
+  const truncatedProviders = providers.filter(
+    (provider) => visibleLayers[provider.layerKey] !== false && truncatedLayers.has(provider.layerKey),
+  );
 
   useEffect(() => {
     if (requestedLayers.length > 0) {
@@ -760,6 +779,7 @@ export default function MapaPageV4({
         metadata: {
           ...projected.metadata,
           focusTarget: true,
+          focusTargetSource: focusTarget.source,
         },
       },
     ];
@@ -1028,6 +1048,20 @@ export default function MapaPageV4({
         providerLinks={providerLinks}
         nearbyHref={nearbyUrl}
       />
+      {moduleTerritory.error ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          <span>Não foi possível resolver o território do mapa. Os lugares não foram carregados.</span>
+          <button type="button" onClick={moduleTerritory.refetch} className="font-medium underline">
+            Tentar novamente
+          </button>
+        </div>
+      ) : null}
+      {focusTargetInvalid ? (
+        <p className="map-focus-link-error" role="alert" data-focus-target="invalid">
+          O link do mapa traz coordenadas inválidas ou incompletas, então nenhum local foi
+          destacado. Confira o link ou explore os lugares do território abaixo.
+        </p>
+      ) : null}
       <div className="map-explorer" data-map-explorer>
         <aside className="map-explorer-sidebar" aria-label="Busca e resultados do mapa">
           <div className="map-explorer-tools">
@@ -1090,6 +1124,25 @@ export default function MapaPageV4({
                 })}
               </div>
             ) : null}
+
+            {layerErrors.map((provider) => (
+              <div key={provider.layerKey} className="map-layer-notice" role="alert">
+                <p>Não foi possível carregar {provider.label} nesta área.</p>
+                <button
+                  type="button"
+                  onClick={() => refetchLayer(provider.layerKey)}
+                  disabled={loadingLayers.has(provider.layerKey)}
+                >
+                  {loadingLayers.has(provider.layerKey) ? 'Tentando…' : 'Tentar novamente'}
+                </button>
+              </div>
+            ))}
+            {truncatedProviders.map((provider) => (
+              <p key={provider.layerKey} className="map-layer-notice" role="status">
+                Mostrando os primeiros {layerData[provider.layerKey]?.length ?? 0} lugares de{' '}
+                {provider.label} nesta área — aproxime o mapa para ver todos.
+              </p>
+            ))}
 
             {categoryOptions.length > 0 ? (
               <div className="map-category-area">
@@ -1168,6 +1221,12 @@ export default function MapaPageV4({
                 <h2 aria-live="polite">{selectedMarker.title}</h2>
                 <div className="map-selection-body">
                   <p>{getMapMarkerCategoryLabel(selectedMarker)}</p>
+                  {selectedMarker.metadata?.focusTarget === true ? (
+                    <p className="map-selection-provenance">
+                      Local indicado pelo link compartilhado — nome e posição não foram
+                      confirmados no Achegue-se.
+                    </p>
+                  ) : null}
                   {selectedMarker.subtitle ? <p className="map-selection-address">{selectedMarker.subtitle}</p> : null}
                   <div className="map-selection-actions">
                     {selectedMarker.url ? <Link to={selectedMarker.url}>Ver detalhes <ArrowUpRight aria-hidden="true" /></Link> : null}
@@ -1221,6 +1280,8 @@ export default function MapaPageV4({
                 <div className="map-results-empty">
                   {loadingLayers.size > 0 ? (
                     <p role="status">Carregando lugares desta área…</p>
+                  ) : layerErrors.length > 0 && allMarkers.length === 0 ? (
+                    <p role="alert">A busca de lugares falhou nesta área. Use “Tentar novamente” acima.</p>
                   ) : filteredMarkers.length > 0 ? (
                     <p>Nenhum lugar visível. Mova o mapa para explorar outra área.</p>
                   ) : allMarkers.length > 0 ? (
@@ -1245,6 +1306,22 @@ export default function MapaPageV4({
             <MapPin aria-hidden="true" />
             <span>{territoryName}</span>
           </div>
+          {territoryPolygonError || territoryPolygonPartial ? (
+            <div className="map-territory-boundary-notice" role="alert">
+              <p>
+                {territoryPolygonError
+                  ? 'Não foi possível carregar o contorno deste território.'
+                  : 'Contorno parcial: parte deste território não foi carregada.'}
+              </p>
+              <button
+                type="button"
+                onClick={retryTerritoryPolygon}
+                disabled={territoryPolygonLoading}
+              >
+                {territoryPolygonLoading ? 'Tentando…' : 'Tentar novamente'}
+              </button>
+            </div>
+          ) : null}
           {selectedMarker ? (
             <button
               type="button"

@@ -28,9 +28,10 @@ export default function BuscarPage() {
     allowedIntentTypes: activeAISearchIntentTypes,
   });
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [appliedTerritoryLabel, setAppliedTerritoryLabel] = useState<string>(
-    moduleTerritory.displayLabel,
-  );
+  // Rótulo do território da última busca aplicada; sem busca, o atual.
+  // Nunca sobrescrever com displayLabel depois: o resultado em tela
+  // continua sendo do território aplicado (ex.: "meu bairro").
+  const [appliedTerritoryLabel, setAppliedTerritoryLabel] = useState<string | null>(null);
   const lastAutoSearchKey = useRef<string | null>(null);
 
   const initialQuery = searchParams.get("q")?.trim() ?? "";
@@ -45,10 +46,6 @@ export default function BuscarPage() {
     moduleTerritory.territoryFilter.scope === "location"
       ? moduleTerritory.territoryFilter.location_id
       : undefined;
-
-  useEffect(() => {
-    setAppliedTerritoryLabel(moduleTerritory.displayLabel);
-  }, [moduleTerritory.displayLabel]);
 
   const handleSearch = useCallback((query: string) => {
     setSearchError(null);
@@ -66,8 +63,16 @@ export default function BuscarPage() {
     const preferredDistrictLabel =
       userTerritory.homeDistrict?.name ?? activeDistrict?.name ?? null;
 
+    if (wantsHomeDistrict && userTerritory.loading) {
+      // homeDistrict null durante o carregamento ≠ sem residência:
+      // afirmar falta de cadastro aqui prendia o erro mesmo após resolver.
+      setSearchError(
+        "Ainda estamos carregando seu bairro cadastrado. Tente novamente em instantes.",
+      );
+      return Promise.resolve();
+    }
+
     if (wantsHomeDistrict && !userTerritory.homeDistrict?.id) {
-      setAppliedTerritoryLabel(moduleTerritory.displayLabel);
       setSearchError(
         "Não foi possível identificar seu bairro cadastrado. Atualize sua residência para usar a busca por 'meu bairro'.",
       );
@@ -101,15 +106,27 @@ export default function BuscarPage() {
     moduleTerritory.territoryFilter,
     search,
     userTerritory.homeDistrict,
+    userTerritory.loading,
   ]);
 
   useEffect(() => {
-    if (initialQuery.length < 2 || routeResolvePending || moduleTerritory.isLoading) return;
+    if (
+      initialQuery.length < 2 ||
+      routeResolvePending ||
+      moduleTerritory.isLoading ||
+      userTerritory.loading
+    ) return;
 
+    // A chave é o contexto efetivo da busca: bairro cadastrado e
+    // coordenadas que resolvem depois precisam disparar nova busca,
+    // senão o resultado fica preso ao contexto incompleto inicial.
+    const coords = moduleTerritory.centerCoords;
     const searchKey = [
       initialQuery,
       moduleTerritory.displayLabel,
       moduleTerritory.resolvedLocationIds.join(","),
+      userTerritory.homeDistrict?.id ?? "",
+      coords ? `${coords.latitude.toFixed(3)},${coords.longitude.toFixed(3)}` : "",
     ].join("|");
 
     if (lastAutoSearchKey.current === searchKey) return;
@@ -118,10 +135,13 @@ export default function BuscarPage() {
   }, [
     handleSearch,
     initialQuery,
+    moduleTerritory.centerCoords,
     moduleTerritory.displayLabel,
     moduleTerritory.isLoading,
     moduleTerritory.resolvedLocationIds,
     routeResolvePending,
+    userTerritory.homeDistrict,
+    userTerritory.loading,
   ]);
 
   return (
@@ -140,7 +160,7 @@ export default function BuscarPage() {
             Escreva do seu jeito: pizza, mercado, farmácia, oficina ou empresa no meu bairro.
           </p>
           <p className="text-xs text-territory-muted/80">
-            Procurando em: {appliedTerritoryLabel}
+            Procurando em: {appliedTerritoryLabel ?? moduleTerritory.displayLabel}
           </p>
         </header>
 

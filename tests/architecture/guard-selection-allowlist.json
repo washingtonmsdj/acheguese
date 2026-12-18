@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "tests/architecture": 204,
+  "tests/architecture": 203,
   "tests/security": 258
  },
  "entries": [
@@ -750,10 +750,6 @@
   },
   {
    "path": "tests/architecture/sentry-optional-telemetry-consent.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/service-worker-launch-scope-boundary.test.ts",
    "reason": "diagnostics-only"
   },
   {

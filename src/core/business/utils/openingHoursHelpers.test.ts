@@ -33,6 +33,7 @@ describe("openingHoursHelpers", () => {
 
     expect(isOpenNow(overnightSchedule)).toBe(true);
     expect(getOpeningStatus(overnightSchedule)).toEqual({
+      status: "open",
       isOpen: true,
       message: "Aberto agora",
       nextChange: "Fecha às 02:00",
@@ -61,6 +62,7 @@ describe("openingHoursHelpers", () => {
     };
 
     expect(getOpeningStatus(schedule)).toEqual({
+      status: "closed",
       isOpen: false,
       message: "Fechado agora",
       nextChange: "Abre às 09:00",
@@ -240,6 +242,7 @@ describe("openingHoursHelpers", () => {
     expect(
       getOpeningStatus({ segunda: { open: "00:00", close: "23:59" } }),
     ).toEqual({
+      status: "open",
       isOpen: true,
       message: "Aberto agora",
       nextChange: "Aberto 24 horas",

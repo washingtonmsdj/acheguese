@@ -7,7 +7,9 @@ describe("persistência da espera (onda 8)", () => {
   it("usePush restaura, grava e limpa o prazo por usuário", () => {
     const src = read("src/core/notifications/hooks/usePush.ts");
     expect(src).toContain("readRetryDeadline(RETRY_CHANNEL, userId)");
-    expect(src).toContain("writeRetryDeadline(RETRY_CHANNEL, userId, deadlineMs, nowMs)");
+    // Onda 296B: grava para o dono que disparou a mutation, não para a
+    // conta que estiver ativa quando a resposta chegar.
+    expect(src).toContain("writeRetryDeadline(RETRY_CHANNEL, ownerProfileId, deadlineMs, nowMs)");
     expect(src).toContain("clearRetryDeadline(RETRY_CHANNEL, userId)");
     expect(src).toContain("const RETRY_CHANNEL = 'push'");
   });

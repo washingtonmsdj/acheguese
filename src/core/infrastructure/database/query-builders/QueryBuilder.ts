@@ -5,6 +5,7 @@
  */
 
 import type { SupabaseClient } from '@/integrations/supabase';
+import { buildSafeILikePattern } from '@/shared/utils/sqlSanitization';
 import { DatabaseError, DatabaseErrorCode } from '../errors/DatabaseError';
 import type { Filter, OrderBy, PaginationOptions, PaginatedResult } from '../interfaces/IRepository';
 
@@ -405,11 +406,22 @@ export class QueryBuilder<T> {
           );
           break;
         case 'like':
-          result = result.like(filter.field, filter.value);
+        case 'ilike': {
+          // Valor é termo do usuário, nunca padrão cru: SSOT monta o
+          // padrão contains sem wildcards/separadores do usuário
+          // (onda 280). Termo só de wildcards não gera filtro curinga.
+          const pattern =
+            typeof filter.value === 'string'
+              ? buildSafeILikePattern(filter.value)
+              : null;
+          if (pattern) {
+            result =
+              filter.operator === 'like'
+                ? result.like(filter.field, pattern)
+                : result.ilike(filter.field, pattern);
+          }
           break;
-        case 'ilike':
-          result = result.ilike(filter.field, filter.value);
-          break;
+        }
       }
     }
 

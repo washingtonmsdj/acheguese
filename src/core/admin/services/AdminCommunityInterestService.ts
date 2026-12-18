@@ -8,6 +8,10 @@
  */
 
 import { supabase } from "@/integrations/supabase";
+import {
+  buildSafeOrILikeFilter,
+  sanitizeForILike,
+} from "@/shared/utils/sqlSanitization";
 import { logger } from "@/shared/utils/logger";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
@@ -116,17 +120,25 @@ function applyFilters<T>(
   filters: AdminCommunityInterestFilters,
 ): TableClient<T> {
   let q = query;
-  if (filters.search && filters.search.trim().length > 0) {
-    const term = filters.search.trim().replace(/[%_,]/g, "").slice(0, 80);
-    q = q.or(
-      `full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%,message.ilike.%${term}%`,
-    );
+  // SSOT único de sanitização de busca (sem cópia inline): remove
+  // wildcards SQL/PostgREST (`%`, `_`, `*`), separadores de `or(...)`
+  // e aspas. Termo só-de-wildcard => filtro null => listagem sem
+  // filtro de busca (mesmas linhas do match-all anterior, sem custo).
+  const searchFilter = buildSafeOrILikeFilter(
+    ["full_name", "email", "phone", "message"],
+    filters.search,
+  );
+  if (searchFilter) {
+    q = q.or(searchFilter);
   }
   if (filters.communitySlug && filters.communitySlug.trim().length > 0) {
     q = q.eq("community_slug", filters.communitySlug.trim());
   }
-  if (filters.territoryPath && filters.territoryPath.trim().length > 0) {
-    q = q.ilike("territory_path", `${filters.territoryPath.trim()}%`);
+  const territoryTerm = filters.territoryPath
+    ? sanitizeForILike(filters.territoryPath)
+    : "";
+  if (territoryTerm) {
+    q = q.ilike("territory_path", `${territoryTerm.replace(/\/+$/, "")}/%`);
   }
   if (filters.role) {
     q = q.eq("role", filters.role);

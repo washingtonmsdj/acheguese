@@ -5,6 +5,7 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
  */
 
 import { logger } from '@/shared/utils/logger';
+import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
 import { supabase } from '@/integrations/supabase';
 import { insertLooseRow, selectLooseRows } from '@/integrations/supabase';
 import { CommunicationChannelIdentityPolicy } from '../policies/CommunicationChannelIdentityPolicy';
@@ -67,7 +68,9 @@ export class CommunicationChannelIdentityAdapter implements IdentityAdapter {
 
   async getExistingSimilar(identifier: string): Promise<string[]> {
     assertIdentifierWithinMax(this.policy, identifier);
-    const normalized = this.policy.normalize(identifier);
+    // normalize da policy + SSOT ILIKE (onda 280): nenhum wildcard
+    // do identificador chega cru ao ilike de prefixo.
+    const normalized = sanitizeForILike(this.policy.normalize(identifier));
     if (!normalized) return [];
 
     const { data, error } = await supabase

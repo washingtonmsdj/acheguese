@@ -6,10 +6,13 @@ import { NearbyMiniMap } from "../NearbyMiniMap";
 
 vi.mock("@/core/maps", () => ({
   mapEntityProjection: {
-    projectBusiness: (business: { id: string }) => ({
-      id: business.id,
-      type: "business",
-    }),
+    projectBusiness: (business: { id: string }) =>
+      business.id.includes("invalid")
+        ? null
+        : {
+            id: business.id,
+            type: "business",
+          },
   },
 }));
 
@@ -83,5 +86,59 @@ describe("NearbyMiniMap", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/ba/salvador/pituba/empresas/pizzaria-central",
     );
+  });
+
+  function business(index: number, id = `business-${index}`) {
+    return {
+      id,
+      name: `Empresa ${index}`,
+      category: "restaurant",
+      distanceMeters: 100 * index,
+      latitude: -13.004,
+      longitude: -38.459,
+      canonicalUrl: `/empresas/empresa-${index}`,
+      rating: 4.5,
+      verified: false,
+    };
+  }
+
+  function renderMap(businesses: ReturnType<typeof business>[]) {
+    return render(
+      <MemoryRouter>
+        <NearbyMiniMap
+          userLocation={{ latitude: -13.003, longitude: -38.458 }}
+          businesses={businesses}
+          radiusKm={5}
+          showProximity
+        />
+      </MemoryRouter>,
+    );
+  }
+
+  it("sinaliza o teto de marcadores sem inventar total além do recebido", () => {
+    renderMap(
+      Array.from({ length: 35 }, (_, index) => business(index + 1)),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Mostrando 30 de 35 empresas neste mapa.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Abrir empresa business-30" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Abrir empresa business-31" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sinaliza empresa descartada pela projeção", () => {
+    renderMap([business(1), business(2, "business-invalid")]);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Mostrando 1 de 2 empresas neste mapa.",
+    );
+  });
+
+  it("mapa completo não anuncia truncamento", () => {
+    renderMap([business(1), business(2)]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

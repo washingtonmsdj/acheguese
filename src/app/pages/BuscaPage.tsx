@@ -15,13 +15,11 @@ import {
 } from "react-router-dom";
 import {
   ArrowRight,
-  Bookmark,
   BriefcaseBusiness,
   CalendarDays,
   ChevronDown,
   Home,
   Loader2,
-  List as ListIcon,
   Map,
   MapPin,
   MessageSquare,
@@ -48,7 +46,6 @@ import { usePublicBrowsingCity } from "@/core/location/hooks/usePublicBrowsingCi
 import type { TerritoryFilter } from "@/core/location/types";
 import { mapEntityProjection } from "@/core/maps";
 import type { MapMarker } from "@/core/maps/types/core";
-import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
 import { useUnifiedNotifications } from "@/core/notifications/useUnifiedNotifications";
 import { professionalPublicRoutes } from "@/core/professional/routes/professionalPublicRoutes";
 import {
@@ -62,6 +59,7 @@ import {
 } from "@/core/routing/utils/territoryUrls";
 import type {
   SearchBucket,
+  SearchBucketTruncation,
   SearchCategory,
   SearchDocument,
 } from "@/core/search";
@@ -122,6 +120,39 @@ interface SearchResultsViewModel {
   businesses: BusinessSearchItem[];
   professionals: ProfessionalSearchItem[];
   total: number;
+  truncatedBuckets: SearchBucketTruncation[];
+}
+
+const SEARCH_BUCKET_LABEL: Record<SearchBucket, string> = {
+  communities: "Comunidades",
+  businesses: "Negócios",
+  professionals: "Serviços",
+  opportunities: "Oportunidades",
+  classifieds: "Classificados",
+  events: "Eventos",
+  posts: "Posts",
+};
+
+/** Aviso honesto de corte (onda 285B): sem total inventado. */
+function truncationNotice(
+  truncatedBuckets: readonly SearchBucketTruncation[],
+): string | null {
+  if (truncatedBuckets.length === 0) return null;
+  const parts = truncatedBuckets.map((truncation) =>
+    truncation.certainty === "proven"
+      ? `há mais resultados além dos primeiros ${truncation.limit} em ${SEARCH_BUCKET_LABEL[truncation.bucket]}`
+      : `mostrando até ${truncation.limit} em ${SEARCH_BUCKET_LABEL[truncation.bucket]} e pode haver mais resultados`,
+  );
+  return `Resultados parciais: ${parts.join("; ")}. Refine a busca para ver outros itens.`;
+}
+
+/** Aviso honesto de falha parcial (302B): nomeia os buckets que falharam. */
+function failedBucketsNotice(
+  failedBuckets: readonly SearchBucket[],
+): string | null {
+  if (failedBuckets.length === 0) return null;
+  const labels = failedBuckets.map((bucket) => SEARCH_BUCKET_LABEL[bucket]);
+  return `Resultados parciais: não foi possível buscar em ${labels.join(", ")} agora. Tente novamente em instantes.`;
 }
 
 const SEARCH_DOCUMENT_BUCKET: Record<
@@ -164,6 +195,24 @@ const PRIMARY_FILTER_IDS: SearchCategory[] = [
   "classifieds",
 ];
 
+/**
+ * Ordenação SSOT da Busca (cliente): "relevance" preserva a ordem do
+ * provider (é ele quem ranqueia); "name" ordena por nome TODAS as
+ * coleções exibidas — negócios, profissionais e documentos.
+ */
+export type BuscaSortOrder = "relevance" | "name";
+
+export function sortBuscaByName<T>(
+  items: readonly T[],
+  sortOrder: BuscaSortOrder,
+  getName: (item: T) => string,
+): T[] {
+  if (sortOrder !== "name") return [...items];
+  return [...items].sort((left, right) =>
+    getName(left).localeCompare(getName(right), "pt-BR"),
+  );
+}
+
 function titleCase(value: string): string {
   const minorWords = new Set(["a", "as", "da", "das", "de", "do", "dos", "e"]);
   return value
@@ -193,7 +242,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
   const { unreadCount } = useUnifiedNotifications();
   const { navigateToBusiness } = useBusinessNavigation();
   const [activeFilter, setActiveFilter] = useState<SearchCategory>("all");
-  const [sortOrder, setSortOrder] = useState<"relevance" | "name">(
+  const [sortOrder, setSortOrder] = useState<BuscaSortOrder>(
     "relevance",
   );
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
@@ -214,6 +263,17 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
       ),
     [activeSearchBucketSet],
   );
+  const extraFilters = useMemo(
+    () => filters.filter((filter) => !PRIMARY_FILTER_IDS.includes(filter.id)),
+    [filters],
+  );
+  // Filtro fora do escopo ativo (módulo pausado) não pode seguir buscando
+  // uma categoria invisível: volta para "all".
+  useEffect(() => {
+    if (!filters.some((filter) => filter.id === activeFilter)) {
+      setActiveFilter("all");
+    }
+  }, [activeFilter, filters]);
   const initialQuery = searchParams.get("q")?.trim() ?? "";
   const territoryResolution = useResolveTerritoryFromUrl();
   const moduleTerritory = useModuleTerritoryFilter({
@@ -352,18 +412,43 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
           total_reviews: professional.total_reviews,
         }))
       : [];
+    const sortedDocuments = sortBuscaByName(
+      documents,
+      sortOrder,
+      (document) => document.title,
+    );
+    const sortedBusinesses = sortBuscaByName(
+      businesses,
+      sortOrder,
+      (business) => business.name,
+    );
+    const sortedProfessionals = sortBuscaByName(
+      professionals,
+      sortOrder,
+      (professional) => professional.name,
+    );
     const genericDocumentCount = documents.filter(
       (document) =>
         document.type !== "business" && document.type !== "professional",
     ).length;
 
     return {
-      documents,
-      businesses,
-      professionals,
+      documents: sortedDocuments,
+      businesses: sortedBusinesses,
+      professionals: sortedProfessionals,
       total: genericDocumentCount + businesses.length + professionals.length,
+      truncatedBuckets: (results.truncatedBuckets ?? []).filter((truncation) =>
+        activeSearchBucketSet.has(truncation.bucket),
+      ),
     };
-  }, [activeSearchBucketSet, results]);
+  }, [activeSearchBucketSet, results, sortOrder]);
+
+  // Erro != vazio (283B): falha total ou parcial (failedBuckets)
+  // nunca exibida como "nenhum resultado".
+  const failedBuckets = (results.failedBuckets ?? []).filter((bucket) =>
+    activeSearchBucketSet.has(bucket),
+  );
+  const hasSearchFailure = Boolean(searchError) || failedBuckets.length > 0;
 
   const resultMarkers = useMemo<MapMarker[]>(() => {
     const businessMarkers = displayResults.businesses.flatMap((business) => {
@@ -545,8 +630,11 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
     setActiveFilter(filter);
   };
 
+  const hasActiveFilterOrSort =
+    activeFilter !== "all" || sortOrder !== "relevance";
   const handleClearFilters = () => {
     setActiveFilter("all");
+    setSortOrder("relevance");
   };
 
   const toggleFilterMenu = () => setIsFilterMenuOpen((isOpen) => !isOpen);
@@ -589,9 +677,11 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
                 Encontre empresas no seu território.
               </p>
             </div>
+            {extraFilters.length > 0 ? (
             <button
               type="button"
               onClick={toggleFilterMenu}
+              aria-expanded={isFilterMenuOpen}
               className="absolute right-0 top-0 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45 md:hidden"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -602,6 +692,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
                 </span>
               ) : null}
             </button>
+            ) : null}
           </header>
         ) : null}
 
@@ -640,17 +731,20 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         </nav>
 
         <div className="relative mt-3 flex flex-wrap items-center gap-2 md:mt-3">
-          <button
-            type="button"
-            onClick={toggleFilterMenu}
-            className={cn(
-              "min-h-10 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45",
-              embedded ? "inline-flex" : "hidden md:inline-flex",
-            )}
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            Filtros
-          </button>
+          {extraFilters.length > 0 ? (
+            <button
+              type="button"
+              onClick={toggleFilterMenu}
+              aria-expanded={isFilterMenuOpen}
+              className={cn(
+                "min-h-10 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45",
+                embedded ? "inline-flex" : "hidden md:inline-flex",
+              )}
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Filtros
+            </button>
+          ) : null}
           {activeFilter !== "all" ? (
             <button
               type="button"
@@ -661,19 +755,22 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
               <span aria-hidden="true">×</span>
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={handleClearFilters}
-            className="min-h-8 px-2 text-sm font-semibold text-territory-brand underline decoration-territory-brand/45 underline-offset-4 hover:text-territory-brand-strong"
+          {hasActiveFilterOrSort ? (
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="min-h-8 px-2 text-sm font-semibold text-territory-brand underline decoration-territory-brand/45 underline-offset-4 hover:text-territory-brand-strong"
           >
-            Limpar
-          </button>
+              Limpar
+            </button>
+          ) : null}
+          {query && displayResults.total > 1 ? (
           <label className="relative ml-auto inline-flex min-h-10 items-center">
             <span className="sr-only">Ordenar resultados</span>
             <select
               value={sortOrder}
               onChange={(event) =>
-                setSortOrder(event.target.value as "relevance" | "name")
+                setSortOrder(event.target.value as BuscaSortOrder)
               }
               className="hidden h-10 appearance-none rounded-xl border border-territory-border bg-territory-surface py-0 pl-3 pr-9 text-sm font-medium text-territory-ink outline-none hover:border-territory-brand/45 focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 md:block"
             >
@@ -685,13 +782,12 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
               aria-hidden="true"
             />
           </label>
-          {isFilterMenuOpen ? (
+          ) : null}
+          {isFilterMenuOpen && extraFilters.length > 0 ? (
             <div className="absolute left-0 top-12 z-20 w-full max-w-sm rounded-2xl border border-territory-border bg-territory-surface p-4 shadow-territory-highlight">
               <p className="text-sm font-bold text-territory-ink">Mais filtros</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {filters.filter(
-                  (filter) => !PRIMARY_FILTER_IDS.includes(filter.id),
-                ).map((filter) => (
+                {extraFilters.map((filter) => (
                   <button
                     key={filter.id}
                     type="button"
@@ -726,19 +822,45 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
                   setSearchParams({ q: suggestion });
                 }}
               />
+            ) : query.trim().length < 2 ? (
+              <TerritoryState
+                icon={<Search className="h-5 w-5" aria-hidden="true" />}
+                title="Digite pelo menos 2 caracteres para buscar."
+                description="Um termo muito curto não é uma busca vazia — complete o que você procura."
+              />
             ) : isLoading || !searchEnabled ? (
               <LoadingState />
-            ) : searchError && displayResults.total === 0 ? (
+            ) : displayResults.total === 0 && hasSearchFailure ? (
+              <div className="grid gap-3">
+                <TerritoryState
+                  role="alert"
+                  testId="busca-erro"
+                  icon={<Search className="h-5 w-5" aria-hidden="true" />}
+                  title="Não foi possível buscar agora."
+                  description="A busca falhou — isso não significa que não haja resultados. Tente de novo em instantes."
+                  secondaryAction={{
+                    label: "Voltar ao território",
+                    href: moduleUrls.home,
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => void refetchSearch()}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-[hsl(var(--territory-canvas))] hover:bg-territory-brand-strong"
+                >
+                  Tentar de novo
+                </button>
+              </div>
+            ) : displayResults.total === 0 &&
+              displayResults.truncatedBuckets.length > 0 ? (
               <TerritoryState
-                role="alert"
-                testId="busca-erro"
                 icon={<Search className="h-5 w-5" aria-hidden="true" />}
-                title="Não foi possível buscar agora."
-                description="A busca falhou — isso não significa que não haja resultados. Tente de novo em instantes."
-                primaryAction={{
-                  label: "Tentar de novo",
-                  onClick: () => void refetchSearch(),
-                }}
+                title={`Resultados parciais para “${query}”.`}
+                description={
+                  truncationNotice(displayResults.truncatedBuckets) ??
+                  "Refine a busca para ver outros itens."
+                }
+                primaryAction={{ label: "Ver mapa", href: moduleUrls.map }}
                 secondaryAction={{
                   label: "Voltar ao território",
                   href: moduleUrls.home,
@@ -756,24 +878,44 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
                 }}
               />
             ) : (
-              <ResultsView
-                results={displayResults}
-                query={query}
-                territoryName={territoryName}
-                activeFilter={activeFilter}
-                sortOrder={sortOrder}
-                onSortOrderChange={setSortOrder}
-                mapHref={moduleUrls.map}
-                onBusinessClick={navigateToBusiness}
-                onProfessionalClick={(professional) =>
-                  navigate(
-                    professional.target_url || professionalPublicRoutes.home(),
-                  )
-                }
-                onDocumentClick={(document) => {
-                  if (document.url) navigate(document.url);
-                }}
-              />
+              <>
+                {hasSearchFailure ? (
+                  <p
+                    role="alert"
+                    data-testid="busca-parcial"
+                    className="mb-3 rounded-xl border border-territory-border bg-territory-surface px-4 py-3 text-sm text-territory-ink"
+                  >
+                    {failedBucketsNotice(failedBuckets) ??
+                      "Parte da busca não respondeu — estes resultados podem estar incompletos."}{" "}
+                    <button
+                      type="button"
+                      onClick={() => void refetchSearch()}
+                      className="font-semibold text-territory-brand underline underline-offset-4"
+                    >
+                      Tentar de novo
+                    </button>
+                  </p>
+                ) : null}
+                <ResultsView
+                  results={displayResults}
+                  query={query}
+                  territoryName={territoryName}
+                  activeFilter={activeFilter}
+                  sortOrder={sortOrder}
+                  onSortOrderChange={setSortOrder}
+                  mapHref={moduleUrls.map}
+                  onBusinessClick={navigateToBusiness}
+                  onProfessionalClick={(professional) =>
+                    navigate(
+                      professional.target_url ||
+                        professionalPublicRoutes.home(),
+                    )
+                  }
+                  onDocumentClick={(document) => {
+                    if (document.url) navigate(document.url);
+                  }}
+                />
+              </>
             )}
           </section>
 
@@ -1023,8 +1165,8 @@ function ResultsView({
   query: string;
   territoryName: string;
   activeFilter: SearchCategory;
-  sortOrder: "relevance" | "name";
-  onSortOrderChange: (value: "relevance" | "name") => void;
+  sortOrder: BuscaSortOrder;
+  onSortOrderChange: (value: BuscaSortOrder) => void;
   mapHref: string;
   onBusinessClick: (business: BusinessSearchItem) => void;
   onProfessionalClick: (professional: ProfessionalSearchItem) => void;
@@ -1035,17 +1177,9 @@ function ResultsView({
     type,
     documents: results.documents.filter((document) => document.type === type),
   })).filter((section) => section.documents.length > 0);
-  const professionals = [...results.professionals].sort((left, right) =>
-    sortOrder === "name"
-      ? left.name.localeCompare(right.name, "pt-BR")
-      : compareNearbyRating(left.rating, right.rating),
-  );
-  const businesses =
-    sortOrder === "name"
-      ? [...results.businesses].sort((left, right) =>
-          left.name.localeCompare(right.name, "pt-BR"),
-        )
-      : results.businesses;
+  // results já chega ordenado de displayResults (SSOT); aqui só renderiza.
+  const professionals = results.professionals;
+  const businesses = results.businesses;
   const resultHeading =
     activeFilter === "professionals"
       ? `${pluralizeSearchTerm(query)} na comunidade`
@@ -1060,6 +1194,14 @@ function ResultsView({
         <p className="mt-1 text-sm leading-6 text-territory-muted">
           No {territoryName}
         </p>
+        {truncationNotice(results.truncatedBuckets) ? (
+          <p
+            role="note"
+            className="mt-2 rounded-xl border border-territory-border bg-territory-surface px-3 py-2 text-sm leading-6 text-territory-muted"
+          >
+            {truncationNotice(results.truncatedBuckets)}
+          </p>
+        ) : null}
       </header>
 
       <div className="mt-0 flex items-center gap-2 sm:mt-4 md:hidden">
@@ -1068,7 +1210,7 @@ function ResultsView({
           <select
             value={sortOrder}
             onChange={(event) =>
-              onSortOrderChange(event.target.value as "relevance" | "name")
+              onSortOrderChange(event.target.value as BuscaSortOrder)
             }
             className="h-10 w-full appearance-none rounded-xl border border-territory-border bg-territory-surface py-0 pl-3 pr-8 text-xs font-semibold text-territory-ink outline-none focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20"
           >
@@ -1080,14 +1222,6 @@ function ResultsView({
             aria-hidden="true"
           />
         </label>
-        <button
-          type="button"
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-territory-brand px-3 text-sm font-semibold text-[hsl(var(--territory-canvas))]"
-          aria-pressed="true"
-        >
-          <ListIcon className="h-4 w-4" aria-hidden="true" />
-          Lista
-        </button>
         <Link
           to={mapHref}
           className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45"
@@ -1117,7 +1251,7 @@ function ResultsView({
 
       {professionals.length > 0 || businesses.length > 0 ? (
         <p className="mt-5 text-sm text-territory-muted">
-          {results.total} resultado{results.total !== 1 ? "s" : ""} neste território
+          {`${results.truncatedBuckets.length > 0 ? "Mostrando " : ""}${results.total} resultado${results.total !== 1 ? "s" : ""} neste território`}
         </p>
       ) : null}
 
@@ -1224,9 +1358,6 @@ function BusinessResultCard({
           </span>
         </span>
       </span>
-      <span className="absolute right-3 top-3 text-territory-brand sm:right-4 sm:top-4">
-        <Bookmark className="h-5 w-5" aria-hidden="true" />
-      </span>
     </button>
   );
 }
@@ -1288,9 +1419,6 @@ function ProfessionalResultCard({
             <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
           </span>
         </span>
-      </span>
-      <span className="absolute right-3 top-3 text-territory-brand sm:right-4 sm:top-4">
-        <Bookmark className="h-5 w-5" aria-hidden="true" />
       </span>
     </button>
   );

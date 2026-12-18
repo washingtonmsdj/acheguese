@@ -136,7 +136,10 @@ export class SpatialSearchService {
       p_entity_type: input.entityType,
       p_location_id: input.locationId ?? null,
       p_limit: resolveSpatialCandidateLimit(input.entityType, requestedLimit),
-      p_offset: input.offset ?? 0,
+      p_offset:
+        Number.isFinite(input.offset) && (input.offset as number) > 0
+          ? Math.trunc(input.offset as number)
+          : 0,
     });
 
     if (error) {
@@ -144,7 +147,10 @@ export class SpatialSearchService {
       throw new Error(`Erro ao buscar por raio: ${error.message}`);
     }
 
-    const mapped = (data || []).map(this.mapResult);
+    if (!Array.isArray(data)) {
+      throw new Error('Resposta inválida da busca espacial: esperado lista de resultados');
+    }
+    const mapped = data.map(this.mapResult);
     return this.filterLaunchBusinessResults(
       mapped,
       input.entityType,
@@ -183,7 +189,10 @@ export class SpatialSearchService {
       throw new Error(`Erro ao buscar por bounds: ${error.message}`);
     }
 
-    const mapped = (data || []).map(this.mapResult);
+    if (!Array.isArray(data)) {
+      throw new Error('Resposta inválida da busca espacial: esperado lista de resultados');
+    }
+    const mapped = data.map(this.mapResult);
     return this.filterLaunchBusinessResults(
       mapped,
       input.entityType,
@@ -226,7 +235,10 @@ export class SpatialSearchService {
       throw new Error(`Erro ao buscar híbrido: ${error.message}`);
     }
 
-    const mapped = (data || []).map(this.mapResult);
+    if (!Array.isArray(data)) {
+      throw new Error('Resposta inválida da busca espacial: esperado lista de resultados');
+    }
+    const mapped = data.map(this.mapResult);
     return this.filterLaunchBusinessResults(
       mapped,
       input.entityType,
@@ -265,7 +277,10 @@ export class SpatialSearchService {
       throw new Error(`Erro ao calcular distância: ${error.message}`);
     }
 
-    return data as number;
+    if (typeof data !== 'number' || !Number.isFinite(data) || data < 0) {
+      throw new Error('Resposta inválida ao calcular distância: esperado número finito >= 0');
+    }
+    return data;
   }
 
   /**
@@ -315,8 +330,8 @@ export class SpatialSearchService {
 
   private validateCoordinates(coords: Coordinates): void {
     if (
-      typeof coords.latitude !== 'number' ||
-      typeof coords.longitude !== 'number'
+      !Number.isFinite(coords.latitude) ||
+      !Number.isFinite(coords.longitude)
     ) {
       throw new Error('Coordenadas inválidas: latitude e longitude devem ser números');
     }
@@ -331,7 +346,7 @@ export class SpatialSearchService {
   }
 
   private validateRadius(radiusKm: number): void {
-    if (typeof radiusKm !== 'number' || radiusKm <= 0) {
+    if (!Number.isFinite(radiusKm) || radiusKm <= 0) {
       throw new Error(`Raio inválido: ${radiusKm} (deve ser um número positivo)`);
     }
 
@@ -342,12 +357,21 @@ export class SpatialSearchService {
 
   private validateBounds(bounds: BoundingBox): void {
     if (
-      typeof bounds.west !== 'number' ||
-      typeof bounds.south !== 'number' ||
-      typeof bounds.east !== 'number' ||
-      typeof bounds.north !== 'number'
+      !Number.isFinite(bounds.west) ||
+      !Number.isFinite(bounds.south) ||
+      !Number.isFinite(bounds.east) ||
+      !Number.isFinite(bounds.north)
     ) {
-      throw new Error('Bounding box inválido: todos os valores devem ser números');
+      throw new Error('Bounding box inválido: todos os valores devem ser números finitos');
+    }
+
+    if (
+      bounds.west < -180 ||
+      bounds.east > 180 ||
+      bounds.south < -90 ||
+      bounds.north > 90
+    ) {
+      throw new Error('Bounding box inválido: fora do intervalo WGS84');
     }
 
     if (bounds.west >= bounds.east) {

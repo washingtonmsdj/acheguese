@@ -45,7 +45,10 @@ export class CommunityExperienceRepository {
       .eq("id", id)
       .maybeSingle();
 
-    if (error || !data) return null;
+    // Erro != nao-encontrado (onda 288B): null aqui afirmava "comunidade
+    // inexistente" em falha real. Quem chama decide a degradacao.
+    if (error) throw error;
+    if (!data) return null;
     return data as TerritoryCommunityRecord;
   }
 
@@ -60,7 +63,8 @@ export class CommunityExperienceRepository {
       .eq("slug", slug)
       .maybeSingle();
 
-    if (error || !data) return null;
+    if (error) throw error;
+    if (!data) return null;
     return data as TerritoryCommunityRecord;
   }
 
@@ -75,7 +79,11 @@ export class CommunityExperienceRepository {
       .eq("territory_id", territoryId)
       .maybeSingle();
 
-    if (error || !data) return null;
+    // Erro != sem perfil persistido (onda 288B): null aqui fazia
+    // getCommunityProfile devolver o perfil fallback como se fosse
+    // verdade e o useCommunityAccess nunca via isError (fail-open).
+    if (error) throw error;
+    if (!data) return null;
     return data as TerritorialCommunityProfile;
   }
 
@@ -98,8 +106,13 @@ export class CommunityExperienceRepository {
       .order("sort_order", { ascending: true })
       .limit(limit);
 
-    if (error || !data) return [];
-    return (data as unknown as CommunitySearchRow[]).map(mapCommunitySearchRow);
+    // Erro != vazio (onda 287B): [] aqui fazia o bucket communities da
+    // busca federada afirmar "nenhum resultado" em falha real, sem o
+    // failedBuckets (283B) sinalizar. Quem chama decide a degradacao.
+    if (error) throw error;
+    return ((data ?? []) as unknown as CommunitySearchRow[]).map(
+      mapCommunitySearchRow,
+    );
   }
 
   static async listPublicCommunitiesForDiscovery(
@@ -118,7 +131,13 @@ export class CommunityExperienceRepository {
     }
 
     const { data, error } = await query;
-    if (error || !data) return [];
-    return (data as unknown as CommunitySearchRow[]).map(mapCommunitySearchRow);
+    // Erro != vazio (onda 288B, irmao do searchPublicCommunities da
+    // 287B): [] aqui afirmava "nenhuma comunidade" em falha real.
+    // Sem consumidor de UI hoje; quem chamar decide a degradacao
+    // (failedBuckets/erro+retry), nunca vazio falso.
+    if (error) throw error;
+    return ((data ?? []) as unknown as CommunitySearchRow[]).map(
+      mapCommunitySearchRow,
+    );
   }
 }

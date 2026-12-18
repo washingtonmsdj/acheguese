@@ -177,29 +177,6 @@ export function isValidPageSize(pageSize: unknown): pageSize is number {
 }
 
 /**
- * Sanitiza string de busca
- */
-export function sanitizeSearchQuery(query: unknown): string | null {
-  if (typeof query !== 'string') {
-    return null;
-  }
-
-  const trimmed = query.trim();
-
-  if (!trimmed) {
-    return null;
-  }
-
-  // Remover caracteres perigosos
-  const sanitized = trimmed
-    .replace(/[<>]/g, '') // Remove < e >
-    .replace(/['"]/g, '') // Remove aspas
-    .slice(0, 200); // Limita tamanho
-
-  return sanitized || null;
-}
-
-/**
  * Valida location_id (UUID)
  */
 export function isValidLocationId(locationId: unknown): locationId is string {

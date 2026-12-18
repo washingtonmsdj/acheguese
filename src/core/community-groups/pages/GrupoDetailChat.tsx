@@ -44,6 +44,7 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { ptBR } from "@/shared/utils/dateLocale";
 import { cn } from "@/shared/utils/cn";
+import { UserText } from "@/shared/components/UserText";
 import { getInitials } from "./GrupoDetailShared";
 import type { GroupMessageItem } from "./GrupoDetailShared";
 
@@ -64,8 +65,13 @@ export function GrupoDetailChat({
 }) {
   const { user } = useAuth();
   const { activeProfile } = useSessionContext();
-  const { data: messages, isLoading } = useGroupMessages(groupId);
-  const typedMessages = messages as GroupMessageItem[];
+  const {
+    data: messages,
+    isLoading,
+    isError,
+    refetch,
+  } = useGroupMessages(groupId);
+  const typedMessages = (messages ?? []) as GroupMessageItem[];
   const [text, setText] = useState("");
   const [reportMessageId, setReportMessageId] = useState<string | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
@@ -79,6 +85,19 @@ export function GrupoDetailChat({
   const sending = sendMessageMutation.isPending || updateMessageMutation.isPending;
   const scrollRef = useRef<HTMLDivElement>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
+  const activeGroupIdRef = useRef(groupId);
+
+  // O composer pertence ao grupo aberto: trocar de grupo (mesma rota, sem
+  // remontar) não pode levar rascunho/resposta/edição/denúncia do anterior,
+  // senão o envio seguinte cai no grupo errado.
+  useEffect(() => {
+    activeGroupIdRef.current = groupId;
+    setText("");
+    setReplyTo(null);
+    setEditingMessageId(null);
+    setReportMessageId(null);
+    setCopiedMessageId(null);
+  }, [groupId]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -107,27 +126,32 @@ export function GrupoDetailChat({
     const normalizedText = text.trim();
     if (!normalizedText) return;
 
+    const sendGroupId = groupId;
+    const sendEditingMessageId = editingMessageId;
     try {
-      if (editingMessageId) {
+      if (sendEditingMessageId) {
         await updateMessageMutation.mutateAsync({
-          groupId,
-          messageId: editingMessageId,
+          groupId: sendGroupId,
+          messageId: sendEditingMessageId,
           content: normalizedText,
         });
       } else {
         await sendMessageMutation.mutateAsync({
-          groupId,
+          groupId: sendGroupId,
           content: normalizedText,
           metadata: replyTo
             ? { reply_to_message_id: replyTo.id }
             : undefined,
         });
       }
+      // Resolveu depois da troca de grupo: não limpa o composer do novo.
+      if (activeGroupIdRef.current !== sendGroupId) return;
       setText("");
       resetComposerContext();
     } catch {
+      if (activeGroupIdRef.current !== sendGroupId) return;
       toast.error(
-        editingMessageId
+        sendEditingMessageId
           ? "Erro ao atualizar mensagem"
           : "Erro ao enviar mensagem",
       );
@@ -212,9 +236,10 @@ export function GrupoDetailChat({
             loading="lazy"
           />
           {message.content ? (
-            <div className="px-2.5 py-1.5 text-[13px] leading-relaxed">
-              {message.content}
-            </div>
+            <UserText
+              text={message.content}
+              className="px-2.5 py-1.5 text-[13px] leading-relaxed"
+            />
           ) : null}
         </div>
       );
@@ -258,7 +283,7 @@ export function GrupoDetailChat({
             </p>
           </div>
         ) : null}
-        {message.content}
+        <UserText text={message.content} />
       </div>
     );
   };
@@ -278,7 +303,26 @@ export function GrupoDetailChat({
         ref={scrollRef}
         className="flex-1 space-y-2 overflow-y-auto px-3 py-2.5 sm:px-4"
       >
-        {typedMessages.length === 0 ? (
+        {isError ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-6 text-center"
+          >
+            <p className="text-sm font-semibold text-foreground">
+              Não foi possível carregar as mensagens
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Verifique sua conexão e tente novamente.
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="mt-3 inline-flex min-h-9 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : typedMessages.length === 0 ? (
           <div className="py-12 text-center">
             <MessageCircle
               className="mx-auto mb-3 h-12 w-12 text-muted-foreground/60"

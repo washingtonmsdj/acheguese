@@ -1,3 +1,5 @@
+import { graphemeLength, truncateByGrapheme } from "@/shared/utils/userText";
+
 const TECHNICAL_SEED_PREFIXES = ["MOCK", "SEED", "DEV", "TEST"] as const;
 
 function findTechnicalSeedPrefixEnd(value: string): number {
@@ -29,10 +31,26 @@ export function hasTechnicalSeedMarker(content: string | null | undefined): bool
   return findTechnicalSeedPrefixEnd(content ?? "") > 0;
 }
 
-export function normalizePublicPostContent(content: string | null | undefined): string {
+/**
+ * Corpo do post como o autor escreveu: remove só o marcador técnico de
+ * seed e apara as pontas. Quebras de linha e parágrafos são preservados —
+ * quem renderiza é o `UserText` (SSOT). Nunca colapsar whitespace aqui:
+ * isso é papel exclusivo do preview/título abaixo (onda 275/276).
+ */
+export function stripTechnicalSeedMarker(content: string | null | undefined): string {
   const value = content ?? "";
   const prefixEnd = findTechnicalSeedPrefixEnd(value);
-  return value.slice(prefixEnd).replace(/\s+/g, " ").trim();
+  return value.slice(prefixEnd).trim();
+}
+
+/**
+ * Forma de uma linha só, para preview/título/alt: colapsa whitespace.
+ * Não usar no corpo do post.
+ */
+export function normalizePublicPostPreviewContent(
+  content: string | null | undefined,
+): string {
+  return stripTechnicalSeedMarker(content).replace(/\s+/g, " ").trim();
 }
 
 export function getPublicPostPreview(
@@ -40,7 +58,8 @@ export function getPublicPostPreview(
   maxLength: number,
   fallback = "Publicação da comunidade local.",
 ): string {
-  const normalized = normalizePublicPostContent(content);
+  const normalized = normalizePublicPostPreviewContent(content);
   if (!normalized) return fallback;
-  return normalized.length > maxLength ? `${normalized.slice(0, maxLength - 1).trim()}...` : normalized;
+  if (graphemeLength(normalized) <= maxLength) return normalized;
+  return `${truncateByGrapheme(normalized, Math.max(maxLength - 1, 0)).trim()}...`;
 }

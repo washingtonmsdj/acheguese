@@ -337,7 +337,14 @@ export class EmailService {
       throw error;
     }
 
-    return (data as EmailLog[]) || [];
+    // Payload nulo nao e historico vazio: select legitimo devolve [];
+    // null sem erro e resposta invalida e sobe como erro (onda 292B).
+    if (!data) {
+      const invalid = new Error("Resposta inválida ao carregar histórico de e-mails");
+      logger.error('Error fetching email logs:', invalid);
+      throw invalid;
+    }
+    return data as EmailLog[];
   }
 
   private static getWelcomeEmailTemplate(name: string): EmailTemplate {

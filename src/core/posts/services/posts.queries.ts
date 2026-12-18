@@ -12,7 +12,10 @@ import { sanitizePostCount } from "@/shared/utils/postCounts";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
 import { PAGINATION } from "@/shared/constants";
-import { buildSafeILikePattern } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeILikePattern,
+  buildSafeOrILikeFilter,
+} from "@/shared/utils/sqlSanitization";
 import { applyTerritoryFilter } from "@/core/location";
 import type { TerritoryFilter } from "@/core/location/types";
 import type {
@@ -174,8 +177,10 @@ export async function searchPublicPosts(
     limit?: number;
   } = {},
 ): Promise<Post[]> {
-  const searchPattern = buildSafeILikePattern(query);
-  if (!searchPattern) return [];
+  // Mesmo SSOT multi-termo/acento dos outros buckets federados (onda
+  // 308B): ilike de frase fazia "recomendacao encanador" virar vazio falso.
+  const searchFilter = buildSafeOrILikeFilter(["content"], query);
+  if (!searchFilter) return [];
 
   try {
     let dbQuery = postsQueryDb
@@ -190,7 +195,7 @@ export async function searchPublicPosts(
       .eq("is_published", true)
       .eq("is_hidden", false)
       .eq("is_removed", false)
-      .ilike("content", searchPattern)
+      .or(searchFilter)
       .order("created_at", { ascending: false })
       .limit(options.limit ?? 20);
 
@@ -210,7 +215,10 @@ export async function searchPublicPosts(
       component: "posts.queries",
       action: "searchPublicPosts",
     });
-    return [];
+    // Erro != vazio (onda 287B): [] aqui fazia o bucket posts da busca
+    // federada afirmar "nenhum resultado" em falha real, sem o
+    // failedBuckets (283B) sinalizar. Quem chama decide a degradacao.
+    throw error;
   }
 }
 

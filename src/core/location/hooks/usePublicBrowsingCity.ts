@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { TERRITORY_CONFIG } from "@/core/routing/config/territory";
 import { useUserTerritory } from "@/core/location/hooks/useUserTerritory";
+import { isValidSlug } from "@/shared/validation/validators/common.validators";
 
 const STORAGE_KEY = "acheguese:last-browsing-city";
 
@@ -26,43 +27,54 @@ function isStateSlug(value: string | undefined): value is string {
   return Boolean(value && /^[a-z]{2}$/i.test(value.trim()));
 }
 
+/**
+ * SSOT de validação da cidade de navegação: UF de 2 letras + slug válido
+ * (isValidSlug). Qualquer fonte (URL, storage, conta, seletor) passa aqui;
+ * inválido nunca vira território ativo nem entra no cityBasePath.
+ */
+function validateBrowsingCity(
+  state: unknown,
+  city: unknown,
+): StoredBrowsingCity | null {
+  if (typeof state !== "string" || typeof city !== "string") return null;
+  const normalizedState = normalizeSlug(state);
+  const normalizedCity = normalizeSlug(city);
+  if (!/^[a-z]{2}$/.test(normalizedState)) return null;
+  if (!isValidSlug(normalizedCity)) return null;
+  return { state: normalizedState, city: normalizedCity };
+}
+
 function readStoredCity(): StoredBrowsingCity | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredBrowsingCity>;
-    if (!parsed.state || !parsed.city) return null;
-    return {
-      state: normalizeSlug(parsed.state),
-      city: normalizeSlug(parsed.city),
-    };
+    return validateBrowsingCity(parsed.state, parsed.city);
   } catch {
     return null;
   }
 }
 
 function writeStoredCity(value: StoredBrowsingCity): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+  // Persistência é cache, não fonte da verdade: quota/modo privado não
+  // pode derrubar a seleção nem o efeito de sincronização com a URL.
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // segue sem persistir; a seleção em memória continua válida
+  }
 }
 
 export function parsePublicBrowsingCityFromPathname(pathname: string): StoredBrowsingCity | null {
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length < 2 || !isStateSlug(parts[0])) return null;
-
-  const state = normalizeSlug(parts[0]);
-  const city = normalizeSlug(parts[1]);
-  if (!state || !city) return null;
-
-  return { state, city };
+  return validateBrowsingCity(parts[0], parts[1]);
 }
 
 function parseStateCityFromPublicPath(path: string): StoredBrowsingCity | null {
   const parts = path.split("/").filter(Boolean);
   if (parts.length < 2) return null;
-  return {
-    state: normalizeSlug(parts[0]),
-    city: normalizeSlug(parts[1]),
-  };
+  return validateBrowsingCity(parts[0], parts[1]);
 }
 
 export function usePublicBrowsingCity() {
@@ -99,7 +111,10 @@ export function usePublicBrowsingCity() {
   }, [urlCity]);
 
   const setSelectedCity = useCallback((state: string, city: string) => {
-    const normalized = { state: normalizeSlug(state), city: normalizeSlug(city) };
+    const normalized = validateBrowsingCity(state, city);
+    if (!normalized) {
+      throw new Error("Cidade de navegação inválida.");
+    }
     writeStoredCity(normalized);
     setSelectedCityState(normalized);
   }, []);

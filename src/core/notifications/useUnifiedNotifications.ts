@@ -15,7 +15,7 @@ import {
   type Notification,
   type NotificationRealtimeChange,
 } from "./services/NotificationService";
-import type { NotificationFilters } from "./types";
+import type { NotificationCursor, NotificationFilters } from "./types";
 import { normalizeNotificationListLimit } from "./utils/notificationListLimit";
 
 interface UseUnifiedNotificationsOptions {
@@ -89,14 +89,31 @@ export function useUnifiedNotifications(
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Paginação por cursor (created_at,id) — o serviço já aceitava
+  // filters.cursor, mas nenhum consumidor conseguia passar da primeira
+  // página: a lista truncava em silêncio no limite (50 no NotificationCenter)
+  // e notificações anteriores ficavam inalcançáveis, mesmo com o badge
+  // contando mais não lidas do que a lista mostrava.
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
   const channelRef = useRef<RealtimeChannelLike | null>(null);
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
   const fetchRequestRef = useRef(0);
+  const paginationRequestRef = useRef(0);
+  const cursorRef = useRef<NotificationCursor | null>(null);
+  const hasMoreRef = useRef(false);
   const statsRequestRef = useRef(0);
   const activeUserIdRef = useRef(user?.id);
   const notificationsRef = useRef<Notification[]>([]);
   const seenNotificationIdsRef = useRef<Set<string>>(new Set());
+  // Erro próprio do "marcar todas": a falha preserva badge/lista e fica
+  // exposta para o consumidor oferecer retry — nunca sucesso falso.
+  const [markAllAsReadError, setMarkAllAsReadError] = useState<string | null>(
+    null,
+  );
+  const markAllInFlightRef = useRef<Promise<number | null> | null>(null);
   const filtersSignature = JSON.stringify(filters);
   const stableFilters = useMemo(
     () => JSON.parse(filtersSignature) as NotificationFilters,
@@ -116,9 +133,29 @@ export function useUnifiedNotifications(
     [],
   );
 
+  const applyPageCursor = useCallback(
+    (page: Notification[]) => {
+      const last = page[page.length - 1];
+      cursorRef.current = last
+        ? { createdAt: last.created_at, id: last.id }
+        : null;
+      // Página cheia = pode haver anteriores; página curta = fim provado.
+      hasMoreRef.current = page.length >= listLimit;
+      setHasMore(hasMoreRef.current);
+    },
+    [listLimit],
+  );
+
   const fetchNotifications = useCallback(
     async (silent = false) => {
       const requestId = ++fetchRequestRef.current;
+      // Nova primeira página invalida qualquer loadMore em voo e o cursor.
+      ++paginationRequestRef.current;
+      cursorRef.current = null;
+      hasMoreRef.current = false;
+      setHasMore(false);
+      setLoadingMore(false);
+      setLoadMoreError(null);
       const statsRequestId = ++statsRequestRef.current;
       const requestUserId = user?.id;
 
@@ -147,6 +184,7 @@ export function useUnifiedNotifications(
         }
         seenNotificationIdsRef.current = new Set(data.map((notification) => notification.id));
         updateNotifications(() => data);
+        applyPageCursor(data);
         if (statsRequestRef.current === statsRequestId) {
           setStats((prev) => ({ ...prev, ...statsData }));
         }
@@ -160,8 +198,55 @@ export function useUnifiedNotifications(
         if (fetchRequestRef.current === requestId) setLoading(false);
       }
     },
-    [stableFilters, updateNotifications, user?.id],
+    [applyPageCursor, stableFilters, updateNotifications, user?.id],
   );
+
+  const loadMore = useCallback(async (): Promise<boolean> => {
+    const requestUserId = user?.id;
+    const cursor = cursorRef.current;
+    if (!requestUserId || !cursor || !hasMoreRef.current) return false;
+
+    const requestId = ++paginationRequestRef.current;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const page = await notificationService.fetchNotifications({
+        ...stableFilters,
+        cursor,
+      });
+      if (
+        paginationRequestRef.current !== requestId ||
+        activeUserIdRef.current !== requestUserId
+      ) {
+        return false;
+      }
+      for (const notification of page) {
+        seenNotificationIdsRef.current.add(notification.id);
+      }
+      // Dedupe por id: realtime pode ter inserido item que também cai
+      // nesta página; a ordem do servidor (created_at,id desc) se mantém.
+      updateNotifications((current) => {
+        const known = new Set(current.map((notification) => notification.id));
+        return [
+          ...current,
+          ...page.filter((notification) => !known.has(notification.id)),
+        ];
+      });
+      applyPageCursor(page);
+      return true;
+    } catch (err) {
+      if (paginationRequestRef.current !== requestId) return false;
+      // Erro != fim da lista: preserva itens, cursor e hasMore para
+      // repetir a MESMA página; nada é marcado como carregado.
+      setLoadMoreError(
+        extractErrorMessage(err, "Erro ao carregar notificacoes anteriores"),
+      );
+      logger.error("Erro ao carregar notificacoes anteriores:", err);
+      return false;
+    } finally {
+      if (paginationRequestRef.current === requestId) setLoadingMore(false);
+    }
+  }, [applyPageCursor, stableFilters, updateNotifications, user?.id]);
 
   const markAsRead = useCallback(async (notificationId: string) => {
     const requestUserId = user?.id;
@@ -203,39 +288,82 @@ export function useUnifiedNotifications(
   const markAllAsRead = useCallback(async (): Promise<number | null> => {
     const requestUserId = user?.id;
     if (!requestUserId) return null;
+    // Clique duplo/consumidor sem disable compartilha o mesmo voo: um só
+    // RPC, um só ack reconciliado (sem subtrair o badge duas vezes).
+    if (markAllInFlightRef.current) return markAllInFlightRef.current;
 
-    try {
-      const count = await notificationService.markAllAsRead();
-      if (activeUserIdRef.current !== requestUserId) return count;
-
-      updateNotifications((current) =>
-        current.flatMap((notification) => {
-          const updatedNotification = {
-            ...notification,
-            read: true,
-            read_at: new Date().toISOString(),
-          };
-          return notificationMatchesFilters(updatedNotification, stableFilters)
-            ? [updatedNotification]
-            : [];
-        }),
+    const run = (async (): Promise<number | null> => {
+      // Snapshot do que estava carregado ao pedir: notificações que
+      // chegarem durante o voo (realtime) não foram alcançadas pelo RPC
+      // e não podem ser marcadas como lidas localmente.
+      const snapshotUnreadIds = new Set(
+        notificationsRef.current
+          .filter((notification) => !notification.read)
+          .map((notification) => notification.id),
       );
+      setMarkAllAsReadError(null);
+      try {
+        const count = await notificationService.markAllAsRead();
+        if (activeUserIdRef.current !== requestUserId) return count;
 
-      ++statsRequestRef.current;
-      setStats((prev) => ({
-        ...prev,
-        unread: 0,
-      }));
+        // Lista só reconcilia quando o ack cobre todas as não lidas
+        // carregadas no snapshot; ack menor não diz QUAIS transicionaram,
+        // então nada é fingido como lido (refresh/retry reconcilia).
+        if (count >= snapshotUnreadIds.size) {
+          updateNotifications((current) =>
+            current.flatMap((notification) => {
+              if (!snapshotUnreadIds.has(notification.id)) {
+                return [notification];
+              }
+              const updatedNotification = {
+                ...notification,
+                read: true,
+                read_at: new Date().toISOString(),
+              };
+              return notificationMatchesFilters(
+                updatedNotification,
+                stableFilters,
+              )
+                ? [updatedNotification]
+                : [];
+            }),
+          );
+        }
 
-      if (enableToast && count > 0) {
-        toast.success(`${count} notificacoes marcadas como lidas`);
+        // Badge só anda conforme o ack real: subtrai exatamente o que o
+        // servidor confirmou. Ack parcial/zero não zera o contador, e
+        // chegadas durante o voo (já somadas via realtime) sobrevivem.
+        ++statsRequestRef.current;
+        setStats((prev) => ({
+          ...prev,
+          unread: Math.max(0, prev.unread - count),
+        }));
+
+        if (enableToast && count > 0) {
+          toast.success(`${count} notificacoes marcadas como lidas`);
+        }
+
+        return count;
+      } catch (err) {
+        // Erro preserva badge e lista intactos; o erro fica exposto e o
+        // retorno null sinaliza falha ao consumidor (retry possível).
+        if (activeUserIdRef.current === requestUserId) {
+          setMarkAllAsReadError(
+            extractErrorMessage(
+              err,
+              "Erro ao marcar todas as notificacoes como lidas",
+            ),
+          );
+        }
+        logger.error("Erro ao marcar todas como lidas:", err);
+        return null;
+      } finally {
+        markAllInFlightRef.current = null;
       }
+    })();
 
-      return count;
-    } catch (err) {
-      logger.error("Erro ao marcar todas como lidas:", err);
-      return null;
-    }
+    markAllInFlightRef.current = run;
+    return run;
   }, [enableToast, stableFilters, updateNotifications, user?.id]);
 
   const deleteNotification = useCallback(async (notificationId: string) => {
@@ -283,6 +411,14 @@ export function useUnifiedNotifications(
       const channel = notificationService.createRealtimeChannel(
         user.id,
         ({ eventType, notification }: NotificationRealtimeChange) => {
+          // Evento em voo da conta anterior (troca na mesma aba) ou com
+          // user_id alheio nunca entra na lista/badge/toast da conta ativa.
+          if (
+            activeUserIdRef.current !== user.id ||
+            notification.user_id !== user.id
+          ) {
+            return;
+          }
           if (eventType === "UPDATE") {
             const existing = notificationsRef.current.find(
               (current) => current.id === notification.id,
@@ -294,7 +430,10 @@ export function useUnifiedNotifications(
             updateNotifications((current) => {
               if (!existing) {
                 return matchesFilters
-                  ? [notification, ...current].slice(0, listLimit)
+                  ? [notification, ...current].slice(
+                      0,
+                      Math.max(listLimit, current.length + 1),
+                    )
                   : current;
               }
               return matchesFilters
@@ -333,7 +472,10 @@ export function useUnifiedNotifications(
 
           if (notificationMatchesFilters(newNotification, stableFilters)) {
             updateNotifications((current) =>
-              [newNotification, ...current].slice(0, listLimit),
+              [newNotification, ...current].slice(
+                0,
+                Math.max(listLimit, current.length + 1),
+              ),
             );
           }
 
@@ -415,6 +557,10 @@ export function useUnifiedNotifications(
     unreadCount: stats.unread,
     loading,
     error,
+    hasMore,
+    loadingMore,
+    loadMoreError,
+    loadMore,
     markAsRead,
     markAllAsRead,
     deleteNotification,
@@ -429,5 +575,6 @@ export function useUnifiedNotifications(
           getNotificationPriority(notification) === "high" ||
           getNotificationPriority(notification) === "urgent",
       ),
+    markAllAsReadError,
   };
 }

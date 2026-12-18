@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/core/auth";
 import { useSessionContext } from "@/core/session";
 import { classifiedMessagingService, messagingRoutes } from "@/core/messaging";
+import { useDmSendGuard } from "@/core/messaging/hooks/useDmSendGuard";
 import { buildWhatsAppUrl } from "@/shared/utils/contactLinks";
 import { openSafeExternalUrl } from "@/shared/utils/safeRedirect";
 import { useVisibleProfileContact } from "@/core/profiles";
@@ -39,6 +40,8 @@ export function VendedorContactBar({
   const navigate = useNavigate();
   const [chatOpen, setChatOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const { runSend, isSending } = useDmSendGuard();
+  const sending = isSending("composer");
   const showInternalChat = internalMessagingEnabled;
   const { contact } = useVisibleProfileContact(vendedorId);
 
@@ -76,25 +79,31 @@ export function VendedorContactBar({
       return;
     }
 
+    const body = message.trim();
     try {
-      const conversation = await classifiedMessagingService.findOrCreateConversation(
-        initialClassifiedId,
-      );
-
-      if (!conversation?.id) {
+      // Guard síncrono: sem ele, duplo clique criava/enviava em dobro.
+      // Sucesso (toast/limpar/fechar) só depois do envio confirmado.
+      const outcome = await runSend("composer", async () => {
+        const conversation =
+          await classifiedMessagingService.findOrCreateConversation(
+            initialClassifiedId,
+          );
+        if (!conversation?.id) return null;
+        await classifiedMessagingService.sendMessage({
+          conversation_id: conversation.id,
+          text: body,
+        });
+        return conversation.id;
+      });
+      if (outcome.status === "duplicate") return;
+      if (!outcome.value) {
         toast.error("Não foi possível iniciar conversa agora.");
         return;
       }
-
-      await classifiedMessagingService.sendMessage({
-        conversation_id: conversation.id,
-        text: message.trim(),
-      });
-
       toast.success("Mensagem enviada com sucesso.");
       setMessage("");
       setChatOpen(false);
-      navigate(messagingRoutes.thread("classifieds", conversation.id));
+      navigate(messagingRoutes.thread("classifieds", outcome.value));
     } catch {
       toast.error("Erro ao enviar mensagem. Tente novamente.");
     }
@@ -139,15 +148,16 @@ export function VendedorContactBar({
               placeholder={`Olá ${vendedorName}, tenho interesse nos seus anúncios...`}
               className="min-h-[120px] w-full resize-none rounded-xl border border-border bg-secondary/30 p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
               autoFocus
+              disabled={sending}
             />
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setChatOpen(false)}>
+              <Button variant="ghost" size="sm" onClick={() => setChatOpen(false)} disabled={sending}>
                 Cancelar
               </Button>
               <Button
                 size="sm"
                 onClick={handleSendMessage}
-                disabled={!message.trim()}
+                disabled={!message.trim() || sending}
                 className="gap-1.5"
               >
                 <Send className="h-3.5 w-3.5" />

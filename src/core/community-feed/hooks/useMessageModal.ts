@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { profileService } from "@/core/profiles/services/ProfileService"; // SSOT
 import { useCommunityDirectMessages } from "@/core/messaging/hooks/useCommunityDirectMessages";
@@ -28,6 +28,12 @@ export function useMessageModal(
   const [recipientProfile, setRecipientProfile] =
     useState<DirectMessageRecipientView | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  // Sequência + dono da abertura: resposta de abertura anterior, de conta/
+  // comunidade trocada ou já fechada nunca aplica destinatário/conversa.
+  const openSequenceRef = useRef(0);
+  const ownerRef = useRef({ currentProfileId, communityId });
+  ownerRef.current = { currentProfileId, communityId };
+  const conversationIdRef = useRef<string | null>(null);
 
   const {
     createOrGetConversation,
@@ -46,11 +52,17 @@ export function useMessageModal(
     sortedPosts: UnifiedPost[],
   ) => {
     if (!currentProfileId || !communityId) return;
+    const sequence = ++openSequenceRef.current;
+    const isCurrentOpen = () =>
+      openSequenceRef.current === sequence &&
+      ownerRef.current.currentProfileId === currentProfileId &&
+      ownerRef.current.communityId === communityId;
 
     try {
       // SSOT: ProfileService para buscar dados do perfil
       const profileData =
         await profileService.getProfileById(recipientProfileId);
+      if (!isCurrentOpen()) return;
 
       if (!profileData) {
         logger.error("Profile not found:", recipientProfileId);
@@ -76,6 +88,7 @@ export function useMessageModal(
         recipientProfileId,
       );
 
+      if (!isCurrentOpen()) return;
       if (!newConversationId) {
         logger.error("Error create conversa");
         toast.error("Não foi possível abrir a conversa. Tente novamente.");
@@ -83,6 +96,7 @@ export function useMessageModal(
       }
 
       await fetchMessages(newConversationId);
+      if (!isCurrentOpen()) return;
 
       setSelectedPost(post);
       setRecipientProfile({
@@ -91,6 +105,7 @@ export function useMessageModal(
         avatarUrl: profileData.avatar_url ?? null,
         verified: profileData.verified ?? false,
       });
+      conversationIdRef.current = newConversationId;
       setConversationId(newConversationId);
       setIsOpen(true);
     } catch (error) {
@@ -100,6 +115,9 @@ export function useMessageModal(
   };
 
   const handleClose = () => {
+    // Fechar cancela abertura pendente: ela não reabre o modal depois.
+    openSequenceRef.current += 1;
+    conversationIdRef.current = null;
     setIsOpen(false);
     setSelectedPost(null);
     setRecipientProfile(null);
@@ -123,9 +141,10 @@ export function useMessageModal(
       conversationId,
       "inappropriate_content",
     );
-    if (reported) {
+    // Só fecha se a conversa denunciada ainda for a aberta.
+    if (reported && conversationIdRef.current === conversationId) {
       handleClose();
-    } else {
+    } else if (!reported) {
       toast.error("Não foi possível enviar a denúncia. Tente novamente.");
     }
   };

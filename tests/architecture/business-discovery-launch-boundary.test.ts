@@ -35,7 +35,7 @@ describe("MVP Business discovery launch boundary", () => {
     expect(map).toContain("businessMapQueryService.getBusinessesByBounds");
     expect(map).not.toContain("public_business_search");
     expect(businessMap).toContain('.from<BusinessMapRow>("public_business_search")');
-    expect(businessMap).toContain(".limit(limit)");
+    expect(businessMap).toContain(".limit(limit + 1)");
   });
 
   it("keeps spatial Business discovery launch-safe through the Business owner", () => {

@@ -14,7 +14,7 @@ vi.mock("@/core/location/repositories/createLocationRepository", () => ({
   createLocationRepository: () => repository,
 }));
 
-import { resolveCityToLocationIds } from "./territorialResolver";
+import { resolveCityToLocationIds, resolveNeighborhoodInCity } from "./territorialResolver";
 
 function location(overrides: Partial<Location>): Location {
   return {
@@ -73,5 +73,32 @@ describe("TerritorialResolver query path", () => {
     expect(result).toBeNull();
     expect(repository.findAll).not.toHaveBeenCalled();
     expect(repository.findChildren).not.toHaveBeenCalled();
+  });
+
+  // Onda 290B: erro de infraestrutura != território inexistente.
+  it("propagates repository failure instead of returning null (state lookup)", async () => {
+    repository.findByPath.mockRejectedValue(new Error("network down"));
+    await expect(resolveCityToLocationIds("BA", "Salvador")).rejects.toThrow("network down");
+  });
+
+  it("propagates repository failure instead of returning null (localities)", async () => {
+    repository.findChildren.mockRejectedValue(new Error("rls denied"));
+    await expect(resolveCityToLocationIds("BA", "Salvador")).rejects.toThrow("rls denied");
+  });
+
+  it("returns null only for a genuinely unknown city", async () => {
+    await expect(resolveCityToLocationIds("BA", "Cidade Inexistente")).resolves.toBeNull();
+  });
+
+  it("propagates failure through neighborhood resolution", async () => {
+    repository.findByPath.mockRejectedValue(new Error("network down"));
+    await expect(resolveNeighborhoodInCity("BA", "Salvador", "Pituba")).rejects.toThrow(
+      "network down",
+    );
+  });
+
+  it("returns null for a genuinely unknown neighborhood", async () => {
+    repository.findChildren.mockResolvedValue({ locations: [], total_count: 0 });
+    await expect(resolveNeighborhoodInCity("BA", "Salvador", "Pituba")).resolves.toBeNull();
   });
 });

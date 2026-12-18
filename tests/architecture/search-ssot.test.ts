@@ -174,13 +174,15 @@ describe("Federated Search ownership", () => {
 
   it("names history scopes instead of sharing one implicit community key", () => {
     const contracts = read("src/core/search/contracts.ts");
-    const service = read("src/core/search/services/SearchService.ts");
+    // Histórico extraído p/ o SSOT searchHistoryStorage (logout apaga
+    // todos os escopos via clearAllSearchHistory).
+    const service = read("src/core/search/services/searchHistoryStorage.ts");
 
     expect(contracts).toContain("`community:${string}`");
     expect(contracts).toContain("`territory:${string}`");
-    expect(service).toContain("historyStorageKey(scope)");
+    expect(service).toContain("historyStorageKey(scope");
     expect(service).toContain(
-      "`${SEARCH_HISTORY_SCOPED_STORAGE_PREFIX}${scope}`",
+      "`${SEARCH_HISTORY_KEY_PREFIX}:${scope}`",
     );
   });
 });

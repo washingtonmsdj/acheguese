@@ -38,7 +38,23 @@ export function ModuleLocationDialog({
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
 
-  const { states, cities, neighborhoods } = useLocationCascade(selectedStateId, selectedCityId);
+  const {
+    states,
+    cities,
+    neighborhoods,
+    statesError,
+    citiesError,
+    neighborhoodsError,
+    retryStates,
+    retryCities,
+    retryNeighborhoods,
+  } = useLocationCascade(selectedStateId, selectedCityId);
+  const cascadeError = statesError ?? citiesError ?? neighborhoodsError;
+  const retryCascade = statesError
+    ? retryStates
+    : citiesError
+      ? retryCities
+      : retryNeighborhoods;
 
   useEffect(() => {
     if (!open) return;
@@ -74,7 +90,14 @@ export function ModuleLocationDialog({
     [neighborhoods, selectedDistrictId],
   );
 
+  const hasUnresolvedSelection =
+    Boolean(cascadeError) ||
+    (Boolean(selectedStateId) && !selectedStateSlug) ||
+    (Boolean(selectedCityId) && !selectedCitySlug) ||
+    (Boolean(selectedDistrictId) && !selectedDistrictSlug);
+
   const handleApply = () => {
+    if (hasUnresolvedSelection) return;
     if (!selectedStateSlug || !selectedCitySlug) {
       onApplyPath(moduleBasePath);
       onOpenChange(false);
@@ -174,6 +197,15 @@ export function ModuleLocationDialog({
             </Select>
           </div>
 
+          {cascadeError && (
+            <p role="alert" className="text-xs text-destructive">
+              {cascadeError}{" "}
+              <button type="button" className="underline" onClick={retryCascade}>
+                Tentar novamente
+              </button>
+            </p>
+          )}
+
           <div className="flex gap-2 pt-2">
             <Button
               variant="outline"
@@ -186,7 +218,7 @@ export function ModuleLocationDialog({
             >
               Limpar
             </Button>
-            <Button className="flex-1 rounded-xl" onClick={handleApply}>
+            <Button className="flex-1 rounded-xl" onClick={handleApply} disabled={hasUnresolvedSelection}>
               Aplicar
             </Button>
           </div>

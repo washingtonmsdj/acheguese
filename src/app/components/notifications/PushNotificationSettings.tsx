@@ -37,10 +37,12 @@ export function PushNotificationSettings() {
     retryCountdownSeconds,
     isRetryCoolingDown,
     subscriptionsError,
+    browserStateError,
     subscribe,
     unsubscribe,
     sendTest,
     refetchSubscriptions,
+    refreshBrowserState,
   } = usePush(user?.id);
 
   if (!isSupportResolved) {
@@ -136,6 +138,23 @@ export function PushNotificationSettings() {
           </details>
         ) : null}
       </div>
+
+      {browserStateError ? (
+        <Alert className="border-red-200 bg-red-50 text-red-900">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs leading-5">
+            {browserStateError}
+            <button
+              type="button"
+              onClick={() => void refreshBrowserState()}
+              className="ml-1 inline-flex min-h-8 items-center gap-1 font-semibold underline underline-offset-2"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Tentar novamente
+            </button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {subscriptionsError ? (
         <Alert className="border-red-200 bg-red-50 text-red-900">

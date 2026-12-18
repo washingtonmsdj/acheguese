@@ -97,7 +97,7 @@ describe("notification preference owner consolidation", () => {
       ),
     ).toBe(false);
     expect(page).toContain("NotificationPreferencesService.get()");
-    expect(page).toContain("NotificationPreferencesService.patchAll(prefs)");
+    expect(page).toContain("NotificationPreferencesService.patchAll(input.prefs)");
     expect(page).not.toContain("updateByUserId");
   });
 

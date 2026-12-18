@@ -321,16 +321,26 @@ export type ServiceArea = CircleServiceArea | PolygonServiceArea | TerritoryServ
 // ============================================
 
 /**
- * Valida se coordenadas são válidas
+ * SSOT de coordenada exibível no mapa: finita, dentro da faixa e fora do
+ * placeholder (0,0) — mesmo limiar dos centros territoriais e do deep-link
+ * de foco. Um zero isolado (Equador ou Greenwich) continua válido.
  */
+const PLACEHOLDER_EPSILON = 0.000001;
+
 export function isValidCoordinates(coords: Partial<Coordinates>): coords is Coordinates {
   return (
     typeof coords.latitude === 'number' &&
     typeof coords.longitude === 'number' &&
+    Number.isFinite(coords.latitude) &&
+    Number.isFinite(coords.longitude) &&
     coords.latitude >= -90 &&
     coords.latitude <= 90 &&
     coords.longitude >= -180 &&
-    coords.longitude <= 180
+    coords.longitude <= 180 &&
+    !(
+      Math.abs(coords.latitude) < PLACEHOLDER_EPSILON &&
+      Math.abs(coords.longitude) < PLACEHOLDER_EPSILON
+    )
   );
 }
 

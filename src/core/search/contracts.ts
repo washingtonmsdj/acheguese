@@ -34,8 +34,12 @@ export type SearchDocumentType =
 
 export interface SearchFilters {
   category?: SearchCategory;
-  city?: string;
-  neighborhood?: string;
+  /**
+   * Nota mínima — só o bucket professionals sabe aplicar; declarar aqui
+   * sem aplicar lá era sucesso falso (onda 286B). Escopo geográfico é
+   * territoryFilter (canônico); city/neighborhood soltos saíram do
+   * contrato porque nenhum provider os aplicava.
+   */
   minRating?: number;
   territoryFilter?: TerritoryFilter;
   communityId?: string | null;
@@ -98,6 +102,22 @@ export type PostSearchResult = Post & {
   target_url: string | null;
 };
 
+/**
+ * Truncamento de um bucket (onda 285B): a busca mostra no máximo `limit`
+ * itens por bucket e nunca inventa um total real.
+ * - "proven": existe item além do corte (sentinela limite+1, item extra
+ *   pós-filtro de vínculos ou `hasMore` do domínio).
+ * - "possible": o pool de candidatos bateu no teto do domínio sem sentinela
+ *   possível; pode haver mais além do pool, sem prova.
+ */
+export type SearchTruncationCertainty = "proven" | "possible";
+
+export interface SearchBucketTruncation {
+  bucket: SearchBucket;
+  limit: number;
+  certainty: SearchTruncationCertainty;
+}
+
 export interface SearchResults {
   documents: SearchDocument[];
   communities: CommunitySearchResult[];
@@ -109,6 +129,15 @@ export interface SearchResults {
   posts: PostSearchResult[];
   coupons: Record<string, unknown>[];
   total: number;
+  /**
+   * Buckets cujo provider falhou nesta busca. Vazio = busca completa.
+   * Falha parcial nunca vira "vazio" silencioso: a UI avisa que parte
+   * das categorias não respondeu. Falha de TODOS os providers não
+   * retorna resultado — SearchService.search rejeita (erro != vazio).
+   */
+  failedBuckets: SearchBucket[];
+  /** Buckets cortados no limite (285B); vazio = nenhum corte conhecido. */
+  truncatedBuckets: SearchBucketTruncation[];
 }
 
 export type SearchLinkedEntityType = Extract<
@@ -135,6 +164,7 @@ export interface SearchProviderResult {
   bucket: SearchBucket;
   documents: SearchDocument[];
   payload: SearchProviderPayload;
+  truncation?: SearchBucketTruncation;
 }
 
 export interface SearchProvider {

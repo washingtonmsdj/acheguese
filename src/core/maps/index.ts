@@ -16,7 +16,7 @@ export type * from './types';
 // ============================================
 export { mapEntityProjection } from './services/MapEntityProjectionService';
 export { GeolocationService } from '@/shared/services/GeolocationService';
-export { clusteringService } from './services/ClusteringService';
+export { ClusteringService, hasValidMarkerCoordinates } from './services/ClusteringService';
 export { GeocodingService, geocodingService } from './services/MapGeocodingAdapter';
 export type {
   GeolocationCoords,

@@ -24,7 +24,17 @@ import type { BoundingBox, MapLayerKey, MapMarker } from '../types/core';
  * Função fetcher por camada — injetada externamente para manter SSOT.
  * Cada camada tem seu próprio fetcher (BusinessService, EventService, etc.)
  */
-export type LayerFetcher = (bounds: BoundingBox) => Promise<MapMarker[]>;
+/**
+ * Resultado honesto de uma camada: erro é exceção (nunca lista vazia),
+ * lista vazia é área sem entidades e `truncated` avisa que o limite de
+ * leitura cortou o resultado — a UI não pode apresentar os três iguais.
+ */
+export interface LayerFetchResult {
+  markers: MapMarker[];
+  truncated: boolean;
+}
+
+export type LayerFetcher = (bounds: BoundingBox) => Promise<LayerFetchResult>;
 
 export interface UseMapViewportFetchOptions {
   /** Fetchers por camada */
@@ -44,6 +54,10 @@ export interface UseMapViewportFetchReturn {
   loadingLayers: Set<MapLayerKey>;
   /** Erros por camada */
   errors: Partial<Record<MapLayerKey, string>>;
+  /** Camadas cujo resultado foi cortado pelo limite de leitura */
+  truncatedLayers: Set<MapLayerKey>;
+  /** Refetch imediato de uma camada nos últimos bounds conhecidos (reativação/retry) */
+  refetchLayer: (key: MapLayerKey) => void;
   /** Disparar fetch manual com bounds */
   fetchByBounds: (bounds: BoundingBox, zoom: number) => void;
   /** Limpar dados de uma camada */
@@ -183,7 +197,7 @@ function withoutLayerError(
  *   fetchers: {
  *     businesses: async (bounds) => {
  *       const items = await BusinessService.getByBounds(bounds);
- *       return items.map(b => mapEntityProjection.projectBusiness(b)).filter(Boolean);
+ *       return { markers: items.map(b => mapEntityProjection.projectBusiness(b)).filter(Boolean), truncated: false };
  *     },
  *   },
  *   debounceMs: 400,
@@ -209,6 +223,8 @@ export function useMapViewportFetch({
   const [layerData, setLayerData] = useState<Partial<Record<MapLayerKey, MapMarker[]>>>({});
   const [loadingLayers, setLoadingLayers] = useState<Set<MapLayerKey>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<MapLayerKey, string>>>({});
+  const [truncatedLayers, setTruncatedLayers] = useState<Set<MapLayerKey>>(new Set());
+  const lastViewportRef = useRef<{ bounds: BoundingBox; zoom: number } | null>(null);
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Portão anti-obsoleto por camada (onda 13): cada fetch novo invalida
@@ -245,10 +261,15 @@ export function useMapViewportFetch({
       setErrors((prev) => withoutLayerError(prev, key));
 
       try {
-        const markers = await fetcher(bounds);
+        const { markers, truncated } = await fetcher(bounds);
         // Resposta de bounds anteriores: não sobrescreve a camada.
         if (!gate.isCurrent(token)) return;
         setLayerData((prev) => withLayerMarkers(prev, key, markers));
+        setTruncatedLayers((prev) => {
+          const next = new Set(prev);
+          if (truncated) next.add(key); else next.delete(key);
+          return next;
+        });
       } catch (err) {
         if (!gate.isCurrent(token)) return;
         if (err instanceof Error && err.name === 'AbortError') return;
@@ -273,6 +294,7 @@ export function useMapViewportFetch({
   // Fetch de todas as camadas com fetcher registrado
   const fetchByBounds = useCallback(
     (bounds: BoundingBox, zoom: number) => {
+      lastViewportRef.current = { bounds, zoom };
       if (zoom < minZoom) return;
 
       if (debounceTimerRef.current) {
@@ -291,9 +313,23 @@ export function useMapViewportFetch({
 
   // Limpar dados de uma camada: invalida a busca em voo pra resposta
   // tardia não repovoar a camada que acabou de ser limpa.
+  // Refetch de uma camada nos últimos bounds: reativar a camada ou
+  // tentar de novo após erro não depende de o usuário mover o mapa.
+  const refetchLayer = useCallback((key: MapLayerKey) => {
+    const last = lastViewportRef.current;
+    if (!last || last.zoom < minZoom) return;
+    void fetchLayer(key, last.bounds);
+  }, [fetchLayer, minZoom]);
+
   const clearLayer = useCallback((key: MapLayerKey) => {
     getLayerGate(key).invalidate();
     setLayerData((prev) => withoutLayerData(prev, key));
+    setErrors((prev) => withoutLayerError(prev, key));
+    setTruncatedLayers((prev) => {
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
     setLoadingLayers((prev) => {
       const next = new Set(prev);
       next.delete(key);
@@ -312,5 +348,5 @@ export function useMapViewportFetch({
     };
   }, []);
 
-  return { layerData, loadingLayers, errors, fetchByBounds, clearLayer };
+  return { layerData, loadingLayers, errors, truncatedLayers, fetchByBounds, refetchLayer, clearLayer };
 }

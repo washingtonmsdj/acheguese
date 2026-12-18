@@ -71,7 +71,7 @@ describe("AIOrchestratorService", () => {
   });
 
   it("executa handler quando a intent foi autorizada", async () => {
-    const execute = vi.fn().mockResolvedValue([]);
+    const execute = vi.fn().mockResolvedValue({ items: [], truncated: false });
     const handler: IActionHandler = {
       type: "business_search",
       execute,

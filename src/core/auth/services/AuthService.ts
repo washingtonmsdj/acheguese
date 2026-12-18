@@ -464,6 +464,27 @@ export class AuthService {
   }
 
   private static async performSignOut(): Promise<void> {
+    // Push deste navegador é da conta que sai: desanexa (servidor +
+    // navegador) enquanto a auth ainda vale, para o próximo usuário do
+    // dispositivo não receber notificações do anterior. Best-effort:
+    // falha aqui nunca bloqueia o logout, e o endpoint morre no
+    // navegador mesmo se o servidor não confirmar.
+    try {
+      const { PushService } = await import(
+        "@/core/notifications/services/PushService"
+      );
+      const detached = await PushService.detachCurrentBrowserSubscription();
+      if (!detached.success) {
+        logger.warn("Push detach on signOut not fully confirmed", {
+          message: detached.error,
+        });
+      }
+    } catch (error) {
+      logger.warn("Push detach on signOut failed", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<SignOutAttemptResult>((resolve) => {
       timeoutHandle = setTimeout(

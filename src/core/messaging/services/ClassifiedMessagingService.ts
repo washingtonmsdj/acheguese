@@ -30,6 +30,7 @@ import type {
   MessageThreadPort,
 } from "../contracts";
 import { isValidUUID } from "@/shared/utils/validation";
+import { normalizeMessagingPageLimit } from "../pageLimit";
 
 type ClassifiedSummary = {
   id: string;
@@ -80,7 +81,7 @@ export class ClassifiedMessagingService
   ): Promise<
     CursorPage<ClassifiedConversationPreview, ClassifiedConversationCursor>
   > {
-    const limit = Math.min(Math.max(query.limit ?? 30, 1), 50);
+    const limit = normalizeMessagingPageLimit(query.limit, 30);
     const search = query.search?.trim() || null;
     if (!isValidUUID(query.profileId)) {
       throw new Error("Invalid classified messaging Profile ID");
@@ -116,7 +117,9 @@ export class ClassifiedMessagingService
       throw error;
     }
 
-    const parsed = z.array(conversationPreviewRowSchema).safeParse(data ?? []);
+    // Payload nulo nao e caixa vazia: RPC setof legitimo devolve [];
+    // null e resposta invalida e sobe como erro (onda 291B).
+    const parsed = z.array(conversationPreviewRowSchema).safeParse(data);
     if (!parsed.success) {
       trackError(parsed.error, {
         component: "ClassifiedMessagingService",
@@ -209,7 +212,9 @@ export class ClassifiedMessagingService
         action: "getConversationWithDetails",
         metadata: { conversationId, userId, error },
       });
-      return null;
+      // Erro de leitura nao e "conversa inexistente": null fica reservado
+      // ao maybeSingle sem linha; falha (rede/RLS) sobe para o chamador.
+      throw error;
     }
   }
 
@@ -232,7 +237,8 @@ export class ClassifiedMessagingService
         action: "listMessages",
         metadata: { conversationId, error },
       });
-      return [];
+      // Erro de leitura nao e conversa vazia.
+      throw error;
     }
   }
 
@@ -437,7 +443,8 @@ export class ClassifiedMessagingService
       return data?.status === "blocked";
     } catch (error) {
       logger.error("Error checking if conversation is blocked:", error);
-      return false;
+      // Fail-closed: falha de leitura nao prova conversa desbloqueada.
+      throw error;
     }
   }
 
@@ -483,7 +490,10 @@ export class ClassifiedMessagingService
       )
       .eq("classified_id", classifiedId);
 
-    if (error || !data) return [];
+    if (error) throw error;
+    if (!data) {
+      throw new Error("Invalid classified conversation participants response");
+    }
 
     return data.map((row) => ({
       conversationId: row.id,

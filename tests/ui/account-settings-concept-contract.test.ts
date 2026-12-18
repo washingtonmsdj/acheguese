@@ -206,7 +206,7 @@ describe("account settings concept contract", () => {
 
   it("preserves canonical notification owner writes while its UI remains paused", () => {
     expect(notifications).toContain("NotificationPreferencesService.get()");
-    expect(notifications).toContain("NotificationPreferencesService.patchAll(prefs)");
+    expect(notifications).toContain("NotificationPreferencesService.patchAll(input.prefs)");
     expect(privacy).toContain("PrivacySettingsService.recordConsent");
     expect(privacy).toContain("PrivacySettingsService.exportUserData");
     expect(privacy).toContain("PrivacySettingsService.requestAccountDeletion");

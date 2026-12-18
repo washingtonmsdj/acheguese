@@ -1,11 +1,11 @@
 {
  "ceilings": {
-  "src/modules/mobility": 123,
+  "src/app": 17,
+  "src/core": 220,
   "src/modules/business": 68,
-  "src/core": 231,
-  "src/shared": 34,
-  "src/app": 18,
-  "src/resto": 19
+  "src/modules/mobility": 123,
+  "src/resto": 19,
+  "src/shared": 33
  },
  "entries": [
   {
@@ -22,10 +22,6 @@
   },
   {
    "path": "src/app/pages/PreLaunchWaitlist.spec.tsx",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/app/pages/__tests__/BuscarPage.spec.tsx",
    "reason": "diagnostics-only"
   },
   {
@@ -133,10 +129,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/ai/__tests__/buscarFlow.audit.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/ai/__tests__/buscarReal.integration.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -145,31 +137,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/ai/__tests__/orchestrator.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/ai/__tests__/searchBusinessesActionHandler.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/ai/__tests__/searchServicesActionHandler.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/ai/__tests__/security.spec.ts",
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/ai/actions/__tests__/SearchBusinessesActionHandler.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/ai/components/__tests__/AISearchBox.spec.tsx",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/ai/hooks/useAISearch.gate.spec.tsx",
    "reason": "diagnostics-only"
   },
   {
@@ -604,10 +576,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/geospatial/services/__tests__/BoundaryService.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/guide/tourist-points/routes/__tests__/touristPointPublicRoutes.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -627,11 +595,6 @@
   },
   {
    "path": "src/core/messaging/services/ClassifiedMessagingService.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "notificacoes"
-  },
-  {
-   "path": "src/core/messaging/services/CommunityDirectMessagingService.test.ts",
    "reason": "aguarda-tema",
    "theme": "notificacoes"
   },
@@ -805,11 +768,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/notifications/services/__tests__/affectedRowNotificationsOnda11.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "notificacoes"
-  },
-  {
    "path": "src/core/notifications/services/__tests__/notificationPreferencesWriteGate.spec.ts",
    "reason": "aguarda-tema",
    "theme": "notificacoes"
@@ -835,11 +793,6 @@
    "theme": "notificacoes"
   },
   {
-   "path": "src/core/notifications/utils/__tests__/retryPersistenceUi.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "notificacoes"
-  },
-  {
    "path": "src/core/posts/adapters/__tests__/PostAdapter.fromCivicReport.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -849,10 +802,6 @@
   },
   {
    "path": "src/core/posts/services/__tests__/postFeedCursor.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/posts/utils/__tests__/publicPostContent.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -2171,10 +2120,6 @@
   },
   {
    "path": "src/shared/utils/__tests__/secureRandom.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/utils/__tests__/sqlSanitization.spec.ts",
    "reason": "diagnostics-only"
   },
   {

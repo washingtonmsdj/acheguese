@@ -14,12 +14,14 @@ import { LocationHierarchyReadService } from "@/core/location";
 import { applyTerritoryFilter } from "@/core/location/utils";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { EntityContactService } from "@/core/contact";
-import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeILikePattern,
+  buildSafeOrILikeFilter,
+} from "@/shared/utils/sqlSanitization";
 import {
   isValidBusinessId,
   isValidPageParam,
   isValidPageSize,
-  sanitizeSearchQuery,
   isValidSlug,
 } from "./validators";
 import { mapBusinessDataToBusiness } from "./business.mappers";
@@ -27,8 +29,14 @@ import type {
   Business,
   BusinessFilters,
   BusinessDataWithProfiles,
+  BusinessHours,
   Product,
 } from "../types";
+import { normalizeBusinessHours } from "../utils/openingHoursHelpers";
+
+function parseOpeningHours(value: unknown): BusinessHours | undefined {
+  return normalizeBusinessHours(value);
+}
 import type { TerritoryFilter } from "@/core/location/types";
 import {
   businessCatalogService,
@@ -218,6 +226,25 @@ export async function getBusinessesList(
     return { businesses: [], nextPage: undefined };
   }
 
+  // Busca textual pelo SSOT dos buckets federados (onda 305B): variante
+  // sem acento ("farmacia" casa "Farmácia") sobre nome/categoria/
+  // descrição/bairro. Termo presente mas impesquisável ("%%%") falha
+  // fechado sem consultar — nunca lista tudo como se tivesse casado.
+  const searchFilter = searchQuery?.trim()
+    ? buildSafeOrILikeFilter(
+        [
+          "business_name",
+          "category",
+          "description",
+          "metadata->>neighborhood",
+        ],
+        searchQuery,
+      )
+    : null;
+  if (searchQuery?.trim() && !searchFilter) {
+    return { businesses: [], nextPage: undefined };
+  }
+
   try {
     // A consulta real é a única verificação de acesso à view canônica.
     let query = supabase
@@ -234,18 +261,10 @@ export async function getBusinessesList(
       ).eq("category", category);
     }
 
-    if (searchQuery?.trim()) {
-      const sanitized = sanitizeSearchQuery(searchQuery);
-      if (sanitized) {
-        const safeQuery = sanitizeForILike(sanitized);
-        if (safeQuery) {
-          query = (
-            query as unknown as { or: (condition: string) => typeof query }
-          ).or(
-            `business_name.ilike.%${safeQuery}%,category.ilike.%${safeQuery}%,metadata->>neighborhood.ilike.%${safeQuery}%`,
-          );
-        }
-      }
+    if (searchFilter) {
+      query = (
+        query as unknown as { or: (condition: string) => typeof query }
+      ).or(searchFilter);
     }
 
     // Hierárquico - resolve descendentes pelo owner canônico de Location.
@@ -556,6 +575,8 @@ export async function getBusinessesByIds(ids: string[]): Promise<
     is_premium?: boolean;
     geographic_path?: string | null;
     description?: string;
+    /** Só presente com expediente provado; ausente = desconhecido. */
+    horario_funcionamento?: BusinessHours;
   }>
 > {
   if (ids.length === 0) return [];
@@ -573,6 +594,7 @@ export async function getBusinessesByIds(ids: string[]): Promise<
         rating,
         is_premium,
         is_verified,
+        opening_hours,
         metadata,
         location:locations!public_business_search_location_id_fkey(
           geographic_path
@@ -598,6 +620,7 @@ export async function getBusinessesByIds(ids: string[]): Promise<
         rating?: number;
         is_verified?: boolean;
         is_premium?: boolean;
+        opening_hours?: unknown;
         location?: { geographic_path?: string | null } | null;
         description?: string;
       };
@@ -615,6 +638,7 @@ export async function getBusinessesByIds(ids: string[]): Promise<
         is_premium: Boolean(typed.is_premium),
         geographic_path: typed.location?.geographic_path ?? null,
         description: typed.description || undefined,
+        horario_funcionamento: parseOpeningHours(typed.opening_hours),
       };
     });
   } catch (error) {
@@ -633,20 +657,23 @@ export async function searchBusinessesByName(
   if (query.length < 2) return [];
 
   try {
-    const sanitized = sanitizeSearchQuery(query);
-    if (!sanitized) return [];
-
-    const sanitizedQuery = sanitizeForILike(sanitized);
-    if (!sanitizedQuery) return [];
+    // SSOT acento-insensível (onda 310B): ilike cru não casava
+    // "farmacia" com "Farmácia" no autocomplete de menções, ao
+    // contrário do lado profissionais (299B). Impesquisável -> null
+    // -> vazio sem consultar, nunca lista tudo.
+    const searchPattern = buildSafeILikePattern(query);
+    if (!searchPattern) return [];
 
     const { data, error } = await supabase
       .from("business_data")
       .select("profile_id, business_name, category")
       .eq("status", PUBLIC_BUSINESS_STATUS)
-      .ilike("business_name", `%${sanitizedQuery}%`)
+      .ilike("business_name", searchPattern)
       .limit(limit);
 
     if (error) {
+      // Erro != vazio (onda 289B): [] aqui afirmava "nenhuma empresa"
+      // no autocomplete de mencoes em falha real. Quem chama decide.
       logger.error("Error searching businesses by name", error, { query });
       throw error;
     }

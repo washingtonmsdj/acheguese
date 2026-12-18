@@ -58,7 +58,8 @@ describe('business map bounded read', () => {
 
   it('bounds result cardinality and rejects the retired businesses spatial table', () => {
     expect(businessService).toContain('PUBLIC_READ_LIMITS.MAP_MAX');
-    expect(businessService).toContain('.limit(limit)');
+    // Sentinela limit+1 detecta truncamento sem contar a tabela.
+    expect(businessService).toContain('.limit(limit + 1)');
     expect(businessService).not.toContain('from<BusinessMapRow>("businesses")');
   });
 

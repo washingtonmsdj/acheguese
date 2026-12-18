@@ -1,6 +1,7 @@
 import { ACTIVE_PROFILE_STORAGE_KEY } from "@/core/profiles/constants/activeProfileStorage";
 import { CacheManager } from "@/core/session/cache/CacheManager";
 import { SessionState } from "@/core/session/state/SessionState";
+import { clearAllSearchHistory } from "@/core/search/services/searchHistoryStorage";
 import { SessionService } from "./SessionService";
 import { clearSensitiveLocalStateOnSignOut } from "@/shared/config/sensitiveLocalStorage";
 
@@ -30,6 +31,9 @@ export function recoverForcedLocalSignOut(): void {
 
   clearSensitiveLocalStateOnSignOut();
 
+  // Histórico de busca é dado pessoal do aparelho, sem dono no storage:
+  // logout apaga todos os escopos para o próximo usuário não herdá-lo.
+  clearAllSearchHistory();
   SessionState.clear();
   CacheManager.clearAll();
   SessionService.initialize();

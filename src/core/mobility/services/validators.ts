@@ -200,18 +200,6 @@ export function isValidPhoneNumber(phone: unknown): phone is string {
   return /^[1-9]{2}9?[0-9]{8}$/.test(cleaned);
 }
 
-/**
- * Sanitiza query de busca
- */
-export function sanitizeSearchQuery(query: unknown): string {
-  if (typeof query !== 'string') return '';
-  
-  return query
-    .trim()
-    .replace(/[<>{}[\]\\;'"]/g, '') // Remove caracteres SQL perigosos
-    .slice(0, 200);
-}
-
 // ==================== PAGINAÇÃO ====================
 
 /**

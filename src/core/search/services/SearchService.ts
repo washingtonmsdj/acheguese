@@ -22,12 +22,13 @@ import {
   getLinkedEntityTypes,
   getSearchProviders,
 } from "@/core/search/providers/searchProviders";
+import {
+  clearSearchHistory,
+  getSearchHistory,
+  saveSearchHistory,
+} from "@/core/search/services/searchHistoryStorage";
 import { trackError, trackPerformance } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
-import {
-  SEARCH_HISTORY_SCOPED_STORAGE_PREFIX,
-  SEARCH_HISTORY_STORAGE_KEY,
-} from "@/shared/config/sensitiveLocalStorage";
 
 export type {
   ClassifiedSearchResult,
@@ -35,6 +36,7 @@ export type {
   PostSearchResult,
   ProfessionalSearchResult,
   SearchBucket,
+  SearchBucketTruncation,
   SearchCategory,
   SearchDocument,
   SearchDocumentType,
@@ -56,37 +58,6 @@ function throwIfAborted(signal?: AbortSignal): void {
   throw signal.reason instanceof Error
     ? signal.reason
     : new DOMException("Search aborted", "AbortError");
-}
-
-function historyStorageKey(scope: SearchHistoryScope): string {
-  return scope === "global"
-    ? SEARCH_HISTORY_STORAGE_KEY
-    : `${SEARCH_HISTORY_SCOPED_STORAGE_PREFIX}${scope}`;
-}
-
-/** Chave de dedupe do histórico: caixa, acento e espaço não duplicam termo. */
-function historyDedupeKey(term: string): string {
-  return term
-    .trim()
-    .replace(/\s+/g, " ")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function dedupeSearchHistory(terms: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const deduped: string[] = [];
-  for (const term of terms) {
-    const display = term.trim().replace(/\s+/g, " ");
-    if (display.length < 2) continue;
-    const key = historyDedupeKey(display);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push(display);
-    if (deduped.length >= 10) break;
-  }
-  return deduped;
 }
 
 const SEARCH_SUGGESTIONS_BY_BUCKET = {
@@ -221,7 +192,7 @@ export class SearchService {
       );
       throwIfAborted(options.signal);
 
-      const providerResults = await Promise.all(
+      const outcomes = await Promise.all(
         providers.map((provider) =>
           this.runProvider(
             provider,
@@ -236,7 +207,17 @@ export class SearchService {
       );
       throwIfAborted(options.signal);
 
-      return this.mergeProviderResults(providerResults);
+      // Erro != vazio: se nenhum provider respondeu, a busca falhou —
+      // rejeitar para a UI mostrar erro+retry, nunca "nenhum resultado".
+      const firstFailure = outcomes.find((outcome) => outcome.error);
+      if (
+        providers.length > 0 &&
+        outcomes.every((outcome) => outcome.error)
+      ) {
+        throw firstFailure?.error;
+      }
+
+      return this.mergeProviderResults(outcomes);
     } catch (error) {
       if (isAbortError(error)) throw error;
       trackError(error as Error, {
@@ -248,7 +229,7 @@ export class SearchService {
           hasCommunityScope: Boolean(filters.communityId),
         },
       });
-      return this.emptyResults();
+      throw error;
     } finally {
       const durationMs = this.nowMs() - startedAt;
       trackPerformance("search.federated.duration", durationMs, {
@@ -266,16 +247,19 @@ export class SearchService {
   private static async runProvider(
     provider: SearchProvider,
     input: Parameters<SearchProvider["search"]>[0],
-  ): Promise<SearchProviderResult> {
+  ): Promise<{ result: SearchProviderResult; error?: unknown }> {
     try {
-      return await provider.search(input);
+      return { result: await provider.search(input) };
     } catch (error) {
       if (isAbortError(error)) throw error;
       logger.error(`[SearchService] ${provider.bucket} provider failed`, error);
       return {
-        bucket: provider.bucket,
-        documents: [],
-        payload: { [provider.bucket]: [] },
+        error,
+        result: {
+          bucket: provider.bucket,
+          documents: [],
+          payload: { [provider.bucket]: [] },
+        },
       };
     }
   }
@@ -288,16 +272,13 @@ export class SearchService {
     const entityTypes = getLinkedEntityTypes(providers);
     if (entityTypes.length === 0) return {};
 
-    try {
-      const links = await CommunityEntityLinkService.listActiveByCommunity(
-        communityId,
-        { entityTypes, limit: getCommunitySearchLinkLimit() },
-      );
-      return this.toLinkedEntityIdSet(links, entityTypes);
-    } catch (error) {
-      logger.warn("SearchService.communityEntityLinks", error);
-      return {};
-    }
+    // Sem os links não dá para afirmar vazio no escopo da comunidade:
+    // a falha propaga (erro != vazio) em vez de fingir "sem vínculos".
+    const links = await CommunityEntityLinkService.listActiveByCommunity(
+      communityId,
+      { entityTypes, limit: getCommunitySearchLinkLimit() },
+    );
+    return this.toLinkedEntityIdSet(links, entityTypes);
   }
 
   private static toLinkedEntityIdSet(
@@ -313,12 +294,14 @@ export class SearchService {
   }
 
   private static mergeProviderResults(
-    providerResults: readonly SearchProviderResult[],
+    outcomes: readonly { result: SearchProviderResult; error?: unknown }[],
   ): SearchResults {
     const merged = this.emptyResults();
-    for (const providerResult of providerResults) {
-      Object.assign(merged, providerResult.payload);
-      merged.documents.push(...providerResult.documents);
+    for (const { result, error } of outcomes) {
+      Object.assign(merged, result.payload);
+      merged.documents.push(...result.documents);
+      if (error) merged.failedBuckets.push(result.bucket);
+      if (result.truncation) merged.truncatedBuckets.push(result.truncation);
     }
     merged.total = merged.documents.length;
     return merged;
@@ -336,6 +319,8 @@ export class SearchService {
       posts: [],
       coupons: [],
       total: 0,
+      failedBuckets: [],
+      truncatedBuckets: [],
     };
   }
 
@@ -354,39 +339,14 @@ export class SearchService {
     query: string,
     scope: SearchHistoryScope = "global",
   ): void {
-    try {
-      const normalized = query.trim().replace(/\s+/g, " ");
-      if (normalized.length < 2) return;
-      const updated = dedupeSearchHistory([
-        normalized,
-        ...this.getSearchHistory(scope),
-      ]);
-      localStorage.setItem(historyStorageKey(scope), JSON.stringify(updated));
-    } catch (error) {
-      logger.warn("Failed to save search history:", error);
-    }
+    saveSearchHistory(query, scope);
   }
 
   static getSearchHistory(scope: SearchHistoryScope = "global"): string[] {
-    try {
-      const stored = localStorage.getItem(historyStorageKey(scope));
-      if (!stored) return [];
-      const parsed: unknown = JSON.parse(stored);
-      return Array.isArray(parsed)
-        ? dedupeSearchHistory(
-            parsed.filter((item): item is string => typeof item === "string"),
-          )
-        : [];
-    } catch {
-      return [];
-    }
+    return getSearchHistory(scope);
   }
 
   static clearSearchHistory(scope: SearchHistoryScope = "global"): void {
-    try {
-      localStorage.removeItem(historyStorageKey(scope));
-    } catch (error) {
-      logger.warn("Failed to clear search history:", error);
-    }
+    clearSearchHistory(scope);
   }
 }

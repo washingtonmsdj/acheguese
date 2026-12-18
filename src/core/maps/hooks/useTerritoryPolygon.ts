@@ -7,7 +7,7 @@
  * da entrada pública.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NEIGHBORHOOD_COLORS } from "../providers/MapProvider";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 
@@ -24,6 +24,12 @@ export interface TerritoryPolygon {
 interface UseTerritoryPolygonResult {
   polygons: TerritoryPolygon[];
   isLoading: boolean;
+  /** true quando a leitura do contorno falhou — erro não é território sem polígono. */
+  hasError: boolean;
+  /** true quando só parte dos membros do grupo tem contorno (truncamento sinalizado). */
+  isPartial: boolean;
+  /** Refaz a leitura do contorno (erro/parcial não ficam em cache). */
+  retry: () => void;
 }
 
 interface CachedTerritoryPolygons {
@@ -238,14 +244,18 @@ export function useTerritoryPolygon(
   options: { enabled?: boolean } = {},
 ): UseTerritoryPolygonResult {
   const territoryKey = getTerritoryKey(resolved);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const [polygonState, setPolygonState] = useState<{
     territoryKey: string | null;
     polygons: TerritoryPolygon[];
+    hasError: boolean;
+    isPartial: boolean;
   }>(() => {
     const cached = getCachedPolygons(territoryKey);
     return cached
-      ? { territoryKey, polygons: cached }
-      : { territoryKey: null, polygons: [] };
+      ? { territoryKey, polygons: cached, hasError: false, isPartial: false }
+      : { territoryKey: null, polygons: [], hasError: false, isPartial: false };
   });
   const [isLoading, setIsLoading] = useState(() =>
     Boolean(resolved && options.enabled !== false && !getCachedPolygons(territoryKey)),
@@ -253,30 +263,37 @@ export function useTerritoryPolygon(
 
   useEffect(() => {
     if (!resolved || options.enabled === false) {
-      setPolygonState({ territoryKey: null, polygons: [] });
+      setPolygonState({ territoryKey: null, polygons: [], hasError: false, isPartial: false });
       setIsLoading(false);
       return;
     }
 
-    const cached = getCachedPolygons(territoryKey);
+    const cached = attempt === 0 ? getCachedPolygons(territoryKey) : null;
     if (cached) {
-      setPolygonState({ territoryKey, polygons: cached });
+      setPolygonState({ territoryKey, polygons: cached, hasError: false, isPartial: false });
       setIsLoading(false);
       return;
     }
 
     let cancelled = false;
-    setPolygonState({ territoryKey: null, polygons: [] });
+    setPolygonState({ territoryKey: null, polygons: [], hasError: false, isPartial: false });
     setIsLoading(true);
 
     void loadTerritoryPolygons(resolved)
       .then((polygons) => {
         if (cancelled) return;
-        setPolygonState({ territoryKey, polygons });
+        setPolygonState({
+          territoryKey,
+          polygons,
+          hasError: false,
+          isPartial:
+            polygons.length > 0 && !isCompleteBoundary(resolved, polygons),
+        });
       })
       .catch(() => {
         if (cancelled) return;
-        setPolygonState({ territoryKey, polygons: [] });
+        // Falha de leitura ≠ território sem contorno: sinaliza p/ aviso+retry.
+        setPolygonState({ territoryKey, polygons: [], hasError: true, isPartial: false });
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -285,11 +302,14 @@ export function useTerritoryPolygon(
     return () => {
       cancelled = true;
     };
-  }, [options.enabled, resolved, territoryKey]);
+  }, [attempt, options.enabled, resolved, territoryKey]);
 
+  const isCurrent = polygonState.territoryKey === territoryKey;
   return {
-    polygons:
-      polygonState.territoryKey === territoryKey ? polygonState.polygons : [],
+    polygons: isCurrent ? polygonState.polygons : [],
     isLoading,
+    hasError: isCurrent && polygonState.hasError,
+    isPartial: isCurrent && polygonState.isPartial,
+    retry,
   };
 }

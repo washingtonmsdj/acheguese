@@ -18,6 +18,7 @@
  * @version 3.0.0 - Service Completo AAA
  */
 import { logger } from '@/shared/utils/logger';
+import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
 import { supabase } from '@/integrations/supabase';
 import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
 import { LocationType } from '@/core/location/types';
@@ -461,24 +462,25 @@ export class VagasService {
       // Sem categoria e sem tags nao ha criterio de semelhanca:
       // vazio honesto, sem montar filtro or() quebrado (tags null
       // derrubava o join e o catch fingia lista vazia).
-      const clean = (v: unknown) =>
-        typeof v === 'string' ? v.replace(/[,(){}]/g, '').trim() : '';
-      const categoria = clean(vagaBase.categoria);
-      const baseTags = Array.isArray(vagaBase.tags)
-        ? vagaBase.tags.map(clean).filter(Boolean)
-        : [];
-      const criteria: string[] = [];
-      if (categoria) criteria.push(`categoria.eq.${categoria}`);
-      if (baseTags.length > 0) criteria.push(`tags.ov.{${baseTags.join(',')}}`);
-      if (criteria.length === 0) return [];
+      // Categoria/tags são texto gravado pelo usuário: crus no .or()
+      // injetavam cláusula nova (vírgula/parênteses/chaves). SSOT
+      // sanitiza cada termo; sem termo seguro, sem relacionadas.
+      const safeCategoria = sanitizeForILike(vagaBase.categoria ?? '');
+      const safeTags = (vagaBase.tags ?? [])
+        .map((tag: string) => sanitizeForILike(tag).replace(/[{}]/g, ''))
+        .filter(Boolean);
+      const relatedClauses = [
+        ...(safeCategoria ? [`categoria.eq.${safeCategoria}`] : []),
+        ...(safeTags.length > 0 ? [`tags.ov.{${safeTags.join(',')}}`] : []),
+      ];
+      if (relatedClauses.length === 0) return [];
 
-      // Buscar vagas com mesma categoria ou tags similares
       const { data, error } = await supabase
         .from('vagas')
         .select('*')
         .eq('location_id', locationId)
         .neq('id', vagaId)
-        .or(criteria.join(','))
+        .or(relatedClauses.join(','))
         .order('published_at', { ascending: false })
         .limit(safeLimit);
 

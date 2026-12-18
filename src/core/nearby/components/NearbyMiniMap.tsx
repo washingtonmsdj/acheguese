@@ -8,6 +8,7 @@ import { DEFAULT_TILE_STYLE } from "@/core/maps/providers/MapProvider";
 import type { MapMarker } from "@/core/maps/types";
 import { EntityStatus } from "@/shared/types/enums";
 import type { NearbyBusiness } from "../domain/types";
+import { NEARBY_MINI_MAP_MARKER_LIMIT } from "../config/nearbyConfig";
 
 interface NearbyMiniMapProps {
   userLocation: { latitude: number; longitude: number } | null;
@@ -29,7 +30,7 @@ export function NearbyMiniMap({
 
   const markers = useMemo<MapMarker[]>(() => {
     return businesses
-      .slice(0, 30)
+      .slice(0, NEARBY_MINI_MAP_MARKER_LIMIT)
       .map((business) =>
         mapEntityProjection.projectBusiness(
           {
@@ -93,9 +94,14 @@ export function NearbyMiniMap({
     );
   }
 
+  // Corte pelo teto de marcadores ou projeção inválida nunca é silencioso:
+  // sinaliza quantas das empresas recebidas estão de fato no mapa, sem
+  // inventar um total além da lista entregue ao componente.
+  const truncated = markers.length < businesses.length;
+
   return (
     <div
-      className={`h-[13.75rem] min-[521px]:h-[300px] min-[1181px]:h-[310px] overflow-hidden rounded-2xl border border-territory-border/50 ${className}`}
+      className={`relative h-[13.75rem] min-[521px]:h-[300px] min-[1181px]:h-[310px] overflow-hidden rounded-2xl border border-territory-border/50 ${className}`}
     >
       <MapLibreAdapter
         ref={adapterRef}
@@ -109,6 +115,15 @@ export function NearbyMiniMap({
         }}
         className="h-full w-full"
       />
+      {truncated ? (
+        <p
+          role="status"
+          className="absolute bottom-2 left-2 z-10 rounded-full bg-territory-surface/90 px-2.5 py-1 text-[11px] font-bold text-territory-muted shadow"
+        >
+          Mostrando {markers.length} de {businesses.length} empresas neste
+          mapa.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   navigateToBusiness: vi.fn(),
   setQuery: vi.fn(),
   updateFilters: vi.fn(),
+  getActiveSearchProviderBuckets: vi.fn(),
 }));
 
 vi.mock("@/shared/config/lifecycleRegistry", () => ({
@@ -22,7 +23,7 @@ vi.mock("@/shared/config/lifecycleRegistry", () => ({
 }));
 
 vi.mock("@/app/config/searchProviderScope", () => ({
-  getActiveSearchProviderBuckets: () => ["businesses"],
+  getActiveSearchProviderBuckets: () => mocks.getActiveSearchProviderBuckets(),
 }));
 
 vi.mock("@/core/session", () => ({
@@ -122,7 +123,7 @@ function renderPage(path: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  return render(
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[path]}>
@@ -135,9 +136,35 @@ function renderPage(path: string) {
   );
 }
 
+
+function mockResults(overrides: Record<string, unknown>) {
+  mocks.useGlobalSearch.mockImplementation(
+    (initialQuery, initialFilters, options) => ({
+      query: initialQuery,
+      setQuery: mocks.setQuery,
+      updateFilters: mocks.updateFilters,
+      results: {
+        documents: [], communities: [], businesses: [], professionals: [],
+        opportunities: [], classifieds: [], events: [], posts: [],
+        coupons: [], total: 0, ...overrides,
+      },
+      isLoading: false, error: null, clearQuery: vi.fn(),
+      suggestions: [], history: [], refetch: vi.fn(), clearHistory: vi.fn(),
+      filters: initialFilters, options,
+    }),
+  );
+}
+
+const business = (id: string, name: string) => ({
+  id, name, category: "loja", description: "d", logo_url: null,
+  location: { name: "Pituba" }, business_city: "Salvador",
+  address: { latitude: -13.003, longitude: -38.458 }, rating: 4,
+});
+
 describe("BuscaPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getActiveSearchProviderBuckets.mockReturnValue(["businesses"]);
     mocks.isProductModuleEnabled.mockImplementation(
       (surface: string) => surface === "business",
     );
@@ -405,6 +432,86 @@ describe("BuscaPage", () => {
     }));
     renderPage("/ba/salvador/pituba/busca?q=pizza");
     expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível buscar agora.");
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides dead controls: no Filtros menu without extra filters, no Limpar/Lista no-ops", () => {
+    mockResults({ businesses: [business("b1", "Alfa"), business("b2", "Zeta")], total: 2 });
+    renderPage("/ba/salvador/pituba/busca?q=loja");
+    // escopo só-negócios: nenhum filtro extra => botão Filtros abriria menu vazio
+    expect(screen.queryByRole("button", { name: /Filtros/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Limpar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Lista/i })).not.toBeInTheDocument();
+  });
+
+  it("Limpar appears only with an active filter and resets it", () => {
+    mockResults({ businesses: [business("b1", "Alfa")], total: 1 });
+    renderPage("/ba/salvador/pituba/busca?q=loja");
+    fireEvent.click(screen.getByRole("button", { name: "Negócios" }));
+    fireEvent.click(screen.getByRole("button", { name: "Limpar" }));
+    expect(screen.queryByRole("button", { name: "Limpar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("sort Nome orders businesses AND document sections; Relevância keeps provider order", () => {
+    mocks.getActiveSearchProviderBuckets.mockReturnValue(["businesses", "events"]);
+    mockResults({
+      businesses: [business("b1", "Zeta Loja"), business("b2", "Alfa Loja")],
+      documents: [
+        { id: "e1", type: "event", title: "Zebra Fest", subtitle: "show", url: "/e/1" },
+        { id: "e2", type: "event", title: "Alfa Fest", subtitle: "show", url: "/e/2" },
+      ],
+      total: 4,
+    });
+    const { container } = renderPage("/ba/salvador/pituba/busca?q=fest");
+    const text = () => container.textContent ?? "";
+    // relevância = ordem do provider
+    expect(text().indexOf("Zeta Loja")).toBeLessThan(text().indexOf("Alfa Loja"));
+    const selects = container.querySelectorAll("select");
+    fireEvent.change(selects[0], { target: { value: "name" } });
+    expect(text().indexOf("Alfa Loja")).toBeLessThan(text().indexOf("Zeta Loja"));
+    expect(text().indexOf("Alfa Fest")).toBeLessThan(text().indexOf("Zebra Fest"));
+  });
+
+  it("relevance does not re-sort professionals by rating on the client", () => {
+    mocks.getActiveSearchProviderBuckets.mockReturnValue(["professionals"]);
+    const pro = (id: string, name: string, rating: number) => ({
+      id, name, category: "pedreiro", neighborhood: "Pituba", city: "Salvador",
+      description: "d", logo_url: null, latitude: null, longitude: null,
+      rating, total_reviews: 1, target_url: "/p/" + id,
+    });
+    mockResults({ professionals: [pro("p1", "Primeiro Provider", 3), pro("p2", "Segundo Provider", 5)], total: 2 });
+    const { container } = renderPage("/ba/salvador/pituba/busca?q=pedreiro");
+    const text = container.textContent ?? "";
+    expect(text.indexOf("Primeiro Provider")).toBeLessThan(text.indexOf("Segundo Provider"));
+  });
+
+  it("shows error + retry, never 'nenhum resultado', when search fails (onda283b)", () => {
+    const refetch = vi.fn();
+    mocks.useGlobalSearch.mockImplementation(
+      (initialQuery, initialFilters, options) => ({
+        query: initialQuery,
+        setQuery: mocks.setQuery,
+        updateFilters: mocks.updateFilters,
+        results: {
+          documents: [], communities: [], businesses: [], professionals: [],
+          opportunities: [], classifieds: [], events: [], posts: [],
+          coupons: [], total: 0, failedBuckets: ["businesses"],
+        },
+        isLoading: false,
+        error: new Error("search unavailable"),
+        clearQuery: vi.fn(),
+        suggestions: [],
+        history: [],
+        refetch,
+        clearHistory: vi.fn(),
+        filters: initialFilters,
+        options,
+      }),
+    );
+    renderPage("/ba/salvador/pituba/busca?q=pizzaria");
+    expect(screen.getByTestId("busca-erro")).toBeInTheDocument();
     expect(screen.queryByText(/Nenhum resultado/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -424,5 +531,99 @@ describe("BuscaPage", () => {
       "href",
       "/ba/salvador/pituba/comunidade",
     );
+  });
+
+  // Onda 285B: truncamento sinalizado, sem total inventado.
+  it("warns results are partial when a bucket was truncated (onda285b)", () => {
+    mocks.useGlobalSearch.mockImplementation(
+      (initialQuery, initialFilters, options) => ({
+        query: initialQuery,
+        setQuery: mocks.setQuery,
+        updateFilters: mocks.updateFilters,
+        results: {
+          documents: [],
+          communities: [],
+          businesses: Array.from({ length: 20 }, (_, index) => ({
+            id: `business-${index}`,
+            name: `Pizzaria ${index}`,
+            category: "restaurant",
+            description: "Pizza no bairro",
+            logo_url: null,
+            location: { name: "Pituba" },
+            business_city: "Salvador",
+            address: { latitude: -13.003, longitude: -38.458 },
+            rating: 4.8,
+          })),
+          professionals: [],
+          opportunities: [],
+          classifieds: [],
+          events: [],
+          posts: [],
+          coupons: [],
+          total: 20,
+          truncatedBuckets: [
+            { bucket: "businesses", limit: 20, certainty: "proven" },
+          ],
+        },
+        isLoading: false,
+        error: null,
+        clearQuery: vi.fn(),
+        suggestions: [],
+        history: [],
+        refetch: vi.fn(),
+        clearHistory: vi.fn(),
+        filters: initialFilters,
+        options,
+      }),
+    );
+
+    renderPage("/ba/salvador/pituba/busca?q=pizza");
+
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "há mais resultados além dos primeiros 20 em Negócios",
+    );
+    expect(screen.getByText(/Mostrando\s+20 resultados/)).toBeInTheDocument();
+  });
+
+  it("truncated with zero visible items is partial, never 'nenhum resultado' (onda285b)", () => {
+    mocks.useGlobalSearch.mockImplementation(
+      (initialQuery, initialFilters, options) => ({
+        query: initialQuery,
+        setQuery: mocks.setQuery,
+        updateFilters: mocks.updateFilters,
+        results: {
+          documents: [],
+          communities: [],
+          businesses: [],
+          professionals: [],
+          opportunities: [],
+          classifieds: [],
+          events: [],
+          posts: [],
+          coupons: [],
+          total: 0,
+          truncatedBuckets: [
+            { bucket: "businesses", limit: 20, certainty: "possible" },
+          ],
+        },
+        isLoading: false,
+        error: null,
+        clearQuery: vi.fn(),
+        suggestions: [],
+        history: [],
+        refetch: vi.fn(),
+        clearHistory: vi.fn(),
+        filters: initialFilters,
+        options,
+      }),
+    );
+
+    renderPage("/ba/salvador/pituba/busca?q=pizza");
+
+    expect(
+      screen.getByText(/Resultados parciais para/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum resultado/)).not.toBeInTheDocument();
+    expect(screen.getByText(/pode haver mais resultados/)).toBeInTheDocument();
   });
 });

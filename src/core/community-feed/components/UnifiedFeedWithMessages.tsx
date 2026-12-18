@@ -6,6 +6,7 @@ import { useMessageModal } from "@/core/community-feed/hooks/useMessageModal";
 import type { UnifiedPost } from "@/shared/types/posts";
 import type { TerritorialFeedChannel } from "@/core/community-feed/hooks/territorialFeedEngine";
 import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
+import { getPublicPostPreview } from "@/core/posts/utils/publicPostContent";
 
 interface UnifiedFeedWithMessagesProps {
   posts?: UnifiedPost[];
@@ -190,9 +191,7 @@ const UnifiedFeedWithMessages = React.forwardRef<
             onClose={handleClose}
             postContext={{
               id: selectedPost.id,
-              title:
-                selectedPost.content.substring(0, 50) +
-                (selectedPost.content.length > 50 ? "..." : ""),
+              title: getPublicPostPreview(selectedPost.content, 53),
               imageUrl: selectedPost.images?.[0] || selectedPost.image_url,
               type: toDirectMessagePostType(selectedPost.type),
             }}
