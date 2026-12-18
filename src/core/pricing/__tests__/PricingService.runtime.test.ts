@@ -26,6 +26,10 @@ const HAS_RUNTIME =
   !SUPABASE_URL.includes("placeholder.supabase.co") &&
   !SUPABASE_URL.includes("your-project.supabase.co");
 
+// Sem runtime operacional aprovado, os casos que tocam o banco sao
+// SKIPPED de verdade (it.skipIf) — nao "passed" por early-return, que
+// era verde vacuo no CI (Onda 12). Hooks mantem a guarda porque o caso
+// pre-banco abaixo roda sempre e nao pode autenticar/limpar nada.
 function skipIfNoRuntime(): boolean {
   return !HAS_RUNTIME;
 }
@@ -71,6 +75,7 @@ describe("PricingService - persisted rule runtime", () => {
     await signOut();
   });
 
+  // Validacao pre-banco: roda mesmo sem runtime (prova real, nao vacua).
   it("rejects client-owned peak schedules before touching the database", async () => {
     await expect(
       pricingService.createRule(
@@ -90,9 +95,7 @@ describe("PricingService - persisted rule runtime", () => {
     ).rejects.toMatchObject({ name: "PricingError" });
   });
 
-  it("creates an inactive provisional rule and optional additional fee", async () => {
-    if (skipIfNoRuntime()) return;
-
+  it.skipIf(!HAS_RUNTIME)("creates an inactive provisional rule and optional additional fee", async () => {
     const ruleId = await pricingService.createRule(
       {
         mode: "custom",
@@ -140,9 +143,7 @@ describe("PricingService - persisted rule runtime", () => {
     expect(fees).toHaveLength(1);
   });
 
-  it("keeps only one active custom rule when creating a replacement", async () => {
-    if (skipIfNoRuntime()) return;
-
+  it.skipIf(!HAS_RUNTIME)("keeps only one active custom rule when creating a replacement", async () => {
     const firstRuleId = await pricingService.createRule(
       {
         mode: "custom",
@@ -181,9 +182,7 @@ describe("PricingService - persisted rule runtime", () => {
     expect(firstRuleId).not.toBe(secondRuleId);
   });
 
-  it("records rule creation and activation audit events", async () => {
-    if (skipIfNoRuntime()) return;
-
+  it.skipIf(!HAS_RUNTIME)("records rule creation and activation audit events", async () => {
     const ruleId = await pricingService.createRule(
       {
         mode: "custom",
@@ -217,9 +216,7 @@ describe("PricingService - persisted rule runtime", () => {
     expect(activationLog).toBeDefined();
   });
 
-  it("caches and invalidates persisted rule reads", async () => {
-    if (skipIfNoRuntime()) return;
-
+  it.skipIf(!HAS_RUNTIME)("caches and invalidates persisted rule reads", async () => {
     const first = await pricingService.getRule("ride");
     const second = await pricingService.getRule("ride");
     expect(second.id).toBe(first.id);
@@ -229,9 +226,7 @@ describe("PricingService - persisted rule runtime", () => {
     expect(afterClear.id).toBe(first.id);
   });
 
-  it("lists active rules by default and all rules on request", async () => {
-    if (skipIfNoRuntime()) return;
-
+  it.skipIf(!HAS_RUNTIME)("lists active rules by default and all rules on request", async () => {
     const activeRules = await pricingService.listRules();
     const allRules = await pricingService.listRules(true);
 

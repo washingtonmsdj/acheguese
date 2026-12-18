@@ -142,6 +142,12 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/routing/components/__tests__/ProtectedRoute.spec.tsx",
   "tests/security/account-deletion-browser-broker-security.test.ts",
   "tests/security/account-deletion-client-boundary-security.test.ts",
+  "src/core/mobility/services/__tests__/motoboyFlagFailClosed.spec.ts",
+  "src/core/mobility/services/__tests__/motoboySetEnabledIntencaoEfetivo.spec.ts",
+  "src/core/pricing/__tests__/PricingService.runtime.test.ts",
+  "src/core/rollout/services/__tests__/rolloutInheritanceMotoboy.spec.ts",
+  "src/modules/admin/components/__tests__/MobilitySettingsPanelFailClosed.test.tsx",
+  "src/modules/admin/pages/__tests__/adminOperacoesMobilitySave.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

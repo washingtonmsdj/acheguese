@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Card,
   CardContent,
@@ -39,17 +39,35 @@ export function MobilitySettingsPanel() {
   const activeLocationId = activeLocation?.id ?? null;
   const activeLocationName = activeLocation?.name ?? "Nenhuma localizacao selecionada";
 
-  const [loading, setLoading] = useState(false);
+  // Fail-closed: o painel nasce carregando e desligado. O toggle so
+  // reflete "ligado" apos leitura confirmada da config do territorio;
+  // erro/atraso de leitura nunca afirma nem salva "ligado" por omissao.
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [motoboyModeEnabled, setMotoboyModeEnabled] = useState(true);
+  const [motoboyModeEnabled, setMotoboyModeEnabled] = useState(false);
+  const [motoboyLoaded, setMotoboyLoaded] = useState(false);
+  const [mobilityActive, setMobilityActive] = useState(false);
   const [settings, setSettings] = useState<MobilitySettings>(DEFAULT_SETTINGS);
+  // Guarda de corrida: so a leitura mais recente pode afirmar estado.
+  // Resposta tardia de localizacao anterior (ou de recarga antiga) e
+  // descartada — nao sobrescreve, nao destrava apos falha da leitura
+  // atual e nao trava painel ja confirmado.
+  const loadSequenceRef = useRef(0);
 
   useEffect(() => {
     void loadSettings();
+    return () => {
+      loadSequenceRef.current += 1;
+    };
   }, [activeLocationId]);
 
   const loadSettings = async () => {
+    const sequence = ++loadSequenceRef.current;
+    const isCurrentLoad = () => sequence === loadSequenceRef.current;
     setLoading(true);
+    setMotoboyLoaded(false);
+    setMotoboyModeEnabled(false);
+    setMobilityActive(false);
     try {
       setSettings(DEFAULT_SETTINGS);
 
@@ -58,9 +76,18 @@ export function MobilitySettingsPanel() {
         return;
       }
 
-      const enabled = await adminMobilityRuntimeService.isMotoboyEnabled(activeLocationId);
-      setMotoboyModeEnabled(enabled);
+      // Intencao + status lado a lado; erro de leitura propaga e o
+      // painel segue desligado/travado (nao afirma estado nao lido).
+      const state = await adminMobilityRuntimeService.getMotoboyAdminState(activeLocationId);
+      if (!isCurrentLoad()) return;
+      setMotoboyModeEnabled(state.configuredEnabled);
+      setMobilityActive(state.mobilityActive);
+      setMotoboyLoaded(true);
     } catch (error) {
+      if (!isCurrentLoad()) return;
+      setMotoboyModeEnabled(false);
+      setMobilityActive(false);
+      setMotoboyLoaded(false);
       logger.error("Erro ao carregar configuracoes:", error);
       toast({
         title: "Erro",
@@ -68,11 +95,20 @@ export function MobilitySettingsPanel() {
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      if (isCurrentLoad()) setLoading(false);
     }
   };
 
   const saveSettings = async () => {
+    if (!motoboyLoaded) {
+      toast({
+        title: "Configuracao nao carregada",
+        description: "Recarregue o painel antes de salvar o modo motoboy.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!activeLocationId) {
       toast({
         title: "Localizacao obrigatoria",
@@ -165,12 +201,23 @@ export function MobilitySettingsPanel() {
               <p className="text-xs text-muted-foreground">
                 Quando desligado, novas entregas sao bloqueadas no fluxo operacional.
               </p>
+              <p className="text-xs text-muted-foreground" role="status">
+                {!motoboyLoaded
+                  ? "Estado nao confirmado: recarregue antes de salvar."
+                  : mobilityActive
+                    ? motoboyModeEnabled
+                      ? "Mobilidade ativa e motoboy ligado (efetivo)."
+                      : "Mobilidade ativa, motoboy desligado."
+                    : motoboyModeEnabled
+                      ? "Motoboy pre-configurado, mobilidade inativa: nao opera ate a mobilidade ser ativada."
+                      : "Mobilidade inativa e motoboy desligado."}
+              </p>
             </div>
             <Switch
               id="motoboy-enabled"
               checked={motoboyModeEnabled}
               onCheckedChange={setMotoboyModeEnabled}
-              disabled={!activeLocationId}
+              disabled={!activeLocationId || !motoboyLoaded || saving}
             />
           </div>
         </CardContent>
@@ -289,7 +336,7 @@ export function MobilitySettingsPanel() {
         </Button>
         <Button
           onClick={saveSettings}
-          disabled={saving}
+          disabled={saving || loading || !motoboyLoaded || !activeLocationId}
           className="bg-primary hover:bg-primary/90"
         >
           <Save className="h-4 w-4 mr-2" />

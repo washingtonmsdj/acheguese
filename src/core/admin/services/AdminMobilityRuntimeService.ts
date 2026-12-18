@@ -1,7 +1,3 @@
-import { RolloutService } from "@/core/rollout/services/RolloutService";
-import { createRolloutRepository } from "@/core/rollout/repositories/createRolloutRepository";
-import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
-import { ModuleKey, RolloutStatus } from "@/core/rollout/types";
 import {
   getDriverProfiles,
   getTopDrivers,
@@ -9,15 +5,9 @@ import {
 import { DriverModerationEventsService } from "@/core/mobility/services/runtime";
 import type { DriverModerationAction, DriverModerationEvent } from "@/core/mobility/services/runtime";
 import { AdminDriverPresenceReadService } from "@/core/admin/services/AdminDriverPresenceReadService";
-import { getRecordValue } from "@/shared/utils/recordLookup";
+import { motoboyFlagService } from "@/core/mobility/services/MotoboyFlagService";
 
-const MOTOBOY_ENABLED_CONFIG_KEY = "motoboy_enabled";
-const DEFAULT_MOTOBOY_ENABLED = true;
 export type { DriverModerationAction, DriverModerationEvent };
-
-function isObjectRecord(value: Record<string, unknown> | null): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function getProfileId(value: unknown): string | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -26,8 +16,6 @@ function getProfileId(value: unknown): string | null {
 }
 
 export class AdminMobilityRuntimeService {
-  private rolloutService = new RolloutService(createRolloutRepository(), createLocationRepository());
-
   async getDriverProfiles(): Promise<{ data: unknown[]; error: unknown }> {
     const result = await getDriverProfiles();
     if (result.error || result.data.length === 0) return result;
@@ -73,63 +61,40 @@ export class AdminMobilityRuntimeService {
     return DriverModerationEventsService.listByDriverProfile(driverProfileId);
   }
 
+  /**
+   * Intencao configurada (config), sem status. Nao autoriza operacao.
+   * Territorio explicito: null/undefined => false, nunca a localizacao
+   * ativa (diferenca preservada do runtime; Onda 15). Regra da flag no
+   * nucleo unico MotoboyFlagService (SSOT D36).
+   */
+  async isMotoboyConfiguredEnabled(locationId: string | null | undefined): Promise<boolean> {
+    if (!locationId) return false;
+    return motoboyFlagService.isConfiguredEnabled(locationId);
+  }
+
+  /**
+   * Intencao + status numa leitura so, para exibicao admin. Propaga erro
+   * de leitura: o painel nao deve afirmar/salvar estado nao lido.
+   */
+  async getMotoboyAdminState(locationId: string): Promise<{
+    configuredEnabled: boolean;
+    mobilityActive: boolean;
+  }> {
+    return motoboyFlagService.getAdminState(locationId);
+  }
+
+  /** Motoboy EFETIVO: mobilidade ativa E motoboy_enabled=true. Fail-closed. */
   async isMotoboyEnabled(locationId: string | null | undefined): Promise<boolean> {
     if (!locationId) return false;
-    const config = await this.getMobilityConfigForLocation(locationId);
-    if (!config) return DEFAULT_MOTOBOY_ENABLED;
-    const rawValue = getRecordValue(config, MOTOBOY_ENABLED_CONFIG_KEY);
-    return typeof rawValue === "boolean" ? rawValue : DEFAULT_MOTOBOY_ENABLED;
+    return motoboyFlagService.isEnabled(locationId);
   }
 
   async setMotoboyEnabled(locationId: string, enabled: boolean): Promise<void> {
-    const effective = await this.rolloutService.getEffectiveRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-    });
-
-    const currentConfig = isObjectRecord(effective.effective_rollout.config)
-      ? effective.effective_rollout.config
-      : {};
-
-    await this.rolloutService.setModuleRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-      status: effective.effective_rollout.status,
-      config: {
-        ...currentConfig,
-        [MOTOBOY_ENABLED_CONFIG_KEY]: enabled,
-      },
-    });
+    return motoboyFlagService.setEnabled(locationId, enabled);
   }
 
   async setMobilityEnabled(locationId: string, enabled: boolean): Promise<void> {
-    const effective = await this.rolloutService.getEffectiveRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-    });
-
-    const currentConfig = isObjectRecord(effective.effective_rollout.config)
-      ? effective.effective_rollout.config
-      : {};
-
-    await this.rolloutService.setModuleRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-      status: enabled ? RolloutStatus.ACTIVE : RolloutStatus.INACTIVE,
-      config: currentConfig,
-    });
-  }
-
-  private async getMobilityConfigForLocation(locationId: string): Promise<Record<string, unknown> | null> {
-    try {
-      const result = await this.rolloutService.getModuleConfig({
-        module_key: ModuleKey.MOBILITY,
-        location_id: locationId,
-      });
-      return isObjectRecord(result.config) ? result.config : null;
-    } catch {
-      return null;
-    }
+    return motoboyFlagService.setMobilityEnabled(locationId, enabled);
   }
 }
 
