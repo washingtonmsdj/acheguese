@@ -57,20 +57,44 @@ export function parseCatalogPriceInput(
   let integerPart: string;
   let fractionPart = "";
 
+  // Parse manual (sem regex aninhada: gate de seguranca reprova
+  // quantificador dentro de grupo repetido).
+  const isDigits = (s: string) => s.length > 0 && [...s].every((c) => c >= "0" && c <= "9");
+  const thousands = (s: string): string | undefined => {
+    const groups = s.split(".");
+    if (groups.length < 2) return undefined;
+    if (!isDigits(groups[0]) || groups[0].length > 3) return undefined;
+    if (!groups.slice(1).every((g) => g.length === 3 && isDigits(g))) {
+      return undefined;
+    }
+    return groups.join("");
+  };
+
   if (text.includes(",")) {
     // Virgula decimal: parte inteira pura ou com grupos de milhar.
-    const match = /^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})$/.exec(text);
-    if (!match) return undefined;
-    integerPart = match[1].replace(/\./g, "");
-    fractionPart = match[2];
-  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(text)) {
+    const parts = text.split(",");
+    if (parts.length !== 2) return undefined;
+    const [intRaw, fracRaw] = parts;
+    if (!isDigits(fracRaw) || fracRaw.length > 2) return undefined;
+    const intParsed = isDigits(intRaw) ? intRaw : thousands(intRaw);
+    if (!intParsed) return undefined;
+    integerPart = intParsed;
+    fractionPart = fracRaw;
+  } else if (thousands(text)) {
     // So pontos em grupos de 3: milhar brasileiro, sem centavos.
-    integerPart = text.replace(/\./g, "");
+    integerPart = thousands(text) as string;
+  } else if (text.includes(".")) {
+    const parts = text.split(".");
+    if (parts.length !== 2) return undefined;
+    const [intRaw, fracRaw] = parts;
+    if (!isDigits(intRaw) || !isDigits(fracRaw) || fracRaw.length > 2) {
+      return undefined;
+    }
+    integerPart = intRaw;
+    fractionPart = fracRaw;
   } else {
-    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
-    if (!match) return undefined;
-    integerPart = match[1];
-    fractionPart = match[2] ?? "";
+    if (!isDigits(text)) return undefined;
+    integerPart = text;
   }
 
   const cents =

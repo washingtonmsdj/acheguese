@@ -210,9 +210,10 @@ describe("MVP Business public flow", () => {
   });
 
   it("uses the public snapshot only as a status presentation fallback", () => {
-    expect(detailPage).toContain("snapshot?.institutional.openStatus");
-    expect(detailPage).toContain("if (!businessHoursStatus)");
-    expect(detailPage).toContain("return base;");
+    expect(detailPage).toContain("resolvePublicOpenStatus({");
+    expect(detailPage).toContain(
+      "base: snapshot?.institutional.openStatus",
+    );
   });
 
   it("keeps a rollback-only real-data proof for list to canonical detail", () => {

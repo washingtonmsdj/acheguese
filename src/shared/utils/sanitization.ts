@@ -57,7 +57,16 @@ export function sanitizeUrl(
   // sem o esquema (onda 31, Empresas B). Exige ponto no host p/ nao
   // transformar handle/texto solto ("minhapagina") em URL inventada;
   // protocolo relativo e outros esquemas seguem recusados.
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+\.?([/?#]\S*)?$/i.test(sanitized)) {
+  // Validacao manual do host (sem regex aninhada: gate de seguranca).
+  const hostEnd = sanitized.search(/[/?#]/);
+  const host = (hostEnd === -1 ? sanitized : sanitized.slice(0, hostEnd))
+    .replace(/\.$/, "");
+  const labels = host.split(".");
+  const bareDomain =
+    !/\s/.test(sanitized) &&
+    labels.length >= 2 &&
+    labels.every((label) => /^[a-z0-9-]+$/i.test(label));
+  if (bareDomain) {
     return `https://${sanitized}`;
   }
 
