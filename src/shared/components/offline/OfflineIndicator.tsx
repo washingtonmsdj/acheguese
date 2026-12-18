@@ -1,8 +1,8 @@
-/* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useRef, useState } from "react";
 import { WifiOff, Wifi, Download } from "lucide-react";
 import { DRIVER_STATUS } from "@/shared/types/constants";
 import { logger } from "@/shared/utils/logger";
+import { OFFLINE_CRITICAL_CACHE_NAME } from "@/shared/offline/criticalData";
 
 function isNavigatorOnline(): boolean {
   return typeof navigator === "undefined" ? true : navigator.onLine;
@@ -119,7 +119,6 @@ export function OfflineBanner() {
 
 export function OfflineDataStatus() {
   const [hasCachedData, setHasCachedData] = useState(false);
-  const [cacheSize, setCacheSize] = useState<string>("0 KB");
 
   useEffect(() => {
     checkCachedData();
@@ -127,28 +126,19 @@ export function OfflineDataStatus() {
 
   const checkCachedData = async () => {
     try {
-      const cache = await caches.open("localconnect-critical-v1");
-      const keys = await cache.keys();
-
-      setHasCachedData(keys.length > 0);
-
-      if ("storage" in navigator && "estimate" in navigator.storage) {
-        const estimate = await navigator.storage.estimate();
-        const usage = estimate.usage || 0;
-        setCacheSize(formatBytes(usage));
+      // has() antes de open(): abrir criava o cache vazio só para
+      // conferir, e o estimate() do navegador mede a origem inteira,
+      // não este pacote — nenhum dos dois é exibido como dado salvo.
+      if (!(await caches.has(OFFLINE_CRITICAL_CACHE_NAME))) {
+        setHasCachedData(false);
+        return;
       }
+      const cache = await caches.open(OFFLINE_CRITICAL_CACHE_NAME);
+      const keys = await cache.keys();
+      setHasCachedData(keys.length > 0);
     } catch (error) {
       logger.error("Error verify cache:", error);
     }
-  };
-
-  const formatBytes = (bytes: number): string => {
-    if (bytes === 0) return "0 KB";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const unit = sizes.at(Math.min(i, sizes.length - 1)) ?? "GB";
-    return `${Math.round((bytes / Math.pow(k, i)) * 100) / 100} ${unit}`;
   };
 
   return (
@@ -156,7 +146,7 @@ export function OfflineDataStatus() {
       <Download className="h-4 w-4" />
       <span>
         {hasCachedData ? (
-          <>Dados offline: {cacheSize}</>
+          <>Dados offline salvos neste dispositivo</>
         ) : (
           <>Nenhum dado offline salvo</>
         )}

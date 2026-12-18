@@ -155,7 +155,12 @@ describe("validate-csp CLI (fixture)", () => {
       }),
     );
     try {
-      const output = execFileSync(process.execPath, [tsxCli, gate], { cwd: dir, encoding: "utf8" });
+      // Raiz derivada do arquivo do gate (348B); fixture entra por arg,
+      // nunca pelo cwd (rodar de subpasta validava a árvore errada).
+      const output = execFileSync(process.execPath, [tsxCli, gate, dir], {
+        cwd: dir,
+        encoding: "utf8",
+      });
       return { status: 0, output };
     } catch (error) {
       const e = error as { status?: number; stdout?: string; stderr?: string };

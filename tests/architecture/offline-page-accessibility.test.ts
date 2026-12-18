@@ -82,3 +82,79 @@ describe("offline page accessibility", () => {
     expect(script).toContain("setAttribute(\n        'href'");
   });
 });
+
+import {
+  OFFLINE_ALERTS_CACHE_PATH,
+  OFFLINE_CONTACTS_CACHE_PATH,
+  OFFLINE_CRITICAL_CACHE_NAME,
+  parseCriticalData,
+  sanitizeCriticalData,
+} from "../../src/shared/offline/criticalData";
+
+describe("offline critical data honesty (onda 313B)", () => {
+  const settingsPage = fs.readFileSync(
+    path.join(ROOT, "src/app/pages/OfflineSettingsPage.tsx"),
+    "utf8",
+  );
+  const hook = fs.readFileSync(
+    path.join(ROOT, "src/shared/hooks/useOfflineMode.ts"),
+    "utf8",
+  );
+
+  it("never presents example contacts, alerts or building as the user's", () => {
+    for (const source of [html, script, settingsPage]) {
+      expect(source).not.toContain("3333-4444");
+      expect(source).not.toContain("9999-8888");
+      expect(source).not.toContain("Edificio Vitoria");
+      expect(source).not.toContain("Falta de água programada");
+      expect(source).not.toContain("localconnect-critical-v1");
+    }
+    expect(html).toContain('id="portaria-phone">Não informado</a>');
+    expect(html).toContain('id="sindico-phone">Não informado</a>');
+    expect(script).toContain("removeAttribute('href')");
+  });
+
+  it("writes exactly the cache entries the offline page reads", () => {
+    // Antes: settings gravava só em localStorage e offline.js lia um
+    // Cache Storage que ninguém gravava — o contato real nunca chegava
+    // e o de exemplo sempre aparecia, com toast de sucesso.
+    expect(script).toContain(`'${OFFLINE_CRITICAL_CACHE_NAME}'`);
+    expect(script).toContain(`'${OFFLINE_CONTACTS_CACHE_PATH}'`);
+    expect(script).toContain(`'${OFFLINE_ALERTS_CACHE_PATH}'`);
+    expect(hook).toContain("cache.put(");
+    expect(hook).toContain("OFFLINE_CONTACTS_CACHE_PATH");
+    expect(hook).toContain("OFFLINE_ALERTS_CACHE_PATH");
+    expect(hook).not.toContain("cacheNames.map");
+  });
+
+  it("treats empty, corrupt or mock-only packages as no data", () => {
+    expect(sanitizeCriticalData(null)).toBeNull();
+    expect(sanitizeCriticalData({})).toBeNull();
+    expect(
+      sanitizeCriticalData({
+        emergencyContacts: { portaria: "  ", sindico: "", emergencia: "190 / 193" },
+        importantAlerts: [],
+        buildingInfo: { name: "", address: "", cep: "" },
+      }),
+    ).toBeNull();
+    expect(parseCriticalData("{corrompido")).toBeNull();
+    expect(parseCriticalData("{}")).toBeNull();
+    expect(parseCriticalData(null)).toBeNull();
+  });
+
+  it("keeps real user data, trimmed, and drops empty alerts", () => {
+    const data = sanitizeCriticalData({
+      emergencyContacts: { portaria: " (71) 3000-0000 ", sindico: "" },
+      importantAlerts: [
+        { id: "1", title: " ", content: "", date: "", type: "" },
+        { title: "Aviso real", content: "Texto", date: "01/01/2027" },
+      ],
+      buildingInfo: { name: " Ed. Real ", address: "", cep: "" },
+    });
+    expect(data?.emergencyContacts.portaria).toBe("(71) 3000-0000");
+    expect(data?.emergencyContacts.emergencia).toBe("190 / 193");
+    expect(data?.importantAlerts).toHaveLength(1);
+    expect(data?.importantAlerts[0].title).toBe("Aviso real");
+    expect(data?.buildingInfo.name).toBe("Ed. Real");
+  });
+});

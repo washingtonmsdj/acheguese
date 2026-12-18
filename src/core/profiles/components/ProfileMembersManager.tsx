@@ -216,9 +216,9 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
 
   const getRoleIcon = (role: ProfileRole) => {
     switch (role) {
-      case 'owner': return <Crown className="w-4 h-4 text-yellow-500" />;
-      case 'admin': return <Shield className="w-4 h-4 text-blue-500" />;
-      case 'member': return <User className="w-4 h-4 text-gray-500" />;
+      case 'owner': return <Crown className="w-4 h-4 text-warning" />;
+      case 'admin': return <Shield className="w-4 h-4 text-info" />;
+      case 'member': return <User className="w-4 h-4 text-territory-muted" />;
     }
   };
 

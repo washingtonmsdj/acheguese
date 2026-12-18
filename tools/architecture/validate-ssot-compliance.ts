@@ -2,14 +2,20 @@
 
 /**
  * SSOT Compliance Validator
- * 
+ *
  * Valida se o código segue a REGRA DEFINITIVA do SSOT
  * Baseado em SSOT_REGRA_DEFINITIVA.md
+ *
+ * Fail-closed (onda 338B): erro de leitura/árvore ausente/zero arquivos
+ * analisados reprova (exit != 0) — antes `.catch(console.error)` e o
+ * `console.warn` por arquivo transformavam qualquer falha em verde.
+ * A raiz é derivada deste arquivo (não do cwd); `--root=<dir>` só para
+ * fixtures/testes. Argumento desconhecido reprova.
  */
 
-import { readFileSync, readdirSync, statSync } from 'fs';
-import { join, extname } from 'path';
-import { pathToFileURL } from 'url';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'fs';
+import { dirname, extname, join, relative, resolve, sep } from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 interface SSotViolation {
   file: string;
@@ -20,41 +26,110 @@ interface SSotViolation {
   suggestion: string;
 }
 
+interface SSotResult {
+  violations: SSotViolation[];
+  errors: string[];
+  processedFiles: number;
+}
+
+const SCANNED_EXTENSIONS = new Set([
+  '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs',
+]);
+
+const AMBIGUOUS = '(?:author_id|owner_id|creator_id)';
+const SOCIAL_TABLES = '(?:posts|comments|likes|reviews|messages|classifieds|businesses)';
+
+/** Remove comentários preservando strings e quebras de linha. */
+function stripComments(source: string): string {
+  let out = '';
+  let i = 0;
+  let quote: string | null = null;
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1] ?? '';
+    if (quote) {
+      out += ch;
+      if (ch === '\\') {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      while (i < source.length && source[i] !== '\n') {
+        out += ' ';
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      out += '  ';
+      i += 2;
+      while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) {
+        out += source[i] === '\n' ? '\n' : ' ';
+        i += 1;
+      }
+      if (i < source.length) {
+        out += '  ';
+        i += 2;
+      }
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+/** `author\u005fid` é o mesmo identificador que `author_id`. */
+function normalizeUnicodeEscapes(source: string): string {
+  return source.replace(/\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})/g, (match, braced, plain) => {
+    const code = Number.parseInt(braced ?? plain, 16);
+    const char = String.fromCodePoint(code);
+    return /[A-Za-z0-9_$]/.test(char) ? char : match;
+  });
+}
+
+/** Índice do `)` que fecha o `(` em `openIndex`, respeitando strings. */
+function matchingParen(source: string, openIndex: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = openIndex; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === '\\') i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') quote = ch;
+    else if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
 class SSotValidator {
   private violations: SSotViolation[] = [];
+  private errors: string[] = [];
   private processedFiles = 0;
-  // Fail-closed (onda 289B): erro de leitura/varredura nao pode virar
-  // verde — arquivo nao lido e arquivo nao validado.
-  private scanErrors: string[] = [];
+  private readonly rootDir: string;
 
-  // Padrões proibidos
-  private readonly FORBIDDEN_PATTERNS = {
-    // Uso direto de user.id em contexto social
-    USER_ID_SOCIAL: {
-      pattern: /(?:insert|upsert|update)\s*\([^)]*(?:user\.id|getUser\(\).*\.id)/g,
-      rule: 'Regra 1: Toda ação de domínio usa profile',
-      suggestion: 'Use getRequiredActiveProfile() ou getActiveProfile()',
-      type: 'CRITICAL' as const
-    },
-    
-    // Nomenclatura ambígua
-    AMBIGUOUS_NAMING: {
-      pattern: /\b(?:author_id|owner_id|creator_id)\s*[:=]/g,
-      rule: 'Regra 2: Nomenclatura explícita obrigatória',
-      suggestion: 'Use author_profile_id, owner_profile_id, creator_profile_id',
-      type: 'HIGH' as const
-    },
-    
-    // user_id em contexto social (SQL)
-    USER_ID_IN_SOCIAL_SQL: {
-      pattern: /(?:user_id.*(?:posts|comments|likes|reviews|messages|classifieds|businesses))/g,
-      rule: 'Regra 3: user_id só em contexto global/técnico',
-      suggestion: 'Use *_profile_id para contexto social',
-      type: 'CRITICAL' as const
-    }};
-
-  // Contextos onde user_id é permitido (exceções)
-  private readonly ALLOWED_USER_ID_CONTEXTS = [
+  // Contextos onde user_id é permitido (exceções). Casamento é por
+  // segmento de caminho ou string exata — nunca substring: antes
+  // 'author' casava a exceção 'auth' e suprimia a violação.
+  private readonly ALLOWED_USER_ID_CONTEXTS = new Set([
     'notifications',
     'user_subscriptions',
     'audit_logs',
@@ -66,237 +141,290 @@ class SSotValidator {
     'auth', // Contexto de autenticação
     'billing', // Contexto de billing
     'admin', // Contexto administrativo
-    'family' // Contexto familiar usa user_id como owner t?cnico
-  ];
+    'family', // Contexto familiar usa user_id como owner técnico
+  ]);
 
-  async validateProject(): Promise<number> {
-    console.log('🔍 Validando conformidade SSOT...\n');
-
-    const srcPath = join(process.cwd(), 'src');
-    await this.validateDirectory(srcPath);
-
-    return this.printReport();
+  constructor(rootDir?: string) {
+    this.rootDir = rootDir
+      ? resolve(rootDir)
+      : resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   }
 
-  private async validateDirectory(dirPath: string): Promise<void> {
-    let entries: string[];
+  async validateProject(): Promise<SSotResult> {
+    const srcPath = join(this.rootDir, 'src');
+    let srcStat;
     try {
-      entries = readdirSync(dirPath);
+      srcStat = statSync(srcPath);
     } catch (error) {
-      this.scanErrors.push(`Erro ao varrer ${dirPath}: ${String(error)}`);
+      this.errors.push(`src inacessível em ${srcPath}: ${(error as Error).message}`);
+      return this.result();
+    }
+    if (!srcStat.isDirectory()) {
+      this.errors.push(`src não é diretório: ${srcPath}`);
+      return this.result();
+    }
+    this.validateDirectory(srcPath, new Set());
+    if (this.processedFiles === 0) {
+      this.errors.push(`nenhum arquivo analisado em ${srcPath} (erro ≠ vazio)`);
+    }
+    return this.result();
+  }
+
+  private result(): SSotResult {
+    return {
+      violations: this.violations,
+      errors: this.errors,
+      processedFiles: this.processedFiles,
+    };
+  }
+
+  private validateDirectory(dirPath: string, visitedRealPaths: Set<string>): void {
+    let realPath: string;
+    try {
+      realPath = realpathSync(dirPath);
+    } catch (error) {
+      this.errors.push(`diretório inacessível ${dirPath}: ${(error as Error).message}`);
+      return;
+    }
+    if (visitedRealPaths.has(realPath)) {
+      this.errors.push(`ciclo de diretórios (symlink) em ${dirPath}`);
+      return;
+    }
+    visitedRealPaths.add(realPath);
+
+    let entries;
+    try {
+      entries = readdirSync(dirPath, { withFileTypes: true });
+    } catch (error) {
+      this.errors.push(`erro ao listar ${dirPath}: ${(error as Error).message}`);
       return;
     }
 
     for (const entry of entries) {
-      const fullPath = join(dirPath, entry);
+      const fullPath = join(dirPath, entry.name);
       let stat;
       try {
+        // statSync segue symlink: link quebrado vira erro, não silêncio.
         stat = statSync(fullPath);
       } catch (error) {
-        this.scanErrors.push(`Erro ao inspecionar ${fullPath}: ${String(error)}`);
+        this.errors.push(`entrada inacessível ${fullPath}: ${(error as Error).message}`);
         continue;
       }
-
       if (stat.isDirectory()) {
-        // Skip node_modules, .git, etc.
-        if (!entry.startsWith('.') && entry !== 'node_modules') {
-          await this.validateDirectory(fullPath);
+        // Só node_modules é ignorado; diretório oculto em src/ é código.
+        if (entry.name !== 'node_modules') {
+          this.validateDirectory(fullPath, visitedRealPaths);
         }
-      } else if (this.isTypeScriptFile(fullPath)) {
-        await this.validateFile(fullPath);
+      } else if (stat.isFile() && SCANNED_EXTENSIONS.has(extname(entry.name))) {
+        this.validateFile(fullPath);
       }
     }
-  }
-
-  private isTypeScriptFile(filePath: string): boolean {
-    const ext = extname(filePath);
-    return ['.ts', '.tsx'].includes(ext);
-  }
-
-  private async validateFile(filePath: string): Promise<void> {
-    try {
-      if (this.shouldSkipFile(filePath)) {
-        return;
-      }
-
-      const content = readFileSync(filePath, 'utf-8');
-      const lines = content.split('\n');
-      
-      this.processedFiles++;
-      
-      // Validar cada linha
-      lines.forEach((line, index) => {
-        this.validateLine(filePath, line, index + 1);
-      });
-      
-    } catch (error) {
-      this.scanErrors.push(`Erro ao processar ${filePath}: ${String(error)}`);
-    }
-  }
-
-  private validateLine(filePath: string, line: string, lineNumber: number): void {
-    // Skip comentários e strings
-    if (this.isCommentOrString(line)) {
-      return;
-    }
-
-    // Validar cada padrão proibido
-    Object.entries(this.FORBIDDEN_PATTERNS).forEach(([key, config]) => {
-      const matches = line.match(config.pattern);
-      
-      if (matches) {
-        // Verificar se é exceção válida para user_id
-        if (key.includes('USER_ID') && this.isAllowedUserIdContext(filePath, line)) {
-          return;
-        }
-        
-        matches.forEach(match => {
-          this.violations.push({
-            file: this.getRelativePath(filePath),
-            line: lineNumber,
-            type: config.type,
-            rule: config.rule,
-            violation: match.trim(),
-            suggestion: config.suggestion
-          });
-        });
-      }
-    });
   }
 
   private shouldSkipFile(filePath: string): boolean {
-    const normalizedPath = filePath.replace(/\\/g, '/');
-
+    const segments = relative(this.rootDir, filePath).split(sep);
+    const base = segments[segments.length - 1] ?? '';
     return (
-      normalizedPath.includes('/__tests__/') ||
-      normalizedPath.includes('/__fixtures__/') ||
-      normalizedPath.includes('/types/') ||
-      normalizedPath.endsWith('.generated.ts') ||
-      normalizedPath.endsWith('.test.ts') ||
-      normalizedPath.endsWith('.test.tsx') ||
-      normalizedPath.endsWith('.spec.ts') ||
-      normalizedPath.endsWith('.spec.tsx')
+      segments.includes('__tests__') ||
+      segments.includes('__fixtures__') ||
+      /\.generated\.[^.]+$/.test(base) ||
+      /\.(test|spec)\.[^.]+$/.test(base)
     );
+    // Sem o antigo blanket `/types/`: runtime em types/ escapava inteiro.
   }
 
-  private isCommentOrString(line: string): boolean {
-    const trimmed = line.trim();
-    return (
-      trimmed.startsWith('//') ||
-      trimmed.startsWith('/*') ||
-      trimmed.startsWith('*') ||
-      trimmed.includes('COMMENT ON') ||
-      /^['"`].*['"`]$/.test(trimmed)
+  private validateFile(filePath: string): void {
+    if (this.shouldSkipFile(filePath)) return;
+    let raw: string;
+    try {
+      raw = readFileSync(filePath, 'utf-8');
+    } catch (error) {
+      this.errors.push(`erro ao ler ${filePath}: ${(error as Error).message}`);
+      return;
+    }
+    this.processedFiles += 1;
+    const content = normalizeUnicodeEscapes(stripComments(raw));
+    const seen = new Set<string>();
+    const add = (
+      index: number,
+      type: SSotViolation['type'],
+      rule: string,
+      suggestion: string,
+      text: string,
+    ) => {
+      const key = `${rule}:${index}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      this.violations.push({
+        file: relative(this.rootDir, filePath).split(sep).join('/'),
+        line: content.slice(0, index).split('\n').length,
+        type,
+        rule,
+        violation: text.trim().slice(0, 120),
+        suggestion,
+      });
+    };
+
+    // Regra 2: nomenclatura ambígua — chave simples, quoted, computed,
+    // shorthand e com comentário/espaço entre nome e `:`/`=`.
+    const ambiguousPatterns = [
+      new RegExp(`\\b${AMBIGUOUS}\\s*[:=]`, 'g'),
+      new RegExp(`['"\`]${AMBIGUOUS}['"\`]\\s*[:=]`, 'g'),
+      new RegExp(`\\[\\s*['"\`]${AMBIGUOUS}['"\`]\\s*\\]\\s*[:=]`, 'g'),
+      new RegExp(`[{,]\\s*${AMBIGUOUS}\\s*[,}]`, 'g'),
+    ];
+    for (const pattern of ambiguousPatterns) {
+      for (const match of content.matchAll(pattern)) {
+        add(
+          match.index,
+          'HIGH',
+          'Regra 2: Nomenclatura explícita obrigatória',
+          'Use author_profile_id, owner_profile_id, creator_profile_id',
+          match[0],
+        );
+      }
+    }
+
+    // Regra 1: user.id direto no payload de insert/upsert/update,
+    // inclusive multilinha (payload = argumento balanceado da chamada;
+    // `.eq("user_id", user.id)` encadeado depois não é payload).
+    const callPattern = /\b(?:insert|upsert|update)\s*\(/g;
+    for (const match of content.matchAll(callPattern)) {
+      const openIndex = match.index + match[0].length - 1;
+      const closeIndex = matchingParen(content, openIndex);
+      if (closeIndex === -1) {
+        this.errors.push(
+          `parênteses não fechados em ${relative(this.rootDir, filePath)}:${content.slice(0, match.index).split('\n').length}`,
+        );
+        continue;
+      }
+      const payload = content.slice(openIndex, closeIndex + 1);
+      const userIdUse = payload.match(
+        /\buser\s*\.\s*id\b|\bgetUser\s*\([^)]*\)[\s\S]{0,80}?\.\s*id\b/,
+      );
+      if (userIdUse && !this.isAllowedUserIdContext(filePath, payload)) {
+        add(
+          match.index,
+          'CRITICAL',
+          'Regra 1: Toda ação de domínio usa profile',
+          'Use getRequiredActiveProfile() ou getActiveProfile()',
+          `${match[0]}...${userIdUse[0]}`,
+        );
+      }
+    }
+
+    // Regra 3: user_id em contexto social na mesma linha, qualquer
+    // ordem e caixa (antes só `user_id.*tabela`, case-sensitive).
+    const sqlPattern = new RegExp(
+      `(?:\\buser_id\\b[^\\n]*\\b${SOCIAL_TABLES}\\b|\\b${SOCIAL_TABLES}\\b[^\\n]*\\buser_id\\b)`,
+      'gi',
     );
+    for (const match of content.matchAll(sqlPattern)) {
+      if (!this.isAllowedUserIdContext(filePath, match[0])) {
+        add(
+          match.index,
+          'CRITICAL',
+          'Regra 3: user_id só em contexto global/técnico',
+          'Use *_profile_id para contexto social',
+          match[0],
+        );
+      }
+    }
   }
 
-  private isAllowedUserIdContext(filePath: string, line: string): boolean {
-    const lowerPath = filePath.toLowerCase();
-    const lowerLine = line.toLowerCase();
-    
-    return this.ALLOWED_USER_ID_CONTEXTS.some(context => 
-      lowerPath.includes(context) || lowerLine.includes(context)
-    );
+  private isAllowedUserIdContext(filePath: string, text: string): boolean {
+    const pathSegments = relative(this.rootDir, filePath)
+      .toLowerCase()
+      .split(/[^a-z0-9_]+/)
+      .filter(Boolean);
+    if (pathSegments.some((segment) => this.ALLOWED_USER_ID_CONTEXTS.has(segment))) {
+      return true;
+    }
+    // Tabela/contexto citado como string exata no trecho, ex. .from('notifications').
+    for (const quoted of text.matchAll(/['"`]([a-z0-9_]+)['"`]/gi)) {
+      if (this.ALLOWED_USER_ID_CONTEXTS.has(quoted[1].toLowerCase())) return true;
+    }
+    return false;
   }
 
-  private getRelativePath(fullPath: string): string {
-    return fullPath
-      .replace(process.cwd(), '')
-      .replace(/^[\\/]/, '')
-      .replace(/\\/g, '/');
-  }
-
-  private printReport(): number {
+  printReport(result: SSotResult): number {
     console.log('📊 RELATÓRIO DE CONFORMIDADE SSOT\n');
-    console.log(`Arquivos analisados: ${this.processedFiles}`);
-    console.log(`Violações encontradas: ${this.violations.length}\n`);
+    console.log(`Arquivos analisados: ${result.processedFiles}`);
+    console.log(`Violações encontradas: ${result.violations.length}`);
+    console.log(`Erros de validação: ${result.errors.length}\n`);
 
-    // Fail-closed: varredura vazia ou com erros nunca e conformidade.
-    if (this.processedFiles === 0) {
-      console.error('❌ Nenhum arquivo analisado — varredura vazia nao prova conformidade SSOT.');
-      return 1;
+    if (result.processedFiles === 0) {
+      console.error('❌ Nenhum arquivo analisado (erro ≠ vazio)');
     }
-    if (this.scanErrors.length > 0) {
-      console.error(`❌ Erros de varredura (${this.scanErrors.length}):`);
-      this.scanErrors.forEach((scanError) => console.error(`   ${scanError}`));
-      return 1;
+    if (result.errors.length > 0) {
+      console.error('Erros de varredura:');
+    }
+    for (const error of result.errors) {
+      console.error(`❌ ERRO: ${error}`);
     }
 
-    if (this.violations.length === 0) {
+    if (result.violations.length === 0 && result.errors.length === 0) {
       console.log('✅ PARABÉNS! Código 100% conforme com SSOT\n');
       return 0;
     }
 
-    // Agrupar por tipo
-    const critical = this.violations.filter(v => v.type === 'CRITICAL');
-    const high = this.violations.filter(v => v.type === 'HIGH');
-    const medium = this.violations.filter(v => v.type === 'MEDIUM');
-
-    if (critical.length > 0) {
-      console.log(`🚨 VIOLAÇÕES CRÍTICAS (${critical.length}):`);
-      critical.forEach(v => this.printViolation(v));
-      console.log();
+    const groups: Array<[string, SSotViolation[]]> = [
+      ['🚨 VIOLAÇÕES CRÍTICAS', result.violations.filter((v) => v.type === 'CRITICAL')],
+      ['⚠️  VIOLAÇÕES ALTAS', result.violations.filter((v) => v.type === 'HIGH')],
+      ['📝 VIOLAÇÕES MÉDIAS', result.violations.filter((v) => v.type === 'MEDIUM')],
+    ];
+    for (const [title, group] of groups) {
+      if (group.length === 0) continue;
+      console.log(`${title} (${group.length}):`);
+      for (const violation of group) {
+        console.log(`   ${violation.file}:${violation.line}`);
+        console.log(`   Regra: ${violation.rule}`);
+        console.log(`   Violação: "${violation.violation}"`);
+        console.log(`   Sugestão: ${violation.suggestion}`);
+        console.log();
+      }
     }
 
-    if (high.length > 0) {
-      console.log(`⚠️  VIOLAÇÕES ALTAS (${high.length}):`);
-      high.forEach(v => this.printViolation(v));
-      console.log();
-    }
-
-    if (medium.length > 0) {
-      console.log(`📝 VIOLAÇÕES MÉDIAS (${medium.length}):`);
-      medium.forEach(v => this.printViolation(v));
-      console.log();
-    }
-
-    // Resumo por regra
-    console.log('📋 RESUMO POR REGRA:');
-    const byRule = this.groupByRule();
-    Object.entries(byRule).forEach(([rule, count]) => {
-      console.log(`   ${rule}: ${count} violações`);
-    });
-
-    console.log('\n🎯 PRÓXIMOS PASSOS:');
+    console.log('🎯 PRÓXIMOS PASSOS:');
     console.log('1. Corrigir violações CRÍTICAS primeiro');
     console.log('2. Consultar SSOT_REGRA_DEFINITIVA.md para padrões corretos');
     console.log('3. Executar novamente após correções');
-    
-    // Exit code para CI/CD
     return 1;
-  }
-
-  private printViolation(violation: SSotViolation): void {
-    console.log(`   ${violation.file}:${violation.line}`);
-    console.log(`   Regra: ${violation.rule}`);
-    console.log(`   Violação: "${violation.violation}"`);
-    console.log(`   Sugestão: ${violation.suggestion}`);
-    console.log();
-  }
-
-  private groupByRule(): Record<string, number> {
-    const grouped: Record<string, number> = {};
-    
-    this.violations.forEach(v => {
-      grouped[v.rule] = (grouped[v.rule] || 0) + 1;
-    });
-    
-    return grouped;
   }
 }
 
-// Executar validação
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+async function main(argv: string[]): Promise<number> {
+  let rootDir: string | undefined;
+  for (const arg of argv) {
+    if (arg.startsWith('--root=')) {
+      rootDir = arg.slice('--root='.length);
+      if (!rootDir) {
+        console.error('❌ --root exige um diretório');
+        return 2;
+      }
+    } else {
+      console.error(`❌ Argumento desconhecido: ${arg}`);
+      return 2;
+    }
+  }
   console.log('🔍 Iniciando validação SSOT...');
-  const validator = new SSotValidator();
-  validator
-    .validateProject()
-    .then((exitCode) => process.exit(exitCode))
-    .catch((error) => {
-      // Fail-closed: crash do validador e falha do gate, nunca verde.
-      console.error('❌ Validador SSOT falhou:', error);
-      process.exit(1);
-    });
+  console.log('🔍 Validando conformidade SSOT...\n');
+  const validator = new SSotValidator(rootDir);
+  const result = await validator.validateProject();
+  return validator.printReport(result);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error) => {
+      console.error('❌ Validação SSOT falhou:', error);
+      process.exitCode = 1;
+    },
+  );
 }
 
 export { SSotValidator };
+export type { SSotResult, SSotViolation };

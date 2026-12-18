@@ -1,28 +1,23 @@
-﻿import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 
-interface CriticalData {
-  emergencyContacts?: Record<string, string>;
-  importantAlerts?:
-    | Array<{
-        id: string;
-        title: string;
-        content: string;
-        date: string;
-        type: string;
-      }>
-    | string[];
-  [key: string]: unknown;
-}
+import {
+  LEGACY_OFFLINE_CRITICAL_CACHE_NAME,
+  OFFLINE_ALERTS_CACHE_PATH,
+  OFFLINE_CONTACTS_CACHE_PATH,
+  OFFLINE_CRITICAL_CACHE_NAME,
+  OFFLINE_CRITICAL_STORAGE_KEY,
+  loadCriticalData,
+  sanitizeCriticalData,
+  type OfflineCriticalData,
+} from "@/shared/offline/criticalData";
 
 interface UseOfflineModeReturn {
   isOnline: boolean;
   isServiceWorkerReady: boolean;
   hasCriticalData: boolean;
-  cacheCriticalData: (data: CriticalData) => Promise<boolean>;
+  cacheCriticalData: (data: OfflineCriticalData) => Promise<boolean>;
   clearCache: () => Promise<boolean>;
 }
-
-const CACHE_KEY = "offline_critical_data";
 
 export function useOfflineMode(): UseOfflineModeReturn {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -43,9 +38,9 @@ export function useOfflineMode(): UseOfflineModeReturn {
         .catch(() => setIsServiceWorkerReady(false));
     }
 
-    // Verificar se há dados críticos em cache
-    const cached = localStorage.getItem(CACHE_KEY);
-    setHasCriticalData(!!cached);
+    // Só conta como salvo o pacote íntegro e com dado real do usuário;
+    // string qualquer no storage não é dado crítico.
+    setHasCriticalData(loadCriticalData() !== null);
 
     return () => {
       window.removeEventListener("online", handleOnline);
@@ -54,9 +49,31 @@ export function useOfflineMode(): UseOfflineModeReturn {
   }, []);
 
   const cacheCriticalData = useCallback(
-    async (data: CriticalData): Promise<boolean> => {
+    async (data: OfflineCriticalData): Promise<boolean> => {
+      const sanitized = sanitizeCriticalData(data);
+      // Sem dado real ou sem Cache Storage, a página offline não tem o
+      // que ler: falhar em vez de anunciar sucesso falso.
+      if (!sanitized || !("caches" in window)) return false;
+
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        const cache = await caches.open(OFFLINE_CRITICAL_CACHE_NAME);
+        await cache.put(
+          OFFLINE_CONTACTS_CACHE_PATH,
+          new Response(JSON.stringify(sanitized.emergencyContacts), {
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+        await cache.put(
+          OFFLINE_ALERTS_CACHE_PATH,
+          new Response(JSON.stringify(sanitized.importantAlerts), {
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+        window.localStorage.setItem(
+          OFFLINE_CRITICAL_STORAGE_KEY,
+          JSON.stringify(sanitized),
+        );
+        await caches.delete(LEGACY_OFFLINE_CRITICAL_CACHE_NAME);
         setHasCriticalData(true);
         return true;
       } catch {
@@ -68,14 +85,18 @@ export function useOfflineMode(): UseOfflineModeReturn {
 
   const clearCache = useCallback(async (): Promise<boolean> => {
     try {
-      localStorage.removeItem(CACHE_KEY);
-      setHasCriticalData(false);
+      window.localStorage.removeItem(OFFLINE_CRITICAL_STORAGE_KEY);
 
+      // Só os caches de dados críticos: apagar todos destruía também o
+      // precache do service worker (shell e página offline).
       if ("caches" in window) {
-        const cacheNames = await caches.keys();
-        await Promise.all(cacheNames.map((name) => caches.delete(name)));
+        await Promise.all([
+          caches.delete(OFFLINE_CRITICAL_CACHE_NAME),
+          caches.delete(LEGACY_OFFLINE_CRITICAL_CACHE_NAME),
+        ]);
       }
 
+      setHasCriticalData(false);
       return true;
     } catch {
       return false;

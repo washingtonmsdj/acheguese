@@ -162,9 +162,9 @@ export function BrasilShowcasePage() {
 
         {/* ── A. HERO ────────────────────────────────────────────── */}
         <section className="relative w-full overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-[hsl(142,40%,45%)]/8 via-primary/4 to-[hsl(217,91%,55%)]/8" />
+          <div className="absolute inset-0 bg-gradient-to-br from-territory-brand/10 via-territory-brand/5 to-territory-info/10" />
           <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -translate-y-1/3 translate-x-1/4" />
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-[hsl(48,96%,53%)]/5 rounded-full blur-3xl translate-y-1/3 -translate-x-1/4" />
+          <div className="absolute bottom-0 left-0 w-64 h-64 bg-territory-sun/10 rounded-full blur-3xl translate-y-1/3 -translate-x-1/4" />
 
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-24">
             <motion.div

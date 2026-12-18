@@ -1,122 +1,258 @@
-﻿import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-const ROOT = process.cwd();
-const SRC_DIR = path.join(ROOT, "src");
+/**
+ * Fronteiras de delivery (fail-closed):
+ * - Nenhum diretorio proibido em src/core/{order-delivery,orders,delivery,logistics}
+ *   e nenhum import (alias, relativo, dinamico, require, concatenado) que
+ *   resolva para dentro deles. A checagem e pelo alvo resolvido, nao pela
+ *   grafia literal "@/core/..." — import relativo escapava do gate.
+ * - A arvore vertical e o servico real precisam existir (diretorio/arquivo);
+ *   ausencia e violacao, nao skip silencioso. O servico real vive em
+ *   src/core/mobility/delivery/services/OrderDeliverySSOTService.ts; o
+ *   arquivo homonimo em modules/ e apenas um shim de re-export, e era ele
+ *   (1 linha) o unico arquivo lido pela checagem de writes.
+ * - Write direto (insert/update/delete/upsert) nas tabelas operacionais e
+ *   proibido em TODA a arvore de delivery (modules + core/mobility), em
+ *   qualquer grafia: aspas simples/duplas/template, espacos, constante
+ *   local de qualquer nome, acesso por propriedade ou colchetes. Writes
+ *   devem passar pela RPC transacional.
+ */
 
-const FORBIDDEN_CORE_DIRS = [
-  path.join("src", "core", "order-delivery"),
-  path.join("src", "core", "orders"),
-  path.join("src", "core", "delivery"),
-  path.join("src", "core", "logistics"),
-];
+const FORBIDDEN_CORE_SEGMENTS = [
+  "order-delivery",
+  "orders",
+  "delivery",
+  "logistics",
+] as const;
 
-const FORBIDDEN_IMPORT_PATTERNS = [
-  "@/core/order-delivery",
-  "@/core/orders",
-  "@/core/delivery",
-  "@/core/logistics",
-];
+const OPERATIONAL_TABLES = [
+  "orders",
+  "order_items",
+  "order_timeline_events",
+  "delivery_occurrences",
+] as const;
 
-const ALLOWED_VERTICAL_HOME = path.join("src", "modules", "mobility", "delivery");
-// Owner canonico pos-legados: core/mobility/delivery (order/logistics/
-// services); modules/mobility/delivery e so superficie pausada.
-const CORE_DELIVERY_HOME = path.join("src", "core", "mobility", "delivery");
-const REQUIRED_DELIVERY_SUBDOMAINS = [
-  path.join(CORE_DELIVERY_HOME, "order"),
-  path.join(CORE_DELIVERY_HOME, "logistics"),
-];
-const DELIVERY_SERVICE_PATH = path.join(
+const WRITE_OPERATIONS = ["insert", "update", "delete", "upsert"] as const;
+
+const CODE_FILE_PATTERN = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+
+const VERTICAL_HOME = "src/modules/mobility/delivery";
+const CORE_DELIVERY_HOME = "src/core/mobility/delivery";
+const DELIVERY_TREES = [VERTICAL_HOME, CORE_DELIVERY_HOME] as const;
+
+// Owner canonico pos-legados: core/mobility/delivery (order/logistics);
+ // modules/mobility/delivery e so superficie pausada.
+const REQUIRED_DIRECTORIES = [
+  VERTICAL_HOME,
   CORE_DELIVERY_HOME,
-  "services",
-  "OrderDeliverySSOTService.ts",
-);
-const FORBIDDEN_DELIVERY_WRITE_REGEXES = [
-  /\.from\((?:ORDER_TABLE|["']orders["'])\)\s*\.(?:insert|update|delete|upsert)\(/s,
-  /\.from\((?:ORDER_ITEMS_TABLE|["']order_items["'])\)\s*\.(?:insert|update|delete|upsert)\(/s,
-  /\.from\((?:ORDER_TIMELINE_TABLE|["']order_timeline_events["'])\)\s*\.(?:insert|update|delete|upsert)\(/s,
-  /\.from\((?:DELIVERY_OCCURRENCES_TABLE|["']delivery_occurrences["'])\)\s*\.(?:insert|update|delete|upsert)\(/s,
-];
+  `${CORE_DELIVERY_HOME}/order`,
+  `${CORE_DELIVERY_HOME}/logistics`,
+] as const;
 
-function walkFiles(dir: string): string[] {
+const REQUIRED_SERVICE_FILE =
+  "src/core/mobility/delivery/services/OrderDeliverySSOTService.ts";
+
+function toPosix(filePath: string): string {
+  return filePath.split(path.sep).join("/");
+}
+
+function walkCodeFiles(root: string, relativeDir: string): string[] {
+  const absoluteDir = path.join(root, relativeDir);
   const result: string[] = [];
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const visited = new Set<string>();
 
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      result.push(...walkFiles(fullPath));
-      continue;
+  const walk = (dir: string): void => {
+    let realDir: string;
+    try {
+      realDir = fs.realpathSync(dir);
+    } catch {
+      return;
     }
-    result.push(fullPath);
+    if (visited.has(realDir)) return;
+    visited.add(realDir);
+
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      let stats: fs.Stats;
+      try {
+        stats = fs.statSync(fullPath);
+      } catch {
+        continue;
+      }
+      if (stats.isDirectory()) {
+        walk(fullPath);
+      } else if (stats.isFile() && CODE_FILE_PATTERN.test(entry.name)) {
+        result.push(toPosix(path.relative(root, fullPath)));
+      }
+    }
+  };
+
+  if (fs.existsSync(absoluteDir)) walk(absoluteDir);
+  return result.sort();
+}
+
+/** Extrai specifiers literais (inclusive concatenacao de literais). */
+export function extractImportSpecifiers(source: string): string[] {
+  const literal = String.raw`(?:'([^'\n]*)'|"([^"\n]*)"|\`([^\`\n$]*)\`)`;
+  const pattern = new RegExp(
+    String.raw`\b(?:from|import|require)\s*\(?\s*(${literal}(?:\s*\+\s*${literal})*)`,
+    "g",
+  );
+  const specifiers: string[] = [];
+  for (const match of source.matchAll(pattern)) {
+    const parts = [...match[1].matchAll(new RegExp(literal, "g"))].map(
+      (part) => part[1] ?? part[2] ?? part[3] ?? "",
+    );
+    specifiers.push(parts.join(""));
+  }
+  return specifiers;
+}
+
+/** Resolve um specifier local para caminho posix relativo a raiz, ou null. */
+export function resolveSpecifier(
+  fromFileRelative: string,
+  specifier: string,
+): string | null {
+  const clean = specifier
+    .replace(/\\/g, "/")
+    .split(/[?#]/)[0]
+    .replace(/\/{2,}/g, "/");
+
+  let resolved: string;
+  if (clean.startsWith("@/")) {
+    resolved = `src/${clean.slice(2)}`;
+  } else if (clean.startsWith("src/")) {
+    resolved = clean;
+  } else if (clean.startsWith("./") || clean.startsWith("../")) {
+    const fromDir = path.posix.dirname(toPosix(fromFileRelative));
+    resolved = path.posix.normalize(path.posix.join(fromDir, clean));
+  } else {
+    return null;
   }
 
-  return result;
+  resolved = path.posix.normalize(resolved);
+  resolved = resolved.replace(/\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/, "");
+  resolved = resolved.replace(/\/index$/, "");
+  return resolved.replace(/\/$/, "");
 }
 
-function isCodeFile(filePath: string): boolean {
-  return (
-    filePath.endsWith(".ts") ||
-    filePath.endsWith(".tsx") ||
-    filePath.endsWith(".js") ||
-    filePath.endsWith(".jsx")
+export function findForbiddenCoreImports(
+  fromFileRelative: string,
+  source: string,
+): string[] {
+  const violations: string[] = [];
+  for (const specifier of extractImportSpecifiers(source)) {
+    const resolved = resolveSpecifier(fromFileRelative, specifier);
+    if (!resolved) continue;
+    for (const segment of FORBIDDEN_CORE_SEGMENTS) {
+      const forbidden = `src/core/${segment}`;
+      if (resolved === forbidden || resolved.startsWith(`${forbidden}/`)) {
+        violations.push(
+          `Import proibido "${specifier}" (resolve para ${resolved}) encontrado em ${fromFileRelative}`,
+        );
+      }
+    }
+  }
+  return violations;
+}
+
+/** Retorna "tabela.operacao" para cada write direto em tabela operacional. */
+export function findDirectDeliveryWrites(source: string): string[] {
+  const tableAlternation = OPERATIONAL_TABLES.join("|");
+
+  const aliases = new Map<string, string>();
+  const aliasPattern = new RegExp(
+    String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(['"\`])(?:public\.)?(${tableAlternation})\2`,
+    "g",
   );
+  for (const match of source.matchAll(aliasPattern)) {
+    aliases.set(match[1], match[3]);
+  }
+
+  const identifierAlternation = [...aliases.keys()].join("|");
+  const argumentAlternatives = [
+    String.raw`(?<quote>['"\`])(?:public\.)?(?<table>${tableAlternation})\k<quote>`,
+    String.raw`[A-Za-z_$][\w$]*\.(?<propTable>${tableAlternation})\b`,
+    ...(identifierAlternation
+      ? [String.raw`(?<alias>${identifierAlternation})\b`]
+      : []),
+  ].join("|");
+
+  const gap = String.raw`(?:\s|/\*[\s\S]*?\*/)*`;
+  const operationAlternation = WRITE_OPERATIONS.join("|");
+  const writePattern = new RegExp(
+    String.raw`\.from\s*\(\s*(?:${argumentAlternatives})\s*\)${gap}` +
+      String.raw`(?:\.\s*(?<op>${operationAlternation})\s*\(|\[\s*(?<bracketQuote>['"\`])(?<bracketOp>${operationAlternation})\k<bracketQuote>\s*\]\s*\()`,
+    "g",
+  );
+
+  const writes: string[] = [];
+  for (const match of source.matchAll(writePattern)) {
+    const groups = match.groups ?? {};
+    const table =
+      groups.table ??
+      groups.propTable ??
+      (groups.alias ? aliases.get(groups.alias) : undefined);
+    const operation = groups.op ?? groups.bracketOp;
+    if (table && operation) writes.push(`${table}.${operation}`);
+  }
+  return writes;
 }
 
-function main() {
+export function collectDeliveryBoundaryViolations(root: string): string[] {
   const violations: string[] = [];
 
-  for (const relativeForbiddenDir of FORBIDDEN_CORE_DIRS) {
-    const fullDir = path.join(ROOT, relativeForbiddenDir);
-    if (fs.existsSync(fullDir)) {
+  for (const segment of FORBIDDEN_CORE_SEGMENTS) {
+    const relativeDir = `src/core/${segment}`;
+    if (fs.existsSync(path.join(root, relativeDir))) {
+      violations.push(`Diretório proibido em core detectado: ${relativeDir}`);
+    }
+  }
+
+  for (const relativeDir of REQUIRED_DIRECTORIES) {
+    const absoluteDir = path.join(root, relativeDir);
+    if (!fs.existsSync(absoluteDir) || !fs.statSync(absoluteDir).isDirectory()) {
       violations.push(
-        `Diretório proibido em core detectado: ${relativeForbiddenDir}`,
+        `Diretório obrigatório do módulo delivery ausente: ${relativeDir}`,
       );
     }
   }
 
-  const allFiles = walkFiles(SRC_DIR).filter(isCodeFile);
-  for (const file of allFiles) {
-    const content = fs.readFileSync(file, "utf-8");
-    for (const pattern of FORBIDDEN_IMPORT_PATTERNS) {
-      if (content.includes(pattern)) {
-        const relativeFile = path.relative(ROOT, file);
-        violations.push(
-          `Import proibido "${pattern}" encontrado em ${relativeFile}`,
-        );
-      }
-    }
-  }
-
-  if (!fs.existsSync(path.join(ROOT, ALLOWED_VERTICAL_HOME))) {
+  const servicePath = path.join(root, REQUIRED_SERVICE_FILE);
+  if (!fs.existsSync(servicePath) || !fs.statSync(servicePath).isFile()) {
     violations.push(
-      `Módulo vertical esperado não encontrado: ${ALLOWED_VERTICAL_HOME}`,
+      `Serviço SSOT de delivery ausente: ${REQUIRED_SERVICE_FILE}`,
     );
   }
 
-  for (const requiredSubdomain of REQUIRED_DELIVERY_SUBDOMAINS) {
-    if (!fs.existsSync(path.join(ROOT, requiredSubdomain))) {
-      violations.push(
-        `Subdomínio obrigatório do módulo delivery ausente: ${requiredSubdomain}`,
-      );
-    }
+  if (!fs.existsSync(path.join(root, "src"))) {
+    violations.push("Diretório src ausente; fronteiras não verificáveis.");
+    return violations;
   }
 
-  if (fs.existsSync(path.join(ROOT, DELIVERY_SERVICE_PATH))) {
-    const deliveryServiceContent = fs.readFileSync(
-      path.join(ROOT, DELIVERY_SERVICE_PATH),
-      "utf-8",
-    );
+  for (const file of walkCodeFiles(root, "src")) {
+    const source = fs.readFileSync(path.join(root, file), "utf-8");
+    violations.push(...findForbiddenCoreImports(file, source));
+  }
 
-    for (const regex of FORBIDDEN_DELIVERY_WRITE_REGEXES) {
-      if (regex.test(deliveryServiceContent)) {
+  for (const tree of DELIVERY_TREES) {
+    for (const file of walkCodeFiles(root, tree)) {
+      const source = fs.readFileSync(path.join(root, file), "utf-8");
+      for (const write of findDirectDeliveryWrites(source)) {
         violations.push(
-          `Write direto em tabela operacional detectado em ${DELIVERY_SERVICE_PATH}. Use RPC transacional.`,
+          `Write direto (${write}) em tabela operacional detectado em ${file}. Use RPC transacional.`,
         );
-        break;
       }
     }
   }
+
+  return violations;
+}
+
+function main(): void {
+  const violations = collectDeliveryBoundaryViolations(process.cwd());
 
   if (violations.length > 0) {
     console.error("Violação de fronteira arquitetural detectada:\n");
@@ -129,4 +265,10 @@ function main() {
   console.log("Fronteiras arquiteturais de delivery estão válidas.");
 }
 
-main();
+const invokedAsScript =
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (invokedAsScript) {
+  main();
+}
