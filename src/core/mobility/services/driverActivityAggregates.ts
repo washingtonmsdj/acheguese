@@ -36,6 +36,45 @@ function parseValidDate(value: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+export interface CompletedRideSessionPage {
+  sessions: CompletedRideSession[];
+  /** Linhas da página crua, antes do filtro — é ela que pagina. */
+  rawRowCount: number;
+}
+
+function resolveSessionDate(value: unknown): string | null {
+  // Só string que parseia nasce; número/booleano/objeto viram ausência
+  // em vez de sessão epoch via new Date(number) (onda48).
+  return typeof value === "string" && parseValidDate(value) ? value : null;
+}
+
+/**
+ * Barreira de forma da página de sessões (onda48): o serviço adotava
+ * `(data ?? []) as RideSession[]` e o agregador assumia linha-objeto
+ * com string|null — linha nula derrubava o card inteiro com TypeError
+ * e data numérica nascia sessão. Aqui a forma é provada campo a campo
+ * (fora da projeção started_at/completed_at não nasce); a regra de
+ * contagem continua só em aggregateCompletedRideSessions. Linha
+ * descartada não encerra a paginação: rawRowCount mede a página crua.
+ */
+export function resolveCompletedRideSessionPage(
+  value: unknown,
+): CompletedRideSessionPage {
+  if (!Array.isArray(value)) return { sessions: [], rawRowCount: 0 };
+  const sessions: CompletedRideSession[] = [];
+  for (const row of value) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) {
+      continue;
+    }
+    const record = row as Record<string, unknown>;
+    sessions.push({
+      started_at: resolveSessionDate(record.started_at),
+      completed_at: resolveSessionDate(record.completed_at),
+    });
+  }
+  return { sessions, rawRowCount: value.length };
+}
+
 function startOfDay(date: Date): Date {
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);

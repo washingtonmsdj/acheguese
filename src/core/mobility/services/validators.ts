@@ -11,6 +11,12 @@
 
 import { logger } from "@/shared/utils/logger";
 import { isValidUUID } from "@/shared/utils/validation";
+import {
+  RIDE_MODE,
+  RIDE_STATUS,
+  type RideMode as SsotRideMode,
+  type RideStatus as SsotRideStatus,
+} from "../constants";
 
 // ==================== IDs ====================
 
@@ -83,20 +89,16 @@ export function isValidLocation(location: unknown): location is { lat: number; l
 // ==================== STATUS E MODOS ====================
 
 /**
- * Status válidos de corrida
+ * Status válidos de corrida — derivados do SSOT `RIDE_STATUS`
+ * (`@/shared/types/mobility.constants`, via `../constants`).
+ * Não manter lista paralela aqui: a antiga admitia 'searching'
+ * (estado de UI de busca, não status de corrida) e rejeitava
+ * 14 status reais do SSOT.
  */
-export const VALID_RIDE_STATUSES = [
-  'pending',
-  'searching',
-  'driver_assigned',
-  'driver_arriving',
-  'in_progress',
-  'completed',
-  'cancelled',
-  'delivered',
-] as const;
+export const VALID_RIDE_STATUSES: readonly SsotRideStatus[] =
+  Object.values(RIDE_STATUS);
 
-export type RideStatus = typeof VALID_RIDE_STATUSES[number];
+export type RideStatus = SsotRideStatus;
 
 /**
  * Valida status de corrida
@@ -107,15 +109,14 @@ export function isValidRideStatus(status: unknown): status is RideStatus {
 }
 
 /**
- * Modos válidos de corrida
+ * Modos válidos de corrida — derivados do SSOT `RIDE_MODE`.
+ * Não manter lista paralela aqui: a antiga admitia 'shared',
+ * modo que não existe no SSOT nem em nenhum consumidor/migration.
  */
-export const VALID_RIDE_MODES = [
-  'ride',
-  'motoboy',
-  'shared',
-] as const;
+export const VALID_RIDE_MODES: readonly SsotRideMode[] =
+  Object.values(RIDE_MODE);
 
-export type RideMode = typeof VALID_RIDE_MODES[number];
+export type RideMode = SsotRideMode;
 
 /**
  * Valida modo de corrida

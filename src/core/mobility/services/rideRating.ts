@@ -16,7 +16,27 @@
  *   inteiras em [1, 5];
  * - comentário: opcional, trim, branco vira ausência (null, como o
  *   `NULLIF(trim(...))` da RPC) e teto de 600 caracteres após o trim.
+ *
+ * Onda 46 — o mesmo juiz passa a ser a barreira das respostas das duas
+ * RPCs (antes julgadas inline no serviço, sem prova):
+ *
+ * - `get_ride_rating_summary` (migration 20260909171313) sempre ecoa
+ *   `profile_id = p_profile_id`, inclusive no resumo neutro de quem não
+ *   pode ver: identidade divergente/ausente não é o resumo pedido — o
+ *   serviço adotava o `profile_id` da resposta (reputação de outra
+ *   pessoa nascia como se fosse a pedida) ou caía pro pedido sem prova.
+ *   Agora divergência recusa; o chamador já trata erro como "sem nota".
+ * - `total_ratings` é `count(*)::integer` no jsonb (número): a coerção
+ *   `Number(...)` fazia `"3"` e até `true` (=1) nascerem contagem.
+ *   Contagem só nasce número inteiro >= 0; o resto é ausência (0).
+ * - Média/contagem incoerentes (média > 0 sem avaliações, ou avaliações
+ *   com média 0 — nota mínima é 1) viram o resumo neutro 0/0 da própria
+ *   RPC, nunca reputação fabricada pela metade.
+ * - `submit_ride_rating` devolve `ratingId`/`trustEventId` de linhas
+ *   gravadas: id vazio/branco não prova comando nenhum e é recusado
+ *   (antes só o tipo string era exigido).
  */
+import { normalizeDriverRating } from "./driverRating";
 export const RIDE_RATING_MIN = 1;
 export const RIDE_RATING_MAX = 5;
 export const RIDE_RATING_COMMENT_MAX_LENGTH = 600;
@@ -67,4 +87,70 @@ export function sanitizeRideRatingComment(
     );
   }
   return trimmed;
+}
+
+export interface RideRatingCommandResult {
+  ratingId: string;
+  trustEventId: string;
+}
+
+export interface RideRatingSummary {
+  profileId: string;
+  averageRating: number;
+  totalRatings: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function isProvenId(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+/** Id da corrida julgado antes da RPC, como nota/comentário (onda 44). */
+export function assertValidRideRatingRideId(value: unknown): string {
+  if (!isProvenId(value)) {
+    throw new Error("Corrida da avaliacao invalida.");
+  }
+  return value;
+}
+
+export function resolveRideRatingCommandResult(
+  value: unknown,
+): RideRatingCommandResult {
+  if (!isRecord(value)) {
+    throw new Error("Resposta invalida do comando de avaliacao.");
+  }
+  if (!isProvenId(value.ratingId) || !isProvenId(value.trustEventId)) {
+    throw new Error("Resposta incompleta do comando de avaliacao.");
+  }
+  return { ratingId: value.ratingId, trustEventId: value.trustEventId };
+}
+
+export function resolveRideRatingSummary(
+  value: unknown,
+  requestedProfileId: unknown,
+): RideRatingSummary {
+  if (!isProvenId(requestedProfileId) || !isRecord(value)) {
+    throw new Error("Resumo de avaliacoes indisponivel.");
+  }
+  // Identidade provada: a RPC ecoa o perfil pedido em toda resposta
+  // (inclusive no resumo neutro). Outro id = resumo de outra pessoa.
+  if (value.profile_id !== requestedProfileId) {
+    throw new Error("Resumo de avaliacoes indisponivel.");
+  }
+  const averageRating = normalizeDriverRating(value.average_rating);
+  const totalRatings =
+    typeof value.total_ratings === "number" &&
+    Number.isInteger(value.total_ratings) &&
+    value.total_ratings >= 0
+      ? value.total_ratings
+      : 0;
+  // Coerência: sem avaliações a média é 0; com avaliações (nota >= 1)
+  // a média não é 0. Par incoerente é dado sujo -> resumo neutro.
+  if ((totalRatings === 0) !== (averageRating === 0)) {
+    return { profileId: requestedProfileId, averageRating: 0, totalRatings: 0 };
+  }
+  return { profileId: requestedProfileId, averageRating, totalRatings };
 }

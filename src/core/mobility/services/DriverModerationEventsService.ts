@@ -3,6 +3,15 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import type { Json } from "@/shared/types/mobility.generated";
+import {
+  DRIVER_MODERATION_DECISION_ACTIONS,
+  resolveDriverModerationEvents,
+  resolveModerationAdminNames,
+  type DriverModerationAction,
+  type DriverModerationEvent,
+} from "@/core/mobility/services/driverModerationEvent";
+
+export type { DriverModerationAction, DriverModerationEvent };
 
 const MISSING_TABLE_ERROR_CODES = new Set(["42P01", "PGRST116", "PGRST205"]);
 
@@ -18,25 +27,6 @@ type DriverModerationRpcClient = {
 };
 
 const driverModerationRpc = supabase as unknown as DriverModerationRpcClient;
-
-export type DriverModerationAction =
-  | "approved"
-  | "rejected"
-  | "suspended"
-  | "reactivated"
-  | "set_online"
-  | "set_offline";
-
-export interface DriverModerationEvent {
-  id: string;
-  driver_profile_id: string;
-  admin_profile_id: string | null;
-  action: DriverModerationAction;
-  reason: string | null;
-  metadata: Record<string, unknown>;
-  created_at: string;
-  admin_name?: string;
-}
 
 export interface CreateDriverModerationEventInput {
   driverProfileId: string;
@@ -72,17 +62,15 @@ async function hydrateAdminNames(
     return events.map((event) => ({ ...event, admin_name: "Admin" }));
   }
 
-  let adminProfiles: Array<{ id: string; name?: string | null }> = [];
+  let adminMap = new Map<string, string>();
   try {
-    adminProfiles = (await profileService.getProfilesByIds(adminProfileIds)) as Array<{ id: string; name?: string | null }>;
+    adminMap = resolveModerationAdminNames(
+      await profileService.getProfilesByIds(adminProfileIds),
+      adminProfileIds,
+    );
   } catch (error) {
     logger.warn("DriverModerationEventsService.hydrateAdminNames", error);
     return events.map((event) => ({ ...event, admin_name: "Admin" }));
-  }
-
-  const adminMap = new Map<string, string>();
-  for (const profile of adminProfiles) {
-    adminMap.set(profile.id, profile.name || "Admin");
   }
 
   return events.map((event) => ({
@@ -148,13 +136,22 @@ export class DriverModerationEventsService {
 
       if (error) throw error;
 
-      const page = (data ?? []) as DriverModerationEvent[];
+      // Barreira onda45: so decisao provada (approved/rejected) do
+      // motorista pedido nasce — acao vazada/suja nao vira "rejected"
+      // no consumidor. A paginacao mede a pagina crua, nao a filtrada,
+      // senao linha descartada encerraria a busca antes da decisao antiga.
+      const rawPage = data ?? [];
+      const page = resolveDriverModerationEvents(
+        rawPage,
+        driverProfileIds,
+        DRIVER_MODERATION_DECISION_ACTIONS,
+      );
       for (const event of page) {
         if (!latest.has(event.driver_profile_id)) {
           latest.set(event.driver_profile_id, event);
         }
       }
-      if (page.length < MODERATION_EVENTS_PAGE_SIZE) break;
+      if (rawPage.length < MODERATION_EVENTS_PAGE_SIZE) break;
     }
     return latest;
   }
@@ -175,7 +172,7 @@ export class DriverModerationEventsService {
       return [];
     }
 
-    return hydrateAdminNames((data || []) as DriverModerationEvent[]);
+    return hydrateAdminNames(resolveDriverModerationEvents(data, [driverProfileId]));
   }
 }
 

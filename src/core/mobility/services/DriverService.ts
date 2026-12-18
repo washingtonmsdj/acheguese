@@ -5,7 +5,6 @@
  * canonical `driver_availability` operational state.
  */
 
-import type { Tables } from "@/integrations/supabase";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import {
   getCompletedRidePaymentsByDriver,
@@ -14,15 +13,18 @@ import {
 } from "./mobility.queries";
 import { updateDriverOnlineStatus } from "./mobility.mutations";
 import { DriverAvailabilityService } from "./DriverAvailabilityService";
-import { resolveFareAmount, sumFareAmounts } from "./fareMoney";
+import {
+  resolveCompletedRidePaymentRows,
+  resolveFareAmount,
+  sumFareAmounts,
+} from "./fareMoney";
 import {
   resolveDriverDataSummary,
+  resolveDriverStatsSummary,
   type DriverDataSummary,
 } from "./driverDataRecord";
 import { normalizeDriverRating } from "./driverRating";
 import { normalizeRideCount } from "./driverCount";
-
-type DriverDataRecord = Tables<"driver_data">;
 
 export interface DriverProfile {
   id: string;
@@ -48,16 +50,12 @@ export interface WeeklyEarning {
   total: number;
 }
 
-interface DbRideData {
-  created_at: string;
-  actual_fare?: number | null;
-  final_price?: number | null;
-}
-
 async function sumCompletedRidePayments(driverProfileId: string): Promise<number> {
-  const payments = (await getCompletedRidePaymentsByDriver(
-    driverProfileId,
-  )) as DbRideData[];
+  // The query returns `unknown[]`; the row form is proven by the
+  // fareMoney barrier (onda47) instead of adopted with an integral cast.
+  const payments = resolveCompletedRidePaymentRows(
+    await getCompletedRidePaymentsByDriver(driverProfileId),
+  );
 
   return sumFareAmounts(payments);
 }
@@ -117,9 +115,13 @@ export class DriverService {
   }
 
   async getDriverStats(driverProfileId: string): Promise<DriverStats | null> {
-    const data = (await getDriverStatsDetailed(
+    // The query returns `unknown` for a 13-field projection; only the
+    // consumed fields are proven, against this profile (onda47), so
+    // another driver's row never becomes this driver's stats.
+    const data = resolveDriverStatsSummary(
+      await getDriverStatsDetailed(driverProfileId),
       driverProfileId,
-    )) as Partial<DriverDataRecord> | null;
+    );
 
     if (!data) {
       return null;
@@ -140,10 +142,9 @@ export class DriverService {
       Date.now() - weeks * 7 * 24 * 60 * 60 * 1000,
     ).toISOString();
 
-    const data = (await getCompletedRidePaymentsByDriver(
-      driverProfileId,
-      sinceIso,
-    )) as DbRideData[];
+    const data = resolveCompletedRidePaymentRows(
+      await getCompletedRidePaymentsByDriver(driverProfileId, sinceIso),
+    );
 
     if (!data.length) {
       return [];
@@ -151,6 +152,9 @@ export class DriverService {
 
     const totalsByWeek = new Map<string, number>();
     for (const row of data) {
+      if (!row.created_at) {
+        continue; // linha sem data provada não inventa a semana
+      }
       const createdAt = new Date(row.created_at);
       if (Number.isNaN(createdAt.getTime())) {
         continue; // linha sem data válida não derruba nem inventa a semana

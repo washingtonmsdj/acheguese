@@ -131,6 +131,14 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/safety/services/SafetyReadError.onda26.spec.ts",
   "src/core/safety/services/SafetyStatusNotificationGap.onda25.spec.ts",
   "src/core/taxonomy/categories.alertSsot.spec.ts",
+  "src/core/mobility/services/__tests__/dispatchContext.spec.ts",
+  "src/core/mobility/services/__tests__/driverActivitySessionPage.spec.ts",
+  "src/core/mobility/services/__tests__/driverModerationEvent.spec.ts",
+  "src/core/mobility/services/__tests__/driverStatsPayments.spec.ts",
+  "src/core/mobility/services/__tests__/motoboySourceSummary.spec.ts",
+  "src/core/mobility/services/__tests__/rideRatingSummary.spec.ts",
+  "src/core/mobility/services/__tests__/statusFailClosed.spec.ts",
+  "src/core/mobility/services/__tests__/validatorsVocabularyOnda50.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

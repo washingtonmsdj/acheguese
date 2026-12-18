@@ -315,8 +315,13 @@ describe("preço/rating/tracking fail-closed (mobilidade corridas/entregas)", ()
       expect(src).not.toContain("nullableNumber(row.final_price)");
     }
     const rating = readFileSync("src/core/mobility/services/RideRatingService.ts", "utf8");
-    expect(rating).toContain("normalizeDriverRating(summary.average_rating)");
-    expect(rating).not.toContain("Number(summary.average_rating) || 0");
+    // Onda46: o julgamento saiu do servico pro juiz unico rideRating.ts
+    // (identidade ecoada + contagem sem coercao); a fiacao provada e a
+    // barreira, e a media segue normalizada la dentro.
+    expect(rating).toContain("resolveRideRatingSummary(data, profileId)");
+    expect(rating).not.toContain("Number(summary.total_ratings)");
+    const judge = readFileSync("src/core/mobility/services/rideRating.ts", "utf8");
+    expect(judge).toContain("normalizeDriverRating(value.average_rating)");
     const tracking = readFileSync("src/core/mobility/services/RideTrackingAccessService.ts", "utf8");
     expect(tracking).toContain("Math.abs(raw.latitude) > 90");
     expect(tracking).toContain("Math.abs(raw.longitude) > 180");
@@ -366,8 +371,12 @@ describe("currentLocation do motorista fail-closed (onda21)", () => {
     const availabilityPure = readFileSync(
       "src/core/mobility/services/driverAvailability.ts", "utf8");
     expect(svc).toContain("return normalizeDriverAvailability(data);");
+    // Guard defasado no tip (onda46): a fiacao vigente e mais estrita —
+    // so numero de verdade entra na barreira, o resto vira undefined.
     expect(availabilityPure).toContain(
-      "normalizeCoordinatePair(row.current_lat, row.current_lng)");
+      'typeof row.current_lat === "number" ? row.current_lat : undefined');
+    expect(availabilityPure).toContain(
+      'typeof row.current_lng === "number" ? row.current_lng : undefined');
     expect(svc).not.toContain("data.current_lat != null && data.current_lng != null");
     expect(svc).not.toContain("? { lat: data.current_lat, lng: data.current_lng }");
     // findAvailableDriversForRide: motorista sem par válido (ou distância
