@@ -148,6 +148,20 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/rollout/services/__tests__/rolloutInheritanceMotoboy.spec.ts",
   "src/modules/admin/components/__tests__/MobilitySettingsPanelFailClosed.test.tsx",
   "src/modules/admin/pages/__tests__/adminOperacoesMobilitySave.spec.ts",
+  "src/core/business/services/__tests__/gastronomy.queries.territory.spec.ts",
+  "src/core/classifieds/jobs/services/__tests__/VagasService.bairros.spec.ts",
+  "src/core/education/services/education.queries.spec.ts",
+  "src/core/guide/tourist-points/services/__tests__/TouristPointQueryService.expand.spec.ts",
+  "src/core/guide/tourist-points/services/__tests__/TouristPointService.location.spec.ts",
+  "src/core/landing/services/landing.queries.spec.ts",
+  "src/core/location/repositories/LocationRepositorySupabase.spec.ts",
+  "src/core/location/services/__tests__/LocationGeocodingService.spec.ts",
+  "src/core/location/services/__tests__/LocationHistoryService.spec.ts",
+  "src/core/location/services/__tests__/ResidentialLocalityService.spec.ts",
+  "src/core/mobility/services/__tests__/MotoboySourceResolverService.location.spec.ts",
+  "src/core/posts/services/__tests__/posts.feed.queries.spec.ts",
+  "src/core/posts/services/__tests__/posts.mutations.location.spec.ts",
+  "src/core/work-opportunities/services/__tests__/WorkOpportunitiesService.locations.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [
