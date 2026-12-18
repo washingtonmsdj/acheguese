@@ -33,7 +33,8 @@ import type { AlertAdminItem } from "./community-alerts/AdminCommunityAlerts.typ
 // Servico devolve boolean honesto: false (0 linhas/RLS/erro) nao pode
 // cair no onSuccess com toast de sucesso — vira erro da mutation.
 async function ensureOk(ok: Promise<boolean>, message: string): Promise<void> {
-  if (!(await ok)) throw new Error(message);
+  const result = await ok;
+  if (result !== true) throw new Error(message);
 }
 
 function AlertsErrorState({ label, onRetry }: { label: string; onRetry: () => void }) {

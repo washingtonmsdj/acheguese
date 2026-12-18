@@ -67,9 +67,20 @@ export function normalizeNumber(value: unknown): number | null {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null;
   }
-  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())) {
-    const parsed = Number(value.trim());
-    return Number.isFinite(parsed) ? parsed : null;
+  if (typeof value === 'string') {
+    // Decimal bem-formado sem regex de quantificador aninhado (lint de
+    // seguranca): sinal opcional, digitos, fracao opcional com digitos.
+    const text = value.trim();
+    const unsigned = text.startsWith('-') ? text.slice(1) : text;
+    const [integer, fraction, ...rest] = unsigned.split('.');
+    const digits = (part: string | undefined): boolean =>
+      part !== undefined &&
+      part.length > 0 &&
+      [...part].every((char) => char >= '0' && char <= '9');
+    if (rest.length === 0 && digits(integer) && (fraction === undefined || digits(fraction))) {
+      const parsed = Number(text);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
   }
   return null;
 }

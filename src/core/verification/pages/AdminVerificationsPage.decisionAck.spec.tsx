@@ -21,16 +21,28 @@ const item: VerificationReviewItem = {
   avatar_url: null,
 };
 
+function section(items: VerificationReviewItem[]) {
+  return {
+    items,
+    total: items.length,
+    state: items.length > 0 ? "ready" : "empty",
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  };
+}
+
 const hookState = {
-  pending: [item],
-  approved: [] as VerificationReviewItem[],
-  rejected: [] as VerificationReviewItem[],
-  revoked: [] as VerificationReviewItem[],
+  sections: {
+    pending: section([item]),
+    approved: section([]),
+    rejected: section([]),
+    revoked: section([]),
+  },
   stats: { total: 1, pending: 1, approved: 0, rejected: 0, revoked: 0 },
-  loadingPending: false,
-  loadingApproved: false,
-  loadingRejected: false,
-  loadingRevoked: false,
+  statsState: "ready",
+  refetchStats: vi.fn(),
   isApproving: false,
   isRejecting: false,
   isRevoking: false,

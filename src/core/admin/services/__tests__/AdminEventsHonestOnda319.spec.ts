@@ -135,10 +135,10 @@ describe("AdminEventsService.getAllEvents (319A)", () => {
   it("paginacao invalida lanca antes de consultar", async () => {
     await expect(
       adminEventsService.getAllEvents({ page: 0 }),
-    ).rejects.toThrow(/paginacao invalida/);
+    ).rejects.toThrow(/pagina invalida/);
     await expect(
       adminEventsService.getAllEvents({ limit: Number.NaN }),
-    ).rejects.toThrow(/paginacao invalida/);
+    ).rejects.toThrow(/limite invalido/);
   });
 });
 

@@ -130,7 +130,8 @@ describe("getAlertStatusLabel — SSOT (onda 23)", () => {
     const surfaces = [
       "src/core/community/alerts/components/AlertCard.tsx",
       "src/modules/admin/pages/community-alerts/AdminCommunityAlertBadges.tsx",
-      "src/modules/admin/pages/community-alerts/AdminCommunityAlertsFilters.tsx",
+      // Filtro consome ALERT_STATUS_FILTER_OPTIONS; quem deriva do SSOT e o model.
+      "src/modules/admin/pages/moderationFilters.model.ts",
     ];
     for (const surface of surfaces) {
       const source = fs.readFileSync(

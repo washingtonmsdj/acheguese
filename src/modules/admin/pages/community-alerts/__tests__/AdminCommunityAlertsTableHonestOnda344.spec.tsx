@@ -64,9 +64,12 @@ describe("AdminCommunityAlertsTable onda344", () => {
       page: 1,
       totalPages: 1,
     });
-    expect(screen.getByText("Status desconhecido")).toBeTruthy();
+    // Fallback SSOT fail-closed (getAlertStatusLabel/getAlertCategoryLabel):
+    // desconhecido nao vira Ativo nem celula em branco/slug cru.
+    expect(screen.getByText("Encerrado")).toBeTruthy();
     expect(screen.queryByText("Ativo")).toBeNull();
-    expect(screen.getByText("Categoria desconhecida")).toBeTruthy();
+    expect(screen.getByText("Alerta")).toBeTruthy();
+    expect(screen.queryByText("categoria_nova")).toBeNull();
   });
 
   it("report_count inválido não vira 0 e data inválida não derruba a página", () => {

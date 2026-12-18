@@ -52,6 +52,20 @@ describe("AdminCommunityAlertsService honesto (onda 285)", () => {
     await expect(adminCommunityAlertsService.getAlertsUnderReview()).resolves.toEqual([]);
     const page = await adminCommunityAlertsService.getAllAlerts();
     expect(page).toMatchObject({ data: [], total: 0 });
+    state.result = {
+      data: {
+        total: 0,
+        active: 0,
+        ended: 0,
+        expired: 0,
+        removed: 0,
+        under_review: 0,
+        total_reports: 0,
+        categories: {},
+      },
+      error: null,
+      count: null,
+    };
     const stats = await adminCommunityAlertsService.getStats();
     expect(stats.total).toBe(0);
   });
@@ -67,9 +81,19 @@ describe("AdminCommunityAlertsService honesto (onda 285)", () => {
   });
 
   it("termo bloqueado: mutacao com linha afetada devolve true", async () => {
-    state.result = { data: [{ id: "t1" }], error: null, count: 1 };
+    state.result = {
+      data: [{ id: "t1", term: "x", is_active: true }],
+      error: null,
+      count: 1,
+    };
     await expect(adminCommunityAlertsService.addBlockedTerm("x")).resolves.toBe(true);
+    state.result = { data: [{ id: "t1" }], error: null, count: 1 };
     await expect(adminCommunityAlertsService.removeBlockedTerm("t1")).resolves.toBe(true);
+    state.result = {
+      data: [{ id: "t1", is_active: false }],
+      error: null,
+      count: 1,
+    };
     await expect(adminCommunityAlertsService.toggleBlockedTerm("t1", false)).resolves.toBe(true);
   });
 });

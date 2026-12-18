@@ -229,12 +229,11 @@ export default function AdminOperacoes() {
     // Toggle exibe a INTENCAO configurada; o efetivo exige tambem
     // mobilidade ativa (status exibido ao lado, D24).
     let rollout;
-    let motoboy: boolean;
     try {
-      [rollout, motoboy] = await Promise.all([
-        mobilityRolloutService.getMobilityRolloutForLocation(activeLocationId),
-        mobilityRolloutService.isMotoboyConfiguredEnabled(activeLocationId),
-      ]);
+      rollout =
+        await mobilityRolloutService.getMobilityRolloutForLocation(
+          activeLocationId,
+        );
     } catch (error) {
       // Falha de leitura invalida o baseline: toggles exibidos nao sao
       // estado conhecido e salvar fica bloqueado ate recarregar (Onda 13).
@@ -252,10 +251,12 @@ export default function AdminOperacoes() {
       return;
     }
 
+    // Mesma fonte do estado exibido (rollout efetivo): a segunda leitura
+    // de motoboy devolve padrao em erro e nao pode divergir do model.
     const loaded: LoadedMobilityControls = {
       locationId: activeLocationId,
-      moduleEnabled: rollout?.status === RolloutStatus.ACTIVE,
-      motoboyEnabled: motoboy,
+      moduleEnabled: derived.moduleEnabled,
+      motoboyEnabled: derived.motoboyEnabled,
     };
     setModuleEnabled(loaded.moduleEnabled);
     setMotoboyEnabled(loaded.motoboyEnabled);

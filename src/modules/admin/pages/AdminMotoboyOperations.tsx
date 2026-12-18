@@ -299,16 +299,6 @@ export default function AdminMotoboyOperations() {
     } finally {
       setIsCancelling(false);
     }
-
-    toast({
-      title: "Entrega encerrada",
-      description: "Intervenção registrada com auditoria operacional.",
-    });
-    setIsCancelling(false);
-    setCancelDialogOpen(false);
-    setSelectedDeliveryId(null);
-    setCancelReason("");
-    await refresh(true);
   };
 
   // ── Ação: reencaminhar dispatch ─────────────────────────────────────────────

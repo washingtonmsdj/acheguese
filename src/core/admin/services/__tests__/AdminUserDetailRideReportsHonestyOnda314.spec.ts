@@ -180,6 +180,7 @@ describe("loadRideReports — ack das linhas (onda 314A)", () => {
     ];
     const { reportsMade } =
       await AdminUserDetailService.loadRideReports("user-1");
-    expect(reportsMade[0].reporter_name).toBe("Usuario");
+    expect(reportsMade[0].reporter_name).toBeNull();
+    expect(reportsMade[0].reporter_name).not.toBe("Intruso");
   });
 });

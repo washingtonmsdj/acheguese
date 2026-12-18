@@ -13,7 +13,7 @@ const service = vi.hoisted(() => ({
 vi.mock("@/core/admin/services/AdminMotoboyOperationsService", () => ({
   AdminMotoboyOperationsService: service,
 }));
-vi.mock("@/modules/admin/hooks/useAdminGuard", () => ({
+vi.mock("@/core/admin/hooks/useAdminGuard", () => ({
   useAdminGuard: () => ({ canModerate: true, isChecking: false }),
 }));
 vi.mock("@/shared/hooks/use-toast", () => ({
@@ -52,7 +52,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   service.canCancelOperational.mockReturnValue(true);
   service.canRedispatch.mockReturnValue(true);
-  service.listDeliveries.mockResolvedValue([delivery]);
+  service.listDeliveries.mockResolvedValue({
+    deliveries: [delivery],
+    windowLimit: 100,
+    hasMore: false,
+  });
   service.listStatsRows.mockResolvedValue([{ status: "driver_assigned" }]);
 });
 
@@ -158,7 +162,11 @@ describe("AdminMotoboyOperations onda339", () => {
   it("erro inicial oferece retry e recupera a fila", async () => {
     service.listDeliveries
       .mockRejectedValueOnce(new Error("rede"))
-      .mockResolvedValue([delivery]);
+      .mockResolvedValue({
+        deliveries: [delivery],
+        windowLimit: 100,
+        hasMore: false,
+      });
     render(<AdminMotoboyOperations />);
     fireEvent.click(
       await screen.findByRole("button", { name: /Tentar novamente/ }),

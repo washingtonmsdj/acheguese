@@ -19,9 +19,15 @@ export interface CityMetadataFormValues {
   area_km2: number | null;
 }
 
+// Campos opcionais nos dois ramos: com `strict: false` o TS nao estreita
+// a union pelo discriminante (mesmo padrao de TerritorialGroupFormParse).
 export type CityMetadataFormResult =
-  | { ok: true; values: CityMetadataFormValues & Partial<CityMetadata> }
-  | { ok: false; error: string };
+  | {
+      ok: true;
+      values: CityMetadataFormValues & Partial<CityMetadata>;
+      error?: undefined;
+    }
+  | { ok: false; error: string; values?: undefined };
 
 const COUNT_FIELDS = [
   ["population", "Populacao"],

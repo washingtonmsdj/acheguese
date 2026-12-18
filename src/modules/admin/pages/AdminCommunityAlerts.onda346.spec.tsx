@@ -113,7 +113,7 @@ describe("AdminCommunityAlerts — diálogo de remoção amarrado ao alvo (onda 
     expect(reasonBox().value).toBe("spam confirmado");
 
     // Ack: fecha; abrir outro alvo não herda o motivo anterior.
-    service.removeAlert.mockResolvedValueOnce(undefined);
+    service.removeAlert.mockResolvedValueOnce(true);
     fireEvent.click(screen.getByRole("button", { name: "Remover Alerta" }));
     await waitFor(() => expect(screen.queryByPlaceholderText("Motivo da remocao...")).toBeNull());
     expect(service.removeAlert).toHaveBeenLastCalledWith("alert-a", "spam confirmado");

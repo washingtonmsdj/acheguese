@@ -59,6 +59,10 @@ function isDateString(value: unknown): value is string {
   return isNonEmptyString(value) && Number.isFinite(Date.parse(value));
 }
 
+function isNullableDateString(value: unknown): value is string | null {
+  return value === null || isDateString(value);
+}
+
 function assertProfileId(profileId: unknown): asserts profileId is string {
   if (!isNonEmptyString(profileId) || profileId !== profileId.trim()) {
     throw new Error("Invalid profile verification profile_id");
@@ -114,7 +118,7 @@ function parseVerification(
     !isNullableString(notes) ||
     !isNullableString(review_reason) ||
     !isDateString(submitted_at) ||
-    !(reviewed_at === null || isDateString(reviewed_at)) ||
+    !isNullableDateString(reviewed_at) ||
     !isNullableString(reviewed_by) ||
     !isDateString(created_at) ||
     !isDateString(updated_at)

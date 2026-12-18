@@ -12,10 +12,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table";
+import { getAlertCategoryLabel } from "@/core/community/alerts";
 import { getAlertStatusBadge } from "./AdminCommunityAlertBadges";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
 import {
-  alertCategoryLabel,
   alertCreatedAt,
   alertDescriptionLabel,
   alertLocationLabel,
@@ -81,7 +81,7 @@ export function AdminCommunityAlertsTable({
               </TableHeader>
               <TableBody>
                 {state.rows.map((alert) => {
-                  const category = alertCategoryLabel(alert.category);
+                  const category = getAlertCategoryLabel(alert.category);
                   const location = alertLocationLabel(alert);
                   const description = alertDescriptionLabel(alert);
                   const reportCount = alertReportCount(alert.report_count);

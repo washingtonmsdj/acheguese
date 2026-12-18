@@ -171,7 +171,7 @@ describe("AdminEventsService.getAllEvents — onda 297B", () => {
   it("count exato ausente com linhas lanca (nunca Total: 0)", async () => {
     store.listPayload = { data: [eventRow], error: null, count: null };
     await expect(adminEventsService.getAllEvents({})).rejects.toThrow(
-      /total nao retornado/,
+      /total nao provado/,
     );
   });
 

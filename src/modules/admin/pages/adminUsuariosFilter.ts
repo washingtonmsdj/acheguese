@@ -1,39 +1,18 @@
-import type {
-  AdminUser,
-  AdminUserListResult,
+import {
+  matchesAdminUserFilter,
+  type AdminUser,
+  type AdminUserFilter,
+  type AdminUserListResult,
 } from "@/core/admin/services/AdminUserService";
 
-export type AdminUserFilter = "all" | "verified" | "suspended" | "admin";
-
-export interface AdminUserFilterCounts {
-  verified: number;
-  suspended: number;
-  admins: number;
-}
-
-const ADMIN_ROLES = new Set(["admin", "super_admin"]);
-
-export function matchesAdminUserFilter(
-  user: AdminUser,
-  filter: AdminUserFilter,
-): boolean {
-  if (filter === "verified") return user.primary_profile.verified;
-  if (filter === "suspended") return user.primary_profile.is_suspended;
-  if (filter === "admin") return user.roles.some((role) => ADMIN_ROLES.has(role));
-  return true;
-}
-
-export function countAdminUsersByFilter(
-  users: AdminUser[],
-): AdminUserFilterCounts {
-  return {
-    verified: users.filter((user) => matchesAdminUserFilter(user, "verified"))
-      .length,
-    suspended: users.filter((user) => matchesAdminUserFilter(user, "suspended"))
-      .length,
-    admins: users.filter((user) => matchesAdminUserFilter(user, "admin")).length,
-  };
-}
+// Predicado/contagens vivem no AdminUserService (regra de negocio fora
+// da pagina); aqui fica so a coleta exaustiva + paginacao do filtro.
+export {
+  countAdminUsersByFilter,
+  matchesAdminUserFilter,
+  type AdminUserFilter,
+  type AdminUserFilterCounts,
+} from "@/core/admin/services/AdminUserService";
 
 function assertFilterableUser(user: AdminUser): void {
   if (

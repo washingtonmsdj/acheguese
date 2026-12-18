@@ -26,11 +26,27 @@ export interface TerritorialGroupFormPayload {
   member_location_ids: string[];
 }
 
+// Campos opcionais nos dois ramos: com `strict: false` o TS nao estreita
+// a union pelo discriminante, e `parsed.reason`/`parsed.payload` precisam
+// existir no tipo (o ramo errado fica `undefined`, nunca inventado).
 export type TerritorialGroupFormParse =
-  | { ok: true; payload: TerritorialGroupFormPayload }
-  | { ok: false; reason: string };
+  | { ok: true; payload: TerritorialGroupFormPayload; reason?: undefined }
+  | { ok: false; reason: string; payload?: undefined };
 
-const CANONICAL_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Slug canonico sem regex de quantificador aninhado (lint de seguranca):
+// segmentos [a-z0-9]+ separados por hifen simples, sem vazio nas pontas.
+function isCanonicalSlug(slug: string): boolean {
+  return slug
+    .split("-")
+    .every(
+      (part) =>
+        part.length > 0 &&
+        [...part].every(
+          (char) =>
+            (char >= "a" && char <= "z") || (char >= "0" && char <= "9"),
+        ),
+    );
+}
 
 export function parseTerritorialGroupForm(
   input: TerritorialGroupFormInput,
@@ -40,7 +56,7 @@ export function parseTerritorialGroupForm(
 
   const slug = input.slug.trim();
   if (!slug) return { ok: false, reason: "Slug e obrigatorio" };
-  if (!CANONICAL_SLUG.test(slug)) {
+  if (!isCanonicalSlug(slug)) {
     return {
       ok: false,
       reason: "Slug invalido: use letras minusculas, numeros e hifens simples entre palavras",

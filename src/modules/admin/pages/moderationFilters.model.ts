@@ -1,4 +1,8 @@
-import type { AlertStatus } from "@/core/community/alerts/domain/types";
+import { getAlertStatusLabel } from "@/core/community/alerts/config/alertConfig";
+import {
+  ALERT_STATUS_VALUES,
+  type AlertStatus,
+} from "@/core/community/alerts/domain/types";
 
 /**
  * Modelo puro dos filtros de moderação (issues/alertas comunitários).
@@ -28,19 +32,13 @@ export function hasActiveModerationFilters(
 }
 
 /**
- * Status de alerta não tem labels no SSOT de config; o Record tipado pelo
- * domínio garante exaustividade em compilação se um status novo surgir.
+ * Opcoes do filtro derivadas da lista runtime do dominio e do label SSOT
+ * (getAlertStatusLabel): nenhuma enumeracao/label local para divergir.
  */
-const ALERT_STATUS_FILTER_LABELS: Record<AlertStatus, string> = {
-  ativo: "Ativo",
-  encerrado: "Encerrado",
-  expirado: "Expirado",
-  removido: "Removido",
-};
-
 export const ALERT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   value: AlertStatus;
   label: string;
-}> = (
-  Object.entries(ALERT_STATUS_FILTER_LABELS) as Array<[AlertStatus, string]>
-).map(([value, label]) => ({ value, label }));
+}> = ALERT_STATUS_VALUES.map((value) => ({
+  value,
+  label: getAlertStatusLabel(value),
+}));

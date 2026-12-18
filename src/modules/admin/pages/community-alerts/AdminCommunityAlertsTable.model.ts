@@ -1,8 +1,3 @@
-import {
-  ALERT_CATEGORY_LABELS,
-  type AlertCategory,
-} from "@/core/community/alerts";
-import { getRecordValue } from "@/shared/utils/recordLookup";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
 
 export interface AlertsPageData {
@@ -28,13 +23,6 @@ export function deriveAlertsTableState(
   }
   if (alertsData.data.length === 0) return { kind: "empty" };
   return { kind: "ready", rows: alertsData.data };
-}
-
-export function alertCategoryLabel(category: AlertCategory): string {
-  return (
-    getRecordValue(ALERT_CATEGORY_LABELS, category) ??
-    "Categoria desconhecida"
-  );
 }
 
 /** Contagem só é fato se for inteiro >= 0; NaN/negativo/fração não viram 0. */

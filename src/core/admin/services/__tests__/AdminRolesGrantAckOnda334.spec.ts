@@ -11,7 +11,6 @@ vi.mock("@/integrations/supabase", () => ({
 }));
 
 import { adminRolesService } from "../AdminRolesService";
-import { canCloseRoleMutationDialog } from "@/modules/admin/pages/adminRolesMutationState";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const EXPIRES_AT = "2027-01-15T12:00:00.000Z";
@@ -138,9 +137,3 @@ describe("AdminRolesService.renewRole — ack de expiracao normalizado (onda 334
   });
 });
 
-describe("dialogos de role em voo (onda 334)", () => {
-  it("nao fecha enquanto a mutacao esta pendente", () => {
-    expect(canCloseRoleMutationDialog(true)).toBe(false);
-    expect(canCloseRoleMutationDialog(false)).toBe(true);
-  });
-});

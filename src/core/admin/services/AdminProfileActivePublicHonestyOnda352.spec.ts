@@ -82,8 +82,16 @@ describe("onda352 ativo/publico desconhecidos nao sao inventados", () => {
       expect(issues).not.toContain("public_without_username");
       expect(issues).not.toContain("public_unverified");
     }
+    // Verificado desconhecido tambem nao vira "nao verificado".
+    expect(
+      buildIdentityIssues({
+        profile: { is_public: true, is_active: true },
+        accountProfileCount: 1,
+        hasNotificationSettings: true,
+      }),
+    ).not.toContain("public_unverified");
     const proven = buildIdentityIssues({
-      profile: { is_public: true, is_active: true },
+      profile: { is_public: true, is_active: true, is_verified: false },
       accountProfileCount: 1,
       hasNotificationSettings: true,
     });
