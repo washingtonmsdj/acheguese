@@ -842,18 +842,30 @@ export class PublicSnapshotRpcService {
         rpcParams,
       );
 
+<<<<<<< ours
       // Erro != ausente: falha RPC/PostgREST propaga (mesmo contrato do
       // snapshot gastronomia); null fica só para ausência confirmada.
+=======
+      // Erro de RPC nao e empresa inexistente: null e reservado ao
+      // "nao encontrado" provado (data null sem erro), senao a tela
+      // mostra 404 falso para falha de rede/servidor. Mesmo contrato
+      // do snapshot de gastronomia.
+>>>>>>> theirs
       if (error) {
         logger.warn("[PublicSnapshotRpcService] business snapshot RPC failed", error);
         throw error;
       }
+<<<<<<< ours
+=======
+
+>>>>>>> theirs
       if (!data) return null;
 
       const snapshot = parseBusinessSnapshot(data);
       if (!snapshot) {
+        // Payload corrompido tambem nao prova inexistencia.
         logger.warn("[PublicSnapshotRpcService] Invalid business snapshot payload");
-        return null;
+        throw new Error("Não foi possível carregar a empresa.");
       }
 
       return attachAuthenticatedBusinessContact(snapshot);
@@ -861,7 +873,11 @@ export class PublicSnapshotRpcService {
       logger.warn("[PublicSnapshotRpcService] business snapshot RPC failed", error);
       throw error instanceof Error
         ? error
+<<<<<<< ours
         : new Error("Não foi possível carregar a empresa pública.");
+=======
+        : new Error("Não foi possível carregar a empresa.");
+>>>>>>> theirs
     }
   }
 
@@ -891,8 +907,9 @@ export class PublicSnapshotRpcService {
 
       const snapshot = parseGastronomySnapshot(data);
       if (!snapshot) {
+        // Payload corrompido nao prova inexistencia (404 falso).
         logger.warn("[PublicSnapshotRpcService] Invalid gastronomy snapshot payload");
-        return null;
+        throw new Error("Não foi possível carregar o cardápio público.");
       }
 
       // Delivery declarado no business (modos) sem profile: nao inventa

@@ -30,7 +30,11 @@ import {
   sanitizeEmail,
   sanitizePhone,
 } from "@/shared/utils/sanitization";
+<<<<<<< ours
 import { businessHoursRecordToRows } from "@/shared/validation/businessHoursShape";
+=======
+import { isValidBusinessId } from "./validators";
+>>>>>>> theirs
 import { toBusinessData } from "./business.mappers";
 import { BusinessUrlService } from "./BusinessUrlService";
 import { getBusinessById } from "./business.queries";
@@ -80,16 +84,48 @@ function sanitizeOptionalText(value: unknown): string | undefined {
   return sanitized || undefined;
 }
 
+// Contato/link nao pode sumir em silencio: valor nao-vazio que o
+// sanitize descartaria (site sem https://, e-mail/telefone invalido)
+// volta cru para o schema recusar com erro visivel. Antes o salvar
+// "funcionava", o campo gravava vazio e o gestor via sucesso falso.
+function preserveRawWhenSanitizeDrops(
+  value: unknown,
+  sanitized: string | undefined,
+): string | undefined {
+  if (sanitized !== undefined) return sanitized;
+  if (typeof value !== "string") return undefined;
+  const raw = value.trim();
+  return raw === "" ? undefined : raw;
+}
+
 function sanitizeOptionalUrlValue(value: unknown): string | undefined {
-  return typeof value === "string" ? sanitizeUrl(value) : undefined;
+  return preserveRawWhenSanitizeDrops(
+    value,
+    typeof value === "string" ? sanitizeUrl(value) : undefined,
+  );
 }
 
 function sanitizeOptionalEmailValue(value: unknown): string | undefined {
-  return typeof value === "string" ? sanitizeEmail(value) : undefined;
+  return preserveRawWhenSanitizeDrops(
+    value,
+    typeof value === "string" ? sanitizeEmail(value) : undefined,
+  );
 }
 
 function sanitizeOptionalPhoneValue(value: unknown): string | undefined {
-  return typeof value === "string" ? sanitizePhone(value) : undefined;
+  return preserveRawWhenSanitizeDrops(
+    value,
+    typeof value === "string" ? sanitizePhone(value) : undefined,
+  );
+}
+
+// Rede social vai crua (so trim) para o schema validar contra o SSOT
+// de link publico; sanitizeString apagava "javascript:"/<> e
+// transformava lixo em handle aparentemente valido.
+function sanitizeOptionalSocialValue(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const raw = value.trim();
+  return raw === "" ? undefined : raw;
 }
 
 function sanitizeOptionalStringArray(value: unknown): string[] | undefined {
@@ -127,8 +163,8 @@ function sanitizeAndValidateInput(
     whatsapp: sanitizeOptionalPhoneValue(input.whatsapp),
     email: sanitizeOptionalEmailValue(input.email),
     website: sanitizeOptionalUrlValue(input.website),
-    instagram: sanitizeOptionalText(input.instagram),
-    facebook: sanitizeOptionalText(input.facebook),
+    instagram: sanitizeOptionalSocialValue(input.instagram),
+    facebook: sanitizeOptionalSocialValue(input.facebook),
     address_id: sanitizeOptionalText(input.address_id),
     location_id: sanitizeOptionalText(input.location_id),
     city: sanitizeOptionalText(input.city),

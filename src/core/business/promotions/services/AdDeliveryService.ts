@@ -28,14 +28,6 @@ export class AdDeliveryService {
     const context = await this.contextService.buildContext(fallbackLocationId);
     return this.eligibilityService.resolve(placement_key, context);
   }
-
-  hasActiveLocation(): boolean {
-    return this.contextService.hasActiveLocation();
-  }
-
-  getActiveLocationId(): string | null {
-    return this.contextService.getActiveLocationId();
-  }
 }
 
 export const adDeliveryService = new AdDeliveryService();

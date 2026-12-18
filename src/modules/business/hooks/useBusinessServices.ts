@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { BusinessService } from "@/core/business/services/BusinessService";
+<<<<<<< ours
 import type { BusinessCatalogItem } from "@/core/business/services/businessCatalogService";
 import type { Service } from "@/modules/business/types";
 
@@ -62,4 +63,60 @@ export function useBusinessServices(
     error: query.error,
     refetch: query.refetch,
   };
+=======
+import type { Service } from "@/modules/business/types";
+import { logger } from "@/shared/utils/logger";
+
+export function useBusinessServices(businessId: string | undefined) {
+  const [services, setServices] = useState<Service[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchServices() {
+      if (!businessId) {
+        setServices([]);
+        setError(null);
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setError(null);
+      try {
+        const data = await BusinessService.getServices(businessId);
+        if (cancelled) return;
+        // Colunas reais de `business_services`: business_id / is_active.
+        setServices(
+          data.map((item) => ({
+            id: item.id,
+            name: item.name,
+            description: item.description ?? null,
+            price: item.price ?? null,
+            duration: item.duration != null ? String(item.duration) : null,
+            business_id: item.business_id,
+            active: item.is_active,
+          })),
+        );
+      } catch (err) {
+        if (cancelled) return;
+        // Erro ≠ vazio: expõe o erro em vez de fingir "sem serviços".
+        logger.error("Erro na busca de serviços:", err);
+        setServices([]);
+        setError(err instanceof Error ? err : new Error(String(err)));
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    fetchServices();
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId]);
+
+  return { services, isLoading, error };
+>>>>>>> theirs
 }

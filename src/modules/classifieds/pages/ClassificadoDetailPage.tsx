@@ -24,7 +24,7 @@ import { useSessionContext } from "@/core/session";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { useClassificadoDetail } from "@/modules/classifieds/hooks/useClassificadoDetail";
 import { useClassifiedFavorite } from "@/modules/classifieds/hooks/useClassifiedFavorite";
-import { useClassificados } from "@/core/classifieds/hooks/useClassificados";
+import { useRelatedClassifieds } from "@/modules/classifieds/hooks/useRelatedClassifieds";
 import { useSellerAds } from "@/modules/classifieds/hooks/useSellerAds";
 import { getCategoryLabel } from "@/modules/classifieds/constants/categories";
 import {
@@ -92,8 +92,18 @@ export default function ClassificadoDetailPage({
     id!,
   );
 
-  const { classificados: relacionados } = useClassificados({
-    filters: { category: classificado?.categoria, sortBy: "recente" },
+  const {
+    relacionados: anunciosRelacionados,
+    total: relacionadosTotal,
+    isLoading: relacionadosLoading,
+    isFetchingNextPage: relacionadosLoadingMore,
+    hasNextPage: relacionadosHasMore,
+    error: relacionadosError,
+    fetchNextPage: fetchMoreRelacionados,
+    refetch: refetchRelacionados,
+  } = useRelatedClassifieds({
+    category: classificado?.categoria,
+    excludeId: id,
   });
 
   const { sellerAds } = useSellerAds(classificado?.vendedor?.id, id);
@@ -141,10 +151,6 @@ export default function ClassificadoDetailPage({
       });
     },
   });
-
-  const anunciosRelacionados = relacionados
-    .filter((ad) => ad.id !== id)
-    .slice(0, 4);
 
   const nextImg = useCallback(() => {
     if (!classificado?.fotos?.length) return;
@@ -752,8 +758,12 @@ export default function ClassificadoDetailPage({
           </motion.section>
         )}
 
-        {/* -- Related ads ------------------------------- */}
-        {anunciosRelacionados.length > 0 && (
+        {/* -- Related ads (onda 282: cursor + total honesto) -- */}
+        {classificado?.categoria &&
+          (relacionadosLoading ||
+            relacionadosError ||
+            anunciosRelacionados.length > 0 ||
+            relacionadosTotal === 0) && (
           <motion.section
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -763,6 +773,12 @@ export default function ClassificadoDetailPage({
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base sm:text-lg font-bold text-foreground">
                 Anúncios Relacionados
+                {relacionadosTotal !== null && relacionadosTotal > 0 && (
+                  <span className="ml-2 text-xs font-medium text-muted-foreground">
+                    Mostrando {anunciosRelacionados.length} de{" "}
+                    {relacionadosTotal}
+                  </span>
+                )}
               </h2>
               <Button
                 variant="ghost"
@@ -773,19 +789,81 @@ export default function ClassificadoDetailPage({
                 Ver todos <ExternalLink className="h-3 w-3 ml-1" />
               </Button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {anunciosRelacionados.map((ad, i) => (
-                <MiniAdCard
-                  key={ad.id}
-                  ad={ad}
-                  index={i}
-                  onClick={() => {
-                    const publicUrl = buildAdUrl(ad);
-                    if (publicUrl) navigate(publicUrl);
-                  }}
-                />
-              ))}
-            </div>
+            {relacionadosLoading ? (
+              <div
+                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"
+                aria-busy="true"
+                aria-label="Carregando anúncios relacionados"
+              >
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-40 rounded-xl" />
+                ))}
+              </div>
+            ) : relacionadosError && anunciosRelacionados.length === 0 ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"
+              >
+                <p className="font-medium text-foreground">
+                  Não foi possível carregar os anúncios relacionados.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => void refetchRelacionados()}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : anunciosRelacionados.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhum outro anúncio nesta categoria por aqui ainda.
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {anunciosRelacionados.map((ad, i) => (
+                    <MiniAdCard
+                      key={ad.id}
+                      ad={ad}
+                      index={i}
+                      onClick={() => {
+                        const publicUrl = buildAdUrl(ad);
+                        if (publicUrl) navigate(publicUrl);
+                      }}
+                    />
+                  ))}
+                </div>
+                {relacionadosError && (
+                  <p role="alert" className="mt-3 text-sm text-destructive">
+                    Não foi possível carregar mais anúncios.{" "}
+                    <button
+                      type="button"
+                      className="font-medium underline"
+                      onClick={() => void fetchMoreRelacionados()}
+                    >
+                      Tentar novamente
+                    </button>
+                  </p>
+                )}
+                {relacionadosHasMore && (
+                  <div className="mt-4 flex justify-center">
+                    <Button
+                      variant="outline"
+                      disabled={relacionadosLoadingMore}
+                      onClick={() => void fetchMoreRelacionados()}
+                    >
+                      {relacionadosLoadingMore
+                        ? "Carregando…"
+                        : relacionadosTotal !== null
+                          ? `Carregar mais (${relacionadosTotal - anunciosRelacionados.length} restantes)`
+                          : "Carregar mais"}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
           </motion.section>
         )}
 

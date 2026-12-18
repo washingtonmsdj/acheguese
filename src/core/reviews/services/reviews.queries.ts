@@ -42,6 +42,11 @@ function normalizeLimit(limit: number, maximum = 100): number {
   return Math.min(Math.max(Math.trunc(limit), 1), maximum);
 }
 
+function normalizeOffset(offset: number): number {
+  if (!Number.isFinite(offset)) return 0;
+  return Math.max(Math.trunc(offset), 0);
+}
+
 function normalizeReviewWithProfiles(
   row: ReviewWithProfilesRow,
 ): ReviewWithProfiles {
@@ -70,23 +75,68 @@ function emptyDistribution(): Record<number, number> {
   return { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 }
 
-function parseReviewStats(value: unknown): ReviewStats {
-  const record =
-    value && typeof value === "object"
-      ? (value as Record<string, unknown>)
-      : {};
-  const rawDistribution =
-    record.distribution && typeof record.distribution === "object"
-      ? (record.distribution as Record<string, unknown>)
-      : {};
-  const distribution = emptyDistribution();
+/**
+ * Estatisticas de avaliacao (onda 288A empresas2): a RPC
+ * get_profile_review_stats (20260715094000) sempre devolve o objeto
+ * completo — total = count(*), average = round(avg(rating), 1) com
+ * COALESCE 0 sem linhas, e distribution 1..5 somando o total.
+ * Resposta nula/malformada/inconsistente nao e "sem avaliacoes":
+ * converter ausencia em zero afirmava reputacao vazia que a leitura
+ * nao provou (erro != vazio). Sem avaliacao de verdade e o zero
+ * explicito e consistente da propria RPC.
+ */
+function invalidReviewStats(): never {
+  throw new Error("Profile review stats command returned an invalid response");
+}
 
-  for (let rating = 1; rating <= 5; rating += 1) {
-    distribution[rating] = Number(rawDistribution[String(rating)] ?? 0);
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function parseReviewStats(value: unknown): ReviewStats {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    invalidReviewStats();
+  }
+  const record = value as Record<string, unknown>;
+  const rawDistribution = record.distribution;
+  if (
+    !rawDistribution ||
+    typeof rawDistribution !== "object" ||
+    Array.isArray(rawDistribution)
+  ) {
+    invalidReviewStats();
   }
 
-  const total = Number(record.total ?? 0);
-  const average = Number(record.average ?? 0);
+  const distribution = emptyDistribution();
+  let distributionTotal = 0;
+  let weightedTotal = 0;
+  for (let rating = 1; rating <= 5; rating += 1) {
+    const count = (rawDistribution as Record<string, unknown>)[
+      String(rating)
+    ];
+    if (!isCount(count)) invalidReviewStats();
+    distribution[rating] = count;
+    distributionTotal += count;
+    weightedTotal += rating * count;
+  }
+
+  const total = record.total;
+  const average = record.average;
+  if (!isCount(total) || total !== distributionTotal) invalidReviewStats();
+  if (typeof average !== "number" || !Number.isFinite(average)) {
+    invalidReviewStats();
+  }
+  if (total === 0) {
+    if (average !== 0) invalidReviewStats();
+  } else if (
+    average < 1 ||
+    average > 5 ||
+    Math.abs(average - weightedTotal / total) > 0.05 + 1e-9
+  ) {
+    // A RPC arredonda a media para 1 casa: divergencia maior que
+    // meia casa nao veio da distribuicao devolvida.
+    invalidReviewStats();
+  }
 
   return {
     total,
@@ -153,8 +203,10 @@ export async function getReviewsForProfile(
   profileId: string,
   type: ReviewType,
   limit = 50,
+  offset = 0,
 ): Promise<ReviewWithProfiles[]> {
   const boundedLimit = normalizeLimit(limit);
+  const boundedOffset = normalizeOffset(offset);
   const { data, error } = await supabase
     .from("reviews")
     .select(REVIEW_WITH_PROFILES_COLUMNS)
@@ -163,13 +215,14 @@ export async function getReviewsForProfile(
     .eq("status", "active")
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .limit(boundedLimit);
+    .range(boundedOffset, boundedOffset + boundedLimit - 1);
 
   if (error) {
     failQuery("getReviewsForProfile", error, {
       profileId,
       type,
       limit: boundedLimit,
+      offset: boundedOffset,
     });
   }
 
@@ -182,8 +235,10 @@ export async function getReviewsByReviewer(
   reviewerProfileId: string,
   type: ReviewType,
   limit = 50,
+  offset = 0,
 ): Promise<ReviewWithProfiles[]> {
   const boundedLimit = normalizeLimit(limit);
+  const boundedOffset = normalizeOffset(offset);
   const { data, error } = await supabase
     .from("reviews")
     .select(REVIEW_WITH_PROFILES_COLUMNS)
@@ -192,13 +247,14 @@ export async function getReviewsByReviewer(
     .eq("status", "active")
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .limit(boundedLimit);
+    .range(boundedOffset, boundedOffset + boundedLimit - 1);
 
   if (error) {
     failQuery("getReviewsByReviewer", error, {
       reviewerProfileId,
       type,
       limit: boundedLimit,
+      offset: boundedOffset,
     });
   }
 
@@ -217,7 +273,11 @@ export async function getReviewStats(
   });
 
   if (error) failQuery("getReviewStats", error, { profileId, type });
-  return parseReviewStats(data);
+  try {
+    return parseReviewStats(data);
+  } catch (parseError) {
+    return failQuery("getReviewStats", parseError, { profileId, type });
+  }
 }
 
 export async function getReviewCount(

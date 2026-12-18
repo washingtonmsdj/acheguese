@@ -5,17 +5,46 @@ import { BusinessFavoriteService } from '@/core/business/services/BusinessFavori
 import { businessFavoriteKeys } from '@/core/favorites/businessFavoriteKeys';
 import { logger } from '@/shared/utils/logger';
 
+/**
+ * Estado de favorito so e conhecido com leitura provada (ou anonimo, que nao
+ * pode favoritar). Loading/erro nunca viram "nao favoritado": o toggle e
+ * fail-closed e o sucesso so e anunciado quando o RPC confirma exatamente o
+ * estado pedido.
+ */
+async function setFavoriteConfirmed(
+  businessDataId: string,
+  desired: boolean,
+): Promise<boolean> {
+  const confirmed = await BusinessFavoriteService.setFavorite(
+    businessDataId,
+    desired,
+  );
+  if (confirmed !== desired) {
+    throw new Error(
+      'O servidor nao confirmou o estado de favorito solicitado',
+    );
+  }
+  return confirmed;
+}
+
 export function useCanonicalBusinessFavorite(
   businessDataId: string | undefined,
 ) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
+  const enabled = Boolean(businessDataId && userId);
 
   const {
+<<<<<<< ours
     data: isFavorite = false,
     isPending: isCheckPending,
     isError: favoriteError,
+=======
+    data,
+    error: favoriteError,
+    isLoading: favoriteLoading,
+>>>>>>> theirs
     refetch: refetchFavorite,
   } = useQuery({
     queryKey: businessFavoriteKeys.status(userId || '', businessDataId || ''),
@@ -23,17 +52,24 @@ export function useCanonicalBusinessFavorite(
       if (!businessDataId || !userId) return false;
       return BusinessFavoriteService.isFavorited(businessDataId);
     },
-    enabled: Boolean(businessDataId && userId),
+    enabled,
     staleTime: 30 * 1000,
   });
 
+  // null = desconhecido (sem empresa, carregando ou erro sem dado provado).
+  const isFavorite: boolean | null = !businessDataId
+    ? null
+    : !userId
+      ? false
+      : (data ?? null);
+
   const { mutateAsync: toggleMutation, isPending } = useMutation({
     mutationFn: async () => {
-      if (!businessDataId || !userId) {
+      if (!businessDataId || !userId || isFavorite === null) {
         throw new Error('Usuario ou empresa indisponivel para favorito');
       }
 
-      return BusinessFavoriteService.setFavorite(businessDataId, !isFavorite);
+      return setFavoriteConfirmed(businessDataId, !isFavorite);
     },
     onSuccess: (nextIsFavorite) => {
       if (!businessDataId || !userId) return;
@@ -79,9 +115,17 @@ export function useCanonicalBusinessFavorite(
       toast.error('Faca login para favoritar');
       return null;
     }
+<<<<<<< ours
     if (favoriteUnknown) {
       toast.error('Nao foi possivel confirmar seu favorito. Tente novamente.');
       void refetchFavorite();
+=======
+    if (isFavorite === null || isPending) {
+      toast.error(
+        'Nao foi possivel confirmar o estado de favorito. Tente novamente.',
+      );
+      if (favoriteError) void refetchFavorite();
+>>>>>>> theirs
       return null;
     }
 
@@ -90,10 +134,16 @@ export function useCanonicalBusinessFavorite(
 
   return {
     isFavorite,
+    favoriteError,
+    retryFavorite: refetchFavorite,
     toggleFavorite,
+<<<<<<< ours
     loading: isPending || favoriteUnknown,
     favoriteError,
     refetchFavorite,
+=======
+    loading: isPending || (enabled && favoriteLoading),
+>>>>>>> theirs
   };
 }
 
@@ -101,9 +151,11 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
+  const enabled = Boolean(userId && businessDataIds.length > 0);
 
   const {
-    data: favorites = [],
+    data,
+    error: favoritesError,
     isLoading,
     isFetching,
     isPending: isCheckPending,
@@ -115,9 +167,15 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
       if (!userId) return [];
       return BusinessFavoriteService.getFavoriteIdsForBusinesses(businessDataIds);
     },
-    enabled: Boolean(userId && businessDataIds.length > 0),
+    enabled,
     staleTime: 60 * 1000,
   });
+
+  const favorites = data ?? [];
+  // Sem leitura provada (loading/erro) ou fora da lista consultada, o estado
+  // de uma empresa e desconhecido e o toggle nao grava as cegas.
+  const favoritesStatus: 'known' | 'unknown' =
+    !userId || data !== undefined ? 'known' : 'unknown';
 
   const { mutateAsync: toggleMutation, isPending } = useMutation({
     mutationFn: async (businessDataId: string) => {
@@ -125,7 +183,7 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
         throw new Error('Faca login para favoritar');
       }
 
-      return BusinessFavoriteService.setFavorite(
+      return setFavoriteConfirmed(
         businessDataId,
         !favorites.includes(businessDataId),
       );
@@ -163,8 +221,14 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
     },
   });
 
-  const isFavorite = (businessDataId: string | undefined) =>
-    Boolean(businessDataId && favorites.includes(businessDataId));
+  const isFavorite = (businessDataId: string | undefined): boolean | null => {
+    if (!businessDataId) return null;
+    if (!userId) return false;
+    if (favoritesStatus !== 'known' || !businessDataIds.includes(businessDataId)) {
+      return null;
+    }
+    return favorites.includes(businessDataId);
+  };
 
   // Idem ao singular: lista desconhecida (pendente/falha) nao e "nenhum
   // favorito"; alternar a partir dela reafirma em vez de desfavoritar.
@@ -177,9 +241,17 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
       toast.error('Faca login para favoritar');
       return null;
     }
+<<<<<<< ours
     if (favoritesUnknown) {
       toast.error('Nao foi possivel confirmar seus favoritos. Tente novamente.');
       void refetch();
+=======
+    if (isFavorite(businessDataId) === null || isPending) {
+      toast.error(
+        'Nao foi possivel confirmar o estado de favorito. Tente novamente.',
+      );
+      if (favoritesError) void refetch();
+>>>>>>> theirs
       return null;
     }
 
@@ -188,7 +260,14 @@ export function useCanonicalBusinessFavorites(businessDataIds: string[] = []) {
 
   return {
     favorites,
+<<<<<<< ours
     loading: isLoading || isFetching || isPending || favoritesUnknown,
+=======
+    favoritesStatus,
+    favoritesError,
+    retryFavorites: refetch,
+    loading: isLoading || isFetching || isPending,
+>>>>>>> theirs
     isFavorite,
     toggleFavorite,
     favoritesError,

@@ -3,13 +3,14 @@ import {
   ArrowRight,
   MapPin,
   MapPinned,
+  CheckCircle2,
   ShieldCheck,
   Sparkles,
+  Star,
 } from "lucide-react";
 import { MapLibreAdapter } from "@/core/maps/components/v3/MapLibreAdapter";
 import { DEFAULT_TILE_STYLE } from "@/core/maps/providers/MapProvider";
 import { cn } from "@/shared/utils/cn";
-import { HERO_BADGES, HERO_TRUST_ITEMS } from "../utils";
 import type { EmpresasHeroSectionProps } from "./types";
 
 function HeroBackdrop() {
@@ -63,11 +64,6 @@ function HeroBackdrop() {
   );
 }
 
-const MOBILE_TRUST_PILLS = [
-  "Moradores recomendam",
-  "Empresas verificadas",
-  "Atendimento no bairro",
-] as const;
 
 export function EmpresasHeroSection({
   territoryName,
@@ -84,6 +80,27 @@ export function EmpresasHeroSection({
   onOpenLocationDialog,
   onOpenBusiness,
 }: EmpresasHeroSectionProps) {
+  // Confiança só é prometida quando o sinal existe na vitrine carregada:
+  // sem empresa verificada/recomendada/avaliada, nenhum selo afirma que há.
+  const hasVerified = businesses.some((business) => business.is_verified);
+  const hasRecommendations = businesses.some(
+    (business) => business.neighborRecs > 0,
+  );
+  const hasReviews = businesses.some((business) => business.reviews > 0);
+  const trustPills = [
+    ...(hasRecommendations ? ["Moradores recomendam"] : []),
+    ...(hasVerified ? ["Empresas verificadas"] : []),
+    ...(hasReviews ? ["Avaliações públicas"] : []),
+  ];
+  const trustItems = [
+    ...(hasVerified
+      ? ["Empresas com selo de verificação pública na vitrine."]
+      : []),
+    ...(hasRecommendations
+      ? ["Recomendações de moradores do bairro."]
+      : []),
+    ...(hasReviews ? ["Avaliações públicas nos perfis."] : []),
+  ];
   return (
     <section className="mx-auto w-full max-w-7xl px-4 pb-4 sm:px-6">
       <div className="grid overflow-hidden rounded-[28px] border border-territory-on-image/10 bg-territory-image-overlay lg:min-h-[370px] lg:grid-cols-[minmax(0,1.55fr)_22rem]">
@@ -101,21 +118,16 @@ export function EmpresasHeroSection({
                 <MapPin className="h-4 w-4" />
                 {territoryName}
               </button>
-              {HERO_BADGES.slice(1).map((badge) => {
-                const Icon = badge.icon;
-                return (
-                  <span
-                    key={badge.id}
-                    className={cn(
-                      "min-h-10 items-center gap-2 rounded-full border border-territory-on-image/10 bg-territory-on-image/[0.03] px-4 text-sm font-medium text-territory-on-image/75",
-                      badge.id === "public" ? "hidden sm:inline-flex" : "inline-flex",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {badge.label}
-                  </span>
-                );
-              })}
+              <span className="hidden min-h-10 items-center gap-2 rounded-full border border-territory-on-image/10 bg-territory-on-image/[0.03] px-4 text-sm font-medium text-territory-on-image/75 sm:inline-flex">
+                <CheckCircle2 className="h-4 w-4" />
+                Leitura pública
+              </span>
+              {hasRecommendations ? (
+                <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-territory-on-image/10 bg-territory-on-image/[0.03] px-4 text-sm font-medium text-territory-on-image/75">
+                  <Star className="h-4 w-4" />
+                  Moradores recomendam
+                </span>
+              ) : null}
             </div>
 
             <h1 className="mt-4 max-w-xl text-[2.25rem] font-semibold leading-[1.02] text-territory-on-image sm:text-[2.6rem] lg:max-w-[31rem] lg:text-[3.35rem]">
@@ -163,9 +175,10 @@ export function EmpresasHeroSection({
                 Ver empresas no mapa
               </Link>
 
+              {trustPills.length > 0 ? (
               <div className="overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <div className="flex min-w-max gap-2">
-                  {MOBILE_TRUST_PILLS.map((pill) => (
+                  {trustPills.map((pill) => (
                     <span
                       key={pill}
                       className="inline-flex min-h-10 items-center gap-2 rounded-full border border-territory-on-image/10 bg-territory-on-image/[0.03] px-4 text-sm text-territory-on-image/70"
@@ -176,6 +189,7 @@ export function EmpresasHeroSection({
                   ))}
                 </div>
               </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -254,13 +268,14 @@ export function EmpresasHeroSection({
             ))}
           </div>
 
+          {trustItems.length > 0 ? (
           <div className="rounded-[22px] border border-territory-on-image/10 bg-territory-on-image/[0.03] p-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-territory-action-on-image" />
               <h3 className="text-base font-semibold text-territory-on-image">Confiança local</h3>
             </div>
             <ul className="mt-3 space-y-2">
-              {HERO_TRUST_ITEMS.slice(0, 3).map((item) => (
+              {trustItems.map((item) => (
                 <li key={item} className="flex items-start gap-2.5 text-xs leading-5 text-territory-on-image/65 xl:text-sm">
                   <span className="mt-1.5 inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-territory-action-on-image" />
                   {item}
@@ -275,6 +290,7 @@ export function EmpresasHeroSection({
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
+          ) : null}
         </aside>
       </div>
     </section>

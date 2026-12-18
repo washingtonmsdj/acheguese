@@ -39,8 +39,17 @@ export function ReviewsSection({
     reviews,
     stats,
     canReview,
+    isErrorCanReview,
+    refetchCanReview,
     isLoadingReviews,
     isLoadingStats,
+    isErrorReviews,
+    isErrorStats,
+    refetchReviews,
+    refetchStats,
+    hasMoreReviews,
+    isFetchingMoreReviews,
+    fetchMoreReviews,
     createReview,
     deleteReview,
     reportReview,
@@ -121,9 +130,11 @@ export function ReviewsSection({
         <div>
           <h2 className="text-xl font-semibold">Avaliações</h2>
           <p className="text-sm text-muted-foreground">
-            {total === 0
-              ? 'Seja o primeiro a avaliar'
-              : `${total} ${total === 1 ? 'avaliação' : 'avaliações'}`}
+            {isErrorStats
+              ? 'Não foi possível carregar as avaliações'
+              : total === 0
+                ? 'Seja o primeiro a avaliar'
+                : `${total} ${total === 1 ? 'avaliação' : 'avaliações'}`}
           </p>
         </div>
 
@@ -135,8 +146,31 @@ export function ReviewsSection({
         )}
       </div>
 
+<<<<<<< ours
+      {isErrorStats && (
+        <div className="rounded-xl border border-dashed p-6 text-center" role="alert">
+          <p className="text-sm text-muted-foreground">
+            Não foi possível carregar o resumo das avaliações.
+          </p>
+          <Button variant="outline" className="mt-3" onClick={() => void refetchStats()}>
+=======
+      {user && isErrorCanReview && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4"
+          role="alert"
+        >
+          <p className="text-sm text-muted-foreground">
+            Não foi possível verificar se você pode avaliar esta loja.
+          </p>
+          <Button variant="outline" onClick={() => void refetchCanReview()}>
+>>>>>>> theirs
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
       {/* Estatísticas */}
-      {total > 0 && (
+      {!isErrorStats && total > 0 && (
         <div className="rounded-xl border bg-card p-6">
           <div className="grid gap-6 md:grid-cols-2">
             {/* Média geral */}
@@ -193,6 +227,17 @@ export function ReviewsSection({
             <div key={index} className="h-40 animate-pulse rounded-xl bg-muted" />
           ))}
         </div>
+      ) : isErrorReviews ? (
+        <div className="rounded-xl border border-dashed p-12 text-center" role="alert">
+          <MessageSquarePlus className="mx-auto h-12 w-12 text-muted-foreground" />
+          <h3 className="mt-4 font-semibold">Não foi possível carregar as avaliações</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Isso não significa que {businessName} não tenha avaliações. Tente novamente.
+          </p>
+          <Button variant="outline" className="mt-4" onClick={() => void refetchReviews()}>
+            Tentar novamente
+          </Button>
+        </div>
       ) : reviews.length > 0 ? (
         <div className="space-y-4">
           {reviews.map((review) => (
@@ -213,6 +258,22 @@ export function ReviewsSection({
               voterProfileId={activeProfile?.id}
             />
           ))}
+          {!isErrorStats && total > reviews.length && (
+            <p className="text-center text-sm text-muted-foreground">
+              Mostrando {reviews.length} de {total} avaliações
+            </p>
+          )}
+          {(hasMoreReviews && (isErrorStats || total > reviews.length)) && (
+            <div className="text-center">
+              <Button
+                variant="outline"
+                disabled={isFetchingMoreReviews}
+                onClick={() => void fetchMoreReviews()}
+              >
+                {isFetchingMoreReviews ? 'Carregando…' : 'Carregar mais avaliações'}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-xl border border-dashed p-12 text-center">
@@ -277,20 +338,43 @@ function ReviewCardWithVote({
   onVote: (isHelpful: boolean) => void;
   voterProfileId?: string;
 }) {
-  const { data: userVote } = useUserReviewVote({
+  const {
+    data: userVote,
+    isError: isErrorUserVote,
+    refetch: refetchUserVote,
+  } = useUserReviewVote({
     reviewId: review.id,
     voterProfileId: voterProfileId || '',
     enabled: !!voterProfileId,
   });
 
   return (
-    <ReviewCard
-      review={review}
-      canEdit={canEdit}
-      userVote={userVote}
-      onDelete={onDelete}
-      onReport={onReport}
-      onVote={onVote}
-    />
+    <div className="space-y-2">
+      <ReviewCard
+        review={review}
+        canEdit={canEdit}
+        userVote={isErrorUserVote ? undefined : userVote}
+        onDelete={onDelete}
+        onReport={onReport}
+        onVote={isErrorUserVote ? undefined : onVote}
+      />
+      {isErrorUserVote && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-3"
+          role="alert"
+        >
+          <p className="text-sm text-muted-foreground">
+            Não foi possível carregar o seu voto nesta avaliação.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void refetchUserVote()}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

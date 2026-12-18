@@ -1,4 +1,5 @@
 import { resolveSafeHttpUrl } from "@/shared/utils/safeRedirect";
+import { isValidPhone } from "@/shared/utils/validation";
 
 export function onlyDigits(value: string | null | undefined): string {
   return (value ?? "").replace(/\D/g, "");
@@ -8,6 +9,7 @@ export function normalizeBrazilWhatsAppNumber(value: string | null | undefined):
   let digits = onlyDigits(value);
   if (!digits) return null;
 
+<<<<<<< ours
   // Nao-geografico (0800/0300/0500/0900) nao tem WhatsApp: sem link em
   // vez de wa.me morto -- mesma guarda do buildTelUrl (onda 29). Antes
   // o tronco era removido e "0800 123 4567" virava wa.me/558001234567.
@@ -37,6 +39,19 @@ export function normalizeBrazilWhatsAppNumber(value: string | null | undefined):
   // Curto demais p/ ser telefone: sem link em vez de wa.me morto --
   // os callers ja escondem o CTA quando o retorno e null.
   return null;
+=======
+  // DDI 55 só é removido quando sobra um número nacional completo
+  // (12/13 dígitos no total). Qualquer outro comprimento é número
+  // impossível: fail-closed (null) em vez de montar wa.me morto ou
+  // para o assinante errado. A forma nacional segue o SSOT isValidPhone.
+  const national =
+    (digits.length === 12 || digits.length === 13) && digits.startsWith("55")
+      ? digits.slice(2)
+      : digits;
+
+  if (!isValidPhone(national)) return null;
+  return `55${national}`;
+>>>>>>> theirs
 }
 
 export function buildWhatsAppUrl(
@@ -50,7 +65,12 @@ export function buildWhatsAppUrl(
   return `https://wa.me/${number}${params}`;
 }
 
+// Números de serviço BR sem DDD, legítimos como telefone de empresa:
+// 0800/0300/0500 + 7 dígitos e SAC 3003/4003/4004 + 4 dígitos.
+const SERVICE_NUMBER_REGEX = /^(?:0[35]00|0800)\d{7}$|^(?:3003|400[34])\d{4}$/;
+
 export function buildTelUrl(phone: string | null | undefined): string | null {
+<<<<<<< ours
   const raw = (phone ?? "").trim();
   const digits = onlyDigits(raw);
   if (!digits) return null;
@@ -93,6 +113,23 @@ export function buildTelUrl(phone: string | null | undefined): string | null {
 
   // Assinante sem DDD disca localmente; longo demais nao e telefone.
   return national.length < 10 ? `tel:${national}` : null;
+=======
+  const digits = onlyDigits(phone);
+  if (!digits) return null;
+
+  // DDI 55 só é removido com 12/13 dígitos totais; o restante precisa ser
+  // nacional válido (SSOT isValidPhone) e sai em E.164 discável.
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) {
+    const national = digits.slice(2);
+    return isValidPhone(national) ? `tel:+55${national}` : null;
+  }
+
+  if (SERVICE_NUMBER_REGEX.test(digits)) return `tel:${digits}`;
+
+  // Sem prova de número discável, nenhum tel: é montado (fail-closed):
+  // consumidores já tratam null escondendo o CTA ou o href.
+  return isValidPhone(digits) ? `tel:${digits}` : null;
+>>>>>>> theirs
 }
 
 export function buildMailtoUrl(

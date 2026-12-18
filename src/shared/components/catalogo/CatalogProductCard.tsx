@@ -12,6 +12,11 @@ interface Product {
   category: string;
   featured: boolean;
   promotion: boolean;
+  promotional_price?: number | null;
+}
+
+function isValidPrice(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 
@@ -20,6 +25,16 @@ export default function CatalogProductCard({
 }: {
   product: Product;
 }) {
+  const regularPrice = isValidPrice(p.price) ? p.price : null;
+  // SSOT: promotional_price (Product) so e oferta quando e preco valido e
+  // menor que o regular (0 = gratis conta). Promo >= regular ou invalida
+  // nao anuncia desconto falso nem eleva o preco exibido.
+  const promotionalPrice =
+    isValidPrice(p.promotional_price) &&
+    (regularPrice === null || p.promotional_price < regularPrice)
+      ? p.promotional_price
+      : null;
+  const displayPrice = promotionalPrice ?? regularPrice;
   return (
     <div
       className={`rounded-2xl border bg-card overflow-hidden ${p.featured ? "ring-2 ring-primary/30" : ""}`}
@@ -59,9 +74,14 @@ export default function CatalogProductCard({
                 {p.category || "geral"}
               </p>
             </div>
-            {typeof p.price === "number" && (
+            {displayPrice !== null && (
               <p className="text-sm font-bold text-primary whitespace-nowrap">
-                {formatBrl(p.price)}
+                {formatBrl(displayPrice)}
+                {promotionalPrice !== null && regularPrice !== null && (
+                  <span className="ml-1.5 text-xs font-normal text-muted-foreground line-through">
+                    {formatBrl(regularPrice)}
+                  </span>
+                )}
               </p>
             )}
           </div>

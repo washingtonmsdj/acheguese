@@ -34,12 +34,24 @@ import {
 } from "lucide-react";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBusinessCoordinates";
+<<<<<<< ours
+<<<<<<< ours
 import { getPublicOpenStatusLabel } from "@/core/business/utils/publicOpenStatus";
 import { resolveDetailSectionState } from "@/core/business/utils/detailSectionState";
+=======
+import { publicOpenStatusLabel } from "@/core/business/utils/publicOpenStatus";
+>>>>>>> theirs
+=======
+import {
+  formatReviewCountLabel,
+  resolvePublicRatingDisplay,
+  resolveRelatedRating,
+} from "@/core/business/utils/publicRatingDisplay";
+>>>>>>> theirs
 import { LazyMiniMap } from "@/core/maps/components/LazyMiniMap";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
 import { SafeLink } from "@/shared/components/security/SafeLink";
-import { formatBrl } from "@/shared/utils/currency";
+import { formatBrl, resolveProductPrice } from "@/shared/utils/currency";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import {
   buildFacebookUrl,
@@ -58,6 +70,9 @@ import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 import "./TerritoryBusinessDetail.css";
 
+/** Cliques de contato que a Central exibe (WhatsApp/telefone/Como chegar). */
+export type TerritoryBusinessContactClickType = "phone" | "whatsapp" | "directions";
+
 interface TerritoryBusinessDetailProps {
   business: BusinessExtended;
   institutional: PublicSnapshotInstitutional;
@@ -65,8 +80,18 @@ interface TerritoryBusinessDetailProps {
   productsError?: boolean;
   onRetryProducts?: () => void;
   nearbyBusinesses: readonly NearbyBusiness[];
+<<<<<<< ours
   nearbyError?: boolean;
   onRetryNearby?: () => void;
+=======
+  /** Onda 282: paginação de relacionadas (total honesto/cursor/erro). */
+  relatedTotal?: number | null;
+  relatedHasMore?: boolean;
+  relatedLoading?: boolean;
+  relatedError?: boolean;
+  onLoadMoreRelated?: () => void;
+  onRetryRelated?: () => void;
+>>>>>>> theirs
   openStatus: OpenStatus;
   territoryName: string;
   territoryUrl: string;
@@ -80,6 +105,7 @@ interface TerritoryBusinessDetailProps {
   onShare: () => void;
   onRoute?: () => void;
   onMessage?: () => void;
+  onContactClick?: (type: TerritoryBusinessContactClickType) => void;
 }
 
 function BrandMark() {
@@ -109,6 +135,16 @@ function SectionTitle({
 
 const formatPrice = formatBrl;
 
+/** SSOT com catálogo/ProductCard: promo 0 conta; promo >= regular ou
+ * inválida não eleva nem inventa preço (ausência declarada). */
+function productDisplayPriceLabel(product: Product): string {
+  const { displayPrice } = resolveProductPrice(
+    product.price,
+    product.promotional_price,
+  );
+  return displayPrice !== null ? formatPrice(displayPrice) : "Consulte a empresa";
+}
+
 function humanizeLabel(value: string) {
   return value
     .replace(/[_-]+/g, " ")
@@ -132,8 +168,17 @@ export function TerritoryBusinessDetail({
   productsError = false,
   onRetryProducts,
   nearbyBusinesses,
+<<<<<<< ours
   nearbyError = false,
   onRetryNearby,
+=======
+  relatedTotal = null,
+  relatedHasMore = false,
+  relatedLoading = false,
+  relatedError = false,
+  onLoadMoreRelated,
+  onRetryRelated,
+>>>>>>> theirs
   openStatus,
   territoryName,
   territoryUrl,
@@ -147,6 +192,7 @@ export function TerritoryBusinessDetail({
   onShare,
   onRoute,
   onMessage,
+  onContactClick,
 }: TerritoryBusinessDetailProps) {
   const [activeSection, setActiveSection] = useState<DetailSectionId>(readActiveSection);
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
@@ -172,13 +218,20 @@ export function TerritoryBusinessDetail({
   const cover = business.banner_url || institutional.photos[0];
   const gallery = institutional.photos.slice(0, 3);
   const visibleProducts = products.filter((product) => product.active !== false).slice(0, 6);
-  const related = nearbyBusinesses.filter((item) => item.id !== business.id).slice(0, 3);
+  const related = nearbyBusinesses.filter((item) => item.id !== business.id);
   const phone = institutional.phone || business.phone;
   const whatsapp = institutional.whatsapp || business.whatsapp;
   const address = institutional.addressText || business.business_address || "Endereço não informado";
   const location = institutional.locationText || business.location?.full_name || territoryName;
-  const rating = institutional.rating || business.rating || 0;
-  const reviewCount = institutional.reviewCount || business.total_reviews || 0;
+  // Nota/contagem só como par provado do snapshot: sem fallback para
+  // business.rating/total_reviews (fonte distinta, pode estar stale e
+  // contradizer a contagem) e sem "0.0" inventado.
+  const ratingDisplay = resolvePublicRatingDisplay(
+    institutional.rating,
+    institutional.reviewCount,
+  );
+  const rating = ratingDisplay.rating;
+  const reviewCount = ratingDisplay.reviewCount;
   const paymentMethods = [
     ...(business.aceita_pix ? ["PIX"] : []),
     ...(business.aceita_cartao ? ["Cartão"] : []),
@@ -188,6 +241,7 @@ export function TerritoryBusinessDetail({
     .map(humanizeLabel)
     .slice(0, 6);
   const todayHours = openStatus.todayHours || "Horário sob consulta";
+<<<<<<< ours
   const displayedOpenStatus = openStatus.todayHours ? openStatus.open : null;
   const openStatusLabel = openStatus.unknown
     ? getPublicOpenStatusLabel(openStatus)
@@ -196,6 +250,12 @@ export function TerritoryBusinessDetail({
       : displayedOpenStatus === false
         ? "Fechado agora"
         : "Horário não informado";
+=======
+  // Fechado provado vale mesmo sem rótulo de horário; desconhecido nunca
+  // vira aberto nem apaga o horário conhecido (onda 295A).
+  const displayedOpenStatus = openStatus.open;
+  const openStatusLabel = publicOpenStatusLabel(openStatus);
+>>>>>>> theirs
   const headerLocation = [business.business_city, business.business_state]
     .filter(Boolean)
     .join(", ") || territoryName.trim() || "Localização não informada";
@@ -305,10 +365,18 @@ export function TerritoryBusinessDetail({
                 <h1 className="break-words">{business.name}</h1>
                 <p>{category} <i>•</i> {heroDescription}</p>
                 <div className="bd-rating-row">
-                  <strong><Star /> {rating.toFixed(1)}</strong>
+                  {rating !== null ? (
+                    <strong><Star /> {rating.toFixed(1)}</strong>
+                  ) : null}
                   <span className="bd-review-count">
-                    <span className="bd-review-count-long">({reviewCount} avaliações)</span>
-                    <span className="bd-review-count-short">({reviewCount})</span>
+                    {ratingDisplay.hasReviews ? (
+                      <>
+                        <span className="bd-review-count-long">({formatReviewCountLabel(reviewCount)})</span>
+                        <span className="bd-review-count-short">({reviewCount})</span>
+                      </>
+                    ) : (
+                      <span>Sem avaliações</span>
+                    )}
                   </span>
                   <button type="button" onClick={onToggleFavorite} aria-pressed={isFavorite} disabled={favoriteLoading}>
                     <Heart className={isFavorite ? "is-filled" : ""} /><span>{isFavorite ? "Salvo" : "Salvar"}</span>
@@ -374,8 +442,13 @@ export function TerritoryBusinessDetail({
 
             <section className="bd-card bd-products" id="produtos">
               <SectionTitle icon={CatalogIcon}>Produtos e serviços</SectionTitle>
+<<<<<<< ours
               {resolveDetailSectionState({ itemCount: visibleProducts.length, hasError: productsError }) === "error" ? (
                 <div className="bd-empty" role="alert"><ShoppingBag /><span><strong>Não foi possível carregar o catálogo</strong><small>Isso não significa que a empresa não tenha produtos e serviços.</small></span>{onRetryProducts ? <button type="button" onClick={onRetryProducts}>Tentar novamente</button> : null}</div>
+=======
+              {productsError && visibleProducts.length === 0 ? (
+                <div className="bd-empty" role="alert"><ShoppingBag /><span><strong>Não foi possível carregar o catálogo</strong><small>Isso não significa que a empresa não tenha itens. Tente novamente.</small>{onRetryProducts ? <button type="button" onClick={onRetryProducts}>Tentar novamente</button> : null}</span></div>
+>>>>>>> theirs
               ) : visibleProducts.length ? (
                 <div className="bd-product-grid">
                   {visibleProducts.map((product) => (
@@ -384,7 +457,12 @@ export function TerritoryBusinessDetail({
                         {product.image_url ? <img src={product.image_url} alt={product.name} /> : <CatalogIcon />}
                       </div>
                       <strong>{product.name}</strong>
+<<<<<<< ours
+                      {product.description?.trim() ? <p className="bd-product-description">{product.description.trim()}</p> : null}
                       <span>{formatPrice(product.promotional_price ?? product.price)}</span>
+=======
+                      <span>{productDisplayPriceLabel(product)}</span>
+>>>>>>> theirs
                     </article>
                   ))}
                 </div>
@@ -429,11 +507,19 @@ export function TerritoryBusinessDetail({
 
             <section className="bd-card bd-reviews" id="avaliacoes">
               <SectionTitle icon={Star}>Avaliações</SectionTitle>
-              {reviewCount > 0 ? (
+              {ratingDisplay.hasReviews ? (
                 <div className="bd-review-summary">
-                  <div><strong>{rating.toFixed(1)}</strong><span>{Array.from({ length: 5 }).map((_, index) => <Star key={index} className={index < Math.round(rating) ? "is-filled" : ""} />)}</span><small>{reviewCount} avaliações</small></div>
+                  <div>
+                    {rating !== null ? (
+                      <>
+                        <strong>{rating.toFixed(1)}</strong>
+                        <span>{Array.from({ length: 5 }).map((_, index) => <Star key={index} className={index < Math.round(rating) ? "is-filled" : ""} />)}</span>
+                      </>
+                    ) : null}
+                    <small>{formatReviewCountLabel(reviewCount)}</small>
+                  </div>
                   <div className="flex flex-col gap-1 text-xs text-territory-muted">
-                    <strong className="text-sm text-territory-ink">Nota média da comunidade</strong>
+                    <strong className="text-sm text-territory-ink">{rating !== null ? "Nota média da comunidade" : "Avaliações da comunidade"}</strong>
                     <span>Calculada a partir de {reviewCount} {reviewCount === 1 ? "avaliação publicada" : "avaliações publicadas"}.</span>
                   </div>
                   <p>As avaliações ajudam moradores e visitantes a descobrirem os melhores negócios do território.</p>
@@ -473,7 +559,7 @@ export function TerritoryBusinessDetail({
               </Link>
               <div className="bd-address"><MapPin /><span><strong>{address}</strong><small>{location}</small></span></div>
               {onRoute ? (
-                <button className="bd-route-button" type="button" onClick={onRoute}><Navigation /> Como chegar</button>
+                <button className="bd-route-button" type="button" onClick={() => { onContactClick?.("directions"); onRoute(); }}><Navigation /> Como chegar</button>
               ) : null}
             </section>
 
@@ -481,14 +567,14 @@ export function TerritoryBusinessDetail({
               <section className="bd-card bd-contact-card">
                 <SectionTitle icon={Phone}>Contato</SectionTitle>
                 {phoneHref ? (
-                  <SafeLink className="bd-phone" href={phoneHref}>
+                  <SafeLink className="bd-phone" href={phoneHref} onClick={() => onContactClick?.("phone")}>
                     <Phone /><span><strong>{phone}</strong><small>Toque para ligar</small></span>
                   </SafeLink>
                 ) : null}
                 {whatsappHref || (phoneHref && onMessage) ? (
                   <div className={`bd-contact-actions ${phoneHref ? "" : "!mt-0"}`}>
                     {whatsappHref ? (
-                      <SafeLink href={whatsappHref} target="_blank">
+                      <SafeLink href={whatsappHref} target="_blank" onClick={() => onContactClick?.("whatsapp")}>
                         <MessageCircle /> WhatsApp
                       </SafeLink>
                     ) : null}
@@ -496,7 +582,7 @@ export function TerritoryBusinessDetail({
                   </div>
                 ) : null}
                 {whatsappHref ? (
-                  <SafeLink className="bd-order-button" href={whatsappHref} target="_blank">
+                  <SafeLink className="bd-order-button" href={whatsappHref} target="_blank" onClick={() => onContactClick?.("whatsapp")}>
                     <PrimaryContactIcon /> {primaryContactLabel} <ArrowRight />
                   </SafeLink>
                 ) : onMessage ? (
@@ -518,20 +604,84 @@ export function TerritoryBusinessDetail({
               </section>
             ) : null}
 
+<<<<<<< ours
             {resolveDetailSectionState({ itemCount: related.length, hasError: nearbyError }) === "error" ? (
               <section className="bd-card bd-related-card">
                 <SectionTitle icon={Store}>Empresas relacionadas</SectionTitle>
                 <div className="bd-empty" role="alert"><Store /><span><strong>Não foi possível carregar empresas relacionadas</strong><small>Isso não significa que não haja empresas próximas.</small></span>{onRetryNearby ? <button type="button" onClick={onRetryNearby}>Tentar novamente</button> : null}</div>
               </section>
             ) : related.length > 0 ? (
+=======
+            {related.length > 0 || relatedError ? (
+>>>>>>> theirs
               <section className="bd-card bd-related-card">
                 <SectionTitle icon={Store} action={<Link to={businessDirectoryUrl}>Ver todas <ArrowRight /></Link>}>Empresas relacionadas</SectionTitle>
+<<<<<<< ours
+                {relatedTotal !== null && relatedTotal > 0 ? (
+                  <p className="bd-related-total">
+                    Mostrando {related.length} de {relatedTotal}
+                  </p>
+                ) : null}
+                {related.length === 0 && relatedError ? (
+                  <div role="alert" className="bd-related-error">
+                    <p>Não foi possível carregar as empresas relacionadas.</p>
+                    {onRetryRelated ? (
+                      <button type="button" onClick={onRetryRelated}>
+                        Tentar novamente
+                      </button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="bd-related-grid">
+                    {related.map((item) => {
+                      const content = (
+                        <>
+                          <div>{item.imageUrl || item.logoUrl ? <img src={item.imageUrl || item.logoUrl || ""} alt="" /> : <Store />}</div>
+                          <strong>{item.name}</strong><small>{item.category}</small><span>{item.distance || item.locationLabel || territoryName} · <b>★ {item.rating.toFixed(1)}</b></span>
+                        </>
+                      );
+                      // Sem URL canônica, o relacionado não vira link para o
+                      // diretório: continua visível, sem destino fingido.
+                      return item.canonicalUrl ? (
+                        <Link to={item.canonicalUrl} key={item.id}>{content}</Link>
+                      ) : (
+                        <article className="bd-related-item" key={item.id}>{content}</article>
+                      );
+                    })}
+                  </div>
+                )}
+                {related.length > 0 && relatedError ? (
+                  <p role="alert" className="bd-related-error">
+                    Não foi possível carregar mais empresas.{" "}
+                    {onRetryRelated ? (
+                      <button type="button" onClick={onRetryRelated}>
+                        Tentar novamente
+                      </button>
+                    ) : null}
+                  </p>
+                ) : null}
+                {relatedHasMore && onLoadMoreRelated ? (
+                  <button
+                    type="button"
+                    className="bd-related-more"
+                    disabled={relatedLoading}
+                    onClick={onLoadMoreRelated}
+                  >
+                    {relatedLoading
+                      ? "Carregando…"
+                      : relatedTotal !== null
+                        ? `Carregar mais (${relatedTotal - related.length} restantes)`
+                        : "Carregar mais"}
+                  </button>
+                ) : null}
+=======
                 <div className="bd-related-grid">
                   {related.map((item) => {
+                    const relatedRating = resolveRelatedRating(item.rating);
                     const content = (
                       <>
                         <div>{item.imageUrl || item.logoUrl ? <img src={item.imageUrl || item.logoUrl || ""} alt="" /> : <Store />}</div>
-                        <strong>{item.name}</strong><small>{item.category}</small><span>{item.distance || item.locationLabel || territoryName} · <b>★ {item.rating.toFixed(1)}</b></span>
+                        <strong>{item.name}</strong><small>{item.category}</small><span>{item.distance || item.locationLabel || territoryName}{relatedRating !== null ? <> · <b>★ {relatedRating.toFixed(1)}</b></> : null}</span>
                       </>
                     );
                     // Sem URL canônica, o relacionado não vira link para o
@@ -543,6 +693,7 @@ export function TerritoryBusinessDetail({
                     );
                   })}
                 </div>
+>>>>>>> theirs
               </section>
             ) : null}
           </aside>

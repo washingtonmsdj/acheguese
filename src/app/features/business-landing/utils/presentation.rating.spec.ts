@@ -15,6 +15,7 @@ function business(id: string, rating: number): Business {
     tags: [],
     premium: false,
     isOpen: false,
+    openState: "closed",
     neighborRecs: 0,
     favoritesCount: 0,
     lastVisit: "",

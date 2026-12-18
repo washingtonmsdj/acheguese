@@ -156,6 +156,7 @@ export function normalizeBusinessCategoryId(category: unknown): BusinessCategory
     .replace(/\s+/g, "-");
 
   switch (normalized) {
+    case "alimentacao":
     case "gastronomia":
     case "restaurantes":
     case "restaurante":
@@ -163,6 +164,7 @@ export function normalizeBusinessCategoryId(category: unknown): BusinessCategory
     case "padaria":
     case "pizzaria":
       return "restaurante";
+    case "varejo":
     case "mercados":
     case "mercado":
     case "supermercado":
@@ -181,6 +183,10 @@ export function normalizeBusinessCategoryId(category: unknown): BusinessCategory
     case "curso":
     case "cursos":
       return "educacao";
+    case "beleza":
+    case "beleza-e-estetica":
+    case "construcao":
+    case "tecnologia":
     case "servicos":
     case "servico":
       return "servicos";

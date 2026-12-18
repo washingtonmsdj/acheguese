@@ -14,6 +14,7 @@ import {
   type BusinessHoursCheckState,
 } from "@/core/business/utils/publicOpenStatus";
 import { BusinessHoursService } from "@/core/business";
+import { resolvePublicOpenStatus } from "@/core/business/utils/publicOpenStatus";
 import { openBusinessDirectConversation } from "@/core/messaging";
 import { buildLoginPath } from "@/core/auth/constants/authFlow";
 import { useSessionContext } from "@/core/session/hooks/useSessionContext";
@@ -30,7 +31,15 @@ import {
 } from "@/core/routing/utils/territoryUrls";
 import { buildGoogleMapsSearchUrl } from "@/shared/utils/contactLinks";
 import { openSafeExternalUrl } from "@/shared/utils/safeRedirect";
+<<<<<<< ours
+import { appendRelatedItems } from "@/shared/utils/relatedPagination";
 import { TerritoryBusinessDetail } from "@/modules/business/company/pages/TerritoryBusinessDetail";
+=======
+import {
+  TerritoryBusinessDetail,
+  type TerritoryBusinessContactClickType,
+} from "@/modules/business/company/pages/TerritoryBusinessDetail";
+>>>>>>> theirs
 import type {
   BusinessExtended,
   NearbyBusiness,
@@ -72,15 +81,47 @@ export default function EmpresaDetailLandingPage(
   const messagingEnabled = isPlatformCapabilityEnabled("messaging");
 
   const [nearbyBusinesses, setNearbyBusinesses] = useState<NearbyBusiness[]>([]);
+<<<<<<< ours
+<<<<<<< ours
   const [nearbyError, setNearbyError] = useState(false);
   const [nearbyRetry, setNearbyRetry] = useState(0);
+=======
+  // Onda 282: relacionados paginados — total honesto, cursor, erro ≠ vazio.
+  const [relatedTotal, setRelatedTotal] = useState<number | null>(null);
+  const [relatedCursor, setRelatedCursor] = useState<string | null>(null);
+  const [relatedHasMore, setRelatedHasMore] = useState(false);
+  const [relatedLoading, setRelatedLoading] = useState(false);
+  const [relatedError, setRelatedError] = useState(false);
+  const relatedRequestRef = useRef(0);
+>>>>>>> theirs
   const [operationConfig, setOperationConfig] = useState<BusinessOperationConfig | null>(null);
   const [businessHoursStatus, setBusinessHoursStatus] = useState<BusinessStatus | null>(null);
   const [hoursCheckState, setHoursCheckState] =
     useState<BusinessHoursCheckState>("pending");
+=======
+  // Erro/loading de horário é "não confirmado", nunca aberto por omissão:
+  // cada leitura carrega se provou o resultado (onda 295A).
+  const [hoursState, setHoursState] = useState<{
+    operationKnown: boolean;
+    operationConfig: BusinessOperationConfig | null;
+    statusKnown: boolean;
+    status: BusinessStatus | null;
+    hasError: boolean;
+  }>({ operationKnown: false, operationConfig: null, statusKnown: false, status: null, hasError: false });
+  const [hoursReloadNonce, setHoursReloadNonce] = useState(0);
+>>>>>>> theirs
   const [, setMessageLoading] = useState(false);
 
+<<<<<<< ours
   const { data: snapshot, isLoading, isError, refetch } = usePublicBusinessSnapshot({
+=======
+  const {
+    data: snapshot,
+    isLoading,
+    isError: hasSnapshotError,
+    refetch: refetchSnapshot,
+  } = usePublicBusinessSnapshot({
+>>>>>>> theirs
     state,
     city,
     territorySlug,
@@ -98,18 +139,36 @@ export default function EmpresaDetailLandingPage(
     trackedBusinessViews.current.add(institutionalBusinessDataId);
     void AnalyticsService.trackPageView("business", institutionalBusinessDataId);
   }, [activeProfile?.id, institutionalBusinessDataId, snapshotBusiness]);
+<<<<<<< ours
   const { isFavorite, toggleFavorite, loading: favoriteLoading } =
     useCanonicalBusinessFavorite(institutionalBusinessDataId);
+=======
+
+  // Cliques de contato alimentam as métricas que a Central exibe
+  // (WhatsApp/telefone/Como chegar); o dono não conta, como no page_view.
+  const handleContactClick = (type: TerritoryBusinessContactClickType) => {
+    if (!institutionalBusinessDataId || !snapshotBusiness) return;
+    if (activeProfile?.id === snapshotBusiness.profile_id) return;
+    void AnalyticsService.trackClick(institutionalBusinessDataId, type);
+  };
+  const { isFavorite, toggleFavorite } = useCanonicalBusinessFavorite(
+    institutionalBusinessDataId,
+  );
+>>>>>>> theirs
   const {
     isRecommended,
     toggleRecommendation,
     loading: recommendationLoading,
   } = useBusinessRecommendation(institutionalBusinessDataId);
+<<<<<<< ours
   const {
     products: rawProducts,
     isError: productsError,
     refetch: refetchProducts,
   } = useBusinessProducts(snapshotBusiness?.id);
+=======
+  const { products: rawProducts, isError: productsError, refetch: refetchProducts } = useBusinessProducts(snapshotBusiness?.id);
+>>>>>>> theirs
 
   const normalizedProducts = useMemo<CompanyProduct[]>(
     () =>
@@ -117,7 +176,7 @@ export default function EmpresaDetailLandingPage(
         id: product.id,
         name: product.name,
         description: product.description || undefined,
-        price: product.price || 0,
+        price: product.price,
         promotional_price: product.promotional_price,
         category: product.category || "Geral",
         image_url: product.image_url || null,
@@ -136,11 +195,16 @@ export default function EmpresaDetailLandingPage(
       setOperationConfig(null);
       setBusinessHoursStatus(null);
       if (!institutionalBusinessDataId) {
+<<<<<<< ours
         setHoursCheckState("unavailable");
+=======
+        setHoursState({ operationKnown: false, operationConfig: null, statusKnown: false, status: null, hasError: false });
+>>>>>>> theirs
         return;
       }
       setHoursCheckState("pending");
 
+<<<<<<< ours
       const [operationResult, statusResult] = await Promise.all([
         BusinessHoursService.getOperationConfig(institutionalBusinessDataId),
         BusinessHoursService.getStatus(institutionalBusinessDataId),
@@ -154,6 +218,28 @@ export default function EmpresaDetailLandingPage(
       setHoursCheckState(
         operationResult.error || statusResult.error ? "error" : "ready",
       );
+=======
+      setHoursState({ operationKnown: false, operationConfig: null, statusKnown: false, status: null, hasError: false });
+      try {
+        const [operationResult, statusResult] = await Promise.all([
+          BusinessHoursService.getOperationConfig(institutionalBusinessDataId),
+          BusinessHoursService.getStatus(institutionalBusinessDataId),
+        ]);
+        if (cancelled) return;
+
+        setHoursState({
+          operationKnown: !operationResult.error,
+          operationConfig: operationResult.error ? null : operationResult.data,
+          statusKnown: !statusResult.error,
+          status: statusResult.error ? null : statusResult.data,
+          hasError: Boolean(operationResult.error || statusResult.error),
+        });
+      } catch {
+        if (!cancelled) {
+          setHoursState({ operationKnown: false, operationConfig: null, statusKnown: false, status: null, hasError: true });
+        }
+      }
+>>>>>>> theirs
     };
 
     void loadBusinessHoursState();
@@ -161,26 +247,44 @@ export default function EmpresaDetailLandingPage(
     return () => {
       cancelled = true;
     };
+<<<<<<< ours
   }, [institutionalBusinessDataId]);
+=======
+  }, [institutionalBusinessDataId, hoursReloadNonce]);
+>>>>>>> theirs
 
   const resolvedOpenStatus = useMemo(
     () =>
       resolvePublicOpenStatus({
+<<<<<<< ours
         base: snapshot?.institutional.openStatus ?? {
           open: null,
           todayHours: null,
         },
+=======
+        base: snapshot?.institutional.openStatus ?? { open: null, todayHours: null },
+        operationConfig: hoursState.operationConfig,
+        operationKnown: hoursState.operationKnown,
+        status: hoursState.status,
+        statusKnown: hoursState.statusKnown,
+>>>>>>> theirs
         hasOpeningHours: Boolean(
           snapshot?.institutional.openingHours &&
             Object.keys(snapshot.institutional.openingHours).length > 0,
         ),
+<<<<<<< ours
         operationConfig,
         businessHoursStatus,
         checkState: hoursCheckState,
       }),
     [businessHoursStatus, hoursCheckState, operationConfig, snapshot],
+=======
+      }),
+    [hoursState, snapshot],
+>>>>>>> theirs
   );
 
+<<<<<<< ours
   useEffect(() => {
     let cancelled = false;
 
@@ -255,15 +359,133 @@ export default function EmpresaDetailLandingPage(
           setNearbyBusinesses([]);
           setNearbyError(true);
         }
+=======
+  const RELATED_PAGE_SIZE = 3;
+
+  const loadRelatedBusinesses = async (cursor: string | null) => {
+    if (!snapshotBusiness?.id || !snapshotBusiness.category) {
+      setNearbyBusinesses([]);
+      setRelatedTotal(null);
+      setRelatedCursor(null);
+      setRelatedHasMore(false);
+      setRelatedError(false);
+      return;
+    }
+
+    const requestId = ++relatedRequestRef.current;
+    setRelatedLoading(true);
+    setRelatedError(false);
+    try {
+      const page = await BusinessService.getSimilarBusinessesPage(
+        snapshotBusiness.profile_id || snapshotBusiness.id,
+        snapshotBusiness.category,
+        { limit: RELATED_PAGE_SIZE, cursor },
+      );
+      const ids = page.items
+        .map((item) => item.id)
+        .filter((item): item is string => Boolean(item));
+
+      const details = ids.length
+        ? await BusinessService.getBusinessesByIds(ids)
+        : [];
+      const detailsMap = new Map(details.map((item) => [item.id, item]));
+
+      const mapped = page.items
+        .map((item) => {
+          if (!item.id) return null;
+          const detail = detailsMap.get(item.id);
+          const routeContext =
+            detail?.slug && detail?.geographic_path
+              ? {
+                  id: detail.id,
+                  slug: detail.slug,
+                  is_premium: detail.is_premium,
+                  geographic_path: detail.geographic_path,
+                }
+              : null;
+          const canonicalUrl = routeContext
+            ? BusinessUrlService.getCanonicalUrl(routeContext)
+            : undefined;
+
+          return {
+            id: item.id,
+            name: detail?.name || item.name || "Empresa",
+            category: detail?.category || item.category || "Empresa",
+            rating: detail?.rating || 0,
+            isOpen: undefined,
+            canonicalUrl,
+            logoUrl: detail?.logo ?? null,
+            locationLabel: detail?.neighborhood ?? detail?.city ?? null,
+          } satisfies NearbyBusiness;
+        })
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+      if (relatedRequestRef.current !== requestId) return;
+      setNearbyBusinesses((current) =>
+        cursor === null
+          ? mapped
+          : appendRelatedItems(current, mapped, (item) => item.id),
+      );
+      // Total honesto só da primeira página (count sem cursor).
+      if (cursor === null) setRelatedTotal(page.total);
+      setRelatedCursor(page.nextCursor);
+      setRelatedHasMore(page.hasMore);
+    } catch {
+      if (relatedRequestRef.current !== requestId) return;
+      // Erro ≠ vazio: mantém o já carregado e sinaliza para retry.
+      setRelatedError(true);
+    } finally {
+      if (relatedRequestRef.current === requestId) {
+        setRelatedLoading(false);
+>>>>>>> theirs
       }
-    };
+    }
+  };
 
-    void loadNearbyBusinesses();
-
+<<<<<<< ours
     return () => {
       cancelled = true;
     };
   }, [snapshotBusiness?.id, snapshotBusiness?.category, snapshotBusiness?.profile_id, nearbyRetry]);
+=======
+  useEffect(() => {
+    setNearbyBusinesses([]);
+    setRelatedTotal(null);
+    setRelatedCursor(null);
+    setRelatedHasMore(false);
+    void loadRelatedBusinesses(null);
+    // loadRelatedBusinesses lê snapshotBusiness; deps abaixo são a chave.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapshotBusiness?.id, snapshotBusiness?.category, snapshotBusiness?.profile_id]);
+>>>>>>> theirs
+
+  // Favorito/compartilhamento alimentam as métricas da Central; só contam
+  // após sucesso real (toggle confirmado / share concluído / link copiado)
+  // e o dono não conta, como no page_view e nos cliques de contato.
+  const isBusinessOwner =
+    Boolean(activeProfile?.id) &&
+    activeProfile?.id === snapshotBusiness?.profile_id;
+
+  const handleToggleFavorite = async () => {
+    let nextIsFavorite: boolean | null;
+    try {
+      nextIsFavorite = await toggleFavorite();
+    } catch {
+      // O hook já exibiu o erro; sem sucesso, nenhum evento é registrado.
+      return;
+    }
+    if (nextIsFavorite === null || !institutionalBusinessDataId) return;
+    if (isBusinessOwner) return;
+    void AnalyticsService.trackFavorite(
+      institutionalBusinessDataId,
+      nextIsFavorite,
+    );
+  };
+
+  const trackShareSuccess = () => {
+    if (!institutionalBusinessDataId || isBusinessOwner) return;
+    void AnalyticsService.trackShare(institutionalBusinessDataId);
+  };
 
   const handleShare = async () => {
     const shareData = {
@@ -275,6 +497,7 @@ export default function EmpresaDetailLandingPage(
     if (typeof navigator.share === "function") {
       try {
         await navigator.share(shareData);
+        trackShareSuccess();
         return;
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
@@ -287,6 +510,7 @@ export default function EmpresaDetailLandingPage(
       }
 
       await navigator.clipboard.writeText(window.location.href);
+      trackShareSuccess();
       toast.success("Link copiado!");
     } catch {
       toast.error("Não foi possível compartilhar esta empresa.");
@@ -312,6 +536,8 @@ export default function EmpresaDetailLandingPage(
     );
   }
 
+<<<<<<< ours
+<<<<<<< ours
   // Erro != ausente (#18 rebaseado onda28): outage do snapshot nao vira
   // "Empresa nao encontrada"; dado ja carregado vence refetch falho.
   if (isError && !snapshot) {
@@ -324,10 +550,59 @@ export default function EmpresaDetailLandingPage(
         </p>
         <Button
           onClick={() => void refetch()}
+=======
+  // Falha ao carregar nao e empresa inexistente: erro tem tela e
+  // retry proprios, "nao encontrada" so para null provado.
+  if (hasSnapshotError) {
+    return (
+      <div className="min-h-screen bg-territory-canvas flex flex-col items-center justify-center px-4 text-center">
+        <Store className="h-16 w-16 text-territory-muted/30 mb-4" />
+        <h1 className="text-2xl font-bold text-territory-ink mb-2">
+          Não foi possível carregar a empresa
+        </h1>
+        <p className="text-territory-muted mb-6">
+          Houve uma falha ao buscar os dados. Tente novamente.
+        </p>
+        <Button
+          onClick={() => void refetchSnapshot()}
+>>>>>>> theirs
           className="bg-territory-sun hover:bg-territory-sun/90 text-territory-ink font-semibold rounded-lg"
         >
           Tentar novamente
         </Button>
+<<<<<<< ours
+=======
+  // Erro de leitura não é empresa inexistente: estado próprio, com retry.
+  if (isError) {
+    return (
+      <div className="min-h-screen bg-territory-canvas flex flex-col">
+        <nav className="sticky top-0 z-50 bg-territory-surface/95 backdrop-blur-md border-b border-territory-border">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center h-14">
+            <button
+              onClick={() => navigate(-1)}
+              className="flex items-center gap-2 text-territory-muted hover:text-territory-ink transition-colors"
+            >
+              <ArrowLeft className="h-5 w-5" />
+              <span className="text-sm font-medium">Voltar</span>
+            </button>
+          </div>
+        </nav>
+        <div className="flex-1 flex flex-col items-center justify-center px-4 text-center" role="alert">
+          <Store className="h-16 w-16 text-territory-muted/30 mb-4" />
+          <h1 className="text-2xl font-bold text-territory-ink mb-2">Não foi possível carregar a empresa</h1>
+          <p className="text-territory-muted mb-6">
+            Algo falhou ao buscar esta página. Tente novamente.
+          </p>
+          <Button
+            onClick={() => void refetch()}
+            className="bg-territory-sun hover:bg-territory-sun/90 text-territory-ink font-semibold rounded-lg"
+          >
+            Tentar novamente
+          </Button>
+        </div>
+>>>>>>> theirs
+=======
+>>>>>>> theirs
       </div>
     );
   }
@@ -473,6 +748,22 @@ export default function EmpresaDetailLandingPage(
         robots={robotsContent}
       />
 
+      {hoursState.hasError ? (
+        <div
+          role="alert"
+          className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-territory-ink"
+        >
+          <span>Não foi possível confirmar o horário de funcionamento agora.</span>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setHoursReloadNonce((nonce) => nonce + 1)}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
       <TerritoryBusinessDetail
         business={business}
         institutional={institutional}
@@ -480,20 +771,42 @@ export default function EmpresaDetailLandingPage(
         productsError={productsError}
         onRetryProducts={() => void refetchProducts()}
         nearbyBusinesses={displayNearbyBusinesses}
+<<<<<<< ours
         nearbyError={nearbyError}
         onRetryNearby={() => setNearbyRetry((value) => value + 1)}
+=======
+        relatedTotal={relatedTotal}
+        relatedHasMore={relatedHasMore}
+        relatedLoading={relatedLoading}
+        relatedError={relatedError}
+        onLoadMoreRelated={() => void loadRelatedBusinesses(relatedCursor)}
+        onRetryRelated={() =>
+          void loadRelatedBusinesses(
+            nearbyBusinesses.length > 0 ? relatedCursor : null,
+          )
+        }
+>>>>>>> theirs
         openStatus={openStatus}
         territoryName={territoryName}
         territoryUrl={territoryUrl}
         businessDirectoryUrl={businessDirectoryUrl}
+<<<<<<< ours
         isFavorite={isFavorite}
+<<<<<<< ours
         favoriteLoading={favoriteLoading}
+=======
+        isFavorite={isFavorite === true}
+>>>>>>> theirs
         isRecommended={isRecommended}
+=======
+        isRecommended={isRecommended === true}
+>>>>>>> theirs
         recommendationLoading={recommendationLoading}
-        onToggleFavorite={() => void toggleFavorite()}
+        onToggleFavorite={() => void handleToggleFavorite()}
         onToggleRecommendation={() => void toggleRecommendation()}
         onShare={() => void handleShare()}
         onRoute={handleRoute}
+        onContactClick={handleContactClick}
         onMessage={canMessageBusiness ? () => void handleMessage() : undefined}
       />
     </>

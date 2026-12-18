@@ -199,6 +199,15 @@ export function Preview() {
                     ],
               );
             }}
+            onToggleActive={async (item, active) => {
+              setItems((current) =>
+                current.map((entry) =>
+                  entry.id === item.id && entry.kind === item.kind
+                    ? { ...entry, active }
+                    : entry,
+                ),
+              );
+            }}
             onRemove={async (item) => {
               setItems((current) =>
                 current.filter((entry) => entry.id !== item.id),

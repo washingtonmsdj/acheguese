@@ -68,6 +68,7 @@ export interface Business {
   location_id: string | null;
   address_id?: string | null;
   business_address?: string;
+  business_neighborhood?: string;
   business_city?: string;
   business_state?: string;
   business_zip?: string;

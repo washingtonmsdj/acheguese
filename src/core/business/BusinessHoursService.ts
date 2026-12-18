@@ -13,12 +13,16 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
  * - Cálculo de próximo horário
  */
 import { logger } from '@/shared/utils/logger';
+<<<<<<< ours
 import { fetchAllRows, fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
 import {
   isRealCalendarDate,
   normalizeBusinessTime,
   validateBusinessDayHours,
 } from '@/shared/validation/businessHoursShape';
+=======
+import { isTemporaryClosureActive } from './utils/publicOpenStatus';
+>>>>>>> theirs
 import { supabase } from '@/integrations/supabase';
 
 type QueryError = { message?: string | null };
@@ -461,12 +465,16 @@ export const BusinessHoursService = {
 
       const now = Date.now();
       const ids = (data ?? [])
+<<<<<<< ours
         .filter((row) => {
           if (!row.temporarily_closed_until) return true;
           const until = new Date(row.temporarily_closed_until).getTime();
           // Until ilegivel nao reabre a loja (fail-closed, nao fail-open).
           return !Number.isFinite(until) || until > now;
         })
+=======
+        .filter((row) => isTemporaryClosureActive(row, now))
+>>>>>>> theirs
         .map((row) => row.business_id)
         .filter((id): id is string => typeof id === "string" && id.length > 0);
 
@@ -619,9 +627,19 @@ export const BusinessHoursService = {
         return { data: null, error: nextOpeningResult.error };
       }
 
+      // RPC sem resposta (null sem erro) não prova fechado: é
+      // desconhecido, e o consumidor decide como exibir (onda 295A).
+      if (typeof isOpenResult.data !== 'boolean') {
+        return { data: null, error: 'Business open status unavailable' };
+      }
+
       return {
         data: {
+<<<<<<< ours
           isOpen: isOpenResult.data ?? null,
+=======
+          isOpen: isOpenResult.data,
+>>>>>>> theirs
           nextOpening: nextOpeningResult.data,
         },
         error: null,

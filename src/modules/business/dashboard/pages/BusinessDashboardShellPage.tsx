@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from "react";
 import {
+  Link,
   NavLink,
   Outlet,
   useLocation,
   useNavigate,
   useParams,
 } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CircleAlert } from "lucide-react";
 
 import { useBusiness } from "@/core/business/hooks/useBusiness";
 import { useResolvedBusinessPublicUrl } from "@/core/business/hooks/useResolvedBusinessPublicUrl";
@@ -16,6 +17,7 @@ import {
 } from "@/core/business/utils/businessManagementRoutes";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import type { ActiveBusinessDashboardContextValue } from "@/modules/business/dashboard/businessDashboardContext";
+import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { BusinessDashboardNavigation } from "../components/BusinessDashboardNavigation";
 import type { BusinessManagementNavigationItem } from "../businessManagementNavigation";
@@ -34,7 +36,9 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     return () => setModuleContext(null);
   }, [setModuleContext]);
 
-  const { business, isLoading } = useBusiness(businessId || "");
+  const { business, isLoading, error, notFound, retry } = useBusiness(
+    businessId || "",
+  );
 
   const publicUrlContext = useMemo(() => {
     if (!business?.id || !business.slug || !business.geographic_path)
@@ -66,8 +70,26 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     );
   }
 
-  if (!businessId || !business) {
-    return null;
+  // Erro de carga e empresa inexistente são estados distintos: nunca
+  // renderizar tela em branco (erro ≠ vazio) nem afirmar "não encontrada"
+  // quando a consulta apenas falhou.
+  if (!businessId || notFound) {
+    return (
+      <BusinessDashboardShellNotice
+        title="Empresa não encontrada"
+        description="Esta empresa não existe ou não está mais disponível para a sua conta."
+      />
+    );
+  }
+
+  if (error || !business) {
+    return (
+      <BusinessDashboardShellNotice
+        title="Não foi possível carregar a empresa"
+        description="A consulta falhou agora. Tente novamente; se persistir, volte para a lista de empresas."
+        onRetry={retry}
+      />
+    );
   }
 
   const basePath = businessManagementRoutes.overview(businessId);
@@ -141,9 +163,53 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
         </BusinessDashboardNavigation>
 
         <div className="business-management-workspace__content">
-          <Outlet context={outletContext} />
+          {/* key por empresa: trocar de empresa com cache quente (staleTime)
+              não pode manter montada a página anterior — rascunhos de
+              Localização/Horários/Anúncios da empresa A seriam exibidos e
+              salvos na empresa B. Remontar descarta o estado da anterior. */}
+          <Outlet key={businessId} context={outletContext} />
         </div>
       </div>
+    </div>
+  );
+}
+
+function BusinessDashboardShellNotice({
+  title,
+  description,
+  onRetry,
+}: {
+  title: string;
+  description: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 xl:px-8">
+      <section
+        role="alert"
+        className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-5 text-center sm:p-6"
+      >
+        <CircleAlert
+          className="mx-auto h-8 w-8 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <h1 className="mt-3 text-lg font-bold text-foreground">{title}</h1>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+          {description}
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {onRetry ? (
+            <Button type="button" className="min-h-11" onClick={onRetry}>
+              Tentar novamente
+            </Button>
+          ) : null}
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to={businessManagementRoutes.list()}>
+              Voltar para minhas empresas
+            </Link>
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

@@ -26,7 +26,10 @@ import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
-import { openSafeUrlInNewTab } from '@/shared/utils/safeRedirect';
+import {
+  openSafeUrlInNewTab,
+  resolveSafeRedirectUrl,
+} from '@/shared/utils/safeRedirect';
 import type { AdCampaignWithTargets } from '../types';
 
 // ============================================================================
@@ -67,10 +70,38 @@ function hasImage(campaign: AdCampaignWithTargets): boolean {
 }
 
 /**
- * Verifica se o anúncio tem CTA
+ * Destino clicavel do CTA, ou null quando nao ha CTA exibivel.
+ *
+ * A solicitacao de campanha aceita caminho interno ou URL http(s) externa
+ * (anunciante pode mandar para o proprio site/WhatsApp); o card precisa
+ * honrar os dois. Sem `allowAnyHttpOrigin`, o safeRedirect bloqueava toda
+ * origem externa e o CTA aprovado era um clique morto silencioso. A forma
+ * explicita (interno ou http(s)://) espelha a validacao da solicitacao:
+ * dominio pelado viraria caminho interno inventado, e credencial embutida
+ * nunca e destino de anuncio. CTA invalido nao e exibido nem rastreado.
  */
-function hasCTA(campaign: AdCampaignWithTargets): boolean {
-  return !!campaign.cta_label && !!campaign.cta_url;
+function resolveCtaUrl(campaign: AdCampaignWithTargets): string | null {
+  const rawUrl = campaign.cta_url?.trim();
+  if (!campaign.cta_label?.trim() || !rawUrl) return null;
+
+  const isInternalPath = rawUrl.startsWith('/') && !rawUrl.startsWith('//');
+  const isHttpUrl = /^https?:\/\//i.test(rawUrl);
+  if (!isInternalPath && !isHttpUrl) return null;
+
+  if (isHttpUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.username || parsed.password) return null;
+    } catch {
+      return null;
+    }
+  }
+
+  return resolveSafeRedirectUrl(rawUrl, {
+    allowRelative: true,
+    allowAnyHttpOrigin: true,
+    context: 'sponsored-ad-cta',
+  });
 }
 
 /**
@@ -102,7 +133,8 @@ export const SponsoredAdCard = memo(
     // ========================================================================
 
     const hasImg = useMemo(() => hasImage(campaign), [campaign]);
-    const hasCta = useMemo(() => hasCTA(campaign), [campaign]);
+    const ctaUrl = useMemo(() => resolveCtaUrl(campaign), [campaign]);
+    const hasCta = ctaUrl !== null;
     const CampaignIcon = useMemo(() => getCampaignIcon(campaign), [campaign]);
 
     // ========================================================================
@@ -110,14 +142,18 @@ export const SponsoredAdCard = memo(
     // ========================================================================
 
     const handleClick = useCallback(() => {
-      // Track click
-      onAdClick?.(campaign.id, campaign.cta_url ?? undefined);
+      if (!ctaUrl) return;
 
-      // Open URL
-      if (campaign.cta_url) {
-        openSafeUrlInNewTab(campaign.cta_url, { context: 'sponsored-ad-cta' });
+      // So rastreia clique que de fato abriu o destino (nunca sucesso falso).
+      const opened = openSafeUrlInNewTab(ctaUrl, {
+        allowRelative: true,
+        allowAnyHttpOrigin: true,
+        context: 'sponsored-ad-cta',
+      });
+      if (opened) {
+        onAdClick?.(campaign.id, ctaUrl);
       }
-    }, [campaign.id, campaign.cta_url, onAdClick]);
+    }, [campaign.id, ctaUrl, onAdClick]);
 
     // ========================================================================
     // RENDER VARIANTS
@@ -133,7 +169,8 @@ export const SponsoredAdCard = memo(
           whileTap={{ scale: TAP_SCALE }}
           onClick={handleClick}
           className={cn(
-            'group relative flex items-center gap-2 overflow-hidden rounded-lg border border-primary/20 bg-primary/5 p-2 transition-all duration-200 hover:border-primary/40 hover:shadow-md cursor-pointer',
+            'group relative flex items-center gap-2 overflow-hidden rounded-lg border border-primary/20 bg-primary/5 p-2 transition-all duration-200 hover:border-primary/40 hover:shadow-md',
+            hasCta && 'cursor-pointer',
             className,
           )}
           role="article"
@@ -173,7 +210,8 @@ export const SponsoredAdCard = memo(
           whileTap={{ scale: 0.995 }}
           onClick={handleClick}
           className={cn(
-            'group relative flex items-center gap-4 overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 to-purple-500/5 p-4 transition-all duration-300 hover:border-primary/40 hover:shadow-lg cursor-pointer',
+            'group relative flex items-center gap-4 overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 to-purple-500/5 p-4 transition-all duration-300 hover:border-primary/40 hover:shadow-lg',
+            hasCta && 'cursor-pointer',
             className,
           )}
           role="article"
@@ -245,7 +283,8 @@ export const SponsoredAdCard = memo(
         whileTap={{ scale: TAP_SCALE }}
         onClick={handleClick}
         className={cn(
-          'group relative flex flex-col overflow-hidden rounded-xl border border-primary/20 bg-primary/5 transition-all duration-300 hover:border-primary/40 hover:shadow-xl cursor-pointer',
+          'group relative flex flex-col overflow-hidden rounded-xl border border-primary/20 bg-primary/5 transition-all duration-300 hover:border-primary/40 hover:shadow-xl',
+          hasCta && 'cursor-pointer',
           className,
         )}
         role="article"

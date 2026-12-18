@@ -33,6 +33,7 @@ export function SafeLink({
   allowInternal = false,
   target,
   rel,
+  onClick,
   ...props
 }: SafeLinkProps) {
   // Valida URL usando configuração do SSOT
@@ -52,6 +53,7 @@ export function SafeLink({
       href={href}
       target={target}
       rel={safeRel}
+      onClick={onClick}
       {...props}
     >
       {children}

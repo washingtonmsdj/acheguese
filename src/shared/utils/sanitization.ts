@@ -100,7 +100,14 @@ export function sanitizePhone(
   if (!input || typeof input !== "string") return undefined;
 
   // Remove tudo exceto números
-  const numbers = input.replace(/\D/g, "");
+  const digits = input.replace(/\D/g, "");
+
+  // Codigo do pais (+55) e formato legitimo do gestor; sem remover,
+  // "+55 71 99999-9999" tinha 13 digitos e o contato era descartado.
+  const numbers =
+    (digits.length === 12 || digits.length === 13) && digits.startsWith("55")
+      ? digits.slice(2)
+      : digits;
 
   // Deve ter 10 ou 11 dígitos
   if (numbers.length < 10 || numbers.length > 11) {

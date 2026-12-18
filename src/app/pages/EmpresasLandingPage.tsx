@@ -4,8 +4,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { CircleUserRound, MapPin, Search, SlidersHorizontal, UserRoundPlus } from "lucide-react";
 import { TERRITORY_CONFIG } from "@/core/routing/config/territory";
 import { useAuth } from "@/core/auth/hooks/useAuth";
+import { useSessionContext } from "@/core/session/hooks/useSessionContext";
 import { useBusinessList } from "@/modules/business/hooks/useBusinessList";
 import { useCanonicalBusinessFavorites } from "@/modules/business/hooks/useCanonicalBusinessFavorite";
+import { AnalyticsService } from "@/core/analytics/AnalyticsService";
 import { useBusinessUrls } from "@/modules/business/hooks/useBusinessUrls";
 import { useFriendlyModuleUrls } from "@/core/routing/hooks/useFriendlyModuleUrls";
 import { useTerritorialContextOptional } from "@/core/routing/components/TerritorialLayout";
@@ -32,6 +34,11 @@ import {
   buildBusinessHighlights,
   getBusinessUrl,
   getTerritoryName,
+<<<<<<< ours
+  matchesBusinessShowcaseSearch,
+=======
+  isOwnedByActiveProfile,
+>>>>>>> theirs
   normalizeRealBusinessEntry,
   sortBusinesses,
 } from "@/app/features/business-landing/utils";
@@ -223,6 +230,7 @@ export default function EmpresasLandingPage({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const { activeProfile } = useSessionContext();
   const territorialContext = useTerritorialContextOptional();
 
   const resolved = territorialContext?.resolved ?? resolvedProp;
@@ -253,6 +261,9 @@ export default function EmpresasLandingPage({
     businesses: realBusinesses,
     isLoading: isBusinessesLoading,
     isError: isBusinessesError,
+    hasNextPage,
+    isFetchingNextPage,
+    loadMore,
   } = useBusinessList({
     searchQuery: searchQuery.trim() || undefined,
     category: activeCategory === "all" ? undefined : normalizeBusinessCategoryId(activeCategory),
@@ -288,19 +299,16 @@ export default function EmpresasLandingPage({
 
     return CATEGORIES.map((category) => ({
       ...category,
-      count: String(counts.get(normalizeBusinessCategoryId(category.slug)) ?? 0),
+      count: `${counts.get(normalizeBusinessCategoryId(category.slug)) ?? 0}${hasNextPage ? "+" : ""}`,
     }));
-  }, [businessesToShow]);
+  }, [businessesToShow, hasNextPage]);
 
   const filteredBusinesses = useMemo(() => {
     let result = businessesToShow;
 
     if (searchQuery.trim()) {
-      const query = searchQuery.trim().toLowerCase();
       result = result.filter((business) =>
-        [business.name, business.category, business.description]
-          .filter(Boolean)
-          .some((value) => value.toLowerCase().includes(query)),
+        matchesBusinessShowcaseSearch(business, searchQuery),
       );
     }
 
@@ -323,11 +331,11 @@ export default function EmpresasLandingPage({
     const verifiedCount = businessesToShow.filter((business) => business.is_verified).length;
     const recommendedCount = businessesToShow.reduce((sum, business) => sum + business.neighborRecs, 0);
     return [
-      { label: "negocios", value: String(businessesToShow.length) },
-      { label: "verificados", value: String(verifiedCount) },
-      { label: "recomendacoes", value: String(recommendedCount) },
+      { label: "negocios", value: `${businessesToShow.length}${hasNextPage ? "+" : ""}` },
+      { label: "verificados", value: `${verifiedCount}${hasNextPage ? "+" : ""}` },
+      { label: "recomendacoes", value: `${recommendedCount}${hasNextPage ? "+" : ""}` },
     ];
-  }, [businessesToShow]);
+  }, [businessesToShow, hasNextPage]);
 
   const buildBusinessUrl = useCallback(
     (business: Business) => getBusinessUrl(business, businessUrls.canonical),
@@ -363,9 +371,27 @@ export default function EmpresasLandingPage({
   const handleToggleSave = useCallback(
     (id: string, event: React.MouseEvent) => {
       event.stopPropagation();
-      void toggleFavorite(id);
+      // Métrica de favorito só após o toggle confirmar; erro/sem login
+      // (null) não registra evento, e o dono não conta na própria empresa
+      // (mesma exclusão do detalhe, via profile_id da listagem).
+      void (async () => {
+        let nextIsFavorite: boolean | null;
+        try {
+          nextIsFavorite = await toggleFavorite(id);
+        } catch {
+          return;
+        }
+        if (nextIsFavorite === null) return;
+        const business = businessesToShow.find(
+          (entry) => entry.business_data_id === id,
+        );
+        if (business && isOwnedByActiveProfile(business, activeProfile?.id)) {
+          return;
+        }
+        void AnalyticsService.trackFavorite(id, nextIsFavorite);
+      })();
     },
-    [toggleFavorite],
+    [activeProfile?.id, businessesToShow, toggleFavorite],
   );
 
   const createBusinessHref = useMemo(() => {
@@ -408,6 +434,9 @@ export default function EmpresasLandingPage({
         savedBusinesses={savedBusinesses}
         isLoading={isBusinessesLoading}
         isError={isBusinessesError}
+        hasMore={Boolean(hasNextPage)}
+        isLoadingMore={isFetchingNextPage}
+        onLoadMore={() => void loadMore()}
         createHref={createBusinessHref}
         mapHref={moduleUrls.map}
         nearbyHref={nearbyHref}
@@ -474,6 +503,7 @@ export default function EmpresasLandingPage({
         activeFilters={activeFilters}
         onToggleFilter={handleToggleFilter}
         resultCount={filteredBusinesses.length}
+        resultCountIsPartial={Boolean(hasNextPage)}
         sortBy={sortBy}
         onSortChange={setSortBy}
       />
@@ -489,6 +519,9 @@ export default function EmpresasLandingPage({
         businesses={filteredBusinesses}
         isLoading={isBusinessesLoading}
         isError={isBusinessesError}
+        hasMore={Boolean(hasNextPage)}
+        isLoadingMore={isFetchingNextPage}
+        onLoadMore={() => void loadMore()}
         mapHref={moduleUrls.map}
         savedBusinesses={savedBusinesses}
         onToggleSave={handleToggleSave}
@@ -525,7 +558,7 @@ export default function EmpresasLandingPage({
                   category={{
                     icon: CATEGORIES[0]?.icon ?? Search,
                     label: "Tudo",
-                    count: String(businessesToShow.length),
+                    count: `${businessesToShow.length}${hasNextPage ? "+" : ""}`,
                     iconColor: "text-territory-on-image/70",
                     bg: "bg-territory-image-overlay/20",
                     slug: "all",
@@ -598,7 +631,7 @@ export default function EmpresasLandingPage({
             onClick={() => setMobileFiltersOpen(false)}
             className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-territory-action-on-image px-4 text-sm font-semibold text-territory-image-overlay transition-colors hover:bg-territory-action-on-image/90"
           >
-            Ver {filteredBusinesses.length} resultados
+            Ver {filteredBusinesses.length}{hasNextPage ? "+" : ""} resultados
           </button>
         </SheetContent>
       </Sheet>

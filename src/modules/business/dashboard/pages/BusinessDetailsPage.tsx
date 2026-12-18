@@ -67,6 +67,7 @@ export default function BusinessDetailsPage() {
         icon={MapPin}
         description="Endereço usado para exibição territorial, mapa e proximidade."
       >
+        <Field label="Bairro" value={business.business_neighborhood || "Não informado"} />
         <Field label="Cidade" value={business.business_city || "Não informado"} />
         <Field label="Estado" value={business.business_state || "Não informado"} />
         <Field label="Endereço" value={business.business_address || "Não informado"} />

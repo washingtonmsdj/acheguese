@@ -236,12 +236,12 @@ function BusinessModuleCard({
               Ver página pública
             </Button>
           ) : null}
-          {business.shareUrl ? (
+          {hasPremiumLink ? (
             <Button
               size="sm"
               variant="outline"
               className="gap-1.5"
-              onClick={() => onNavigate(business.shareUrl)}
+              onClick={() => onNavigate(business.shareUrl!)}
             >
               Ver mini-site
             </Button>

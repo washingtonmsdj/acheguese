@@ -94,3 +94,14 @@
   .bd-breadcrumb a { color: LinkText; }
   .bd-rating-row button { border: 1px solid ButtonText; }
 }
+<<<<<<< ours
+.bd-product-grid article>.bd-product-description{margin:0;padding:4px 8px 0;color:var(--muted);font-size:10px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bd-empty button{margin-top:6px;border:0;background:transparent;color:var(--sea);font-size:11px;font-weight:700;cursor:pointer;padding:0;text-align:left}
+=======
+
+/* Onda 282 — relacionadas paginadas */
+.bd-related-total{margin:0 0 8px;color:var(--muted);font-size:10px}
+.bd-related-more{margin-top:10px;width:100%;height:34px;border:1px solid var(--line);border-radius:999px;background:var(--raised);color:var(--ink);font-size:11px;font-weight:700;cursor:pointer}
+.bd-related-more:disabled{opacity:.6;cursor:wait}
+.bd-related-error{margin-top:8px;color:var(--muted);font-size:11px}
+.bd-related-error button{font-weight:700;text-decoration:underline;cursor:pointer}
+>>>>>>> theirs

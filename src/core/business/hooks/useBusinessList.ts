@@ -45,15 +45,22 @@ const CACHE_TIME = 10 * 60 * 1000; // 10 minutos
 const STALE_TIME = 5 * 60 * 1000; // 5 minutos
 
 // 🎯 QUERY KEY FACTORY
+// pageSize faz parte da identidade da pagina: o offset no banco e
+// pageParam * pageSize (getBusinessesList). Sem ele, superficies com
+// tamanhos diferentes no mesmo territorio (preview do portal com 4,
+// listagem de Empresas com 12) compartilhavam a entrada de cache e a
+// pagina seguinte pulava empresas (offset 12 apos pagina de 4) ou
+// repetia itens ja exibidos.
 const createQueryKey = (
   category?: string,
   searchQuery?: string,
   sortBy?: BusinessFilters["sortBy"],
   filterKey?: string,
+  pageSize: number = DEFAULT_PAGE_SIZE,
 ) => [
   "businesses",
   "list",
-  { category, searchQuery, sortBy, filterKey },
+  { category, searchQuery, sortBy, filterKey, pageSize },
 ];
 
 /**
@@ -91,7 +98,7 @@ export function useBusinessList({
     error,
     refetch,
   } = useInfiniteQuery({
-    queryKey: createQueryKey(category, searchQuery, sortBy, filterKey),
+    queryKey: createQueryKey(category, searchQuery, sortBy, filterKey, pageSize),
     queryFn: ({ pageParam = 0 }) =>
       BusinessService.getBusinessesList({
         pageParam,
@@ -181,6 +188,8 @@ export function useBusinessList({
     prefetchBusinessDetail,
     // Stats
     totalLoaded: businesses.length,
-    isEmpty: !isLoading && businesses.length === 0,
+    // Erro nao e vazio: sem dados por falha de leitura, isEmpty fica
+    // falso para o consumidor mostrar erro/retry, nao "nenhuma empresa".
+    isEmpty: !isLoading && !isError && businesses.length === 0,
   };
 }

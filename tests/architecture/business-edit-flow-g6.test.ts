@@ -135,4 +135,29 @@ describe("Business edit flow (G6)", () => {
       expect(content, `${relativePath}: territory brand`).toContain("territory-brand");
     }
   });
+
+  it("marks every user edit dirty so rehydration never overwrites it", () => {
+    const editor = read("src/modules/business/pages/EditarEmpresaPage.tsx");
+
+    // Único form.setValue é o helper SSOT, sempre com shouldDirty: true;
+    // logo/capa e todos os on*Change (básico, contato, extras) passam por ele.
+    expect(editor).toContain(
+      ") => form.setValue(field, value, { shouldDirty: true, shouldValidate });",
+    );
+    expect(editor.match(/form\.setValue\(/g)).toHaveLength(1);
+    expect(editor.match(/setFieldValue\(/g)?.length).toBeGreaterThanOrEqual(18);
+    expect(editor).toContain('setFieldValue("phone", value)');
+    expect(editor).toContain('setFieldValue("whatsapp", value)');
+  });
+
+  it("parses and seeds catalog prices through the PT-BR currency SSOT", () => {
+    const catalog = read(
+      "src/modules/business/dashboard/pages/BusinessCatalogPage.tsx",
+    );
+
+    expect(catalog).toContain("parseBrlInput(price)");
+    expect(catalog).toContain("formatBrlInput(item.price)");
+    expect(catalog).not.toContain("String(item.price)");
+    expect(catalog).not.toContain('price.replace(",", ".")');
+  });
 });

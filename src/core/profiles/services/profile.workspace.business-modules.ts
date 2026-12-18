@@ -1,3 +1,4 @@
+import { logger } from "@/shared/utils/logger";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import type { ProfileBusinessModuleSnapshot } from "./types";
 
@@ -13,6 +14,7 @@ type BusinessWorkspaceInput = {
   verified?: boolean;
   verificado?: boolean;
   is_premium?: boolean;
+  status?: string | null;
   slug?: string;
   geographic_path?: string | null;
 };
@@ -79,17 +81,33 @@ export async function buildBusinessModuleSnapshot(params: {
     getShareUrl,
   } = params;
 
+<<<<<<< ours
+  // Pagina publica so existe com status active provado (mesmo contrato de
+  // BusinessSettingsPage): pending/suspended/inactive/desconhecido nao
+  // ganham URL publica nem share, senao a Central oferece link morto.
   const publicUrl =
-    business.slug && business.geographic_path
+    business.status === "active" && business.slug && business.geographic_path
       ? await getCanonicalUrl({
+=======
+  // URL publica invalida (ex.: geographic_path malformado) degrada so a
+  // URL: a empresa continua gerenciavel na Central. Apagar o snapshot
+  // inteiro fazia a empresa sumir e a Central anunciar "nenhuma empresa".
+  const urlContext =
+    business.slug && business.geographic_path
+      ? {
+>>>>>>> theirs
           id: business.id,
           slug: business.slug,
           is_premium: business.is_premium,
           geographic_path: business.geographic_path,
+<<<<<<< ours
         })
       : undefined;
   const shareUrl =
-    business.slug && business.geographic_path && entitlements.canUseShortPremiumLink
+    business.status === "active" &&
+    business.slug &&
+    business.geographic_path &&
+    entitlements.canUseShortPremiumLink
       ? await getShareUrl({
           id: business.id,
           slug: business.slug,
@@ -97,6 +115,34 @@ export async function buildBusinessModuleSnapshot(params: {
           geographic_path: business.geographic_path,
         })
       : publicUrl;
+=======
+        }
+      : null;
+  let publicUrl: string | undefined;
+  if (urlContext) {
+    try {
+      publicUrl = await getCanonicalUrl(urlContext);
+    } catch (error) {
+      logger.warn("[profile-workspace] public business URL unavailable", {
+        businessId: business.id,
+        error,
+      });
+      publicUrl = undefined;
+    }
+  }
+  let shareUrl = publicUrl;
+  if (urlContext && publicUrl && entitlements.canUseShortPremiumLink) {
+    try {
+      shareUrl = await getShareUrl(urlContext);
+    } catch (error) {
+      logger.warn("[profile-workspace] share business URL unavailable", {
+        businessId: business.id,
+        error,
+      });
+      shareUrl = publicUrl;
+    }
+  }
+>>>>>>> theirs
   const dashboardUrl = businessManagementRoutes.overview(business.id);
 
   return {

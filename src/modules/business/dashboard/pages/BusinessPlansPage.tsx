@@ -31,10 +31,17 @@ export default function BusinessPlansPage() {
     entitlements,
     isGastronomyActive,
   } = useBusinessDashboardContext();
-  const { data: billingPlans = [], isLoading: loadingPlans } = useBillingPlans();
+  const {
+    data: billingPlans = [],
+    isLoading: loadingPlans,
+    isError: plansError,
+    refetch: refetchPlans,
+  } = useBillingPlans();
   const {
     permissions,
     loading: loadingAccess,
+    error: accessError,
+    refetch: refetchAccess,
   } = useDashboardAccess(business.profile_id);
   const canManageBilling = permissions.role === "owner";
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
@@ -66,7 +73,13 @@ export default function BusinessPlansPage() {
 
   const handleSelectPlan = async (planCode: string) => {
     if (!canManageBilling) {
-      toast.error("Somente o Proprietario pode alterar a assinatura da empresa.");
+      // Erro de leitura de permissao nao e negacao: nao afirmar que so o
+      // proprietario pode alterar quando nem sabemos o papel do usuario.
+      toast.error(
+        accessError
+          ? "Nao foi possivel verificar sua permissao. Tente novamente."
+          : "Somente o Proprietario pode alterar a assinatura da empresa.",
+      );
       return;
     }
 
@@ -109,7 +122,21 @@ export default function BusinessPlansPage() {
           <span className="text-sm text-muted-foreground">
             As alteracoes abaixo usam a assinatura desta empresa, nao o plano pessoal da conta.
           </span>
-          {!loadingAccess && !canManageBilling ? (
+          {!loadingAccess && accessError ? (
+            <>
+              <Badge variant="outline">
+                Não foi possível verificar sua permissão para alterar a assinatura
+              </Badge>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetchAccess()}
+              >
+                Verificar novamente
+              </Button>
+            </>
+          ) : !loadingAccess && !canManageBilling ? (
             <Badge variant="outline">
               Somente o Proprietario pode alterar a assinatura
             </Badge>
@@ -130,6 +157,21 @@ export default function BusinessPlansPage() {
             <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Carregando planos...
+            </div>
+          ) : plansError ? (
+            <div className="flex flex-wrap items-center gap-3 py-4">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível carregar os planos agora. Isso não significa
+                que não haja planos publicados.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetchPlans()}
+              >
+                Tentar novamente
+              </Button>
             </div>
           ) : billingPlans.length === 0 ? (
             <p className="text-sm text-muted-foreground">

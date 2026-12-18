@@ -258,7 +258,7 @@ describe("PublicSnapshotRpcService - parser profundo", () => {
     expect(snapshot?.seo.hasLocalBusinessSchema).toBe(false);
   });
 
-  it("essencial corrompido derruba o snapshot", async () => {
+  it("essencial corrompido e erro, nao empresa inexistente (sem 404 falso)", async () => {
     callRPC.mockResolvedValue({
       data: businessPayload({
         seo: { canonical: "https://evil.example/x" },
@@ -267,7 +267,7 @@ describe("PublicSnapshotRpcService - parser profundo", () => {
     });
     await expect(
       PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
-    ).resolves.toBeNull();
+    ).rejects.toThrow("Não foi possível carregar a empresa.");
 
     callRPC.mockResolvedValue({
       data: businessPayload({
@@ -277,7 +277,35 @@ describe("PublicSnapshotRpcService - parser profundo", () => {
     });
     await expect(
       PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
+    ).rejects.toThrow("Não foi possível carregar a empresa.");
+  });
+
+  it("erro de RPC rejeita e data null sem erro e o unico nao-encontrado", async () => {
+    const rpcError = new Error("rpc fora do ar");
+    callRPC.mockResolvedValue({ data: null, error: rpcError });
+    await expect(
+      PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
+    ).rejects.toBe(rpcError);
+
+    callRPC.mockRejectedValue(new Error("rede caiu"));
+    await expect(
+      PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
+    ).rejects.toThrow("rede caiu");
+
+    callRPC.mockResolvedValue({ data: null, error: null });
+    await expect(
+      PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
     ).resolves.toBeNull();
+
+    callRPC.mockResolvedValue({ data: null, error: null });
+    await expect(
+      PublicSnapshotRpcService.getGastronomySnapshotBySlug(PARAMS),
+    ).resolves.toBeNull();
+
+    callRPC.mockResolvedValue({ data: { identity: 42 }, error: null });
+    await expect(
+      PublicSnapshotRpcService.getGastronomySnapshotBySlug(PARAMS),
+    ).rejects.toThrow("Não foi possível carregar o cardápio público.");
   });
 
   it("gastronomia: menu/promocao/commerce profundos parseados sem preco fingido", async () => {

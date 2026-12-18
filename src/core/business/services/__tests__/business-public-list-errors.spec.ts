@@ -63,6 +63,8 @@ describe("canonical public Business list read failures", () => {
     expect(mocks.from).toHaveBeenCalledTimes(1);
     expect(mocks.from).toHaveBeenCalledWith("public_business_search");
     expect(query.select).toHaveBeenCalledTimes(1);
+    // opening_hours sustenta o chip "Aberto agora" e o status do card.
+    expect(query.select.mock.calls[0]?.[0]).toContain("opening_hours");
     expect(query.range).toHaveBeenCalledTimes(1);
     expect(query.order).toHaveBeenLastCalledWith("profile_id", {
       ascending: true,

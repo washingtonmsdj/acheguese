@@ -25,29 +25,89 @@ export interface BusinessAnalyticsSummary {
 
 type BusinessAnalyticsCounters = Omit<BusinessAnalyticsSummary, "previous">;
 
-function getPeriodRange(period: BusinessAnalyticsPeriod, reference = new Date()) {
-  const end = new Date(reference);
-  const start = new Date(reference);
-
-  if (period === "today") {
-    start.setHours(0, 0, 0, 0);
-  } else if (period === "week") {
-    start.setDate(start.getDate() - 7);
-  } else if (period === "month") {
-    start.setDate(start.getDate() - 30);
-  } else {
-    start.setFullYear(start.getFullYear() - 1);
-  }
-
-  const previousEnd = new Date(start);
-  const previousStart = new Date(start);
-  previousStart.setTime(start.getTime() - (end.getTime() - start.getTime()));
-
-  return { start, end, previousStart, previousEnd };
+/**
+ * Janelas de calendário (datas locais `YYYY-MM-DD`, inclusivas nas duas
+ * pontas, como o RPC de métricas diárias espera). A janela anterior termina
+ * no dia imediatamente anterior ao início da atual: nenhum dia é contado
+ * duas vezes e "7 dias"/"30 dias" têm exatamente 7/30 dias.
+ */
+export interface BusinessAnalyticsPeriodRange {
+  start: string;
+  end: string;
+  previousStart: string;
+  previousEnd: string;
 }
 
-function percentChange(current: number, previous: number): number {
-  if (previous === 0) return current > 0 ? 100 : 0;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Meio-dia UTC da data de calendário local: aritmética imune a fuso/DST. */
+function localCalendarDay(reference: Date): Date {
+  return new Date(
+    Date.UTC(reference.getFullYear(), reference.getMonth(), reference.getDate(), 12),
+  );
+}
+
+function addDays(day: Date, amount: number): Date {
+  return new Date(day.getTime() + amount * DAY_MS);
+}
+
+function addMonthsClamped(day: Date, amount: number): Date {
+  const target = new Date(
+    Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + amount, 1, 12),
+  );
+  const lastDayOfTargetMonth = new Date(
+    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0, 12),
+  ).getUTCDate();
+  target.setUTCDate(Math.min(day.getUTCDate(), lastDayOfTargetMonth));
+  return target;
+}
+
+function formatDay(day: Date): string {
+  return day.toISOString().slice(0, 10);
+}
+
+export function getBusinessAnalyticsPeriodRange(
+  period: BusinessAnalyticsPeriod,
+  reference = new Date(),
+): BusinessAnalyticsPeriodRange {
+  const end = localCalendarDay(reference);
+  let start: Date;
+  let previousStart: Date;
+
+  if (period === "year") {
+    // 12 meses de calendário terminando hoje (inclusive).
+    start = addDays(addMonthsClamped(end, -12), 1);
+    const previousEnd = addDays(start, -1);
+    previousStart = addDays(addMonthsClamped(previousEnd, -12), 1);
+    return {
+      start: formatDay(start),
+      end: formatDay(end),
+      previousStart: formatDay(previousStart),
+      previousEnd: formatDay(previousEnd),
+    };
+  }
+
+  const days = period === "today" ? 1 : period === "week" ? 7 : 30;
+  start = addDays(end, -(days - 1));
+  const previousEnd = addDays(start, -1);
+  previousStart = addDays(previousEnd, -(days - 1));
+
+  return {
+    start: formatDay(start),
+    end: formatDay(end),
+    previousStart: formatDay(previousStart),
+    previousEnd: formatDay(previousEnd),
+  };
+}
+
+/**
+ * Variação percentual, ou `null` quando não há base de comparação
+ * (período anterior zerado): sair de 0 para N não é "+100%" — é um
+ * registro novo, e nenhum valor é estimado.
+ */
+function percentChange(current: number, previous: number): number | null {
+  if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
+  if (previous <= 0 || current < 0) return null;
   return Number((((current - previous) / previous) * 100).toFixed(1));
 }
 
@@ -64,14 +124,14 @@ function toBusinessCounters(metrics: AnalyticsMetrics | null): BusinessAnalytics
 
 async function getCounters(
   businessId: string,
-  start: Date,
-  end: Date,
+  start: string,
+  end: string,
 ): Promise<BusinessAnalyticsCounters> {
   const result = await AnalyticsService.getMetrics(
     "business",
     businessId,
-    start.toISOString().slice(0, 10),
-    end.toISOString().slice(0, 10),
+    start,
+    end,
   );
 
   if (result.error) {
@@ -84,7 +144,7 @@ async function getCounters(
 export function getMetricChange(
   current: number,
   previous: number,
-): number {
+): number | null {
   return percentChange(current, previous);
 }
 
@@ -92,7 +152,8 @@ export async function getBusinessAnalyticsSummary(
   businessId: string,
   period: BusinessAnalyticsPeriod,
 ): Promise<BusinessAnalyticsSummary> {
-  const { start, end, previousStart, previousEnd } = getPeriodRange(period);
+  const { start, end, previousStart, previousEnd } =
+    getBusinessAnalyticsPeriodRange(period);
 
   try {
     const [current, previous] = await Promise.all([

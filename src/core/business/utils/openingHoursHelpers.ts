@@ -263,16 +263,28 @@ export function formatSchedule(schedule: { open: string; close: string }): strin
 /**
  * Obtém status de abertura
  */
+export type OpeningState = 'open' | 'closed' | 'unknown';
+
 export function getOpeningStatus(openingHours: BusinessHours | undefined): {
+<<<<<<< ours
   // Tri-estado (onda 22): null = horario nao informado (mesma semantica
   // de resolveOpenNow); false so com semana declarada.
   isOpen: boolean | null;
+=======
+  isOpen: boolean;
+  state: OpeningState;
+>>>>>>> theirs
   message: string;
   nextChange?: string;
 } {
   if (!openingHours) {
     return {
+<<<<<<< ours
       isOpen: null,
+=======
+      isOpen: false,
+      state: 'unknown',
+>>>>>>> theirs
       message: 'Horário não informado',
     };
   }
@@ -281,6 +293,7 @@ export function getOpeningStatus(openingHours: BusinessHours | undefined): {
   if (activeSchedule) {
     return {
       isOpen: true,
+      state: 'open',
       message: 'Aberto agora',
       // 24h canonico nao "fecha as 23:59": a faixa cobre o dia inteiro.
       nextChange:
@@ -303,21 +316,41 @@ export function getOpeningStatus(openingHours: BusinessHours | undefined): {
     }
     return {
       isOpen: false,
+<<<<<<< ours
       message: 'Fechado hoje',
       nextChange: getNextOpeningTime(openingHours) ?? undefined,
+=======
+      state: 'unknown',
+      message: 'Horário não informado',
+>>>>>>> theirs
     };
   }
 
   if (todaySchedule.closed) {
     return {
       isOpen: false,
+      state: 'closed',
       message: 'Fechado hoje',
       nextChange: getNextOpeningTime(openingHours) ?? undefined,
     };
   }
 
+  // Horário de hoje ilegível não prova fechamento: desconhecido, nunca
+  // "Fechado agora" inventado a partir de dado corrompido.
+  if (
+    timeToMinutes(todaySchedule.open) === null ||
+    timeToMinutes(todaySchedule.close) === null
+  ) {
+    return {
+      isOpen: false,
+      state: 'unknown',
+      message: 'Horário não informado',
+    };
+  }
+
   return {
     isOpen: false,
+    state: 'closed',
     message: 'Fechado agora',
     nextChange: getNextOpeningTime(openingHours) ?? undefined,
   };
@@ -354,6 +387,7 @@ export function getNextOpeningTime(openingHours: BusinessHours | undefined): str
     const dayName = getDayByIndex(dayIndex);
     const daySchedule = scheduleMap.get(dayName);
 
+<<<<<<< ours
     if (
       !daySchedule ||
       daySchedule.closed ||
@@ -361,6 +395,10 @@ export function getNextOpeningTime(openingHours: BusinessHours | undefined): str
     ) {
       continue;
     }
+=======
+    if (!daySchedule || daySchedule.closed) continue;
+    if (timeToMinutes(daySchedule.open) === null) continue;
+>>>>>>> theirs
 
     if (offset === 0) {
       const opensAt = timeToMinutes(daySchedule.open);

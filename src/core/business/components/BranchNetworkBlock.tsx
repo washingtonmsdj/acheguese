@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { MapPin, Building2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/shared/components/ui/badge';
+<<<<<<< ours
+import { Button } from '@/shared/components/ui/button';
+=======
+>>>>>>> theirs
+import { toast } from 'sonner';
 import { BusinessUrlService } from '@/core/business/services/BusinessUrlService';
 import { NetworkService, type BranchSummary } from '@/core/business/services/NetworkService';
 
@@ -24,22 +29,44 @@ export default function BranchNetworkBlock({
   const navigate = useNavigate();
   const [branches, setBranches] = useState<BranchSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
 
   const hubId = businessRole === 'brand_hub' ? brandHubId : parentBusinessId;
 
   useEffect(() => {
     if (!hubId) {
+      setBranches([]);
+      setLoadError(false);
       setLoading(false);
       return;
     }
 
-    NetworkService.getBrandBranches(hubId).then((data) => {
-      setBranches(data.filter((branch) => branch.id !== currentBranchId));
-      setLoading(false);
-    });
-  }, [hubId, currentBranchId]);
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(false);
 
-  if (!hubId || (!loading && branches.length === 0)) return null;
+    NetworkService.getBrandBranches(hubId)
+      .then((data) => {
+        if (cancelled) return;
+        setBranches(data.filter((branch) => branch.id !== currentBranchId));
+      })
+      .catch(() => {
+        // Falha nao e rede vazia: manter o bloco visivel com retry.
+        if (!cancelled) setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hubId, currentBranchId, reloadToken]);
+
+  const retry = useCallback(() => setReloadToken((token) => token + 1), []);
+
+  if (!hubId || (!loading && !loadError && branches.length === 0)) return null;
 
   return (
     <div className="mt-8 rounded-xl border border-border bg-card p-5">
@@ -52,7 +79,16 @@ export default function BranchNetworkBlock({
         </span>
       </div>
 
-      {loading ? (
+      {loadError && !loading ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Nao foi possivel carregar as unidades desta rede.
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : loading ? (
         <div className="space-y-2">
           {[1, 2].map((item) => (
             <div key={item} className="h-12 animate-pulse rounded-lg bg-muted" />
@@ -81,9 +117,29 @@ function BranchItem({
   onNavigate: (path: string) => void;
 }) {
   const handleClick = async () => {
-    const ctx = await BusinessUrlService.resolveById(branch.profile_id);
-    if (ctx) {
+    try {
+      const ctx = await BusinessUrlService.resolveById(branch.profile_id);
+<<<<<<< ours
+      if (ctx) {
+        onNavigate(BusinessUrlService.getCanonicalUrl(ctx));
+      } else {
+        toast.error('Unidade indisponivel no momento');
+      }
+    } catch {
+      toast.error('Nao foi possivel abrir esta unidade');
+=======
+      if (!ctx) {
+        toast.error('Unidade indisponível', {
+          description: 'Esta unidade não está pública no momento.',
+        });
+        return;
+      }
       onNavigate(BusinessUrlService.getCanonicalUrl(ctx));
+    } catch {
+      toast.error('Não foi possível abrir a unidade', {
+        description: 'A consulta está indisponível. Tente novamente.',
+      });
+>>>>>>> theirs
     }
   };
 

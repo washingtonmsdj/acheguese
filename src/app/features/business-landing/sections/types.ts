@@ -2,10 +2,13 @@ import type { LucideIcon } from "lucide-react";
 import type { TerritoryPolygon as MapTerritoryPolygon } from "@/core/maps/hooks/useTerritoryPolygon";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 import type { ProvenanceVerdict } from "@/core/business/dataProvenance";
+import type { OpeningState } from "@/core/business/utils/openingHoursHelpers";
 
 export interface Business {
   readonly id: string;
   readonly business_data_id?: string;
+  /** Perfil dono da empresa; sustenta a exclusão do dono nas métricas. */
+  readonly profile_id?: string;
   readonly name: string;
   readonly slug?: string;
   readonly category: string;
@@ -17,8 +20,14 @@ export interface Business {
   readonly description: string;
   readonly tags: readonly string[];
   readonly premium: boolean;
+<<<<<<< ours
   /** Tri-estado SSOT (onda 21): null = horario nao informado, nunca "Fechado". */
   readonly isOpen: boolean | null;
+=======
+  readonly isOpen: boolean;
+  /** Aberto/fechado só com horário provado; sem horário é `unknown`. */
+  readonly openState: OpeningState;
+>>>>>>> theirs
   readonly statusText?: string;
   readonly neighborRecs: number;
   readonly favoritesCount: number;
@@ -113,6 +122,8 @@ export interface EmpresasFiltrosSectionProps {
   readonly activeFilters: readonly string[];
   readonly onToggleFilter: (id: string) => void;
   readonly resultCount: number;
+  /** true quando ha paginas nao carregadas: resultCount e parcial (exibir "N+"). */
+  readonly resultCountIsPartial?: boolean;
   readonly sortBy: BusinessSortOption;
   readonly onSortChange: (value: BusinessSortOption) => void;
 }
@@ -128,6 +139,10 @@ export interface EmpresasListaSectionProps {
   readonly businesses: readonly Business[];
   readonly isLoading?: boolean;
   readonly isError?: boolean;
+  /** Ha paginas do servidor ainda nao carregadas (lista parcial). */
+  readonly hasMore?: boolean;
+  readonly isLoadingMore?: boolean;
+  readonly onLoadMore?: () => void;
   readonly mapHref: string;
   readonly savedBusinesses: ReadonlySet<string>;
   readonly onToggleSave: (id: string, event: React.MouseEvent) => void;

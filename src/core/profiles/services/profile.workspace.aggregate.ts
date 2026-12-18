@@ -199,31 +199,25 @@ export async function getPrivateWorkspaceAggregate(
         : Promise.resolve(null),
     ]);
     const businesses = mapBusinessRecords(businessRows);
-    const businessModules = (
-      await Promise.all(
-        businesses.map(async (business) => {
-          try {
-            return await buildBusinessModuleSnapshot({
-              business,
-              planTier: "free",
-              subscription: null,
-              entitlements: MVP_DISABLED_ENTITLEMENTS,
-              gastronomyEligible: false,
-              gastronomyProfile: null,
-              qrCode: null,
-              getCanonicalUrl: (ctx) => BusinessUrlService.getCanonicalUrl(ctx),
-              getShareUrl: (ctx) => BusinessUrlService.getShareUrl(ctx),
-            });
-          } catch (error) {
-            logger.warn("[profile-workspace] business snapshot failed", {
-              businessId: business.id,
-              error,
-            });
-            return null;
-          }
+    // Sem catch->filtro: snapshot que falha nao pode fazer a empresa sumir
+    // da Central como se nao existisse. URL publica invalida ja degrada
+    // dentro do snapshot; qualquer outra falha propaga p/ o estado de
+    // erro com retry da Central (erro != vazio).
+    const businessModules = await Promise.all(
+      businesses.map((business) =>
+        buildBusinessModuleSnapshot({
+          business,
+          planTier: "free",
+          subscription: null,
+          entitlements: MVP_DISABLED_ENTITLEMENTS,
+          gastronomyEligible: false,
+          gastronomyProfile: null,
+          qrCode: null,
+          getCanonicalUrl: (ctx) => BusinessUrlService.getCanonicalUrl(ctx),
+          getShareUrl: (ctx) => BusinessUrlService.getShareUrl(ctx),
         }),
-      )
-    ).filter((module): module is NonNullable<typeof module> => module !== null);
+      ),
+    );
 
     const activeRideStatuses = new Set([
       "pending",

@@ -13,6 +13,7 @@ export { ClassifiedLinkEligibilityService } from "@/core/classifieds/services/Cl
 export {
   getNeighborhoodsWithClassifieds,
   getAllClassifieds,
+  getRelatedClassifiedsPage,
   searchClassifieds,
   getClassifiedById,
   getClassifiedsByCategory,
@@ -22,6 +23,10 @@ export {
   getTotalClassifiedsCount,
   getRecentClassifieds,
   getClassifiedsCreatedInPeriod,
+} from "@/core/classifieds/services/classifieds.queries";
+export type {
+  RelatedClassifiedsCursor,
+  RelatedClassifiedsPage,
 } from "@/core/classifieds/services/classifieds.queries";
 
 export {

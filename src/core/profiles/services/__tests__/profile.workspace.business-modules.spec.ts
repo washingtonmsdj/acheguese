@@ -24,6 +24,7 @@ const business = {
   is_premium: true,
   slug: "cafe-central",
   geographic_path: "/br/ba/salvador/rio-vermelho",
+  status: "active",
 };
 
 describe("buildBusinessModuleSnapshot", () => {
@@ -109,4 +110,28 @@ describe("buildBusinessModuleSnapshot", () => {
     expect(snapshot.publicUrl).toBe("/rio-vermelho/cafe-central");
     expect(snapshot.shareUrl).toBe("/p/cafe-central");
   });
+
+  it.each(["pending", "suspended", "inactive", undefined])(
+    "nao publica URL publica/share sem status active provado (%s)",
+    async (status) => {
+      const getCanonicalUrl = vi.fn(async () => "/rio-vermelho/cafe-central");
+      const getShareUrl = vi.fn(() => "/p/cafe-central");
+      const snapshot = await buildBusinessModuleSnapshot({
+        business: { ...business, status },
+        planTier: "premium",
+        subscription: null,
+        entitlements: { ...entitlementDefaults, canUseShortPremiumLink: true },
+        gastronomyEligible: false,
+        gastronomyProfile: null,
+        qrCode: null,
+        getCanonicalUrl,
+        getShareUrl,
+      });
+      expect(snapshot.publicUrl).toBeUndefined();
+      expect(snapshot.shareUrl).toBeUndefined();
+      expect(getCanonicalUrl).not.toHaveBeenCalled();
+      expect(getShareUrl).not.toHaveBeenCalled();
+      expect(snapshot.dashboardUrl).toBeDefined();
+    },
+  );
 });

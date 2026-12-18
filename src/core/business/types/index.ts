@@ -203,8 +203,9 @@ export interface Product {
   profile_id: string;
   name: string;
   description: string;
-  price: number;
-  promotional_price?: number;
+  // null = sem preco ("consultar preco"); 0 = gratis. Nunca coagir p/ 0.
+  price: number | null;
+  promotional_price?: number | null;
   image_url?: string;
   category: string;
   stock?: number;
@@ -214,6 +215,41 @@ export interface Product {
   created_at: string;
 }
 
+<<<<<<< ours
+=======
+export interface ProductRecord {
+  id: string;
+  profile_id: string;
+  nome: string;
+  descricao?: string;
+  preco?: number | null;
+  preco_promocional?: number | null;
+  imagem?: string;
+  categoria?: string;
+  estoque?: number;
+  ativo: boolean;
+  destaque: boolean;
+  promocao: boolean;
+  created_at: string;
+}
+
+<<<<<<< ours
+export interface CreateProductInput {
+  nome: string;
+  descricao?: string;
+  preco: number | null;
+  preco_promocional?: number | null;
+  imagem?: string;
+  categoria?: string;
+  estoque?: number;
+  ativo?: boolean;
+  destaque?: boolean;
+  promocao?: boolean;
+}
+
+>>>>>>> theirs
+=======
+>>>>>>> theirs
 export interface Review {
   id: string;
   profile_id: string;

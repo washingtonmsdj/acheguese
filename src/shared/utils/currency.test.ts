@@ -14,6 +14,8 @@ import {
   brlAmountToCents,
   centsToBrlAmount,
   roundBrlAmount,
+  parseBrlInput,
+  formatBrlInput,
 } from './currency';
 
 describe('currency', () => {
@@ -157,6 +159,62 @@ describe('currency', () => {
       );
       expect(() => brlAmountToCents(1e21)).toThrow(RangeError);
       expect(() => centsToBrlAmount(123.4)).toThrow(RangeError);
+    });
+  });
+
+  describe('parseBrlInput/formatBrlInput (entrada PT-BR)', () => {
+    it('aceita milhar com ponto e decimal com vírgula', () => {
+      expect(parseBrlInput('1.234,56')).toBe(1234.56);
+      expect(parseBrlInput('1.234.567,89')).toBe(1234567.89);
+      expect(parseBrlInput('R$ 1.234,56')).toBe(1234.56);
+    });
+
+    it('aceita decimal com vírgula ou com ponto, e inteiro', () => {
+      expect(parseBrlInput('25,50')).toBe(25.5);
+      expect(parseBrlInput('25,5')).toBe(25.5);
+      expect(parseBrlInput('25.50')).toBe(25.5);
+      expect(parseBrlInput('1234.56')).toBe(1234.56);
+      expect(parseBrlInput('25')).toBe(25);
+      expect(parseBrlInput('0,00')).toBe(0);
+      expect(parseBrlInput(' 25,50 ')).toBe(25.5);
+    });
+
+    it('ponto com 3 dígitos é milhar, não decimal', () => {
+      expect(parseBrlInput('1.234')).toBe(1234);
+      expect(parseBrlInput('25.505')).toBe(25505);
+    });
+
+    it('inválido vira null, nunca número adivinhado', () => {
+      for (const invalid of [
+        '',
+        'abc',
+        '1.23,45',
+        '25,505',
+        '1,234.56',
+        '25,50,00',
+        ',50',
+        '25,',
+        '1..234,56',
+      ]) {
+        expect(parseBrlInput(invalid), invalid).toBeNull();
+      }
+    });
+
+    it('preserva sinal e normaliza -0 (regra de sinal é de quem chama)', () => {
+      expect(parseBrlInput('-25,50')).toBe(-25.5);
+      expect(Object.is(parseBrlInput('-0,00'), 0)).toBe(true);
+    });
+
+    it('formatBrlInput inicializa o campo com vírgula e milhar', () => {
+      expect(formatBrlInput(1234.56)).toBe('1.234,56');
+      expect(formatBrlInput(25.5)).toBe('25,50');
+      expect(formatBrlInput(0)).toBe('0,00');
+      expect(parseBrlInput(formatBrlInput(1234.56))).toBe(1234.56);
+    });
+
+    it('formatBrlInput não arredonda calado nem exibe NaN', () => {
+      expect(() => formatBrlInput(25.505)).toThrow(RangeError);
+      expect(() => formatBrlInput(Number.NaN)).toThrow(RangeError);
     });
   });
 });

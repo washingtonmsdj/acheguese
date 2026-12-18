@@ -20,6 +20,7 @@ export type BusinessRow = {
   slug?: string | null;
   geographic_path?: string | null;
   is_premium?: boolean | null;
+  status?: string | null;
   aberto?: boolean | null;
   description?: string | null;
 };

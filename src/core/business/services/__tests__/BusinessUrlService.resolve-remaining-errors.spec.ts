@@ -124,6 +124,40 @@ describe("BusinessUrlService: ausência confirmada versus indisponibilidade", ()
     await expect(BusinessUrlService.resolveByPremiumSlug("padaria-x")).resolves.toBeNull();
   });
 
+  it("slug público encontrado sem território é erro, não 404", async () => {
+    mocks.maybeSingle.mockResolvedValueOnce({
+      data: { ...publicBusiness, location: null },
+      error: null,
+    });
+    await expect(BusinessUrlService.resolveBySlug("padaria-x")).rejects.toThrow(
+      "dados publicos incompletos",
+    );
+  });
+
+  it("premium elegível sem território/slug é erro, não 404", async () => {
+    const eligible = {
+      ...publicBusiness,
+      is_premium: true,
+      status: "active",
+      business_role: "standalone",
+    };
+    mocks.maybeSingle.mockResolvedValueOnce({
+      data: { slug: "padaria-x", business: { ...eligible, location: null } },
+      error: null,
+    });
+    await expect(
+      BusinessUrlService.resolveByPremiumSlug("padaria-x"),
+    ).rejects.toThrow("dados publicos incompletos");
+
+    mocks.maybeSingle.mockResolvedValueOnce({
+      data: { slug: "padaria-x", business: { ...eligible, slug: undefined } },
+      error: null,
+    });
+    await expect(
+      BusinessUrlService.resolveByPremiumSlug("padaria-x"),
+    ).rejects.toThrow("dados publicos incompletos");
+  });
+
   it("premium sem vínculo confirmado não produz slug alternativo", async () => {
     mocks.maybeSingle.mockResolvedValueOnce({ data: { business: null }, error: null });
     await expect(BusinessUrlService.resolveByPremiumSlug("padaria-x")).resolves.toBeNull();

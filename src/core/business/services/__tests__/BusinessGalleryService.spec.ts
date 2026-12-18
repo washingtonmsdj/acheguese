@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   featureSelect: vi.fn(),
   siblingBusinessEq: vi.fn(),
   siblingPhotoNeq: vi.fn(),
+  readSelect: vi.fn(),
+  readBusinessEq: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase", () => ({
@@ -31,13 +33,26 @@ describe("BusinessGalleryService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
+<<<<<<< ours
     // Onda 19: setFeatured le a capa atual antes de escrever (compensacao).
     const priorEq = vi.fn().mockResolvedValue({ data: [], error: null });
     const priorSelect = vi.fn(() => ({ eq: vi.fn(() => ({ eq: priorEq })) }));
     mocks.from.mockReturnValue({ update: mocks.update, select: priorSelect });
+=======
+    // Onda 284A: setFeatured le o estado anterior, desmarca as outras
+    // e so entao destaca o alvo (falha no meio nao deixa duas capas).
+    mocks.from
+      .mockReturnValueOnce({ select: mocks.readSelect })
+      .mockReturnValue({ update: mocks.update });
+    mocks.readSelect.mockReturnValue({ eq: mocks.readBusinessEq });
+    mocks.readBusinessEq.mockResolvedValue({
+      data: [{ id: PHOTO_ID, is_featured: false }],
+      error: null,
+    });
+>>>>>>> theirs
     mocks.update
-      .mockReturnValueOnce({ eq: mocks.featureBusinessEq })
-      .mockReturnValueOnce({ eq: mocks.siblingBusinessEq });
+      .mockReturnValueOnce({ eq: mocks.siblingBusinessEq })
+      .mockReturnValueOnce({ eq: mocks.featureBusinessEq });
 
     mocks.featureBusinessEq.mockReturnValue({ eq: mocks.featurePhotoEq });
     // O servico confirma a linha afetada com .select("id") apos os filtros
@@ -58,20 +73,31 @@ describe("BusinessGalleryService", () => {
     expect(mocks.from).toHaveBeenNthCalledWith(1, "business_gallery");
     expect(mocks.from).toHaveBeenNthCalledWith(2, "business_gallery");
     expect(mocks.from).toHaveBeenNthCalledWith(3, "business_gallery");
+<<<<<<< ours
 
     expect(mocks.update).toHaveBeenNthCalledWith(1, { is_featured: true });
+    expect(mocks.featureBusinessEq).toHaveBeenCalledWith(
+=======
+    expect(mocks.readSelect).toHaveBeenCalledWith("id,is_featured");
+    expect(mocks.readBusinessEq).toHaveBeenCalledWith(
+>>>>>>> theirs
+      "business_id",
+      BUSINESS_DATA_ID,
+    );
+
+    expect(mocks.update).toHaveBeenNthCalledWith(1, { is_featured: false });
+    expect(mocks.siblingBusinessEq).toHaveBeenCalledWith(
+      "business_id",
+      BUSINESS_DATA_ID,
+    );
+    expect(mocks.siblingPhotoNeq).toHaveBeenCalledWith("id", PHOTO_ID);
+
+    expect(mocks.update).toHaveBeenNthCalledWith(2, { is_featured: true });
     expect(mocks.featureBusinessEq).toHaveBeenCalledWith(
       "business_id",
       BUSINESS_DATA_ID,
     );
     expect(mocks.featurePhotoEq).toHaveBeenCalledWith("id", PHOTO_ID);
     expect(mocks.featureSelect).toHaveBeenCalledWith("id");
-
-    expect(mocks.update).toHaveBeenNthCalledWith(2, { is_featured: false });
-    expect(mocks.siblingBusinessEq).toHaveBeenCalledWith(
-      "business_id",
-      BUSINESS_DATA_ID,
-    );
-    expect(mocks.siblingPhotoNeq).toHaveBeenCalledWith("id", PHOTO_ID);
   });
 });

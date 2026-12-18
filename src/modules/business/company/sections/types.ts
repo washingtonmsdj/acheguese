@@ -39,8 +39,9 @@ export interface Product {
   readonly id: string;
   readonly name: string;
   readonly description?: string;
-  readonly price: number;
-  readonly promotional_price?: number;
+  // null = sem preco ("consultar preco"); 0 = gratis.
+  readonly price: number | null;
+  readonly promotional_price?: number | null;
   readonly category: string;
   readonly image_url?: string | null;
   readonly featured?: boolean;

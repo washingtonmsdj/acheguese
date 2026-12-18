@@ -9,6 +9,25 @@ import { SessionService } from '@/core/session/services/SessionService';
 import { ProfileRpcService } from '../ProfileRpcService';
 import type { ProfileMember, ProfileRole, ServiceResponse } from './types';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+<<<<<<< ours
+import {
+  inviteFailureMessage,
+  inviteSuccessMessage,
+  isValidInviteEmail,
+  normalizeInviteEmail,
+  type InviteRole,
+} from "./profileInviteFlow";
+=======
+import { immediateAccessGrantMessage } from './profileMemberAccess';
+
+/** Resultado do convite: o servidor concede acesso ativo na hora (sem aceite). */
+export interface ProfileInviteResult {
+  success: boolean;
+  accessState: 'active';
+  acceptanceRequired: false;
+  message: string;
+}
+>>>>>>> theirs
 
 
 export class ProfileMembersService {
@@ -128,32 +147,50 @@ export class ProfileMembersService {
     profileId: string,
     email: string,
     role: ProfileRole = 'member',
+<<<<<<< ours
   ): Promise<ServiceResponse<{ success: boolean; message?: string }>> {
+    // Sem migration não há aceite: a API concede acesso imediato. O cliente
+    // valida antes, nunca repete o erro cru do servidor (oráculo de
+    // enumeração de contas) e nunca chama isso de "convite pendente".
+    // Ver profileInviteFlow.ts para o bloqueio de servidor declarado.
+    const normalizedEmail = normalizeInviteEmail(email);
+    if (!isValidInviteEmail(normalizedEmail)) {
+      return { success: false, error: 'Digite um e-mail válido.' };
+    }
+    if (role !== 'member' && role !== 'admin') {
+      return { success: false, error: 'Nível de acesso inválido para convite.' };
+    }
+    const inviteRole: InviteRole = role;
+=======
+  ): Promise<ServiceResponse<ProfileInviteResult>> {
+>>>>>>> theirs
     try {
       const result = await ProfileRpcService.inviteMemberByEmail<{
         success?: boolean;
         error?: string;
         message?: string;
-      }>(profileId, email.trim(), role);
+      }>(profileId, normalizedEmail, inviteRole);
       if (!result.success) {
-        return {
-          success: false,
-          error: result.error || 'Não foi possível convidar o membro.',
-        };
+        return { success: false, error: inviteFailureMessage() };
       }
 
+      // O RPC grava is_active=true de imediato (sem pendente/aceite/recusa);
+      // nao repassar a mensagem crua do servidor nem fingir convite pendente.
       return {
         success: true,
         data: {
           success: true,
-          message: result.message,
+<<<<<<< ours
+          message: inviteSuccessMessage(normalizedEmail, inviteRole),
+=======
+          accessState: 'active',
+          acceptanceRequired: false,
+          message: immediateAccessGrantMessage(role),
+>>>>>>> theirs
         },
       };
-    } catch (error: unknown) {
-      return {
-        success: false,
-        error: getFriendlyErrorMessage(error, 'Não foi possível convidar o membro.'),
-      };
+    } catch {
+      return { success: false, error: inviteFailureMessage() };
     }
   }
 

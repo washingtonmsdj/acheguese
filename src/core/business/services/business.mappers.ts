@@ -7,6 +7,7 @@
  * - Sem logica de negocio complexa, sem side effects
  */
 
+import { resolveMediaAssetSource } from "@/core/media/references/mediaAssetReference";
 import type {
   Business,
   BusinessCategory,
@@ -223,6 +224,11 @@ export function mapBusinessDataToBusiness(
     location_id: data.location_id || null,
     address_id: data.address_id ?? null,
     business_address: data.business_address ?? undefined,
+    business_neighborhood:
+      typeof metadata.neighborhood === "string" &&
+      metadata.neighborhood.trim()
+        ? metadata.neighborhood.trim()
+        : undefined,
     business_city: data.business_city ?? metadata.city,
     business_state: data.business_state ?? metadata.state,
     business_zip: data.business_zip ?? metadata.cep,
@@ -273,6 +279,53 @@ export function toBusinessReadModel(data: BusinessDataWithProfiles): Business {
 }
 
 /**
+<<<<<<< ours
+=======
+ * Mapper: ProductRecord -> Product
+ */
+export function mapProductRecordToProduct(record: ProductRecord): Product {
+  return {
+    id: record.id,
+    profile_id: record.profile_id,
+    name: record.nome,
+    description: record.descricao || "",
+<<<<<<< ours
+    // Preco ausente ("consultar preco") ou invalido e null, nunca 0:
+    // 0 explicito e gratis. Sem isso o mapper inventava gratuidade
+    // antes dos juizes de exibicao (resolveProductPrice/CatalogProductCard).
+    price:
+      typeof record.preco === "number" &&
+      Number.isFinite(record.preco) &&
+      record.preco >= 0
+        ? record.preco
+        : null,
+    // 0 e oferta valida (gratis); so ausencia/invalido vira undefined.
+    promotional_price:
+      typeof record.preco_promocional === "number" &&
+      Number.isFinite(record.preco_promocional) &&
+      record.preco_promocional >= 0
+        ? record.preco_promocional
+        : undefined,
+    image_url: record.imagem || undefined,
+=======
+    price: record.preco || 0,
+    promotional_price: record.preco_promocional || undefined,
+    // `imagem` guarda a referencia canonica storage://media-assets/...;
+    // o read model publico entrega a URL resolvida (padrao menu.queries),
+    // nunca a referencia crua para <img src>.
+    image_url: resolveMediaAssetSource(record.imagem) || undefined,
+>>>>>>> theirs
+    category: record.categoria || "",
+    stock: record.estoque,
+    active: record.ativo,
+    featured: record.destaque,
+    promotion: record.promocao,
+    created_at: record.created_at,
+  };
+}
+
+/**
+>>>>>>> theirs
  * Mapper: ReviewWithUser -> Review
  */
 export function mapReviewRecordToReview(record: ReviewWithUser): Review {

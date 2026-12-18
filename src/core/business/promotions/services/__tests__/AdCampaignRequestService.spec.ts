@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const supabaseMocks = vi.hoisted(() => {
   const mockRpc = vi.fn();
-  const mockOrder = vi.fn();
+  const mockRange = vi.fn();
+  const mockOrder = vi.fn((): { order: typeof mockOrder; range: typeof mockRange } => ({
+    order: mockOrder,
+    range: mockRange,
+  }));
   const mockEq = vi.fn(() => ({ order: mockOrder }));
   const mockSelect = vi.fn(() => ({ eq: mockEq }));
   const mockFrom = vi.fn(() => ({ select: mockSelect }));
 
-  return { mockEq, mockFrom, mockOrder, mockRpc };
+  return { mockEq, mockFrom, mockOrder, mockRange, mockRpc };
 });
 
 vi.mock("@/integrations/supabase", () => ({
@@ -51,7 +55,8 @@ describe("AdCampaignRequestService", () => {
         title: "Pao frances em destaque",
         description: "Fresquinho todos os dias para o bairro.",
         placement_key: "sidebar_widget",
-        starts_at: "2026-07-09T00:00:00.000Z",
+        // Data só-dia = meia-noite local do dia escolhido (onda 294A).
+        starts_at: new Date(2026, 6, 9).toISOString(),
         budget_total: 100,
         territory_ref_id: "location-1",
         territory_type: "district",
@@ -78,7 +83,7 @@ describe("AdCampaignRequestService", () => {
   });
 
   it("lists campaigns by owner business id", async () => {
-    supabaseMocks.mockOrder.mockResolvedValueOnce({
+    supabaseMocks.mockRange.mockResolvedValueOnce({
       data: [
         {
           id: "campaign-1",
@@ -114,5 +119,7 @@ describe("AdCampaignRequestService", () => {
     expect(supabaseMocks.mockFrom).toHaveBeenCalledWith("ad_campaigns");
     expect(supabaseMocks.mockEq).toHaveBeenCalledWith("owner_business_id", "business-1");
     expect(supabaseMocks.mockOrder).toHaveBeenCalledWith("created_at", { ascending: false });
+    expect(supabaseMocks.mockOrder).toHaveBeenCalledWith("id", { ascending: false });
+    expect(supabaseMocks.mockRange).toHaveBeenCalledWith(0, 499);
   });
 });

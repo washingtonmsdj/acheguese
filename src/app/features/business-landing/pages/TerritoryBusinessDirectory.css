@@ -1187,3 +1187,27 @@
     transition: none;
   }
 }
+
+.tbd-load-more,
+.tbd-state button {
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  padding: 0 1rem;
+  border: 1px solid hsl(var(--territory-border));
+  border-radius: 0.8rem;
+  background: hsl(var(--territory-raised));
+  color: hsl(var(--territory-ink));
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tbd-load-more {
+  width: 100%;
+}
+
+.tbd-load-more:disabled,
+.tbd-state button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -24,8 +24,18 @@ import {
   type CatalogInput,
 } from "@/core/business/services/businessCatalogService";
 import { businessGalleryService } from "@/core/business/services/BusinessGalleryService";
+import { businessCatalogQueryKeys } from "@/core/business/services/businessCatalogQueryKeys";
 import { Button } from "@/shared/components/ui/button";
-import { formatBrl } from "@/shared/utils/currency";
+<<<<<<< ours
+import { formatBrl, formatBrlInput, parseBrlInput } from "@/shared/utils/currency";
+=======
+import {
+  centsToBrlAmount,
+  formatBrl,
+  formatBrlForInput,
+  parseBrlInputToCents,
+} from "@/shared/utils/currency";
+>>>>>>> theirs
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Switch } from "@/shared/components/ui/switch";
@@ -55,10 +65,14 @@ import {
 import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import "./BusinessCatalogPage.css";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+<<<<<<< ours
 import {
   formatCatalogPriceInput,
   parseCatalogPriceInput,
 } from "@/core/business/utils/catalogPrice";
+=======
+import { matchesSearchText } from "@/shared/utils/textUtils";
+>>>>>>> theirs
 
 const EMPTY_ITEM: CatalogInput = {
   kind: "product",
@@ -82,7 +96,7 @@ export default function BusinessCatalogPage() {
     useActiveBusinessDashboardContext();
   const client = useQueryClient();
   const catalog = useQuery({
-    queryKey: ["business", "catalog", businessId],
+    queryKey: businessCatalogQueryKeys.managerItems(businessId),
     queryFn: () => businessCatalogService.list(businessId),
   });
   const gallery = useQuery({
@@ -93,7 +107,7 @@ export default function BusinessCatalogPage() {
   const refresh = async () => {
     await Promise.all([
       client.invalidateQueries({
-        queryKey: ["business", "catalog", businessId],
+        queryKey: businessCatalogQueryKeys.managerItems(businessId),
       }),
       client.invalidateQueries({
         queryKey: ["business", "products", businessId],
@@ -113,8 +127,21 @@ export default function BusinessCatalogPage() {
         value: photo.image_url,
         label: photo.caption || "Foto da galeria",
       }))}
+      photosError={
+        gallery.error
+          ? getFriendlyErrorMessage(
+              gallery.error,
+              "Não foi possível carregar as fotos da galeria.",
+            )
+          : undefined
+      }
+      onRetryPhotos={() => void gallery.refetch()}
       onSave={async (input, id) => {
         await businessCatalogService.save(businessId, input, id);
+        await refresh();
+      }}
+      onToggleActive={async (item, active) => {
+        await businessCatalogService.setActive(businessId, item, active);
         await refresh();
       }}
       onRemove={async (item) => {
@@ -131,10 +158,16 @@ interface CatalogViewProps {
   publicUrl?: string | null;
   items: BusinessCatalogItem[];
   photos?: { value: string; label: string }[];
+  photosError?: string;
+  onRetryPhotos?: () => void;
   isLoading?: boolean;
   error?: string;
   onRetry?: () => void;
   onSave: (input: CatalogInput, id?: string) => Promise<void>;
+  onToggleActive: (
+    item: BusinessCatalogItem,
+    active: boolean,
+  ) => Promise<void>;
   onRemove: (item: BusinessCatalogItem) => Promise<void>;
 }
 
@@ -144,10 +177,13 @@ export function BusinessCatalogView({
   publicUrl,
   items,
   photos = [],
+  photosError,
+  onRetryPhotos,
   isLoading,
   error,
   onRetry,
   onSave,
+  onToggleActive,
   onRemove,
 }: CatalogViewProps) {
   const [search, setSearch] = useState("");
@@ -165,19 +201,35 @@ export function BusinessCatalogView({
     .filter(
       (item) =>
         (kind === "all" || item.kind === kind) &&
-        `${item.name} ${item.description} ${item.category}`
-          .toLocaleLowerCase("pt-BR")
-          .includes(search.trim().toLocaleLowerCase("pt-BR")),
+        matchesSearchText(
+          `${item.name} ${item.description} ${item.category}`,
+          search,
+        ),
     )
     .sort((a, b) =>
       sort === "name"
         ? a.name.localeCompare(b.name, "pt-BR")
         : b.createdAt.localeCompare(a.createdAt),
     );
+  // A prévia corta em 4 ativos; o total só é afirmado com leitura assentada.
+  const activeCount = items.filter((item) => item.active).length;
+  const previewTruncated = !isLoading && !error && activeCount > 4;
   const startEditing = (item: BusinessCatalogItem | null) => {
     setEditing(item);
     setDraft(item ?? { ...EMPTY_ITEM });
+<<<<<<< ours
+<<<<<<< ours
     setPrice(formatCatalogPriceInput(item?.price ?? null));
+=======
+    setPrice(
+      item?.price == null || !Number.isFinite(item.price) || item.price < 0
+        ? ""
+        : formatBrlInput(item.price),
+    );
+>>>>>>> theirs
+=======
+    setPrice(item?.price == null ? "" : formatBrlForInput(item.price));
+>>>>>>> theirs
     setFormError("");
     setOpen(true);
   };
@@ -263,11 +315,14 @@ export function BusinessCatalogView({
             </div>
           </div>
           <div className="business-catalog__count">
-            <p aria-live="polite">
-              {filtered.length} {filtered.length === 1 ? "item" : "itens"}
-              {kind !== "all" &&
-                ` · ${kind === "product" ? "Produtos" : "Serviços"}`}
-            </p>
+            {/* Loading/erro não é catálogo vazio: sem contador até assentar. */}
+            {!isLoading && !error && (
+              <p aria-live="polite">
+                {filtered.length} {filtered.length === 1 ? "item" : "itens"}
+                {kind !== "all" &&
+                  ` · ${kind === "product" ? "Produtos" : "Serviços"}`}
+              </p>
+            )}
             {(search.trim() || kind !== "all") && (
               <Button
                 variant="ghost"
@@ -359,11 +414,7 @@ export function BusinessCatalogView({
                         <DropdownMenuItem
                           onSelect={() =>
                             void run(
-                              () =>
-                                onSave(
-                                  { ...item, active: !item.active },
-                                  item.id,
-                                ),
+                              () => onToggleActive(item, !item.active),
                               item.active
                                 ? "Item desativado."
                                 : "Item ativado.",
@@ -385,7 +436,7 @@ export function BusinessCatalogView({
                         aria-label={`Disponibilidade de ${item.name}`}
                         onCheckedChange={(active) =>
                           void run(
-                            () => onSave({ ...item, active }, item.id),
+                            () => onToggleActive(item, active),
                             active ? "Item ativado." : "Item desativado.",
                           )
                         }
@@ -429,26 +480,38 @@ export function BusinessCatalogView({
             <Eye aria-hidden="true" />
             <div>
               <h2>Pré-visualização do catálogo</h2>
-              <p>Apenas itens ativos são mostrados nesta prévia.</p>
+              <p>
+                {previewTruncated
+                  ? `Mostrando 4 de ${activeCount} itens ativos nesta prévia.`
+                  : "Apenas itens ativos são mostrados nesta prévia."}
+              </p>
             </div>
           </header>
           <BusinessManagementIdentity business={business} />
-          <ul>
-            {items
-              .filter((item) => item.active)
-              .slice(0, 4)
-              .map((item) => (
-                <li key={`${item.kind}:${item.id}`}>
-                  <CatalogImage item={item} />
-                  <div>
-                    <strong>{item.name}</strong>
-                    <p>{catalogPrice(item.price)}</p>
-                  </div>
-                </li>
-              ))}
-          </ul>
-          {!items.some((item) => item.active) && (
-            <p>Nenhum item ativo no momento.</p>
+          {isLoading ? (
+            <p role="status">Carregando prévia…</p>
+          ) : error ? (
+            <p>Prévia indisponível no momento.</p>
+          ) : (
+            <>
+              <ul>
+                {items
+                  .filter((item) => item.active)
+                  .slice(0, 4)
+                  .map((item) => (
+                    <li key={`${item.kind}:${item.id}`}>
+                      <CatalogImage item={item} />
+                      <div>
+                        <strong>{item.name}</strong>
+                        <p>{catalogPrice(item.price)}</p>
+                      </div>
+                    </li>
+                  ))}
+              </ul>
+              {!items.some((item) => item.active) && (
+                <p>Nenhum item ativo no momento.</p>
+              )}
+            </>
           )}
           <div className="business-catalog__note">
             <Info size={17} aria-hidden="true" />
@@ -478,13 +541,26 @@ export function BusinessCatalogView({
             onSubmit={async (event) => {
               event.preventDefault();
               if (pending) return;
+<<<<<<< ours
+<<<<<<< ours
               const parsed = parseCatalogPriceInput(price);
               if (parsed === undefined) {
                 setFormError(
                   "Informe um preço válido, como 25,50 ou 1.234,56.",
                 );
+=======
+              const parsed = price.trim() ? parseBrlInput(price) : null;
+              if (price.trim() && (parsed === null || parsed < 0)) {
+                setFormError("Informe um preço válido, como 25,50 ou 1.234,56.");
+>>>>>>> theirs
+=======
+              const cents = price.trim() ? parseBrlInputToCents(price) : null;
+              if (price.trim() && cents === null) {
+                setFormError("Informe um preço válido, como 1.250,50.");
+>>>>>>> theirs
                 return;
               }
+              const parsed = cents === null ? null : centsToBrlAmount(cents);
               setFormError("");
               if (
                 await run(
@@ -562,7 +638,7 @@ export function BusinessCatalogView({
                   Foto da galeria (opcional)
                   <select
                     value={draft.image ?? ""}
-                    disabled={pending}
+                    disabled={pending || !!photosError}
                     onChange={(e) =>
                       setDraft({ ...draft, image: e.target.value || null })
                     }
@@ -579,9 +655,30 @@ export function BusinessCatalogView({
                     ))}
                   </select>
                 </label>
-                <p className="business-catalog__hint">
-                  Adicione fotos na seção Fotos da empresa para usá-las aqui.
-                </p>
+                {photosError ? (
+                  <div role="alert">
+                    <p className="business-catalog__hint">
+                      Não foi possível carregar as fotos da galeria — isto
+                      não significa que a galeria esteja vazia. A foto atual
+                      do item é mantida se você salvar sem alterá-la.
+                    </p>
+                    {onRetryPhotos ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={pending}
+                        onClick={onRetryPhotos}
+                      >
+                        Tentar carregar as fotos novamente
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="business-catalog__hint">
+                    Adicione fotos na seção Fotos da empresa para usá-las aqui.
+                  </p>
+                )}
               </>
             )}
             <label className="business-catalog__availability">

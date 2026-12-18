@@ -7,6 +7,32 @@ import { COMMENT_LIMITS, POST_LIMITS } from "@/shared/constants/socialContent";
  */
 
 /**
+ * Normalização para busca textual local (SSOT): sem acento, sem caixa e
+ * com espaços colapsados. Quem digita "acai" no celular precisa achar
+ * "Açaí" — a comparação crua com includes() exigia o acento exato.
+ */
+export function normalizeSearchText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Todos os termos da consulta precisam aparecer no texto buscável, em
+ * qualquer ordem ("chocolate bolo" acha "Bolo de chocolate"). Consulta
+ * vazia casa tudo; termo ausente nunca inventa resultado.
+ */
+export function matchesSearchText(searchableText: string, query: string): boolean {
+  const normalizedQuery = normalizeSearchText(query);
+  if (!normalizedQuery) return true;
+  const haystack = normalizeSearchText(searchableText);
+  return normalizedQuery.split(" ").every((term) => haystack.includes(term));
+}
+
+/**
  * Formatar timestamp em formato relativo
  *
  * Exemplos:

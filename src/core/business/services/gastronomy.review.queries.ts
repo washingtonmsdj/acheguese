@@ -72,14 +72,17 @@ export class ReviewQueryService {
     try {
       const limit = Math.min(Math.max(Math.trunc(params.limit ?? 20), 1), 100);
       const offset = Math.max(Math.trunc(params.offset ?? 0), 0);
-      const fetchLimit = Math.min(limit + offset, 100);
+      // Paginação real no SSOT (range no banco): buscar só a página pedida.
+      // Antes fetchLimit era capado em 100 e o slice devolvia vazio falso
+      // para offset >= 100 (e página curta para offset+limit > 100).
       const reviews = await ReviewsService.getReviewsForProfile(
         params.businessProfileId,
         "business",
-        fetchLimit,
+        limit,
+        offset,
       );
 
-      return reviews.slice(offset, offset + limit).map((review) => ({
+      return reviews.map((review) => ({
         id: review.id,
         reviewer_profile_id: review.reviewer_profile_id,
         reviewer_name: review.reviewer_profile?.name || "Usuário",
@@ -118,8 +121,10 @@ export class ReviewQueryService {
         params.reviewerProfileId,
       );
     } catch (error) {
+      // Erro de leitura nao e inelegibilidade: propagar para a UI
+      // mostrar erro+retry em vez de afirmar "ja avaliou".
       logger.error("Error in canUserReviewBusiness", error);
-      return false;
+      throw error;
     }
   }
 
@@ -230,8 +235,9 @@ export class ReviewQueryService {
         params.voterProfileId,
       );
     } catch (error) {
+      // Erro de leitura nao e "sem voto" (null): propagar.
       logger.error("Error in getUserReviewVote", error);
-      return null;
+      throw error;
     }
   }
 

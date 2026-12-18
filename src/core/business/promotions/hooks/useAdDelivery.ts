@@ -10,6 +10,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
+import { useActiveTerritory } from '@/core/location/hooks/useActiveTerritory';
 import { adDeliveryService } from '../services';
 import type { AdPlacementKey, AdCampaignWithTargets, AdResolutionResult } from '../types';
 
@@ -37,8 +38,13 @@ export function useAdDelivery(
 ): UseAdDeliveryReturn {
   const { fallbackLocationId = null, enabled = true } = options;
 
-  const activeLocationId = adDeliveryService.getActiveLocationId();
-  const hasActiveLocation = adDeliveryService.hasActiveLocation();
+  // Assina o store territorial (SSOT useActiveTerritory): ler o store
+  // sem assinatura congelava a queryKey no território do primeiro
+  // render — trocar de cidade/bairro seguia exibindo a campanha
+  // segmentada do território anterior até remontar ou expirar o cache.
+  const { activeLocation } = useActiveTerritory();
+  const activeLocationId = activeLocation?.id ?? null;
+  const hasActiveLocation = activeLocation !== null;
 
   const { data, isLoading, error } = useQuery({
     // Cache por placement + localização ativa + fallback
