@@ -54,7 +54,7 @@ vi.mock("@/core/auth/utils/authJourney", () => ({
 
 vi.mock("@/core/profiles/services/ProfileService", () => ({
   profileService: {
-    getRequiredActiveProfile: vi.fn(),
+    getProfileByType: vi.fn(),
     updateProfile: vi.fn(),
   },
 }));
@@ -122,7 +122,7 @@ describe("CadastroPrimeiroAcessoPage", () => {
     vi.clearAllMocks();
     mocks.session.user = AUTH_USER;
     mocks.session.isLoading = false;
-    vi.mocked(profileService.getRequiredActiveProfile).mockResolvedValue(
+    vi.mocked(profileService.getProfileByType).mockResolvedValue(
       PROFILE as never,
     );
     vi.mocked(profileService.updateProfile).mockResolvedValue(PROFILE as never);
@@ -141,7 +141,7 @@ describe("CadastroPrimeiroAcessoPage", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Preparando sua conta");
     expect(mocks.navigate).not.toHaveBeenCalled();
-    expect(profileService.getRequiredActiveProfile).not.toHaveBeenCalled();
+    expect(profileService.getProfileByType).not.toHaveBeenCalled();
   });
 
   it("dá uma janela para a sessão recém-criada assentar antes de voltar à confirmação", async () => {
@@ -154,7 +154,7 @@ describe("CadastroPrimeiroAcessoPage", () => {
 
       expect(screen.getByRole("status")).toHaveTextContent("Preparando sua conta");
       expect(mocks.navigate).not.toHaveBeenCalled();
-      expect(profileService.getRequiredActiveProfile).not.toHaveBeenCalled();
+      expect(profileService.getProfileByType).not.toHaveBeenCalled();
 
       await act(async () => {
         vi.advanceTimersByTime(AUTH_FIRST_ACCESS_SESSION_SETTLE_MS - 1);
@@ -167,7 +167,7 @@ describe("CadastroPrimeiroAcessoPage", () => {
       expect(mocks.navigate).toHaveBeenCalledWith("/login?confirmed=1", {
         replace: true,
       });
-      expect(profileService.getRequiredActiveProfile).not.toHaveBeenCalled();
+      expect(profileService.getProfileByType).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -200,7 +200,7 @@ describe("CadastroPrimeiroAcessoPage", () => {
       ...PROFILE,
       username: "ana_oliveira",
     };
-    vi.mocked(profileService.getRequiredActiveProfile).mockResolvedValue(
+    vi.mocked(profileService.getProfileByType).mockResolvedValue(
       generatedProfile as never,
     );
     vi.mocked(profileService.updateProfile).mockResolvedValue(
@@ -252,7 +252,7 @@ describe("CadastroPrimeiroAcessoPage", () => {
       identifier: string;
       status: "taken";
     }>();
-    vi.mocked(profileService.getRequiredActiveProfile).mockResolvedValue(
+    vi.mocked(profileService.getProfileByType).mockResolvedValue(
       generatedProfile as never,
     );
     mocks.usernameCheck.mockReturnValueOnce(availability.promise);
@@ -353,5 +353,75 @@ describe("CadastroPrimeiroAcessoPage", () => {
       await update.promise;
     });
     await waitFor(() => expect(mocks.refreshUser).toHaveBeenCalledTimes(1));
+  });
+
+  it("edita o perfil pessoal, nunca o ativo: retorno de outro tipo/dono é erro sem escrita", async () => {
+    vi.mocked(profileService.getProfileByType).mockResolvedValue({
+      ...PROFILE,
+      id: "business-1",
+      profile_type: "business",
+    } as never);
+
+    renderPage();
+
+    expect(
+      await screen.findByText(/Ainda não conseguimos carregar seu perfil pessoal/i),
+    ).toBeInTheDocument();
+    expect(profileService.getProfileByType).toHaveBeenCalledWith("user-1", "personal");
+    expect(profileService.updateProfile).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Tudo pronto/i)).not.toBeInTheDocument();
+  });
+
+  it("sem perfil pessoal não cai para nenhum outro perfil", async () => {
+    vi.mocked(profileService.getProfileByType).mockResolvedValue(null as never);
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("button", { name: /Tentar carregar novamente/i }),
+    ).toBeInTheDocument();
+    expect(profileService.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("reentrada mostra território salvo pré-preenchido e não rebaixa a visibilidade", async () => {
+    const user = userEvent.setup();
+    const savedProfile = {
+      ...PROFILE,
+      state: "Bahia",
+      city: "Salvador",
+      neighborhood: "Pituba",
+      location_id: "district-pituba",
+      main_territory_location_id: "district-pituba",
+      public_location_visibility: "district",
+    };
+    vi.mocked(profileService.getProfileByType).mockResolvedValue(savedProfile as never);
+    vi.mocked(profileService.updateProfile).mockResolvedValue(savedProfile as never);
+
+    renderPage();
+
+    expect(
+      await screen.findByText(/Cidade e bairro salvos: Salvador · Pituba/i),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /Alterar cidade e bairro/i }),
+    );
+
+    expect(screen.getByLabelText("Estado")).toHaveValue("state-ba");
+    expect(screen.getByLabelText("Cidade")).toHaveValue("city-salvador");
+    expect(screen.getByLabelText("Bairro")).toHaveValue("district-pituba");
+
+    await user.click(
+      screen.getByRole("button", { name: /Salvar cidade e bairro/i }),
+    );
+
+    await waitFor(() =>
+      expect(profileService.updateProfile).toHaveBeenCalledWith("profile-1", {
+        state: "Bahia",
+        city: "Salvador",
+        neighborhood: "Pituba",
+        location_id: "district-pituba",
+        main_territory_location_id: "district-pituba",
+      }),
+    );
   });
 });

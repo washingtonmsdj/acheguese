@@ -77,6 +77,19 @@ export function useProfileEditor(profileId?: string) {
         };
       }
 
+      // Apagar o nome de usuário não é uma operação suportada: o service
+      // ignora username vazio e o handle seguiria público, mas a página
+      // declararia "Perfil atualizado". Recusar antes de qualquer mutação,
+      // em vez de sucesso falso. Perfil sem handle (original vazio) e
+      // perfis não-pessoais (sem campo editável) não são afetados.
+      if (originalUsername.trim() && !username.trim()) {
+        return {
+          success: false,
+          error:
+            'Não é possível remover o nome de usuário. Mantenha o atual ou informe um novo nome de usuário para salvar.',
+        };
+      }
+
       return MultiProfileService.saveProfileEditor({
         profile: snapshot.profile,
         baseForm,

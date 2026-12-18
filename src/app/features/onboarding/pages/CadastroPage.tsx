@@ -100,10 +100,14 @@ export default function CadastroPage() {
   }, [navigate, redirectTo, sessionLoading, user]);
 
   const authBusy = sessionLoading || user !== null || loading || googleLoading;
+  // 'error' não bloqueia: a tela já declara que não confirmou e a
+  // checagem autoritativa do submit re-verifica (falhando honesta).
+  // Bloquear aqui prenderia a pessoa até reeditar o campo.
   const usernameBlocked =
     usernameAvailability.result !== null &&
     usernameAvailability.result.identifier === username &&
-    usernameAvailability.result.status !== "available";
+    usernameAvailability.result.status !== "available" &&
+    usernameAvailability.result.status !== "error";
   const canSubmit =
     !authBusy &&
     !usernameAvailability.isChecking &&
@@ -470,6 +474,7 @@ export default function CadastroPage() {
                     onVerify={turnstile.setToken}
                     onExpire={turnstile.reset}
                     onError={turnstile.reset}
+                    resetSignal={turnstile.resetSignal}
                   />
                 ) : null}
 

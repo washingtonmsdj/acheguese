@@ -3,7 +3,11 @@ import { Cookie, Shield, X } from "lucide-react";
 
 import { PRELAUNCH_LOCKDOWN_ENABLED } from "@/app/config/releaseMode";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
-import { ConsentService } from "@/core/privacy/services/ConsentService";
+import {
+  ConsentService,
+  ConsentSyncError,
+  type ConsentRecord,
+} from "@/core/privacy/services/ConsentService";
 import { useSessionUserId } from "@/core/session/hooks/useSessionUserId";
 import { Button } from "@/shared/components/ui/button";
 import type { ConsentPreferences } from "./ConsentPreferencesDialog";
@@ -11,13 +15,63 @@ import type { ConsentPreferences } from "./ConsentPreferencesDialog";
 const loadConsentPreferencesDialog = () => import("./ConsentPreferencesDialog");
 const ConsentPreferencesDialog = lazy(loadConsentPreferencesDialog);
 
-type ExistingConsent = {
-  consent_type: string;
-  granted: boolean;
-};
+type ExistingConsent = ConsentRecord;
+
+const OPTIONAL_CONSENT_TYPES = ["analytics", "marketing", "geolocation"] as const;
+
+/** Escolha completa = os tres opcionais decididos; registro solto (ex.: termos) nao suprime o banner. */
+function hasCompleteChoice(consents: ExistingConsent[] | null): boolean {
+  if (!consents) return false;
+  return OPTIONAL_CONSENT_TYPES.every((type) =>
+    consents.some((consent) => consent.consent_type === type),
+  );
+}
+
+function preferencesFromRecords(records: ExistingConsent[]): ConsentPreferences {
+  const granted = (type: string) =>
+    records.some((r) => r.consent_type === type && r.granted);
+  return {
+    necessary: true,
+    analytics: granted("analytics"),
+    marketing: granted("marketing"),
+    geolocation: granted("geolocation"),
+  };
+}
+
+const PENDING_SYNC_MESSAGE =
+  "Sua escolha já vale neste navegador, mas ainda não foi confirmada na sua conta. Conclua para ela valer em todos os aparelhos.";
 
 export interface ConsentBannerContentProps {
   pathname: string;
+}
+
+function ConsentSaveError({
+  message,
+  className,
+  onRetry,
+  isSaving,
+}: {
+  message: string;
+  className: string;
+  onRetry: () => void;
+  isSaving: boolean;
+}) {
+  return (
+    <div className={className}>
+      <p role="alert" className="text-destructive">
+        {message}
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-2 h-8 rounded-lg border-territory-border bg-territory-surface px-3 text-xs font-semibold text-territory-ink hover:bg-territory-raised"
+        onClick={onRetry}
+        disabled={isSaving}
+      >
+        Concluir na conta
+      </Button>
+    </div>
+  );
 }
 
 export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
@@ -27,6 +81,7 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showBanner, setShowBanner] = useState(false);
+  const [hasPendingSync, setHasPendingSync] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [preferences, setPreferences] = useState<ConsentPreferences>({
     necessary: true,
@@ -45,11 +100,44 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
       .then((consents) => {
         if (cancelled) return;
         setExistingConsents(consents);
+        if (consents?.length) setPreferences(preferencesFromRecords(consents));
+        // Divergencia local x conta nao fica silenciosa: banner volta com
+        // a escolha pendente pre-preenchida e caminho de conclusao.
+        const pendingSync = ConsentService.getPendingConsentSync(userId ?? undefined);
+        // O banner so conclui pendencia dos tipos dele; outro tipo
+        // (ex.: notificacoes) se conclui na pagina da conta.
+        const pending = pendingSync?.records.some((r) =>
+          (OPTIONAL_CONSENT_TYPES as readonly string[]).includes(r.consent_type),
+        )
+          ? pendingSync
+          : null;
+        setHasPendingSync(Boolean(pending));
+        if (pending) {
+          // Pendencia pode ser de um tipo so (pagina da conta): so os
+          // tipos presentes sobrescrevem a escolha atual.
+          setPreferences((current) => {
+            const next = { ...current };
+            for (const type of OPTIONAL_CONSENT_TYPES) {
+              const record = pending.records.find((r) => r.consent_type === type);
+              if (record) next[type] = record.granted;
+            }
+            return next;
+          });
+          setSaveError(PENDING_SYNC_MESSAGE);
+        }
       })
       .catch(() => {
         if (cancelled) return;
-        // Falha na leitura nao deve suprimir a escolha do usuario.
-        setExistingConsents(null);
+        // Falha na leitura nao apaga a escolha local nem a apresenta como
+        // confirmada na conta.
+        const local = ConsentService.getLocalConsentRecords();
+        setExistingConsents(local);
+        if (local?.length) setPreferences(preferencesFromRecords(local));
+        if (!hasCompleteChoice(local)) {
+          setSaveError(
+            "Não foi possível confirmar suas preferências na conta. Sua escolha neste navegador continua valendo.",
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -61,14 +149,14 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
   }, [userId]);
 
   useEffect(() => {
-    if (isLoading || existingConsents?.length) {
+    if (isLoading || (hasCompleteChoice(existingConsents) && !hasPendingSync)) {
       setShowBanner(false);
       return;
     }
 
     const timer = window.setTimeout(() => setShowBanner(true), 1000);
     return () => window.clearTimeout(timer);
-  }, [existingConsents, isLoading]);
+  }, [existingConsents, hasPendingSync, isLoading]);
 
   const saveConsentPreferences = async (consents: ConsentPreferences) => {
     if (isSaving) return;
@@ -88,6 +176,7 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
       });
       setShowBanner(false);
       setShowDetails(false);
+      setHasPendingSync(false);
       setExistingConsents([
         { consent_type: "cookies", granted: true },
         { consent_type: "analytics", granted: consents.analytics },
@@ -95,8 +184,18 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
         { consent_type: "geolocation", granted: consents.geolocation },
         { consent_type: "privacy_policy", granted: true },
       ]);
-    } catch {
-      setSaveError("Não foi possível salvar suas preferências. Tente novamente.");
+    } catch (error) {
+      if (error instanceof ConsentSyncError && error.localApplied) {
+        // Revogacao ja parou a medicao neste navegador; falta a conta.
+        setHasPendingSync(true);
+        setSaveError(PENDING_SYNC_MESSAGE);
+      } else if (error instanceof ConsentSyncError) {
+        setSaveError(
+          "Não foi possível confirmar na sua conta e nada foi ativado neste navegador. Tente novamente.",
+        );
+      } else {
+        setSaveError("Não foi possível salvar suas preferências. Tente novamente.");
+      }
     } finally {
       setIsSaving(false);
     }
@@ -200,9 +299,12 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
             </div>
           </div>
           {saveError ? (
-            <p role="alert" className="mt-2 text-[0.62rem] text-destructive">
-              {saveError}
-            </p>
+            <ConsentSaveError
+              message={saveError}
+              className="mt-2 text-[0.62rem]"
+              onRetry={() => void saveConsentPreferences(preferences)}
+              isSaving={isSaving}
+            />
           ) : null}
         </div>
       ) : (
@@ -297,9 +399,12 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
             </div>
           </div>
           {saveError ? (
-            <p role="alert" className="mt-2 text-xs text-destructive">
-              {saveError}
-            </p>
+            <ConsentSaveError
+              message={saveError}
+              className="mt-2 text-xs"
+              onRetry={() => void saveConsentPreferences(preferences)}
+              isSaving={isSaving}
+            />
           ) : null}
         </div>
       )}

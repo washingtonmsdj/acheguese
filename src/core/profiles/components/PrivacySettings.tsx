@@ -12,6 +12,7 @@ import { Label } from '@/shared/components/ui/label';
 import { Button } from '@/shared/components/ui/button';
 import { useToast } from '@/shared/hooks/use-toast';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { isEffectivelyPublicProfile } from "../utils/profileVisibility";
 
 interface PrivacySettingsProps {
   profile: Profile;
@@ -20,23 +21,13 @@ interface PrivacySettingsProps {
 
 interface PrivacySettingsState {
   is_public: boolean;
-  show_contact_email: boolean;
-  show_phone: boolean;
-  show_linked_profiles: boolean;
-  show_business_links: boolean;
-  show_professional_links: boolean;
 }
 
-
+// Só `is_public` tem leitor público (view `public_profiles`). Os antigos
+// toggles show_contact_email/show_phone/show_*_links prometiam exibição
+// que nenhuma superfície pública faz — removidos em vez de fingir efeito.
 function getInitialSettings(profile: Profile): PrivacySettingsState {
-  return {
-    is_public: profile.is_public,
-    show_contact_email: profile.show_contact_email,
-    show_phone: profile.show_phone,
-    show_linked_profiles: profile.show_linked_profiles,
-    show_business_links: profile.show_business_links,
-    show_professional_links: profile.show_professional_links,
-  };
+  return { is_public: isEffectivelyPublicProfile(profile.is_public) };
 }
 
 export function PrivacySettings({ profile, onUpdate }: PrivacySettingsProps) {
@@ -78,7 +69,7 @@ export function PrivacySettings({ profile, onUpdate }: PrivacySettingsProps) {
       <div>
         <h3 className="mb-4 text-lg font-semibold">Configurações de Privacidade</h3>
         <p className="mb-6 text-sm text-muted-foreground">
-          Controle quais informações são visíveis publicamente no seu perfil.
+          Controle se o seu perfil aparece publicamente. E-mail, telefone e vínculos não são exibidos na página pública.
         </p>
       </div>
 
@@ -97,86 +88,6 @@ export function PrivacySettings({ profile, onUpdate }: PrivacySettingsProps) {
           />
         </div>
 
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label htmlFor="show_contact_email">Mostrar Email</Label>
-            <p className="text-sm text-muted-foreground">
-              Exibir seu email de contato no perfil público.
-            </p>
-          </div>
-          <Switch
-            id="show_contact_email"
-            checked={settings.show_contact_email}
-            onCheckedChange={(checked) => setSettings({ ...settings, show_contact_email: checked })}
-            disabled={!settings.is_public}
-          />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label htmlFor="show_phone">Mostrar Telefone</Label>
-            <p className="text-sm text-muted-foreground">
-              Exibir seu telefone no perfil público.
-            </p>
-          </div>
-          <Switch
-            id="show_phone"
-            checked={settings.show_phone}
-            onCheckedChange={(checked) => setSettings({ ...settings, show_phone: checked })}
-            disabled={!settings.is_public}
-          />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label htmlFor="show_linked_profiles">Mostrar Vínculos</Label>
-            <p className="text-sm text-muted-foreground">
-              Exibir seus vínculos com outros perfis.
-            </p>
-          </div>
-          <Switch
-            id="show_linked_profiles"
-            checked={settings.show_linked_profiles}
-            onCheckedChange={(checked) => setSettings({ ...settings, show_linked_profiles: checked })}
-            disabled={!settings.is_public}
-          />
-        </div>
-
-        {(profile.profile_type === 'business' || profile.profile_type === 'professional') && (
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="show_business_links">Mostrar Vínculos Comerciais</Label>
-              <p className="text-sm text-muted-foreground">
-                Exibir vínculos do tipo &quot;proprietário&quot; e &quot;parceiro&quot;.
-              </p>
-            </div>
-            <Switch
-              id="show_business_links"
-              checked={settings.show_business_links}
-              onCheckedChange={(checked) => setSettings({ ...settings, show_business_links: checked })}
-              disabled={!settings.is_public || !settings.show_linked_profiles}
-            />
-          </div>
-        )}
-
-        {profile.profile_type === 'professional' && (
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="show_professional_links">Mostrar Vínculos Profissionais</Label>
-              <p className="text-sm text-muted-foreground">
-                Exibir vínculos do tipo &quot;trabalha em&quot; e &quot;motorista de&quot;.
-              </p>
-            </div>
-            <Switch
-              id="show_professional_links"
-              checked={settings.show_professional_links}
-              onCheckedChange={(checked) =>
-                setSettings({ ...settings, show_professional_links: checked })
-              }
-              disabled={!settings.is_public || !settings.show_linked_profiles}
-            />
-          </div>
-        )}
       </div>
 
       <div className="flex justify-end border-t pt-4">

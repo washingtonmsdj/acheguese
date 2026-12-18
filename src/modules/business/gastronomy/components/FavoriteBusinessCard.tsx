@@ -7,7 +7,7 @@
  */
 
 import { Link } from 'react-router-dom';
-import { Star, Truck, UtensilsCrossed } from 'lucide-react';
+import { Loader2, Star, Trash2, Truck, UtensilsCrossed } from 'lucide-react';
 
 import type { FavoriteBusiness } from '@/core/business/services/gastronomy.favorites.queries';
 import { GastronomyUrlService } from '@/core/verticals/gastronomy/services/GastronomyUrlService';
@@ -17,9 +17,18 @@ import { getCuisineLabel } from '../constants';
 
 interface FavoriteBusinessCardProps {
   favorite: FavoriteBusiness;
+  /** Remoção honesta: o pai só tira o item da lista após sucesso do serviço. */
+  onRemove?: () => void;
+  isRemoving?: boolean;
+  removeDisabled?: boolean;
 }
 
-export function FavoriteBusinessCard({ favorite: fav }: FavoriteBusinessCardProps) {
+export function FavoriteBusinessCard({
+  favorite: fav,
+  onRemove,
+  isRemoving = false,
+  removeDisabled = false,
+}: FavoriteBusinessCardProps) {
   const url =
     fav.business_geographic_path && fav.business_slug
       ? GastronomyUrlService.getPublicDetailUrlFromTerritory(
@@ -30,8 +39,8 @@ export function FavoriteBusinessCard({ favorite: fav }: FavoriteBusinessCardProp
 
   const cuisineLabel = fav.cuisine_type ? getCuisineLabel(fav.cuisine_type) : null;
 
-  const card = (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-territory-border bg-territory-surface text-territory-ink shadow-sm transition-all duration-300 hover:border-territory-brand/35 hover:shadow-md">
+  const content = (
+    <>
       <div className="relative aspect-[16/10] overflow-hidden bg-territory-raised">
         {fav.business_banner_url ? (
           <img
@@ -97,16 +106,40 @@ export function FavoriteBusinessCard({ favorite: fav }: FavoriteBusinessCardProp
           Ver cardápio
         </div>
       </div>
-    </article>
+    </>
   );
 
-  if (!url) {
-    return <div className="block h-full">{card}</div>;
-  }
-
   return (
-    <Link to={url} className="block h-full" aria-label={`Ver ${fav.business_name}`}>
-      {card}
-    </Link>
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-territory-border bg-territory-surface text-territory-ink shadow-sm transition-all duration-300 hover:border-territory-brand/35 hover:shadow-md">
+      {url ? (
+        <Link
+          to={url}
+          className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+          aria-label={`Ver ${fav.business_name}`}
+        >
+          {content}
+        </Link>
+      ) : (
+        <div className="flex flex-1 flex-col">{content}</div>
+      )}
+      {onRemove ? (
+        <div className="border-t border-territory-border px-4 py-2">
+          <button
+            type="button"
+            aria-label={`Remover ${fav.business_name} dos favoritos`}
+            disabled={removeDisabled}
+            onClick={onRemove}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-territory-muted transition-colors hover:bg-territory-raised hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand disabled:opacity-50"
+          >
+            {isRemoving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            )}
+            {isRemoving ? 'Removendo...' : 'Remover dos favoritos'}
+          </button>
+        </div>
+      ) : null}
+    </article>
   );
 }

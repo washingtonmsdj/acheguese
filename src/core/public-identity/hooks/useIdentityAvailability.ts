@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { PublicIdentityService } from '@/core/public-identity/services/PublicIdentityService';
 import { createSearchRequestGate } from '@/shared/utils/searchRequestGate';
 import type { EntityType, AvailabilityResult } from '@/core/public-identity/domain/types';
+import { IDENTITY_MESSAGES } from '@/core/public-identity/domain/messages';
 
 export interface UseIdentityAvailabilityOptions {
   entityType: EntityType;
@@ -59,8 +60,17 @@ export function useIdentityAvailability({
         if (gateRef.current.isCurrent(token)) setResult(r);
         return r;
       } catch {
-        if (gateRef.current.isCurrent(token)) setResult(null);
-        return null;
+        // Erro de verificação ≠ ocupado e ≠ livre: resultado 'error'
+        // explícito para a tela dizer que não confirmou (antes: null
+        // silencioso, que o primeiro acesso lia como "não disponível"
+        // e o cadastro lia como "sem impedimento").
+        const errorResult: AvailabilityResult = {
+          status: 'error',
+          identifier,
+          message: IDENTITY_MESSAGES.infra_error,
+        };
+        if (gateRef.current.isCurrent(token)) setResult(errorResult);
+        return errorResult;
       } finally {
         if (gateRef.current.isCurrent(token)) setIsChecking(false);
       }

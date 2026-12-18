@@ -12,6 +12,7 @@ import { buildWhatsAppUrl } from '@/shared/utils/contactLinks';
 import { openSafeExternalUrl } from '@/shared/utils/safeRedirect';
 import { getServiceCategoryIcon } from '@/modules/professionals/services/domain/professionalCategories';
 import type { ProfessionalItem } from '@/modules/professionals/services/hooks/useServicos';
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 export interface ServiceCardProps {
   professional: ProfessionalItem;
@@ -73,9 +74,9 @@ export const ServiceCard = memo<ServiceCardProps>(
         aria-label={`${professional.name} - ${professional.category}`}
       >
         <div className="relative h-full w-[88px] shrink-0 overflow-hidden">
-          {professional.avatar_url ? (
+          {resolveAvatarSource(professional.avatar_url) ? (
             <img
-              src={professional.avatar_url}
+              src={resolveAvatarSource(professional.avatar_url) ?? undefined}
               alt={professional.name}
               loading="lazy"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"

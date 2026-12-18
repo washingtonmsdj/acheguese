@@ -94,4 +94,49 @@ describe("HibpService", () => {
       "HIBP API error: 503",
     );
   });
+
+  // Onda 290A: erro != vazio. Um 200 sem corpo valido nao prova senha limpa.
+  it.each([
+    ["empty body", ""],
+    ["whitespace-only body", "\r\n"],
+    ["HTML error page with 200", "<html><body>Bad Gateway</body></html>"],
+    ["garbage line beside valid lines", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1\nnot-a-range-line"],
+    ["truncated suffix", "ABC123:5"],
+    ["non-numeric count", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:abc"],
+  ])("rejects a 200 range response with %s instead of reporting clean", async (_label, body) => {
+    fetchMock.mockResolvedValue(new Response(body, { status: 200 }));
+
+    await expect(HibpService.checkPassword("SenhaSegura@2026")).rejects.toThrow(
+      /HIBP API error: (empty|malformed) range response/,
+    );
+  });
+
+  it("rejects when the matching suffix carries a malformed count", async () => {
+    const password = "SenhaVazada@2026";
+    const suffix = sha1(password).slice(5);
+    fetchMock.mockResolvedValue(
+      new Response(`${suffix}:many\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1`, {
+        status: 200,
+      }),
+    );
+
+    await expect(HibpService.checkPassword(password)).rejects.toThrow(
+      "HIBP API error: malformed range response",
+    );
+  });
+
+  it("still treats a matching count-0 padding entry as clean", async () => {
+    const password = "SenhaUnica@2026";
+    const suffix = sha1(password).slice(5);
+    fetchMock.mockResolvedValue(
+      new Response(`${suffix}:0\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1`, {
+        status: 200,
+      }),
+    );
+
+    await expect(HibpService.checkPassword(password)).resolves.toEqual({
+      isPwned: false,
+      count: 0,
+    });
+  });
 });

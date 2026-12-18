@@ -105,23 +105,6 @@ import {
   resolveProfileIdByUserId,
 } from "./profile.queries";
 export class ProfileService {
-  private async withFallback<T>(
-    action: string,
-    fallback: T,
-    run: () => Promise<T>,
-    metadata: Record<string, unknown> = {},
-  ): Promise<T> {
-    try {
-      return await run();
-    } catch (error) {
-      trackError(error as Error, {
-        component: "ProfileService",
-        action,
-        metadata,
-      });
-      return fallback;
-    }
-  }
   private async withVoidAction(
     action: string,
     run: () => Promise<void>,
@@ -621,23 +604,15 @@ export class ProfileService {
       return [];
     }
   }
+  // Erro de leitura propaga: [] / false só valem para leitura válida
+  // (sem membros / não-owner confirmado), nunca para consulta que falhou.
   async getProfileMembers(
     profileId: string,
   ): Promise<Array<{ user_id: string; role: string }>> {
-    return this.withFallback(
-      "getProfileMembers",
-      [],
-      () => getProfileMembersQuery(profileId),
-      { profileId },
-    );
+    return getProfileMembersQuery(profileId);
   }
   async isProfileOwner(profileId: string, userId: string): Promise<boolean> {
-    return this.withFallback(
-      "isProfileOwner",
-      false,
-      () => isProfileOwnerQuery(profileId, userId),
-      { profileId, userId },
-    );
+    return isProfileOwnerQuery(profileId, userId);
   }
   async addMember(
     profileId: string,

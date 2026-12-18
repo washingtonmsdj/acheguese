@@ -14,6 +14,7 @@ import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { getGroupCategory } from "@/shared/constants/groupTaxonomy";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface Group {
   id: string;
@@ -118,8 +119,8 @@ export const GrupoCard = memo(
           aria-label={`Grupo: ${group.name}`}
         >
           <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-primary/10 to-purple-500/10 p-4">
-            {group.avatar_url ? (
-              <img src={group.avatar_url} alt={group.name} className="h-full w-full rounded-xl object-cover" loading="lazy" />
+            {resolveAvatarSource(group.avatar_url) ? (
+              <img src={resolveAvatarSource(group.avatar_url) ?? undefined} alt={group.name} className="h-full w-full rounded-xl object-cover" loading="lazy" />
             ) : (
               <span className="text-xl font-bold">{categoryInfo.token}</span>
             )}
@@ -178,8 +179,8 @@ export const GrupoCard = memo(
 
           <div className="mb-2.5 flex items-start gap-2.5 sm:mb-3 sm:gap-3">
             <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-teal-400/15 to-cyan-400/10 sm:h-14 sm:w-14">
-              {group.avatar_url ? (
-                <img src={group.avatar_url} alt={group.name} className="h-full w-full object-cover" loading="lazy" />
+              {resolveAvatarSource(group.avatar_url) ? (
+                <img src={resolveAvatarSource(group.avatar_url) ?? undefined} alt={group.name} className="h-full w-full object-cover" loading="lazy" />
               ) : (
                 <span className="text-sm font-bold text-teal-100 sm:text-base">{categoryInfo.token}</span>
               )}
@@ -251,8 +252,8 @@ export const GrupoCard = memo(
         aria-label={`Grupo: ${group.name}`}
       >
         <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/10 to-purple-500/10">
-          {group.avatar_url ? (
-            <img src={group.avatar_url} alt={group.name} className="h-full w-full object-cover" loading="lazy" />
+          {resolveAvatarSource(group.avatar_url) ? (
+            <img src={resolveAvatarSource(group.avatar_url) ?? undefined} alt={group.name} className="h-full w-full object-cover" loading="lazy" />
           ) : (
             <span className="text-sm font-bold">{categoryInfo.token}</span>
           )}

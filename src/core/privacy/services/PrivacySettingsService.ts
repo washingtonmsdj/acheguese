@@ -7,6 +7,7 @@ import {
 import { SessionService } from "@/core/session/services/SessionService";
 import { supabase } from "@/integrations/supabase";
 import { buildSupabaseFunctionUrl } from "@/shared/config/publicSupabase";
+import { ConsentService } from "./ConsentService";
 import { PrivacyRpcService } from "./PrivacyRpcService";
 
 // Onda 22: a exportação LGPD chama a função própria direto, fora do
@@ -100,6 +101,48 @@ type AccountDeletionMutation =
       promise: Promise<void>;
     };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Ack da exportacao: HTTP 200 nao basta. Um corpo vazio, um JSON de erro
+ * servido com 200 ou um payload sem o contrato export_metadata/data nao
+ * pode virar download "com sucesso" — sucesso so com o payload canonico
+ * da Edge Function user-export-data (sections declaradas presentes em data).
+ */
+function assertExportPayloadAck(text: string, contentType: string): void {
+  const invalid = () =>
+    new Error("Resposta de exportacao invalida. Nenhum arquivo foi gerado.");
+
+  if (text.length === 0 || !contentType.startsWith("application/json")) {
+    throw invalid();
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    throw invalid();
+  }
+
+  if (!isRecord(payload) || !isRecord(payload.export_metadata) || !isRecord(payload.data)) {
+    throw invalid();
+  }
+
+  const { sections, format_version: formatVersion } = payload.export_metadata;
+  if (
+    typeof formatVersion !== "string" ||
+    formatVersion.length === 0 ||
+    !Array.isArray(sections) ||
+    sections.length === 0 ||
+    !sections.every((section) => typeof section === "string" && section.length > 0) ||
+    !sections.every((section) => section in (payload.data as Record<string, unknown>))
+  ) {
+    throw invalid();
+  }
+}
+
 const CONSENT_READ_TIMEOUT_MS = 6_000;
 const CONSENT_READ_TIMEOUT_MESSAGE =
   "A verificação dos seus termos demorou mais que o esperado. Tente novamente.";
@@ -154,7 +197,12 @@ export class PrivacySettingsService {
     const { data, error } = result;
 
     if (error) throw error;
-    return (data ?? []).map((row) => ({
+    // Erro nao e vazio: data null sem error nao confirma "nenhum
+    // consentimento" — presumir [] mostraria escolhas desligadas sem prova.
+    if (!Array.isArray(data)) {
+      throw new Error("Nao foi possivel confirmar seus consentimentos");
+    }
+    return data.map((row) => ({
       id: row.id,
       consent_type: row.consent_type,
       granted: row.granted,
@@ -177,8 +225,11 @@ export class PrivacySettingsService {
     const { data, error } = result;
 
     if (error) throw error;
+    if (!Array.isArray(data)) {
+      throw new Error("Nao foi possivel confirmar o historico de consentimentos");
+    }
 
-    return (data ?? []).map((row) => ({
+    return data.map((row) => ({
       id: row.id,
       consent_type: row.consent_type,
       granted: row.granted,
@@ -213,7 +264,10 @@ export class PrivacySettingsService {
     privacyVersion?: string;
   }): Promise<void> {
     if (!input.userId) throw new Error("Sessao nao encontrada");
-    await PrivacyRpcService.recordConsent({
+    // SSOT client unica: gravar so no servidor deixava Analytics/Sentry
+    // rodando pelo estado local antigo apos revogar na conta.
+    await ConsentService.recordConsentPreference({
+      userId: input.userId,
       consentType: input.consentType,
       granted: input.granted,
       userAgent: input.userAgent,
@@ -292,7 +346,9 @@ export class PrivacySettingsService {
         throw new Error("Falha na exportacao");
       }
 
-      return response.blob();
+      const text = await response.text();
+      assertExportPayloadAck(text, response.headers.get("content-type") ?? "");
+      return new Blob([text], { type: "application/json" });
     })();
 
     this.exportInFlight = { accessToken, promise: operation };
@@ -332,6 +388,9 @@ export class PrivacySettingsService {
         exportRequested: false,
       });
 
+      if (result.status !== "scheduled") {
+        throw new Error("Solicitacao de exclusao nao foi agendada");
+      }
       return { days_until_purge: result.daysUntilPurge };
     })();
 

@@ -26,6 +26,7 @@ import { format } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
 import type { Event } from '../types';
 import { eventLifecycle } from '../utils/eventLifecycle';
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface EventCardProps {
   event: Event;
@@ -372,7 +373,7 @@ export function EventCard({
         <div className="flex items-center justify-between border-t border-border pt-4">
           <div className="flex items-center gap-2">
             <img
-              src={event.organizer.avatar_url || '/placeholder.svg'}
+              src={resolveAvatarSource(event.organizer.avatar_url) ?? '/placeholder.svg'}
               alt={event.organizer.name}
               className="h-8 w-8 rounded-full border border-border object-cover"
             />

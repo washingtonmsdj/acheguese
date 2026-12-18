@@ -271,8 +271,7 @@ export default function EmpresasLandingPage({
     () =>
       businessesToShow
         .map((business) => business.business_data_id)
-        .filter((id): id is string => Boolean(id))
-        .slice(0, 100),
+        .filter((id): id is string => Boolean(id)),
     [businessesToShow],
   );
   const { favorites, toggleFavorite } =

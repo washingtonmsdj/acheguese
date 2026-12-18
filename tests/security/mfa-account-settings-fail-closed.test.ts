@@ -18,11 +18,12 @@ const securityPage = readFileSync(
 
 describe("account MFA settings fail-closed contract", () => {
   it("preserves factor lookup failure instead of turning it into an empty authority result", () => {
-    expect(hook).toContain("setError('Não foi possível consultar os fatores de MFA')");
-    expect(hook).toContain("return null;");
-    expect(hook).not.toContain(
-      "setError('Não foi possível consultar os fatores de MFA');\n      return [];",
+    // Erro vinculado a conta da sessao; falha nunca vira lista vazia.
+    expect(hook).toContain(
+      "value: 'Não foi possível consultar os fatores de MFA',",
     );
+    expect(hook).toContain("return null;");
+    expect(hook).not.toContain("return []");
   });
 
   it("does not present unresolved MFA authority as disabled", () => {
@@ -44,27 +45,21 @@ describe("account MFA settings fail-closed contract", () => {
   });
 
   it("serializes enrollment, verification and disable mutations before React loading state settles", () => {
-    expect(hook).toContain(
-      "const startEnrollmentInFlightRef = useRef<Promise<MFAEnrollmentData | null> | null>(null);",
-    );
-    expect(hook).toContain("if (activeEnrollment) return activeEnrollment;");
-    expect(hook).toContain("startEnrollmentInFlightRef.current = operation;");
+    expect(hook).toContain("const startEnrollmentInFlightRef = useRef<{");
+    expect(hook).toContain("promise: Promise<MFAEnrollmentData | null>;");
+    expect(hook).toContain("if (activeEnrollment) {");
+    expect(hook).toContain("activeEnrollment.userId === expectedUserId");
+    expect(hook).toContain("startEnrollmentInFlightRef.current = {");
 
     expect(hook).toContain("const verifyAndEnableInFlightRef = useRef<{");
-    expect(hook).toContain(
-      "if (activeVerification.key === key) return activeVerification.promise;",
-    );
-    expect(hook).toContain(
-      "verifyAndEnableInFlightRef.current = { key, promise: operation };",
-    );
+    expect(hook).toContain("activeVerification.userId === expectedUserId &&");
+    expect(hook).toContain("activeVerification.key === key");
+    expect(hook).toContain("verifyAndEnableInFlightRef.current = {");
 
     expect(hook).toContain("const disableInFlightRef = useRef<{");
-    expect(hook).toContain(
-      "if (activeDisable.factorId === factorId) return activeDisable.promise;",
-    );
-    expect(hook).toContain(
-      "disableInFlightRef.current = { factorId, promise: operation };",
-    );
+    expect(hook).toContain("activeDisable.userId === expectedUserId &&");
+    expect(hook).toContain("activeDisable.factorId === factorId");
+    expect(hook).toContain("disableInFlightRef.current = {");
   });
 
   it("keeps one canonical MFA challenge verification path", () => {
@@ -81,9 +76,8 @@ describe("account MFA settings fail-closed contract", () => {
       "const requestId = loadStatusRequestIdRef.current + 1;",
     );
     expect(hook).toContain("loadStatusRequestIdRef.current = requestId;");
-    expect(hook).toContain(
-      "requestId !== loadStatusRequestIdRef.current",
-    );
+    expect(hook).toContain("const isCurrentRequest = () =>");
+    expect(hook).toContain("isAccountCurrent(expectedUserId) &&");
     expect(hook).toContain("mountedRef.current = false;");
     expect(hook).toContain("loadStatusRequestIdRef.current += 1;");
     expect(hook).toContain(

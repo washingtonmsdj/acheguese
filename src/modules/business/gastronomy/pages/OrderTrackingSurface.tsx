@@ -46,6 +46,7 @@ import { OrderPublicReviewPanel } from "../components/orders/OrderPublicReviewPa
 import foodImage from "@/assets/gastronomy/cat-restaurantes.jpg";
 import { formatBrl } from "../utils/currency";
 import type { DriverLocationData } from "@/core/mobility/hooks/useDriverLocation";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 type TrackingState = "preparing" | "in_delivery" | "stale" | "completed" | "cancelled";
 
@@ -953,8 +954,8 @@ function DesktopDriverCard({
   return (
     <section className="flex items-center justify-between gap-4 rounded-lg bg-territory-surface">
       <div className="flex min-w-0 items-center gap-3">
-        {driverAvatarUrl ? (
-          <img src={driverAvatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+        {resolveAvatarSource(driverAvatarUrl) ? (
+          <img src={resolveAvatarSource(driverAvatarUrl) ?? undefined} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
         ) : (
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-territory-raised">
             <UserRound className="h-6 w-6 text-territory-brand" aria-hidden="true" />
@@ -1529,9 +1530,9 @@ export default function OrderTrackingSurface({
             <Card className="border-territory-border bg-territory-surface text-territory-ink">
               <CardContent className="p-1.5 sm:p-3">
                 <div className="flex items-center gap-3">
-                  {driverAvatarUrl ? (
+                  {resolveAvatarSource(driverAvatarUrl) ? (
                     <img
-                      src={driverAvatarUrl}
+                      src={resolveAvatarSource(driverAvatarUrl) ?? undefined}
                       alt=""
                       className="h-10 w-10 shrink-0 rounded-full object-cover sm:h-12 sm:w-12"
                     />

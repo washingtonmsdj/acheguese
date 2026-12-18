@@ -2,7 +2,7 @@ import * as React from "react";
 import * as AvatarPrimitive from "@radix-ui/react-avatar";
 
 import { cn } from "@/shared/utils/cn";
-import { resolveSafeImageUrl } from "@/shared/utils/urlSafety";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 const Avatar = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Root>,
@@ -25,7 +25,7 @@ const AvatarImage = React.forwardRef<
 >(({ className, src, alt = "", ...props }, ref) => {
   const normalizedSrc = typeof src === "string" ? src.trim() : src;
   const safeSrc = typeof normalizedSrc === "string" && normalizedSrc
-    ? resolveSafeImageUrl(normalizedSrc, { context: "AvatarImage" }) ?? undefined
+    ? resolveAvatarSource(normalizedSrc) ?? undefined
     : undefined;
 
   return (

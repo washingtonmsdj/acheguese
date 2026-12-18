@@ -147,6 +147,11 @@ function parseDeletionRequest(
   value: unknown,
 ): RequestAccountDeletionBrokerData {
   const base = parseDeletionStatusReceipt(value);
+  // Ack de sucesso e so "scheduled": um recibo cancelled/failed/completed
+  // nao confirma solicitacao registrada e nao pode virar sucesso na UI.
+  if (base.status !== "scheduled") {
+    throw new Error("Privacy broker did not confirm a scheduled deletion");
+  }
   if (
     !isRecord(value) ||
     !isNonNegativeInteger(value.daysUntilPurge) ||

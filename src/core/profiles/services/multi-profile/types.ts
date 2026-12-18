@@ -200,11 +200,6 @@ export interface UpdateProfileInput {
   short_bio?: string;
   community_reputation_score?: number;
   is_public?: boolean;
-  show_contact_email?: boolean;
-  show_phone?: boolean;
-  show_linked_profiles?: boolean;
-  show_business_links?: boolean;
-  show_professional_links?: boolean;
 }
 
 export interface ProfileEditorExtensionForms {

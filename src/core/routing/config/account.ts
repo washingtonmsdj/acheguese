@@ -13,6 +13,7 @@ export const ACCOUNT_PATHS = {
   preferences: "/conta/preferencias",
   accessibility: "/conta/preferencias#acessibilidade",
   addresses: "/conta/enderecos",
+  favorites: "/conta/favoritos",
   profileSettings: "/conta/perfil/configuracoes",
 } as const;
 
@@ -23,5 +24,6 @@ export const ACCOUNT_SETTINGS_SHELL_PATHS = new Set<string>([
   ACCOUNT_PATHS.privacy,
   ACCOUNT_PATHS.preferences,
   ACCOUNT_PATHS.addresses,
+  ACCOUNT_PATHS.favorites,
   ACCOUNT_PATHS.profileSettings,
 ]);

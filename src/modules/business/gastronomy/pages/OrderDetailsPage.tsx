@@ -120,7 +120,8 @@ function OrderDetailsDataPage() {
   const { businessId, orderId } = useParams<{ businessId: string; orderId: string }>();
   const dashboardContext = useOptionalBusinessDashboardContext();
   const navigate = useNavigate();
-  const { order, isLoading, isRealtimeConnected } = useOrderDetails(orderId!);
+  const { order, isLoading, error, refetch, isRealtimeConnected } =
+    useOrderDetails(orderId!);
   const proof = order?.proof_of_delivery;
 
   if (!orderId) {
@@ -140,6 +141,26 @@ function OrderDetailsDataPage() {
           <Skeleton className="h-48" />
           <Skeleton className="h-56" />
           <Skeleton className="h-56" />
+        </div>
+      </div>
+    );
+  }
+
+  // Erro de leitura nao e pedido inexistente.
+  if (error && !order) {
+    return (
+      <div className="container max-w-6xl py-8">
+        <div className="mx-auto max-w-md space-y-4 text-center" role="alert">
+          <p className="font-semibold text-destructive">
+            Não foi possível carregar o pedido
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Isso não significa que o pedido não exista. Tente carregar
+            novamente.
+          </p>
+          <Button type="button" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
         </div>
       </div>
     );

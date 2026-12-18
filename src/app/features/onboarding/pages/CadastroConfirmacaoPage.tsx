@@ -267,6 +267,7 @@ export default function CadastroConfirmacaoPage() {
                     onVerify={turnstile.setToken}
                     onExpire={turnstile.reset}
                     onError={turnstile.reset}
+                    resetSignal={turnstile.resetSignal}
                   />
                 </div>
               ) : null}

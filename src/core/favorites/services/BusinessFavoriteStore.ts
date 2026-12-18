@@ -33,23 +33,31 @@ export class BusinessFavoriteStore {
   ): Promise<string[]> {
     const candidates = [...new Set(businessDataIds.filter(isValidUUID))].sort();
     if (candidates.length === 0) return [];
-    if (candidates.length > 100) {
-      throw new Error('A consulta aceita no maximo 100 empresas');
+
+    // O RPC aceita no maximo 100 empresas por chamada: paginar em lotes de
+    // 100 e unir os resultados, em vez de truncar ou recusar listas maiores.
+    // Falha em qualquer lote propaga — uniao parcial fingiria "nao favorito".
+    const favorited = new Set<string>();
+    for (let offset = 0; offset < candidates.length; offset += 100) {
+      const batch = candidates.slice(offset, offset + 100);
+      const { data, error } = await supabase.rpc(
+        'get_current_user_business_favorite_ids',
+        { p_business_ids: batch },
+      );
+
+      if (error) {
+        logger.error('[BusinessFavoriteStore] Failed to read favorite IDs', error, {
+          candidateCount: candidates.length,
+          batchSize: batch.length,
+          batchOffset: offset,
+        });
+        throw error;
+      }
+
+      for (const id of data ?? []) favorited.add(id);
     }
 
-    const { data, error } = await supabase.rpc(
-      'get_current_user_business_favorite_ids',
-      { p_business_ids: candidates },
-    );
-
-    if (error) {
-      logger.error('[BusinessFavoriteStore] Failed to read favorite IDs', error, {
-        candidateCount: candidates.length,
-      });
-      throw error;
-    }
-
-    return data ?? [];
+    return [...favorited];
   }
 
   static async list(

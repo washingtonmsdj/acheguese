@@ -1,6 +1,7 @@
 import { Star, Trophy } from "lucide-react";
 import { getServiceCategoryIcon } from "@/modules/professionals/services/domain/professionalCategories";
 import type { ProfessionalItem } from "@/modules/professionals/services/hooks/useServicos";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface TopRatedSectionProps {
   topRated: ProfessionalItem[];
@@ -34,9 +35,9 @@ export function TopRatedSection({
               onClick={() => onProfessionalClick(professional)}
               className="flex-shrink-0 w-32 bg-card rounded-xl border p-2 cursor-pointer hover:shadow-md transition-shadow"
             >
-              {professional.avatar_url ? (
+              {resolveAvatarSource(professional.avatar_url) ? (
                 <img
-                  src={professional.avatar_url}
+                  src={resolveAvatarSource(professional.avatar_url) ?? undefined}
                   alt={professional.name}
                   className="h-16 w-full rounded-lg object-cover mb-1"
                   loading="lazy"

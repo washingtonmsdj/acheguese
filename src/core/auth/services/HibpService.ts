@@ -85,18 +85,29 @@ export class HibpService {
         throw new Error(`HIBP API error: ${response.status}`);
       }
 
-      const lines = response.text.split(/\r?\n/);
-
-      for (const line of lines) {
-        const [hashSuffix, countStr] = line.split(":");
-        if (hashSuffix !== suffix) continue;
-
-        const count = Number.parseInt(countStr ?? "", 10);
-        if (!Number.isFinite(count) || count < 1) continue;
-        return { isPwned: true, count };
+      // Erro != vazio: um 200 com corpo vazio/malformado (proxy, HTML de
+      // erro, truncamento) nao prova senha limpa. Toda linha nao vazia tem
+      // de ser `SUFFIX35:count` e precisa existir ao menos uma; qualquer
+      // desvio rejeita para o caller marcar a checagem como indisponivel,
+      // nunca como verificada-limpa. Count 0 e o padding legitimo do HIBP.
+      const lines = response.text.split(/\r?\n/).filter((line) => line.length > 0);
+      if (lines.length === 0) {
+        throw new Error("HIBP API error: empty range response");
       }
 
-      return { isPwned: false, count: 0 };
+      let matchedCount = 0;
+      for (const line of lines) {
+        const match = /^([0-9A-F]{35}):(\d+)$/.exec(line);
+        if (!match) {
+          throw new Error("HIBP API error: malformed range response");
+        }
+        if (match[1] !== suffix) continue;
+        matchedCount = Math.max(matchedCount, Number.parseInt(match[2], 10));
+      }
+
+      return matchedCount >= 1
+        ? { isPwned: true, count: matchedCount }
+        : { isPwned: false, count: 0 };
     } finally {
       // Descarta a referência ao hash completo (best-effort).
       hash = "";

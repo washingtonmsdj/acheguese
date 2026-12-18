@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -18,6 +18,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { PublicInfoPageShell } from "@/app/components/public/PublicInfoPageShell";
 import { useAuth } from "@/core/auth/hooks/useAuth";
+import { SessionState } from "@/core/session/state/SessionState";
 import { DPO_REQUEST_ANTI_ABUSE_CONFIG } from "@/core/privacy/config/dpoAntiAbuse";
 import { PrivacyService } from "@/core/privacy";
 import { TurnstileWidget } from "@/shared/components/security/TurnstileWidget";
@@ -129,12 +130,26 @@ export default function DPOContactPage() {
     ? Boolean(turnstileToken)
     : !TURNSTILE_REQUIRED;
 
-  const userMetadata = user?.user_metadata;
-  const fullName =
-    userMetadata && typeof userMetadata === "object"
-      ? (userMetadata as { full_name?: unknown }).full_name
-      : undefined;
-  const defaultName = typeof fullName === "string" ? fullName : "";
+  // Identidade do titular: nome do perfil pessoal e e-mail da sessão, lidos
+  // do mesmo SSOT que useAuth consome. (user_metadata nunca trouxe full_name:
+  // o produtor só expõe city/neighborhood, então o pré-preenchimento do nome
+  // era código morto.)
+  const [sessionProfiles, setSessionProfiles] = useState(
+    () => SessionState.getState().profiles,
+  );
+  useEffect(
+    () =>
+      SessionState.subscribe(() =>
+        setSessionProfiles(SessionState.getState().profiles),
+      ),
+    [],
+  );
+  const personalProfile = user
+    ? sessionProfiles.find(
+        (profile) => profile.profileType === "personal" && profile.userId === user.id,
+      )
+    : undefined;
+  const defaultName = personalProfile?.displayName ?? "";
   const defaultEmail = user?.email || "";
 
   const {
@@ -142,7 +157,8 @@ export default function DPOContactPage() {
     handleSubmit,
     control,
     reset,
-    formState: { errors },
+    setValue,
+    formState: { errors, dirtyFields },
   } = useForm<DPOContactInput>({
     resolver: zodResolver(DPOContactSchema),
     mode: "onBlur",
@@ -154,6 +170,33 @@ export default function DPOContactPage() {
       message: "",
     },
   });
+
+  // A sessão pode carregar (ou trocar/sair) depois do mount: defaultValues
+  // congela a identidade do primeiro render. Sem isto, o titular logado
+  // encontra o formulário vazio — ou, pior, com nome/e-mail da conta
+  // anterior, e o pedido LGPD sai atribuído à pessoa errada.
+  const identityUserId = user?.id ?? null;
+  const syncedIdentityRef = useRef(identityUserId);
+  useEffect(() => {
+    if (syncedIdentityRef.current !== identityUserId && syncedIdentityRef.current !== null) {
+      // Troca de conta/logout: a identidade anterior não pode permanecer,
+      // mesmo se tiver sido editada. (Anônimo → logado cai no pré-preenchimento
+      // abaixo, que respeita o que já foi digitado.)
+      syncedIdentityRef.current = identityUserId;
+      setValue("name", defaultName, { shouldDirty: false });
+      setValue("email", defaultEmail, { shouldDirty: false });
+      return;
+    }
+    // Mesma identidade (ou sessão chegando após mount anônimo): pré-preenche
+    // só o que o titular ainda não digitou.
+    syncedIdentityRef.current = identityUserId;
+    if (!dirtyFields.name && defaultName) {
+      setValue("name", defaultName, { shouldDirty: false });
+    }
+    if (!dirtyFields.email && defaultEmail) {
+      setValue("email", defaultEmail, { shouldDirty: false });
+    }
+  }, [identityUserId, defaultName, defaultEmail, dirtyFields.name, dirtyFields.email, setValue]);
 
   const resetTurnstile = () => {
     setTurnstileToken(null);

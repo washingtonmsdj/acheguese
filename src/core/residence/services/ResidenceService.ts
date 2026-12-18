@@ -199,7 +199,7 @@ class ResidenceService {
    */
   getCoordinates(residence: UserResidenceWithRelations): { latitude: number; longitude: number } | null {
     const addr = residence.address;
-    if (addr.latitude && addr.longitude) {
+    if (addr.latitude != null && addr.longitude != null) {
       return {
         latitude: addr.latitude,
         longitude: addr.longitude,
@@ -334,24 +334,54 @@ class ResidenceService {
     residenceId: string,
   ): Promise<void> {
     try {
-      // Bulk consciente: desmarcar todas; 0 linhas é legítimo.
-      await supabase
+      // Sem RPC transacional, a troca é em duas escritas: capturar as
+      // principais atuais para restaurar se a segunda falhar (nunca deixar
+      // o usuário sem principal nem com duas por erro ignorado).
+      const { data: previous, error: previousError } = await supabase
+        .from("user_residences")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("is_primary", true);
+      if (previousError) {
+        logger.error("Error reading primary residence:", previousError);
+        throw new Error("Failed to set primary residence");
+      }
+      const previousIds = ((previous ?? []) as Array<{ id: string }>)
+        .map((row) => row.id)
+        .filter((id) => id !== residenceId);
+
+      // Bulk consciente: desmarcar todas; 0 linhas é legítimo, erro não é.
+      const { error: unsetError } = await supabase
         .from("user_residences")
         .update({ is_primary: false })
         .eq("user_id", userId);
+      if (unsetError) {
+        logger.error("Error unsetting primary residence:", unsetError);
+        throw new Error("Failed to set primary residence");
+      }
 
-      // Then set the new primary residence
       const { data, error } = await supabase
         .from("user_residences")
         .update({ is_primary: true })
         .eq("id", residenceId)
+        .eq("user_id", userId)
         .select("id");
 
-      if (error) {
-        logger.error("Error setting primary residence:", error);
-        throw new Error("Failed to set primary residence");
+      if (error || !data?.length) {
+        // Restaura as principais anteriores (best-effort) antes de falhar.
+        if (previousIds.length) {
+          await supabase
+            .from("user_residences")
+            .update({ is_primary: true })
+            .eq("user_id", userId)
+            .in("id", previousIds);
+        }
+        if (error) {
+          logger.error("Error setting primary residence:", error);
+          throw new Error("Failed to set primary residence");
+        }
+        throw new Error("Residência não encontrada ou sem permissão.");
       }
-      if (!data?.length) throw new Error("Residência não encontrada ou sem permissão.");
     } catch (error) {
       trackError(error, {
         component: "ResidenceService",
@@ -362,6 +392,12 @@ class ResidenceService {
     }
   }
 
+  /**
+   * Residência principal do usuário.
+   * `null` significa somente "sem residência principal" (0 linhas);
+   * erro de leitura propaga — erro não é vazio, senão chamadores
+   * tratam falha de rede/RLS como usuário sem endereço.
+   */
   async getPrimaryResidence(userId: string): Promise<UserResidence | null> {
     try {
       const { data, error } = await supabase
@@ -371,10 +407,18 @@ class ResidenceService {
         .eq("is_primary", true)
         .maybeSingle();
 
-      if (error) return null;
+      if (error) {
+        logger.error("Error fetching primary residence:", error);
+        throw new Error("Failed to fetch primary residence");
+      }
       return data;
-    } catch {
-      return null;
+    } catch (error) {
+      trackError(error, {
+        component: "ResidenceService",
+        action: "getPrimaryResidence",
+        metadata: { userId },
+      });
+      throw error;
     }
   }
 
@@ -437,7 +481,7 @@ class ResidenceService {
         .eq("is_primary", true)
         .maybeSingle();
 
-      if (error && error.code !== "PGRST116") {
+      if (error) {
         logger.error("Error fetching primary residence with relations:", error);
         throw new Error("Failed to fetch primary residence with relations");
       }
@@ -449,7 +493,7 @@ class ResidenceService {
         action: "getPrimaryResidenceWithRelations",
         metadata: { userId },
       });
-      return null;
+      throw error;
     }
   }
 

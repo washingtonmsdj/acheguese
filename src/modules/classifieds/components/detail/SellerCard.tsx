@@ -2,6 +2,7 @@ import React from "react";
 import { MapPin, Star, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/shared/utils/cn";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface SellerCardProps {
   name: string;
@@ -42,9 +43,9 @@ export function SellerCard({
       </p>
       <div className="flex items-center gap-3">
         <div className="h-12 w-12 rounded-xl bg-secondary flex items-center justify-center overflow-hidden ring-2 ring-primary/10">
-          {avatar ? (
+          {resolveAvatarSource(avatar) ? (
             <img
-              src={avatar}
+              src={resolveAvatarSource(avatar) ?? undefined}
               alt={name}
               className="h-full w-full object-cover"
             />

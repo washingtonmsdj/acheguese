@@ -37,6 +37,10 @@ import { useProfileUsernameSaveGuard } from "@/modules/profile/components/identi
 import { IdentityChangeConfirmDialog } from "@/core/public-identity/components/IdentityChangeConfirmDialog";
 import { useIdentitySaveLogger } from "@/core/public-identity/hooks/useIdentitySaveLogger";
 import { getProfileTypeLabel } from "@/core/profiles/utils/profileDomainRules";
+import {
+  isEffectivelyPublicProfile,
+  resolvePublicLocationVisibility,
+} from "@/core/profiles/utils/profileVisibility";
 import type {
   BusinessData,
   ProfessionalData,
@@ -571,6 +575,12 @@ export default function ContaEditarPerfilPage() {
       toast.error("Nome de exibição é obrigatório");
       return;
     }
+    if (editableUsername !== null && originalUsername.trim() && !username.trim()) {
+      toast.error(
+        "O nome de usuário não pode ficar vazio. Informe um nome de usuário para salvar.",
+      );
+      return;
+    }
 
     const hasUsernameChange =
       editableUsername !== null &&
@@ -874,7 +884,7 @@ export default function ContaEditarPerfilPage() {
                 <ToggleRow
                   label="Perfil público"
                   description="Aparece em buscas e na URL /u/:username"
-                  checked={baseForm.is_public ?? false}
+                  checked={isEffectivelyPublicProfile(baseForm.is_public)}
                   onChange={(v) => setBaseField("is_public", v)}
                 />
                 {profileType === "personal" && (
@@ -884,7 +894,7 @@ export default function ContaEditarPerfilPage() {
                     hint="Cidade/bairro público é derivado do endereço residencial canônico."
                   >
                     <Select
-                      value={baseForm.public_location_visibility ?? "city_only"}
+                      value={resolvePublicLocationVisibility(baseForm.public_location_visibility)}
                       onValueChange={(value) =>
                         setBaseField(
                           "public_location_visibility",
@@ -909,21 +919,6 @@ export default function ContaEditarPerfilPage() {
                     </Select>
                   </Field>
                 )}
-                <ToggleRow
-                  label="Mostrar e-mail de contato"
-                  checked={baseForm.show_contact_email ?? false}
-                  onChange={(v) => setBaseField("show_contact_email", v)}
-                />
-                <ToggleRow
-                  label="Mostrar telefone"
-                  checked={baseForm.show_phone ?? false}
-                  onChange={(v) => setBaseField("show_phone", v)}
-                />
-                <ToggleRow
-                  label="Mostrar vínculos"
-                  checked={baseForm.show_linked_profiles ?? false}
-                  onChange={(v) => setBaseField("show_linked_profiles", v)}
-                />
               </div>
             </section>
 

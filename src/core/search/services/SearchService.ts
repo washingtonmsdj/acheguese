@@ -24,6 +24,10 @@ import {
 } from "@/core/search/providers/searchProviders";
 import { trackError, trackPerformance } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
+import {
+  SEARCH_HISTORY_SCOPED_STORAGE_PREFIX,
+  SEARCH_HISTORY_STORAGE_KEY,
+} from "@/shared/config/sensitiveLocalStorage";
 
 export type {
   ClassifiedSearchResult,
@@ -56,8 +60,8 @@ function throwIfAborted(signal?: AbortSignal): void {
 
 function historyStorageKey(scope: SearchHistoryScope): string {
   return scope === "global"
-    ? "search_history"
-    : `search_history:${scope}`;
+    ? SEARCH_HISTORY_STORAGE_KEY
+    : `${SEARCH_HISTORY_SCOPED_STORAGE_PREFIX}${scope}`;
 }
 
 /** Chave de dedupe do histórico: caixa, acento e espaço não duplicam termo. */

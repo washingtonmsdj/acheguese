@@ -125,8 +125,14 @@ export function MultiProfileSwitcher({ compact = false }: { compact?: boolean })
               key={profile.id}
               onClick={async () => {
                 if (isActive) return;
-                await switchProfile(profile.id);
-                toast.success(`Perfil global: ${profile.display_name}`);
+                // switchProfile resolve false em falha/perfil ausente/troca de
+                // conta: sucesso só pode ser anunciado com true confirmado.
+                const changed = await switchProfile(profile.id);
+                if (changed) {
+                  toast.success(`Perfil global: ${profile.display_name}`);
+                } else {
+                  toast.error('Não foi possível trocar o perfil ativo agora.');
+                }
               }}
               className="gap-2 cursor-pointer"
             >

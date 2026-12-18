@@ -2,13 +2,15 @@
  * MyFavoritesPage — Página de favoritos de gastronomia do usuário
  *
  * Rota: /gastronomia/favoritos
- * Requer autenticação — redireciona para login se não autenticado.
+ * Requer autenticação. Sessão carregando, carregando favoritos, erro de
+ * leitura e lista vazia são estados distintos: erro nunca vira "nenhum
+ * favorito". Remoção usa o serviço canônico e só some da lista após sucesso.
  */
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Heart, Loader2, Search, Tag, X } from 'lucide-react';
+import { CircleAlert, Heart, Loader2, RefreshCw, Search, Tag, X } from 'lucide-react';
 
 import { gastronomyPublicRoutes } from '@/core/verticals/gastronomy/routes/gastronomyPublicRoutes';
 import { useSessionContext } from '@/core/session';
@@ -17,21 +19,61 @@ import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { PLATFORM_BRAND } from '@/shared/config/brand';
 import { FavoriteBusinessCard } from '../components/FavoriteBusinessCard';
-import { useUserFavorites } from '../hooks/useFavorites';
+import { useSetFavorite, useUserFavorites } from '../hooks/useFavorites';
 
 const emptyStateClass =
   'rounded-2xl border border-dashed border-territory-border bg-territory-surface p-8 text-center shadow-sm sm:p-12';
 
+function FavoritesLoading({ label }: { label: string }) {
+  return (
+    <div
+      className="flex min-h-screen items-center justify-center bg-territory-canvas text-territory-ink"
+      role="status"
+      aria-busy="true"
+    >
+      <div className="space-y-4 text-center">
+        <Loader2 className="mx-auto h-10 w-10 animate-spin text-territory-brand" aria-hidden="true" />
+        <p className="text-sm text-territory-muted">{label}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function MyFavoritesPage() {
-  const { user } = useSessionContext();
+  const { user, isLoading: isSessionLoading } = useSessionContext();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [removingBusinessId, setRemovingBusinessId] = useState<string | null>(null);
 
-  const { data: favorites = [], isLoading } = useUserFavorites({
+  const {
+    data: favorites = [],
+    isLoading,
+    isError,
+    isFetching,
+    error,
+    refetch,
+  } = useUserFavorites({
     userId: user?.id ?? '',
     enabled: !!user?.id,
   });
+  // Remoção pelo hook canônico (FavoritesQueryService.setFavorite): sem
+  // remoção otimista da lista — o item só sai após sucesso + invalidação;
+  // em erro ele permanece e o hook mostra o toast de erro.
+  const setFavorite = useSetFavorite();
+
+  const handleRemove = (businessId: string) => {
+    if (!user?.id || setFavorite.isPending) return;
+    setRemovingBusinessId(businessId);
+    setFavorite.mutate(
+      { userId: user.id, businessId, favorited: false },
+      { onSettled: () => setRemovingBusinessId(null) },
+    );
+  };
+
+  if (isSessionLoading) {
+    return <FavoritesLoading label="Carregando sua sessão..." />;
+  }
 
   if (!user) {
     return (
@@ -64,15 +106,37 @@ export default function MyFavoritesPage() {
   }
 
   if (isLoading) {
+    return <FavoritesLoading label="Carregando favoritos..." />;
+  }
+
+  // Erro de leitura nao e lista vazia: sem isto a falha caia no estado
+  // "Nenhum favorito ainda" e o usuario concluia que perdeu os salvos.
+  if (error && favorites.length === 0) {
     return (
-      <div
-        className="flex min-h-screen items-center justify-center bg-territory-canvas text-territory-ink"
-        role="status"
-      >
-        <div className="space-y-4 text-center">
-          <Loader2 className="mx-auto h-10 w-10 animate-spin text-territory-brand" aria-hidden="true" />
-          <p className="text-sm text-territory-muted">Carregando favoritos...</p>
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-territory-canvas px-4 text-territory-ink">
+        <section
+          className="w-full max-w-md rounded-3xl border border-territory-border bg-territory-surface p-8 text-center shadow-sm"
+          role="alert"
+        >
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-territory-warm/10 text-territory-warm">
+            <CircleAlert className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <h1 className="mt-4 font-heading text-xl font-bold">
+            Não foi possível carregar seus favoritos
+          </h1>
+          <p className="mt-2 text-sm leading-5 text-territory-muted">
+            Isso não significa que você não tenha favoritos salvos. Tente
+            carregar novamente.
+          </p>
+          <Button
+            type="button"
+            className="mt-6 gap-2 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Tentar novamente
+          </Button>
+        </section>
       </div>
     );
   }
@@ -120,8 +184,13 @@ export default function MyFavoritesPage() {
               <div>
                 <h1 className="font-heading text-2xl font-bold tracking-tight">Meus Favoritos</h1>
                 <p className="text-sm text-territory-muted">
-                  {favorites.length}{' '}
-                  {favorites.length === 1 ? 'estabelecimento salvo' : 'estabelecimentos salvos'}
+                  {isError && favorites.length === 0
+                    ? 'Não foi possível carregar agora'
+                    : `${favorites.length} ${
+                        favorites.length === 1
+                          ? 'estabelecimento salvo'
+                          : 'estabelecimentos salvos'
+                      }`}
                 </p>
               </div>
             </div>
@@ -195,10 +264,44 @@ export default function MyFavoritesPage() {
             </section>
           ) : null}
 
+          {isError ? (
+            <section
+              role="alert"
+              className="mb-6 rounded-2xl border border-territory-border bg-territory-surface p-6 text-center shadow-sm sm:p-8"
+            >
+              <CircleAlert className="mx-auto h-10 w-10 text-territory-warm" aria-hidden="true" />
+              <h2 className="mt-4 font-heading text-lg font-bold">
+                Não foi possível carregar seus favoritos
+              </h2>
+              <p className="mt-2 text-sm leading-5 text-territory-muted">
+                Isso não significa que sua lista esteja vazia. Seus favoritos não foram
+                alterados.
+              </p>
+              <Button
+                type="button"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+                className="mt-5 gap-2 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+              >
+                <RefreshCw
+                  className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                {isFetching ? 'Tentando novamente...' : 'Tentar novamente'}
+              </Button>
+            </section>
+          ) : null}
+
           {filtered.length > 0 ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((fav) => (
-                <FavoriteBusinessCard key={fav.business_id} favorite={fav} />
+                <FavoriteBusinessCard
+                  key={fav.business_id}
+                  favorite={fav}
+                  onRemove={() => handleRemove(fav.business_id)}
+                  isRemoving={removingBusinessId === fav.business_id}
+                  removeDisabled={setFavorite.isPending}
+                />
               ))}
             </div>
           ) : favorites.length > 0 ? (
@@ -217,7 +320,7 @@ export default function MyFavoritesPage() {
                 Limpar filtros
               </Button>
             </section>
-          ) : (
+          ) : isError ? null : (
             <section className={emptyStateClass}>
               <Heart className="mx-auto h-12 w-12 text-territory-muted/45" aria-hidden="true" />
               <h2 className="mt-4 font-heading font-bold">Nenhum favorito ainda</h2>

@@ -59,7 +59,7 @@ describe("PrivacySettingsService concurrency ownership", () => {
   });
 
   it("shares one deletion request for the same session and normalized reason", async () => {
-    const pending = deferred<{ daysUntilPurge: number }>();
+    const pending = deferred<{ daysUntilPurge: number; status: string }>();
     mocks.requestAccountDeletion.mockReturnValue(pending.promise);
 
     const first = PrivacySettingsService.requestAccountDeletion({
@@ -77,14 +77,14 @@ describe("PrivacySettingsService concurrency ownership", () => {
       exportRequested: false,
     });
 
-    pending.resolve({ daysUntilPurge: 30 });
+    pending.resolve({ daysUntilPurge: 30, status: "scheduled" });
 
     await expect(first).resolves.toEqual({ days_until_purge: 30 });
     await expect(second).resolves.toEqual({ days_until_purge: 30 });
   });
 
   it("fails closed when cancellation competes with an active deletion request", async () => {
-    const pending = deferred<{ daysUntilPurge: number }>();
+    const pending = deferred<{ daysUntilPurge: number; status: string }>();
     mocks.requestAccountDeletion.mockReturnValue(pending.promise);
 
     const request = PrivacySettingsService.requestAccountDeletion({
@@ -97,13 +97,16 @@ describe("PrivacySettingsService concurrency ownership", () => {
     ).rejects.toThrow("Ja existe uma operacao de exclusao em andamento");
     expect(mocks.cancelAccountDeletion).not.toHaveBeenCalled();
 
-    pending.resolve({ daysUntilPurge: 30 });
+    pending.resolve({ daysUntilPurge: 30, status: "scheduled" });
     await request;
   });
 
   it("shares one export only for the same current session", async () => {
     const pending = deferred<Response>();
-    const blob = new Blob(["{}"], { type: "application/json" });
+    const payload = JSON.stringify({
+      export_metadata: { format_version: "2.0", sections: ["account"] },
+      data: { account: {} },
+    });
     const fetchMock = vi.fn(() => pending.promise);
     vi.stubGlobal("fetch", fetchMock);
 
@@ -114,11 +117,14 @@ describe("PrivacySettingsService concurrency ownership", () => {
 
     pending.resolve({
       ok: true,
-      blob: vi.fn().mockResolvedValue(blob),
+      headers: { get: () => "application/json" },
+      text: vi.fn().mockResolvedValue(payload),
     } as unknown as Response);
 
-    await expect(first).resolves.toBe(blob);
-    await expect(second).resolves.toBe(blob);
+    const [firstBlob, secondBlob] = await Promise.all([first, second]);
+    expect(firstBlob).toBe(secondBlob);
+    expect(firstBlob.type).toBe("application/json");
+    expect(firstBlob.size).toBe(new Blob([payload]).size);
   });
 
   it("rejects stale session tokens before export or deletion reaches the backend", async () => {
@@ -139,4 +145,42 @@ describe("PrivacySettingsService concurrency ownership", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mocks.requestAccountDeletion).not.toHaveBeenCalled();
   });
+});
+
+describe("PrivacySettingsService honestidade exportacao/exclusao", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getAccessToken.mockReturnValue("token-a");
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["corpo vazio", ""],
+    ["nao-JSON", "<html>erro</html>"],
+    ["JSON de erro com 200", JSON.stringify({ error: "indisponivel" })],
+    ["sem data", JSON.stringify({ export_metadata: {} })],
+    ["data nao-objeto", JSON.stringify({ export_metadata: {}, data: [] })],
+  ])("exportacao 2xx com %s e falha, nao download de sucesso", async (_label, body) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => "application/json" },
+      text: vi.fn().mockResolvedValue(body),
+    }));
+    await expect(PrivacySettingsService.exportUserData("token-a")).rejects.toThrow("Resposta de exportacao invalida");
+  });
+
+  it("exportacao nao-2xx e falha", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, text: vi.fn() }));
+    await expect(PrivacySettingsService.exportUserData("token-a")).rejects.toThrow("Falha na exportacao");
+  });
+
+  it.each(["cancelled", "completed", "failed", "processing"])(
+    "recibo de exclusao com status %s nao vira solicitacao registrada",
+    async (status) => {
+      mocks.requestAccountDeletion.mockResolvedValue({ daysUntilPurge: 30, status });
+      await expect(
+        PrivacySettingsService.requestAccountDeletion({ accessToken: "token-a", reason: "" }),
+      ).rejects.toThrow("Solicitacao de exclusao nao foi agendada");
+    },
+  );
 });

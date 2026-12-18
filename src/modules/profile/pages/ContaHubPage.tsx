@@ -18,7 +18,10 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { useProfileHub } from "@/modules/profile/hooks/useProfileHub";
 import { ContaHubLayout } from "./ContaHubLayout";
-import { getProfileTypeLabel } from "@/core/profiles/utils/profileDomainRules";
+import {
+  getProfileTypeLabel,
+  resolvePersonalProfile,
+} from "@/core/profiles/utils/profileDomainRules";
 import type { Profile as RuntimeProfile } from "@/core/profiles/services/multi-profile/types";
 
 function GuardCard({
@@ -98,11 +101,16 @@ function ContaHubLivePage() {
   const navigate = useNavigate();
   const data = useProfileHub();
   const resolvedProfile = data.profile ?? data.activeProfile ?? null;
-  const personalProfile: RuntimeProfile | null =
-    data.allProfiles.find((profile) => profile.profile_type === "personal") ??
-    data.activeProfile ??
-    null;
-  const editorProfileId = personalProfile?.id ?? resolvedProfile?.id ?? null;
+  // Identidade do hub é o perfil pessoal. Sem fallback para o perfil ativo
+  // da sessão: empresa/profissional ativo não vira "pessoal" no cabeçalho,
+  // no handle público, na verificação nem no editor.
+  const personalProfile: RuntimeProfile | null = resolvePersonalProfile(
+    data.allProfiles,
+  );
+  const editorProfileId = personalProfile?.id ?? null;
+  const personalHandle = personalProfile?.handle ?? "";
+  const personalIsVerified = Boolean(personalProfile?.verified);
+  const canOpenPersonalPublicProfile = Boolean(personalHandle);
 
   if (data.loading && !resolvedProfile) {
     return (
@@ -165,11 +173,10 @@ function ContaHubLivePage() {
   return (
     <ContaHubLayout
       personalProfile={personalProfile}
-      profile={resolvedProfile}
       allProfiles={data.allProfiles}
-      isVerified={data.isVerified}
-      canOpenPublicProfile={data.canOpenPublicProfile}
-      handle={data.handle}
+      isVerified={personalIsVerified}
+      canOpenPublicProfile={canOpenPersonalPublicProfile}
+      handle={personalHandle}
       territoryLabel={data.territoryLabel}
       userEmail={data.user?.email || ""}
       accountSnapshot={
@@ -205,7 +212,7 @@ function ContaHubLivePage() {
             <AccountAction
               icon={UserRound}
               title="Identidade e apresentação"
-              description="Nome, foto, bio e campos do perfil ativo."
+              description="Nome, foto, bio e campos do seu perfil pessoal."
               onClick={() =>
                 editorProfileId &&
                 navigate(data.appUrls.profile.edit(editorProfileId))
@@ -294,13 +301,13 @@ function ContaHubLivePage() {
                 <Shield className="mr-2 h-4 w-4" />
                 Revisar privacidade
               </Button>
-              {data.canOpenPublicProfile ? (
+              {canOpenPersonalPublicProfile ? (
                 <Button
                   type="button"
                   variant="outline"
                   className="min-h-11 w-full justify-start border-territory-border bg-territory-surface text-territory-ink"
                   onClick={() =>
-                    navigate(data.appUrls.profile.public(data.handle))
+                    navigate(data.appUrls.profile.public(personalHandle))
                   }
                 >
                   <Globe2 className="mr-2 h-4 w-4" />

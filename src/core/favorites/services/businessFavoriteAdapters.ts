@@ -17,5 +17,7 @@ export async function resolveBusinessDataIdFromProfile(
 export async function resolveBusinessProfileIdsByDataIds(
   businessDataIds: string[],
 ): Promise<string[]> {
-  return resolveBusinessProfileIdsFromDataIds(businessDataIds);
+  // Favoritos: duplicados fora (onda 286). A SSOT preserva ordem e
+  // duplicatas da entrada; a deduplicacao e semantica deste adaptador.
+  return resolveBusinessProfileIdsFromDataIds([...new Set(businessDataIds)]);
 }

@@ -11,8 +11,6 @@ import { IDENTITY_MESSAGES } from '@/core/public-identity/domain/messages';
 interface IdentityAvailabilityBadgeProps {
   result: AvailabilityResult | null;
   isChecking: boolean;
-  /** Exibir erro de infraestrutura */
-  infraError?: boolean;
 }
 
 const STATUS_CONFIG = {
@@ -47,27 +45,22 @@ const STATUS_CONFIG = {
     className: 'text-amber-500',
     label: () => IDENTITY_MESSAGES.cooldown_blocked,
   },
+  error: {
+    icon: AlertCircle,
+    className: 'text-amber-500',
+    label: (r: AvailabilityResult) => r.message ?? IDENTITY_MESSAGES.infra_error,
+  },
 } as const;
 
 export function IdentityAvailabilityBadge({
   result,
   isChecking,
-  infraError,
 }: IdentityAvailabilityBadgeProps) {
   if (isChecking) {
     return (
       <span className="flex items-center gap-1 text-xs text-muted-foreground">
         <Loader2 className="h-3 w-3 animate-spin" />
         {IDENTITY_MESSAGES.checking}
-      </span>
-    );
-  }
-
-  if (infraError) {
-    return (
-      <span className="flex items-center gap-1 text-xs text-red-500" role="status" aria-live="polite">
-        <XCircle className="h-3 w-3" aria-hidden="true" />
-        {IDENTITY_MESSAGES.infra_error}
       </span>
     );
   }

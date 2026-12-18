@@ -103,6 +103,63 @@ describe("DPOContactSchema Property-Based Tests", () => {
     );
   });
 
+  // Onda 295A: o servidor (dpoRequestIntake) apara antes de medir; o cliente
+  // media antes de aparar, então campo só de espaços passava no formulário e
+  // morria como invalid_payload genérico no broker (loop sem correção).
+  it("deve rejeitar campos que só têm espaços (trim antes do mínimo)", () => {
+    const base = {
+      name: "João Silva",
+      email: "joao@example.com",
+      requestType: "access" as const,
+      subject: "Solicitação de acesso",
+      message: "Gostaria de acessar meus dados pessoais.",
+    };
+    for (const field of ["name", "subject", "message"] as const) {
+      const result = DPOContactSchema.safeParse({
+        ...base,
+        [field]: " ".repeat(20),
+      });
+      expect(result.success, field).toBe(false);
+      if (!result.success) {
+        expect(result.error.errors.some((e) => e.path[0] === field)).toBe(true);
+      }
+    }
+    // Curto demais depois do trim também reprova no campo certo.
+    const short = DPOContactSchema.safeParse({ ...base, name: "  J  " });
+    expect(short.success).toBe(false);
+  });
+
+  it("deve aparar espaços das bordas e aceitar e-mail com espaços", () => {
+    const result = DPOContactSchema.safeParse({
+      name: "  João Silva  ",
+      email: "  joao@example.com  ",
+      requestType: "access",
+      subject: "  Solicitação de acesso  ",
+      message: "  Gostaria de acessar meus dados pessoais.  ",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toEqual({
+        name: "João Silva",
+        email: "joao@example.com",
+        requestType: "access",
+        subject: "Solicitação de acesso",
+        message: "Gostaria de acessar meus dados pessoais.",
+      });
+    }
+  });
+
+  it("deve rejeitar e-mail acima do teto do broker (255)", () => {
+    const result = DPOContactSchema.safeParse({
+      name: "João Silva",
+      email: `${"a".repeat(244)}@example.com`,
+      requestType: "access",
+      subject: "Solicitação de acesso",
+      message: "Gostaria de acessar meus dados pessoais.",
+    });
+    expect(result.success).toBe(false);
+  });
+
   it("deve aceitar dados válidos completos", () => {
     fc.assert(
       fc.property(

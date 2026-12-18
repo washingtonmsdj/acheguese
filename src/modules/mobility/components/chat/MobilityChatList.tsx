@@ -33,6 +33,7 @@ import { cn } from "@/shared/utils/cn";
 import { formatBrl } from "@/shared/utils/currency";
 import { logger } from "@/shared/utils/logger";
 import { ChatWindow } from "./ChatWindow";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface RideChatPreview {
   id: string;
@@ -412,9 +413,9 @@ export function MobilityChatList({ role }: MobilityChatListProps) {
                               : "bg-muted text-muted-foreground",
                           )}
                         >
-                          {chat.other_user_avatar ? (
+                          {resolveAvatarSource(chat.other_user_avatar) ? (
                             <img
-                              src={chat.other_user_avatar}
+                              src={resolveAvatarSource(chat.other_user_avatar) ?? undefined}
                               alt={`Foto de ${chat.other_user_name}`}
                               className="h-full w-full rounded-xl object-cover"
                             />

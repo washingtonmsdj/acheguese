@@ -2,6 +2,7 @@ import { ACTIVE_PROFILE_STORAGE_KEY } from "@/core/profiles/constants/activeProf
 import { CacheManager } from "@/core/session/cache/CacheManager";
 import { SessionState } from "@/core/session/state/SessionState";
 import { SessionService } from "./SessionService";
+import { clearSensitiveLocalStateOnSignOut } from "@/shared/config/sensitiveLocalStorage";
 
 /**
  * Reconciles the application session after AuthService finalizes a local
@@ -10,7 +11,10 @@ import { SessionService } from "./SessionService";
  *
  * AuthService owns auth-cookie removal. This owner clears the in-memory
  * session/profile state that belongs to core/session, removes the persisted
- * active-profile pointer, and re-arms the canonical auth listener so a later
+ * active-profile pointer, wipes the sensitive local state registered in
+ * shared/config/sensitiveLocalStorage (search history, saved delivery
+ * address, precise geolocation cache) so it cannot leak to the next person
+ * on this device, and re-arms the canonical auth listener so a later
  * sign-in in the same SPA lifetime is observed normally.
  */
 export function recoverForcedLocalSignOut(): void {
@@ -23,6 +27,8 @@ export function recoverForcedLocalSignOut(): void {
   } catch {
     // Restricted browser storage must not prevent a safe in-memory sign-out.
   }
+
+  clearSensitiveLocalStateOnSignOut();
 
   SessionState.clear();
   CacheManager.clearAll();

@@ -60,6 +60,7 @@ vi.mock("@/shared/config/publicSupabase", () => ({
 
 import { AUTH_STORAGE_KEY } from "@/shared/config/security.config";
 import { AuthService } from "@/core/auth/services/AuthService";
+import { SessionState } from "@/core/session/state/SessionState";
 
 describe("auth logout regression guard", () => {
   beforeEach(() => {
@@ -67,9 +68,18 @@ describe("auth logout regression guard", () => {
     vi.clearAllMocks();
     mocks.storageRemoveItem.mockResolvedValue(undefined);
     mocks.storageGetItem.mockResolvedValue(null);
+    SessionState.setState({
+      user: {
+        id: "user-a",
+        email: "user-a@example.com",
+        emailConfirmed: true,
+        createdAt: "2026-12-18T00:00:00.000Z",
+      },
+    });
   });
 
   afterEach(() => {
+    SessionState.clear();
     vi.useRealTimers();
   });
 
@@ -113,7 +123,10 @@ describe("auth logout regression guard", () => {
   });
 
   it("requests email change through Supabase Auth without mutating session state locally", async () => {
-    mocks.updateUser.mockResolvedValue({ error: null });
+    mocks.updateUser.mockResolvedValue({
+      data: { user: { id: "user-a" } },
+      error: null,
+    });
 
     await expect(AuthService.updateEmail("  novo@example.com  ")).resolves.toBeUndefined();
 

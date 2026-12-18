@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/shared/utils/cn";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface TerritoryTopbarProps {
   territoryName: string;
@@ -190,8 +191,8 @@ export function TerritoryTopbar({
               className="flex h-10 max-w-[9rem] items-center gap-2 rounded-full bg-white/10 px-1.5 text-sm font-semibold text-white hover:bg-white/15 sm:px-2 sm:pr-3"
               aria-label="Abrir minha conta"
             >
-              {profileAvatarUrl ? (
-                <img src={profileAvatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+              {resolveAvatarSource(profileAvatarUrl) ? (
+                <img src={resolveAvatarSource(profileAvatarUrl) ?? undefined} alt="" className="h-8 w-8 rounded-full object-cover" />
               ) : (
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-territory-sun text-territory-ink">
                   <UserRound className="h-4 w-4" aria-hidden="true" />

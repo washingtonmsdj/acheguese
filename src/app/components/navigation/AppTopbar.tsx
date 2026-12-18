@@ -1,3 +1,5 @@
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { SidebarTrigger } from "@/shared/components/ui/sidebar";
 import { Link } from "react-router-dom";
 import { Bell, LogOut, MessageCircle } from "lucide-react";
@@ -35,9 +37,23 @@ export function AppTopbar() {
   const showMessages = isPlatformCapabilityEnabled("messaging");
   const showBilling = isProductModuleEnabled("billing");
 
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
+
   const handleLogout = async () => {
-    await AuthService.signOut();
-    window.location.replace("/login");
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
+    try {
+      await AuthService.signOut();
+      window.location.replace("/login");
+    } catch {
+      // Fail-closed: a sessão local não foi encerrada com segurança, então
+      // permanecer na tela e avisar — nunca fingir logout nem engolir o erro.
+      signingOutRef.current = false;
+      setSigningOut(false);
+      toast.error("Não foi possível sair da conta agora. Tente novamente.");
+    }
   };
 
   return (
@@ -92,6 +108,7 @@ export function AppTopbar() {
             className="h-8 w-8 text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
             aria-label="Sair da conta"
             onClick={handleLogout}
+            disabled={signingOut}
           >
             <LogOut className="h-4 w-4" />
           </Button>

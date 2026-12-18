@@ -17,6 +17,7 @@ import { checkPasswordCompromise } from "@/core/auth/utils/compromisedPassword";
 import { isCurrentTermsAcceptance } from "@/core/legal/termsOfService";
 import { recoverForcedLocalSignOut } from "@/core/session/services/SessionSignOutRecovery";
 import { SessionService } from "@/core/session/services/SessionService";
+import { SessionState } from "@/core/session/state/SessionState";
 import { supabase } from "@/integrations/supabase";
 import { createBrowserAuthStorage } from "@/integrations/supabase/cookieStorage";
 import { AUTH_STORAGE_KEY } from "@/shared/config/security.config";
@@ -30,11 +31,13 @@ import { AuthRecoveryAuthority } from "./AuthRecoveryAuthority";
 import { AuthError } from "./types";
 
 interface UsernameLoginResponse {
+  // Payload de rede: os tipos declarados não provam a forma em runtime.
+  // Tokens/erro só são aceitos após validação explícita de string.
   session?: {
-    access_token?: string;
-    refresh_token?: string;
+    access_token?: unknown;
+    refresh_token?: unknown;
   };
-  error?: string;
+  error?: unknown;
 }
 
 export const AUTH_USERNAME_LOGIN_TIMEOUT_MS = 30_000;
@@ -111,6 +114,48 @@ export class AuthService {
       active = false;
       unsubscribe();
     };
+  }
+
+
+  /**
+   * Mutações de credencial são amarradas à conta da sessão (SSOT
+   * SessionState) no início da operação: troca de conta/logout durante uma
+   * etapa assíncrona (ex.: checagem HIBP) nunca pode aplicar a mutação na
+   * conta que assumiu a sessão, nem reportar sucesso no contexto errado.
+   */
+  private static requireSessionUserId(): string {
+    const userId = SessionState.getState().user?.id;
+    if (!userId) {
+      throw new AuthError(
+        "Sua sessão expirou. Entre novamente para continuar.",
+        "AUTH_SESSION_REQUIRED",
+        401,
+      );
+    }
+    return userId;
+  }
+
+  private static assertSameSessionUser(userId: string): void {
+    if (SessionState.getState().user?.id !== userId) {
+      throw new AuthError(
+        "A conta da sessão mudou durante a operação. Confira a conta atual e tente novamente.",
+        "AUTH_ACCOUNT_CHANGED",
+        409,
+      );
+    }
+  }
+
+  private static assertMutationProof(
+    data: { user?: { id?: string } | null } | null | undefined,
+    userId: string,
+  ): void {
+    if (data?.user?.id !== userId) {
+      throw new AuthError(
+        "Não conseguimos confirmar a alteração na sua conta. Confira a conta atual e tente novamente.",
+        "AUTH_MUTATION_UNPROVEN",
+        502,
+      );
+    }
   }
 
   private static normalizeUsername(username: string): string {
@@ -191,6 +236,23 @@ export class AuthService {
     });
     if (error) throw error;
 
+    // Erro ausente não é prova de conta criada: sem usuário, a UI navegaria
+    // para "confirme seu e-mail" ou para o primeiro acesso aguardando uma
+    // conta/sessão inexistente. Havendo sessão, ela precisa ser do mesmo
+    // usuário retornado. Falha do provedor (502), nunca sucesso presumido.
+    const signedUpUserId = authData?.user?.id;
+    const sessionUserId = authData?.session?.user?.id;
+    if (
+      !signedUpUserId ||
+      (authData?.session != null && sessionUserId !== signedUpUserId)
+    ) {
+      throw new AuthError(
+        "Não foi possível concluir o cadastro. Tente novamente.",
+        "SIGNUP_USER_MISSING",
+        502,
+      );
+    }
+
     const requiresEmailConfirmation = authData?.session == null;
     if (!requiresEmailConfirmation) {
       // A conta já existe e a sessão já foi emitida. A sincronização de perfil
@@ -213,7 +275,7 @@ export class AuthService {
 
   static async signIn(data: import("./types").SignInData): Promise<void> {
     const captchaToken = normalizeCaptchaToken(data.captchaToken);
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data: authData, error } = await supabase.auth.signInWithPassword({
       email: AuthService.normalizeEmail(data.email),
       password: data.password,
       ...(captchaToken ? { options: { captchaToken } } : {}),
@@ -229,15 +291,30 @@ export class AuthService {
       }
       throw error;
     }
+
+    // Erro ausente não é prova de login: sem usuário+sessão nenhuma sessão
+    // será publicada e a tela ficaria em estado busy sem erro. Falha do
+    // provedor (502), nunca "credenciais incorretas".
+    if (!authData?.user || !authData.session) {
+      throw new AuthError(
+        "Não foi possível concluir o login. Tente novamente.",
+        "LOGIN_SESSION_MISSING",
+        502,
+      );
+    }
   }
 
   static async signInWithUsername(
     data: import("./types").SignInWithUsernameData,
   ): Promise<void> {
-    const username = AuthService.normalizeUsername(data.username);
-    if (!username) {
+    // SSOT: a mesma regra de identificador da tela de login. Username fora
+    // do formato canônico nunca chega à Edge Function nem consome captcha
+    // no servidor; a resposta segue genérica (sem enumerar contas).
+    const parsedUsername = parseAuthIdentifier(data.username);
+    if (!parsedUsername || parsedUsername.kind !== "username") {
       throw new Error("E-mail, usuário ou senha incorretos.");
     }
+    const username = parsedUsername.value;
 
     const captchaToken = normalizeCaptchaToken(data.captchaToken);
     const response = await fetch(buildSupabaseFunctionUrl("auth-username-login"), {
@@ -257,21 +334,66 @@ export class AuthService {
     const payload = await AuthService.readAuthFunctionResponse(response);
 
     if (!response.ok) {
-      throw new Error(payload.error || "Invalid login credentials");
+      const brokerError =
+        typeof payload.error === "string" ? payload.error.trim() : "";
+      if (brokerError) throw new Error(brokerError);
+      // Sem corpo de erro, só 400/401 provam credencial recusada. Gateway
+      // fora (5xx), limite (429) ou broker ausente são falha operacional e
+      // nunca devem culpar a senha na tela.
+      if (response.status === 400 || response.status === 401) {
+        throw new Error("Invalid login credentials");
+      }
+      if (response.status === 429) {
+        throw new AuthError(
+          "Muitas tentativas. Aguarde um pouco antes de tentar novamente.",
+          "LOGIN_RATE_LIMITED",
+          429,
+        );
+      }
+      throw new AuthError(
+        "Não foi possível concluir o login. Tente novamente.",
+        "LOGIN_SESSION_MISSING",
+        502,
+      );
     }
 
     const accessToken = payload.session?.access_token;
     const refreshToken = payload.session?.refresh_token;
-    if (!accessToken || !refreshToken) {
-      throw new Error("Resposta de login inválida.");
+    if (
+      typeof accessToken !== "string" ||
+      !accessToken ||
+      typeof refreshToken !== "string" ||
+      !refreshToken
+    ) {
+      throw new AuthError(
+        "Não foi possível concluir o login. Tente novamente.",
+        "LOGIN_SESSION_MISSING",
+        502,
+      );
     }
 
-    const { error } = await supabase.auth.setSession({
+    const { data: authData, error } = await supabase.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
     });
 
     if (error) throw error;
+
+    // Erro ausente não é prova de login (mesma regra do e-mail/Google):
+    // sem usuário+sessão publicados a tela ficaria em busy sem erro.
+    if (
+      !authData?.user?.id ||
+      typeof authData.session?.access_token !== "string" ||
+      !authData.session.access_token ||
+      typeof authData.session?.refresh_token !== "string" ||
+      !authData.session.refresh_token
+    ) {
+      throw new AuthError(
+        "Não foi possível concluir o login. Tente novamente.",
+        "LOGIN_SESSION_MISSING",
+        502,
+      );
+    }
     // setSession emits the canonical auth-state event. SessionService owns the
     // resulting SessionState/profile hydration; a second explicit refresh here
     // could turn a valid authentication into a false login failure.
@@ -286,7 +408,7 @@ export class AuthService {
     // redirect immediately: a preliminary /auth/v1/settings probe or browser
     // GIS token exchange adds latency and creates a second auth path without
     // adding authority. PKCE state/verifier handling stays inside Supabase Auth.
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { data: oauthData, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: AuthService.getTermsAcceptanceRedirectUrl(),
@@ -296,6 +418,16 @@ export class AuthService {
       },
     });
     if (error) throw error;
+
+    // Sem URL de redirect nenhum fluxo OAuth foi iniciado; resolver aqui
+    // deixaria a tela em estado busy aguardando uma navegação inexistente.
+    if (!oauthData?.url) {
+      throw new AuthError(
+        "Não foi possível iniciar o login com Google. Tente novamente.",
+        "LOGIN_REDIRECT_MISSING",
+        502,
+      );
+    }
   }
 
   private static async clearLocalAuthStorage(): Promise<void> {
@@ -309,7 +441,29 @@ export class AuthService {
     }
   }
 
+  private static signOutInFlight: Promise<void> | null = null;
+
+  /**
+   * Logout é single-flight na fronteira canônica: cliques concorrentes em
+   * superfícies diferentes compartilham a mesma tentativa. Sem isso, duas
+   * limpezas locais disputavam storage/listener e um chamador podia receber
+   * sucesso enquanto o outro falhava ao encerrar a sessão local.
+   */
   static async signOut(): Promise<void> {
+    if (AuthService.signOutInFlight) return AuthService.signOutInFlight;
+
+    const operation = AuthService.performSignOut();
+    AuthService.signOutInFlight = operation;
+    try {
+      await operation;
+    } finally {
+      if (AuthService.signOutInFlight === operation) {
+        AuthService.signOutInFlight = null;
+      }
+    }
+  }
+
+  private static async performSignOut(): Promise<void> {
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<SignOutAttemptResult>((resolve) => {
       timeoutHandle = setTimeout(
@@ -348,8 +502,38 @@ export class AuthService {
    * local nem exibimos falso sucesso.
    */
   static async signOutOtherSessions(): Promise<void> {
+    const userId = AuthService.requireSessionUserId();
     const { error } = await supabase.auth.signOut({ scope: "others" });
     if (error) throw error;
+    AuthService.assertSameSessionUser(userId);
+  }
+
+  /**
+   * Trocar a senha precisa derrubar as outras sessões: sem isso, uma sessão
+   * roubada sobrevive à troca (inclusive à recuperação). A sessão atual é
+   * preservada pelo escopo `others`. Falha aqui é sucesso parcial honesto —
+   * a senha já mudou, então o erro diz isso e aponta a revogação manual,
+   * nunca finge que a troca falhou nem que tudo foi encerrado.
+   */
+  private static async revokeOtherSessionsAfterPasswordChange(): Promise<void> {
+    try {
+      await AuthService.signOutOtherSessions();
+    } catch (revokeError) {
+      logger.error(
+        "AuthService password changed but other sessions were not revoked",
+        {
+          error:
+            revokeError instanceof Error
+              ? revokeError.message
+              : String(revokeError),
+        },
+      );
+      throw new AuthError(
+        "Sua senha foi alterada, mas não conseguimos encerrar as outras sessões. Entre e use \u201cEncerrar outras sessões\u201d em Conta > Segurança.",
+        "PASSWORD_CHANGED_SESSION_REVOKE_FAILED",
+        500,
+      );
+    }
   }
 
   static async resetPassword(email: string, captchaToken?: string): Promise<void> {
@@ -403,8 +587,10 @@ export class AuthService {
    * the application and must be supplied back by the user for the update.
    */
   static async requestPasswordReauthentication(): Promise<void> {
+    const userId = AuthService.requireSessionUserId();
     const { error } = await supabase.auth.reauthenticate();
     if (error) throw error;
+    AuthService.assertSameSessionUser(userId);
   }
 
   /**
@@ -413,14 +599,21 @@ export class AuthService {
    * Recovery flows must use updateRecoveredPassword() instead.
    */
   static async updatePassword(newPassword: string, nonce?: string): Promise<void> {
+    const userId = AuthService.requireSessionUserId();
     await AuthService.assertPasswordNotCompromised(newPassword);
+    // A checagem acima é assíncrona: se a sessão trocou de conta nesse
+    // intervalo, a senha nova não pode cair na conta que assumiu a sessão.
+    AuthService.assertSameSessionUser(userId);
 
     const normalizedNonce = nonce?.trim();
-    const { error } = await supabase.auth.updateUser({
+    const { data, error } = await supabase.auth.updateUser({
       password: newPassword,
       ...(normalizedNonce ? { nonce: normalizedNonce } : {}),
     });
     if (error) throw error;
+    AuthService.assertMutationProof(data, userId);
+
+    await AuthService.revokeOtherSessionsAfterPasswordChange();
   }
 
   /**
@@ -452,21 +645,14 @@ export class AuthService {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
 
-    // The password already changed: from here on, failures are partial
-    // success. Revoke other sessions first, while the recovery session is
-    // still valid, then dispose it locally even if revocation failed so the
-    // temporary session never stays alive.
-    let revokeError: unknown;
+    // Revogar as outras sessões exige a sessão de recuperação ainda viva;
+    // só depois ela é descartada localmente. Se a revogação falhar, o
+    // descarte local ainda acontece e o sucesso parcial é reportado.
+    let revokeError: unknown = null;
     try {
-      await AuthService.signOutOtherSessions();
-    } catch (caught) {
-      revokeError = caught;
-      logger.error(
-        "AuthService.updateRecoveredPassword other sessions revoke failed after password update",
-        {
-          error: caught instanceof Error ? caught.message : String(caught),
-        },
-      );
+      await AuthService.revokeOtherSessionsAfterPasswordChange();
+    } catch (error) {
+      revokeError = error;
     }
 
     // Recovery is a temporary authentication path, not a durable app login.
@@ -483,13 +669,9 @@ export class AuthService {
       );
     }
 
-    if (revokeError !== undefined) {
-      throw new AuthError(
-        "Sua senha foi atualizada, mas não conseguimos encerrar as sessões de outros dispositivos. Entre e use 'encerrar outras sessões' em Conta > Segurança.",
-        "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED",
-        500,
-      );
-    }
+    // Revogacao falhou e o sucesso parcial principal; descarte tambem
+    // falho nao o mascara.
+    if (revokeError) throw revokeError;
     if (disposalError !== undefined) {
       throw new AuthError(
         "Sua senha foi atualizada, mas não conseguimos encerrar a sessão temporária com segurança.",
@@ -505,13 +687,17 @@ export class AuthService {
    * o e-mail mudou antes de uma sessão futura refletir o valor confirmado.
    */
   static async updateEmail(newEmail: string): Promise<void> {
-    const email = newEmail.trim();
+    // Mesma normalização SSOT dos demais fluxos de e-mail (login, cadastro,
+    // recuperação): a fronteira canônica não depende da UI baixar a caixa.
+    const email = AuthService.normalizeEmail(newEmail);
     if (!email) throw new Error("Informe o novo e-mail.");
+    const userId = AuthService.requireSessionUserId();
 
-    const { error } = await supabase.auth.updateUser(
+    const { data, error } = await supabase.auth.updateUser(
       { email },
       { emailRedirectTo: AuthService.getEmailChangeConfirmationRedirectUrl() },
     );
     if (error) throw error;
+    AuthService.assertMutationProof(data, userId);
   }
 }

@@ -93,10 +93,23 @@ export function resolveMediaAssetReference(
 /** Database references are canonical; relative values are code-owned fixtures. */
 export function resolveMediaAssetSource(
   value: string | null | undefined,
+  storageOrigin: string = PUBLIC_SUPABASE_CONFIG.url,
 ): string | null {
-  if (!value) return null;
-  const resolved = resolveMediaAssetReference(value);
+  const input = value?.trim();
+  if (!input) return null;
+  const resolved = resolveMediaAssetReference(input, storageOrigin);
   if (resolved) return resolved;
-  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  // Forma pré-resolvida: só a origem pública configurada + caminho canônico
+  // do bucket (idempotente); qualquer outra origem é externa não-confiável.
+  const publicPrefix =
+    `${storageOrigin.replace(/\/+$/, "")}` +
+    `/storage/v1/object/public/${MEDIA_ASSET_BUCKET}/`;
+  if (input.startsWith(publicPrefix)) {
+    return resolveMediaAssetReference(
+      MEDIA_ASSET_REFERENCE_PREFIX + input.slice(publicPrefix.length),
+      storageOrigin,
+    );
+  }
+  if (input.startsWith("/") && !input.startsWith("//")) return input;
   return null;
 }

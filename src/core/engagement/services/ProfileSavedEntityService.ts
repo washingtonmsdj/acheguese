@@ -72,8 +72,10 @@ export class ProfileSavedEntityService {
             typeof value === "string" && value.length > 0,
         );
     } catch (error) {
+      // Erro de leitura nao e "nenhum salvo": propagar (padrao save/remove)
+      // para o chamador entrar em estado de erro em vez de exibir vazio falso.
       logger.error(`ProfileSavedEntityService.getSavedEntityIds:${kind}`, error);
-      return [];
+      throw new Error("Nao foi possivel carregar os itens salvos.");
     }
   }
 
@@ -95,8 +97,10 @@ export class ProfileSavedEntityService {
       if (error) throw error;
       return Boolean(data);
     } catch (error) {
+      // Erro de leitura nao e "nao salvo": propagar (padrao save/remove)
+      // para o chamador entrar em estado de erro em vez de exibir falso.
       logger.error(`ProfileSavedEntityService.isSaved:${kind}`, error);
-      return false;
+      throw new Error("Nao foi possivel verificar se o item esta salvo.");
     }
   }
 
