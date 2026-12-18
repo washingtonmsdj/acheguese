@@ -1,5 +1,5 @@
 import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
-import type { ProductModuleKey } from "@/app/config/productModuleRegistry";
+import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 import {
   APP_MODULE_SLUGS,
   getAppModuleSlugFromPath,

@@ -3,7 +3,7 @@ import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 
 export interface TrendData {
-  value: number; // Percentual de mudança
+  value: number | null; // Percentual; null = sem base anterior (N/A), nao 100%
   direction: "up" | "down" | "neutral";
   period: string; // "vs semana passada", "vs mês passado"
 }
@@ -78,7 +78,7 @@ export function TrendIndicator({
       )}
     >
       {getIcon()}
-      <span>{Math.abs(trend.value)}%</span>
+      <span>{trend.value === null ? "N/A" : `${Math.abs(trend.value)}%`}</span>
       <span className="text-muted-foreground font-normal">{trend.period}</span>
     </div>
   );

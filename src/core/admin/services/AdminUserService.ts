@@ -86,6 +86,16 @@ function parseUserListResponse(value: unknown): AdminUserListResult {
   };
 }
 
+/**
+ * Mensagens 404 do contrato da Edge `admin-get-user` (conta auth ou
+ * perfil inexistente). São o único caso em que `getUserById` devolve
+ * `null`; todo o resto é falha e lança.
+ */
+const ADMIN_USER_NOT_FOUND_MESSAGES: ReadonlySet<string> = new Set([
+  "User not found",
+  "Profile not found for user",
+]);
+
 async function edgeError(error: unknown, fallback: string): Promise<Error> {
   const message = await resolveSupabaseFunctionErrorMessage(error);
   return new Error(message ?? fallback);
@@ -119,24 +129,31 @@ export class AdminUserService {
   /**
    * Busca detalhes completos de um usuário pelo user_id.
    * ✅ SEGURO: Usa edge function admin-get-user
+   *
+   * `null` significa somente "não encontrado" (404 explícito da Edge:
+   * conta ou perfil inexistente). Qualquer outra falha — permissão,
+   * rede, payload inválido — lança: erro não é usuário ausente, e quem
+   * chama não pode exibir detalhe vazio/obsoleto como se fosse real.
    */
   static async getUserById(userId: string): Promise<AdminUser | null> {
-    try {
-      const { data, error } = await supabase.functions.invoke('admin-get-user', {
-        body: { userId },
-      });
+    const { data, error } = await supabase.functions.invoke('admin-get-user', {
+      body: { userId },
+    });
 
-      if (error) {
-        throw await edgeError(error, "Failed to load admin user");
+    if (error) {
+      const edgeFailure = await edgeError(error, "Failed to load admin user");
+      if (ADMIN_USER_NOT_FOUND_MESSAGES.has(edgeFailure.message)) {
+        return null;
       }
-      if (!isRecord(data) || !isRecord(data.user)) {
-        throw new Error("Invalid admin user response");
-      }
-      return data.user as unknown as AdminUser;
-    } catch (error: unknown) {
-      logger.error("AdminUserService.getUserById error:", error);
-      return null;
+      logger.error("AdminUserService.getUserById error:", edgeFailure);
+      throw edgeFailure;
     }
+    if (!isRecord(data) || !isRecord(data.user)) {
+      const invalid = new Error("Invalid admin user response");
+      logger.error("AdminUserService.getUserById error:", invalid);
+      throw invalid;
+    }
+    return data.user as unknown as AdminUser;
   }
 
   private static async setSuspension(params: {
@@ -170,6 +187,32 @@ export class AdminUserService {
         ? data.error
         : "Falha ao atualizar suspensão";
       throw new Error(message);
+    }
+    // Onda 290A: `success: true` sozinho nao prova a mutacao pedida.
+    // O ack canonico do broker (admin_profile_rpc_set_suspension)
+    // ecoa alvo/estado e os perfis afetados; ack de outro alvo, com
+    // estado oposto ou zero afetados e sucesso falso — a UI nao pode
+    // anunciar "suspenso"/"suspensao removida" sem essa prova.
+    const ack = data.data;
+    const profileIds = isRecord(ack) ? ack.profile_ids : undefined;
+    const ackMatches =
+      isRecord(ack) &&
+      ack.target_kind === params.targetKind &&
+      ack.target_id === params.targetId &&
+      ack.suspended === params.suspended &&
+      isNonNegativeInteger(ack.affected_count) &&
+      ack.affected_count >= 1 &&
+      Array.isArray(profileIds) &&
+      profileIds.length === ack.affected_count &&
+      profileIds.every(
+        (id) => typeof id === "string" && id.length > 0,
+      ) &&
+      (params.targetKind !== "profile" ||
+        profileIds.includes(params.targetId));
+    if (!ackMatches) {
+      throw new Error(
+        "Resposta de suspensão não confirma o alvo solicitado",
+      );
     }
   }
 

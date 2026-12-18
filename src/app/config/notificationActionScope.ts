@@ -7,9 +7,9 @@ import {
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "./lifecycleRegistry";
-import type { PlatformCapabilityKey } from "./platformCapabilityRegistry";
-import type { ProductModuleKey } from "./productModuleRegistry";
+} from "@/shared/config/lifecycleRegistry";
+import type { PlatformCapabilityKey } from "@/shared/config/platformCapabilityRegistry";
+import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 
 export const NOTIFICATION_INBOX_PATH = notificationRoutes.inbox();
 export const NOTIFICATION_FALLBACK_ACTION_LABEL = "Abrir notificações";

@@ -18,7 +18,7 @@ Este foi o corte registrado naquele PR. A parte que removia **Busca** foi poster
 
 ## Arquitetura
 
-A autoridade de lifecycle é `src/app/config/productModuleRegistry.ts`.
+A autoridade de lifecycle é `src/shared/config/productModuleRegistry.ts`.
 
 Estados:
 

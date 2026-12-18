@@ -9,7 +9,7 @@ import { usePricingRules } from "../hooks/usePricingRules";
 export default function AdminPricing() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showAuditLog, setShowAuditLog] = useState(false);
-  const { rules, loading, refetch } = usePricingRules();
+  const { rules, loading, error, refetch } = usePricingRules();
 
   return (
     <div className="space-y-6 p-6">
@@ -39,7 +39,12 @@ export default function AdminPricing() {
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
-          <Button size="sm" onClick={() => setShowCreateDialog(true)}>
+          <Button
+            size="sm"
+            onClick={() => setShowCreateDialog(true)}
+            disabled={loading || Boolean(error)}
+            title={error ? "Recarregue as regras antes de criar uma nova" : undefined}
+          >
             <Plus className="h-4 w-4 mr-1" />
             Nova Regra
           </Button>
@@ -54,7 +59,7 @@ export default function AdminPricing() {
       )}
 
       {/* Rules List */}
-      <PricingRulesList rules={rules} loading={loading} onRefetch={refetch} />
+      <PricingRulesList rules={rules} loading={loading} error={error} onRefetch={refetch} />
 
       {/* Create Dialog */}
       <PricingRuleDialog

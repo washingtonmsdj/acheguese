@@ -45,7 +45,7 @@ describe("MVP Central runtime without concept-mock router bypasses", () => {
   it("keeps paused Mobility outside the active Central graph instead of a DEV query bypass", () => {
     const routes = read("src/app/routes/sections/CentralRoutes.tsx");
     const activeLazy = read("src/app/routes/activeCentralLazyImports.ts");
-    const registry = read("src/app/config/productModuleRegistry.ts");
+    const registry = read("src/shared/config/productModuleRegistry.ts");
 
     for (const pausedRoute of ['path="motoboy"', 'path="motorista"']) {
       expect(routes).not.toContain(pausedRoute);

@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { BarChart3, Loader2 } from "lucide-react";
 
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
+import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
 import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
 import { cn } from "@/shared/utils/cn";
 import { AdminMobilityRates } from "./mobility-analytics/AdminMobilityRates";
@@ -44,10 +45,8 @@ function AdminMobilitySidebarFallback() {
 export default function AdminAnalyticsMobilidade() {
   const { canModerate, isChecking } = useAdminGuard();
   const [days, setDays] = useState(30);
-  const { stats, dailyData, topDrivers, loading } = useAdminMobilityAnalytics(
-    days,
-    !isChecking && canModerate,
-  );
+  const { stats, dailyData, topDrivers, loading, error, refetch } =
+    useAdminMobilityAnalytics(days, !isChecking && canModerate);
 
   if (!isChecking && !canModerate) {
     return <AdminAccessDenied />;
@@ -62,7 +61,16 @@ export default function AdminAnalyticsMobilidade() {
     );
   }
 
-  if (!stats) return null;
+  // Erro de leitura nunca vira tela em branco nem metricas zeradas.
+  if (!stats) {
+    return (
+      <AdminErrorState
+        title="Analytics de mobilidade indisponível"
+        description="Não foi possível ler as corridas e motoristas do período. Nenhuma métrica é exibida até a leitura confirmar."
+        onRetry={refetch}
+      />
+    );
+  }
 
   const rideDistribution = [
     { name: "Abertas", value: stats.openRides },
@@ -108,6 +116,14 @@ export default function AdminAnalyticsMobilidade() {
           ))}
         </div>
       </div>
+
+      {error ? (
+        <AdminErrorState
+          title="Dados podem estar desatualizados"
+          description="A última leitura falhou; as métricas abaixo são da leitura anterior e podem não refletir o período selecionado."
+          onRetry={refetch}
+        />
+      ) : null}
 
       <AdminMobilityStatsCards stats={stats} />
       <AdminMobilityRates stats={stats} />

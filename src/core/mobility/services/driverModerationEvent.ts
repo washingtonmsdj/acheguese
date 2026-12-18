@@ -128,8 +128,9 @@ export function resolveDriverModerationEvents(
 
 /**
  * Admin-name hydration profiles: only requested admins, only a
- * proven non-empty string name. Anything else is absence — the
- * caller falls back to "Admin", never renders a dirty value.
+ * proven non-empty string name (trimmed — the real name, never a
+ * padded or invented label). Anything else is absence: the caller
+ * leaves `admin_name` undefined, never falls back to "Admin".
  */
 export function resolveModerationAdminNames(
   value: unknown,
@@ -142,7 +143,7 @@ export function resolveModerationAdminNames(
     const id = nullableId(row.id);
     if (!id || !expectedAdminProfileIds.includes(id)) continue;
     if (typeof row.name === "string" && row.name.trim().length > 0) {
-      names.set(id, row.name);
+      names.set(id, row.name.trim());
     }
   }
   return names;

@@ -1,6 +1,6 @@
 # DOMAIN-MAPPING.md — Territory / lifecycle atual
 
-> **Atualizado em 2026-09-24.** Este documento descreve o mapeamento conceitual do domínio Territory, mas não possui autoridade para ativar domínio ou capability pública. O lifecycle executável pertence a `src/app/config/productModuleRegistry.ts`, `src/app/config/platformCapabilityRegistry.ts` e ao avaliador `src/app/config/lifecycleRegistry.ts`.
+> **Atualizado em 2026-09-24.** Este documento descreve o mapeamento conceitual do domínio Territory, mas não possui autoridade para ativar domínio ou capability pública. O lifecycle executável pertence a `src/shared/config/productModuleRegistry.ts`, `src/shared/config/platformCapabilityRegistry.ts` e ao avaliador `src/shared/config/lifecycleRegistry.ts`.
 
 No MVP atual, **Business/Empresas** é o único domínio de produto ativo. **Mapa, Perto de mim, Busca e Mensagens (provider Business)** são capabilities horizontais ativas, junto de Auth, Perfis/Conta, Território, Localização, Notificações e Central. Community e os demais domínios de produto permanecem `paused`.
 

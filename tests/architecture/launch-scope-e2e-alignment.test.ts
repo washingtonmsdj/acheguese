@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PRODUCT_MODULE_REGISTRY } from "../../src/app/config/productModuleRegistry";
-import { PLATFORM_CAPABILITY_REGISTRY } from "../../src/app/config/platformCapabilityRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "../../src/shared/config/productModuleRegistry";
+import { PLATFORM_CAPABILITY_REGISTRY } from "../../src/shared/config/platformCapabilityRegistry";
 
 const root = process.cwd();
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");

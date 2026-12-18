@@ -1,9 +1,7 @@
 import { supabase } from "@/integrations/supabase";
-import type { Tables, TablesInsert } from "@/integrations/supabase";
+import type { Tables } from "@/integrations/supabase";
 import {
   hasInvalidCouponData,
-  isCouponDiscountValid,
-  isInvalidCouponCount,
   sanitizeCouponCount,
 } from "@/core/business/services/couponDiscount";
 import { logger } from "@/shared/utils/logger";
@@ -17,23 +15,17 @@ type QueryPayload<TRow> = {
   count?: number | null;
 };
 
-type SingleQueryPayload<TRow> = {
-  data: TRow | null;
-  error: ErrorLike;
-  count?: number | null;
-};
-
 type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   select(columns?: string, options?: { count?: "exact"; head?: boolean }): TableClient<TRow>;
-  insert(values: Record<string, unknown> | readonly Record<string, unknown>[]): TableClient<TRow>;
   update(values: Record<string, unknown>): TableClient<TRow>;
   delete(): TableClient<TRow>;
   eq(column: string, value: unknown): TableClient<TRow>;
   ilike(column: string, pattern: string): TableClient<TRow>;
+  or(filters: string): TableClient<TRow>;
+  not(column: string, operator: string, value: unknown): TableClient<TRow>;
+  lte(column: string, value: unknown): TableClient<TRow>;
   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
   range(from: number, to: number): TableClient<TRow>;
-  maybeSingle(): Promise<SingleQueryPayload<TRow>>;
-  single(): Promise<SingleQueryPayload<TRow>>;
 };
 
 type AdminCouponsDbClient = {
@@ -50,7 +42,6 @@ export interface CouponData {
   desconto: string;
   tipo?: string | null;
   tipo_desconto?: string | null;
-  valor_minimo?: number;
   max_usos?: number | null;
   usos?: number | null;
   usos_count?: number | null;
@@ -61,15 +52,14 @@ export interface CouponData {
   business_name?: string | null;
   business_logo?: string | null;
   neighborhood?: string | null;
+  // Linha com desconto/contagem invalidos no banco (SSOT
+  // couponDiscount). A leitura saneia os numeros exibidos, mas o
+  // painel precisa saber que a linha esta suja para nao exibir o
+  // cupom como "Ativo" saudavel.
+  invalid_data: boolean;
 }
 
-export interface CouponsStats {
-  total: number;
-  active: number;
-  expired: number;
-  totalUsage: number;
-  invalidRows: number;
-}
+export type AdminCouponStatusFilter = "active" | "inactive" | "expired";
 
 export interface CouponsListResult {
   data: CouponData[];
@@ -79,15 +69,12 @@ export interface CouponsListResult {
 }
 
 type CouponRow = Tables<"coupons">;
-type CouponInsert = TablesInsert<"coupons">;
 
 // Leitura fail-closed (SSOT couponDiscount, pagamentos onda 24):
 // contagem presente-mas-invalida (negativa, fracionaria, NaN) nunca
-// chega crua na tela/estatistica — usos invalido vira 0 e max_usos
-// invalido vira null (sem limite exibido, nunca um numero inventado).
-// O desconto e texto de exibicao e segue como esta gravado; quem
-// decide validade e isCouponDiscountValid (stats contam a linha em
-// invalidRows e a escrita recusa gravar desconto invalido).
+// chega crua na tela — usos invalido vira 0 e max_usos invalido
+// vira null (sem limite exibido, nunca um numero inventado), e a
+// linha suja segue marcada em invalid_data.
 function mapCoupon(row: CouponRow): CouponData {
   return {
     ...row,
@@ -95,97 +82,17 @@ function mapCoupon(row: CouponRow): CouponData {
     usos: sanitizeCouponCount(row.usos) ?? 0,
     usos_count: sanitizeCouponCount(row.usos) ?? 0,
     max_usos: sanitizeCouponCount(row.max_usos),
+    invalid_data: hasInvalidCouponData(row),
   };
 }
 
-function parseCouponValidity(validade: string | null | undefined): number | null {
-  if (!validade) return null;
-  const time = Date.parse(validade);
-  return Number.isNaN(time) ? null : time;
-}
-
-// Escrita fail-closed: desconto invalido pro tipo (percentual fora
-// de 1-100, valor que nao parseia como dinheiro, texto vazio),
-// contagem negativa/fracionaria ou validade que nao e data recusam
-// a gravacao inteira antes de tocar o banco — nunca grava cru nem
-// descarta o campo em silencio.
-function assertValidCouponWrite(data: Partial<CouponData>): void {
-  const tipo = data.tipo ?? data.tipo_desconto;
-  if (
-    data.desconto !== undefined &&
-    !isCouponDiscountValid(data.desconto, tipo)
-  ) {
-    throw new Error("Desconto invalido para o tipo de cupom.");
-  }
-  if (isInvalidCouponCount(data.max_usos)) {
-    throw new Error("Limite de usos invalido.");
-  }
-  if (isInvalidCouponCount(data.usos) || isInvalidCouponCount(data.usos_count)) {
-    throw new Error("Contagem de usos invalida.");
-  }
-  if (
-    data.validade !== undefined &&
-    data.validade !== null &&
-    parseCouponValidity(data.validade) === null
-  ) {
-    throw new Error("Validade invalida.");
-  }
-}
-
-function toCouponWrite(data: Partial<CouponData>): Partial<CouponInsert> {
-  const record: Partial<CouponInsert> = {};
-  if (data.codigo !== undefined) record.codigo = data.codigo;
-  if (data.titulo !== undefined) record.titulo = data.titulo;
-  if (data.description !== undefined) record.description = data.description;
-  if (data.desconto !== undefined) record.desconto = data.desconto;
-  if (data.tipo !== undefined || data.tipo_desconto !== undefined) {
-    record.tipo = data.tipo ?? data.tipo_desconto ?? null;
-  }
-  if (data.max_usos !== undefined) record.max_usos = data.max_usos;
-  if (data.usos !== undefined || data.usos_count !== undefined) {
-    record.usos = data.usos ?? data.usos_count ?? null;
-  }
-  if (data.is_active !== undefined) record.is_active = data.is_active;
-  if (data.validade !== undefined) record.validade = data.validade;
-  if (data.business_name !== undefined) record.business_name = data.business_name;
-  if (data.business_logo !== undefined) record.business_logo = data.business_logo;
-  if (data.neighborhood !== undefined) record.neighborhood = data.neighborhood;
-  return record;
-}
-
+// Superficie viva do painel e listar/alternar/excluir. Os metodos
+// sem consumidor (stats, detalhe, criar, editar, ativos) foram
+// removidos na onda 286: stats somava uma leitura sem limite
+// (truncada em silencio pelo teto do PostgREST) e "ativos"
+// devolvia cupom vencido como ativo. Criar/editar cupom e fluxo
+// da empresa (business.admin), nao do painel admin.
 class AdminCouponsServiceClass {
-  async getStats(): Promise<CouponsStats> {
-    try {
-      const { data, error } = await db
-        .from<Pick<CouponRow, "is_active" | "usos" | "validade">>("coupons")
-        .select("is_active, usos, validade");
-
-      if (error) throw error;
-
-      const now = Date.now();
-      const rows = data || [];
-      return {
-        total: rows.length,
-        active: rows.filter((coupon) => {
-          const validity = parseCouponValidity(coupon.validade);
-          return coupon.is_active && (validity === null || validity > now);
-        }).length,
-        expired: rows.filter((coupon) => {
-          const validity = parseCouponValidity(coupon.validade);
-          return !coupon.is_active || (validity !== null && validity <= now);
-        }).length,
-        totalUsage: rows.reduce(
-          (sum, coupon) => sum + (sanitizeCouponCount(coupon.usos) ?? 0),
-          0,
-        ),
-        invalidRows: rows.filter((coupon) => hasInvalidCouponData(coupon)).length,
-      };
-    } catch (error) {
-      logger.error("Error in AdminCouponsService.getStats", error);
-      throw error;
-    }
-  }
-
   async getAllCoupons(options: {
     page?: number;
     limit?: number;
@@ -193,23 +100,53 @@ class AdminCouponsServiceClass {
     status?: string;
   }): Promise<CouponsListResult> {
     try {
-      const page = options.page || 1;
-      const limit = options.limit || 20;
+      const page = options.page ?? 1;
+      const limit = options.limit ?? 20;
+      if (!Number.isInteger(page) || page < 1) {
+        throw new Error("Pagina invalida.");
+      }
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw new Error("Limite de pagina invalido.");
+      }
       const offset = (page - 1) * limit;
+
+      // Filtro desconhecido ou busca nao aplicavel nunca viram
+      // "sem filtro" em silencio: a tela mostraria todos os cupons
+      // como se fossem o resultado do filtro pedido. Validar antes
+      // de tocar o banco.
+      if (
+        options.status !== undefined &&
+        options.status !== "active" &&
+        options.status !== "inactive" &&
+        options.status !== "expired"
+      ) {
+        throw new Error("Filtro de status invalido.");
+      }
+      let searchPattern: string | null = null;
+      if (options.search !== undefined && options.search.trim().length > 0) {
+        searchPattern = buildSafeILikePattern(options.search);
+        if (!searchPattern) {
+          throw new Error("Busca invalida: use letras ou numeros.");
+        }
+      }
 
       let query = db.from<CouponRow>("coupons").select("*", { count: "exact" });
 
-      if (options.status === "active") {
-        query = query.eq("is_active", true);
-      } else if (options.status === "inactive") {
-        query = query.eq("is_active", false);
+      if (options.status !== undefined) {
+        const nowIso = new Date().toISOString();
+        if (options.status === "active") {
+          query = query
+            .eq("is_active", true)
+            .or(`validade.is.null,validade.gt.${nowIso}`);
+        } else if (options.status === "inactive") {
+          query = query.eq("is_active", false);
+        } else {
+          query = query.not("validade", "is", null).lte("validade", nowIso);
+        }
       }
 
-      if (options.search) {
-        const searchPattern = buildSafeILikePattern(options.search);
-        if (searchPattern) {
-          query = query.ilike("codigo", searchPattern);
-        }
+      if (searchPattern) {
+        query = query.ilike("codigo", searchPattern);
       }
 
       const { data, error, count } = await query
@@ -217,79 +154,18 @@ class AdminCouponsServiceClass {
         .range(offset, offset + limit - 1);
 
       if (error) throw error;
+      if (!Array.isArray(data) || typeof count !== "number") {
+        throw new Error("Resposta invalida ao listar cupons.");
+      }
 
       return {
-        data: (data || []).map(mapCoupon),
-        total: count || 0,
+        data: data.map(mapCoupon),
+        total: count,
         page,
-        totalPages: Math.ceil((count || 0) / limit),
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("Error in AdminCouponsService.getAllCoupons", error);
-      throw error;
-    }
-  }
-
-  async getCouponById(id: string): Promise<CouponData | null> {
-    try {
-      const { data, error } = await db
-        .from<CouponRow>("coupons")
-        .select("*")
-        .eq("id", id)
-        .maybeSingle();
-
-      if (error) throw error;
-      return data ? mapCoupon(data) : null;
-    } catch (error) {
-      logger.error("Error in AdminCouponsService.getCouponById", error);
-      throw error;
-    }
-  }
-
-  async createCoupon(data: Partial<CouponData>): Promise<CouponData> {
-    try {
-      assertValidCouponWrite({
-        ...data,
-        desconto: data.desconto ?? "",
-      });
-      const payload: CouponInsert = {
-        codigo: data.codigo ?? "",
-        titulo: data.titulo ?? "",
-        desconto: data.desconto ?? "",
-        usos: 0,
-        is_active: data.is_active ?? true,
-        ...toCouponWrite(data),
-      };
-
-      const { data: newCoupon, error } = await db
-        .from<CouponRow>("coupons")
-        .insert(payload)
-        .select("*")
-        .single();
-
-      if (error) throw error;
-      return mapCoupon(newCoupon);
-    } catch (error) {
-      logger.error("Error in AdminCouponsService.createCoupon", error);
-      throw error;
-    }
-  }
-
-  async updateCoupon(id: string, updates: Partial<CouponData>): Promise<CouponData | null> {
-    try {
-      assertValidCouponWrite(updates);
-      const payload = toCouponWrite(updates);
-      const { data, error } = await db
-        .from<CouponRow>("coupons")
-        .update(payload)
-        .eq("id", id)
-        .select("*")
-        .single();
-
-      if (error) throw error;
-      return mapCoupon(data);
-    } catch (error) {
-      logger.error("Error in AdminCouponsService.updateCoupon", error);
       throw error;
     }
   }
@@ -327,22 +203,6 @@ class AdminCouponsServiceClass {
       return true;
     } catch (error) {
       logger.error("Error in AdminCouponsService.toggleActive", error);
-      throw error;
-    }
-  }
-
-  async getActiveCoupons(): Promise<CouponData[]> {
-    try {
-      const { data, error } = await db
-        .from<CouponRow>("coupons")
-        .select("*")
-        .eq("is_active", true)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      return (data || []).map(mapCoupon);
-    } catch (error) {
-      logger.error("Error in AdminCouponsService.getActiveCoupons", error);
       throw error;
     }
   }

@@ -8,7 +8,7 @@ describe("community route SSOT", () => {
       "utf8",
     );
     const registry = readFileSync(
-      "src/app/config/productModuleRegistry.ts",
+      "src/shared/config/productModuleRegistry.ts",
       "utf8",
     );
     const appLayout = readFileSync(

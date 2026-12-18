@@ -1,11 +1,21 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
-import { TrustAdminService, type TrustAdminAction } from "@/core/trust";
+import {
+  TrustAdminService,
+  type TrustAdminAction,
+  type TrustAdminCursor,
+} from "@/core/trust";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
+import {
+  TRUST_ADMIN_ACTIONS_PAGE_SIZE,
+  filterTrustAdminActions,
+  nextTrustAdminActionsCursor,
+  resolveTrustAdminActionsLogState,
+} from "./trustAdminActionsLogState";
 
 function formatDate(dateIso: string) {
   return new Date(dateIso).toLocaleString("pt-BR", {
@@ -32,38 +42,58 @@ function actionLabel(actionType: TrustAdminAction["action_type"]) {
 
 export function TrustAdminActionsLog() {
   const [search, setSearch] = useState("");
-  const { data, isLoading, refetch } = useQuery({
+  const {
+    data,
+    error,
+    isLoading,
+    isError,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery({
     queryKey: ["admin", "trust-admin-actions-log"],
-    queryFn: () => TrustAdminService.listActions({ limit: 200 }),
+    queryFn: ({ pageParam }) =>
+      TrustAdminService.listActions({
+        limit: TRUST_ADMIN_ACTIONS_PAGE_SIZE,
+        cursor: pageParam,
+      }),
+    initialPageParam: null as TrustAdminCursor | null,
+    getNextPageParam: (lastPage) => nextTrustAdminActionsCursor(lastPage),
     staleTime: 30_000,
   });
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const actions = data ?? [];
-    if (!term) return actions;
-    return actions.filter((item) => {
-      const text = [
-        item.action_type,
-        item.reason,
-        item.notes ?? "",
-        item.subject_role,
-        item.subject_profile_id,
-        item.applied_by_profile_id,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return text.includes(term);
-    });
-  }, [data, search]);
+  const actions = useMemo(
+    () => data?.pages.flatMap((page) => page) ?? [],
+    [data],
+  );
+  const filtered = useMemo(
+    () => filterTrustAdminActions(actions, search),
+    [actions, search],
+  );
+  const { state, isStale } = resolveTrustAdminActionsLogState({
+    isLoading,
+    isError,
+    loadedCount: actions.length,
+  });
+  const searching = search.trim().length > 0;
 
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
-          <CardTitle>Audit Log de moderacao ({filtered.length})</CardTitle>
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isLoading}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+          <CardTitle>
+            Audit Log de moderacao ({actions.length}
+            {hasNextPage ? "+" : ""} carregadas)
+          </CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
             Atualizar
           </Button>
         </div>
@@ -74,16 +104,38 @@ export function TrustAdminActionsLog() {
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por acao, motivo, perfil ou admin"
+            placeholder="Buscar nas acoes carregadas por acao, motivo, perfil ou admin"
             className="pl-9"
           />
         </div>
 
-        {isLoading ? (
+        {isStale ? (
+          <p className="text-sm text-destructive">
+            Falha ao atualizar a auditoria; exibindo as acoes ja carregadas, que
+            podem estar desatualizadas.
+          </p>
+        ) : null}
+
+        {state === "loading" ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Carregando auditoria...</p>
-        ) : filtered.length === 0 ? (
+        ) : state === "error" ? (
+          <div className="space-y-3 py-8 text-center">
+            <p className="text-sm text-destructive">
+              Erro ao carregar a auditoria de moderacao
+              {error instanceof Error && error.message ? `: ${error.message}` : "."}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
+        ) : state === "empty" ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             Nenhuma acao administrativa registrada.
+          </p>
+        ) : filtered.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Nenhuma acao carregada corresponde a busca.
+            {hasNextPage ? " Ha acoes mais antigas ainda nao carregadas." : ""}
           </p>
         ) : (
           <div className="space-y-2">
@@ -104,6 +156,24 @@ export function TrustAdminActionsLog() {
             ))}
           </div>
         )}
+
+        {state === "ready" && hasNextPage ? (
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-muted-foreground">
+              {searching
+                ? "A busca cobre apenas as acoes carregadas."
+                : "Exibindo as acoes mais recentes carregadas."}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? "Carregando..." : "Carregar mais antigas"}
+            </Button>
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

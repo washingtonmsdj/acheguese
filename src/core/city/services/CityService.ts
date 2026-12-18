@@ -197,6 +197,75 @@ function buildDefaultCityMetadata(state: string, city: string): CityMetadata {
   };
 }
 
+/** Campos editáveis do formulário admin (valores crus de FormData). */
+export interface CityMetadataFormValues {
+  population?: string | null;
+  districts_count?: string | null;
+  active_businesses?: string | null;
+  schools_count?: string | null;
+  professionals_count?: string | null;
+  bus_lines_count?: string | null;
+  description?: string | null;
+  founded_year?: string | null;
+  area_km2?: string | null;
+}
+
+export type CityMetadataPatch = Partial<
+  Pick<
+    CityMetadata,
+    | "population"
+    | "districts_count"
+    | "active_businesses"
+    | "schools_count"
+    | "professionals_count"
+    | "bus_lines_count"
+    | "description"
+    | "founded_year"
+    | "area_km2"
+  >
+>;
+
+const CITY_NUMERIC_FIELDS = [
+  "population",
+  "districts_count",
+  "active_businesses",
+  "schools_count",
+  "professionals_count",
+  "bus_lines_count",
+  "founded_year",
+  "area_km2",
+] as const;
+
+/**
+ * Merge parcial do formulário admin sobre o registro carregado.
+ *
+ * Salvar nunca apaga conteúdo real: campo em branco/inválido preserva o
+ * valor atual (não vira 0/null/""), e campo inalterado nem entra no patch
+ * (não sobrescreve edição concorrente com valor velho do formulário).
+ * Zero explícito digitado continua sendo zero.
+ */
+export function buildCityMetadataPatch(
+  current: CityMetadata,
+  form: CityMetadataFormValues,
+): CityMetadataPatch {
+  const patch: CityMetadataPatch = {};
+
+  for (const field of CITY_NUMERIC_FIELDS) {
+    const raw = form[field]?.trim();
+    if (!raw) continue;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) continue;
+    if (parsed !== current[field]) patch[field] = parsed;
+  }
+
+  const description = form.description?.trim();
+  if (description && description !== (current.description ?? "")) {
+    patch.description = description;
+  }
+
+  return patch;
+}
+
 export class CityService {
   /**
    * Busca metadados de uma cidade
@@ -257,7 +326,9 @@ export class CityService {
         action: "getCityMetadataById",
         metadata: { cityId },
       });
-      return null;
+      // Erro de leitura nao e "cidade inexistente": propagar para a UI
+      // mostrar erro+retry em vez de formulario zerado que apaga o real.
+      throw err;
     }
   }
 
@@ -269,10 +340,16 @@ export class CityService {
     cityId: string,
     updates: Partial<CityMetadata>
   ): Promise<void> {
+    const patch = Object.fromEntries(
+      Object.entries(updates).filter(([, value]) => value !== undefined),
+    ) as Partial<CityMetadata>;
+    if (Object.keys(patch).length === 0) {
+      throw new Error('Nenhuma alteração para salvar.');
+    }
     try {
       const { data, error } = await cityMetadataWriteDb
         .from('city_metadata')
-        .update(updates)
+        .update(patch)
         .eq('id', cityId)
         .select('id');
 
@@ -282,7 +359,7 @@ export class CityService {
       }
       if (!data?.length) throw new Error('Cidade não encontrada ou sem permissão.');
 
-      logger.info('City metadata updated', { cityId, updates });
+      logger.info('City metadata updated', { cityId, updates: patch });
     } catch (err) {
       trackError(err as Error, {
         component: "CityService",
@@ -316,7 +393,9 @@ export class CityService {
         component: "CityService",
         action: "listCities",
       });
-      return [];
+      // Erro de leitura nao e lista vazia: propagar (react-query expoe
+      // error; consumidores publicos ja defaultam [] no erro).
+      throw err;
     }
   }
 }

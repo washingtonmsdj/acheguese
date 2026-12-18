@@ -186,7 +186,7 @@ describe("production sitemap release boundary", () => {
     expect(releaseSitemap).toContain("isSurfaceEnabled('nearby')");
     expect(releaseSitemap).toContain("APP_MODULE_SLUGS.nearby");
 
-    expect(releaseScript).toContain('import("@/app/config/lifecycleRegistry")');
+    expect(releaseScript).toContain('import("@/shared/config/lifecycleRegistry")');
     expect(releaseScript).toContain("SitemapSurfaceKey");
     expect(releaseScript).toContain('isProductModuleEnabled(surface)');
     expect(releaseScript).toContain('isPlatformCapabilityEnabled(surface)');

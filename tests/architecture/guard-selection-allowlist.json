@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "tests/architecture": 207,
-  "tests/security": 262
+  "tests/security": 261
  },
  "entries": [
   {
@@ -918,10 +918,6 @@
   },
   {
    "path": "tests/security/admin-rollout-rpc-security.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/security/admin-site-settings-rpc-security.test.ts",
    "reason": "diagnostics-only"
   },
   {

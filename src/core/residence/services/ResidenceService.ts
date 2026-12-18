@@ -384,22 +384,32 @@ class ResidenceService {
       return new Map<string, number>();
     }
 
+    // Erro propaga: mapa vazio aqui viraria "0 moradores" inventado no painel
+    // admin (erro != vazio). Paginação exaustiva: sem range, o PostgREST
+    // trunca em 1000 linhas e a contagem subestima bairros grandes.
+    const PAGE_SIZE = 1000;
+    const counts = new Map<string, number>();
     try {
-      const { data, error } = await supabase
-        .from("user_residences")
-        .select("location_id")
-        .eq("is_primary", true)
-        .in("location_id", normalizedIds);
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from("user_residences")
+          .select("location_id")
+          .eq("is_primary", true)
+          .in("location_id", normalizedIds)
+          .order("id", { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
 
-      if (error) {
-        throw error;
-      }
+        if (error) {
+          throw error;
+        }
 
-      const counts = new Map<string, number>();
-      for (const row of data ?? []) {
-        const locationId = row.location_id as string | null;
-        if (!locationId) continue;
-        counts.set(locationId, (counts.get(locationId) ?? 0) + 1);
+        const rows = data ?? [];
+        for (const row of rows) {
+          const locationId = row.location_id as string | null;
+          if (!locationId) continue;
+          counts.set(locationId, (counts.get(locationId) ?? 0) + 1);
+        }
+        if (rows.length < PAGE_SIZE) break;
       }
       return counts;
     } catch (error) {
@@ -408,7 +418,7 @@ class ResidenceService {
         action: "countPrimaryResidencesByLocationIds",
         metadata: { locationCount: normalizedIds.length },
       });
-      return new Map<string, number>();
+      throw error;
     }
   }
 

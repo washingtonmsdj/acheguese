@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-// Admin onda 7: as series do MetricsDashboard mentiam pelo mesmo
+// Admin onda 7: as series de metricas do admin mentiam pelo mesmo
 // desenho das ondas 6/6b — numeros derivados de uma janela retida
 // com teto silencioso.
 // - analytics.ts: getSessionStats derivava totalEvents e

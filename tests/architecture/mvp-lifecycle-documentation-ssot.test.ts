@@ -15,7 +15,7 @@ const canonicalDocs = [
 ] as const;
 
 describe("MVP lifecycle documentation SSOT", () => {
-  const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
+  const platformRegistry = read("src/shared/config/platformCapabilityRegistry.ts");
 
   it("keeps messaging and notifications active and independent from product modules", () => {
     for (const capability of ["messaging", "notifications"]) {

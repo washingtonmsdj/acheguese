@@ -48,7 +48,7 @@ describe("community Events canonical owner", () => {
 
   it("keeps active Events registry status without legacy deploy placeholders", () => {
     const deployGuard = read("tools/release/verify-deploy-ready.mjs");
-    const registry = read("src/app/config/productModuleRegistry.ts");
+    const registry = read("src/shared/config/productModuleRegistry.ts");
 
     expect(registry).toContain('events: { status: "active" }');
     expect(deployGuard).not.toContain(

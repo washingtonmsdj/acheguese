@@ -1,6 +1,6 @@
 # Search SSOT
 
-Status: contrato técnico vigente da capability horizontal Search; lifecycle executável em `src/app/config/platformCapabilityRegistry.ts`.
+Status: contrato técnico vigente da capability horizontal Search; lifecycle executável em `src/shared/config/platformCapabilityRegistry.ts`.
 Corte histórico de hardening: G4, 2026-08-29 (não equivale a certificação de release atual).
 Owner: `src/core/search`
 

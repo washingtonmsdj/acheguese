@@ -163,12 +163,18 @@ async function listRegistrations(
     logger.error("AdminCommunityInterestService.list falhou", new Error(error.message ?? "unknown"), {
       component: "AdminCommunityInterestService",
     });
-    return { items: [], total: 0, page, pageSize };
+    // Onda 296A: erro de leitura nao e lista vazia — propagar para a
+    // tela mostrar falha honesta em vez de "0 registro(s)".
+    throw new Error(error.message ?? "unknown");
+  }
+  if (count === null || count === undefined) {
+    // Count exato ausente = total desconhecido, nunca zero inventado.
+    throw new Error("AdminCommunityInterestService.list sem count exato");
   }
 
   return {
     items: data ?? [],
-    total: count ?? 0,
+    total: count,
     page,
     pageSize,
   };
@@ -259,7 +265,7 @@ const AGGREGATE_PAGE_SIZE = 1000;
 async function fetchAllMatchingRows<TRow>(
   columns: string,
   filters: AdminCommunityInterestFilters,
-): Promise<TRow[] | null> {
+): Promise<TRow[]> {
   const rows: TRow[] = [];
   let from = 0;
 
@@ -273,7 +279,9 @@ async function fetchAllMatchingRows<TRow>(
       .range(from, from + AGGREGATE_PAGE_SIZE - 1);
 
     const { data, error } = await query;
-    if (error) return null;
+    // Onda 296A: pagina que falha invalida a agregacao inteira —
+    // propagar em vez de distinct=0 / breakdown vazio inventados.
+    if (error) throw new Error(error.message ?? "unknown");
 
     const page = data ?? [];
     rows.push(...page);
@@ -295,8 +303,12 @@ async function getStats(
       .select("id", { count: "exact", head: true });
     query = applyFilters(query, { ...filters, ...overrides });
     const { count, error } = await query;
-    if (error) return 0;
-    return count ?? 0;
+    // Onda 296A: contagem que falha e desconhecida, nao zero.
+    if (error) throw new Error(error.message ?? "unknown");
+    if (count === null || count === undefined) {
+      throw new Error("AdminCommunityInterestService.getStats sem count exato");
+    }
+    return count;
   }
 
   const [total, last7d, last30d, wantsUpdates, sample] = await Promise.all([
@@ -304,12 +316,10 @@ async function getStats(
     countWith({ fromDate: d7.slice(0, 10) }),
     countWith({ fromDate: d30.slice(0, 10) }),
     countWith({ wantsUpdates: true }),
-    (async () => {
-      const rows = await fetchAllMatchingRows<{
-        community_slug: string | null;
-      }>("community_slug", filters);
-      return rows ?? [];
-    })(),
+    fetchAllMatchingRows<{ community_slug: string | null }>(
+      "community_slug",
+      filters,
+    ),
   ]);
 
   const distinctCommunities = new Set(
@@ -329,7 +339,6 @@ async function getCommunityBreakdown(
     community_slug: string | null;
     territory_path: string | null;
   }>("community_slug, territory_path", filters);
-  if (!data) return [];
 
   const map = new Map<string, CommunityBreakdownRow>();
   for (const row of data) {

@@ -6,8 +6,8 @@ const root = process.cwd();
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 describe("MVP core module boundary", () => {
-  const registry = read("src/app/config/productModuleRegistry.ts");
-  const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
+  const registry = read("src/shared/config/productModuleRegistry.ts");
+  const platformRegistry = read("src/shared/config/platformCapabilityRegistry.ts");
   const nearbyProviderScope = read("src/app/config/nearbyProviderScope.ts");
   const searchProviderScope = read("src/app/config/searchProviderScope.ts");
   const aiSearchIntentScope = read("src/app/config/aiSearchIntentScope.ts");
@@ -30,7 +30,7 @@ describe("MVP core module boundary", () => {
   const territorialLayout = read(
     "src/core/routing/components/TerritorialLayout.tsx",
   );
-  const lifecycleRegistry = read("src/app/config/lifecycleRegistry.ts");
+  const lifecycleRegistry = read("src/shared/config/lifecycleRegistry.ts");
   const launchScope = read("src/app/config/launchScope.ts");
   const presentationModules = read("src/app/config/modules.ts");
   const domainMapping = read("docs/02-domain/DOMAIN-MAPPING.md");

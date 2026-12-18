@@ -1,5 +1,3 @@
-import { supabase } from "@/integrations/supabase";
-import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { DriverModerationEventsService } from "@/core/mobility/services/runtime";
 
@@ -41,40 +39,37 @@ export class AdminDriverModerationService {
   static async getModerationRows(profileIds: string[]): Promise<Map<string, DriverModerationRow>> {
     if (profileIds.length === 0) return new Map<string, DriverModerationRow>();
 
-    try {
-      const [decisions, profileRows] = await Promise.all([
-        DriverModerationEventsService.listLatestDecisionsByDriverProfiles(profileIds),
-        profileService.getAccessibleProfilesByIds(profileIds) as Promise<DriverModerationRow[]>,
-      ]);
-      const profileById = new Map(profileRows.map((row) => [row.id, row]));
-      return new Map(
-        profileIds.map((profileId) => {
-          const decision = decisions.get(profileId);
-          const profile = profileById.get(profileId);
-          const row: DriverModerationRow = {
-            id: profileId,
-            // No decision is not the same as pending. The registration read model
-            // supplies driver_data.is_verified as the canonical fallback.
-            verification_status: decision
-              ? decision.action === "approved"
-                ? "verified"
-                : "rejected"
-              : null,
-            verification_rejection_reason:
-              decision?.action === "rejected" ? decision.reason : null,
-            is_suspended: profile?.is_suspended ?? false,
-            suspended_at: profile?.suspended_at ?? null,
-            suspended_until: profile?.suspended_until ?? null,
-            suspension_reason: profile?.suspension_reason ?? null,
-            updated_at: decision?.created_at ?? profile?.updated_at,
-          };
-          return [profileId, row];
-        }),
-      );
-    } catch (error) {
-      logger.warn("AdminDriverModerationService.getModerationRows", error);
-      return new Map<string, DriverModerationRow>();
-    }
+    // Erro de leitura propaga: mapa vazio faria motorista suspenso parecer
+    // ativo (is_suspended=false) e suspendedDrivers=0. Consumidores tratam.
+    const [decisions, profileRows] = await Promise.all([
+      DriverModerationEventsService.listLatestDecisionsByDriverProfiles(profileIds),
+      profileService.getAccessibleProfilesByIds(profileIds) as Promise<DriverModerationRow[]>,
+    ]);
+    const profileById = new Map(profileRows.map((row) => [row.id, row]));
+    return new Map(
+      profileIds.map((profileId) => {
+        const decision = decisions.get(profileId);
+        const profile = profileById.get(profileId);
+        const row: DriverModerationRow = {
+          id: profileId,
+          // No decision is not the same as pending. The registration read model
+          // supplies driver_data.is_verified as the canonical fallback.
+          verification_status: decision
+            ? decision.action === "approved"
+              ? "verified"
+              : "rejected"
+            : null,
+          verification_rejection_reason:
+            decision?.action === "rejected" ? decision.reason : null,
+          is_suspended: profile?.is_suspended ?? false,
+          suspended_at: profile?.suspended_at ?? null,
+          suspended_until: profile?.suspended_until ?? null,
+          suspension_reason: profile?.suspension_reason ?? null,
+          updated_at: decision?.created_at ?? profile?.updated_at,
+        };
+        return [profileId, row];
+      }),
+    );
   }
 
   static async getFallbackSuspensionHistory(
@@ -88,13 +83,10 @@ export class AdminDriverModerationService {
       suspension_reason?: string | null;
       updated_at?: string | null;
     };
-    let data: FallbackProfileRow | null = null;
-    try {
-      data = (await profileService.getAccessibleProfileById(driverProfileId)) as FallbackProfileRow | null;
-    } catch (error) {
-      logger.warn("AdminDriverModerationService.getFallbackSuspensionHistory", error);
-      return [];
-    }
+    // Erro de leitura propaga: [] faria historico de suspensao parecer vazio.
+    const data = (await profileService.getAccessibleProfileById(
+      driverProfileId,
+    )) as FallbackProfileRow | null;
     if (!data) {
       return [];
     }

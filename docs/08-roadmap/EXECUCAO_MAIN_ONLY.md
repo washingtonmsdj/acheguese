@@ -31,9 +31,9 @@ Código pós-MVP pode permanecer versionado quando possui owner claro e fronteir
 
 ## Autoridades de lifecycle
 
-- `src/app/config/productModuleRegistry.ts`: domínios de produto;
-- `src/app/config/platformCapabilityRegistry.ts`: capabilities horizontais;
-- `src/app/config/lifecycleRegistry.ts`: avaliação de dependências;
+- `src/shared/config/productModuleRegistry.ts`: domínios de produto;
+- `src/shared/config/platformCapabilityRegistry.ts`: capabilities horizontais;
+- `src/shared/config/lifecycleRegistry.ts`: avaliação de dependências;
 - scopes de providers na camada `app/config`: composição entre capability e domínios ativos.
 
 Regra permanente: **vertical de produto não é capability horizontal**. Pausar uma vertical remove seus providers; não transfere ownership e não pausa automaticamente Mapa, Nearby, Search, Messaging ou Notifications.

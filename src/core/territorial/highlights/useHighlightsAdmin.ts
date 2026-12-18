@@ -3,10 +3,15 @@
  *
  * Hook de gestão de destaques para uso exclusivo no admin.
  * Inclui listagem completa (inativos/expirados) e mutations com invalidação.
+ * Erro de leitura é exposto (erro ≠ vazio) e falha de mutation sem
+ * superfície própria (ativar/remover/reordenar) avisa via toast e
+ * ressincroniza a lista com o estado real.
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { territorialHighlightService } from './TerritorialHighlightService';
+import { getFriendlyErrorMessage } from '@/shared/utils/friendlyError';
 import type {
   HighlightQuery,
   CreateHighlightInput,
@@ -16,12 +21,15 @@ import type {
 const QK = (q: HighlightQuery) =>
   ['admin', 'highlights', q.territory_type, q.territory_ref_id] as const;
 
-export function useHighlightsAdmin(query: HighlightQuery) {
+export function useHighlightsAdmin(query: HighlightQuery, enabled = true) {
   const qc = useQueryClient();
 
   const list = useQuery({
     queryKey: QK(query),
     queryFn: () => territorialHighlightService.listAllForTerritory(query),
+    // Sem territorio selecionado nao ha o que listar: nao disparar query
+    // com ref vazio (erro/vazio falso na tela).
+    enabled: enabled && Boolean(query.territory_ref_id),
     staleTime: 0, // admin sempre fresco
   });
 
@@ -43,22 +51,39 @@ export function useHighlightsAdmin(query: HighlightQuery) {
     mutationFn: ({ id, status }: { id: string; status: HighlightStatus }) =>
       territorialHighlightService.setHighlightStatus(id, status),
     onSuccess: invalidate,
+    onError: (error) => {
+      toast.error(getFriendlyErrorMessage(error, 'Erro ao alterar o status do destaque'));
+      invalidate();
+    },
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => territorialHighlightService.deleteHighlight(id),
     onSuccess: invalidate,
+    onError: (error) => {
+      toast.error(getFriendlyErrorMessage(error, 'Erro ao remover o destaque'));
+      invalidate();
+    },
   });
 
   const reorder = useMutation({
     mutationFn: (items: Array<{ id: string; position: number }>) =>
       territorialHighlightService.reorderHighlights(items),
     onSuccess: invalidate,
+    onError: (error) => {
+      // Reordenação é batch de updates: falha pode ser parcial — avisa e
+      // recarrega a ordem real em vez de exibir a pretendida.
+      toast.error(getFriendlyErrorMessage(error, 'Erro ao reordenar os destaques'));
+      invalidate();
+    },
   });
 
   return {
     highlights: list.data ?? [],
+    hasData: list.data !== undefined,
     isLoading: list.isLoading,
+    error: list.error,
+    refetch: list.refetch,
     create,
     update,
     setStatus,

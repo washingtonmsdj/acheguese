@@ -12,7 +12,7 @@ describe("MVP persistent fixture quarantine", () => {
     "src/app/config/businessVerticalScope.ts",
   );
   const productModuleRegistry = read(
-    "src/app/config/productModuleRegistry.ts",
+    "src/shared/config/productModuleRegistry.ts",
   );
   const profileMigration = read(
     "supabase/migrations/20260921103912_quarantine_synthetic_public_profiles_mvp.sql",

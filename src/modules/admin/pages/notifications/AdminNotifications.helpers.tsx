@@ -9,14 +9,25 @@ export function formatNotificationType(type: string): string {
 }
 
 export function formatPercent(value: number, total: number): string {
-  if (total <= 0) return "0%";
+  // Sem denominador medido (ou contagem inconsistente) nao existe percentual:
+  // "0%" inventaria aderencia onde nada foi medido.
+  if (
+    !Number.isFinite(value) ||
+    !Number.isFinite(total) ||
+    total <= 0 ||
+    value < 0 ||
+    value > total
+  ) {
+    return "N/A";
+  }
   return `${Math.round((value / total) * 100)}%`;
 }
 
 export function getTypeCount(byType: Record<string, number> | undefined, type: string): number {
   if (!byType) return 0;
   const typeEntry = Object.entries(byType).find(([key]) => key === type);
-  return typeEntry ? Number(typeEntry[1]) : 0;
+  const count = typeEntry ? Number(typeEntry[1]) : 0;
+  return Number.isFinite(count) && count > 0 ? count : 0;
 }
 
 export function getPriorityBadge(priority: string) {

@@ -73,7 +73,7 @@ export type { AdminConversationData } from "./AdminMessagingService";
 export { adminNotificationsService } from "./AdminNotificationsService";
 export type { AdminNotificationRecord } from "./AdminNotificationsService";
 export { adminPromotionsService } from "./AdminPromotionsService";
-export { adminRolesService } from "./AdminRolesService";
+export { adminRolesService, ROLE_EXPIRING_WINDOW_DAYS } from "./AdminRolesService";
 export { adminSubscriptionsService } from "./AdminSubscriptionsService";
 export { adminVagasService } from "./AdminVagasService";
 export { adminProfileGovernanceService } from "./AdminProfileGovernanceService";

@@ -15,9 +15,9 @@ No corte atual do MVP:
 
 A ativação real é executável e pertence a:
 
-- `src/app/config/productModuleRegistry.ts`;
-- `src/app/config/platformCapabilityRegistry.ts`;
-- `src/app/config/lifecycleRegistry.ts`.
+- `src/shared/config/productModuleRegistry.ts`;
+- `src/shared/config/platformCapabilityRegistry.ts`;
+- `src/shared/config/lifecycleRegistry.ts`.
 
 Documentação não pode reativar domínio ou capability pausado nem criar uma autoridade paralela. Pausar um domínio também não pode desligar uma capability horizontal ativa.
 

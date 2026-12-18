@@ -31,6 +31,9 @@ interface DriverCancellationData {
 export function DriverCancellationMetrics() {
   const [drivers, setDrivers] = useState<DriverCancellationData[]>([]);
   const [loading, setLoading] = useState(true);
+  // Erro de carga nao pode virar painel zerado (0,0% / 0 suspensos como se
+  // fossem reais): sem dados confirmados, mostra erro honesto + retry.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     void loadDriversData();
@@ -38,6 +41,7 @@ export function DriverCancellationMetrics() {
 
   async function loadDriversData() {
     setLoading(true);
+    setLoadError(null);
     try {
       const driversData = await adminMobilityService.getDriversWithStats();
       const profileIds = driversData.map((driver) => driver.profile_id);
@@ -58,7 +62,7 @@ export function DriverCancellationMetrics() {
       setDrivers(rows);
     } catch (error) {
       logger.error("DriverCancellationMetrics.loadDriversData", error as Error);
-      toast.error("Erro ao carregar dados dos motoristas");
+      setLoadError("Erro ao carregar dados dos motoristas");
     } finally {
       setLoading(false);
     }
@@ -80,6 +84,10 @@ export function DriverCancellationMetrics() {
         driverProfileId,
       });
       toast.error("Erro ao remover suspensão");
+      // Sucesso parcial possivel (suspensao removida, evento de moderacao
+      // falhou): recarrega para o painel refletir o estado real em vez de
+      // continuar exibindo o motorista como suspenso.
+      await loadDriversData();
     }
   }
 
@@ -88,6 +96,22 @@ export function DriverCancellationMetrics() {
       <div className="flex items-center justify-center p-8">
         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-8 text-center">
+          <p className="font-semibold text-foreground">{loadError}</p>
+          <p className="text-sm text-muted-foreground">
+            As métricas de cancelamento não foram carregadas; nenhum valor é exibido até a leitura confirmar.
+          </p>
+          <Button size="sm" variant="outline" onClick={() => void loadDriversData()}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
@@ -100,9 +124,10 @@ export function DriverCancellationMetrics() {
     (sum, driver) => sum + driver.driverCancelledRideCount,
     0,
   );
+  // Sem corridas atribuidas nao ha taxa: 0,0% inventaria desempenho perfeito.
   const overallDriverCancellationRate = totalAssignedRides > 0
     ? (totalDriverCancellations / totalAssignedRides) * 100
-    : 0;
+    : null;
   const totalSuspensionEvents = drivers.reduce(
     (sum, driver) => sum + driver.suspensionCount,
     0,
@@ -118,7 +143,9 @@ export function DriverCancellationMetrics() {
               <TrendingDown className="h-4 w-4 text-blue-500" />
             </div>
             <div className="text-2xl font-bold text-blue-500">
-              {overallDriverCancellationRate.toFixed(1)}%
+              {overallDriverCancellationRate == null
+                ? "N/A"
+                : `${overallDriverCancellationRate.toFixed(1)}%`}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Canceladas pelo motorista / corridas atribuídas
@@ -256,6 +283,11 @@ export function DriverCancellationMetrics() {
             Ordenação informativa. Nenhum percentual nesta tela aplica suspensão automática.
           </p>
           <div className="space-y-2">
+            {drivers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhum motorista no read model administrativo.
+              </p>
+            ) : null}
             {drivers.map((driver) => (
               <div
                 key={driver.id}

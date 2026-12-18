@@ -30,6 +30,8 @@ vi.mock("@/shared/utils/logger", () => ({
 
 import {
   TerritorialAIService,
+  mergeTerritoryContentUpdate,
+  type TerritoryAIContent,
   type TerritoryAIContentUpdateInput,
 } from "./TerritorialAIService";
 
@@ -191,5 +193,82 @@ describe("TerritorialAIService", () => {
         action: "getAIContent",
       }),
     );
+  });
+});
+
+describe("mergeTerritoryContentUpdate (salvar nao apaga nao editado)", () => {
+  const current: TerritoryAIContent = {
+    territory_slug: "nordeste-de-amaralina",
+    territory_name: "Nordeste de Amaralina",
+    description: "Descricao real",
+    history: "Historia real",
+    demographics: {
+      estimated_population: 80000,
+      area_km2: 2.5,
+      density: "alta",
+      main_characteristics: ["comercio"],
+      infrastructure: ["escola", "posto"],
+      economy: "Economia real",
+    },
+    events: [
+      {
+        name: "Festa",
+        description: "Anual",
+        frequency: "anual",
+        category: "cultura",
+      },
+    ],
+    ai_generated_at: null,
+  };
+
+  it("preserva density/infrastructure e demais campos nao editados", () => {
+    const merged = mergeTerritoryContentUpdate(current, {
+      description: "Descricao nova",
+      demographics: { estimated_population: 81000 },
+    });
+    expect(merged.description).toBe("Descricao nova");
+    expect(merged.history).toBe("Historia real");
+    expect(merged.demographics).toEqual({
+      ...current.demographics,
+      estimated_population: 81000,
+    });
+    expect(merged.events).toEqual(current.events);
+  });
+
+  it("branco/undefined nao apaga texto, numero, economia nem caracteristicas", () => {
+    const merged = mergeTerritoryContentUpdate(current, {
+      description: "  ",
+      history: null,
+      demographics: {
+        estimated_population: undefined,
+        area_km2: undefined,
+        economy: "",
+        main_characteristics: [],
+      },
+    });
+    expect(merged.description).toBe("Descricao real");
+    expect(merged.history).toBe("Historia real");
+    expect(merged.demographics).toEqual(current.demographics);
+  });
+
+  it("remocao explicita de eventos e respeitada", () => {
+    expect(
+      mergeTerritoryContentUpdate(current, { events: [] }).events,
+    ).toEqual([]);
+  });
+
+  it("sem conteudo anterior, cria a partir da edicao", () => {
+    expect(
+      mergeTerritoryContentUpdate(null, {
+        description: "Nova",
+        demographics: { economy: "Pesca" },
+        events: [],
+      }),
+    ).toEqual({
+      description: "Nova",
+      history: null,
+      demographics: { economy: "Pesca" },
+      events: [],
+    });
   });
 });

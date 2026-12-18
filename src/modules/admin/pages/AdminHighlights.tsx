@@ -15,6 +15,7 @@ import { useTerritoryOptions } from '@/core/territorial/highlights/useTerritoryO
 import { HighlightForm } from '@/modules/admin/pages/HighlightForm';
 import type { TerritorialHighlight, HighlightQuery } from '@/core/territorial/highlights/types';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { AdminErrorState } from '@/core/admin/components/AdminErrorState';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -145,7 +146,12 @@ export default function AdminHighlights() {
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
 
   // Carrega territórios dinamicamente — sem hardcode
-  const { data: territories = [], isLoading: loadingTerritories } = useTerritoryOptions();
+  const {
+    data: territories = [],
+    isLoading: loadingTerritories,
+    error: territoriesError,
+    refetch: refetchTerritories,
+  } = useTerritoryOptions();
 
   const territory = territories.at(selectedIdx) ?? null;
   const query: HighlightQuery | null = territory
@@ -156,8 +162,13 @@ export default function AdminHighlights() {
       }
     : null;
 
-  const { highlights, isLoading, create, update, setStatus, remove, reorder } =
-    useHighlightsAdmin(query ?? { territory_type: 'location', territory_ref_id: '', only_valid: false });
+  const { highlights, hasData, isLoading, error, refetch, create, update, setStatus, remove, reorder } =
+    useHighlightsAdmin(
+      query ?? { territory_type: 'location', territory_ref_id: '', only_valid: false },
+      // Sem território selecionado não há leitura a fazer: não disparar
+      // listAll com ref vazio nem afirmar lista vazia.
+      !!territory,
+    );
 
   function handleMoveUp(idx: number) {
     if (idx === 0) return;
@@ -199,6 +210,7 @@ export default function AdminHighlights() {
         <Button
           size="sm"
           className="gap-1.5"
+          disabled={!territory || loadingTerritories || isLoading || !!error}
           onClick={() => { setEditing(null); setShowForm(true); }}
         >
           <Plus className="h-4 w-4" />
@@ -213,6 +225,12 @@ export default function AdminHighlights() {
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Carregando territórios...
           </div>
+        ) : territoriesError && territories.length === 0 ? (
+          <AdminErrorState
+            title="Falha ao carregar territórios"
+            description="Não foi possível ler os territórios — isso não significa que nenhum exista."
+            onRetry={() => void refetchTerritories()}
+          />
         ) : territories.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhum território disponível.</p>
         ) : (
@@ -234,8 +252,25 @@ export default function AdminHighlights() {
 
       {/* Lista */}
       <div className="space-y-2">
-        {isLoading ? (
+        {error && hasData ? (
+          <AdminErrorState
+            title="Falha ao atualizar os destaques"
+            description="A lista abaixo pode estar desatualizada."
+            onRetry={() => void refetch()}
+          />
+        ) : null}
+        {isLoading || loadingTerritories ? (
           <div className="text-sm text-muted-foreground py-8 text-center">Carregando...</div>
+        ) : error && !hasData ? (
+          <AdminErrorState
+            title="Falha ao carregar os destaques"
+            description="Não foi possível ler os destaques deste território — isso não significa que nenhum exista. Não crie um novo até a leitura confirmar."
+            onRetry={() => void refetch()}
+          />
+        ) : !territory ? (
+          <div className="text-sm text-muted-foreground py-8 text-center">
+            Selecione um território para ver os destaques.
+          </div>
         ) : highlights.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-muted/20 py-10 text-center text-sm text-muted-foreground">
             Nenhum destaque para este território.

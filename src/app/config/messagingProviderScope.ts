@@ -5,7 +5,7 @@ import {
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "./lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 
 /**
  * Mapa provider -> módulo do produto (lifecycle). Não é a lista de

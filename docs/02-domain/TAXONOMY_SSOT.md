@@ -6,9 +6,9 @@
 Este documento define como classificar código e documentação. Ele **não ativa**
 funcionalidades. O lifecycle executável pertence a:
 
-- `src/app/config/productModuleRegistry.ts` — domínios de produto;
-- `src/app/config/platformCapabilityRegistry.ts` — capabilities horizontais;
-- `src/app/config/lifecycleRegistry.ts` — resolução de dependências.
+- `src/shared/config/productModuleRegistry.ts` — domínios de produto;
+- `src/shared/config/platformCapabilityRegistry.ts` — capabilities horizontais;
+- `src/shared/config/lifecycleRegistry.ts` — resolução de dependências.
 
 ## 1. Unidades arquiteturais
 

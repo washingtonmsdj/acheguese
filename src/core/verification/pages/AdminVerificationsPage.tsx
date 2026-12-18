@@ -2,7 +2,7 @@
  * AdminVerificationsPage - Painel administrativo de verificacoes.
  */
 import { CheckCircle, Clock, ShieldOff, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   Card,
   CardContent,
@@ -28,6 +28,10 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { VerificationCard } from "@/core/verification/components/VerificationCard";
+import {
+  formatVerificationCount,
+  resolveVerificationTabState,
+} from "@/core/verification/pages/adminVerificationsListState";
 import { useVerifications } from "@/core/verification/hooks/useVerifications";
 import type { VerificationReviewItem } from "@/core/verification/types";
 
@@ -40,17 +44,85 @@ const INITIAL_CHECKLIST = {
   antiFraudReviewed: false,
 };
 
+
+type VerificationSection = ReturnType<
+  typeof useVerifications
+>["sections"]["pending"];
+
+function VerificationSectionContent({
+  section,
+  emptyMessage,
+  renderCard,
+}: {
+  section: VerificationSection;
+  emptyMessage: string;
+  renderCard: (verification: VerificationReviewItem) => ReactNode;
+}) {
+  if (section.state === "loading") {
+    return (
+      <div className="text-center py-12 text-muted-foreground">Carregando...</div>
+    );
+  }
+  if (section.state === "error") {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center space-y-4">
+          <p className="text-muted-foreground">
+            Nao foi possivel ler esta fila de verificacoes.
+          </p>
+          <Button type="button" variant="outline" onClick={() => void section.refetch()}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+  if (section.state === "empty") {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center text-muted-foreground">
+          {emptyMessage}
+        </CardContent>
+      </Card>
+    );
+  }
+  return (
+    <div className="grid gap-4">
+      {section.state === "stale" ? (
+        <Card>
+          <CardContent className="py-4 flex items-center justify-between gap-4">
+            <span className="text-sm text-muted-foreground">
+              Lista pode estar desatualizada: a atualizacao falhou.
+            </span>
+            <Button type="button" variant="outline" onClick={() => void section.refetch()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+      {section.items.map(renderCard)}
+      {section.hasNextPage ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={section.isFetchingNextPage}
+          onClick={() => void section.fetchNextPage()}
+        >
+          {section.isFetchingNextPage
+            ? "Carregando..."
+            : `Carregar mais (${section.items.length} de ${section.total ?? section.items.length})`}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function AdminVerificationsPage() {
   const {
-    pending,
-    approved,
-    rejected,
-    revoked,
+    sections,
     stats,
-    loadingPending,
-    loadingApproved,
-    loadingRejected,
-    loadingRevoked,
+    statsState,
+    refetchStats,
     isApproving,
     isRejecting,
     isRevoking,
@@ -90,8 +162,7 @@ export default function AdminVerificationsPage() {
     if (!allChecklistDone) return;
 
     if (reviewMode === "approve") {
-      approve(target.id);
-      closeReview();
+      approve(target.id, { onSuccess: closeReview });
       return;
     }
 
@@ -99,12 +170,18 @@ export default function AdminVerificationsPage() {
     if (normalizedReason.length < 10) return;
 
     if (reviewMode === "reject") {
-      reject({ verificationId: target.id, reason: normalizedReason });
+      reject(
+        { verificationId: target.id, reason: normalizedReason },
+        { onSuccess: closeReview },
+      );
     } else {
-      revoke({ verificationId: target.id, reason: normalizedReason });
+      revoke(
+        { verificationId: target.id, reason: normalizedReason },
+        { onSuccess: closeReview },
+      );
     }
-    closeReview();
   }
+
 
   return (
     <div className="container mx-auto p-6 max-w-6xl">
@@ -115,6 +192,21 @@ export default function AdminVerificationsPage() {
         </p>
       </div>
 
+      {statsState === "error" || statsState === "stale" ? (
+        <Card className="mb-6">
+          <CardContent className="py-4 flex items-center justify-between gap-4">
+            <span className="text-sm text-muted-foreground">
+              {statsState === "error"
+                ? "Nao foi possivel ler as estatisticas de verificacao."
+                : "Estatisticas podem estar desatualizadas: a atualizacao falhou."}
+            </span>
+            <Button type="button" variant="outline" onClick={() => void refetchStats()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -122,7 +214,7 @@ export default function AdminVerificationsPage() {
             <Clock className="h-4 w-4 text-amber-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.pending || 0}</div>
+            <div className="text-2xl font-bold">{stats ? stats.pending : "—"}</div>
           </CardContent>
         </Card>
 
@@ -132,7 +224,7 @@ export default function AdminVerificationsPage() {
             <ShieldOff className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.revoked || 0}</div>
+            <div className="text-2xl font-bold">{stats ? stats.revoked : "—"}</div>
           </CardContent>
         </Card>
 
@@ -142,7 +234,7 @@ export default function AdminVerificationsPage() {
             <CheckCircle className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.approved || 0}</div>
+            <div className="text-2xl font-bold">{stats ? stats.approved : "—"}</div>
           </CardContent>
         </Card>
 
@@ -152,7 +244,7 @@ export default function AdminVerificationsPage() {
             <Users className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.rejected || 0}</div>
+            <div className="text-2xl font-bold">{stats ? stats.rejected : "—"}</div>
           </CardContent>
         </Card>
 
@@ -162,130 +254,101 @@ export default function AdminVerificationsPage() {
             <Users className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.total || 0}</div>
+            <div className="text-2xl font-bold">{stats ? stats.total : "—"}</div>
           </CardContent>
         </Card>
       </div>
+
+      {statsState === "error" ? (
+        <div className="mb-6 flex items-center gap-3 text-sm">
+          <p className="text-destructive">
+            Nao foi possivel carregar os totais de verificacoes.
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void refetchStats()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
 
       <Tabs defaultValue="pending" className="space-y-4">
         <TabsList>
           <TabsTrigger value="pending" className="gap-2">
             <Clock className="h-4 w-4" />
-            Pendentes ({pending.length})
+            Pendentes ({sections.pending.total ?? "—"})
           </TabsTrigger>
           <TabsTrigger value="approved" className="gap-2">
             <CheckCircle className="h-4 w-4" />
-            Aprovados ({approved.length})
+            Aprovados ({sections.approved.total ?? "—"})
           </TabsTrigger>
           <TabsTrigger value="rejected" className="gap-2">
             <Users className="h-4 w-4" />
-            Rejeitados ({rejected.length})
+            Rejeitados ({sections.rejected.total ?? "—"})
           </TabsTrigger>
           <TabsTrigger value="revoked" className="gap-2">
             <ShieldOff className="h-4 w-4" />
-            Revogados ({revoked.length})
+            Revogados ({sections.revoked.total ?? "—"})
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="space-y-4">
-          {loadingPending ? (
-            <div className="text-center py-12 text-muted-foreground">
-              Carregando...
-            </div>
-          ) : pending.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                Nenhuma verificacao pendente no momento.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {pending.map((verification) => (
-                <VerificationCard
-                  key={verification.id}
-                  verification={verification}
-                  onApprove={() => openReview(verification, "approve")}
-                  onReject={() => openReview(verification, "reject")}
-                  isApproving={isApproving}
-                  isRejecting={isRejecting}
-                />
-              ))}
-            </div>
-          )}
+          <VerificationSectionContent
+            section={sections.pending}
+            emptyMessage="Nenhuma verificacao pendente no momento."
+            renderCard={(verification) => (
+              <VerificationCard
+                key={verification.id}
+                verification={verification}
+                onApprove={() => openReview(verification, "approve")}
+                onReject={() => openReview(verification, "reject")}
+                isApproving={isApproving}
+                isRejecting={isRejecting}
+              />
+            )}
+          />
         </TabsContent>
 
         <TabsContent value="approved" className="space-y-4">
-          {loadingApproved ? (
-            <div className="text-center py-12 text-muted-foreground">
-              Carregando...
-            </div>
-          ) : approved.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                Nenhum perfil verificado ainda.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {approved.map((verification) => (
-                <VerificationCard
-                  key={verification.id}
-                  verification={verification}
-                  onRevoke={() => openReview(verification, "revoke")}
-                  isRevoking={isRevoking}
-                  showActions={false}
-                />
-              ))}
-            </div>
-          )}
+          <VerificationSectionContent
+            section={sections.approved}
+            emptyMessage="Nenhum perfil verificado ainda."
+            renderCard={(verification) => (
+              <VerificationCard
+                key={verification.id}
+                verification={verification}
+                onRevoke={() => openReview(verification, "revoke")}
+                isRevoking={isRevoking}
+                showActions={false}
+              />
+            )}
+          />
         </TabsContent>
 
         <TabsContent value="rejected" className="space-y-4">
-          {loadingRejected ? (
-            <div className="text-center py-12 text-muted-foreground">
-              Carregando...
-            </div>
-          ) : rejected.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                Nenhum perfil rejeitado.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {rejected.map((verification) => (
-                <VerificationCard
-                  key={verification.id}
-                  verification={verification}
-                  showActions={false}
-                />
-              ))}
-            </div>
-          )}
+          <VerificationSectionContent
+            section={sections.rejected}
+            emptyMessage="Nenhum perfil rejeitado."
+            renderCard={(verification) => (
+              <VerificationCard
+                key={verification.id}
+                verification={verification}
+                showActions={false}
+              />
+            )}
+          />
         </TabsContent>
 
         <TabsContent value="revoked" className="space-y-4">
-          {loadingRevoked ? (
-            <div className="text-center py-12 text-muted-foreground">
-              Carregando...
-            </div>
-          ) : revoked.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                Nenhuma verificacao revogada.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {revoked.map((verification) => (
-                <VerificationCard
-                  key={verification.id}
-                  verification={verification}
-                  showActions={false}
-                />
-              ))}
-            </div>
-          )}
+          <VerificationSectionContent
+            section={sections.revoked}
+            emptyMessage="Nenhuma verificacao revogada."
+            renderCard={(verification) => (
+              <VerificationCard
+                key={verification.id}
+                verification={verification}
+                showActions={false}
+              />
+            )}
+          />
         </TabsContent>
       </Tabs>
 

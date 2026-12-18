@@ -1,6 +1,4 @@
-import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
-import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import {
   ADMIN_USER_REPORT_STATUS,
@@ -18,7 +16,8 @@ export interface UserReport {
   description: string;
   severity: "low" | "medium" | "high" | "critical";
   status: AdminUserReportStatus;
-  reporter_name: string;
+  /** null quando o perfil denunciante não resolve — nunca nome inventado. */
+  reporter_name: string | null;
   created_at: string;
 }
 
@@ -57,8 +56,6 @@ type RideReportRow = {
   reporter_profile_id: string | null;
 };
 
-const MISSING_TABLE_ERROR_CODES = new Set(["42P01", "PGRST116", "PGRST205"]);
-
 const REPORTS_PAGE_SIZE = 1000;
 
 type ReportRowsQuery = PromiseLike<{
@@ -70,9 +67,12 @@ type ReportRowsQuery = PromiseLike<{
 
 // Onda 19: pagina com `.range()` ate esgotar cada consulta de
 // denuncias — sem o teto silencioso de 1000 linhas por consulta
-// do PostgREST. Erro em qualquer pagina devolve data null +
-// error, a postura que o chamador ja tratava (lista vazia) —
-// nada de lista parcial disfarcada de completa.
+// do PostgREST. Onda 289A: erro em qualquer pagina/consulta
+// LANCA (erro != "sem denuncias"): a tela de detalhe alimenta
+// score de risco a partir destas listas, entao lista vazia por
+// falha de leitura afirmava risco baixo sem prova. Tabela
+// ausente idem — ride_reports e obrigatoria (AdminOperacoes),
+// nao opcional. Nada de lista parcial disfarcada de completa.
 async function fetchAllRideReportRows(
   buildQuery: () => ReportRowsQuery,
 ): Promise<{ data: RideReportRow[] | null; error: unknown }> {
@@ -91,16 +91,6 @@ async function fetchAllRideReportRows(
     if (page.length < REPORTS_PAGE_SIZE) return { data: rows, error: null };
     from += REPORTS_PAGE_SIZE;
   }
-}
-
-function isMissingTableError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-
-  const { code, message, details } = getErrorDetails(error);
-  if (code && MISSING_TABLE_ERROR_CODES.has(code)) return true;
-
-  const text = `${message} ${details}`.toLowerCase();
-  return text.includes("does not exist") || text.includes("relation");
 }
 
 function normalizeSeverity(value: string | null | undefined): UserReport["severity"] {
@@ -125,8 +115,9 @@ function toUserReport(row: RideReportRow, namesByProfileId: Map<string, string>)
     description: row.description || "",
     severity: normalizeSeverity(row.severity),
     status: normalizeStatus(row.status),
-    reporter_name:
-      (row.reporter_profile_id && namesByProfileId.get(row.reporter_profile_id)) || "Usuario",
+    reporter_name: row.reporter_profile_id
+      ? (namesByProfileId.get(row.reporter_profile_id) ?? null)
+      : null,
     created_at: row.reported_at || row.created_at || new Date().toISOString(),
   };
 }
@@ -273,27 +264,29 @@ export class AdminUserDetailService {
         ),
       ]);
 
-    const reportErrors = [
-      reportsMadeResult.error,
-      reportsReceivedAsPassengerResult.error,
-      reportsReceivedAsDriverResult.error,
-    ].filter(Boolean);
-
-    if (reportErrors.length > 0) {
-      const hasOnlyMissingTableErrors = reportErrors.every((item) => isMissingTableError(item));
-      if (!hasOnlyMissingTableErrors) {
-        logger.warn("AdminUserDetailService.loadRideReports", reportErrors);
-      }
+    const reportError =
+      reportsMadeResult.error ??
+      reportsReceivedAsPassengerResult.error ??
+      reportsReceivedAsDriverResult.error;
+    if (reportError) {
+      const message =
+        typeof reportError === "object" &&
+        reportError !== null &&
+        "message" in reportError &&
+        typeof (reportError as { message?: unknown }).message === "string"
+          ? (reportError as { message: string }).message
+          : "Falha ao carregar denuncias do usuario";
+      throw new Error(message);
     }
 
-    const reportsMadeRows = ((reportsMadeResult.data || []) as RideReportRow[]) ?? [];
+    const reportsMadeRows = reportsMadeResult.data ?? [];
     const receivedRowsMap = new Map<string, RideReportRow>();
 
-    for (const row of ((reportsReceivedAsPassengerResult.data || []) as RideReportRow[]) ?? []) {
+    for (const row of reportsReceivedAsPassengerResult.data ?? []) {
       if (row?.id) receivedRowsMap.set(row.id, row);
     }
 
-    for (const row of ((reportsReceivedAsDriverResult.data || []) as RideReportRow[]) ?? []) {
+    for (const row of reportsReceivedAsDriverResult.data ?? []) {
       if (row?.id) receivedRowsMap.set(row.id, row);
     }
 
@@ -321,17 +314,17 @@ export class AdminUserDetailService {
   private static async loadReporterNames(profileIds: string[]): Promise<Map<string, string>> {
     if (profileIds.length === 0) return new Map<string, string>();
 
-    let data: Array<{ id: string; name?: string | null }> = [];
-    try {
-      data = (await profileService.getAccessibleProfilesByIds(profileIds)) as Array<{ id: string; name?: string | null }>;
-    } catch (error) {
-      logger.warn("AdminUserDetailService.loadReporterNames", error);
-      return new Map<string, string>();
-    }
+    // Erro ao resolver nomes propaga: mapa vazio viraria
+    // reporter_name inventado em toda denuncia da tela.
+    const data = (await profileService.getAccessibleProfilesByIds(
+      profileIds,
+    )) as Array<{ id: string; name?: string | null }>;
 
     const names = new Map<string, string>();
-    for (const item of (data || []) as Array<{ id: string; name?: string | null }>) {
-      names.set(item.id, item.name || "Usuario");
+    for (const item of data ?? []) {
+      if (typeof item.name === "string" && item.name.length > 0) {
+        names.set(item.id, item.name);
+      }
     }
     return names;
   }

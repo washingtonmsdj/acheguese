@@ -31,6 +31,9 @@ interface AdminNotificationsSidePanelsProps {
   settingsError: boolean;
   channelError: boolean;
   templateError: boolean;
+  statsLoading: boolean;
+  settingsLoading: boolean;
+  channelLoading: boolean;
   templateLoading: boolean;
   onRetryStats: () => void;
   onRetrySettings: () => void;
@@ -47,12 +50,18 @@ export function AdminNotificationsSidePanels({
   settingsError,
   channelError,
   templateError,
+  statsLoading,
+  settingsLoading,
+  channelLoading,
   templateLoading,
   onRetryStats,
   onRetrySettings,
   onRetryChannel,
   onRetryTemplate,
 }: AdminNotificationsSidePanelsProps) {
+  const statsPending = statsLoading;
+  const settingsPending = settingsLoading || (!settingsError && !settingsStats);
+  const channelPending = channelLoading || (!channelError && !channelStats);
   return (
     <div className="space-y-4">
       <AdminSectionCard
@@ -68,6 +77,8 @@ export function AdminNotificationsSidePanels({
           />
         ) : (
           <AdminDataState
+            loading={statsPending}
+            loadingLabel="Carregando distribuicao por tipo..."
             isEmpty={!topTypes.length}
             emptyTitle="Sem dados de tipos"
             emptyDescription="Ainda nao ha distribuicao suficiente para leitura administrativa."
@@ -96,14 +107,18 @@ export function AdminNotificationsSidePanels({
             description="O agregado de `user_notification_settings` nao ficou disponivel para leitura administrativa."
             onRetry={onRetrySettings}
           />
+        ) : settingsPending ? (
+          <AdminDataState loading loadingLabel="Carregando preferencias...">
+            <></>
+          </AdminDataState>
         ) : (
           <>
-            <PreferencePercent label="Email ativo" value={settingsStats?.emailEnabled || 0} total={settingsStats?.totalUsersWithSettings || 0} />
-            <PreferencePercent label="Push ativo" value={settingsStats?.pushEnabled || 0} total={settingsStats?.totalUsersWithSettings || 0} />
-            <PreferencePercent label="Weekly digest" value={settingsStats?.weeklyDigestEnabled || 0} total={settingsStats?.totalUsersWithSettings || 0} />
-            <PreferencePercent label="Novas mensagens" value={settingsStats?.newMessagesEnabled || 0} total={settingsStats?.totalUsersWithSettings || 0} />
-            <PreferencePercent label="Updates de comunidade" value={settingsStats?.communityUpdatesEnabled || 0} total={settingsStats?.totalUsersWithSettings || 0} />
-            <PreferencePercent label="Updates de business" value={settingsStats?.businessUpdatesEnabled || 0} total={settingsStats?.totalUsersWithSettings || 0} />
+            <PreferencePercent label="Email ativo" value={settingsStats?.emailEnabled ?? 0} total={settingsStats?.totalUsersWithSettings ?? 0} />
+            <PreferencePercent label="Push ativo" value={settingsStats?.pushEnabled ?? 0} total={settingsStats?.totalUsersWithSettings ?? 0} />
+            <PreferencePercent label="Weekly digest" value={settingsStats?.weeklyDigestEnabled ?? 0} total={settingsStats?.totalUsersWithSettings ?? 0} />
+            <PreferencePercent label="Novas mensagens" value={settingsStats?.newMessagesEnabled ?? 0} total={settingsStats?.totalUsersWithSettings ?? 0} />
+            <PreferencePercent label="Updates de comunidade" value={settingsStats?.communityUpdatesEnabled ?? 0} total={settingsStats?.totalUsersWithSettings ?? 0} />
+            <PreferencePercent label="Updates de business" value={settingsStats?.businessUpdatesEnabled ?? 0} total={settingsStats?.totalUsersWithSettings ?? 0} />
           </>
         )}
       </AdminSectionCard>
@@ -119,13 +134,17 @@ export function AdminNotificationsSidePanels({
             description="A governanca de canais (push/e-mail) nao respondeu nesta tentativa."
             onRetry={onRetryChannel}
           />
+        ) : channelPending ? (
+          <AdminDataState loading loadingLabel="Carregando canais de entrega...">
+            <></>
+          </AdminDataState>
         ) : (
           <>
-            <MetricRow label="Total de subscriptions push" value={channelStats?.totalPushSubscriptions || 0} />
-            <MetricRow label="Usuarios com push" value={channelStats?.usersWithPushSubscriptions || 0} />
-            <MetricRow label="E-mails enviados (24h)" value={channelStats?.emailSent24h || 0} />
-            <MetricRow label="E-mails entregues (24h)" value={channelStats?.emailDelivered24h || 0} badgeClassName="bg-emerald-600 hover:bg-emerald-600" />
-            <MetricRow label="E-mails com falha (24h)" value={channelStats?.emailFailed24h || 0} destructive />
+            <MetricRow label="Total de subscriptions push" value={channelStats?.totalPushSubscriptions ?? 0} />
+            <MetricRow label="Usuarios com push" value={channelStats?.usersWithPushSubscriptions ?? 0} />
+            <MetricRow label="E-mails enviados (24h)" value={channelStats?.emailSent24h ?? 0} />
+            <MetricRow label="E-mails entregues (24h)" value={channelStats?.emailDelivered24h ?? 0} badgeClassName="bg-emerald-600 hover:bg-emerald-600" />
+            <MetricRow label="E-mails com falha (24h)" value={channelStats?.emailFailed24h ?? 0} destructive />
           </>
         )}
       </AdminSectionCard>

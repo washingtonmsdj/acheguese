@@ -3,9 +3,9 @@
 > Contrato arquitetural para ativação/pausa do Achegue-se.
 >
 > **Owners executáveis:**
-> - domínios: `src/app/config/productModuleRegistry.ts`;
-> - capabilities horizontais: `src/app/config/platformCapabilityRegistry.ts`;
-> - avaliação cruzada de dependências: `src/app/config/lifecycleRegistry.ts`.
+> - domínios: `src/shared/config/productModuleRegistry.ts`;
+> - capabilities horizontais: `src/shared/config/platformCapabilityRegistry.ts`;
+> - avaliação cruzada de dependências: `src/shared/config/lifecycleRegistry.ts`.
 >
 > Este documento explica as regras; os registries são a autoridade runtime.
 

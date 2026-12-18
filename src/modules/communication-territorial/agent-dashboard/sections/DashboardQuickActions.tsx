@@ -6,8 +6,7 @@ import {
   BarChart3, 
   MapPin, 
   Calendar,
-  Users,
-  Plus
+  Users
 } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import type { DashboardChannelView, DashboardView } from "../../types/agentDashboardViewModels";
@@ -18,7 +17,7 @@ interface DashboardQuickActionsProps {
   onViewChange: (view: DashboardView) => void;
 }
 
-export function DashboardQuickActions({ channel, activeView, onViewChange }: DashboardQuickActionsProps) {
+export function DashboardQuickActions({ activeView, onViewChange }: DashboardQuickActionsProps) {
   const views: Array<{ id: DashboardView; label: string; icon: typeof LayoutDashboard }> = [
     { id: "overview", label: "Visão Geral", icon: LayoutDashboard },
     { id: "publications", label: "Publicações", icon: FileText },
@@ -59,14 +58,6 @@ export function DashboardQuickActions({ channel, activeView, onViewChange }: Das
         {/* Gradient fade nas bordas em mobile */}
         <div className="pointer-events-none absolute left-0 top-0 bottom-2 w-4 bg-gradient-to-r from-background to-transparent sm:hidden" />
         <div className="pointer-events-none absolute right-0 top-0 bottom-2 w-4 bg-gradient-to-l from-background to-transparent sm:hidden" />
-      </div>
-
-      {/* Primary Action - Fixo no mobile */}
-      <div className="sm:hidden">
-        <Button className="w-full gap-2 shadow-lg">
-          <Plus className="h-4 w-4" />
-          Nova Publicação
-        </Button>
       </div>
     </div>
   );

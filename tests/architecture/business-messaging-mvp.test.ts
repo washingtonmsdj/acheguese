@@ -31,7 +31,7 @@ const cta = read(
 const companyPage = read("src/app/pages/EmpresaDetailLandingPage.tsx");
 const appRoutes = read("src/app/routes/sections/AppLayoutRoutes.tsx");
 const activeLazyImports = read("src/app/routes/activeLazyImports.ts");
-const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
+const platformRegistry = read("src/shared/config/platformCapabilityRegistry.ts");
 const realtimeRegistry = read("src/core/realtime/config/realtimeRegistry.ts");
 const advisorResidualRegister = JSON.parse(
   read("docs/09-reference/governance/security/SUPABASE_ADVISOR_RESIDUALS.json"),

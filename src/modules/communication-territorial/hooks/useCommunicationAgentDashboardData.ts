@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { communicationTerritorialGateway } from "../services";
 import type {
@@ -9,10 +9,15 @@ import type {
 
 const communicationDashboardQueryKey = "communication-dashboard";
 
+/**
+ * Erro de leitura nunca vira "vazio": channelsError/dataError sao expostos
+ * para a pagina mostrar erro + retry, e isLoading cobre tambem os dados do
+ * canal selecionado (sem flash de lista vazia enquanto carrega).
+ */
 export function useCommunicationAgentDashboardData(channelSlug?: string) {
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
 
-  const { data: channels, isLoading: channelsLoading } = useQuery<DashboardChannelView[]>({
+  const channelsQuery = useQuery<DashboardChannelView[]>({
     queryKey: [communicationDashboardQueryKey, "channels"],
     queryFn: async () => {
       const realChannels = await communicationTerritorialGateway.listManagedChannels();
@@ -27,19 +32,9 @@ export function useCommunicationAgentDashboardData(channelSlug?: string) {
       );
     },
   });
+  const channels = channelsQuery.data;
 
-  const { data: channelData, isLoading: channelLoading } = useQuery({
-    queryKey: [communicationDashboardQueryKey, "channel", selectedChannelId],
-    queryFn: () => {
-      if (!selectedChannelId) return null;
-      const channel = channels?.find((item) => item.id === selectedChannelId);
-      if (!channel) return null;
-      return communicationTerritorialGateway.getChannelPublicPage(channel.slug);
-    },
-    enabled: !!selectedChannelId && !!channels,
-  });
-
-  const { data: territories } = useQuery<DashboardTerritoryView[]>({
+  const territoriesQuery = useQuery<DashboardTerritoryView[]>({
     queryKey: [communicationDashboardQueryKey, "territories", selectedChannelId],
     queryFn: async () => {
       if (!selectedChannelId) return [];
@@ -48,15 +43,13 @@ export function useCommunicationAgentDashboardData(channelSlug?: string) {
         (territory): DashboardTerritoryView => ({
           id: territory.id,
           name: territory.location?.name ?? "Território",
-          city: "",
-          state: "",
         }),
       );
     },
     enabled: !!selectedChannelId,
   });
 
-  const { data: publications } = useQuery<DashboardPublicationView[]>({
+  const publicationsQuery = useQuery<DashboardPublicationView[]>({
     queryKey: [communicationDashboardQueryKey, "publications", selectedChannelId],
     queryFn: async () => {
       if (!selectedChannelId) return [];
@@ -79,7 +72,7 @@ export function useCommunicationAgentDashboardData(channelSlug?: string) {
     enabled: !!selectedChannelId,
   });
 
-  const { data: drafts } = useQuery<DashboardPublicationView[]>({
+  const draftsQuery = useQuery<DashboardPublicationView[]>({
     queryKey: [communicationDashboardQueryKey, "drafts", selectedChannelId],
     queryFn: async () => {
       if (!selectedChannelId) return [];
@@ -103,7 +96,22 @@ export function useCommunicationAgentDashboardData(channelSlug?: string) {
   });
 
   const selectedChannel = channels?.find((channel) => channel.id === selectedChannelId);
-  const isLoading = channelsLoading || channelLoading;
+  const dataLoading =
+    !!selectedChannelId &&
+    (territoriesQuery.isLoading || publicationsQuery.isLoading || draftsQuery.isLoading);
+  const isLoading = channelsQuery.isLoading || dataLoading;
+  const dataError = territoriesQuery.error ?? publicationsQuery.error ?? draftsQuery.error;
+
+  const refetchAll = useCallback(() => {
+    void channelsQuery.refetch();
+    if (selectedChannelId) {
+      void territoriesQuery.refetch();
+      void publicationsQuery.refetch();
+      void draftsQuery.refetch();
+    }
+    // refetch e estavel por query; selectedChannelId decide o escopo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedChannelId]);
 
   useEffect(() => {
     if (!channels || channels.length === 0) {
@@ -130,11 +138,13 @@ export function useCommunicationAgentDashboardData(channelSlug?: string) {
 
   return {
     channels,
-    channelsLoading,
-    channelData,
-    territories,
-    publications,
-    drafts,
+    channelsLoading: channelsQuery.isLoading,
+    channelsError: channelsQuery.error,
+    territories: territoriesQuery.data,
+    publications: publicationsQuery.data,
+    drafts: draftsQuery.data,
+    dataError,
+    refetchAll,
     selectedChannel,
     selectedChannelId,
     setSelectedChannelId,

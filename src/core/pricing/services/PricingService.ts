@@ -40,6 +40,7 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   maybeSingle(): Promise<SingleQueryPayload<TRow>>;
   or(filters: string): TableClient<TRow>;
   order(column: string, options?: { ascending?: boolean }): TableClient<TRow>;
+  range(from: number, to: number): TableClient<TRow>;
   select(columns?: string): TableClient<TRow>;
   single(): Promise<SingleQueryPayload<TRow>>;
   update(values: Record<string, unknown>): TableClient<TRow>;
@@ -339,20 +340,31 @@ export class PricingService {
 
   async listRules(includeInactive = false): Promise<PricingRule[]> {
     try {
-      let query = this.db
-        .from<PricingRuleWithRelationsRow>("pricing_rules")
-        .select(`
+      // Leitura exaustiva (onda 294A): sem paginação o PostgREST truncava
+      // em 1000 linhas e o painel admin afirmava a lista parcial como
+      // completa. Erro em qualquer página rejeita — nunca devolve parcial.
+      const PAGE_SIZE = 1000;
+      const rows: PricingRuleWithRelationsRow[] = [];
+      for (let from = 0; ; from += PAGE_SIZE) {
+        let query = this.db
+          .from<PricingRuleWithRelationsRow>("pricing_rules")
+          .select(`
           *,
           peak_hour_multipliers:pricing_peak_hour_multipliers(*),
           additional_fees:pricing_additional_fees(*)
         `)
-        .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
 
-      if (!includeInactive) query = query.eq("is_active", true);
-      const { data, error } = await query;
-      if (error) throw error;
+        if (!includeInactive) query = query.eq("is_active", true);
+        const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        const page = data || [];
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) break;
+      }
 
-      return (data || []).map((item) =>
+      return rows.map((item) =>
         this.mapToRule(
           item,
           item.peak_hour_multipliers || [],

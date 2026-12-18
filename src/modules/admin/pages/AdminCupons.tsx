@@ -6,7 +6,6 @@ import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
 import { adminCouponsService } from "@/core/admin";
 import type { CouponData } from "@/core/admin";
 import { Button } from "@/shared/components/ui/button";
-import { formatBrl } from "@/shared/utils/currency";
 import { Input } from "@/shared/components/ui/input";
 import {
   Table,
@@ -35,6 +34,10 @@ import { Badge } from "@/shared/components/ui/badge";
 import { toast } from "@/shared/components/ui/use-toast";
 import { useConfirmActionDialog } from "@/shared/hooks/useConfirmActionDialog";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  formatCouponValidade,
+  resolveAdminCouponStatus,
+} from "./adminCuponsStatus";
 
 export default function AdminCupons() {
   const { canModerate, isChecking } = useAdminGuard();
@@ -46,7 +49,7 @@ export default function AdminCupons() {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [selectedCoupon, setSelectedCoupon] = useState<CouponData | null>(null);
 
-  const { data: couponsData, isLoading, error } = useQuery({
+  const { data: couponsData, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-coupons", page, search, statusFilter],
     queryFn: () =>
       adminCouponsService.getAllCoupons({
@@ -110,11 +113,6 @@ export default function AdminCupons() {
     deleteMutation.mutate(coupon.id);
   };
 
-  const formatDate = (dateString: string) => {
-    if (!dateString) return "-";
-    return new Date(dateString).toLocaleDateString("pt-BR");
-  };
-
   return (
     <div className="min-h-screen bg-background p-4 text-foreground md:p-6">
       <div className="mx-auto max-w-7xl">
@@ -159,6 +157,7 @@ export default function AdminCupons() {
                   <SelectItem value="all">Todos os status</SelectItem>
                   <SelectItem value="active">Ativo</SelectItem>
                   <SelectItem value="inactive">Inativo</SelectItem>
+                  <SelectItem value="expired">Vencido</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -172,12 +171,24 @@ export default function AdminCupons() {
                 Carregando...
               </div>
             ) : error ? (
-              <div className="p-8 text-center text-destructive" role="alert">
-                Erro ao carregar cupons
+              <div className="space-y-4 p-8 text-center" role="alert">
+                <p className="text-destructive">Erro ao carregar cupons</p>
+                <Button size="sm" variant="outline" onClick={() => void refetch()}>
+                  Tentar novamente
+                </Button>
               </div>
             ) : !couponsData?.data || couponsData.data.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground">
-                Nenhum cupom encontrado
+              <div className="space-y-4 p-8 text-center text-muted-foreground">
+                <p>
+                  {couponsData && couponsData.total > 0
+                    ? "Nenhum cupom nesta página"
+                    : "Nenhum cupom encontrado"}
+                </p>
+                {couponsData && couponsData.total > 0 && page > 1 ? (
+                  <Button size="sm" variant="outline" onClick={() => setPage(1)}>
+                    Voltar à primeira página
+                  </Button>
+                ) : null}
               </div>
             ) : (
               <>
@@ -219,23 +230,34 @@ export default function AdminCupons() {
                           {coupon.tipo_desconto || "-"}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {formatDate(coupon.validade)}
+                          {formatCouponValidade(coupon.validade)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {coupon.usos_count || 0}
-                          {coupon.max_usos ? ` / ${coupon.max_usos}` : null}
+                          {coupon.usos_count ?? 0}
+                          {coupon.max_usos != null ? ` / ${coupon.max_usos}` : null}
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            variant={coupon.is_active ? "default" : "secondary"}
-                            className={
-                              coupon.is_active
-                                ? "bg-success text-success-foreground hover:bg-success/90"
-                                : undefined
-                            }
-                          >
-                            {coupon.is_active ? "Ativo" : "Inativo"}
-                          </Badge>
+                          {(() => {
+                            const status = resolveAdminCouponStatus(coupon);
+                            return (
+                              <Badge
+                                variant={
+                                  status.tone === "blocked"
+                                    ? "destructive"
+                                    : status.tone === "active"
+                                      ? "default"
+                                      : "secondary"
+                                }
+                                className={
+                                  status.tone === "active"
+                                    ? "bg-success text-success-foreground hover:bg-success/90"
+                                    : undefined
+                                }
+                              >
+                                {status.label}
+                              </Badge>
+                            );
+                          })()}
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-2">
@@ -293,7 +315,7 @@ export default function AdminCupons() {
                           Math.min(couponsData.totalPages, currentPage + 1),
                         )
                       }
-                      disabled={page === couponsData.totalPages}
+                      disabled={page >= couponsData.totalPages}
                     >
                       Próxima
                     </Button>
@@ -335,23 +357,19 @@ export default function AdminCupons() {
                   />
                   <CouponDetail
                     label="Validade"
-                    value={formatDate(selectedCoupon.validade)}
+                    value={formatCouponValidade(selectedCoupon.validade)}
                   />
                   <CouponDetail
                     label="Usos"
-                    value={`${selectedCoupon.usos_count || 0}${selectedCoupon.max_usos ? ` / ${selectedCoupon.max_usos}` : ""}`}
+                    value={`${selectedCoupon.usos_count ?? 0}${selectedCoupon.max_usos != null ? ` / ${selectedCoupon.max_usos}` : ""}`}
                   />
                   <CouponDetail
-                    label="Valor mínimo"
-                    value={
-                      selectedCoupon.valor_minimo
-                        ? formatBrl(selectedCoupon.valor_minimo)
-                        : "-"
-                    }
+                    label="Título"
+                    value={selectedCoupon.titulo || "-"}
                   />
                   <CouponDetail
                     label="Status"
-                    value={selectedCoupon.is_active ? "Ativo" : "Inativo"}
+                    value={resolveAdminCouponStatus(selectedCoupon).label}
                   />
                 </div>
                 {selectedCoupon.description ? (

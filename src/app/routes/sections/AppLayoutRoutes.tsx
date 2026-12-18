@@ -7,7 +7,7 @@ import { getActiveBusinessVerticalKeys } from "@/app/config/businessVerticalScop
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "@/app/config/lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 import TerritoryHomePage from "@/app/pages/TerritoryHomePage";
 import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
 import { notificationRoutes } from "@/core/notifications/routes/notificationRoutes";

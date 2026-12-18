@@ -350,13 +350,13 @@ describe("getBusinessClaims — esgotamento (onda 20)", () => {
     expect(todos).toHaveLength(2700);
   });
 
-  it("erro na segunda pagina devolve [] — nenhuma lista parcial", async () => {
+  it("erro na segunda pagina propaga — nenhuma lista parcial nem erro=vazio", async () => {
     const rows: Row[] = [];
     for (let i = 0; i < 1500; i += 1) rows.push(claim(i));
     dbState.tables["business_claims"] = rows;
     dbState.failAfterQueries["business_claims"] = 1;
 
-    await expect(getBusinessClaims("pendente")).resolves.toEqual([]);
+    await expect(getBusinessClaims("pendente")).rejects.toBeTruthy();
   });
 
   it("conjunto vazio devolve []", async () => {

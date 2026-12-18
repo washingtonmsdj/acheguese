@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NAV_SECTIONS } from "@/app/components/navigation/navigation.config";
 import { isLaunchSurfaceEnabled } from "../launchScope";
 import { ACTIVE_MODULES } from "../modules";
-import { PRODUCT_MODULE_REGISTRY } from "../productModuleRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "@/shared/config/productModuleRegistry";
 import { getActiveSearchProviderBuckets } from "../searchProviderScope";
 
 /**

@@ -17,7 +17,7 @@ import { BusinessHoursService } from "@/core/business";
 import { openBusinessDirectConversation } from "@/core/messaging";
 import { buildLoginPath } from "@/core/auth/constants/authFlow";
 import { useSessionContext } from "@/core/session/hooks/useSessionContext";
-import { isPlatformCapabilityEnabled } from "@/app/config/lifecycleRegistry";
+import { isPlatformCapabilityEnabled } from "@/shared/config/lifecycleRegistry";
 import { useCanonicalBusinessFavorite } from "@/modules/business/hooks/useCanonicalBusinessFavorite";
 import { useBusinessRecommendation } from "@/modules/business/hooks/useBusinessRecommendation";
 import { useBusinessProducts } from "@/modules/business/hooks/useBusinessProducts";

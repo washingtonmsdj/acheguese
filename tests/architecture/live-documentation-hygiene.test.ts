@@ -230,9 +230,9 @@ describe("live documentation hygiene", () => {
     );
 
     for (const owner of [
-      "src/app/config/productModuleRegistry.ts",
-      "src/app/config/platformCapabilityRegistry.ts",
-      "src/app/config/lifecycleRegistry.ts",
+      "src/shared/config/productModuleRegistry.ts",
+      "src/shared/config/platformCapabilityRegistry.ts",
+      "src/shared/config/lifecycleRegistry.ts",
     ]) {
       expect(taxonomy).toContain(owner);
     }
@@ -255,10 +255,10 @@ describe("live documentation hygiene", () => {
     );
 
     expect(communityContract).toContain(
-      "src/app/config/platformCapabilityRegistry.ts",
+      "src/shared/config/platformCapabilityRegistry.ts",
     );
     expect(communityContract).not.toContain(
-      "search` está `active` no\n`src/app/config/productModuleRegistry.ts`",
+      "search` está `active` no\n`src/shared/config/productModuleRegistry.ts`",
     );
   });
 

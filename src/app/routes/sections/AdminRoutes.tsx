@@ -4,7 +4,7 @@ import {
   filterAdminNavigationSections,
   isAdminSurfaceEnabled,
   type AdminSurfaceKey,
-} from "@/app/config/adminSurfaceScope";
+} from "@/shared/config/adminSurfaceScope";
 import { ADMIN_NAV_SECTIONS } from "@/modules/admin/config/adminNavigation.config";
 import * as P from "../adminLazyImports";
 
@@ -90,11 +90,6 @@ export function AdminRoutes() {
         {adminRoute("identidade", <Route path="identidade" element={<P.AdminIdentidade />} />)}
         {adminRoute("mapa", <Route path="mapa" element={<P.AdminMapa />} />)}
         {adminRoute("pricing", <Route path="pricing" element={<P.AdminPricing />} />)}
-        {adminRoute("branding", <Route path="branding" element={<P.AdminBranding />} />)}
-        {adminRoute(
-          "configuracoes",
-          <Route path="configuracoes" element={<P.AdminConfiguracoes />} />,
-        )}
         {adminRoute("operacoes", <Route path="operacoes" element={<P.AdminOperacoes />} />)}
         {adminRoute("analytics", <Route path="analytics" element={<P.AdminAnalytics />} />)}
         {adminRoute(

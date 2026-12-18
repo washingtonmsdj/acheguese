@@ -42,11 +42,14 @@ export function FraudDetectionPanel() {
   const [loading, setLoading] = useState(true);
   const [selectedAlert, setSelectedAlert] = useState<FraudAlertExtended | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState("");
-  const [stats, setStats] = useState({
-    total: 0,
-    pending: 0,
-    critical: 0,
-  });
+  // null = ainda nao lido / leitura falhou; nunca exibir 0 inventado.
+  const [stats, setStats] = useState<{
+    total: number;
+    pending: number;
+    critical: number;
+  } | null>(null);
+  const [alertsError, setAlertsError] = useState(false);
+  const [statsError, setStatsError] = useState(false);
 
   useEffect(() => {
     loadAlerts();
@@ -87,6 +90,7 @@ export function FraudDetectionPanel() {
         ]),
       );
 
+      setAlertsError(false);
       setAlerts(
         rawAlerts.map((alert) => ({
           ...alert,
@@ -98,6 +102,7 @@ export function FraudDetectionPanel() {
       );
     } catch (error) {
       logger.error("Error loading alerts:", error);
+      setAlertsError(true);
       toast.error("Erro ao carregar alertas");
     } finally {
       setLoading(false);
@@ -108,8 +113,11 @@ export function FraudDetectionPanel() {
     try {
       const s = await AdminFraudService.getStats();
       setStats(s);
+      setStatsError(false);
     } catch (error) {
       logger.error("Erro ao carregar estatísticas:", error);
+      setStats(null);
+      setStatsError(true);
     }
   };
 
@@ -196,7 +204,7 @@ export function FraudDetectionPanel() {
               <TrendingUp className="h-5 w-5 text-blue-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{stats.total}</p>
+              <p className="text-2xl font-bold text-foreground">{stats ? stats.total : "—"}</p>
               <p className="text-xs text-muted-foreground">Total de Alertas</p>
             </div>
           </div>
@@ -208,7 +216,7 @@ export function FraudDetectionPanel() {
               <Clock className="h-5 w-5 text-yellow-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{stats.pending}</p>
+              <p className="text-2xl font-bold text-foreground">{stats ? stats.pending : "—"}</p>
               <p className="text-xs text-muted-foreground">Pendentes</p>
             </div>
           </div>
@@ -220,15 +228,47 @@ export function FraudDetectionPanel() {
               <AlertTriangle className="h-5 w-5 text-red-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{stats.critical}</p>
+              <p className="text-2xl font-bold text-foreground">{stats ? stats.critical : "—"}</p>
               <p className="text-xs text-muted-foreground">Críticos</p>
             </div>
           </div>
         </Card>
       </div>
 
+      {statsError && (
+        <p className="text-sm text-red-500">
+          Não foi possível carregar as estatísticas de fraude.
+        </p>
+      )}
+      {stats && stats.total > alerts.length && !alertsError && (
+        <p className="text-sm text-muted-foreground">
+          Mostrando {alerts.length} de {stats.total} alertas (mais recentes
+          primeiro).
+        </p>
+      )}
+
       <div className="space-y-3">
-        {alerts.length === 0 ? (
+        {alertsError ? (
+          <Card className="p-8 text-center bg-card border-border">
+            <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-3" />
+            <p className="text-foreground font-semibold">
+              Não foi possível carregar os alertas de fraude
+            </p>
+            <p className="text-sm text-muted-foreground mb-4">
+              A fila não foi lida — isto não significa que esteja vazia.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setLoading(true);
+                loadAlerts();
+                loadStats();
+              }}
+            >
+              Tentar novamente
+            </Button>
+          </Card>
+        ) : alerts.length === 0 ? (
           <Card className="p-8 text-center bg-card border-border">
             <Shield className="h-12 w-12 text-green-500 mx-auto mb-3" />
             <p className="text-foreground font-semibold">

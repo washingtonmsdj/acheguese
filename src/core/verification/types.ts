@@ -48,6 +48,11 @@ export interface VerificationReviewItem extends Verification {
   avatar_url: string | null;
 }
 
+export interface VerificationListPage {
+  items: VerificationReviewItem[];
+  total: number;
+}
+
 export interface VerificationStats {
   total: number;
   pending: number;

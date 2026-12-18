@@ -48,8 +48,8 @@ describe("SEO superfícies registry + canonical + noindex (onda 7)", () => {
     const surfaces = [...typeBlock.matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
     expect(surfaces.length).toBeGreaterThan(0);
 
-    const productRegistry = read("src/app/config/productModuleRegistry.ts");
-    const capabilityRegistry = read("src/app/config/platformCapabilityRegistry.ts");
+    const productRegistry = read("src/shared/config/productModuleRegistry.ts");
+    const capabilityRegistry = read("src/shared/config/platformCapabilityRegistry.ts");
     const release = read("tools/release/generate-sitemap.ts");
 
     for (const surface of surfaces) {

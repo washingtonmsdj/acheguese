@@ -214,24 +214,7 @@ class AdminProfileGovernanceService {
       };
     } catch (error) {
       logger.error("AdminProfileGovernanceService.getStats", error);
-      return {
-        totalProfiles: 0,
-        publicProfiles: 0,
-        privateProfiles: 0,
-        suspendedProfiles: 0,
-        missingUsername: 0,
-        publicWithoutUsername: 0,
-        multiProfileUsers: 0,
-        withLinkedEntities: 0,
-        withUsernameHistory: 0,
-        withPreferences: 0,
-        withScopedPreferences: 0,
-        withNotificationScope: 0,
-        withExternalReputation: 0,
-        withMultiOriginReputation: 0,
-        withResidence: 0,
-        withVerifiedResidence: 0,
-      };
+      throw error;
     }
   }
 
@@ -306,12 +289,7 @@ class AdminProfileGovernanceService {
       };
     } catch (error) {
       logger.error("AdminProfileGovernanceService.getProfiles", error);
-      return {
-        data: [],
-        total: 0,
-        page: 1,
-        totalPages: 1,
-      };
+      throw error;
     }
   }
 
@@ -377,19 +355,23 @@ class AdminProfileGovernanceService {
           "AdminProfileGovernanceService.getProfileDetail.subscription",
           subscriptionResult.error,
         );
+        throw subscriptionResult.error;
       }
       if (membersResult.error) {
         logger.error("AdminProfileGovernanceService.getProfileDetail.members", membersResult.error);
+        throw membersResult.error;
       }
       // Sibling profiles agora vem do ProfileService, não precisa verificar erro
       if (businessResult.error) {
         logger.error("AdminProfileGovernanceService.getProfileDetail.business", businessResult.error);
+        throw businessResult.error;
       }
       if (professionalResult.error) {
         logger.error(
           "AdminProfileGovernanceService.getProfileDetail.professional",
           professionalResult.error,
         );
+        throw professionalResult.error;
       }
       
       const roles = ((rolesData.data as RawRecord[]) ?? []).map((row) => ({
@@ -486,7 +468,7 @@ class AdminProfileGovernanceService {
       };
     } catch (error) {
       logger.error("AdminProfileGovernanceService.getProfileDetail", error);
-      return null;
+      throw error;
     }
   }
 }

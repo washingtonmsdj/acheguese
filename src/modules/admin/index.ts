@@ -22,7 +22,6 @@ export { default as AdminClassificados } from "./pages/AdminClassificados";
 export { default as AdminEventos } from "./pages/AdminEventos";
 export { default as AdminMensagens } from "./pages/AdminMensagens";
 export { default as AdminCupons } from "./pages/AdminCupons";
-export { default as AdminConfiguracoes } from "./pages/AdminConfiguracoes";
 export { default as AdminOperacoes } from "./pages/AdminOperacoes";
 export { default as AdminSSOT } from "./pages/AdminSSOT";
 export { default as AdminVerificacoes } from "./pages/AdminVerificacoes";

@@ -4,9 +4,9 @@ import { Route } from "react-router-dom";
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "@/app/config/lifecycleRegistry";
-import type { PlatformCapabilityKey } from "@/app/config/platformCapabilityRegistry";
-import type { ProductModuleKey } from "@/app/config/productModuleRegistry";
+} from "@/shared/config/lifecycleRegistry";
+import type { PlatformCapabilityKey } from "@/shared/config/platformCapabilityRegistry";
+import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 import {
   TERRITORIAL_ROUTE_PARAMS,
   TERRITORIAL_ROUTE_STATIC_SEGMENTS,

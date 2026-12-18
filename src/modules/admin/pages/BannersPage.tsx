@@ -14,13 +14,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   ArrowUp,
-  Building2,
-  Calendar,
-  Car,
   CheckCircle2,
-  Globe2,
-  Home,
-  Users,
   XCircle,
 } from "lucide-react";
 import { useToast } from "@/shared/hooks/use-toast";
@@ -38,6 +32,7 @@ import {
 export default function BannersPage() {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -50,17 +45,13 @@ export default function BannersPage() {
   // Form state
   const [formData, setFormData] = useState({
     title: "",
-    description: "",
     image_url: "",
     link_url: "",
     position: "top",
-    page: "home",
     priority: 0,
     is_active: true,
     start_date: "",
     end_date: "",
-    background_color: "#ffffff",
-    text_color: "#000000",
   });
 
   useEffect(() => {
@@ -68,16 +59,18 @@ export default function BannersPage() {
   }, []);
 
   async function loadBanners() {
+    setLoading(true);
     try {
       const data = await BannerService.getAllBanners();
       setBanners(data);
+      setLoadError(null);
     } catch (error) {
       logger.error("Error loading banners", error as Error);
-      toast({
-        title: "Erro",
-        description: "Não foi possível carregar os banners",
-        variant: "destructive",
-      });
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível carregar os banners",
+      );
     } finally {
       setLoading(false);
     }
@@ -100,15 +93,27 @@ export default function BannersPage() {
         setUploading(false);
       }
 
+      if (
+        formData.start_date &&
+        formData.end_date &&
+        formData.end_date < formData.start_date
+      ) {
+        throw new Error("Data fim anterior à data início");
+      }
+
       const bannerData: CreateBannerInput = {
         title: formData.title,
-        description: formData.description || undefined,
         image_url: imageUrl,
-        link_url: formData.link_url || undefined,
-        position: formData.position as Banner["position"],
-        priority: formData.priority,
-        starts_at: formData.start_date || undefined,
-        ends_at: formData.end_date || undefined,
+        link_url: formData.link_url || null,
+        position: formData.position as CreateBannerInput["position"],
+        priority: Number.isFinite(formData.priority) ? formData.priority : 0,
+        is_active: formData.is_active,
+        starts_at: formData.start_date
+          ? new Date(`${formData.start_date}T00:00:00`).toISOString()
+          : null,
+        ends_at: formData.end_date
+          ? new Date(`${formData.end_date}T23:59:59`).toISOString()
+          : null,
       };
 
       if (editingBanner) {
@@ -176,17 +181,13 @@ export default function BannersPage() {
   function resetForm() {
     setFormData({
       title: "",
-      description: "",
       image_url: "",
       link_url: "",
       position: "top",
-      page: "home",
       priority: 0,
       is_active: true,
       start_date: "",
       end_date: "",
-      background_color: "#ffffff",
-      text_color: "#000000",
     });
     setEditingBanner(null);
     setShowForm(false);
@@ -218,19 +219,21 @@ export default function BannersPage() {
   }
 
   function startEdit(banner: Banner) {
+    const toLocalDate = (iso: string | null) => {
+      if (!iso) return "";
+      const d = new Date(iso);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
     setFormData({
       title: banner.title,
-      description: banner.description || "",
       image_url: banner.image_url,
       link_url: banner.link_url || "",
-      position: banner.position,
-      page: "home",
-      priority: banner.priority,
+      position: banner.position ?? "top",
+      priority: banner.priority ?? 0,
       is_active: banner.is_active,
-      start_date: banner.starts_at ? banner.starts_at.split("T")[0] : "",
-      end_date: banner.ends_at ? banner.ends_at.split("T")[0] : "",
-      background_color: banner.background_color || "#ffffff",
-      text_color: banner.text_color || "#000000",
+      start_date: toLocalDate(banner.starts_at),
+      end_date: toLocalDate(banner.ends_at),
     });
     setEditingBanner(banner);
     setImagePreview(banner.image_url);
@@ -339,40 +342,6 @@ export default function BannersPage() {
               </div>
             </div>
 
-            {/* Seleção Visual de Página */}
-            <div>
-              <label className="block text-sm font-medium mb-2">Página *</label>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {[
-                  { value: "all", label: "Todas", icon: Globe2 },
-                  { value: "home", label: "Home", icon: Home },
-                  { value: "community", label: "Comunidade", icon: Users },
-                  { value: "mobility", label: "Mobilidade", icon: Car },
-                  { value: "business", label: "Negócios", icon: Building2 },
-                  { value: "events", label: "Eventos", icon: Calendar },
-                ].map((page) => {
-                  const PageIcon = page.icon;
-                  return (
-                  <button
-                    key={page.value}
-                    type="button"
-                    onClick={() =>
-                      setFormData({ ...formData, page: page.value })
-                    }
-                    className={`p-4 border-2 rounded-lg text-center transition-all ${
-                      formData.page === page.value
-                        ? "border-primary bg-primary/10"
-                        : "border-gray-200 hover:border-primary/50"
-                    }`}
-                  >
-                    <PageIcon className="mx-auto mb-1 h-7 w-7 text-primary" aria-hidden="true" />
-                    <div className="text-sm font-medium">{page.label}</div>
-                  </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Seleção Visual de Posição */}
             <div>
               <label className="block text-sm font-medium mb-2">
@@ -418,7 +387,7 @@ export default function BannersPage() {
                   onChange={(e) =>
                     setFormData({
                       ...formData,
-                      priority: parseInt(e.target.value),
+                      priority: Number.parseInt(e.target.value, 10) || 0,
                     })
                   }
                   className="w-full px-3 py-2 border rounded-lg"
@@ -482,21 +451,6 @@ export default function BannersPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                Descrição
-              </label>
-              <textarea
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
-                className="w-full px-3 py-2 border rounded-lg"
-                rows={3}
-                placeholder="Descrição opcional do banner..."
-              />
-            </div>
-
             <div className="flex gap-2">
               <Button type="submit" disabled={uploading}>
                 {uploading
@@ -537,15 +491,9 @@ export default function BannersPage() {
                   </span>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground">
-                {banner.description}
-              </p>
               <div className="flex gap-4 text-xs text-muted-foreground mt-2">
-                <span>Página: n/a</span>
-                <span>Posição: {banner.position}</span>
-                <span>Prioridade: {banner.priority}</span>
-                <span>👁️ {banner.view_count}</span>
-                <span>🖱️ {banner.click_count}</span>
+                <span>Posição: {banner.position ?? "top"}</span>
+                <span>Prioridade: {banner.priority ?? 0}</span>
               </div>
             </div>
             <div className="flex gap-2">
@@ -589,10 +537,19 @@ export default function BannersPage() {
           </div>
         ))}
 
-        {banners.length === 0 && (
-          <div className="text-center py-12 text-muted-foreground">
-            Nenhum banner cadastrado
+        {loadError ? (
+          <div className="text-center py-12 space-y-4">
+            <p className="text-destructive">{loadError}</p>
+            <Button variant="outline" onClick={() => void loadBanners()}>
+              Tentar novamente
+            </Button>
           </div>
+        ) : (
+          banners.length === 0 && (
+            <div className="text-center py-12 text-muted-foreground">
+              Nenhum banner cadastrado
+            </div>
+          )
         )}
       </div>
       <ConfirmDialog />

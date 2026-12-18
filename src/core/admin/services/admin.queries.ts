@@ -346,29 +346,9 @@ export async function getRealtimeMetrics(): Promise<{
     };
   } catch (error) {
     logger.error("admin.queries.getRealtimeMetrics", error as Error);
-
-    return {
-      metrics: {
-        driversOnline: 0,
-        driversTotal: 0,
-        driversVerified: 0,
-        driversPending: 0,
-        ridesActive: 0,
-        ridesPending: 0,
-        ridesToday: 0,
-        ridesCompleted: 0,
-        completedValueToday: 0,
-        completedValueWeek: 0,
-        completedValueMonth: 0,
-        avgResponseTime: null,
-        avgRating: 0,
-        completionRate: 0,
-        lastUpdate: now.toISOString(),
-        systemHealth: "warning",
-      },
-      activeRides: [],
-      onlineDrivers: [],
-    };
+    // Erro nao e metrica zerada: propaga para hook/pagina mostrarem
+    // erro honesto + retry (ja existem, eram inalcancaveis).
+    throw error;
   }
 }
 
@@ -406,7 +386,6 @@ export async function getReputationStats(): Promise<ReputationStats> {
 
     return {
       totalPassengers,
-      avgPassengerRating: 0,
       totalDrivers,
       avgDriverRating,
       trustedPassengers,
@@ -414,14 +393,7 @@ export async function getReputationStats(): Promise<ReputationStats> {
     };
   } catch (error) {
     logger.error("admin.queries.getReputationStats", error as Error);
-    return {
-      totalPassengers: 0,
-      avgPassengerRating: 0,
-      totalDrivers: 0,
-      avgDriverRating: 0,
-      trustedPassengers: 0,
-      suspendedDrivers: 0,
-    };
+    throw error;
   }
 }
 
@@ -604,26 +576,8 @@ export async function getOperationalOverview(
     };
   } catch (error) {
     logger.error("admin.queries.getOperationalOverview", error as Error);
-
-    return {
-      generatedAt: new Date().toISOString(),
-      windowDays,
-      totalRecords: 0,
-      stats: {
-        profiles: 0,
-        businesses: 0,
-        professionals: 0,
-        classifieds: 0,
-        events: 0,
-        posts: 0,
-        comments: 0,
-        drivers: 0,
-        ride_requests: 0,
-      },
-      trends: {},
-      modules: [],
-      activity: [],
-      recentActivity: [],
-    };
+    // Erro nao e overview zerado: propaga para o AdminAnalytics
+    // mostrar erro honesto + retry (ja existe, era inalcancavel).
+    throw error;
   }
 }
