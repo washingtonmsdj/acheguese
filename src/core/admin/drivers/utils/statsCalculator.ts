@@ -16,7 +16,10 @@ export function calculateDriverStats(drivers: readonly DriverRequest[]): DriverS
     pending: drivers.filter(isDriverPending).length,
     approved: drivers.filter(isDriverApproved).length,
     online: drivers.filter(isDriverOnline).length,
-    totalRides: drivers.reduce((sum, d) => sum + d.total_rides, 0),
+    // Desconhecido em qualquer linha torna a soma desconhecida, nao subtotal.
+    totalRides: drivers.some((d) => d.total_rides === null)
+      ? null
+      : drivers.reduce((sum, d) => sum + (d.total_rides ?? 0), 0),
   };
 }
 

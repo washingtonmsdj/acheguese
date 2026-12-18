@@ -26,13 +26,13 @@ import type {
 export interface ProfileListItem {
   readonly id: string;
   readonly name: string;
-  readonly profileType: string;
+  readonly profileType: string | null;
   readonly username?: string;
-  readonly isPublic: boolean;
-  readonly isActive: boolean;
-  readonly isSuspended: boolean;
-  readonly isVerified: boolean;
-  readonly activePlan: string;
+  readonly isPublic: boolean | null;
+  readonly isActive: boolean | null;
+  readonly isSuspended: boolean | null;
+  readonly isVerified: boolean | null;
+  readonly activePlan: string | null;
   readonly roles: readonly string[];
   readonly accountProfileCount: number;
   readonly linkedEntityCount: number;
@@ -44,6 +44,7 @@ export interface ProfileStats {
   readonly totalProfiles: number;
   readonly publicProfiles: number;
   readonly privateProfiles: number;
+  readonly unknownVisibilityProfiles: number;
   readonly publicWithoutUsername: number;
   readonly missingUsername: number;
   readonly multiProfileUsers: number;
@@ -88,12 +89,13 @@ export interface AdminIdentidadeFiltersSectionProps {
 }
 
 export interface AdminIdentidadeTableSectionProps {
-  readonly profiles: readonly ProfileListItem[];
+  /** undefined = sem leitura confirmada (não é lista vazia). */
+  readonly profiles: readonly ProfileListItem[] | undefined;
   readonly loading: boolean;
   readonly error: boolean;
   readonly page: number;
-  readonly totalPages: number;
-  readonly totalItems: number;
+  readonly totalPages: number | undefined;
+  readonly totalItems: number | undefined;
   readonly onPageChange: (page: number) => void;
   readonly onSelectProfile: (profileId: string) => void;
   readonly onRetry: () => void;
@@ -156,15 +158,15 @@ export interface IssueBadgeProps {
 
 export interface StatusBadgeProps {
   readonly profile: {
-    readonly isPublic: boolean;
-    readonly isActive: boolean;
-    readonly isSuspended: boolean;
-    readonly isVerified: boolean;
+    readonly isPublic: boolean | null;
+    readonly isActive: boolean | null;
+    readonly isSuspended: boolean | null;
+    readonly isVerified: boolean | null;
   };
 }
 
 export interface PlanBadgeProps {
-  readonly plan: string;
+  readonly plan: string | null;
 }
 
 export interface PreferenceScopeBadgeProps {

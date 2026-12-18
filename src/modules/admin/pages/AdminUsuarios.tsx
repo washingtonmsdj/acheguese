@@ -44,6 +44,15 @@ import {
   normalizeAdminUserSearch,
   resolveAdminUserListState,
 } from "./adminUsuariosListState";
+import { collectAllAdminUsers } from "./adminUsuariosFilter";
+import { adminUsuariosStatDisplay } from "./adminUsuariosReadState";
+import {
+  canCloseSuspendDialog,
+  canStartModeration,
+  canSubmitSuspend,
+  collectPendingModerationTargets,
+  isModerationTargetPending,
+} from "./adminUsuariosModerationState";
 
 const PAGE_SIZE = 20;
 
@@ -81,13 +90,43 @@ export default function AdminUsuarios() {
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [filter, setFilter] = useState<AdminUserStatusFilter>("all");
   const [profileType, setProfileType] = useState<string>(ALL_PROFILE_TYPES);
+  const changeFilter = (next: AdminUserStatusFilter) => {
+    setFilter(next);
+    setPage(0);
+  };
+  const changeProfileType = (next: string) => {
+    setProfileType(next);
+    setPage(0);
+  };
   const [suspendDialogUser, setSuspendDialogUser] = useState<AdminUser | null>(null);
   const [suspendReason, setSuspendReason] = useState("");
 
   const normalizedSearch = normalizeAdminUserSearch(search);
+  const filtersExhaustive = filter !== "all" || profileType !== ALL_PROFILE_TYPES;
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ["admin-users", page, normalizedSearch ?? ""],
-    queryFn: () => AdminUserService.listUsers(page, PAGE_SIZE, normalizedSearch),
+    queryKey: ["admin-users", page, normalizedSearch ?? "", filter, profileType],
+    queryFn: async () => {
+      if (!filtersExhaustive) {
+        const result = await AdminUserService.listUsers(page, PAGE_SIZE, normalizedSearch);
+        return { ...result, totalAll: result.total, countsScope: "page" as const };
+      }
+      // O broker não filtra status/tipo: filtrar só a página exibida
+      // escondia usuários das outras páginas. Lê a busca inteira (total
+      // provado) e pagina o resultado filtrado (status + tipo, SSOT do model).
+      const allUsers = await collectAllAdminUsers((p, pageSize) =>
+        AdminUserService.listUsers(p, pageSize, normalizedSearch),
+      );
+      const filtered = filterAdminUsers(allUsers, filter, profileType);
+      const start = page * PAGE_SIZE;
+      return {
+        users: filtered.slice(start, start + PAGE_SIZE),
+        total: filtered.length,
+        page,
+        pageSize: PAGE_SIZE,
+        totalAll: allUsers.length,
+        countsScope: "all" as const,
+      };
+    },
     staleTime: 30_000,
   });
 
@@ -95,10 +134,10 @@ export default function AdminUsuarios() {
     queryClient.invalidateQueries({ queryKey: ["admin-users"] });
   }, [queryClient]);
 
-  // Recarrega o detalhe aberto após uma mutação. Falha de recarga não
-  // pode deixar o painel exibindo o estado anterior como se fosse o
-  // atual: avisa e mantém o detalhe marcado como desatualizado pelo
-  // toast. `null` é só "não encontrado" — fecha o detalhe obsoleto.
+  // Recarrega o detalhe aberto apos uma mutacao. Detalhe velho e
+  // estado de moderacao falso na tela: `null` (so "nao encontrado")
+  // fecha o detalhe obsoleto e falha de releitura tambem fecha com
+  // aviso — nunca mantem o usuario como se nada tivesse mudado.
   const refreshSelectedUser = useCallback(
     (userId: string) => {
       AdminUserService.getUserById(userId)
@@ -114,24 +153,24 @@ export default function AdminUsuarios() {
             });
           }
         })
-        .catch((e: unknown) =>
+        .catch((e: unknown) => {
+          setSelectedUser(null);
           toast({
-            title: "Detalhe não atualizado",
+            title: "Ação aplicada, mas o detalhe não atualizou",
             description: getFriendlyErrorMessage(
               e,
-              "A ação foi aplicada, mas não foi possível recarregar o detalhe — ele pode estar desatualizado.",
+              "Reabra o usuário na lista para ver o estado atual",
             ),
             variant: "destructive",
-          }),
-        );
+          });
+        });
     },
     [toast],
   );
 
-  // Filtros incidem só sobre a página carregada (sem filtro server-side);
-  // o estado resolvido sinaliza esse escopo e nunca converte
-  // erro/loading em contagem 0.
-  const users = filterAdminUsers(data?.users ?? [], filter, profileType);
+  // Sem filtro: página do servidor. Com filtro: leitura exaustiva da busca
+  // já filtrada/paginada na query — nunca filtro só da página exibida.
+  const users = data?.users ?? [];
   const filtersActive = hasActiveAdminUserFilters(search, filter, profileType);
   const clearFilters = () => {
     setSearch("");
@@ -145,7 +184,7 @@ export default function AdminUsuarios() {
     data,
     page,
     pageSize: PAGE_SIZE,
-    filter: filter !== "all" || profileType !== ALL_PROFILE_TYPES ? filter : "all",
+    filter: filtersExhaustive ? "filtered" : "all",
     filteredCount: users.length,
   });
   const stats = listState.stats;
@@ -191,11 +230,12 @@ export default function AdminUsuarios() {
   });
 
   const verifyMutation = useMutation({
-    mutationFn: (profileId: string) => AdminUserService.verifyUser(profileId),
-    onSuccess: (_, profileId) => {
+    mutationFn: ({ profileId }: { userId: string; profileId: string }) =>
+      AdminUserService.verifyUser(profileId),
+    onSuccess: () => {
       toast({ title: "Perfil verificado" });
       refetchList();
-      if (selectedUser) {
+      if (selectedUser?.profiles.some((profile) => profile.id === profileId)) {
         refreshSelectedUser(selectedUser.user_id);
       }
     },
@@ -206,6 +246,28 @@ export default function AdminUsuarios() {
         variant: "destructive",
       }),
   });
+
+  // Moderação em voo por usuário: sem duplo envio nem corrida entre
+  // suspender/remover/verificar sobre o mesmo alvo antes do ack.
+  const pendingModerationTargets = collectPendingModerationTargets([
+    { isPending: suspendMutation.isPending, targetId: suspendMutation.variables?.userId },
+    { isPending: unsuspendMutation.isPending, targetId: unsuspendMutation.variables },
+    { isPending: verifyMutation.isPending, targetId: verifyMutation.variables?.userId },
+  ]);
+
+  const requestSuspend = (user: AdminUser) => {
+    if (!canStartModeration(pendingModerationTargets, user.user_id)) return;
+    setSuspendDialogUser(user);
+    setSuspendReason("");
+  };
+  const requestUnsuspend = (userId: string) => {
+    if (!canStartModeration(pendingModerationTargets, userId)) return;
+    unsuspendMutation.mutate(userId);
+  };
+  const requestVerify = (userId: string, profileId: string) => {
+    if (!canStartModeration(pendingModerationTargets, userId)) return;
+    verifyMutation.mutate({ userId, profileId });
+  };
 
   const { totalPages } = listState;
 
@@ -226,12 +288,12 @@ export default function AdminUsuarios() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {([
-          { key: "all",       label: "Total",       value: stats.total,           scope: normalizedSearch ? "para a busca" : "contas", icon: Users,  color: "text-foreground"   },
+          { key: "all",       label: "Total",       value: data ? data.totalAll : stats.total,           scope: normalizedSearch ? "para a busca" : "contas", icon: Users,  color: "text-foreground"   },
           { key: "verified",  label: "Verificados", value: stats.verifiedOnPage,  scope: "nesta página", icon: Shield, color: "text-green-500"    },
           { key: "suspended", label: "Suspensos",   value: stats.suspendedOnPage, scope: "nesta página", icon: Ban,    color: "text-destructive"  },
           { key: "admin",     label: "Admins",      value: stats.adminsOnPage,    scope: "nesta página", icon: Crown,  color: "text-primary"      },
         ] as const).map((s) => (
-          <button key={s.key} onClick={() => setFilter(s.key)}
+          <button key={s.key} onClick={() => changeFilter(s.key)}
             className={cn(
               "bg-card rounded-xl border p-4 text-left transition-all hover:shadow-sm",
               filter === s.key ? "border-primary ring-1 ring-primary/20" : "hover:border-border/80",
@@ -240,11 +302,24 @@ export default function AdminUsuarios() {
               <s.icon className={cn("h-4 w-4", s.color)} />
               <span className="text-xs text-muted-foreground">{s.label}</span>
             </div>
-            <p className={cn("text-2xl font-bold", s.color)}>{s.value ?? "—"}</p>
+            <p className={cn("text-2xl font-bold", s.color)}>{adminUsuariosStatDisplay(Boolean(data), s.value ?? 0)}</p>
             <p className="text-[10px] text-muted-foreground">{s.scope}</p>
           </button>
         ))}
       </div>
+
+      {data && data.countsScope === "page" && data.totalAll > PAGE_SIZE && (
+        <p className="text-xs text-muted-foreground">
+          Verificados, suspensos e admins contam só esta página; ao filtrar, a
+          leitura cobre todos os {data.totalAll} usuários da busca.
+        </p>
+      )}
+      {data && data.countsScope === "all" && (
+        <p className="text-xs text-muted-foreground">
+          Filtro aplicado sobre todos os {data.totalAll} usuários da busca:{" "}
+          {data.total} neste filtro.
+        </p>
+      )}
 
       {/* Search */}
       <div className="flex flex-col sm:flex-row gap-2">
@@ -254,7 +329,7 @@ export default function AdminUsuarios() {
             value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }}
             className="pl-9" />
         </div>
-        <Select value={filter} onValueChange={(v) => setFilter(v as AdminUserStatusFilter)}>
+        <Select value={filter} onValueChange={(v) => changeFilter(v as AdminUserStatusFilter)}>
           <SelectTrigger className="w-full sm:w-[190px]" aria-label="Filtrar por status">
             <SelectValue />
           </SelectTrigger>
@@ -264,7 +339,7 @@ export default function AdminUsuarios() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={profileType} onValueChange={setProfileType}>
+        <Select value={profileType} onValueChange={changeProfileType}>
           <SelectTrigger className="w-full sm:w-[210px]" aria-label="Filtrar por tipo de perfil">
             <SelectValue />
           </SelectTrigger>
@@ -386,10 +461,12 @@ export default function AdminUsuarios() {
                 <div className="text-center py-10 px-4">
                   <Users className="h-10 w-10 text-muted-foreground/20 mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">
-                    {adminUsersEmptyMessage({
-                      search, status: filter, profileType,
-                      pageUserCount: data?.users.length ?? 0,
-                    })}
+                    {data?.countsScope === "all"
+                      ? "Nenhum usuário corresponde aos filtros (leitura completa da busca)"
+                      : adminUsersEmptyMessage({
+                          search, status: filter, profileType,
+                          pageUserCount: data?.users.length ?? 0,
+                        })}
                   </p>
                   {filtersActive && (
                     <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
@@ -404,9 +481,10 @@ export default function AdminUsuarios() {
                       selected={selectedUser?.user_id === user.user_id}
                       compact={!!selectedUser}
                       onSelect={() => setSelectedUser(user)}
-                      onSuspend={() => { setSuspendDialogUser(user); setSuspendReason(""); }}
-                      onUnsuspend={() => unsuspendMutation.mutate(user.user_id)}
-                      onVerify={() => verifyMutation.mutate(user.primary_profile.id)}
+                      moderationPending={isModerationTargetPending(pendingModerationTargets, user.user_id)}
+                      onSuspend={() => requestSuspend(user)}
+                      onUnsuspend={() => requestUnsuspend(user.user_id)}
+                      onVerify={() => requestVerify(user.user_id, user.primary_profile.id)}
                     />
                   ))}
                 </div>
@@ -421,16 +499,18 @@ export default function AdminUsuarios() {
             <UserDetailPanel
               user={selectedUser}
               onClose={() => setSelectedUser(null)}
-              onSuspend={() => { setSuspendDialogUser(selectedUser); setSuspendReason(""); }}
-              onUnsuspend={() => unsuspendMutation.mutate(selectedUser.user_id)}
-              onVerify={(profileId) => verifyMutation.mutate(profileId)}
+              moderationPending={isModerationTargetPending(pendingModerationTargets, selectedUser.user_id)}
+              onSuspend={() => requestSuspend(selectedUser)}
+              onUnsuspend={() => requestUnsuspend(selectedUser.user_id)}
+              onVerify={(profileId) => requestVerify(selectedUser.user_id, profileId)}
             />
           </div>
         )}
       </div>
 
       {/* Dialog de suspensão com motivo */}
-      <Dialog open={!!suspendDialogUser} onOpenChange={(o) => !o && setSuspendDialogUser(null)}>
+      <Dialog open={!!suspendDialogUser}
+        onOpenChange={(o) => { if (!o && canCloseSuspendDialog(suspendMutation.isPending)) setSuspendDialogUser(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Suspender usuário</DialogTitle>
@@ -443,19 +523,26 @@ export default function AdminUsuarios() {
             <Input
               placeholder="Ex: Violação dos termos de uso"
               value={suspendReason}
+              disabled={suspendMutation.isPending}
               onChange={(e) => setSuspendReason(e.target.value)}
             />
             <div className="flex gap-2 justify-end">
-              <Button variant="outline" size="sm" onClick={() => setSuspendDialogUser(null)}>
+              <Button variant="outline" size="sm" disabled={suspendMutation.isPending}
+                onClick={() => setSuspendDialogUser(null)}>
                 Cancelar
               </Button>
               <Button size="sm" variant="destructive"
-                disabled={!suspendReason.trim() || suspendMutation.isPending}
+                disabled={!canSubmitSuspend({
+                  isPending: suspendMutation.isPending,
+                  reason: suspendReason,
+                  targetId: suspendDialogUser?.user_id,
+                  pendingTargets: pendingModerationTargets,
+                })}
                 onClick={() => suspendDialogUser && suspendMutation.mutate({
                   userId: suspendDialogUser.user_id,
                   reason: suspendReason,
                 })}>
-                Suspender
+                {suspendMutation.isPending ? "Suspendendo..." : "Suspender"}
               </Button>
             </div>
           </div>
@@ -472,12 +559,13 @@ interface UserRowProps {
   selected: boolean;
   compact: boolean;
   onSelect: () => void;
+  moderationPending: boolean;
   onSuspend: () => void;
   onUnsuspend: () => void;
   onVerify: () => void;
 }
 
-function UserRow({ user, selected, compact, onSelect, onSuspend, onUnsuspend, onVerify }: UserRowProps) {
+function UserRow({ user, selected, compact, moderationPending, onSelect, onSuspend, onUnsuspend, onVerify }: UserRowProps) {
   const p = user.primary_profile;
   const isSuspended = p.is_suspended;
   const isAdmin = user.roles.some((r) => ["admin", "super_admin"].includes(r));
@@ -521,17 +609,17 @@ function UserRow({ user, selected, compact, onSelect, onSuspend, onUnsuspend, on
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           {!p.verified && (
-            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onVerify(); }}>
+            <DropdownMenuItem disabled={moderationPending} onClick={(e) => { e.stopPropagation(); onVerify(); }}>
               <CheckCircle className="h-4 w-4 mr-2 text-green-500" /> Verificar
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
           {isSuspended ? (
-            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUnsuspend(); }}>
+            <DropdownMenuItem disabled={moderationPending} onClick={(e) => { e.stopPropagation(); onUnsuspend(); }}>
               <CheckCircle className="h-4 w-4 mr-2" /> Remover suspensão
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem className="text-destructive focus:text-destructive"
+            <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={moderationPending}
               onClick={(e) => { e.stopPropagation(); onSuspend(); }}>
               <Ban className="h-4 w-4 mr-2" /> Suspender
             </DropdownMenuItem>
@@ -547,12 +635,13 @@ function UserRow({ user, selected, compact, onSelect, onSuspend, onUnsuspend, on
 interface UserDetailPanelProps {
   user: AdminUser;
   onClose: () => void;
+  moderationPending: boolean;
   onSuspend: () => void;
   onUnsuspend: () => void;
   onVerify: (profileId: string) => void;
 }
 
-function UserDetailPanel({ user, onClose, onSuspend, onUnsuspend, onVerify }: UserDetailPanelProps) {
+function UserDetailPanel({ user, onClose, moderationPending, onSuspend, onUnsuspend, onVerify }: UserDetailPanelProps) {
   const p = user.primary_profile;
   const isSuspended = p.is_suspended;
   const isAdmin = user.roles.some((r) => ["admin", "super_admin"].includes(r));
@@ -645,6 +734,7 @@ function UserDetailPanel({ user, onClose, onSuspend, onUnsuspend, onVerify }: Us
             <ProfileCard
               key={prof.id}
               profile={prof}
+              moderationPending={moderationPending}
               onVerify={() => onVerify(prof.id)}
             />
           ))}
@@ -655,12 +745,12 @@ function UserDetailPanel({ user, onClose, onSuspend, onUnsuspend, onVerify }: Us
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Moderação</p>
             {isSuspended ? (
-              <Button variant="outline" className="w-full justify-start gap-2" onClick={onUnsuspend}>
+              <Button variant="outline" className="w-full justify-start gap-2" disabled={moderationPending} onClick={onUnsuspend}>
                 <CheckCircle className="h-4 w-4 text-green-500" /> Remover suspensão
               </Button>
             ) : (
               <Button variant="outline" className="w-full justify-start gap-2 text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/5"
-                onClick={onSuspend}>
+                disabled={moderationPending} onClick={onSuspend}>
                 <Ban className="h-4 w-4" /> Suspender usuário (7 dias)
               </Button>
             )}
@@ -673,7 +763,7 @@ function UserDetailPanel({ user, onClose, onSuspend, onUnsuspend, onVerify }: Us
 
 // ─── ProfileCard ──────────────────────────────────────────────────────────────
 
-function ProfileCard({ profile, onVerify }: { profile: AdminUserProfile; onVerify: () => void }) {
+function ProfileCard({ profile, moderationPending, onVerify }: { profile: AdminUserProfile; moderationPending: boolean; onVerify: () => void }) {
   const config = PROFILE_TYPE_CONFIG[profile.profile_type] ?? PROFILE_TYPE_CONFIG.personal;
   const Icon = config.icon;
 
@@ -695,7 +785,7 @@ function ProfileCard({ profile, onVerify }: { profile: AdminUserProfile; onVerif
                 <Shield className="h-2.5 w-2.5" /> Verificado
               </Badge>
             : <Button size="sm" variant="outline" className="h-6 text-[10px] px-2 gap-1"
-                onClick={onVerify}>
+                disabled={moderationPending} onClick={onVerify}>
                 <CheckCircle className="h-3 w-3" /> Verificar
               </Button>
           }

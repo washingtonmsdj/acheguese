@@ -101,6 +101,7 @@ import {
   getRecentProfiles as getRecentProfilesQuery,
   getSimilarUsernames as getSimilarUsernamesQuery,
   getTotalProfilesCount as getTotalProfilesCountQuery,
+  getVerifiedProfilesCount as getVerifiedProfilesCountQuery,
   getUsernameHistory as getUsernameHistoryQuery,
   resolveProfileIdByUserId,
 } from "./profile.queries";
@@ -308,6 +309,9 @@ export class ProfileService {
   // ESTATISTICAS ADMINISTRATIVAS
   async getTotalProfilesCount(): Promise<number> {
     return getTotalProfilesCountQuery();
+  }
+  async getVerifiedProfilesCount(): Promise<number> {
+    return getVerifiedProfilesCountQuery();
   }
   async getRecentProfiles(limit = 10): Promise<RecentProfileRow[]> {
     return getRecentProfilesQuery(limit);

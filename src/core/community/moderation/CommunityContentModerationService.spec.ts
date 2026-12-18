@@ -102,7 +102,7 @@ describe("CommunityContentModerationService", () => {
 
   it("maps pending posts with honest fallbacks and applies status/priority filters", async () => {
     const query = stubTable("admin_pending_post_reports", {
-      data: [postRow],
+      data: [{ ...postRow, priority: 60 }],
       error: null,
       count: 30,
     });
@@ -121,7 +121,7 @@ describe("CommunityContentModerationService", () => {
       author_name: "Usuario",
       author_reputation: 0,
       reports_count: 2,
-      priority: 0,
+      priority: 60,
     });
     // nextPage is the next OFFSET (offset + rows returned), not a page index.
     expect(page.nextPage).toBe(1);
@@ -156,35 +156,15 @@ describe("CommunityContentModerationService", () => {
     expect(page.truncated).toBe(false);
   });
 
-  it("keeps paging with unknown total when count is missing and page is full", async () => {
+  it("fails closed when count is missing (total nao provado, onda 317A)", async () => {
     stubTable("admin_pending_post_reports", {
       data: [postRow, { ...postRow, id: "00000000-0000-4000-8000-000000000204" }],
       error: null,
       count: null,
     });
-
-    const page = await communityContentModerationService.listPendingPosts({
-      offset: 0,
-      pageSize: 2,
-    });
-
-    // No invented total, and no silent freeze at the first page.
-    expect(page.total).toBeNull();
-    expect(page.nextPage).toBe(2);
-    expect(page.truncated).toBe(false);
-
-    stubTable("admin_pending_comment_reports", {
-      data: [commentRow],
-      error: null,
-      count: null,
-    });
-    const lastPage =
-      await communityContentModerationService.listPendingComments({
-        offset: 0,
-        pageSize: 12,
-      });
-    expect(lastPage.total).toBeNull();
-    expect(lastPage.nextPage).toBeUndefined();
+    await expect(
+      communityContentModerationService.listPendingPosts({ offset: 0, pageSize: 2 }),
+    ).rejects.toThrow("Resposta invalida da fila de moderacao comunitaria.");
   });
 
   it("flags truncation instead of ending silently at the offset ceiling", async () => {
@@ -217,7 +197,7 @@ describe("CommunityContentModerationService", () => {
 
   it("uses the comment priority scale (high >= 3, medium = 2)", async () => {
     const highQuery = stubTable("admin_pending_comment_reports", {
-      data: [commentRow],
+      data: [{ ...commentRow, priority: 4 }],
       error: null,
       count: 1,
     });
@@ -260,14 +240,14 @@ describe("CommunityContentModerationService", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("parses the review RPC contract and never invents affected counts", async () => {
+  it("parses the review RPC contract only with a proven ack", async () => {
     rpc.mockResolvedValue({
       data: {
         target_type: "post",
         target_id: postRow.id,
         decision: "remove",
-        affected_reports: "3",
-        already_reviewed: "true",
+        affected_reports: 3,
+        already_reviewed: false,
       },
       error: null,
     });
@@ -291,7 +271,7 @@ describe("CommunityContentModerationService", () => {
       targetType: "post",
       targetId: postRow.id,
       decision: "remove",
-      affectedReports: 0,
+      affectedReports: 3,
       alreadyReviewed: false,
     });
   });
@@ -318,7 +298,7 @@ describe("CommunityContentModerationService", () => {
     ).rejects.toThrow("Contrato invalido da moderacao comunitaria.");
   });
 
-  it("aggregates moderation stats and tolerates an empty RPC row", async () => {
+  it("aggregates moderation stats and rejects an empty RPC row", async () => {
     rpc.mockResolvedValue({
       data: [
         {
@@ -342,12 +322,8 @@ describe("CommunityContentModerationService", () => {
     );
 
     rpc.mockResolvedValue({ data: [], error: null });
-    await expect(communityContentModerationService.getStats()).resolves.toEqual(
-      {
-        pending_reports: { posts: 0, comments: 0, total: 0 },
-        resolved_reports: { approved: 0, rejected: 0, total: 0 },
-        content_actions: { hidden: 0, removed: 0, total: 0 },
-      },
+    await expect(communityContentModerationService.getStats()).rejects.toThrow(
+      "Resposta invalida das estatisticas de moderacao.",
     );
   });
 });

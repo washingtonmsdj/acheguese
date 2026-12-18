@@ -1,5 +1,6 @@
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 
+import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import type {
@@ -9,20 +10,28 @@ import type {
 } from "./AdminMobilityAnalytics.types";
 import { PIE_COLORS } from "./AdminMobilityAnalytics.types";
 import { formatAnalyticsCurrency } from "./AdminMobilityAnalytics.formatters";
+import {
+  resolveDriverStatusState,
+  resolveRideDistributionState,
+  resolveTopDriversState,
+} from "./AdminMobilityAnalytics.model";
 
 function RideDistribution({ items }: { items: RideDistributionItem[] }) {
+  const state = resolveRideDistributionState(items);
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium">Distribuição do Lifecycle</CardTitle>
       </CardHeader>
       <CardContent>
-        {items.length > 0 ? (
+        {state.status === "invalid" ? (
+          <AdminErrorState title="Distribuição indisponível" description={state.reason} />
+        ) : state.status === "ready" ? (
           <div className="h-[200px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={items}
+                  data={state.data}
                   cx="50%"
                   cy="50%"
                   innerRadius={50}
@@ -30,14 +39,14 @@ function RideDistribution({ items }: { items: RideDistributionItem[] }) {
                   paddingAngle={3}
                   dataKey="value"
                 >
-                  {items.map((_, index) => (
+                  {state.data.map((_, index) => (
                     <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                   ))}
                 </Pie>
               </PieChart>
             </ResponsiveContainer>
             <div className="-mt-2 flex flex-wrap justify-center gap-2">
-              {items.map((item, index) => (
+              {state.data.map((item, index) => (
                 <div key={item.name} className="flex items-center gap-1.5 text-xs">
                   <div
                     className="h-2.5 w-2.5 rounded-full"
@@ -51,7 +60,7 @@ function RideDistribution({ items }: { items: RideDistributionItem[] }) {
             </div>
           </div>
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">Sem dados</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">Sem corridas no período.</p>
         )}
       </CardContent>
     </Card>
@@ -59,17 +68,22 @@ function RideDistribution({ items }: { items: RideDistributionItem[] }) {
 }
 
 function TopDrivers({ topDrivers }: { topDrivers: TopDriverAnalytics[] }) {
+  const state = resolveTopDriversState(topDrivers);
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium">Top Motoristas por Conclusões</CardTitle>
       </CardHeader>
       <CardContent className="px-4">
-        {topDrivers.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Sem dados</p>
+        {state.status === "invalid" ? (
+          <AdminErrorState title="Ranking indisponível" description={state.reason} />
+        ) : state.status === "empty" ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Sem conclusões no período.
+          </p>
         ) : (
           <div className="space-y-3">
-            {topDrivers.map((item, index) => (
+            {state.data.map((item, index) => (
               <div key={item.driver.id} className="flex items-center gap-3">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">
                   #{index + 1}
@@ -95,6 +109,26 @@ function TopDrivers({ topDrivers }: { topDrivers: TopDriverAnalytics[] }) {
 }
 
 function DriverStatus({ stats }: { stats: MobilidadeStats }) {
+  const state = resolveDriverStatusState(stats);
+  if (state.status !== "ready") {
+    return (
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium">Verificação dos Motoristas</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {state.status === "invalid" ? (
+            <AdminErrorState title="Verificação indisponível" description={state.reason} />
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Sem medição de motoristas disponível.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+  const counts = state.data;
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -106,21 +140,21 @@ function DriverStatus({ stats }: { stats: MobilidadeStats }) {
             <div className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
             <span className="text-sm">Verificados</span>
           </div>
-          <span className="text-sm font-bold">{stats.verifiedDrivers}</span>
+          <span className="text-sm font-bold">{counts.verifiedDrivers}</span>
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="h-2.5 w-2.5 rounded-full bg-amber-500" />
             <span className="text-sm">Não verificados</span>
           </div>
-          <span className="text-sm font-bold">{stats.unverifiedDrivers}</span>
+          <span className="text-sm font-bold">{counts.unverifiedDrivers}</span>
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="h-2.5 w-2.5 rounded-full bg-muted-foreground" />
             <span className="text-sm">Total</span>
           </div>
-          <span className="text-sm font-bold">{stats.totalDrivers}</span>
+          <span className="text-sm font-bold">{counts.totalDrivers}</span>
         </div>
       </CardContent>
     </Card>

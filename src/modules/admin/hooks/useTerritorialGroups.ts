@@ -11,6 +11,7 @@ import {
 } from '@/core/territorial';
 import { toast } from 'sonner';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { resolveTerritorialGroupToggle } from "../components/TerritorialGroupForm.model";
 
 const service = new TerritorialGroupService();
 
@@ -30,10 +31,13 @@ export function useTerritorialGroups() {
 
   const toggleStatus = useMutation({
     mutationFn: async ({ groupId, currentStatus }: { groupId: string; currentStatus: string }) => {
-      if (currentStatus === 'active') {
-        return service.deactivateGroup(groupId);
+      const action = resolveTerritorialGroupToggle(currentStatus);
+      if (!action) {
+        throw new Error(`Status do grupo desconhecido: ${currentStatus || '(vazio)'}`);
       }
-      return service.activateGroup(groupId);
+      return action === 'deactivate'
+        ? service.deactivateGroup(groupId)
+        : service.activateGroup(groupId);
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'territorial-groups'] });
@@ -56,7 +60,14 @@ export function useTerritorialGroups() {
     error: error instanceof Error ? error : null,
     refetch,
     togglingGroupId: toggleStatus.isPending ? toggleStatus.variables?.groupId ?? null : null,
-    toggleStatus: (groupId: string, currentStatus: string) =>
-      toggleStatus.mutate({ groupId, currentStatus }),
+    toggleStatus: (groupId: string, currentStatus: string) => {
+      if (!resolveTerritorialGroupToggle(currentStatus)) {
+        toast.error(
+          `Status do grupo desconhecido (${currentStatus || 'vazio'}); recarregue a lista antes de alterar.`,
+        );
+        return;
+      }
+      toggleStatus.mutate({ groupId, currentStatus });
+    },
   };
 }

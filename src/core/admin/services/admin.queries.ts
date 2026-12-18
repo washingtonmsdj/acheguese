@@ -354,47 +354,88 @@ export async function getRealtimeMetrics(): Promise<{
 
 /**
  * Estatísticas agregadas de reputação para administração.
+ *
+ * Erro de qualquer fonte propaga (nunca zeros inventados) e payload
+ * inconsistente rejeita: contagem de verificados e exata (head count,
+ * sem teto de listagem), rating medio so entre motoristas avaliados e
+ * rating de passageiro e null enquanto nao houver fonte agregada.
  */
 export async function getReputationStats(): Promise<ReputationStats> {
-  try {
-    const [driversWithStats, verifiedProfiles, profilesTotal] = await Promise.all([
-      adminMobilityService.getDriversWithStats(),
-      profileService.getAdminProfilesList({ verified: true, limit: 2000 }),
-      profileService.getTotalProfilesCount(),
-    ]);
+  const [driversWithStats, verifiedProfiles, profilesTotal] = await Promise.all([
+    adminMobilityService.getDriversWithStats(),
+    profileService.getVerifiedProfilesCount(),
+    profileService.getTotalProfilesCount(),
+  ]);
 
-    const totalDrivers = driversWithStats.length;
-    const avgDriverRating =
-      totalDrivers > 0
-        ? Number(
-            (
-              driversWithStats.reduce((sum, driver) => sum + (driver.rating || 0), 0) /
-              totalDrivers
-            ).toFixed(2),
-          )
-        : 0;
-
-    const moderationRows = await AdminDriverModerationService.getModerationRows(
-      driversWithStats.map((driver) => driver.profile_id),
-    );
-    const suspendedDrivers = [...moderationRows.values()].filter(
-      (row) => row.is_suspended === true,
-    ).length;
-
-    const trustedPassengers = verifiedProfiles.length;
-    const totalPassengers = Math.max(profilesTotal - totalDrivers, 0);
-
-    return {
-      totalPassengers,
-      totalDrivers,
-      avgDriverRating,
-      trustedPassengers,
-      suspendedDrivers,
-    };
-  } catch (error) {
-    logger.error("admin.queries.getReputationStats", error as Error);
-    throw error;
+  if (!Array.isArray(driversWithStats)) {
+    throw new Error("getReputationStats: lista de motoristas invalida");
   }
+  for (const [label, value] of [
+    ["perfis verificados", verifiedProfiles],
+    ["total de perfis", profilesTotal],
+  ] as const) {
+    if (!Number.isInteger(value) || value < 0) {
+      throw new Error(`getReputationStats: contagem invalida de ${label}`);
+    }
+  }
+  if (verifiedProfiles > profilesTotal) {
+    throw new Error("getReputationStats: verificados acima do total de perfis");
+  }
+
+  const driverProfileIds = new Set<string>();
+  let ratedDrivers = 0;
+  let ratingSum = 0;
+  for (const driver of driversWithStats) {
+    if (
+      !driver ||
+      typeof driver.profile_id !== "string" ||
+      driver.profile_id.length === 0 ||
+      driverProfileIds.has(driver.profile_id)
+    ) {
+      throw new Error("getReputationStats: motorista duplicado ou sem profile_id");
+    }
+    driverProfileIds.add(driver.profile_id);
+    const rating = driver.rating;
+    if (typeof rating !== "number" || !Number.isFinite(rating) || rating < 0 || rating > 5) {
+      throw new Error("getReputationStats: rating de motorista fora do intervalo 0-5");
+    }
+    if (rating > 0) {
+      ratedDrivers += 1;
+      ratingSum += rating;
+    }
+  }
+
+  const totalDrivers = driversWithStats.length;
+  if (profilesTotal < totalDrivers) {
+    throw new Error("getReputationStats: total de perfis menor que o de motoristas");
+  }
+
+  const moderationRows = await AdminDriverModerationService.getModerationRows([
+    ...driverProfileIds,
+  ]);
+  // getModerationRows devolve mapa vazio em erro: tamanho/chave divergente
+  // significa leitura incompleta, nao "nenhum suspenso".
+  if (!(moderationRows instanceof Map) || moderationRows.size !== totalDrivers) {
+    throw new Error("getReputationStats: moderacao incompleta para os motoristas");
+  }
+  let suspendedDrivers = 0;
+  for (const profileId of driverProfileIds) {
+    const row = moderationRows.get(profileId);
+    if (!row || typeof row.is_suspended !== "boolean") {
+      throw new Error("getReputationStats: linha de moderacao invalida");
+    }
+    if (row.is_suspended) suspendedDrivers += 1;
+  }
+
+  return {
+    totalPassengers: profilesTotal - totalDrivers,
+    avgPassengerRating: null,
+    totalDrivers,
+    avgDriverRating:
+      ratedDrivers > 0 ? Number((ratingSum / ratedDrivers).toFixed(2)) : null,
+    verifiedProfiles,
+    suspendedDrivers,
+  };
 }
 
 /**

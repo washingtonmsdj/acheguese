@@ -39,6 +39,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table";
+import {
+  canTransitionPrivacyRequest,
+  privacyListReadState,
+  privacyPageClamp,
+} from "./adminPrivacyRequestsReadState";
 
 const PAGE_SIZE = 25;
 const ALL_FILTER = "all";
@@ -144,14 +149,32 @@ export default function AdminPrivacyRequests() {
   const items = listQuery.data?.items ?? [];
   const total = listQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const detail = detailQuery.data ?? null;
+  const listState = privacyListReadState({
+    isLoading: listQuery.isLoading,
+    isError: listQuery.isError,
+    hasData: listQuery.data !== undefined,
+    itemCount: items.length,
+  });
+  // Detalhe só é o pedido selecionado se provar a identidade.
+  const detail =
+    detailQuery.data && detailQuery.data.id === selectedId
+      ? detailQuery.data
+      : null;
+  const detailMismatch =
+    detailQuery.data !== undefined && detail === null && Boolean(selectedId);
   const availableTransitions = detail ? nextStatuses(detail.status) : [];
 
   useEffect(() => {
-    if (!listQuery.isFetching && page > totalPages) {
-      setPage(totalPages);
-    }
-  }, [listQuery.isFetching, page, totalPages]);
+    const clamped = privacyPageClamp({
+      page,
+      total,
+      pageSize: PAGE_SIZE,
+      hasData: listQuery.data !== undefined,
+      isFetching: listQuery.isFetching,
+      isError: listQuery.isError,
+    });
+    if (clamped !== null) setPage(clamped);
+  }, [listQuery.data, listQuery.isError, listQuery.isFetching, page, total]);
 
   const closeDetail = () => {
     const requestId = selectedId;
@@ -171,7 +194,19 @@ export default function AdminPrivacyRequests() {
   };
 
   const handleTransition = async () => {
-    if (!detail || !nextStatus) return;
+    if (
+      !detail ||
+      !canTransitionPrivacyRequest({
+        detailId: detail.id,
+        selectedId,
+        nextStatus,
+        availableTransitions,
+        isDetailError: detailQuery.isError,
+        isDetailFetching: detailQuery.isFetching,
+      })
+    ) {
+      return;
+    }
     setIsTransitioning(true);
     try {
       await adminPrivacyRequestsService.transitionRequest(
@@ -249,15 +284,41 @@ export default function AdminPrivacyRequests() {
           </div>
         }
       >
-        {listQuery.isLoading ? (
+        {listState === "loading" ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
             Carregando solicitações…
           </div>
-        ) : listQuery.isError ? (
+        ) : listState === "error" ? (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-            Não foi possível carregar a fila de privacidade.
+            <p>Não foi possível carregar a fila de privacidade.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => void listQuery.refetch()}
+            >
+              Tentar novamente
+            </Button>
           </div>
-        ) : items.length === 0 ? (
+        ) : (
+          <>
+            {listState === "stale" ? (
+              <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                <p>
+                  A atualização da fila falhou; exibindo a última leitura
+                  provada, sem afirmar que ela está atual.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => void listQuery.refetch()}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : null}
+            {items.length === 0 ? (
           <div className="py-12 text-center">
             <ShieldCheck className="mx-auto mb-3 h-9 w-9 text-muted-foreground/50" />
             <p className="font-medium">Nenhuma solicitação encontrada</p>
@@ -309,8 +370,11 @@ export default function AdminPrivacyRequests() {
               </TableBody>
             </Table>
           </div>
+            )}
+          </>
         )}
 
+        {listState === "ready" || listState === "empty" || listState === "stale" ? (
         <AdminPagination
           currentPage={page}
           totalPages={totalPages}
@@ -318,6 +382,7 @@ export default function AdminPrivacyRequests() {
           itemsPerPage={PAGE_SIZE}
           onPageChange={setPage}
         />
+        ) : null}
       </AdminSectionCard>
 
       <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open && closeDetail()}>
@@ -333,15 +398,23 @@ export default function AdminPrivacyRequests() {
             <div className="py-10 text-center text-sm text-muted-foreground">
               Carregando pedido…
             </div>
-          ) : detailQuery.isError ? (
+          ) : detailQuery.isError || detailMismatch ? (
             <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-              Não foi possível abrir esta solicitação.
+              <p>Não foi possível abrir esta solicitação.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => void detailQuery.refetch()}
+              >
+                Tentar novamente
+              </Button>
             </div>
           ) : detail ? (
             <RequestDetail detail={detail} />
           ) : null}
 
-          {detail && availableTransitions.length > 0 ? (
+          {detail && !detailQuery.isError && availableTransitions.length > 0 ? (
             <DialogFooter className="sm:items-end">
               <div className="w-full sm:w-auto sm:min-w-[260px]">
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">
@@ -362,7 +435,17 @@ export default function AdminPrivacyRequests() {
               </div>
               <Button
                 onClick={handleTransition}
-                disabled={!nextStatus || isTransitioning}
+                disabled={
+                  isTransitioning ||
+                  !canTransitionPrivacyRequest({
+                    detailId: detail.id,
+                    selectedId,
+                    nextStatus,
+                    availableTransitions,
+                    isDetailError: detailQuery.isError,
+                    isDetailFetching: detailQuery.isFetching,
+                  })
+                }
               >
                 {isTransitioning ? "Atualizando…" : "Atualizar status"}
               </Button>

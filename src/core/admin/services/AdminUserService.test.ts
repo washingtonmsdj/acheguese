@@ -33,6 +33,41 @@ vi.mock("@/shared/utils/logger", () => ({
 
 import { AdminUserService } from "./AdminUserService";
 
+
+const PROFILE_ID = "33333333-3333-4333-8333-333333333333";
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+
+function validUser(overrides: Record<string, unknown> = {}) {
+  const profile = {
+    id: PROFILE_ID,
+    profile_type: "personal",
+    name: "Usuaria Teste",
+    username: "teste",
+    avatar_url: null,
+    public_neighborhood: null,
+    public_city: null,
+    verified: false,
+    is_active: true,
+    is_suspended: false,
+    suspended_until: null,
+    suspension_reason: null,
+    reputation: 5,
+    created_at: "2026-01-01T00:00:00.000Z",
+  };
+  return {
+    user_id: USER_ID,
+    email: "teste@example.com",
+    phone: "",
+    created_at: "2026-01-01T00:00:00.000Z",
+    last_sign_in_at: null,
+    email_confirmed: true,
+    primary_profile: profile,
+    profiles: [profile],
+    roles: [],
+    ...overrides,
+  };
+}
+
 describe("AdminUserService Edge contracts", () => {
   beforeEach(() => {
     invoke.mockReset();
@@ -97,6 +132,71 @@ describe("AdminUserService Edge contracts", () => {
     await expect(
       AdminUserService.getUserById("11111111-1111-4111-8111-111111111111"),
     ).resolves.toBeNull();
+  });
+
+  it("rejects a detail payload for a different user than commanded", async () => {
+    invoke.mockResolvedValue({
+      data: { user: validUser({ user_id: "99999999-9999-4999-8999-999999999999" }) },
+      error: null,
+    });
+
+    await expect(AdminUserService.getUserById(USER_ID)).rejects.toThrow(
+      "Invalid admin user response",
+    );
+  });
+
+  it("returns the validated detail for the commanded user", async () => {
+    invoke.mockResolvedValue({ data: { user: validUser() }, error: null });
+
+    await expect(AdminUserService.getUserById(USER_ID)).resolves.toMatchObject({
+      user_id: USER_ID,
+    });
+  });
+
+  it("rejects a list page that does not echo the commanded pagination", async () => {
+    invoke.mockResolvedValue({
+      data: { users: [], total: 0, page: 1, pageSize: 50 },
+      error: null,
+    });
+
+    await expect(AdminUserService.listUsers(0, 50)).rejects.toThrow(
+      "Invalid admin user list response",
+    );
+  });
+
+  it("rejects duplicated users and non-boolean suspension state in the list", async () => {
+    invoke.mockResolvedValue({
+      data: { users: [validUser(), validUser()], total: 2, page: 0, pageSize: 50 },
+      error: null,
+    });
+    await expect(AdminUserService.listUsers()).rejects.toThrow(
+      "Invalid admin user list response",
+    );
+
+    const broken = validUser();
+    (broken.primary_profile as Record<string, unknown>).is_suspended = "false";
+    invoke.mockResolvedValue({
+      data: { users: [broken], total: 1, page: 0, pageSize: 50 },
+      error: null,
+    });
+    await expect(AdminUserService.listUsers()).rejects.toThrow(
+      "Invalid admin user list response",
+    );
+  });
+
+  it("rejects suspension acks that do not prove target, state and affected count", async () => {
+    const acks = [
+      { success: true },
+      { success: true, data: { target_kind: "profile", target_id: "99999999-9999-4999-8999-999999999999", suspended: true, affected_count: 1, profile_ids: ["99999999-9999-4999-8999-999999999999"] } },
+      { success: true, data: { target_kind: "profile", target_id: PROFILE_ID, suspended: false, affected_count: 1, profile_ids: [PROFILE_ID] } },
+      { success: true, data: { target_kind: "profile", target_id: PROFILE_ID, suspended: true, affected_count: 0, profile_ids: [] } },
+    ];
+    for (const ack of acks) {
+      invoke.mockResolvedValue({ data: ack, error: null });
+      await expect(
+        AdminUserService.suspendProfile(PROFILE_ID, "Violacao confirmada"),
+      ).rejects.toThrow("Resposta de suspensão não confirma o alvo solicitado");
+    }
   });
 
   it("rejects a detail permission failure instead of masking it as not found", async () => {

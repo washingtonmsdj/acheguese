@@ -14,8 +14,11 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { Search, RefreshCw } from "lucide-react";
-
-const ALL_OPTION_VALUE = "__all__";
+import {
+  ADMIN_FILTER_ALL_VALUE as ALL_OPTION_VALUE,
+  resolveAdminFilterOptions,
+  resolveAdminFilters,
+} from "./AdminFiltersBar.model";
 
 export interface FilterOption {
   label: string;
@@ -54,6 +57,7 @@ export function AdminFiltersBar({
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label={searchPlaceholder}
                 placeholder={searchPlaceholder}
                 value={searchValue}
                 onChange={(e) => onSearchChange(e.target.value)}
@@ -63,27 +67,35 @@ export function AdminFiltersBar({
           </div>
 
           {/* Filters */}
-          {filters.map((filter) => (
-            <Select
-              key={filter.value}
-              value={filterValues[filter.value] || ALL_OPTION_VALUE}
-              onValueChange={(value) =>
-                onFilterChange?.(filter.value, value === ALL_OPTION_VALUE ? "" : value)
-              }
-            >
-              <SelectTrigger className="w-full md:w-[200px]">
-                <SelectValue placeholder={filter.placeholder || filter.label} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_OPTION_VALUE}>Todos</SelectItem>
-                {filter.options.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ))}
+          {resolveAdminFilters(filters).map((filter) => {
+            const currentValue = filterValues[filter.value] || "";
+            return (
+              <Select
+                key={filter.value}
+                value={currentValue || ALL_OPTION_VALUE}
+                onValueChange={(value) =>
+                  onFilterChange?.(filter.value, value === ALL_OPTION_VALUE ? "" : value)
+                }
+              >
+                <SelectTrigger
+                  aria-label={filter.label}
+                  className="w-full md:w-[200px]"
+                >
+                  <SelectValue placeholder={filter.placeholder || filter.label} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_OPTION_VALUE}>Todos</SelectItem>
+                  {resolveAdminFilterOptions(filter.options, currentValue).map(
+                    (option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+            );
+          })}
 
           {/* Clear Button */}
           {onClear && (

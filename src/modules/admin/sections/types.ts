@@ -180,6 +180,7 @@ export interface HierarchyViewProps {
 
 export interface GroupsViewProps {
   readonly groups: readonly TerritoryNode[];
+  readonly searchQuery: string;
   readonly allLocations: readonly TerritoryNode[];
   readonly isToggling: boolean;
   readonly onToggleGroup: (id: string, current: boolean) => void;
@@ -188,6 +189,7 @@ export interface GroupsViewProps {
 
 export interface LocationsViewProps {
   readonly locations: readonly TerritoryNode[];
+  readonly searchQuery: string;
   readonly allLocations: readonly TerritoryNode[];
   readonly isToggling: boolean;
   readonly onToggleLocation: (id: string, current: boolean) => void;

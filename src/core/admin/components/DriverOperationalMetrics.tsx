@@ -6,39 +6,53 @@ import {
   Users,
 } from "lucide-react";
 
-import { getAverageDriverRating } from "@/core/admin/services/driverRatingAverage";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 
-export interface DriverOperationalMetricRow {
-  id: string;
-  name: string;
-  avatar_url?: string;
-  total_rides: number;
-  rating: number;
-  is_online: boolean;
-}
+import { AdminErrorState } from "./AdminErrorState";
+import {
+  buildDriverOperationalMetrics,
+  type DriverOperationalMetricRow,
+} from "./DriverOperationalMetrics.model";
+
+export type { DriverOperationalMetricRow };
 
 interface DriverOperationalMetricsProps {
   drivers: readonly DriverOperationalMetricRow[];
 }
 
 export function DriverOperationalMetrics({ drivers }: DriverOperationalMetricsProps) {
-  const onlineDrivers = drivers.filter((driver) => driver.is_online).length;
-  const totalRides = drivers.reduce(
-    (sum, driver) => sum + Math.max(0, driver.total_rides || 0),
-    0,
-  );
-  const avgRating = getAverageDriverRating(drivers);
-  const topRated = [...drivers]
-    .filter((driver) => driver.total_rides >= 5 && driver.rating > 0)
-    .sort((a, b) => b.rating - a.rating || b.total_rides - a.total_rides)
-    .slice(0, 5);
+  const model = buildDriverOperationalMetrics(drivers);
+
+  if (model.status === "invalid") {
+    return (
+      <AdminErrorState
+        title="Metricas operacionais indisponiveis"
+        description={model.reason}
+      />
+    );
+  }
+
+  if (model.status === "empty") {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <p className="text-sm text-muted-foreground">
+            Nenhum motorista na leitura atual. Sem leitura nao ha metrica para
+            exibir.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const { registered, online: onlineDrivers, totalRides, averageRating: avgRating, topRated } =
+    model;
 
   const overview = [
     {
       label: "Motoristas cadastrados",
-      value: String(drivers.length),
+      value: String(registered),
       helper: "Perfis presentes no read model administrativo",
       icon: Users,
     },
@@ -50,13 +64,13 @@ export function DriverOperationalMetrics({ drivers }: DriverOperationalMetricsPr
     },
     {
       label: "Corridas registradas",
-      value: String(totalRides),
+      value: totalRides === null ? "—" : String(totalRides),
       helper: "Soma do contador operacional dos motoristas",
       icon: Route,
     },
     {
       label: "Avaliacao media",
-      value: avgRating == null ? "N/A" : avgRating.toFixed(1),
+      value: avgRating == null ? "—" : avgRating.toFixed(1),
       helper: "Media entre motoristas com avaliacao registrada",
       icon: Star,
     },

@@ -14,7 +14,10 @@ export interface OperationalTableResult extends OperationalTable {
   detail: string | null;
 }
 
-const TABLE_NOT_FOUND_CODES = new Set(["42P01", "PGRST116", "PGRST205"]);
+// 42P01 = undefined_table (Postgres); PGRST205 = tabela fora do schema
+// cache (PostgREST). PGRST116 é "nenhuma/múltiplas linhas" numa resposta
+// singular — não prova tabela ausente e nem ocorre num head count.
+const TABLE_NOT_FOUND_CODES = new Set(["42P01", "PGRST205"]);
 
 interface QueryResult {
   error: { message?: string | null; code?: string | null; details?: string | null } | null;
@@ -42,48 +45,100 @@ function isMissingTable(error: unknown): boolean {
   const { code, message, details } = getErrorDetails(error);
   if (code && TABLE_NOT_FOUND_CODES.has(code)) return true;
 
+  // Só frases que provam ausência da tabela. Substrings soltas como
+  // "relation" ou "not found" classificavam "permission denied for
+  // relation locations" e 'column "x" does not exist' como tabela
+  // ausente — a tabela existe, o problema é outro.
   const haystack = `${message} ${details}`.toLowerCase();
   return (
-    haystack.includes("does not exist") ||
-    haystack.includes("relation") ||
-    haystack.includes("could not find table") ||
-    haystack.includes("not found")
+    /relation\s+"?[^"\s]+"?\s+does not exist/.test(haystack) ||
+    haystack.includes("could not find the table")
   );
+}
+
+function missingResult(definition: OperationalTable): OperationalTableResult {
+  return definition.required
+    ? { ...definition, state: "missing", detail: "Tabela ausente no schema atual" }
+    : {
+        ...definition,
+        state: "not_provisioned",
+        detail: "Tabela opcional não provisionada no schema atual",
+      };
+}
+
+function errorDetail(error: unknown): string {
+  const { message } = getErrorDetails(error);
+  return message.trim() || "Erro ao consultar tabela";
+}
+
+function validateDefinitions(definitions: OperationalTable[]): void {
+  const seen = new Set<string>();
+  for (const definition of definitions) {
+    if (
+      !definition ||
+      typeof definition.table !== "string" ||
+      !definition.table.trim() ||
+      typeof definition.label !== "string" ||
+      !definition.label.trim() ||
+      typeof definition.required !== "boolean"
+    ) {
+      throw new Error("Definição de tabela operacional inválida");
+    }
+    // Duplicada contaria duas vezes nas métricas do painel.
+    if (seen.has(definition.table)) {
+      throw new Error(`Tabela operacional duplicada: ${definition.table}`);
+    }
+    seen.add(definition.table);
+  }
 }
 
 class OperationalDiagnosticsService {
   async checkTables(definitions: OperationalTable[]): Promise<OperationalTableResult[]> {
-    const checks = await Promise.all(
+    validateDefinitions(definitions);
+
+    // Cada tabela é isolada: uma rejeição (rede/timeout) vira estado
+    // "error" daquela tabela, sem derrubar o diagnóstico das demais.
+    return Promise.all(
       definitions.map(async (definition): Promise<OperationalTableResult> => {
-        const { error, count } = await diagnosticsDb
-          .from(definition.table)
-          .select("*", { head: true, count: "exact" });
+        try {
+          const { error, count } = await diagnosticsDb
+            .from(definition.table)
+            .select("*", { head: true, count: "exact" });
 
-        if (!error) {
+          if (!error) {
+            // Count exato foi pedido: nulo/inválido é desconhecido,
+            // nunca "0 registros" inventado nem "ok" confirmado.
+            if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+              return {
+                ...definition,
+                state: "error",
+                detail: "Contagem exata indisponível para esta tabela",
+              };
+            }
+            return {
+              ...definition,
+              state: "ok",
+              detail: `${count} registros`,
+            };
+          }
+
+          if (isMissingTable(error)) return missingResult(definition);
+
           return {
             ...definition,
-            state: "ok",
-            detail: `${count ?? 0} registros`,
+            state: "error",
+            detail: errorDetail(error),
           };
-        }
-
-        if (isMissingTable(error)) {
+        } catch (error) {
+          if (isMissingTable(error)) return missingResult(definition);
           return {
             ...definition,
-            state: "missing",
-            detail: "Tabela ausente no schema atual",
+            state: "error",
+            detail: errorDetail(error),
           };
         }
-
-        return {
-          ...definition,
-          state: "error",
-          detail: error.message ?? "Erro ao consultar tabela",
-        };
       }),
     );
-
-    return checks;
   }
 }
 

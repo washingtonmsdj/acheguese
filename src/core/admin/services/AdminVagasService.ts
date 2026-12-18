@@ -211,11 +211,9 @@ async function fetchAllVagaRows<TRow>(
       from,
       from + AGGREGATE_PAGE_SIZE - 1,
     );
-    if (error) return null;
-
-    // Resposta sem linhas e sem erro nao e conjunto vazio:
-    // stats zeradas / lista vazia seriam numero inventado.
-    if (!Array.isArray(data)) return null;
+    // Erro ou payload nulo sem erro nao e conjunto vazio: stats
+    // zeradas / lista vazia seriam numero inventado.
+    if (error || !Array.isArray(data)) return null;
     const page = data;
     rows.push(...page);
     if (page.length < AGGREGATE_PAGE_SIZE) return rows;
@@ -466,12 +464,21 @@ export class AdminVagasService {
           : query.eq("highlight_type", "none");
       }
 
+      if (
+        !Number.isInteger(page) || page < 1 ||
+        !Number.isInteger(limit) || limit < 1
+      ) {
+        throw new Error("AdminVagasService.getAllVagas: pagina/limite invalidos");
+      }
       const from = (page - 1) * limit;
       const to = from + limit - 1;
 
+      // Desempate por id: sem ele, vagas com o mesmo created_at
+      // podem repetir/sumir entre paginas.
       const { data, error, count } = await query
-        .range(from, to)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
 
       if (error) throw error;
       // Resposta sem linhas/count exato nao e "nenhuma vaga"/

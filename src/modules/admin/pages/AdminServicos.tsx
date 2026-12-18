@@ -79,6 +79,7 @@ export default function AdminServicos() {
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<AvailabilityFilter>("all");
   const [selectedPro, setSelectedPro] = useState<Professional | null>(null);
@@ -91,6 +92,7 @@ export default function AdminServicos() {
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const pros = await adminCommunityService.getAllProfessionals();
       setProfessionals(pros ?? []);
@@ -148,6 +150,9 @@ export default function AdminServicos() {
         })),
       );
     } catch {
+      // Erro de leitura != fila vazia: sem isto as abas afirmavam
+      // "Nenhum resultado"/"Nenhuma avaliação" sem nada lido (309A).
+      setLoadError(true);
       toast({
         title: "Erro ao carregar serviços",
         description: "Não foi possível carregar os dados de moderação.",
@@ -261,6 +266,25 @@ export default function AdminServicos() {
         </p>
       </div>
 
+      {loadError && !loading ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <span>
+            Não foi possível carregar os dados de moderação. A lista pode
+            estar incompleta — não é uma fila vazia.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void loadData()}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
       <Tabs defaultValue="professionals">
         <TabsList>
           <TabsTrigger value="professionals">Profissionais</TabsTrigger>
@@ -327,7 +351,9 @@ export default function AdminServicos() {
                       colSpan={6}
                       className="p-4 text-center text-muted-foreground"
                     >
-                      Nenhum resultado
+                      {loadError
+                        ? "Erro ao carregar profissionais"
+                        : "Nenhum resultado"}
                     </td>
                   </tr>
                 ) : (
@@ -472,13 +498,24 @@ export default function AdminServicos() {
                 </tr>
               </thead>
               <tbody>
-                {reviews.length === 0 ? (
+                {loading ? (
                   <tr>
                     <td
                       colSpan={6}
                       className="p-4 text-center text-muted-foreground"
                     >
-                      Nenhuma avaliação
+                      Carregando avaliações...
+                    </td>
+                  </tr>
+                ) : reviews.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="p-4 text-center text-muted-foreground"
+                    >
+                      {loadError
+                        ? "Erro ao carregar avaliações"
+                        : "Nenhuma avaliação"}
                     </td>
                   </tr>
                 ) : (

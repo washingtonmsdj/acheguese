@@ -15,6 +15,13 @@ import { RadioGroup, RadioGroupItem } from "@/shared/components/ui/radio-group";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { logger } from "@/shared/utils/logger";
 import { toast } from "sonner";
+import {
+  canCloseSuspendUserDialog,
+  canSubmitSuspendUser,
+  DEFAULT_SUSPENSION_DURATION,
+  resolveSuspensionDuration,
+  SUSPENSION_DURATIONS,
+} from "./suspendUserDialogState";
 
 interface SuspendUserDialogProps {
   open: boolean;
@@ -24,15 +31,6 @@ interface SuspendUserDialogProps {
   onSuccess: () => void;
 }
 
-const SUSPENSION_DURATIONS = [
-  { value: "1", label: "1 dia", days: 1 },
-  { value: "3", label: "3 dias", days: 3 },
-  { value: "7", label: "7 dias", days: 7 },
-  { value: "14", label: "14 dias", days: 14 },
-  { value: "30", label: "30 dias", days: 30 },
-  { value: "permanent", label: "Permanente", days: 36500 },
-];
-
 export function SuspendUserDialog({
   open,
   onOpenChange,
@@ -40,26 +38,51 @@ export function SuspendUserDialog({
   userName,
   onSuccess,
 }: SuspendUserDialogProps) {
-  const [duration, setDuration] = useState("7");
+  const [duration, setDuration] = useState<string>(DEFAULT_SUSPENSION_DURATION);
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
+  // O formulário é do alvo: trocar o usuário apaga motivo/duração do anterior
+  // já no render, antes de qualquer clique poder suspender o novo alvo com
+  // o motivo escrito para outro.
+  const [formUserId, setFormUserId] = useState(userId);
+  if (formUserId !== userId) {
+    setFormUserId(userId);
+    setReason("");
+    setDuration(DEFAULT_SUSPENSION_DURATION);
+  }
+
+  const resetForm = () => {
+    setReason("");
+    setDuration(DEFAULT_SUSPENSION_DURATION);
+  };
+
+  // Esc/X/Cancelar não fecham em voo; fechar sem suspender descarta o rascunho.
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      if (!canCloseSuspendUserDialog(loading)) return;
+      resetForm();
+    }
+    onOpenChange(nextOpen);
+  };
 
   const handleSuspend = async () => {
+    if (!canSubmitSuspendUser({ loading, reason, duration })) {
+      if (!reason.trim()) {
+        toast.error("Por favor, informe o motivo da suspensão");
+      }
+      return;
+    }
     const normalizedReason = reason.trim();
-    if (!normalizedReason) {
-      toast.error("Por favor, informe o motivo da suspensão");
+    const selectedDuration = resolveSuspensionDuration(duration);
+    if (!selectedDuration) {
+      toast.error("Selecione uma duração de suspensão válida");
       return;
     }
 
     setLoading(true);
     try {
-      const selectedDuration = SUSPENSION_DURATIONS.find(
-        (option) => option.value === duration,
-      );
       const suspendedUntil = new Date();
-      suspendedUntil.setDate(
-        suspendedUntil.getDate() + (selectedDuration?.days || 7),
-      );
+      suspendedUntil.setDate(suspendedUntil.getDate() + selectedDuration.days);
 
       await AdminUserService.suspendProfile(
         userId,
@@ -69,15 +92,15 @@ export function SuspendUserDialog({
 
       logger.info("Usuário suspenso", {
         userId,
-        duration: selectedDuration?.label,
+        duration: selectedDuration.label,
         reason: normalizedReason,
       });
-      toast.success(`${userName} foi suspenso por ${selectedDuration?.label}`);
+      toast.success(`${userName} foi suspenso por ${selectedDuration.label}`);
 
+      // Ack provado: só agora fecha (e o rascunho não sobrevive).
       onSuccess();
+      resetForm();
       onOpenChange(false);
-      setReason("");
-      setDuration("7");
     } catch (error) {
       logger.error("Erro ao suspender usuário:", error);
       toast.error("Erro ao suspender usuário");
@@ -87,7 +110,7 @@ export function SuspendUserDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="border-border bg-popover text-popover-foreground">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -103,7 +126,7 @@ export function SuspendUserDialog({
         <div className="space-y-4 py-4">
           <div className="space-y-3">
             <Label>Duração da suspensão</Label>
-            <RadioGroup value={duration} onValueChange={setDuration}>
+            <RadioGroup value={duration} onValueChange={setDuration} disabled={loading}>
               {SUSPENSION_DURATIONS.map((option) => (
                 <div key={option.value} className="flex items-center space-x-2">
                   <RadioGroupItem value={option.value} id={`suspension-${option.value}`} />
@@ -125,6 +148,7 @@ export function SuspendUserDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Descreva o motivo da suspensão..."
+              disabled={loading}
               className="min-h-[100px] border-input bg-background text-foreground"
             />
           </div>
@@ -147,7 +171,7 @@ export function SuspendUserDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
             disabled={loading}
           >
             Cancelar
@@ -155,7 +179,7 @@ export function SuspendUserDialog({
           <Button
             variant="destructive"
             onClick={() => void handleSuspend()}
-            disabled={loading || !reason.trim()}
+            disabled={!canSubmitSuspendUser({ loading, reason, duration })}
           >
             {loading ? "Suspendendo..." : "Suspender usuário"}
           </Button>

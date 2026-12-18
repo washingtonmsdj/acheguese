@@ -17,6 +17,7 @@ import {
 } from "@/core/territorial";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { fetchAllRows } from "@/shared/utils/exhaustiveRead";
 
 type VisibilityStatus = "official" | "compatibility" | "attention";
 type TouristPointPublicationStatus = "draft" | "published" | "archived";
@@ -156,9 +157,19 @@ const HOTSPOT_PRIORITY: Record<AdminMapGovernanceIssue, number> = {
   selector_hidden: 5,
 };
 
+function isValidLatitude(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= -90 && value <= 90;
+}
+
+function isValidLongitude(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= -180 && value <= 180;
+}
+
 function hasCoordinates(metadata: Record<string, unknown> | null | undefined): boolean {
   if (!metadata) return false;
-  return metadata.center_latitude != null && metadata.center_longitude != null;
+  // Presenca nao e validade: string/NaN/fora do intervalo nao e coordenada
+  // mapeada (antes contava como mapeado e escondia o hotspot).
+  return isValidLatitude(metadata.center_latitude) && isValidLongitude(metadata.center_longitude);
 }
 
 function getCoordinatesSource(
@@ -332,7 +343,8 @@ function buildGroupHotspots(group: TerritoryNode): AdminMapGovernanceHotspot[] {
     });
   };
 
-  if ((group.member_count ?? 0) === 0) {
+  // member_count ausente = desconhecido, nao zero: so o zero medido vira hotspot.
+  if (group.member_count === 0) {
     push("group_without_members");
   }
 
@@ -361,18 +373,54 @@ function compareHotspots(
   return left.name.localeCompare(right.name);
 }
 
-async function listTouristPointsByStatus(status: TouristPointPublicationStatus): Promise<TouristPoint[]> {
-  const { data, error } = await supabase
-    .from("tourist_points")
-    .select("id, category, latitude, longitude")
-    .eq("status", status);
+function validateTouristPoint(row: unknown, status: TouristPointPublicationStatus): TouristPoint {
+  const point = row as Partial<TouristPoint> | null;
+  const validCoordinate = (value: unknown, check: (v: unknown) => boolean) =>
+    value === null || check(value);
+  if (
+    !point ||
+    typeof point.id !== "string" ||
+    point.id.trim().length === 0 ||
+    typeof point.category !== "string" ||
+    point.category.trim().length === 0 ||
+    !validCoordinate(point.latitude, isValidLatitude) ||
+    !validCoordinate(point.longitude, isValidLongitude)
+  ) {
+    throw new Error(`Ponto turistico (${status}) com payload invalido na leitura administrativa.`);
+  }
+  return point as TouristPoint;
+}
 
-  if (error) {
+async function listTouristPointsByStatus(status: TouristPointPublicationStatus): Promise<TouristPoint[]> {
+  // Leitura exaustiva: consulta unica truncava em 1000 sem sinal e erro
+  // virava [] (stats parciais/zeradas como reais). Erro, payload nulo ou
+  // linha malformada em qualquer pagina rejeitam o snapshot inteiro.
+  const { data, error } = await fetchAllRows<TouristPoint>((from, to) =>
+    supabase
+      .from("tourist_points")
+      .select("id, category, latitude, longitude")
+      .eq("status", status)
+      .order("id", { ascending: true })
+      .range(from, to)
+      .then((result) => {
+        if (!result.error && result.data == null) {
+          return {
+            data: null,
+            error: { message: `Leitura de pontos turisticos (${status}) retornou payload nulo.` },
+          };
+        }
+        return result as { data: TouristPoint[] | null; error: { message?: string } | null };
+      }),
+  );
+
+  if (error || !data) {
     logger.error("AdminMapGovernanceService.listTouristPointsByStatus", error);
-    return [];
+    throw error instanceof Error
+      ? error
+      : new Error(error?.message ?? `Falha ao ler pontos turisticos (${status}).`);
   }
 
-  return (data || []) as TouristPoint[];
+  return data.map((row) => validateTouristPoint(row, status));
 }
 
 class AdminMapGovernanceService {
@@ -571,8 +619,8 @@ class AdminMapGovernanceService {
             (item) => item.latitude != null && item.longitude != null,
           ).length,
         }))
-        .sort((left, right) => right.total - left.total)
-        .slice(0, 6);
+        // Sem corte silencioso: a pagina afirma a lista como completa.
+        .sort((left, right) => right.total - left.total || left.category.localeCompare(right.category));
 
       const attentionItems =
         hotspots.length +
@@ -620,28 +668,9 @@ class AdminMapGovernanceService {
       };
     } catch (error) {
       logger.error("AdminMapGovernanceService.getSnapshot", error);
-
-      return {
-        stats: {
-          totalLocations: 0,
-          mappedLocations: 0,
-          locationsNeedingRefinement: 0,
-          visibleTerritories: 0,
-          navigableTerritories: 0,
-          totalGroups: 0,
-          touristPointsTotal: 0,
-          touristPointsMapped: 0,
-          touristPointsNonPublic: 0,
-          attentionItems: 0,
-        },
-        providers: [],
-        layers: [],
-        coverage: [],
-        touristPointCategories: [],
-        hotspots: [],
-        surfaces: MAP_PRODUCT_SURFACES,
-        notes: [],
-      };
+      // Erro nao e snapshot zerado: propaga para a pagina exibir o estado
+      // de erro com retry (antes os zeros inventados o tornavam morto).
+      throw error;
     }
   }
 }

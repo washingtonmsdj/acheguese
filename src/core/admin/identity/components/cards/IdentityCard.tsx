@@ -27,7 +27,7 @@ export function IdentityCard({ detail }: IdentityCardProps) {
         </div>
         <div>
           <span className="text-muted-foreground">Tipo:</span>{" "}
-          {label(detail.profile.profileType)}
+          {detail.profile.profileType ? label(detail.profile.profileType) : "Desconhecido"}
         </div>
         <div>
           <span className="text-muted-foreground">Username:</span>{" "}

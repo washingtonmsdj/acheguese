@@ -55,6 +55,39 @@ export interface AdminUserListResult {
   pageSize: number;
 }
 
+export type AdminUserFilter = "all" | "verified" | "suspended" | "admin";
+
+export interface AdminUserFilterCounts {
+  verified: number;
+  suspended: number;
+  admins: number;
+}
+
+const ADMIN_ROLES = new Set(["admin", "super_admin"]);
+
+/** Predicado canonico dos filtros da lista admin (regra do service). */
+export function matchesAdminUserFilter(
+  user: AdminUser,
+  filter: AdminUserFilter,
+): boolean {
+  if (filter === "verified") return user.primary_profile.verified;
+  if (filter === "suspended") return user.primary_profile.is_suspended;
+  if (filter === "admin") return user.roles.some((role) => ADMIN_ROLES.has(role));
+  return true;
+}
+
+export function countAdminUsersByFilter(
+  users: AdminUser[],
+): AdminUserFilterCounts {
+  return {
+    verified: users.filter((user) => matchesAdminUserFilter(user, "verified"))
+      .length,
+    suspended: users.filter((user) => matchesAdminUserFilter(user, "suspended"))
+      .length,
+    admins: users.filter((user) => matchesAdminUserFilter(user, "admin")).length,
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -63,7 +96,69 @@ function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-function parseUserListResponse(value: unknown): AdminUserListResult {
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+function isValidProfile(value: unknown): value is AdminUserProfile {
+  if (!isRecord(value)) return false;
+  return (
+    isString(value.id) &&
+    value.id.trim() !== "" &&
+    isString(value.profile_type) &&
+    isString(value.name) &&
+    isString(value.username) &&
+    isNullableString(value.avatar_url) &&
+    isNullableString(value.public_neighborhood) &&
+    isNullableString(value.public_city) &&
+    typeof value.verified === "boolean" &&
+    typeof value.is_active === "boolean" &&
+    // Estado de moderação nunca pode vir de coerção: sem boolean
+    // provado, a tela afirmaria "ativo" para quem está suspenso.
+    typeof value.is_suspended === "boolean" &&
+    isNullableString(value.suspended_until) &&
+    isNullableString(value.suspension_reason) &&
+    typeof value.reputation === "number" &&
+    Number.isFinite(value.reputation) &&
+    isString(value.created_at)
+  );
+}
+
+function isValidAdminUser(value: unknown): value is AdminUser {
+  if (!isRecord(value)) return false;
+  if (
+    !isString(value.user_id) ||
+    value.user_id.trim() === "" ||
+    !isString(value.email) ||
+    !isString(value.phone) ||
+    !isString(value.created_at) ||
+    !isNullableString(value.last_sign_in_at) ||
+    typeof value.email_confirmed !== "boolean" ||
+    !isValidProfile(value.primary_profile) ||
+    !Array.isArray(value.profiles) ||
+    value.profiles.length === 0 ||
+    !value.profiles.every(isValidProfile) ||
+    !Array.isArray(value.roles) ||
+    !value.roles.every((role) => isString(role) && role.trim() !== "")
+  ) {
+    return false;
+  }
+  const profileIds = value.profiles.map((profile) => profile.id);
+  return (
+    new Set(profileIds).size === profileIds.length &&
+    profileIds.includes(value.primary_profile.id)
+  );
+}
+
+function parseUserListResponse(
+  value: unknown,
+  expectedPage: number,
+  expectedPageSize: number,
+): AdminUserListResult {
   if (!isRecord(value)) {
     throw new Error("Invalid admin user list response");
   }
@@ -71,19 +166,20 @@ function parseUserListResponse(value: unknown): AdminUserListResult {
   const { users, total, page, pageSize } = value;
   if (
     !Array.isArray(users) ||
+    !users.every(isValidAdminUser) ||
     !isNonNegativeInteger(total) ||
-    !isNonNegativeInteger(page) ||
-    !isNonNegativeInteger(pageSize)
+    // Eco da paginação comandada: página de outra consulta não pode
+    // ser exibida como se fosse a pedida.
+    page !== expectedPage ||
+    pageSize !== expectedPageSize ||
+    users.length > expectedPageSize ||
+    total < users.length ||
+    new Set(users.map((user) => user.user_id)).size !== users.length
   ) {
     throw new Error("Invalid admin user list response");
   }
 
-  return {
-    users: users as AdminUser[],
-    total,
-    page,
-    pageSize,
-  };
+  return { users, total, page, pageSize };
 }
 
 /**
@@ -111,6 +207,14 @@ export class AdminUserService {
     pageSize = 50,
     search?: string,
   ): Promise<AdminUserListResult> {
+    if (
+      !isNonNegativeInteger(page) ||
+      !Number.isSafeInteger(pageSize) ||
+      pageSize < 1 ||
+      pageSize > 100
+    ) {
+      throw new Error("Invalid admin user list pagination");
+    }
     try {
       const { data, error } = await supabase.functions.invoke('admin-list-users', {
         body: { page, pageSize, search },
@@ -119,7 +223,7 @@ export class AdminUserService {
       if (error) {
         throw await edgeError(error, "Failed to list admin users");
       }
-      return parseUserListResponse(data);
+      return parseUserListResponse(data, page, pageSize);
     } catch (error: unknown) {
       logger.error("AdminUserService.listUsers error:", error);
       throw error;
@@ -136,24 +240,34 @@ export class AdminUserService {
    * chama não pode exibir detalhe vazio/obsoleto como se fosse real.
    */
   static async getUserById(userId: string): Promise<AdminUser | null> {
+    const commandedUserId = userId.trim();
+    if (!commandedUserId) {
+      throw new Error("Invalid admin user id");
+    }
     const { data, error } = await supabase.functions.invoke('admin-get-user', {
-      body: { userId },
+      body: { userId: commandedUserId },
     });
 
     if (error) {
       const edgeFailure = await edgeError(error, "Failed to load admin user");
+      // Null SO no contrato explicito de inexistente da Edge; qualquer
+      // outra falha lanca (erro != usuario ausente, onda 305A).
       if (ADMIN_USER_NOT_FOUND_MESSAGES.has(edgeFailure.message)) {
         return null;
       }
       logger.error("AdminUserService.getUserById error:", edgeFailure);
       throw edgeFailure;
     }
-    if (!isRecord(data) || !isRecord(data.user)) {
+    if (
+      !isRecord(data) ||
+      !isValidAdminUser(data.user) ||
+      data.user.user_id !== commandedUserId
+    ) {
       const invalid = new Error("Invalid admin user response");
       logger.error("AdminUserService.getUserById error:", invalid);
       throw invalid;
     }
-    return data.user as unknown as AdminUser;
+    return data.user;
   }
 
   private static async setSuspension(params: {
@@ -163,6 +277,12 @@ export class AdminUserService {
     reason?: string;
     suspendedUntil?: Date;
   }): Promise<void> {
+    if (!params.targetId.trim()) {
+      throw new Error("Falha ao atualizar suspensão");
+    }
+    if (params.suspended && !params.reason?.trim()) {
+      throw new Error("Motivo é obrigatório para suspender");
+    }
     const { data, error } = await supabase.functions.invoke(
       "admin-suspend-profile",
       {

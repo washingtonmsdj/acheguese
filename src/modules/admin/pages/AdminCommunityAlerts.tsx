@@ -4,7 +4,7 @@
  * SSOT: usa adminCommunityAlertsService.
  */
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
@@ -33,7 +33,8 @@ import type { AlertAdminItem } from "./community-alerts/AdminCommunityAlerts.typ
 // Servico devolve boolean honesto: false (0 linhas/RLS/erro) nao pode
 // cair no onSuccess com toast de sucesso — vira erro da mutation.
 async function ensureOk(ok: Promise<boolean>, message: string): Promise<void> {
-  if (!(await ok)) throw new Error(message);
+  const result = await ok;
+  if (result !== true) throw new Error(message);
 }
 
 function AlertsErrorState({ label, onRetry }: { label: string; onRetry: () => void }) {
@@ -61,6 +62,8 @@ export default function AdminCommunityAlerts() {
   const [showRemoveDialog, setShowRemoveDialog] = useState(false);
   const [removalReason, setRemovalReason] = useState("");
   const [newBlockedTerm, setNewBlockedTerm] = useState("");
+  // Alvo comandado da remoção: o ack só fecha/limpa o diálogo desse alerta.
+  const removeTargetRef = useRef<string | null>(null);
 
   const { data: stats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ["admin-community-alerts-stats"],
@@ -107,13 +110,16 @@ export default function AdminCommunityAlerts() {
   const removeMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       ensureOk(adminCommunityAlertsService.removeAlert(id, reason), "remove_failed"),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts"] });
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts-stats"] });
       toast.success("Alerta removido com sucesso");
-      setShowRemoveDialog(false);
-      setSelectedAlert(null);
-      setRemovalReason("");
+      if (removeTargetRef.current === variables.id) {
+        removeTargetRef.current = null;
+        setShowRemoveDialog(false);
+        setSelectedAlert(null);
+        setRemovalReason("");
+      }
     },
     onError: () => {
       toast.error("Erro ao remover alerta");
@@ -187,12 +193,43 @@ export default function AdminCommunityAlerts() {
     },
   });
 
+  // Moderação é voo único: remover/aprovar/encerrar não correm em paralelo
+  // nem trocam de alvo antes do ack.
+  const isModerationPending =
+    removeMutation.isPending || clearReviewMutation.isPending || endAlertMutation.isPending;
+
+  const openRemoveDialog = (alert: AlertAdminItem) => {
+    if (isModerationPending) return;
+    setSelectedAlert(alert);
+    setRemovalReason("");
+    setShowRemoveDialog(true);
+  };
+
+  const closeRemoveDialog = () => {
+    if (removeMutation.isPending) return;
+    setShowRemoveDialog(false);
+    setSelectedAlert(null);
+    setRemovalReason("");
+  };
+
   const handleRemoveAlert = () => {
+    if (isModerationPending) return;
     if (!selectedAlert || !removalReason.trim()) {
       toast.error("Informe o motivo da remocao");
       return;
     }
+    removeTargetRef.current = selectedAlert.id;
     removeMutation.mutate({ id: selectedAlert.id, reason: removalReason });
+  };
+
+  const handleClearReview = (alertId: string) => {
+    if (isModerationPending) return;
+    clearReviewMutation.mutate(alertId);
+  };
+
+  const handleEndAlert = (alertId: string) => {
+    if (isModerationPending) return;
+    endAlertMutation.mutate(alertId);
   };
 
   return (
@@ -259,15 +296,11 @@ export default function AdminCommunityAlerts() {
             alertsData={alertsData}
             isLoading={isLoading}
             page={page}
-            isClearingReview={clearReviewMutation.isPending}
-            isEndingAlert={endAlertMutation.isPending}
+            isModerationPending={isModerationPending}
             onPageChange={setPage}
-            onClearReview={(alertId) => clearReviewMutation.mutate(alertId)}
-            onEndAlert={(alertId) => endAlertMutation.mutate(alertId)}
-            onOpenRemoveDialog={(alert) => {
-              setSelectedAlert(alert);
-              setShowRemoveDialog(true);
-            }}
+            onClearReview={handleClearReview}
+            onEndAlert={handleEndAlert}
+            onOpenRemoveDialog={openRemoveDialog}
           />
           )}
         </TabsContent>
@@ -278,12 +311,9 @@ export default function AdminCommunityAlerts() {
           ) : (
           <AdminCommunityAlertsReviewList
             reviewAlerts={reviewAlerts}
-            isClearingReview={clearReviewMutation.isPending}
-            onClearReview={(alertId) => clearReviewMutation.mutate(alertId)}
-            onOpenRemoveDialog={(alert) => {
-              setSelectedAlert(alert);
-              setShowRemoveDialog(true);
-            }}
+            isModerationPending={isModerationPending}
+            onClearReview={handleClearReview}
+            onOpenRemoveDialog={openRemoveDialog}
           />
           )}
         </TabsContent>
@@ -328,7 +358,7 @@ export default function AdminCommunityAlerts() {
         </TabsContent>
       </Tabs>
 
-      <Dialog open={showRemoveDialog} onOpenChange={setShowRemoveDialog}>
+      <Dialog open={showRemoveDialog} onOpenChange={(open) => { if (!open) closeRemoveDialog(); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Remover Alerta</DialogTitle>
@@ -340,19 +370,13 @@ export default function AdminCommunityAlerts() {
             <Textarea
               placeholder="Motivo da remocao..."
               value={removalReason}
+              disabled={removeMutation.isPending}
               onChange={(event) => setRemovalReason(event.target.value)}
               rows={4}
             />
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowRemoveDialog(false);
-                setSelectedAlert(null);
-                setRemovalReason("");
-              }}
-            >
+            <Button variant="outline" disabled={removeMutation.isPending} onClick={closeRemoveDialog}>
               Cancelar
             </Button>
             <Button

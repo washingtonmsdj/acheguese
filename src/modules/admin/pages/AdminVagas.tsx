@@ -49,6 +49,8 @@ import { AdminVagasAnalytics } from "./AdminVagasAnalytics";
 import { AdminVagasFilters } from "./AdminVagasFilters";
 import { AdminVagasStatsCards } from "./AdminVagasStatsCards";
 import { AdminVagasStatusBadge } from "./AdminVagasStatusBadge";
+import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
+
 export default function AdminVagas() {
   const queryClient = useQueryClient();
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
@@ -62,12 +64,22 @@ export default function AdminVagas() {
     useState<StatusFilter>(ALL_STATUS_FILTER);
   const [page, setPage] = useState(1);
   // Buscar estatísticas
-  const { data: stats, isError: isErrorStats, refetch: refetchStats } = useQuery({
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isError: statsError,
+    refetch: refetchStats,
+  } = useQuery({
     queryKey: ["admin-vagas-stats"],
     queryFn: () => AdminVagasService.getStats(),
   });
   // Buscar vagas
-  const { data: vagasData, isLoading, isError: isErrorVagas, refetch: refetchVagas } = useQuery({
+  const {
+    data: vagasData,
+    isLoading,
+    isError: vagasError,
+    refetch: refetchVagas,
+  } = useQuery({
     queryKey: ["admin-vagas", page, search, contratoFilter, modalidadeFilter, statusFilter],
     queryFn: () =>
       AdminVagasService.getAllVagas({
@@ -84,7 +96,12 @@ export default function AdminVagas() {
       }),
   });
   // Buscar vagas expirando
-  const { data: expiringVagas, isLoading: isLoadingExpiring, isError: isErrorExpiring, refetch: refetchExpiring } = useQuery({
+  const {
+    data: expiringVagas,
+    isLoading: expiringLoading,
+    isError: expiringError,
+    refetch: refetchExpiring,
+  } = useQuery({
     queryKey: ["admin-vagas-expiring"],
     queryFn: () => AdminVagasService.getVagasExpirando(7),
     enabled: activeTab === "expiring",
@@ -233,20 +250,19 @@ export default function AdminVagas() {
           Gerencie vagas de emprego e moderação
         </p>
       </div>
-      {isErrorStats ? (
-        <Card>
-          <CardContent className="flex items-center justify-between gap-4 py-6">
-            <p className="text-sm text-destructive">
-              Não foi possível carregar as estatísticas de vagas.
-            </p>
-            <Button size="sm" variant="outline" onClick={() => void refetchStats()}>
-              Tentar novamente
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <AdminVagasStatsCards stats={stats} />
+
+      {statsError && (
+        <AdminErrorState
+          title="Métricas de vagas indisponíveis"
+          description={stats ? "A atualização falhou; os números abaixo podem estar desatualizados." : "Não foi possível medir as vagas. Os cartões não exibem zero porque nada foi confirmado."}
+          onRetry={() => void refetchStats()}
+        />
       )}
+      {statsLoading && !stats && (
+        <p className="text-sm text-muted-foreground">Carregando métricas…</p>
+      )}
+      <AdminVagasStatsCards stats={stats} />
+
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
@@ -280,17 +296,26 @@ export default function AdminVagas() {
             <CardContent className="pt-6">
               {isLoading ? (
                 <div className="text-center py-8">Carregando...</div>
-              ) : isErrorVagas ? (
-                <div className="flex flex-col items-center gap-3 py-8">
-                  <p className="text-sm text-destructive">
-                    Não foi possível carregar as vagas.
-                  </p>
-                  <Button size="sm" variant="outline" onClick={() => void refetchVagas()}>
-                    Tentar novamente
-                  </Button>
-                </div>
+              ) : vagasError && !vagasData ? (
+                <AdminErrorState
+                  title="Lista de vagas indisponível"
+                  description="Não foi possível ler as vagas; isto não significa que não existam vagas."
+                  onRetry={() => void refetchVagas()}
+                />
               ) : (
                 <>
+                  {vagasError && (
+                    <AdminErrorState
+                      title="Atualização da lista falhou"
+                      description="A lista abaixo pode estar desatualizada."
+                      onRetry={() => void refetchVagas()}
+                    />
+                  )}
+                  {vagasData && vagasData.data.length === 0 && (
+                    <p className="py-8 text-center text-sm text-muted-foreground">
+                      Nenhuma vaga encontrada para os filtros atuais.
+                    </p>
+                  )}
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -462,19 +487,23 @@ export default function AdminVagas() {
         <TabsContent value="expiring">
           <Card>
             <CardContent className="pt-6">
-              {isLoadingExpiring ? (
+              {expiringLoading ? (
                 <div className="text-center py-8">Carregando...</div>
-              ) : isErrorExpiring ? (
-                <div className="flex flex-col items-center gap-3 py-8">
-                  <p className="text-sm text-destructive">
-                    Não foi possível carregar as vagas expirando.
-                  </p>
-                  <Button size="sm" variant="outline" onClick={() => void refetchExpiring()}>
-                    Tentar novamente
-                  </Button>
-                </div>
+              ) : expiringError && !expiringVagas ? (
+                <AdminErrorState
+                  title="Vagas expirando indisponíveis"
+                  description="Não foi possível ler as vagas expirando; isto não significa que nenhuma expire."
+                  onRetry={() => void refetchExpiring()}
+                />
               ) : expiringVagas && expiringVagas.length > 0 ? (
                 <div className="space-y-4">
+                  {expiringError && (
+                    <AdminErrorState
+                      title="Atualização falhou"
+                      description="A lista abaixo pode estar desatualizada."
+                      onRetry={() => void refetchExpiring()}
+                    />
+                  )}
                   {expiringVagas.map((vaga) => (
                     <div key={vaga.id} className="border rounded-lg p-4">
                       <div className="flex items-start justify-between">
@@ -531,14 +560,15 @@ export default function AdminVagas() {
           </Card>
         </TabsContent>
         {/* Analytics Tab */}
-        <TabsContent value="analytics">
-          {isErrorStats ? (
-            <p className="text-sm text-destructive">
-              Não foi possível carregar as estatísticas de vagas.
-            </p>
-          ) : (
-            <AdminVagasAnalytics stats={stats} />
+        <TabsContent value="analytics" className="space-y-4">
+          {statsError && (
+            <AdminErrorState
+              title="Analytics indisponível"
+              description={stats ? "A atualização falhou; os números abaixo podem estar desatualizados." : "Não foi possível medir as vagas."}
+              onRetry={() => void refetchStats()}
+            />
           )}
+          <AdminVagasAnalytics stats={stats} />
         </TabsContent>
       </Tabs>
       <ConfirmDialog />

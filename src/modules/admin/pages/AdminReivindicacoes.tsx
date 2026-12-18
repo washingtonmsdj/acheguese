@@ -21,6 +21,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Textarea } from "@/shared/components/ui/textarea";
+import { resolveClaimsListState } from "./adminReivindicacoesState";
 
 interface Claim {
   id: string;
@@ -146,8 +147,9 @@ export default function AdminReivindicacoes() {
 
       setClaims(enriched);
     } catch {
-      // Erro não é lista vazia: mantém o que já estava na tela e oferece
-      // retry explícito em vez de "nenhuma reivindicação encontrada".
+      // Erro não é lista vazia: mantém o que já estava na tela (stale
+      // com banner) e oferece retry explícito em vez de "nenhuma
+      // reivindicação encontrada" (304A + stale da main).
       setLoadError("Não foi possível carregar as reivindicações.");
     } finally {
       setLoading(false);
@@ -262,16 +264,20 @@ export default function AdminReivindicacoes() {
         />
       ) : null}
 
-      {loading ? (
+      {resolveClaimsListState({
+        loading,
+        loadError: loadError !== null,
+        count: claims.length,
+      }) === "loading" ? (
         <div className="space-y-3" role="status" aria-label="Carregando reivindicações">
           {[1, 2, 3].map((item) => (
             <Skeleton key={item} className="h-28 w-full rounded-xl" />
           ))}
         </div>
-      ) : loadError ? (
+      ) : loadError && claims.length === 0 ? (
         <AdminErrorState
           title="Falha ao carregar reivindicações"
-          description={loadError}
+          description="Não foi possível carregar as reivindicações. A fila não foi confirmada como vazia."
           onRetry={() => void fetchClaims()}
         />
       ) : claims.length === 0 ? (

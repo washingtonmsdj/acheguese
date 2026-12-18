@@ -25,7 +25,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // paginado do dono (`getProfessionalsList`) ate
 // `nextPage === undefined`. Erro em qualquer pagina preserva a
 // postura historica de cada metodo (pickup points lanca; claims
-// e profissionais devolvem []) — nada de lista parcial
+// devolve []; profissionais propagam desde a 309A) — nada de lista parcial
 // disfarcada de completa.
 //
 // Auditados e limpos na mesma passagem (registrados no
@@ -383,13 +383,11 @@ describe("AdminCommunityService.getAllProfessionals — esgotamento (onda 20)", 
     expect(professionals).toHaveLength(40);
   });
 
-  it("erro numa pagina seguinte devolve [] — nenhuma lista parcial", async () => {
+  it("erro numa pagina seguinte propaga — erro nao vira lista vazia (309A)", async () => {
     proState.total = 55;
     proState.failAtPage = 1;
 
-    await expect(
-      adminCommunityService.getAllProfessionals(),
-    ).resolves.toEqual([]);
+    await expect(adminCommunityService.getAllProfessionals()).rejects.toThrow();
   });
 
   it("nenhum profissional devolve []", async () => {

@@ -59,23 +59,31 @@ const TYPE_CONFIG: Record<string, TypeConfig> = {
 
 export function LocationsView({
   locations,
+  searchQuery,
   allLocations,
   isToggling,
   onToggleLocation,
 }: LocationsViewProps) {
-  const byType = {
+  const knownTypes = Object.keys(TYPE_CONFIG);
+  const byType: Record<string, typeof locations> = {
     country: locations.filter(l => l.type === 'country'),
     state: locations.filter(l => l.type === 'state'),
     city: locations.filter(l => l.type === 'city'),
     neighborhood: locations.filter(l => l.type === 'neighborhood'),
     district: locations.filter(l => l.type === 'district'),
+    // Tipo fora do mapa não some: era contado no banner e invisível na tela.
+    other: locations.filter(l => !knownTypes.includes(l.type)),
   };
 
   if (locations.length === 0) {
     return (
       <div className="text-center py-12">
         <MapPin className="h-10 w-10 text-muted-foreground mx-auto mb-2 opacity-30" />
-        <p className="text-sm text-muted-foreground">Nenhuma localização encontrada</p>
+        <p className="text-sm text-muted-foreground">
+          {searchQuery.trim()
+            ? `Nenhum resultado para a busca “${searchQuery.trim()}”`
+            : 'Nenhuma localização encontrada'}
+        </p>
       </div>
     );
   }
@@ -85,7 +93,14 @@ export function LocationsView({
       {Object.entries(byType).map(([type, locs]) => {
         if (locs.length === 0) return null;
 
-        const config = TYPE_CONFIG[type as keyof typeof TYPE_CONFIG];
+        const config = TYPE_CONFIG[type as keyof typeof TYPE_CONFIG] ?? {
+          label: 'Outros tipos',
+          icon: MapPin,
+          color: 'slate',
+          bgClass: 'bg-slate-500/10',
+          textClass: 'text-slate-600',
+          borderClass: 'border-slate-500/20',
+        };
         const Icon = config.icon;
 
         return (

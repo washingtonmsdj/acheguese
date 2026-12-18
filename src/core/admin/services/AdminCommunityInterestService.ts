@@ -377,11 +377,28 @@ export interface UpdateRegistrationInput {
   wants_updates?: boolean;
 }
 
+const ADMIN_STATUSES: readonly CommunityInterestAdminStatus[] = [
+  "new",
+  "reviewed",
+  "contacted",
+  "converted",
+  "discarded",
+];
+
 async function updateRegistration(
   id: string,
   patch: UpdateRegistrationInput,
   reviewerUserId?: string | null,
 ): Promise<{ ok: boolean; error?: string }> {
+  if (!id.trim()) {
+    return { ok: false, error: "Registro nao informado" };
+  }
+  if (
+    patch.admin_status !== undefined &&
+    !ADMIN_STATUSES.includes(patch.admin_status)
+  ) {
+    return { ok: false, error: "Status de triagem invalido" };
+  }
   const payload: Record<string, unknown> = { ...patch };
   if (patch.admin_status || patch.admin_notes !== undefined) {
     payload.reviewed_at = new Date().toISOString();
@@ -391,11 +408,8 @@ async function updateRegistration(
     .from<CommunityInterestRegistration>("community_interest_registrations")
     .update(payload)
     .eq("id", id)
-    .select("id");
+    .select("id,admin_status,admin_notes,wants_updates");
   const { data: rows, error } = await query;
-  if (!error && !rows?.length) {
-    return { ok: false, error: "Registro nao encontrado ou sem permissao" };
-  }
   if (error) {
     logger.error(
       "AdminCommunityInterestService.update falhou",
@@ -403,6 +417,33 @@ async function updateRegistration(
       { component: "AdminCommunityInterestService", registrationId: id },
     );
     return { ok: false, error: getFriendlyErrorMessage(error, "Não foi possível concluir agora. Tente novamente.") };
+  }
+  if (!rows?.length) {
+    return { ok: false, error: "Registro nao encontrado ou sem permissao" };
+  }
+  // Ack exato: sucesso so com a linha comandada e o estado comandado.
+  // Linha de outro registro, duplicada ou com status/notas divergentes
+  // nao prova a triagem — nunca vira "Registro atualizado".
+  const [row] = rows;
+  const ackMatches =
+    rows.length === 1 &&
+    row.id === id &&
+    (patch.admin_status === undefined ||
+      row.admin_status === patch.admin_status) &&
+    (patch.admin_notes === undefined ||
+      row.admin_notes === patch.admin_notes) &&
+    (patch.wants_updates === undefined ||
+      row.wants_updates === patch.wants_updates);
+  if (!ackMatches) {
+    logger.error(
+      "AdminCommunityInterestService.update ack divergente",
+      new Error("ack divergente"),
+      { component: "AdminCommunityInterestService", registrationId: id },
+    );
+    return {
+      ok: false,
+      error: "Confirmacao divergente do registro; recarregue e confira o estado",
+    };
   }
   return { ok: true };
 }

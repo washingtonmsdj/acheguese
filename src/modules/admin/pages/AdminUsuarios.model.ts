@@ -1,10 +1,10 @@
 import type { AdminUser } from "@/core/admin/services/AdminUserService";
 
 /**
- * Filtros client-side da lista de usuários. A Edge Function
- * `admin-list-users` só aceita page/pageSize/search (sem filtro
- * server-side), então estes filtros incidem apenas sobre a página
- * carregada — a UI rotula isso explicitamente.
+ * Filtros da lista de usuários. A Edge Function `admin-list-users` só
+ * aceita page/pageSize/search (sem filtro server-side), então com filtro
+ * ativo a página lê a busca inteira (collectAllAdminUsers) e aplica estes
+ * predicados sobre o conjunto completo — nunca só sobre a página exibida.
  */
 export type AdminUserStatusFilter =
   | "all"

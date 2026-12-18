@@ -10,9 +10,10 @@
  * Sem gambiarras: Componente focado apenas em orquestração de views
  */
 import { logger } from '@/shared/utils/logger';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Button } from '@/shared/components/ui/button';
 import { HierarchyView, GroupsView, LocationsView } from '../components/views';
-import { buildTree } from '../utils';
+import { buildTree, type TerritoryTree } from '../utils/treeUtils';
 import type { AdminTerritoryViewSectionProps } from './types';
 export function AdminTerritoryViewSection({
   filterState,
@@ -114,14 +115,55 @@ export function AdminTerritoryViewSection({
     };
   }, [locations, groups, filterState]);
 
-  const tree = useMemo(() => {
+  // Erro de leitura ≠ território vazio: falha ao montar a árvore mantém a
+  // última leitura provada (rotulada, sem mutação) e oferece recarregar.
+  const attempt = useMemo((): { tree: TerritoryTree | null; error: Error | null } => {
     try {
-      return buildTree(filteredLocations);
+      return { tree: buildTree(filteredLocations), error: null };
     } catch (err) {
       logger.error('Error building tree:', err);
-      return [];
+      return { tree: null, error: err instanceof Error ? err : new Error(String(err)) };
     }
   }, [filteredLocations]);
+
+  // Busca nas views planas (grupos/localizações): a hierárquica já filtra na
+  // árvore; sem isto a busca era ignorada nesses modos e a lista/contagem
+  // mostravam tudo como se fosse o resultado. Mesma semântica da árvore
+  // (nome/slug), mais o contexto que a view exibe: bairro membro e
+  // cidade-âncora no grupo, localização-mãe na localização.
+  const { visibleGroups, visibleLocations } = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) {
+      return { visibleGroups: filteredGroups, visibleLocations: filteredLocations };
+    }
+    const locationById = new Map(locations.map(loc => [loc.id, loc]));
+    const matchesNode = (name: string, slug: string) =>
+      name.toLowerCase().includes(query) || slug.toLowerCase().includes(query);
+    const matchesRelated = (id: string | null | undefined) => {
+      const related = id ? locationById.get(id) : undefined;
+      return related ? matchesNode(related.name, related.slug) : false;
+    };
+    return {
+      visibleGroups: filteredGroups.filter(group =>
+        matchesNode(group.name, group.slug) ||
+        matchesRelated(group.parent_id) ||
+        (group.member_ids ?? []).some(memberId => matchesRelated(memberId)),
+      ),
+      visibleLocations: filteredLocations.filter(loc =>
+        matchesNode(loc.name, loc.slug) || matchesRelated(loc.parent_id),
+      ),
+    };
+  }, [filteredGroups, filteredLocations, locations, searchQuery]);
+
+  const isFlatView = filterState.active === null && filterState.type !== 'all';
+  const [lastProvenTree, setLastProvenTree] = useState<TerritoryTree | null>(null);
+  useEffect(() => {
+    if (attempt.tree) setLastProvenTree(attempt.tree);
+  }, [attempt]);
+
+  const shownTree = attempt.tree ?? lastProvenTree;
+  const isStaleTree = attempt.error !== null && lastProvenTree !== null;
+  const isHierarchy = !(filterState.active === null && (filterState.type === 'groups' || filterState.type === 'locations'));
 
   const hasActiveFilters = filterState.active !== null || filterState.type !== 'all';
 
@@ -135,15 +177,43 @@ export function AdminTerritoryViewSection({
             {filterState.active === false && 'Mostrando apenas territórios ocultos do seletor'}
             {filterState.type === 'locations' && filterState.active === null && 'Mostrando apenas localizações (sem grupos)'}
             {filterState.type === 'groups' && filterState.active === null && 'Mostrando apenas grupos territoriais'}
-            {' '}({filteredLocations.length} localizações + {filteredGroups.length} grupos)
+            {isFlatView && searchQuery.trim() && ` · busca “${searchQuery.trim()}”`}
+            {' '}({isFlatView ? visibleLocations.length : filteredLocations.length} localizações + {isFlatView ? visibleGroups.length : filteredGroups.length} grupos)
           </p>
         </div>
       )}
       
+      {isHierarchy && attempt.error && (
+        <div role="alert" className="mb-4 p-3 bg-destructive/5 border border-destructive/30 rounded-lg">
+          <p className="text-sm font-medium text-destructive">
+            Erro ao montar a árvore de territórios — a leitura atual não é confiável.
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">
+            {isStaleTree
+              ? 'Exibindo a última leitura provada, que pode não refletir o filtro atual. Alterações estão bloqueadas até recarregar.'
+              : 'Nenhuma leitura provada para exibir; isto não significa que não existam territórios.'}
+          </p>
+          <Button className="mt-3" variant="outline" size="sm" onClick={() => window.location.reload()}>
+            Recarregar leitura
+          </Button>
+        </div>
+      )}
+
+      {isHierarchy && !attempt.error && shownTree && shownTree.orphanIds.length > 0 && (
+        <div className="mb-4 p-3 bg-primary/5 border border-primary/20 rounded-lg">
+          <p className="text-sm text-muted-foreground">
+            {shownTree.orphanIds.length}{' '}
+            {shownTree.orphanIds.length === 1 ? 'localização' : 'localizações'} sem
+            localização-mãe nesta leitura, exibida{shownTree.orphanIds.length === 1 ? '' : 's'} na raiz.
+          </p>
+        </div>
+      )}
+
       {/* Visualização especial para grupos */}
       {filterState.type === 'groups' && filterState.active === null ? (
         <GroupsView
-          groups={filteredGroups}
+          groups={visibleGroups}
+          searchQuery={searchQuery}
           allLocations={locations}
           isToggling={isToggling}
           onToggleGroup={onToggleGroup}
@@ -152,27 +222,28 @@ export function AdminTerritoryViewSection({
       ) : filterState.type === 'locations' && filterState.active === null ? (
         /* Visualização compacta para localizações */
         <LocationsView
-          locations={filteredLocations}
+          locations={visibleLocations}
+          searchQuery={searchQuery}
           allLocations={locations}
           isToggling={isToggling}
           onToggleLocation={onToggleLocation}
         />
-      ) : (
-        /* Visualização hierárquica normal */
+      ) : shownTree ? (
+        /* Visualização hierárquica normal (ou última leitura provada) */
         <HierarchyView
-          tree={tree}
+          tree={shownTree.roots}
           groups={filteredGroups}
           groupMembers={groupMembers}
           allLocations={locations}
           searchQuery={searchQuery}
-          isToggling={isToggling}
+          isToggling={isToggling || attempt.error !== null}
           onToggleLocation={onToggleLocation}
           onToggleGroup={onToggleGroup}
           onEditGroup={onEditGroup}
           onToggleLocationFlag={onToggleLocationFlag}
           onToggleGroupFlag={onToggleGroupFlag}
         />
-      )}
+      ) : null}
     </div>
   );
 }

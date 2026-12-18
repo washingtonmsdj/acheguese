@@ -120,19 +120,17 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
                   Placa: {driver.vehicle_plate ?? "N/A"}
                 </p>
               </div>
-              {driver.rating > 0 && (
-                <div className="flex items-center gap-1">
-                  <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
-                  <span className="text-sm font-semibold">
-                    {driver.rating.toFixed(1)}
-                  </span>
-                </div>
-              )}
-              {driver.total_rides > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  {driver.total_rides} corridas
+              <div className="flex items-center gap-1">
+                <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                <span className="text-sm font-semibold">
+                  {driver.rating === null ? "—" : driver.rating.toFixed(1)}
                 </span>
-              )}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {driver.total_rides === null
+                  ? "— corridas"
+                  : `${driver.total_rides} corridas`}
+              </span>
             </div>
 
             <div className="flex gap-2 flex-wrap">

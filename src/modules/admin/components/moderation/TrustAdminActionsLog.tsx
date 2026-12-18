@@ -79,6 +79,7 @@ export function TrustAdminActionsLog() {
   });
   const searching = search.trim().length > 0;
 
+
   return (
     <Card>
       <CardHeader>

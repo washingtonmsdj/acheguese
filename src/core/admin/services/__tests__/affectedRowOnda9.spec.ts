@@ -56,7 +56,8 @@ describe("mutacoes onda 9 confirma linha afetada", () => {
   it("alertas: termo bloqueado remover/alternar sem linha devolve false", async () => {
     await expect(adminCommunityAlertsService.removeBlockedTerm("t1")).resolves.toBe(false);
     await expect(adminCommunityAlertsService.toggleBlockedTerm("t1", true)).resolves.toBe(false);
-    ok();
+    // Ack exato (onda 321A): id e estado comandados, não qualquer linha.
+    state.result = { data: [{ id: "t1", is_active: true }], error: null };
     await expect(adminCommunityAlertsService.removeBlockedTerm("t1")).resolves.toBe(true);
     await expect(adminCommunityAlertsService.toggleBlockedTerm("t1", true)).resolves.toBe(true);
   });
@@ -65,7 +66,10 @@ describe("mutacoes onda 9 confirma linha afetada", () => {
     await expect(
       adminCommunityInterestService.updateRegistration("r1", { admin_notes: "ok" }),
     ).resolves.toEqual({ ok: false, error: "Registro nao encontrado ou sem permissao" });
-    ok();
+    state.result = {
+      data: [{ id: "r1", admin_status: "reviewed", admin_notes: "ok" }],
+      error: null,
+    };
     await expect(
       adminCommunityInterestService.updateRegistration("r1", { admin_notes: "ok" }),
     ).resolves.toEqual({ ok: true });

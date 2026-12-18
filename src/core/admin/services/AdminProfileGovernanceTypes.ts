@@ -33,6 +33,7 @@ export interface AdminProfileIdentityStats {
   totalProfiles: number;
   publicProfiles: number;
   privateProfiles: number;
+  unknownVisibilityProfiles: number;
   suspendedProfiles: number;
   missingUsername: number;
   publicWithoutUsername: number;
@@ -55,19 +56,19 @@ export interface AdminProfileIdentityRecord {
   displayName: string | null;
   username: string | null;
   publicUrl: string | null;
-  profileType: string;
+  profileType: string | null;
   city: string | null;
   neighborhood: string | null;
-  isPublic: boolean;
-  isActive: boolean;
-  isSuspended: boolean;
-  isVerified: boolean;
-  reputation: number;
+  isPublic: boolean | null;
+  isActive: boolean | null;
+  isSuspended: boolean | null;
+  isVerified: boolean | null;
+  reputation: number | null;
   createdAt: string | null;
   accountProfileCount: number;
   roles: string[];
-  activePlan: string;
-  subscriptionStatus: string;
+  activePlan: string | null;
+  subscriptionStatus: string | null;
   linkedEntityKinds: string[];
   linkedEntityCount: number;
   memberCount: number;
@@ -89,7 +90,7 @@ export interface AdminProfileLinkedEntitySummary {
   title: string;
   subtitle: string | null;
   status: string;
-  verified: boolean;
+  verified: boolean | null;
   publicUrl: string | null;
   metadata: string[];
 }
@@ -98,28 +99,26 @@ export interface AdminProfileIdentitySiblingProfile {
   id: string;
   name: string;
   username: string | null;
-  profileType: string;
-  isPublic: boolean;
-  isActive: boolean;
-  isSuspended: boolean;
+  profileType: string | null;
+  isPublic: boolean | null;
+  isActive: boolean | null;
+  isSuspended: boolean | null;
 }
 
+// getUserRoles prova só o nome dos roles válidos: sem id de registro,
+// estado ou datas de concessão/expiração para afirmar no detalhe.
 export interface AdminProfileIdentityRoleSummary {
-  id: string;
   role: string;
-  isActive: boolean;
-  grantedAt: string | null;
-  expiresAt: string | null;
 }
 
 export interface AdminProfileIdentitySubscriptionSummary {
-  id: string;
-  planType: string;
-  status: string;
-  active: boolean;
+  id: string | null;
+  planType: string | null;
+  status: string | null;
+  active: boolean | null;
   startedAt: string | null;
   expiresAt: string | null;
-  amountCents: number;
+  amountCents: number | null;
 }
 
 export interface AdminProfileIdentityMemberSummary {
@@ -154,7 +153,7 @@ export interface AdminProfileResidenceSummary {
   addressLine: string | null;
   postalCode: string | null;
   country: string | null;
-  isPrimary: boolean;
+  isPrimary: boolean | null;
   isVerified: boolean;
   verificationRequestedAt: string | null;
   status: "verified" | "pending_verification" | "unverified";
@@ -221,7 +220,7 @@ export interface AdminProfileReputationSourceSummary {
   label: string;
   status: AdminProfileReputationStatus;
   score: number | null;
-  volume: number;
+  volume: number | null;
   visibility: "public" | "private" | "internal";
   notes: string[];
 }

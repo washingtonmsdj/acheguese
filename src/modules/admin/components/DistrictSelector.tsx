@@ -11,13 +11,14 @@
  * - Multiselect com busca
  */
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Input } from '@/shared/components/ui/input';
 import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { Search, MapPin, Loader2 } from 'lucide-react';
 import { useCities, useDistricts } from '../hooks/useLocationOptions';
+import { partitionSelectedDistricts } from './DistrictSelector.model';
 
 interface DistrictSelectorProps {
   anchorCityId: string;
@@ -40,8 +41,21 @@ export function DistrictSelector({
   const [searchTerm, setSearchTerm] = useState('');
   const [showOnlySelected, setShowOnlySelected] = useState(false);
 
-  const { data: cities = [], isLoading: loadingCities } = useCities();
-  const { data: districts = [], isLoading: loadingDistricts } = useDistricts(anchorCityId || undefined);
+  const {
+    data: cities = [],
+    isLoading: loadingCities,
+    isError: citiesError,
+    refetch: refetchCities,
+  } = useCities();
+  const {
+    data: districts = [],
+    isLoading: loadingDistricts,
+    isError: districtsError,
+    refetch: refetchDistricts,
+  } = useDistricts(anchorCityId || undefined);
+  const districtsReady = Boolean(anchorCityId) && !loadingDistricts && !districtsError;
+  const { available: availableSelected, unavailable: unavailableSelected } =
+    partitionSelectedDistricts(selectedDistricts, districts);
 
   const filtered = districts.filter((d) => {
     const matchesSearch =
@@ -55,13 +69,15 @@ export function DistrictSelector({
     return matchesSearch;
   });
 
-  // Ao trocar cidade, descartar selecoes que nao pertencem a nova cidade.
-  useEffect(() => {
-    if (!anchorCityId || selectedDistricts.length === 0 || loadingDistricts) return;
-    const validIds = new Set(districts.map((d) => d.id));
-    const kept = selectedDistricts.filter((id) => validIds.has(id));
-    if (kept.length !== selectedDistricts.length) onDistrictsChange(kept);
-  }, [anchorCityId, districts, loadingDistricts, onDistrictsChange, selectedDistricts]);
+  // Trocar a cidade limpa a seleção de forma explícita e visível.
+  // Leitura com erro ou bairro fora da lista ativa NUNCA apaga seleção
+  // em silêncio (o efeito de poda anterior fazia exatamente isso).
+  const handleAnchorCityChange = (nextCityId: string) => {
+    if (nextCityId !== anchorCityId && selectedDistricts.length > 0) {
+      onDistrictsChange([]);
+    }
+    onAnchorCityChange(nextCityId);
+  };
 
   const toggle = (id: string) =>
     onDistrictsChange(
@@ -79,15 +95,29 @@ export function DistrictSelector({
           <div className="flex items-center gap-2 text-sm text-muted-foreground py-3 px-4 border border-border rounded-lg bg-muted/20">
             <Loader2 className="h-4 w-4 animate-spin" /> Carregando cidades...
           </div>
+        ) : citiesError ? (
+          <div className="py-3 px-4 border border-destructive/30 bg-destructive/5 rounded-lg">
+            <p className="text-sm font-medium">Não foi possível carregar as cidades.</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              A lista vazia não é uma leitura confirmada.
+              {anchorCityId ? ' A cidade âncora atual foi mantida.' : ''}
+            </p>
+            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void refetchCities()}>
+              Tentar novamente
+            </Button>
+          </div>
         ) : (
           <>
             <select
               value={anchorCityId}
-              onChange={(e) => onAnchorCityChange(e.target.value)}
+              onChange={(e) => handleAnchorCityChange(e.target.value)}
               disabled={disabled || anchorCityLocked}
               className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-60"
             >
               <option value="">Selecione uma cidade</option>
+              {anchorCityId && !cities.some((c) => c.id === anchorCityId) ? (
+                <option value={anchorCityId}>Cidade atual (fora da lista ativa)</option>
+              ) : null}
               {cities.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -111,10 +141,45 @@ export function DistrictSelector({
               Bairros Membros
             </label>
             <Badge variant="secondary" className="text-xs">
-              {selectedDistricts.length} de {districts.length} selecionados
+              {districtsReady
+                ? `${availableSelected.length} de ${districts.length} selecionados`
+                : `${selectedDistricts.length} selecionados`}
             </Badge>
           </div>
 
+          {districtsReady && unavailableSelected.length > 0 ? (
+            <div className="mb-3 py-3 px-4 border border-amber-500/40 bg-amber-500/5 rounded-lg">
+              <p className="text-sm font-medium">
+                {unavailableSelected.length} bairro(s) selecionado(s) não estão na lista de bairros ativos desta cidade.
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Eles foram mantidos na seleção; nada foi removido automaticamente.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={disabled}
+                onClick={() => onDistrictsChange(availableSelected)}
+              >
+                Remover indisponíveis
+              </Button>
+            </div>
+          ) : null}
+
+          {districtsError ? (
+            <div className="py-3 px-4 border border-destructive/30 bg-destructive/5 rounded-lg">
+              <p className="text-sm font-medium">Não foi possível carregar os bairros.</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                A seleção atual ({selectedDistricts.length}) foi mantida; lista vazia não é leitura confirmada.
+              </p>
+              <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void refetchDistricts()}>
+                Tentar novamente
+              </Button>
+            </div>
+          ) : (
+            <>
           {/* Barra de acoes */}
           <div className="flex items-center gap-2 mb-3">
             <div className="relative flex-1">
@@ -228,6 +293,8 @@ export function DistrictSelector({
               Dica: use o filtro "Apenas selecionados" para revisar os bairros ja adicionados ao grupo.
             </p>
           </div>
+            </>
+          )}
         </div>
       )}
     </div>

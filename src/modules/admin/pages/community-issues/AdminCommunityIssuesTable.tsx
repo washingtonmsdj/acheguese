@@ -12,12 +12,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table";
-import {
-  ISSUE_CATEGORY_LABELS,
-  type IssueCategory,
-} from "@/core/community-issues";
+import { resolveIssueCategoryLabel } from "./AdminCommunityIssueLabels.model";
 import { getPriorityBadge, getStatusBadge } from "./AdminCommunityIssueBadges";
 import type { IssueAdminItem } from "./AdminCommunityIssues.types";
+import { issuesTableState } from "./adminCommunityIssuesListState";
 
 interface IssuesPageData {
   data?: IssueAdminItem[];
@@ -29,7 +27,7 @@ interface AdminCommunityIssuesTableProps {
   issuesData?: IssuesPageData;
   isLoading: boolean;
   page: number;
-  isClearingReview: boolean;
+  isModerationPending: boolean;
   onPageChange: (page: number) => void;
   onClearReview: (issueId: string) => void;
   onOpenStatusDialog: (issue: IssueAdminItem) => void;
@@ -40,16 +38,17 @@ export function AdminCommunityIssuesTable({
   issuesData,
   isLoading,
   page,
-  isClearingReview,
+  isModerationPending,
   onPageChange,
   onClearReview,
   onOpenStatusDialog,
   onOpenRemoveDialog,
 }: AdminCommunityIssuesTableProps) {
+  const tableState = issuesTableState({ isLoading, issuesData });
   return (
     <Card>
       <CardContent className="pt-6">
-        {isLoading ? (
+        {tableState === "pending" ? (
           <div className="py-8 text-center">
             <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
           </div>
@@ -69,6 +68,16 @@ export function AdminCommunityIssuesTable({
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {tableState === "empty" && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="py-8 text-center text-muted-foreground"
+                    >
+                      Nenhum issue encontrado para os filtros atuais.
+                    </TableCell>
+                  </TableRow>
+                )}
                 {issuesData?.data?.map((issue) => (
                   <TableRow key={issue.id}>
                     <TableCell className="max-w-xs font-medium">
@@ -80,7 +89,7 @@ export function AdminCommunityIssuesTable({
                       )}
                     </TableCell>
                     <TableCell>
-                      {ISSUE_CATEGORY_LABELS[issue.category as IssueCategory]}
+                      {resolveIssueCategoryLabel(issue.category).label}
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">
@@ -103,7 +112,7 @@ export function AdminCommunityIssuesTable({
                             size="sm"
                             variant="outline"
                             onClick={() => onClearReview(issue.id)}
-                            disabled={isClearingReview}
+                            disabled={isModerationPending}
                           >
                             <CheckCircle className="h-4 w-4" />
                           </Button>
@@ -113,6 +122,7 @@ export function AdminCommunityIssuesTable({
                           size="sm"
                           variant="outline"
                           onClick={() => onOpenStatusDialog(issue)}
+                          disabled={isModerationPending}
                         >
                           <Clock className="h-4 w-4" />
                         </Button>
@@ -121,6 +131,7 @@ export function AdminCommunityIssuesTable({
                           size="sm"
                           variant="destructive"
                           onClick={() => onOpenRemoveDialog(issue)}
+                          disabled={isModerationPending}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

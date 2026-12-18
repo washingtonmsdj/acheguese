@@ -6,9 +6,10 @@
  * suspender/reativar/moderar, mas não pode forjar o estado online do motorista.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Shield } from "lucide-react";
 import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
+import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
 import { RIDE_STATUS } from "@/shared/types/constants";
 import {
   ConfirmationDialog,
@@ -57,10 +58,15 @@ export default function AdminMotoristasPage() {
   >([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  // Alvo comandado em voo: o ack so fecha o dialogo se ele ainda e o do alvo.
+  const reviewTargetRef = useRef<string | null>(null);
+  const confirmTargetRef = useRef<string | null>(null);
 
   const {
     drivers,
     loading,
+    loadError,
+    loadDrivers,
     processing,
     handleApprove,
     handleReject,
@@ -73,33 +79,49 @@ export default function AdminMotoristasPage() {
   const filteredDrivers = filterDrivers(drivers, filter, search);
 
   const handleReviewDriver = (driver: DriverRequest) => {
+    if (processing) return;
     setSelectedDriver(driver);
     setRejectionReason("");
     setReviewOpen(true);
   };
 
+  // Dialogo so fecha com ack do alvo comandado; sem ack, motivo/alvo ficam.
   const handleApproveDriver = async () => {
-    if (!selectedDriver) return;
-    await handleApprove(selectedDriver);
-    setReviewOpen(false);
+    if (!selectedDriver || processing) return;
+    const target = selectedDriver;
+    reviewTargetRef.current = target.profile_id;
+    const ok = await handleApprove(target);
+    if (ok && reviewTargetRef.current === target.profile_id) {
+      setReviewOpen(false);
+      setSelectedDriver(null);
+      setRejectionReason("");
+    }
   };
 
   const handleRejectDriver = async () => {
-    if (!selectedDriver) return;
-    await handleReject(selectedDriver, rejectionReason);
-    setReviewOpen(false);
-    setRejectionReason("");
+    if (!selectedDriver || processing) return;
+    const target = selectedDriver;
+    reviewTargetRef.current = target.profile_id;
+    const ok = await handleReject(target, rejectionReason);
+    if (ok && reviewTargetRef.current === target.profile_id) {
+      setReviewOpen(false);
+      setSelectedDriver(null);
+      setRejectionReason("");
+    }
   };
 
   const executeSuspend = async (driver: DriverRequest) => {
-    await handleSuspend(
-      driver,
-      rejectionReason.trim() || "Suspenso pelo administrador",
-    );
-    setConfirmDialog((current) => ({ ...current, open: false }));
+    if (processing) return;
+    confirmTargetRef.current = driver.profile_id;
+    // Motivo proprio da suspensao: nunca o rascunho de rejeicao de outro alvo.
+    const ok = await handleSuspend(driver, "Suspenso pelo administrador");
+    if (ok && confirmTargetRef.current === driver.profile_id) {
+      setConfirmDialog((current) => ({ ...current, open: false }));
+    }
   };
 
   const handleSuspendDriver = (driver: DriverRequest) => {
+    if (processing) return;
     setConfirmDialog({
       open: true,
       title: "Suspender motorista",
@@ -112,11 +134,16 @@ export default function AdminMotoristasPage() {
   };
 
   const executeReactivate = async (driver: DriverRequest) => {
-    await handleReactivate(driver);
-    setConfirmDialog((current) => ({ ...current, open: false }));
+    if (processing) return;
+    confirmTargetRef.current = driver.profile_id;
+    const ok = await handleReactivate(driver);
+    if (ok && confirmTargetRef.current === driver.profile_id) {
+      setConfirmDialog((current) => ({ ...current, open: false }));
+    }
   };
 
   const handleReactivateDriver = (driver: DriverRequest) => {
+    if (processing) return;
     setConfirmDialog({
       open: true,
       title: "Reativar motorista",
@@ -173,7 +200,7 @@ export default function AdminMotoristasPage() {
     );
   }
 
-  if (loading) {
+  if (loading && drivers.length === 0 && !loadError) {
     return (
       <div className="flex items-center justify-center py-20" role="status">
         <Loader2
@@ -194,30 +221,52 @@ export default function AdminMotoristasPage() {
         onTabChange={setActiveTab}
         drivers={drivers}
       >
-        <AdminMotoristasStatsSection stats={stats} />
-
-        <AdminMotoristasFiltersSection
-          filter={filter}
-          onFilterChange={setFilter}
-          search={search}
-          onSearchChange={setSearch}
-        />
-
-        {filteredDrivers.length === 0 ? (
-          <AdminMotoristasEmptySection filter={filter} />
-        ) : (
-          <AdminMotoristasListSection
-            drivers={filteredDrivers}
-            actions={driverActions}
+        {loadError && drivers.length === 0 ? (
+          // Erro de carga nao e fila vazia: sem stats zeradas nem
+          // "nenhum motorista" sobre leitura que falhou.
+          <AdminErrorState
+            title="Erro ao carregar motoristas"
+            description={loadError}
+            onRetry={() => void loadDrivers()}
           />
+        ) : (
+          <>
+            {loadError ? (
+              <AdminErrorState
+                title="Lista pode estar desatualizada"
+                description="A recarga falhou; exibindo a ultima lista conhecida."
+                onRetry={() => void loadDrivers()}
+              />
+            ) : null}
+
+            <AdminMotoristasStatsSection stats={stats} />
+
+            <AdminMotoristasFiltersSection
+              filter={filter}
+              onFilterChange={setFilter}
+              search={search}
+              onSearchChange={setSearch}
+            />
+
+            {filteredDrivers.length === 0 ? (
+              <AdminMotoristasEmptySection filter={filter} />
+            ) : (
+              <AdminMotoristasListSection
+                drivers={filteredDrivers}
+                actions={driverActions}
+              />
+            )}
+          </>
         )}
       </AdminMotoristasTabsSection>
 
       <DriverReviewDialog
         open={reviewOpen}
         onOpenChange={(open) => {
+          if (!open && processing) return;
           setReviewOpen(open);
           if (!open) {
+            reviewTargetRef.current = null;
             setSelectedDriver(null);
             setRejectionReason("");
           }
@@ -232,9 +281,11 @@ export default function AdminMotoristasPage() {
 
       <ConfirmationDialog
         open={confirmDialog.open}
-        onOpenChange={(open) =>
-          setConfirmDialog((current) => ({ ...current, open }))
-        }
+        onOpenChange={(open) => {
+          if (!open && processing) return;
+          if (!open) confirmTargetRef.current = null;
+          setConfirmDialog((current) => ({ ...current, open }));
+        }}
         title={confirmDialog.title}
         description={confirmDialog.description}
         onConfirm={confirmDialog.action}

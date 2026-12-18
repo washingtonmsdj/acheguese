@@ -1,20 +1,54 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
 import type { AlertStatsSummary } from "./AdminCommunityAlerts.types";
+import { resolveAlertStatsState } from "./AdminCommunityAlertsMetrics.model";
 
 interface AdminCommunityAlertsStatsProps {
   stats?: Partial<AlertStatsSummary>;
 }
 
 export function AdminCommunityAlertsStats({ stats }: AdminCommunityAlertsStatsProps) {
+  const state = resolveAlertStatsState(stats);
+
+  if (state.kind === "invalid") {
+    return (
+      <AdminErrorState
+        title="Estatisticas de alertas indisponiveis"
+        description={state.reason}
+      />
+    );
+  }
+
+  // Sem medicao nao e zero: "--" ate a leitura confirmar os contadores.
   const cards = [
-    { label: "Total de Alertas", value: stats?.total || 0, className: "", helper: null },
-    { label: "Alertas Ativos", value: stats?.active || 0, className: "text-green-600", helper: null },
-    { label: "Sob Revisao", value: stats?.underReview || 0, className: "text-orange-600", helper: null },
+    {
+      label: "Total de Alertas",
+      value: state.kind === "ready" ? state.total : "--",
+      className: "",
+      helper: null as string | null,
+    },
+    {
+      label: "Alertas Ativos",
+      value: state.kind === "ready" ? state.active : "--",
+      className: "text-green-600",
+      helper: null as string | null,
+    },
+    {
+      label: "Sob Revisao",
+      value: state.kind === "ready" ? state.underReview : "--",
+      className: "text-orange-600",
+      helper: null as string | null,
+    },
     {
       label: "Total de Reports",
-      value: stats?.totalReports || 0,
+      value: state.kind === "ready" ? state.totalReports : "--",
       className: "text-red-600",
-      helper: `Media: ${stats?.avgReportsPerAlert || 0} por alerta`,
+      helper:
+        state.kind === "ready"
+          ? state.avgReportsPerAlert === null
+            ? "Media: -- por alerta"
+            : `Media: ${state.avgReportsPerAlert} por alerta`
+          : "Sem medicao disponivel",
     },
   ];
 

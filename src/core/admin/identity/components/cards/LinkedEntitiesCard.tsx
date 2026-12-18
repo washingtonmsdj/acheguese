@@ -22,7 +22,16 @@ export function LinkedEntitiesCard({ entities }: LinkedEntitiesCardProps) {
               <div className="font-medium">{entity.title}</div>
               <div className="text-muted-foreground">{entity.subtitle || label(entity.kind)}</div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Badge variant="outline">{entity.status}</Badge>
+                <Badge variant="outline">
+                  {entity.status === "unknown" ? "Status desconhecido" : entity.status}
+                </Badge>
+                <Badge variant="outline">
+                  {entity.verified === true
+                    ? "Verificado"
+                    : entity.verified === false
+                      ? "Nao verificado"
+                      : "Verificacao desconhecida"}
+                </Badge>
                 {entity.metadata.map((item) => (
                   <Badge key={item} variant="secondary">
                     {item}

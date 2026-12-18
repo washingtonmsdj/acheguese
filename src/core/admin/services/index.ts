@@ -66,7 +66,7 @@ export type {
 export { adminCouponsService } from "./AdminCouponsService";
 export type { CouponData } from "./AdminCouponsService";
 export { adminEventsService } from "./AdminEventsService";
-export type { AdminEventData } from "./AdminEventsService";
+export type { AdminEventData, AdminEventStatus } from "./AdminEventsService";
 export { adminGastronomyService } from "./AdminGastronomyService";
 export { adminMessagingService } from "./AdminMessagingService";
 export type { AdminConversationData } from "./AdminMessagingService";

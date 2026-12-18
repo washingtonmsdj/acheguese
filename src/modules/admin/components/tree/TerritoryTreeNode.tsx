@@ -19,6 +19,14 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Switch } from '@/shared/components/ui/switch';
 import type { TerritoryTreeNodeProps } from '../../sections/types';
 import { TerritorialGroupNode } from './TerritorialGroupNode';
+import {
+  hasTerritorySearch,
+  territoryGroupMatchesSearch,
+  territoryNodeCanToggle,
+  territoryNodeMatchesSearch,
+  territoryNodeStatusLabel,
+  territorySubtreeMatchesSearch,
+} from './TerritoryTreeNode.model';
 
 export function TerritoryTreeNode({
   node,
@@ -66,33 +74,35 @@ export function TerritoryTreeNode({
 
   // ✅ LÓGICA CONDICIONAL DEPOIS DOS HOOKS
   
-  // Check if node or children match search
-  const matchesSearch = searchQuery
-    ? node.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      node.slug.toLowerCase().includes(searchQuery.toLowerCase())
-    : true;
-
-  const childrenMatchSearch = searchQuery
-    ? node.children?.some(c =>
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.slug.toLowerCase().includes(searchQuery.toLowerCase())
-      ) || nodeGroups.some(g =>
-        g.name.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : false;
-
-  if (searchQuery && !matchesSearch && !childrenMatchSearch) {
+  // Busca olha a subárvore inteira (neto/grupo ancorado), sem acento.
+  const searching = hasTerritorySearch(searchQuery);
+  if (
+    searching &&
+    !territorySubtreeMatchesSearch(node, groups, allLocations, searchQuery)
+  ) {
     return null;
   }
+  const selfMatchesSearch =
+    !searching || territoryNodeMatchesSearch(node, searchQuery);
+  // Na busca, grupo que não casa (nem por membro) não vaza na cidade.
+  const visibleGroups =
+    searching && !selfMatchesSearch
+      ? sortedGroups.filter(g =>
+          territoryGroupMatchesSearch(g, allLocations, searchQuery),
+        )
+      : sortedGroups;
 
   // Auto-expand when searching
-  const isExpanded = searchQuery ? true : expanded;
+  const isExpanded = searching ? true : expanded;
 
   const typeIcons: Record<string, LucideIcon> = {
     country: Globe,
     state: Layers,
     city: Building2,
     district: MapPin,
+    neighborhood: MapPin,
+    territorial_group: Layers,
+    group: Layers,
   };
   const Icon = typeIcons[node.type] || MapPin;
 
@@ -101,15 +111,15 @@ export function TerritoryTreeNode({
     state: 'Estado',
     city: 'Cidade',
     district: 'Bairro',
+    neighborhood: 'Bairro',
+    territorial_group: 'Grupo territorial',
+    group: 'Grupo',
   };
 
-  // Only show toggle for city, district, state
-  const canToggle = ['state', 'city', 'district'].includes(node.type);
-
-  // ✅ Early return DEPOIS de todos os hooks
-  if (!canToggle) {
-    return null;
-  }
+  // Sem toggle (país/grupo) o nó continua visível com a subárvore;
+  // só os switches somem. Neighborhood alterna como district.
+  const canToggle = territoryNodeCanToggle(node);
+  const statusLabel = territoryNodeStatusLabel(node);
 
   return (
     <div>
@@ -126,7 +136,8 @@ export function TerritoryTreeNode({
         {/* Expand toggle */}
         {(hasChildren || hasGroups) ? (
           <button
-            onClick={() => setExpanded(!isExpanded)}
+            onClick={() => { if (!searching) setExpanded(!expanded); }}
+            aria-expanded={isExpanded}
             className="p-1 hover:bg-accent rounded-md transition-colors"
             aria-label={isExpanded ? "Recolher" : "Expandir"}
           >
@@ -156,16 +167,16 @@ export function TerritoryTreeNode({
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cn(
               "text-sm font-semibold",
-              node.status !== 'active' && "text-muted-foreground line-through"
+              node.status === 'inactive' && "text-muted-foreground line-through"
             )}>
               {node.name}
             </span>
             <Badge variant="outline" className="text-[10px] px-2 py-0.5">
               {typeLabels[node.type] || node.type}
             </Badge>
-            {node.status !== 'active' && (
+            {statusLabel && (
               <Badge variant="secondary" className="text-[10px] px-2 py-0.5">
-                Inativo
+                {statusLabel}
               </Badge>
             )}
             {node.is_selector_active && (
@@ -243,7 +254,7 @@ export function TerritoryTreeNode({
       {/* Para cidades: Grupos primeiro (alfabético), depois bairros sem grupo */}
       {isExpanded && node.type === 'city' && (
         <>
-          {sortedGroups.map(group => (
+          {visibleGroups.map(group => (
             <TerritorialGroupNode
               key={group.id}
               group={group}

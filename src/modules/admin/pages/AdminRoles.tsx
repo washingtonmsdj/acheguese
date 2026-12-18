@@ -78,7 +78,9 @@ import {
   ADMIN_ROLE_MAX_EXPIRY_DAYS,
   ADMIN_ROLE_MAX_REASON_LENGTH,
 } from "@/core/admin/constants/roleGrantLimits";
+import { activeRolesPercent } from "./adminRolesReadState";
 
+import { canCloseRoleMutationDialog } from "./adminRolesMutationState";
 
 type RoleMutationInput = {
   userId: string;
@@ -261,7 +263,7 @@ export default function AdminRoles() {
   };
 
   const handleConfirmRevoke = () => {
-    if (!roleToRevoke) return;
+    if (!roleToRevoke || revokeMutation.isPending) return;
 
     revokeMutation.mutate({
       userId: roleToRevoke.user_id,
@@ -271,7 +273,7 @@ export default function AdminRoles() {
   };
 
   const handleConfirmRenew = () => {
-    if (!roleToRenew) return;
+    if (!roleToRenew || renewMutation.isPending) return;
 
     const days = Number.parseInt(renewDays, 10);
     if (!Number.isFinite(days) || days <= 0 || days > ADMIN_ROLE_MAX_EXPIRY_DAYS) {
@@ -680,10 +682,8 @@ export default function AdminRoles() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-3xl font-bold">
-                    {stats?.totalRoles
-                      ? Math.round(((stats.activeRoles ?? 0) / stats.totalRoles) * 100)
-                      : 0}
-                    %
+                    {activeRolesPercent(stats) ?? "—"}
+                    {activeRolesPercent(stats) === null ? "" : "%"}
                   </p>
                   <p className="text-sm text-muted-foreground">roles ativos no total</p>
                 </CardContent>
@@ -830,7 +830,7 @@ export default function AdminRoles() {
       <Dialog
         open={!!roleToRevoke}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && canCloseRoleMutationDialog(revokeMutation.isPending)) {
             setRoleToRevoke(null);
             setRevokeReason("");
           }
@@ -852,11 +852,13 @@ export default function AdminRoles() {
               placeholder="Motivo da revogacao..."
               rows={4}
               maxLength={ADMIN_ROLE_MAX_REASON_LENGTH}
+              disabled={revokeMutation.isPending}
             />
           </div>
           <DialogFooter>
             <Button
               variant="outline"
+              disabled={revokeMutation.isPending}
               onClick={() => {
                 setRoleToRevoke(null);
                 setRevokeReason("");
@@ -878,7 +880,7 @@ export default function AdminRoles() {
       <Dialog
         open={!!roleToRenew}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && canCloseRoleMutationDialog(renewMutation.isPending)) {
             setRoleToRenew(null);
             setRenewDays("30");
           }
@@ -900,11 +902,13 @@ export default function AdminRoles() {
               max={ADMIN_ROLE_MAX_EXPIRY_DAYS}
               value={renewDays}
               onChange={(event) => setRenewDays(event.target.value)}
+              disabled={renewMutation.isPending}
             />
           </div>
           <DialogFooter>
             <Button
               variant="outline"
+              disabled={renewMutation.isPending}
               onClick={() => {
                 setRoleToRenew(null);
                 setRenewDays("30");

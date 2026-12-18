@@ -141,6 +141,7 @@ class AdminBusinessServiceClass {
     }
   }
 
+  // Onda 304A: erro propaga (antes null -> fila vazia falsa).
   async getBusinessClaims(status?: string) {
     try {
       return await BusinessService.getBusinessClaims(status);
@@ -184,13 +185,10 @@ class AdminBusinessServiceClass {
     );
   }
 
+  // Onda 304A: erro propaga (antes null -> "Removida" e
+  // school_type desconhecido liberando aprovacao).
   async getBusinessClaimDetails(businessId: string) {
-    try {
-      return await BusinessService.getBusinessClaimDetails(businessId);
-    } catch (error) {
-      logger.error("Error in getBusinessClaimDetails:", error);
-      return null;
-    }
+    return BusinessService.getBusinessClaimDetails(businessId);
   }
 
   async getBusinessViews(businessId: string, startDate?: string) {

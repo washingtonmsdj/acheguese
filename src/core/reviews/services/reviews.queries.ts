@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
+import { isValidUUID } from "@/shared/utils/validation";
 import { logger } from "@/shared/utils/logger";
 import type {
   Review,
@@ -290,28 +291,107 @@ export async function getReviewCount(
   return stats.total;
 }
 
+const REVIEW_TYPES: readonly ReviewType[] = [
+  "business",
+  "professional",
+  "service",
+];
+
+function isKeysetBefore(
+  row: { created_at: string; id: string },
+  cursor: { created_at: string; id: string },
+): boolean {
+  if (row.created_at !== cursor.created_at) {
+    return row.created_at < cursor.created_at;
+  }
+  return row.id < cursor.id;
+}
+
+/**
+ * Leitura exaustiva da fila de moderação (AdminServicos): `pageSize`
+ * é o tamanho da página, nunca um teto do total — antes, a fila
+ * parava nas 100 avaliações mais recentes e o restante ficava
+ * invisível para moderação sem nenhum sinal (residual 309A/310A).
+ * Pagina por keyset `(created_at, id)` até página curta e confere
+ * o ack de cada página: payload não-array (incl. `null`), página
+ * maior que o comandado, linha malformada/fora do filtro comandado,
+ * duplicada ou fora da ordem keyset lançam — erro visível, nunca
+ * fila limpa inventada. `[]` só com leitura concluída vazia.
+ */
 export async function getAllReviews(
   type: ReviewType,
-  limit = 100,
+  pageSize = 100,
 ): Promise<Review[]> {
-  const boundedLimit = normalizeLimit(limit, 200);
-  const { data, error } = await supabase
-    .from("reviews")
-    .select(REVIEW_COLUMNS)
-    .eq("review_type", type)
-    .eq("status", "active")
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(boundedLimit);
-
-  if (error) {
-    failQuery("getAllReviews", error, {
-      type,
-      limit: boundedLimit,
-    });
+  if (!REVIEW_TYPES.includes(type)) {
+    throw new Error("Tipo de avaliação inválido para a fila de moderação.");
+  }
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 200) {
+    throw new Error("Tamanho de página inválido para a fila de moderação.");
   }
 
-  return ((data ?? []) as ReviewRow[]).map(normalizeReviewRow);
+  const reviews: Review[] = [];
+  const seenIds = new Set<string>();
+  let cursor: { created_at: string; id: string } | null = null;
+
+  for (;;) {
+    let query = supabase
+      .from("reviews")
+      .select(REVIEW_COLUMNS)
+      .eq("review_type", type)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(pageSize);
+    if (cursor) {
+      query = query.or(
+        `created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`,
+      );
+    }
+    const { data, error } = await query;
+
+    if (error) {
+      failQuery("getAllReviews", error, { type, pageSize });
+    }
+    if (!Array.isArray(data) || data.length > pageSize) {
+      failQuery(
+        "getAllReviews",
+        new Error("Resposta inválida ao ler a fila de avaliações."),
+        { type, pageSize },
+      );
+    }
+
+    const rows = data as ReviewRow[];
+    for (const row of rows) {
+      const valid =
+        row !== null &&
+        typeof row === "object" &&
+        isValidUUID(row.id) &&
+        isValidUUID(row.reviewed_profile_id) &&
+        isValidUUID(row.reviewer_profile_id) &&
+        row.review_type === type &&
+        row.status === "active" &&
+        Number.isInteger(row.rating) &&
+        row.rating >= 1 &&
+        row.rating <= 5 &&
+        typeof row.created_at === "string" &&
+        row.created_at.length <= 64 &&
+        Number.isFinite(Date.parse(row.created_at)) &&
+        !seenIds.has(row.id) &&
+        (cursor === null || isKeysetBefore(row, cursor));
+      if (!valid) {
+        failQuery(
+          "getAllReviews",
+          new Error("Avaliação inválida na fila de moderação."),
+          { type, pageSize },
+        );
+      }
+      seenIds.add(row.id);
+      cursor = { created_at: row.created_at, id: row.id };
+      reviews.push(normalizeReviewRow(row));
+    }
+
+    if (rows.length < pageSize) return reviews;
+  }
 }
 
 export async function getReviewAggregatesAdmin(

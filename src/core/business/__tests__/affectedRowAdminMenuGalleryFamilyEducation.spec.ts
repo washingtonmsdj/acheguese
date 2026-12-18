@@ -70,7 +70,8 @@ describe("admin/menu/galeria/familia/educacao confirma linha afetada", () => {
     await expect(adminEventsService.deleteEvent("e1")).rejects.toThrow(/sem permissao/);
     await expect(adminEventsService.cancelEvent("e1")).rejects.toThrow(/sem permissao/);
     await expect(adminEventsService.markAsCompleted("e1")).rejects.toThrow(/sem permissao/);
-    ok();
+    // Onda 319A: ack exato — id comandado + status comandado.
+    state.result = { data: [{ id: "e1", status: "cancelled" }], error: null };
     await expect(adminEventsService.cancelEvent("e1")).resolves.toBe(true);
   });
 
