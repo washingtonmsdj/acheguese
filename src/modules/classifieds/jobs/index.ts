@@ -14,7 +14,6 @@
 // PAGES
 // ═══════════════════════════════════════════════════════════════════════════════
 
-export { default as VagasListingPage } from './pages/VagasListingPage';
 export { default as PublicarVagaPage } from './pages/PublicarVagaPage';
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -22,7 +21,6 @@ export { default as PublicarVagaPage } from './pages/PublicarVagaPage';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export { VagaCard } from './components/VagaCard';
-export { VagasFilters } from './components/VagasFilters';
 export { VagasLoading, VagasEmpty, VagasError } from './components/VagasStates';
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -35,7 +33,6 @@ export { useVagaDetail } from './hooks/useVagaDetail';
 export { useVagaPublishPermission } from './hooks/useVagaPublishPermission';
 
 // Hooks
-export { useVagas } from './hooks/useVagas';
 export { useVagasLocation } from './hooks/useVagasLocation';
 
 // ═══════════════════════════════════════════════════════════════════════════════

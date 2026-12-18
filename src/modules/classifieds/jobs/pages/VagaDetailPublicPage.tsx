@@ -60,6 +60,9 @@ import { BusinessUrlService } from "@/core/business/services/BusinessUrlService"
 
 import { useVagaDetail } from "../hooks/useVagaDetail";
 import { VagaCard } from "../components/VagaCard";
+import { VagasSectionError } from "../components/VagasStates";
+import { CandidaturaInternaDialog } from "../components/CandidaturaInternaDialog";
+import type { CandidaturaInternaPayload } from "../components/candidaturaInternaForm";
 import {
   VAGA_REPORT_REASON_OPTIONS,
   type VagaReportReason,
@@ -75,7 +78,9 @@ import {
   NIVEL_LABELS,
   URGENCIA_LABELS,
   APPLICATION_CHANNEL_LABELS,
+  CANDIDATURA_STATUS_LABELS,
   HIGHLIGHT_TYPE_LABELS,
+  type Candidatura,
   type Vaga,
 } from "../types/vagas.types";
 
@@ -136,12 +141,89 @@ function ApplicationButton({
   vaga,
   onApply,
   isLoading,
+  candidatura,
+  isLoadingCandidatura,
+  isErrorCandidatura,
+  onRetryCandidatura,
 }: {
   vaga: Vaga;
-  onApply: () => Promise<void>;
+  onApply: (payload?: CandidaturaInternaPayload) => Promise<void>;
   isLoading: boolean;
+  candidatura: Candidatura | null;
+  isLoadingCandidatura: boolean;
+  isErrorCandidatura: boolean;
+  onRetryCandidatura: () => void;
 }) {
   const { toast } = useToast();
+  // Estado pos-envio imediato desta sessao ate a leitura da
+  // candidatura persistida (284B) voltar; sem isso o botao seguiria
+  // ativo fingindo que nada aconteceu.
+  const [appliedInternal, setAppliedInternal] = useState(false);
+  const [candidaturaOpen, setCandidaturaOpen] = useState(false);
+
+  // Candidatura interna ja persistida (onda 284B): status real lido
+  // do servidor substitui o botao — inclusive com a vaga encerrada,
+  // pra resposta da empresa nao sumir junto com o CTA.
+  if (candidatura) {
+    return (
+      <div className="space-y-2">
+        <Button disabled className="w-full h-14 gap-2" size="lg" variant="secondary">
+          <CheckCircle2 className="h-5 w-5" />
+          Candidatura: {CANDIDATURA_STATUS_LABELS[candidatura.status]}
+        </Button>
+        <p className="text-xs text-muted-foreground text-center">
+          Enviada em{" "}
+          {candidatura.createdAt.toLocaleDateString("pt-BR", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+          . Acompanhe o status por aqui.
+        </p>
+        {candidatura.respostaEmpresa && (
+          <div className="rounded-lg bg-secondary p-3 text-left">
+            <p className="text-xs font-medium text-foreground">
+              Resposta da empresa
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {candidatura.respostaEmpresa}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Erro de leitura != nao candidatado: sem saber se ja existe
+  // candidatura, nao oferece o botao (reclique so colheria o erro
+  // de duplicidade) — mostra o erro com retry.
+  if (isErrorCandidatura) {
+    return (
+      <div className="space-y-2" role="alert">
+        <p className="text-sm text-muted-foreground text-center">
+          Não foi possível verificar sua candidatura nesta vaga.
+        </p>
+        <Button
+          variant="outline"
+          className="w-full h-14 gap-2"
+          size="lg"
+          onClick={onRetryCandidatura}
+        >
+          <AlertCircle className="h-5 w-5" />
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
+  if (isLoadingCandidatura) {
+    return (
+      <Button disabled className="w-full h-14 gap-2" size="lg" variant="secondary">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+        Verificando candidatura...
+      </Button>
+    );
+  }
 
   if (!canApplyToVaga(vaga)) {
     const statusBadge = getStatusBadge(vaga);
@@ -163,9 +245,16 @@ function ApplicationButton({
 
   const channel = APPLICATION_CHANNEL_LABELS[vaga.applicationChannel];
 
+  // Canal interno coleta mensagem/currículo/consentimento antes do insert
+  // (D4/275); canais externos abrem direto. Sucesso só após onApply resolver.
   const handleClick = async () => {
+    if (vaga.applicationChannel === "internal") {
+      setCandidaturaOpen(true);
+      return;
+    }
     try {
       await onApply();
+      if (vaga.applicationChannel === "internal") setAppliedInternal(true);
       toast({
         title:
           vaga.applicationChannel === "internal"
@@ -173,7 +262,7 @@ function ApplicationButton({
             : "Canal de candidatura aberto",
         description:
           vaga.applicationChannel === "internal"
-            ? "A empresa recebeu sua candidatura pela plataforma."
+            ? "Sua candidatura foi registrada. Acompanhe o status nesta página."
             : "Conclua a candidatura no canal indicado pela empresa.",
       });
     } catch (error) {
@@ -188,6 +277,16 @@ function ApplicationButton({
     }
   };
 
+  const handleSubmitInterna = async (payload: CandidaturaInternaPayload) => {
+    await onApply(payload);
+    setAppliedInternal(true);
+    setCandidaturaOpen(false);
+    toast({
+      title: "Candidatura enviada",
+      description: "Sua candidatura foi registrada. Acompanhe o status nesta página.",
+    });
+  };
+
   const icons: Record<string, React.ReactNode> = {
     Send: <Send className="h-5 w-5" />,
     MessageCircle: <MessageCircle className="h-5 w-5" />,
@@ -196,7 +295,22 @@ function ApplicationButton({
     Phone: <Phone className="h-5 w-5" />,
   };
 
+  if (appliedInternal) {
+    return (
+      <div className="space-y-2">
+        <Button disabled className="w-full h-14 gap-2" size="lg" variant="secondary">
+          <CheckCircle2 className="h-5 w-5" />
+          Candidatura enviada
+        </Button>
+        <p className="text-xs text-muted-foreground text-center">
+          Registrada. Acompanhe o status da candidatura nesta página.
+        </p>
+      </div>
+    );
+  }
+
   return (
+    <>
     <Button
       onClick={handleClick}
       disabled={isLoading}
@@ -215,6 +329,17 @@ function ApplicationButton({
         </>
       )}
     </Button>
+    {vaga.applicationChannel === "internal" && (
+      <CandidaturaInternaDialog
+        open={candidaturaOpen}
+        onOpenChange={setCandidaturaOpen}
+        vagaTitulo={vaga.titulo}
+        empresaNome={vaga.empresaNome}
+        isSubmitting={isLoading}
+        onSubmit={handleSubmitInterna}
+      />
+    )}
+    </>
   );
 }
 
@@ -386,10 +511,19 @@ export default function VagaDetailPublicPage() {
     vaga,
     vagasRelacionadas,
     vagasEmpresa,
+    isErrorRelacionadas,
+    refetchRelacionadas,
+    isErrorEmpresa,
+    refetchEmpresa,
     isLoading,
     isError,
+    refetch,
     isCandidatando,
     candidatarSe,
+    minhaCandidatura,
+    isLoadingMinhaCandidatura,
+    isErrorMinhaCandidatura,
+    refetchMinhaCandidatura,
     compartilhar,
     salvarVaga,
     denunciarVaga,
@@ -543,8 +677,31 @@ export default function VagaDetailPublicPage() {
     );
   }
 
-  // Error state
-  if (isError || !vaga) {
+  // Erro de leitura != vaga inexistente (onda 280): falha mostra
+  // erro honesto + retry; so a ausencia provada diz "nao encontrada".
+  if (isError) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4">
+        <SEO title="Erro ao carregar vaga" description="Não foi possível carregar esta vaga." noIndex />
+        <AlertCircle className="h-16 w-16 text-destructive/50 mb-4" />
+        <h1 className="text-2xl font-bold text-foreground mb-2">
+          Não foi possível carregar a vaga
+        </h1>
+        <p className="text-muted-foreground mb-6 text-center">
+          Algo falhou ao buscar esta vaga. Verifique sua conexão e tente novamente.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button onClick={() => refetch()}>Tentar novamente</Button>
+          <Button variant="outline" onClick={() => navigate(listUrl)}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Ver todas as vagas
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!vaga) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4">
         <SEO
@@ -851,6 +1008,15 @@ export default function VagaDetailPublicPage() {
             )}
 
             {/* Vagas relacionadas */}
+            {isErrorRelacionadas && (
+              <div className="pt-6 border-t border-border">
+                <VagasSectionError
+                  label="as vagas semelhantes"
+                  hasStaleData={vagasRelacionadas.length > 0}
+                  onRetry={refetchRelacionadas}
+                />
+              </div>
+            )}
             {vagasRelacionadas.length > 0 && (
               <motion.section
                 initial={{ opacity: 0, y: 20 }}
@@ -895,6 +1061,10 @@ export default function VagaDetailPublicPage() {
                 vaga={vaga}
                 onApply={candidatarSe}
                 isLoading={isCandidatando}
+                candidatura={minhaCandidatura}
+                isLoadingCandidatura={isLoadingMinhaCandidatura}
+                isErrorCandidatura={isErrorMinhaCandidatura}
+                onRetryCandidatura={refetchMinhaCandidatura}
               />
 
               {vaga.applicationInstructions && (
@@ -937,6 +1107,16 @@ export default function VagaDetailPublicPage() {
               </div>
 
               {/* Outras vagas da empresa */}
+              {isErrorEmpresa && (
+                <>
+                  <Separator className="my-4" />
+                  <VagasSectionError
+                    label="as outras vagas desta empresa"
+                    hasStaleData={vagasEmpresa.length > 0}
+                    onRetry={refetchEmpresa}
+                  />
+                </>
+              )}
               {vagasEmpresa.length > 0 && (
                 <>
                   <Separator className="my-4" />

@@ -71,6 +71,7 @@ import { useBusinessNavigation } from "@/modules/business/hooks/useBusinessNavig
 import { BusinessLogo } from "@/shared/components/ui/business-logo";
 import { SEO } from "@/shared/components/seo/SEO";
 import {
+  AGENDA_PUBLIC_PATH,
   APP_MODULE_SLUGS,
   buildAppModulePath,
 } from "@/shared/config/moduleSlugs";
@@ -294,7 +295,8 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         MODULE_SLUGS.classifieds,
         territoryBase,
       ),
-      events: buildModuleTerritoryUrl(MODULE_SLUGS.events, territoryBase),
+      // Agenda do portal e o destino vivo; nao existe rota territorial de eventos.
+      events: AGENDA_PUBLIC_PATH,
       jobs: buildModuleTerritoryUrl(MODULE_SLUGS.jobs, territoryBase),
       map: buildModuleTerritoryUrl(MODULE_SLUGS.map, territoryBase),
       search: buildModuleTerritoryUrl(MODULE_SLUGS.search, territoryBase),

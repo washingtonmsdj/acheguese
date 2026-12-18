@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   searchClassifieds: vi.fn(),
   buildClassifiedPublicUrl: vi.fn(),
   getEventsPage: vi.fn(),
-  eventDetailUrl: vi.fn(),
   searchPublicPosts: vi.fn(),
   trackError: vi.fn(),
   trackPerformance: vi.fn(),
@@ -73,12 +72,6 @@ vi.mock("@/core/posts/services", () => ({
 vi.mock("@/core/community-events", () => ({
   eventsReadService: {
     getEventsPage: mocks.getEventsPage,
-  },
-}));
-
-vi.mock("@/core/community-events/routes/eventPublicRoutes", () => ({
-  eventPublicRoutes: {
-    detail: mocks.eventDetailUrl,
   },
 }));
 
@@ -305,7 +298,6 @@ describe("SearchService", () => {
       hasMore: false,
       nextPage: null,
     });
-    mocks.eventDetailUrl.mockReturnValue("/eventos/event-1");
     mocks.searchPublicPosts.mockResolvedValue([post]);
   });
 
@@ -386,7 +378,7 @@ describe("SearchService", () => {
           id: "event-1",
           type: "event",
           title: "Festival de Pizza",
-          url: "/eventos/event-1",
+          url: "/agenda",
         }),
       ]),
     );

@@ -1,4 +1,3 @@
-import { getErrorDetails } from "@/shared/utils/friendlyError";
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * VAGAS SERVICE — SSOT NÍVEL AAA
@@ -142,8 +141,6 @@ const vagasDb = supabase as unknown as VagasDbClient;
 export class VagasService {
   private static readonly DEFAULT_LIMIT = JOB_QUERY_LIMITS.DEFAULT_LIMIT;
   private static readonly MAX_LIMIT = JOB_QUERY_LIMITS.MAX_LIMIT;
-  private static urgenciaColumnAvailable: boolean | null = null;
-  private static highlightTypeColumnAvailable: boolean | null = null;
 
   /**
    * Leituras públicas dependem do RLS da tabela `vagas` para definir
@@ -152,30 +149,6 @@ export class VagasService {
    */
   private static getPublicQuery(): QueryBuilder<VagaRowLike> {
     return vagasDb.from<VagaRowLike>('vagas');
-  }
-
-  private static isMissingColumnError(error: unknown): boolean {
-    const { code, message } = getErrorDetails(error);
-    return code === '42703' || message.toLowerCase().includes('column');
-  }
-
-  private static async getRecentByLocation(locationId: string, limit: number): Promise<Vaga[]> {
-    // Onda 32: os chamadores (urgentes/destaque) ja julgam o limit;
-    // o julgamento aqui e a ultima parada antes da consulta.
-    const safeLimit = normalizeVagaQueryLimit(limit, this.DEFAULT_LIMIT);
-    const { data, error } = await supabase
-      .from('vagas')
-      .select('*')
-      .eq('location_id', locationId)
-      .order('published_at', { ascending: false })
-      .limit(safeLimit);
-
-    if (error) {
-      logger.error('[VagasService] Erro no fallback de vagas por localizacao:', error);
-      return [];
-    }
-
-    return ((data ?? []) as VagaRowLike[]).map(mapRowToVaga);
   }
 
   private static applyLocationIds<TRow>(
@@ -408,10 +381,6 @@ export class VagasService {
     // Paginacao (onda 32): limit julgado na fronteira (padrao 5).
     const safeLimit = normalizeVagaQueryLimit(limit, 5);
     try {
-      if (this.urgenciaColumnAvailable === false) {
-        return this.getRecentByLocation(locationId, safeLimit);
-      }
-
       const { data, error } = await supabase
         .from('vagas')
         .select('*')
@@ -421,22 +390,16 @@ export class VagasService {
         .limit(safeLimit);
 
       if (error) {
-        if (this.isMissingColumnError(error)) {
-          this.urgenciaColumnAvailable = false;
-          logger.warn(
-            '[VagasService] Coluna urgência não encontrada. Aplicar migration 20260417100000_fix_vagas_urgencia_highlight.sql',
-          );
-          return this.getRecentByLocation(locationId, safeLimit);
-        }
+        // Onda 295B: sem fallback legado que rotulava vagas recentes
+        // como urgentes/destaque — erro propaga (erro != secao vazia).
         logger.error('[VagasService] Erro ao buscar vagas urgentes:', error);
-        return [];
+        throw new Error(`Falha ao buscar vagas urgentes: ${error.message}`);
       }
 
-      this.urgenciaColumnAvailable = true;
       return ((data ?? []) as VagaRowLike[]).map(mapRowToVaga);
     } catch (error) {
       logger.error('[VagasService] Erro:', error);
-      return [];
+      throw error;
     }
   }
 
@@ -449,10 +412,6 @@ export class VagasService {
     // Paginacao (onda 32): limit julgado na fronteira (padrao 6).
     const safeLimit = normalizeVagaQueryLimit(limit, 6);
     try {
-      if (this.highlightTypeColumnAvailable === false) {
-        return this.getRecentByLocation(locationId, safeLimit);
-      }
-
       const { data, error } = await supabase
         .from('vagas')
         .select('*')
@@ -463,22 +422,16 @@ export class VagasService {
         .limit(safeLimit);
 
       if (error) {
-        if (this.isMissingColumnError(error)) {
-          this.highlightTypeColumnAvailable = false;
-          logger.warn(
-            '[VagasService] Coluna highlight_type não encontrada. Aplicar migration 20260417100000_fix_vagas_urgencia_highlight.sql',
-          );
-          return this.getRecentByLocation(locationId, safeLimit);
-        }
+        // Onda 295B: sem fallback legado que rotulava vagas recentes
+        // como urgentes/destaque — erro propaga (erro != secao vazia).
         logger.error('[VagasService] Erro ao buscar vagas em destaque:', error);
-        return [];
+        throw new Error(`Falha ao buscar vagas em destaque: ${error.message}`);
       }
 
-      this.highlightTypeColumnAvailable = true;
       return ((data ?? []) as VagaRowLike[]).map(mapRowToVaga);
     } catch (error) {
       logger.error('[VagasService] Erro:', error);
-      return [];
+      throw error;
     }
   }
 
@@ -496,9 +449,28 @@ export class VagasService {
         .eq('id', vagaId)
         .single();
 
-      if (errorBase || !vagaBase) {
-        return [];
+      if (errorBase) {
+        // Vaga base inexistente = relacionadas vazias de verdade;
+        // qualquer outro erro e erro, nao vazio (onda 280).
+        if (errorBase.code === 'PGRST116') return [];
+        logger.error('[VagasService] Erro ao buscar vaga base p/ relacionadas:', errorBase);
+        throw new Error(`Falha ao buscar vagas relacionadas: ${errorBase.message}`);
       }
+      if (!vagaBase) return [];
+
+      // Sem categoria e sem tags nao ha criterio de semelhanca:
+      // vazio honesto, sem montar filtro or() quebrado (tags null
+      // derrubava o join e o catch fingia lista vazia).
+      const clean = (v: unknown) =>
+        typeof v === 'string' ? v.replace(/[,(){}]/g, '').trim() : '';
+      const categoria = clean(vagaBase.categoria);
+      const baseTags = Array.isArray(vagaBase.tags)
+        ? vagaBase.tags.map(clean).filter(Boolean)
+        : [];
+      const criteria: string[] = [];
+      if (categoria) criteria.push(`categoria.eq.${categoria}`);
+      if (baseTags.length > 0) criteria.push(`tags.ov.{${baseTags.join(',')}}`);
+      if (criteria.length === 0) return [];
 
       // Buscar vagas com mesma categoria ou tags similares
       const { data, error } = await supabase
@@ -506,45 +478,58 @@ export class VagasService {
         .select('*')
         .eq('location_id', locationId)
         .neq('id', vagaId)
-        .or(`categoria.eq.${vagaBase.categoria},tags.ov.{${vagaBase.tags.join(',')}}`)
+        .or(criteria.join(','))
         .order('published_at', { ascending: false })
         .limit(safeLimit);
 
       if (error) {
         logger.error('[VagasService] Erro ao buscar vagas relacionadas:', error);
-        return [];
+        throw new Error(`Falha ao buscar vagas relacionadas: ${error.message}`);
       }
 
       return (data ?? []).map(mapRowToVaga);
     } catch (error) {
       logger.error('[VagasService] Erro:', error);
-      return [];
+      throw error;
     }
   }
 
   /**
    * Buscar vagas de uma empresa específica
    */
-  static async getVagasByEmpresa(empresaId: string, limit = 10): Promise<Vaga[]> {
+  static async getVagasByEmpresa(
+    empresaId: string,
+    limit = 10,
+    excludeVagaId?: string,
+  ): Promise<Vaga[]> {
     // Paginacao (onda 32): limit julgado na fronteira (padrao 10).
     const safeLimit = normalizeVagaQueryLimit(limit, 10);
     try {
-      const { data, error } = await vagasDb
+      // "Mais vagas desta empresa" (onda 296B): sem excluir a vaga
+      // aberta, ela mesma ocupava o topo da lista (clique nela
+      // mesma) e roubava uma das vagas exibidas. A exclusao vai na
+      // consulta, antes do limit — filtrar depois devolveria menos
+      // que o limite pedido.
+      let query = vagasDb
         .from<VagaRowLike>('vagas')
         .select('*')
-        .eq('empresa_id', empresaId)
+        .eq('empresa_id', empresaId);
+      if (excludeVagaId) {
+        query = query.neq('id', excludeVagaId);
+      }
+      const { data, error } = await query
         .order('published_at', { ascending: false })
         .limit(safeLimit);
 
       if (error) {
         logger.error('[VagasService] Erro ao buscar vagas da empresa:', error);
-        return [];
+        throw new Error(`Falha ao buscar vagas da empresa: ${error.message}`);
       }
 
       return (data ?? []).map(mapRowToVaga);
     } catch (error) {
       logger.error('[VagasService] Erro:', error);
-      return [];
+      throw error;
     }
   }
 
@@ -610,6 +595,50 @@ export class VagasService {
       logger.error('[VagasService] Erro inesperado ao candidatar-se:', error);
       throw error;
     }
+  }
+
+  /**
+   * Leitura da propria candidatura interna (onda 284B): fecha o
+   * circuito que so gravava — quem voltava a pagina nao via status
+   * nenhum e o reclique so colhia o erro de duplicidade. A policy
+   * vaga_applications_select ja permite ao candidato ler a propria
+   * linha (e ao dono da vaga, as da vaga dele); o filtro duplo
+   * vaga+candidato garante que so a propria volta, mesmo pro dono.
+   * Erro != vazio: ausencia provada (PGRST116, unique garante <= 1
+   * linha) e null; qualquer outra falha lanca pra UI mostrar erro
+   * com retry em vez de fingir "voce nao se candidatou".
+   */
+  static async getMinhaCandidatura(
+    vagaId: string,
+    candidatoProfileId: string,
+  ): Promise<Candidatura | null> {
+    if (!vagaId.trim() || !candidatoProfileId.trim()) {
+      throw new Error('Falha ao buscar sua candidatura: identificacao ausente.');
+    }
+    const { data, error } = await vagasDb
+      .from<CandidaturaRowLike>('vaga_applications')
+      .select('*')
+      .eq('vaga_id', vagaId)
+      .eq('candidato_profile_id', candidatoProfileId)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null;
+      logger.error('[VagasService] Erro ao buscar minha candidatura:', error);
+      throw new Error(`Falha ao buscar sua candidatura: ${error.message}`);
+    }
+    if (!data) return null;
+
+    // Status desconhecido lanca no mapper (fail-closed): vira erro
+    // honesto na UI, nunca um rotulo inventado.
+    const candidatura = mapRowToCandidatura(data);
+    if (
+      candidatura.vagaId !== vagaId ||
+      candidatura.candidatoProfileId !== candidatoProfileId
+    ) {
+      throw new Error('Falha ao buscar sua candidatura: registro divergente.');
+    }
+    return candidatura;
   }
 
   static async getSavedVagaIds(): Promise<string[]> {

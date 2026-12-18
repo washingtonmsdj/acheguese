@@ -7,6 +7,7 @@ import {
   MODULE_SLUGS,
   normalizePublicTerritoryPath,
 } from "@/core/routing/utils/territoryUrls";
+import { AGENDA_PUBLIC_PATH } from "@/shared/config/moduleSlugs";
 
 type ResolvedCommunityTerritory = Exclude<ResolvedTerritory, null>;
 
@@ -143,10 +144,8 @@ export function buildCommunityNavigationModuleUrls(
       MODULE_SLUGS.classifieds,
       context.territoryBasePath,
     ),
-    events: buildModuleTerritoryUrl(
-      MODULE_SLUGS.events,
-      context.territoryBasePath,
-    ),
+    // Destino vivo de eventos e a agenda do portal, nao rota territorial.
+    events: AGENDA_PUBLIC_PATH,
     jobs: buildModuleTerritoryUrl(
       MODULE_SLUGS.jobs,
       context.territoryBasePath,

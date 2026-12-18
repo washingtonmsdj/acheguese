@@ -211,5 +211,21 @@ export class TouristPointQueryService {
       return null;
     }
   }
+
+  /**
+   * Leitura strict: erro propaga (erro != inexistente); `null` somente
+   * quando a consulta responde sem linha. Para julgamentos de
+   * elegibilidade, onde afirmar "não público" sem ter lido é falso.
+   */
+  static async getByIdStrict(id: string): Promise<TouristPoint | null> {
+    const { data, error } = await supabase
+      .from('tourist_points')
+      .select(SELECT_PUBLIC)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) throw error;
+    return (data as unknown as TouristPoint | null) ?? null;
+  }
 }
 

@@ -124,19 +124,28 @@ export interface VagasFiltrosSectionProps extends BaseSectionProps {
   readonly sort: VagaSortOptionModel;
   readonly setSort: (sort: VagaSortOptionModel) => void;
   readonly bairros: readonly Bairro[];
+  readonly isErrorBairros: boolean;
+  readonly onRetryBairros: () => void;
 }
 
 export interface VagasListagemSectionProps extends BaseSectionProps {
   readonly vagas: readonly VagaModel[];
   readonly vagasUrgentes: readonly VagaModel[];
   readonly vagasDestaque: readonly VagaModel[];
+  readonly isErrorUrgentes: boolean;
+  readonly onRetryUrgentes: () => void;
+  readonly isErrorDestaque: boolean;
+  readonly onRetryDestaque: () => void;
   readonly total: number;
   readonly hasMore: boolean;
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly isFetchingNextPage: boolean;
+  /** Falha na página seguinte: lista fica, alerta inline com retry. */
+  readonly isFetchNextPageError: boolean;
   readonly hasActiveFilters: boolean;
   readonly clearFilters: () => void;
+  readonly onRetry: () => void;
   readonly fetchNextPage: () => void;
   readonly onVagaClick: (slug: string) => void;
   readonly variant?: "grid" | "list" | "compact" | "featured";

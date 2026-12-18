@@ -17,7 +17,7 @@
  */
 import { logger } from '@/shared/utils/logger';
 import { resolveOptionalSafeInternalPath } from '@/shared/utils/safeRedirect';
-import { APP_MODULE_SLUGS, buildAppModulePath } from '@/shared/config/moduleSlugs';
+import { AGENDA_PUBLIC_PATH, APP_MODULE_SLUGS, buildAppModulePath } from '@/shared/config/moduleSlugs';
 import { LAUNCH_URLS } from '@/core/routing/config/territory';
 import { ProfessionalUrlService } from '@/core/professional/services/ProfessionalUrlService';
 import type { MapMarker, MapEntityType, MapEntityStatus, Coordinates } from '../types';
@@ -169,10 +169,13 @@ export class MapEntityProjectionService {
    * Projeta event para MapMarker
    */
   projectEvent(event: MappableEntity, options: ProjectionOptions = {}): MapMarker | null {
-    return this.projectEntity(event, 'event', {
-      ...options,
-      baseUrl: options.baseUrl || buildAppModulePath(APP_MODULE_SLUGS.events),
-    });
+    // Sem rota /eventos montada: marcador de evento abre a agenda viva,
+    // sem anexar slug/id ( /agenda/<slug> tambem nao existe).
+    return this.projectEntity(
+      { ...event, slug: undefined, url: AGENDA_PUBLIC_PATH },
+      'event',
+      options,
+    );
   }
 
   /**

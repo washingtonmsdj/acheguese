@@ -20,9 +20,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // O contrato novo: as duas leituras paginam com `.range()`
 // (ordem estavel com desempate por id) ate esgotar o conjunto
 // filtrado, pelo mesmo desenho das ondas 9/10b/11. Erro em
-// qualquer pagina preserva a postura de erro de cada metodo
-// (getStats lanca; getVagasExpirando devolve []) — nada de
-// numero parcial disfarcado de total.
+// qualquer pagina lanca nos dois metodos (onda 292B aposentou
+// o [] de getVagasExpirando: erro nao e lista vazia) — nada de
+// numero/lista parcial disfarcado de total.
 //
 // O fake emula a semantica do PostgREST sobre um dataset em
 // memoria — inclusive o teto padrao de 1000 linhas de uma
@@ -300,14 +300,15 @@ describe("AdminVagasService.getVagasExpirando — esgotamento (onda 18)", () => 
     expect(expiring).toHaveLength(1500);
   });
 
-  it("erro na segunda pagina devolve [] — nenhuma lista parcial", async () => {
+  it("erro na segunda pagina lanca — nenhuma lista parcial nem vazia fingida", async () => {
     const soon = new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString();
     for (let i = 0; i < 1500; i += 1) {
       dataset.rows.push(vaga(i, { status: "published", expires_at: soon }));
     }
     dataset.failAfterQueries = 1;
 
-    const expiring = await AdminVagasService.getVagasExpirando(7);
-    expect(expiring).toEqual([]);
+    await expect(AdminVagasService.getVagasExpirando(7)).rejects.toThrow(
+      /falha ao ler as vagas/,
+    );
   });
 });

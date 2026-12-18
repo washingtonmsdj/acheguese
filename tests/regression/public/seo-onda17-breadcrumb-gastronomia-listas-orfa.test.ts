@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -9,8 +9,9 @@ const read = (p: string) => readFileSync(p, "utf8");
 // detalhe premium de gastronomia nao tinham BreadcrumbList; a lista de
 // eventos tinha breadcrumb visual sem o estruturado; a lista de vagas
 // nao tinha nem o gate de robots que o detalhe ganhou na onda 11.
-// (3) Rotas orfas: VagasListingPage (legada, nao roteada, sem Helmet) e
-// /admin/* sem catch-all (painel vazio em vez de 404; Central ja tinha).
+// (3) Rotas orfas: VagasListingPage (legada, nao roteada) foi removida
+// na onda 288B (a lista canonica e a VagasPublicPage) e /admin/* sem
+// catch-all (painel vazio em vez de 404; Central ja tinha).
 describe("SEO breadcrumb gastronomia/listas + rotas orfas (onda 17)", () => {
   it("GastronomyDetailSeo so emite JSON-LD com robots indexavel", () => {
     const seo = read(
@@ -83,14 +84,13 @@ describe("SEO breadcrumb gastronomia/listas + rotas orfas (onda 17)", () => {
     expect(layout).toContain("structuredData={breadcrumbSchema}");
   });
 
-  it("VagasListingPage orfa nasce noindex, nao o fallback da raiz", () => {
-    const orphan = read(
-      "src/modules/classifieds/jobs/pages/VagasListingPage.tsx",
-    );
-    expect(orphan).toContain(
-      '<meta name="robots" content="noindex, nofollow" />',
-    );
-    expect(orphan).toContain("<title>Vagas | Achegue-se</title>");
+  it("VagasListingPage legada nao existe mais (removida na onda 288B)", () => {
+    expect(
+      existsSync("src/modules/classifieds/jobs/pages/VagasListingPage.tsx"),
+    ).toBe(false);
+    expect(
+      existsSync("src/modules/classifieds/jobs/pages/VagasPublicPage.tsx"),
+    ).toBe(true);
   });
 
   it("AdminRoutes tem catch-all NotFound sob o layout, igual a Central", () => {

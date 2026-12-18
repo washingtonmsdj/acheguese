@@ -3,6 +3,7 @@ import { ProfileSavedEntityService } from "@/core/engagement/services/ProfileSav
 import { EVENT_REVIEW_STATUS } from "@/core/community-events/config/eventOperationalPolicy";
 import { eventMutationService } from "@/core/community-events/services/EventMutationService";
 import { logger } from "@/shared/utils/logger";
+import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import { toValidDateString } from "@/core/community-events/mappers";
 
 export const EVENT_REVIEW_LIMITS = {
@@ -123,6 +124,12 @@ export function mapEventReview(row: EventReviewRow): EventReview | null {
 }
 
 export class EventEngagementService {
+  /**
+   * SSOT erro != sem avaliacoes (onda 291B, residuo 290B): falha de
+   * leitura propaga — nunca []. []/0 so quando a consulta responde
+   * vazia; senao o consumidor exibe "0.0 / nenhuma avaliacao" como
+   * sucesso falso e esconde avaliacoes existentes.
+   */
   static async getReviews(eventId: string): Promise<EventReview[]> {
     try {
       const { data, error } = await supabase
@@ -137,8 +144,9 @@ export class EventEngagementService {
         .map(mapEventReview)
         .filter((review): review is EventReview => review !== null);
     } catch (error) {
+      // Erro != nenhuma avaliacao (onda 283B).
       logger.error("EventEngagementService.getReviews", error);
-      return [];
+      throw new Error("Nao foi possivel carregar as avaliacoes deste evento.");
     }
   }
 

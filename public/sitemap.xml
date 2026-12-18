@@ -76,11 +76,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://acheguese.com.br/ba/salvador/eventos</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://acheguese.com.br/ba/salvador/mapa</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
@@ -102,11 +97,6 @@
   </url>
   <url>
     <loc>https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/servicos</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/eventos</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -136,11 +126,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://acheguese.com.br/ba/salvador/nordeste-de-amaralina/eventos</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://acheguese.com.br/ba/salvador/nordeste-de-amaralina/mapa</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
@@ -162,11 +147,6 @@
   </url>
   <url>
     <loc>https://acheguese.com.br/ba/salvador/santa-cruz/servicos</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/ba/salvador/santa-cruz/eventos</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
@@ -196,11 +176,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://acheguese.com.br/ba/salvador/vale-das-pedrinhas/eventos</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://acheguese.com.br/ba/salvador/vale-das-pedrinhas/mapa</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
@@ -222,11 +197,6 @@
   </url>
   <url>
     <loc>https://acheguese.com.br/ba/salvador/complexo-do-nordeste-de-amaralina/servicos</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://acheguese.com.br/ba/salvador/complexo-do-nordeste-de-amaralina/eventos</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>

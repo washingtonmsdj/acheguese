@@ -122,7 +122,7 @@ describe("generateSitemap", () => {
     }
   });
 
-  it("inclui eventos, vagas e educacao somente quando as superficies estao ativas", () => {
+  it("inclui vagas e educacao territoriais somente quando ativas; eventos so via /agenda", () => {
     const locations = [
       {
         status: "active",
@@ -137,11 +137,14 @@ describe("generateSitemap", () => {
       (surface) => ["events", "jobs", "education"].includes(surface),
       launchCityPath,
     );
-    for (const slug of ["eventos", "vagas", "educacao"]) {
+    for (const slug of ["vagas", "educacao"]) {
       expect(enabled).toContain(
         `https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/${slug}`,
       );
     }
+    // /eventos nao tem rota montada: sitemap nao anuncia, so a agenda viva.
+    expect(enabled).not.toContain("/eventos");
+    expect(enabled).toContain("https://acheguese.com.br/agenda</loc>");
 
     const paused = generateSitemap(
       locations,

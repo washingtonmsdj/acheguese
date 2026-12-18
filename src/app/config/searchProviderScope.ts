@@ -38,10 +38,19 @@ function getProviderProductModule(bucket: SearchBucket): ProductModuleKey {
   }
 }
 
+// Buckets cujo provider gera link para rota inexistente. "events" esta
+// ativo pela agenda estatica do portal (/agenda), mas o provider le a
+// tabela events e aponta para /eventos/detalhe/:id, que nao tem rota;
+// a agenda nao e um catalogo buscavel. Fora da busca ate existir detalhe
+// publico (decisao de ativar o modulo e do dono; registry intocado).
+const BUCKETS_WITHOUT_PUBLIC_DETAIL_ROUTE: ReadonlySet<SearchBucket> =
+  new Set(["events"]);
+
 export function getActiveSearchProviderBuckets(): SearchBucket[] {
   if (!isPlatformCapabilityEnabled("search")) return [];
 
   return SEARCH_PROVIDER_BUCKET_ORDER.filter((bucket) => {
+    if (BUCKETS_WITHOUT_PUBLIC_DETAIL_ROUTE.has(bucket)) return false;
     const productModule = getProviderProductModule(bucket);
     return (
       isProductModuleEnabled(productModule) &&

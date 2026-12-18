@@ -123,6 +123,36 @@ interface ClassifiedListRow extends AdminClassifiedData {
   classified_subcategories?: { slug?: string | null } | null;
 }
 
+/**
+ * Leitura exaustiva paginada (resíduo onda 280): select sem range é
+ * truncado em silêncio pelo teto do PostgREST (1000 linhas), então
+ * totais/agregações da fila de anúncios admin mentiam acima do teto.
+ * Pagina com range até esgotar — mesmo padrão de
+ * getClassifiedsCreatedAtInPeriod. Erro em qualquer página lança:
+ * total parcial nunca é apresentado como total.
+ */
+const ADMIN_CLASSIFIEDS_PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(
+  buildPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += ADMIN_CLASSIFIEDS_PAGE_SIZE) {
+    const { data, error } = await buildPage(
+      from,
+      from + ADMIN_CLASSIFIEDS_PAGE_SIZE - 1,
+    );
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < ADMIN_CLASSIFIEDS_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 class AdminClassifiedsServiceClass {
   async getTotalClassifiedsCount(): Promise<number> {
     const { count, error } = await supabase
@@ -134,7 +164,10 @@ class AdminClassifiedsServiceClass {
       throw error;
     }
 
-    return count || 0;
+    if (count === null || count === undefined) {
+      throw new Error("Contagem de classificados indisponivel.");
+    }
+    return count;
   }
 
   async getClassifiedsCreatedInPeriod(startDate: Date, endDate: Date): Promise<number> {
@@ -149,7 +182,10 @@ class AdminClassifiedsServiceClass {
       throw error;
     }
 
-    return count || 0;
+    if (count === null || count === undefined) {
+      throw new Error("Contagem de classificados indisponivel.");
+    }
+    return count;
   }
 
   /**
@@ -212,7 +248,10 @@ class AdminClassifiedsServiceClass {
       throw error;
     }
 
-    return count || 0;
+    if (count === null || count === undefined) {
+      throw new Error("Contagem de classificados indisponivel.");
+    }
+    return count;
   }
 
   /**
@@ -220,17 +259,14 @@ class AdminClassifiedsServiceClass {
    */
   async getStats(): Promise<ClassifiedsStats> {
     try {
-      const { data, error } = await supabase
-        .from("classifieds")
-        .select("status")
-        .not("status", "is", null);
-
-      if (error) {
-        logger.error("Error fetching classifieds stats:", error);
-        throw error;
-      }
-
-      const rows: ClassifiedStatusRow[] = data || [];
+      const rows = await fetchAllRows<ClassifiedStatusRow>((from, to) =>
+        supabase
+          .from("classifieds")
+          .select("status")
+          .not("status", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
       const stats: ClassifiedsStats = {
         total: rows.length,
         active: rows.filter((c) => c.status === CLASSIFIED_STATUS.ACTIVE).length,
@@ -249,25 +285,36 @@ class AdminClassifiedsServiceClass {
 
   async getCategoryCoverage(): Promise<ClassifiedCategoryCoverageResult> {
     try {
-      const [{ data: categories, error: categoriesError }, { data: subcategories, error: subcategoriesError }, { data: classifieds, error: classifiedsError }] = await Promise.all([
-        supabase
-          .from("classified_categories")
-          .select("id, name, slug, is_active")
-          .order("name", { ascending: true }),
-        supabase
-          .from("classified_subcategories")
-          .select("id, category_id, is_active"),
-        supabase
-          .from("classifieds")
-          .select("id, category_id, status"),
+      const [categories, subcategories, classifieds] = await Promise.all([
+        fetchAllRows<{ id: string; name: string; slug: string; is_active: boolean }>(
+          (from, to) =>
+            supabase
+              .from("classified_categories")
+              .select("id, name, slug, is_active")
+              .order("name", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, to),
+        ),
+        fetchAllRows<{ id: string; category_id: string; is_active: boolean }>(
+          (from, to) =>
+            supabase
+              .from("classified_subcategories")
+              .select("id, category_id, is_active")
+              .order("id", { ascending: true })
+              .range(from, to),
+        ),
+        fetchAllRows<{ id: string; category_id: string | null; status: string | null }>(
+          (from, to) =>
+            supabase
+              .from("classifieds")
+              .select("id, category_id, status")
+              .order("id", { ascending: true })
+              .range(from, to),
+        ),
       ]);
 
-      if (categoriesError) throw categoriesError;
-      if (subcategoriesError) throw subcategoriesError;
-      if (classifiedsError) throw classifiedsError;
-
       const subcategoryByCategory = new Map<string, { total: number; active: number }>();
-      for (const subcategory of subcategories || []) {
+      for (const subcategory of subcategories) {
         const previous = subcategoryByCategory.get(subcategory.category_id) ?? { total: 0, active: 0 };
         subcategoryByCategory.set(subcategory.category_id, {
           total: previous.total + 1,
@@ -277,7 +324,7 @@ class AdminClassifiedsServiceClass {
 
       const classifiedsByCategory = new Map<string, { total: number; active: number; pending: number }>();
       let unclassifiedAds = 0;
-      for (const classified of classifieds || []) {
+      for (const classified of classifieds) {
         if (!classified.category_id) {
           unclassifiedAds += 1;
           continue;
@@ -291,7 +338,7 @@ class AdminClassifiedsServiceClass {
         });
       }
 
-      const categoryCoverage = (categories || []).map((category) => {
+      const categoryCoverage = categories.map((category) => {
         const subcat = subcategoryByCategory.get(category.id) ?? { total: 0, active: 0 };
         const ads = classifiedsByCategory.get(category.id) ?? { total: 0, active: 0, pending: 0 };
         return {
@@ -308,8 +355,8 @@ class AdminClassifiedsServiceClass {
       });
 
       return {
-        totalCategories: categories?.length || 0,
-        activeCategories: categories?.filter((category) => category.is_active).length || 0,
+        totalCategories: categories.length,
+        activeCategories: categories.filter((category) => category.is_active).length,
         totalSubcategories: subcategories?.length || 0,
         activeSubcategories: subcategories?.filter((subcategory) => subcategory.is_active).length || 0,
         unclassifiedAds,
@@ -324,16 +371,22 @@ class AdminClassifiedsServiceClass {
   async getSellerCoverage(options?: { limit?: number }): Promise<ClassifiedSellerCoverageResult> {
     try {
       const limit = Math.max(1, Math.min(options?.limit ?? 30, 100));
-      const { data: classifiedRows, error: classifiedError } = await supabase
-        .from("classifieds")
-        .select("seller_id, status, created_at")
-        .order("created_at", { ascending: false });
-
-      if (classifiedError) throw classifiedError;
+      const classifiedRows = await fetchAllRows<{
+        seller_id: string;
+        status: string | null;
+        created_at: string;
+      }>((from, to) =>
+        supabase
+          .from("classifieds")
+          .select("seller_id, status, created_at")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
 
       const sellerMap = new Map<string, Omit<ClassifiedSellerCoverageItem, "sellerName" | "phone" | "whatsapp">>();
 
-      for (const row of classifiedRows || []) {
+      for (const row of classifiedRows) {
         const previous = sellerMap.get(row.seller_id) ?? {
           sellerId: row.seller_id,
           totalAds: 0,
@@ -402,13 +455,21 @@ class AdminClassifiedsServiceClass {
 
   async getPolicySummary(): Promise<ClassifiedPolicySummary> {
     try {
-      const { data, error } = await supabase
-        .from("classifieds")
-        .select("id, category, category_id, subcategory_id, location_id, public_id, slug");
-
-      if (error) throw error;
-
-      const rows = data || [];
+      const rows = await fetchAllRows<{
+        id: string;
+        category: string | null;
+        category_id: string | null;
+        subcategory_id: string | null;
+        location_id: string | null;
+        public_id: string | null;
+        slug: string | null;
+      }>((from, to) =>
+        supabase
+          .from("classifieds")
+          .select("id, category, category_id, subcategory_id, location_id, public_id, slug")
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
       return {
         totalClassifieds: rows.length,
         missingCategoryId: rows.filter((row) => !row.category_id).length,
@@ -436,8 +497,8 @@ class AdminClassifiedsServiceClass {
     categoryId?: string;
   }): Promise<ClassifiedsListResult> {
     try {
-      const page = options.page || 1;
-      const limit = options.limit || 20;
+      const page = Math.max(1, Math.floor(options.page || 1));
+      const limit = Math.max(1, Math.min(Math.floor(options.limit || 20), 100));
       const offset = (page - 1) * limit;
 
       let query = supabase
@@ -476,6 +537,7 @@ class AdminClassifiedsServiceClass {
 
       query = query
         .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
         .range(offset, offset + limit - 1);
 
       const { data, error, count } = await query;
@@ -483,6 +545,11 @@ class AdminClassifiedsServiceClass {
       if (error) {
         logger.error("Error fetching classifieds:", error);
         throw error;
+      }
+      // count exato ausente != total 0: sem o total real a paginação
+      // truncaria a fila em silêncio. Falha honesta em vez de mentir.
+      if (count === null || count === undefined) {
+        throw new Error("Total de classificados indisponivel na listagem admin.");
       }
 
       const rows: ClassifiedListRow[] = data || [];
@@ -505,9 +572,9 @@ class AdminClassifiedsServiceClass {
 
       return {
         data: classifieds,
-        total: count || 0,
+        total: count,
         page,
-        totalPages: Math.ceil((count || 0) / limit),
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("Error in getAllClassifieds:", error);

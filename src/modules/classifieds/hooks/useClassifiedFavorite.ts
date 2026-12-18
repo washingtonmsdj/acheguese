@@ -3,6 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/core/session";
 import { ClassifiedFavoriteService } from "@/core/classifieds/services/ClassifiedFavoriteService";
 
+/**
+ * Estado do favorito do anúncio.
+ *
+ * `isFavorite === null` é DESCONHECIDO (sem perfil, carregando ou erro de
+ * leitura) — nunca "não é favorito". O toggle só age sobre estado
+ * conhecido e sem erro de refetch: assumir `false` no desconhecido
+ * salvava de novo um anúncio já salvo (upsert idempotente = sucesso
+ * falso) e nunca oferecia remover.
+ */
 export function useClassifiedFavorite(classifiedId: string | null | undefined) {
   const { activeProfile } = useSessionContext();
   const queryClient = useQueryClient();
@@ -21,8 +30,13 @@ export function useClassifiedFavorite(classifiedId: string | null | undefined) {
         throw new Error("Entre na sua conta para salvar favoritos.");
       }
 
-      const currentlyFavorite = Boolean(favoriteQuery.data);
-      if (currentlyFavorite) {
+      if (favoriteQuery.data === undefined || favoriteQuery.isError) {
+        throw new Error(
+          "Não foi possível confirmar se o anúncio já está nos favoritos. Tente novamente.",
+        );
+      }
+
+      if (favoriteQuery.data) {
         await ClassifiedFavoriteService.removeFavorite(classifiedId);
         return false;
       }
@@ -39,8 +53,10 @@ export function useClassifiedFavorite(classifiedId: string | null | undefined) {
 
   return {
     canFavorite: Boolean(profileId),
-    isFavorite: Boolean(favoriteQuery.data),
+    isFavorite: favoriteQuery.data ?? null,
     isLoading: favoriteQuery.isLoading,
+    isError: favoriteQuery.isError,
+    refetchFavorite: favoriteQuery.refetch,
     isPending: toggleMutation.isPending,
     toggleFavorite: toggleMutation.mutateAsync,
   };

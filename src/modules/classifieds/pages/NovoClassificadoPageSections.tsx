@@ -25,12 +25,22 @@ import { CLASSIFIED_FORM_LIMITS } from "@/modules/classifieds/constants/form-lim
 import { getSubcategories, hasSubcategories } from "@/modules/classifieds/constants/subcategories";
 import { cn } from "@/shared/utils/cn";
 import { getStepAt, STEPS, type StepId } from "./NovoClassificadoSteps";
+import {
+  CLASSIFIED_CONDITIONS,
+  type ClassifiedConditionId,
+} from "@/core/classifieds/constants/conditions";
 
-const CONDITIONS = [
-  { id: "novo", label: "Novo", description: "Embalagem original" },
-  { id: "seminovo", label: "Seminovo", description: "Pouco uso" },
-  { id: "usado", label: "Usado", description: "Bom estado" },
-] as const;
+const CONDITION_DESCRIPTIONS: Record<ClassifiedConditionId, string> = {
+  novo: "Embalagem original",
+  seminovo: "Pouco uso",
+  usado: "Bom estado",
+};
+import type { ClassifiedPhotoItem } from "./classifiedPhotoItems";
+
+const CONDITIONS = CLASSIFIED_CONDITIONS.map((condition) => ({
+  ...condition,
+  description: CONDITION_DESCRIPTIONS[condition.id],
+}));
 
 export function CreateHeader({
   currentStepIndex,
@@ -289,8 +299,7 @@ export function LocationStep({
 }
 
 export function PhotosStep({
-  photos,
-  photoPreviews,
+  photoItems,
   fileInputRef,
   uploadingImages,
   uploadProgress,
@@ -298,8 +307,7 @@ export function PhotosStep({
   onMovePhoto,
   onRemovePhoto,
 }: {
-  photos: File[];
-  photoPreviews: string[];
+  photoItems: ClassifiedPhotoItem[];
   fileInputRef: RefObject<HTMLInputElement>;
   uploadingImages: boolean;
   uploadProgress: Record<string, { progress: number }>;
@@ -314,7 +322,7 @@ export function PhotosStep({
           <Camera className="h-4 w-4 text-primary" />
           Fotos do Anúncio
           <span className="text-muted-foreground font-normal text-xs">
-            ({photos.length}/{CLASSIFIED_FORM_LIMITS.MAX_PHOTOS})
+            ({photoItems.length}/{CLASSIFIED_FORM_LIMITS.MAX_PHOTOS})
           </span>
         </label>
       </div>
@@ -344,12 +352,18 @@ export function PhotosStep({
       )}
 
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-        {photoPreviews.map((src, index) => (
+        {photoItems.map((item, index) => (
           <div
-            key={index}
+            key={item.id}
             className="relative aspect-square rounded-xl overflow-hidden border border-border group"
           >
-            <img src={src} alt={`Foto ${index + 1}`} className="h-full w-full object-cover" />
+            {item.preview ? (
+              <img src={item.preview} alt={`Foto ${index + 1}`} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-muted">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            )}
             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100">
               {index > 0 && (
                 <button
@@ -360,7 +374,7 @@ export function PhotosStep({
                   <ArrowLeft className="h-3.5 w-3.5" />
                 </button>
               )}
-              {index < photoPreviews.length - 1 && (
+              {index < photoItems.length - 1 && (
                 <button
                   onClick={() => onMovePhoto(index, index + 1)}
                   className="h-7 w-7 rounded-full bg-background/80 flex items-center justify-center text-foreground"
@@ -385,7 +399,7 @@ export function PhotosStep({
           </div>
         ))}
 
-        {photos.length < CLASSIFIED_FORM_LIMITS.MAX_PHOTOS && !uploadingImages && (
+        {photoItems.length < CLASSIFIED_FORM_LIMITS.MAX_PHOTOS && !uploadingImages && (
           <button
             onClick={() => fileInputRef.current?.click()}
             className="aspect-square rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1.5 transition-colors text-muted-foreground hover:border-primary hover:text-primary"
@@ -404,6 +418,9 @@ export function PhotosStep({
         multiple
         onChange={(event) => {
           if (event.target.files) onAddPhotos(event.target.files);
+          // Sem reset, reselecionar o mesmo arquivo apos remover
+          // nao dispara onChange e a foto nunca volta.
+          event.target.value = "";
         }}
         className="hidden"
         disabled={uploadingImages}

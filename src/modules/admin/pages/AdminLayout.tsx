@@ -19,9 +19,12 @@ import type {
 function getBadgeLabel(
   badge: AdminNavBadge | undefined,
   pendingReportsCount: number,
+  pendingReportsError = false,
 ): string | null {
   if (!badge) return null;
   if (badge === "pendingReportsCount") {
+    // Onda 280: falha ao contar nao e fila vazia.
+    if (pendingReportsError) return "!";
     return pendingReportsCount > 0 ? String(pendingReportsCount) : null;
   }
   return badge;
@@ -42,12 +45,13 @@ export default function AdminLayout({
   const adminBypassEnabled =
     import.meta.env.DEV && import.meta.env.VITE_ADMIN_BYPASS === "true";
 
-  const { data: pendingReportsCount = 0 } = useQuery({
-    queryKey: ["admin-pending-reports-count"],
-    queryFn: () => classifiedReportService.getPendingReportsCount(),
-    enabled: adminBypassEnabled || isAdmin,
-    refetchInterval: 30000,
-  });
+  const { data: pendingReportsCount = 0, isError: pendingReportsError } =
+    useQuery({
+      queryKey: ["admin-pending-reports-count"],
+      queryFn: () => classifiedReportService.getPendingReportsCount(),
+      enabled: adminBypassEnabled || isAdmin,
+      refetchInterval: 30000,
+    });
 
   useEffect(() => {
     if (adminBypassEnabled) {
@@ -172,6 +176,7 @@ export default function AdminLayout({
                 const badgeLabel = getBadgeLabel(
                   item.badge,
                   pendingReportsCount,
+                  pendingReportsError,
                 );
 
                 return (

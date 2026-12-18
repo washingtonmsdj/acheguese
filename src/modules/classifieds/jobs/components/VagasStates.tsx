@@ -90,3 +90,35 @@ export function VagasError({ onRetry }: { onRetry?: () => void }) {
     </motion.div>
   );
 }
+
+/** Onda 295B: erro de leitura de uma secao (urgentes/destaque/bairros/
+ * relacionadas/empresa) — alerta compacto com retry, nunca secao
+ * vazia silenciosa. Com stale em cache, a secao segue visivel e o
+ * alerta avisa a desatualizacao. */
+export function VagasSectionError({
+  label,
+  hasStaleData = false,
+  onRetry,
+}: {
+  label: string;
+  hasStaleData?: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4"
+    >
+      <p className="flex items-center gap-2 text-sm text-foreground">
+        <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden="true" />
+        {hasStaleData
+          ? `Não foi possível atualizar ${label}; exibindo dados anteriores.`
+          : `Não foi possível carregar ${label}.`}
+      </p>
+      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+        <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+        Tentar novamente
+      </Button>
+    </div>
+  );
+}

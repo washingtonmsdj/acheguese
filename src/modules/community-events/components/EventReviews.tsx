@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MOTION_DURATION_S } from '@/shared/constants/motion';
-import { CheckCircle, Star, ThumbsUp, User } from 'lucide-react';
+import { AlertTriangle, CheckCircle, RefreshCw, Star, ThumbsUp, User } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Textarea } from '@/shared/components/ui/textarea';
 import { Badge } from '@/shared/components/ui/badge';
@@ -21,6 +21,10 @@ interface EventReviewsProps {
   eventTitle: string;
   eventDate: string;
   reviews?: EventReview[];
+  /** Erro de leitura (291B): != sem avaliacoes; com reviews = stale. */
+  reviewsError?: boolean;
+  reviewsLoading?: boolean;
+  onRetryReviews?: () => void;
   averageRating?: number;
   totalReviews?: number;
   canReview?: boolean;
@@ -36,6 +40,9 @@ const INTERACTIVE_STARS = [1, 2, 3, 4, 5] as const;
 export function EventReviews({
   eventTitle,
   reviews: initialReviews = EMPTY_REVIEWS,
+  reviewsError = false,
+  reviewsLoading = false,
+  onRetryReviews,
   averageRating: initialAverage = 0,
   totalReviews: initialTotal = 0,
   canReview = true,
@@ -53,6 +60,9 @@ export function EventReviews({
   const [helpfulPendingId, setHelpfulPendingId] = useState<string | null>(null);
   const { toast } = useToast();
   const canSubmitReview = canReview && Boolean(reviewerProfileId && onSubmitReview);
+  const hasStaleReviews = reviewsError && reviews.length > 0;
+  // Sem stale, erro/loading nao podem renderizar stats 0.0 nem vazio.
+  const showStats = !reviewsLoading && (!reviewsError || hasStaleReviews);
 
   useEffect(() => {
     setReviews(initialReviews);
@@ -220,6 +230,35 @@ export function EventReviews({
             </h2>
           </div>
 
+          {reviewsError && (
+            <div
+              role="alert"
+              className="mb-8 flex flex-col items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center"
+            >
+              <AlertTriangle className="h-8 w-8 text-destructive" />
+              <p className="max-w-md text-sm text-muted-foreground">
+                {hasStaleReviews
+                  ? 'Nao foi possivel atualizar as avaliacoes. As exibidas abaixo podem estar desatualizadas.'
+                  : 'Nao foi possivel carregar as avaliacoes deste evento.'}
+              </p>
+              {onRetryReviews && (
+                <Button variant="outline" className="gap-2" onClick={onRetryReviews}>
+                  <RefreshCw className="h-4 w-4" />
+                  Tentar novamente
+                </Button>
+              )}
+            </div>
+          )}
+
+          {reviewsLoading && !hasStaleReviews && (
+            <div
+              role="status"
+              aria-label="Carregando avaliacoes"
+              className="mb-8 h-40 animate-pulse rounded-2xl border border-border bg-card"
+            />
+          )}
+
+          {showStats && (
           <div className="mb-8 grid gap-6 rounded-2xl border border-border bg-card p-6 sm:grid-cols-2">
             <div className="text-center sm:border-r sm:border-border">
               <div className="mb-2 text-5xl font-bold text-foreground">
@@ -249,8 +288,9 @@ export function EventReviews({
               ))}
             </div>
           </div>
+          )}
 
-          {canSubmitReview && !showReviewForm && (
+          {!reviewsError && canSubmitReview && !showReviewForm && (
             <Button
               onClick={() => setShowReviewForm(true)}
               className="mb-6 w-full gap-2 sm:w-auto"
@@ -339,15 +379,23 @@ export function EventReviews({
             </div>
           )}
 
+          {showStats && (
           <div className="space-y-4">
             {filteredReviews.length === 0 ? (
               <div className="rounded-xl border border-border bg-card p-8 text-center">
                 <Star className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
                 <p className="text-muted-foreground">
-                  {reviews.length === 0
+                  {reviewsError
+                    ? 'Nao foi possivel carregar as avaliacoes deste evento.'
+                    : reviews.length === 0
                     ? 'Nenhuma avaliacao publicada para este evento.'
                     : 'Nenhuma avaliacao encontrada com este filtro.'}
                 </p>
+                {reviewsError && onRetryReviews && (
+                  <Button variant="outline" className="mt-4" onClick={onRetryReviews}>
+                    Tentar novamente
+                  </Button>
+                )}
               </div>
             ) : (
               filteredReviews.map((review, index) => (
@@ -407,6 +455,7 @@ export function EventReviews({
               ))
             )}
           </div>
+          )}
         </motion.div>
       </div>
     </section>

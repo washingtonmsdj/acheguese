@@ -126,6 +126,11 @@ export class ProfessionalService {
     return professionalQueries.getProfessionalById(id);
   }
 
+  /** Snapshot strict de elegibilidade de link (erro propaga, ausência é null). */
+  static async getProfessionalLinkEligibilitySnapshot(id: string) {
+    return professionalQueries.getProfessionalLinkEligibilitySnapshot(id);
+  }
+
   /** Criar profissional preservando o lifecycle de Profile. */
   static async createProfessional(
     input: CreateProfessionalInput,

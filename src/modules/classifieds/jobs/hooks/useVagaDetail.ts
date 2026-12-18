@@ -19,7 +19,7 @@ import { useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { VagasService } from '../services/VagasService';
 import { VagaReportService, type VagaReportReason } from '../services/VagaReportService';
-import type { Vaga } from '../types/vagas.types';
+import type { Candidatura, Vaga } from '../types/vagas.types';
 import { useSessionContext } from '@/core/session';
 import { buildMailtoUrl, buildTelUrl, buildWhatsAppUrl, onlyDigits, openContactUrl } from '@/shared/utils/contactLinks';
 import { openSafeExternalUrl } from '@/shared/utils/safeRedirect';
@@ -46,10 +46,21 @@ interface UseVagaDetailReturn {
   isError: boolean;
   error: Error | null;
   isLoadingRelacionadas: boolean;
+  isErrorRelacionadas: boolean;
+  refetchRelacionadas: () => void;
+  isErrorEmpresa: boolean;
+  refetchEmpresa: () => void;
   
   // Candidatura
   isCandidatando: boolean;
-  candidatarSe: (mensagem?: string) => Promise<void>;
+  candidatarSe: (input?: { mensagem?: string; curriculoUrl?: string }) => Promise<void>;
+  // Leitura da propria candidatura interna (onda 284B): null so e
+  // ausencia provada; falha vem em isErrorMinhaCandidatura (erro
+  // != "nao candidatado") e carregamento em isLoadingMinhaCandidatura.
+  minhaCandidatura: Candidatura | null;
+  isLoadingMinhaCandidatura: boolean;
+  isErrorMinhaCandidatura: boolean;
+  refetchMinhaCandidatura: () => void;
   
   // Ações
   refetch: () => void;
@@ -94,6 +105,8 @@ export function useVagaDetail(params: UseVagaDetailParams): UseVagaDetailReturn 
   const {
     data: vagasRelacionadas = [],
     isLoading: isLoadingRelacionadas,
+    isError: isErrorRelacionadas,
+    refetch: refetchRelacionadasQuery,
   } = useQuery({
     queryKey: ['vagas-relacionadas', vaga?.id, relatedLocationId],
     queryFn: () => {
@@ -107,14 +120,19 @@ export function useVagaDetail(params: UseVagaDetailParams): UseVagaDetailReturn 
   // Query: outras vagas da mesma empresa
   const {
     data: vagasEmpresa = [],
+    isError: isErrorEmpresa,
+    refetch: refetchEmpresaQuery,
   } = useQuery({
-    queryKey: ['vagas-empresa', vaga?.empresaId],
+    // A vaga aberta entra na chave: a lista exclui ela mesma
+    // (onda 296B), entao trocar de vaga na mesma empresa nao pode
+    // reaproveitar a lista montada para a vaga anterior.
+    queryKey: ['vagas-empresa', vaga?.empresaId, vaga?.id],
     queryFn: () => {
       if (!vaga?.empresaId) return [];
-      return VagasService.getVagasByEmpresa(vaga.empresaId, 3);
+      return VagasService.getVagasByEmpresa(vaga.empresaId, 3, vaga.id);
     },
     staleTime: STALE_TIME,
-    enabled: !!vaga?.empresaId,
+    enabled: Boolean(vaga?.empresaId && vaga?.id),
   });
 
   const {
@@ -125,9 +143,31 @@ export function useVagaDetail(params: UseVagaDetailParams): UseVagaDetailReturn 
     enabled: Boolean(vaga?.id && activeProfile?.id),
   });
 
+  // Query: minha candidatura interna nesta vaga (onda 284B).
+  // So canal internal tem candidatura persistida; dono da vaga nao
+  // se candidata e deslogado nao tem o que ler — nesses casos a
+  // query fica desligada e os flags vem falsos (sem erro fingido).
+  const candidaturaQueryKey = ['vaga-candidatura', activeProfile?.id, vaga?.id] as const;
+  const {
+    data: minhaCandidatura,
+    isLoading: isLoadingMinhaCandidatura,
+    isError: isErrorMinhaCandidatura,
+    refetch: refetchMinhaCandidaturaQuery,
+  } = useQuery({
+    queryKey: candidaturaQueryKey,
+    queryFn: () => VagasService.getMinhaCandidatura(vaga!.id, activeProfile!.id),
+    staleTime: STALE_TIME,
+    enabled: Boolean(
+      vaga?.id &&
+        activeProfile?.id &&
+        vaga.applicationChannel === 'internal' &&
+        activeProfile.id !== vaga.ownerProfileId,
+    ),
+  });
+
   // Mutação: candidatar-se à vaga
   const candidaturaMutation = useMutation({
-    mutationFn: async (mensagem?: string) => {
+    mutationFn: async (input?: { mensagem?: string; curriculoUrl?: string }) => {
       if (!vaga) throw new Error('Vaga não encontrada');
 
       switch (vaga.applicationChannel) {
@@ -180,16 +220,29 @@ export function useVagaDetail(params: UseVagaDetailParams): UseVagaDetailReturn 
           if (activeProfile.id === vaga.ownerProfileId) {
             throw new Error('O perfil responsavel pela vaga nao pode se candidatar.');
           }
-          await VagasService.applyToVaga({
+          return VagasService.applyToVaga({
             vagaId: vaga.id,
             candidatoProfileId: activeProfile.id,
-            mensagem,
+            mensagem: input?.mensagem,
+            curriculoUrl: input?.curriculoUrl,
           });
       }
     },
-    onSuccess: () => {
+    onSuccess: (candidatura) => {
       // Invalidar cache para atualizar contador/estado canônico.
       void queryClient.invalidateQueries({ queryKey: ['vaga', slug] });
+      // O retorno do insert e a candidatura persistida: a UI troca
+      // o botao pelo status real sem esperar nova leitura.
+      if (candidatura) {
+        queryClient.setQueryData(candidaturaQueryKey, candidatura);
+      }
+    },
+    onError: () => {
+      // Duplicidade/stale: reler a candidatura pra UI sair do beco
+      // do toast e mostrar o status que ja existe no servidor.
+      if (vaga?.applicationChannel === 'internal') {
+        void queryClient.invalidateQueries({ queryKey: candidaturaQueryKey });
+      }
     },
   });
 
@@ -234,8 +287,8 @@ export function useVagaDetail(params: UseVagaDetailParams): UseVagaDetailReturn 
   });
 
   // Handler de candidatura
-  const candidatarSe = useCallback(async (mensagem?: string) => {
-    await candidaturaMutation.mutateAsync(mensagem);
+  const candidatarSe = useCallback(async (input?: { mensagem?: string; curriculoUrl?: string }) => {
+    await candidaturaMutation.mutateAsync(input);
   }, [candidaturaMutation]);
 
   // Handler de compartilhamento
@@ -289,10 +342,18 @@ export function useVagaDetail(params: UseVagaDetailParams): UseVagaDetailReturn 
     isError,
     error: error as Error | null,
     isLoadingRelacionadas,
+    isErrorRelacionadas,
+    refetchRelacionadas: () => void refetchRelacionadasQuery(),
+    isErrorEmpresa,
+    refetchEmpresa: () => void refetchEmpresaQuery(),
     
     // Candidatura
     isCandidatando: candidaturaMutation.isPending,
     candidatarSe,
+    minhaCandidatura: minhaCandidatura ?? null,
+    isLoadingMinhaCandidatura,
+    isErrorMinhaCandidatura,
+    refetchMinhaCandidatura: () => void refetchMinhaCandidaturaQuery(),
     
     // Ações
     refetch,

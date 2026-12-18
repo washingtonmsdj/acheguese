@@ -145,7 +145,10 @@ export const ClassificadoCard = memo(
     );
 
     const hasLocation = !!classificado.bairro;
-    const hasCoordinates = classificado.latitude && classificado.longitude;
+    // 0 é coordenada válida; ausência é null/undefined/NaN (onda 295B).
+    const hasCoordinates =
+      Number.isFinite(classificado.latitude) &&
+      Number.isFinite(classificado.longitude);
     const imageCount = classificado.fotos?.length || 0;
 
     // ========================================================================

@@ -146,7 +146,16 @@ export class EventMutationService {
 
   async joinEvent(eventId: string, profileId: string): Promise<void> {
     try {
-      await invokeEventRpc<EventJoinResult>("joinEvent", { eventId, profileId });
+      const result = await invokeEventRpc<Partial<EventJoinResult>>("joinEvent", {
+        eventId,
+        profileId,
+      });
+      // O broker devolve { joined: false } quando a RPC não retorna
+      // dado: sem joined/alreadyParticipating confirmados, nada foi
+      // inscrito — sucesso aqui afirmaria "Vaga garantida" falso.
+      if (result?.joined !== true && result?.alreadyParticipating !== true) {
+        throw new Error("Inscrição não confirmada pelo servidor. Tente novamente.");
+      }
     } catch (error: unknown) {
       logger.error("EventMutationService.joinEvent", error);
       throw new Error(`Erro ao participar do evento: ${getFriendlyErrorMessage(error)}`);
@@ -155,7 +164,18 @@ export class EventMutationService {
 
   async leaveEvent(eventId: string, profileId: string): Promise<void> {
     try {
-      await invokeEventRpc<EventLeaveResult>("leaveEvent", { eventId, profileId });
+      const result = await invokeEventRpc<Partial<EventLeaveResult>>("leaveEvent", {
+        eventId,
+        profileId,
+      });
+      // left=false = nenhuma inscrição foi removida (broker sem dado
+      // ou participante ausente): cancelar/remover não pode afirmar
+      // sucesso sobre uma vaga que não foi liberada por esta ação.
+      if (result?.left !== true) {
+        throw new Error(
+          "Cancelamento não confirmado: inscrição não encontrada neste evento.",
+        );
+      }
     } catch (error: unknown) {
       logger.error("EventMutationService.leaveEvent", error);
       throw new Error(`Erro ao sair do evento: ${getFriendlyErrorMessage(error)}`);
@@ -173,9 +193,12 @@ export class EventMutationService {
 
       if (error) throw error;
       return Boolean(data);
-    } catch (error) {
+    } catch (error: unknown) {
+      // Erro != nao-participante (onda 283B): falso aqui liberava
+      // reinscricao/QR com estado desconhecido. Quem chama mostra
+      // erro honesto + retry.
       logger.error("EventMutationService.isParticipating", error);
-      return false;
+      throw new Error(`Erro ao verificar participacao: ${getFriendlyErrorMessage(error)}`);
     }
   }
 
@@ -195,9 +218,10 @@ export class EventMutationService {
           seen.add(row.profile_id);
           return true;
         });
-    } catch (error) {
+    } catch (error: unknown) {
+      // Erro != nenhum participante (onda 283B).
       logger.error("EventMutationService.getEventParticipants", error);
-      return [];
+      throw new Error(`Erro ao listar participantes: ${getFriendlyErrorMessage(error)}`);
     }
   }
 
@@ -222,8 +246,17 @@ export class EventMutationService {
 
   async checkInEvent(eventId: string, profileId: string): Promise<string> {
     try {
-      const result = await invokeEventRpc<EventCheckInResult>("checkInEvent", { eventId, profileId });
-      return result.checkedInAt;
+      const result = await invokeEventRpc<Partial<EventCheckInResult>>("checkInEvent", {
+        eventId,
+        profileId,
+      });
+      // O broker devolve { error: "internal_error" } sem dado da RPC:
+      // checkedInAt ausente/inválido não é check-in confirmado.
+      const checkedInAt = toValidDateString(result?.checkedInAt);
+      if (!checkedInAt) {
+        throw new Error("Check-in não confirmado pelo servidor. Tente novamente.");
+      }
+      return checkedInAt;
     } catch (error: unknown) {
       logger.error("EventMutationService.checkInEvent", error);
       throw new Error(`Erro ao fazer check-in: ${getFriendlyErrorMessage(error)}`);
@@ -235,13 +268,17 @@ export class EventMutationService {
     checkinCode: string,
   ): Promise<EventCheckInByCodeResult> {
     try {
-      const row = await invokeEventRpc<EventCheckInResult>("checkInEventByCode", {
+      const row = await invokeEventRpc<Partial<EventCheckInResult>>("checkInEventByCode", {
         eventId,
         checkinCode,
       });
+      const checkedInAt = toValidDateString(row?.checkedInAt);
+      if (!row?.profileId || !checkedInAt) {
+        throw new Error("Check-in não confirmado pelo servidor. Tente novamente.");
+      }
       return {
         profileId: row.profileId,
-        checkedInAt: row.checkedInAt,
+        checkedInAt,
       };
     } catch (error: unknown) {
       logger.error("EventMutationService.checkInEventByCode", error);
@@ -251,10 +288,15 @@ export class EventMutationService {
 
   async markReviewHelpful(reviewId: string, profileId: string): Promise<void> {
     try {
-      await invokeEventRpc<EventReviewHelpfulResult>("markReviewHelpful", {
-        reviewId,
-        profileId,
-      });
+      const result = await invokeEventRpc<Partial<EventReviewHelpfulResult>>(
+        "markReviewHelpful",
+        { reviewId, profileId },
+      );
+      // { marked: false, alreadyMarked: false } é o fallback do broker
+      // sem dado da RPC: nenhum voto foi registrado.
+      if (result?.marked !== true && result?.alreadyMarked !== true) {
+        throw new Error("Utilidade não registrada pelo servidor. Tente novamente.");
+      }
     } catch (error: unknown) {
       logger.error("EventMutationService.markReviewHelpful", error);
       throw new Error(`Erro ao registrar utilidade: ${getFriendlyErrorMessage(error)}`);
@@ -272,9 +314,11 @@ export class EventMutationService {
 
       if (error) throw error;
       return toValidDateString((data as { checked_in_at?: string } | null)?.checked_in_at);
-    } catch (error) {
+    } catch (error: unknown) {
+      // Erro != sem check-in (onda 283B): null aqui escondia check-in
+      // ja feito e oferecia refazer.
       logger.error("EventMutationService.getCheckInStatus", error);
-      return null;
+      throw new Error(`Erro ao verificar check-in: ${getFriendlyErrorMessage(error)}`);
     }
   }
 }

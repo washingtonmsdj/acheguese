@@ -25,6 +25,7 @@ import {
   postToSearchDocument,
   professionalToSearchDocument,
 } from "@/core/search/services/SearchDocumentMapper";
+import { AGENDA_PUBLIC_PATH } from "@/shared/config/moduleSlugs";
 
 const SEARCH_LIMIT = SEARCH_RESULT_LIMITS.DEFAULT;
 
@@ -260,10 +261,7 @@ const eventsProvider: SearchProvider = {
   linkedEntityTypes: ["event"],
   async search({ query, filters, linkedEntityIds, signal }) {
     throwIfAborted(signal);
-    const [{ eventsReadService }, { eventPublicRoutes }] = await Promise.all([
-      import("@/core/community-events"),
-      import("@/core/community-events/routes/eventPublicRoutes"),
-    ]);
+    const { eventsReadService } = await import("@/core/community-events");
     throwIfAborted(signal);
     const page = await eventsReadService.getEventsPage({
       search: query,
@@ -276,7 +274,8 @@ const eventsProvider: SearchProvider = {
     throwIfAborted(signal);
     const mapped = page.items.map((event) => ({
       ...event,
-      target_url: eventPublicRoutes.detail(event.id),
+      // Sem rota de detalhe montada: resultado de evento abre a agenda viva.
+      target_url: AGENDA_PUBLIC_PATH,
     }));
     const events = filterByLinkedEntityIds(
       mapped,

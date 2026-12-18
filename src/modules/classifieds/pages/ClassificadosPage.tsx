@@ -112,7 +112,11 @@ export default function ClassificadosPage({
     viewMode,
     setViewMode,
     classificados,
+    anunciosError,
+    refetchAnuncios,
     vendedores,
+    vendedoresError,
+    refetchVendedores,
     activeCount,
     filters,
     isLoading,
@@ -233,7 +237,7 @@ export default function ClassificadosPage({
       />
 
       {/* Coleções derivadas somente de sinais disponíveis no dado real */}
-      {!isLoading && viewMode === "anuncios" && (
+      {!isLoading && !anunciosError && viewMode === "anuncios" && (
         <ClassifiedsRecentSection
           territoryName={territoryName}
           navigate={navigate}
@@ -242,7 +246,7 @@ export default function ClassificadosPage({
         />
       )}
 
-      {!isLoading && viewMode === "anuncios" && (
+      {!isLoading && !anunciosError && viewMode === "anuncios" && (
         <ClassifiedsCategorySampleSection
           territoryName={territoryName}
           navigate={navigate}
@@ -258,7 +262,9 @@ export default function ClassificadosPage({
         onNewClassificado={handleNewClassificado}
       />
 
-      {/* Listagem Principal */}
+      {/* Erro de vendedores tratado na secao (301B). */}
+
+      {/* Listagem Principal (erro de anuncios tratado na secao) */}
       <ClassifiedsListagemSection
         territoryName={territoryName}
         navigate={navigate}
@@ -273,6 +279,10 @@ export default function ClassificadosPage({
         hasNextPage={hasNextPage}
         onLoadMore={handleLoadMore}
         onClassificadoClick={handleClassificadoClick}
+        anunciosError={anunciosError}
+        onRetryAnuncios={() => void refetchAnuncios()}
+        vendedoresError={vendedoresError}
+        onRetryVendedores={() => void refetchVendedores()}
       />
     </ClassificadosLayout>
   );

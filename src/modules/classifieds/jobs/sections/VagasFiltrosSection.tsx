@@ -8,6 +8,7 @@
 import { useMemo } from "react";
 import { Search, X, ChevronDown } from "lucide-react";
 import { Input } from "@/shared/components/ui/input";
+import { VagasSectionError } from "../components/VagasStates";
 import { ActiveFilterChip, ExpandedFilters } from "../components/filters";
 import type { VagasFiltrosSectionProps } from "./types";
 import {
@@ -29,6 +30,8 @@ export function VagasFiltrosSection({
   sort,
   setSort,
   bairros,
+  isErrorBairros,
+  onRetryBairros,
 }: VagasFiltrosSectionProps) {
   // Labels de filtros ativos
   const activeFilterLabels = useMemo(() => {
@@ -127,6 +130,16 @@ export function VagasFiltrosSection({
           >
             Limpar todos
           </button>
+        </div>
+      )}
+
+      {isErrorBairros && (
+        <div className="mb-4">
+          <VagasSectionError
+            label="os bairros com vagas"
+            hasStaleData={bairros.length > 0}
+            onRetry={onRetryBairros}
+          />
         </div>
       )}
 

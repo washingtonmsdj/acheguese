@@ -58,8 +58,40 @@ type ClassifiedQuery = PromiseLike<ClassifiedQueryPayload> & {
   in(column: string, values: string[]): ClassifiedQuery;
   or(filters: string): ClassifiedQuery;
   order(column: string, options?: { ascending?: boolean }): ClassifiedQuery;
+  range(from: number, to: number): ClassifiedQuery;
   select(columns?: string): ClassifiedQuery;
 };
+
+/**
+ * Leitura exaustiva paginada (onda 288B): select sem range e truncado
+ * em silencio pelo teto do PostgREST (1000 linhas) — a listagem e os
+ * filtros cliente operavam sobre um subconjunto fingindo total, e a
+ * resolucao de slug nao achava anuncio alem do teto (404 falso).
+ * Pagina com range ate esgotar, mesmo padrao da fila admin (onda 281).
+ * Erro em qualquer pagina lanca: parcial nunca e apresentado como
+ * total. Quem chama precisa de ordem estavel entre paginas.
+ */
+const CLASSIFIEDS_EXHAUSTIVE_PAGE_SIZE = 1000;
+
+async function fetchAllClassifiedRows<T>(
+  buildPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: ErrorLike | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += CLASSIFIEDS_EXHAUSTIVE_PAGE_SIZE) {
+    const { data, error } = await buildPage(
+      from,
+      from + CLASSIFIEDS_EXHAUSTIVE_PAGE_SIZE - 1,
+    );
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < CLASSIFIEDS_EXHAUSTIVE_PAGE_SIZE) break;
+  }
+  return rows;
+}
 
 //  ============================================================
 //  QUERIES - LISTAGEM E BUSCA
@@ -71,25 +103,36 @@ type ClassifiedQuery = PromiseLike<ClassifiedQueryPayload> & {
 export async function getNeighborhoodsWithClassifieds(
   cityId: string,
 ): Promise<NeighborhoodWithClassifiedCount[]> {
-  const { data, error } = await supabase
-    .from("classifieds")
-    .select("location_id, locations!inner(id, name, slug, parent_id)")
-    .eq("is_active", true)
-    .eq("status", CLASSIFIED_STATUS.ACTIVE)
-    .eq("locations.parent_id", cityId);
-
-  if (error) {
+  // Contagem exaustiva: sem paginar, cidade com mais de 1000 anuncios
+  // subcontava bairros e escondia os alem do teto do filtro.
+  let data: NeighborhoodClassifiedRow[];
+  try {
+    data = await fetchAllClassifiedRows<NeighborhoodClassifiedRow>(
+      (from, to) =>
+        supabase
+          .from("classifieds")
+          .select("location_id, locations!inner(id, name, slug, parent_id)")
+          .eq("is_active", true)
+          .eq("status", CLASSIFIED_STATUS.ACTIVE)
+          .eq("locations.parent_id", cityId)
+          .order("id", { ascending: true })
+          .range(from, to) as PromiseLike<{
+          data: NeighborhoodClassifiedRow[] | null;
+          error: ErrorLike | null;
+        }>,
+    );
+  } catch (error) {
     logger.error("Error fetching neighborhoods with classifieds:", error);
     throw error;
   }
 
-  if (!data || data.length === 0) {
+  if (data.length === 0) {
     return [];
   }
 
   const countMap = new Map<string, { name: string; slug: string; count: number }>();
 
-  (data as NeighborhoodClassifiedRow[]).forEach((item) => {
+  data.forEach((item) => {
     const location = item.locations;
     if (!location) return;
 
@@ -129,29 +172,17 @@ export async function getAllClassifieds(
   filter?: TerritoryFilter,
 ): Promise<ClassifiedData[]> {
   try {
-    let query = supabase
-      .from("classifieds")
-      .select(CLASSIFIED_READ_SELECT)
-      .eq("is_active", true)
-      .order("created_at", { ascending: false }) as unknown as ClassifiedQuery;
-
     //  HIERRQUICO - Resolve descendentes antes de aplicar filtro
     let resolvedFilter = filter;
     let parentCityId: string | null = null;
 
     if (filter?.scope === "location") {
-      let descendantIds: string[] = [];
-
       //  SSOT - Expansao ID-only pelo owner canonico de Location.
-      try {
-        descendantIds =
-          await LocationHierarchyReadService.getDescendantIds(filter.location_id);
-      } catch (error) {
-        logger.warn(
-          "[ClassifiedsQueries] Failed to expand territory; using exact location filter",
-          { location_id: filter.location_id, error },
-        );
-      }
+      //  Onda 288B: erro da RPC propaga — cair em silencio pro filtro
+      //  exato apresentava listagem parcial (sem descendentes) como
+      //  total do territorio. Erro != parcial.
+      const descendantIds =
+        await LocationHierarchyReadService.getDescendantIds(filter.location_id);
 
       //  SSOT - Busca informaes da location via LocationService
       try {
@@ -177,36 +208,44 @@ export async function getAllClassifieds(
           location_ids: descendantIds,
         };
       }
-      //  Se erro, mantm filter original (exact match)
     }
 
-    //  Aplica filtro resolvido (se scope !== 'none', aplica filtro)
-    if (resolvedFilter && resolvedFilter.scope !== "none") {
-      //  NOVIDADE: Busca anncios locais + anncios com alcance maior
-      if (resolvedFilter.scope === "group") {
-        //  Anncios do bairro/cidade OU anncios com reach='city' da cidade pai
-        if (parentCityId) {
-          //  Estamos em um bairro: incluir anncios do bairro + anncios com reach='city' da cidade
-          query = query.or(
-            `location_id.in.(${resolvedFilter.location_ids.join(",")}),and(location_id.eq.${parentCityId},reach.eq.city)`,
-          );
-        } else {
-          //  Estamos em uma cidade: apenas anncios da cidade e descendentes
-          query = query.in("location_id", resolvedFilter.location_ids);
+    //  Leitura exaustiva paginada (onda 288B): a query e reconstruida
+    //  por pagina; ordem created_at desc + id asc e estavel entre
+    //  paginas (empate de created_at nao duplica nem pula anuncio).
+    const data = await fetchAllClassifiedRows<ClassifiedReadRow>(
+      (from, to) => {
+        let query = supabase
+          .from("classifieds")
+          .select(CLASSIFIED_READ_SELECT)
+          .eq("is_active", true)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true }) as unknown as ClassifiedQuery;
+
+        //  Aplica filtro resolvido (se scope !== 'none', aplica filtro)
+        if (resolvedFilter && resolvedFilter.scope !== "none") {
+          //  NOVIDADE: Busca anncios locais + anncios com alcance maior
+          if (resolvedFilter.scope === "group") {
+            //  Anncios do bairro/cidade OU anncios com reach='city' da cidade pai
+            if (parentCityId) {
+              //  Estamos em um bairro: incluir anncios do bairro + anncios com reach='city' da cidade
+              query = query.or(
+                `location_id.in.(${resolvedFilter.location_ids.join(",")}),and(location_id.eq.${parentCityId},reach.eq.city)`,
+              );
+            } else {
+              //  Estamos em uma cidade: apenas anncios da cidade e descendentes
+              query = query.in("location_id", resolvedFilter.location_ids);
+            }
+          } else {
+            query = applyTerritoryFilter(query, resolvedFilter);
+          }
         }
-      } else {
-        query = applyTerritoryFilter(query, resolvedFilter);
-      }
-    }
 
-    const { data, error } = await query;
+        return query.range(from, to);
+      },
+    );
 
-    if (error) {
-      logger.error("Error fetching classifieds:", error);
-      throw error;
-    }
-
-    return (data || []).map(mapClassifiedReadModel);
+    return data.map(mapClassifiedReadModel);
   } catch (error) {
     logger.error("Error in getAllClassifieds:", error);
     trackError(error as Error, {
@@ -231,10 +270,14 @@ export async function searchClassifieds(
   if (!searchFilter) return [];
 
   try {
+    // Onda 298B: busca publica exige status ACTIVE (291B) —
+    // vendido/pausado/pending/rejected mantem is_active=true
+    // (mutations so mudam status) e vazava na busca global.
     let dbQuery = supabase
       .from("classifieds")
       .select(CLASSIFIED_READ_SELECT)
       .eq("is_active", true)
+      .eq("status", CLASSIFIED_STATUS.ACTIVE)
       .or(searchFilter)
       .order("created_at", { ascending: false })
       .limit(
@@ -250,12 +293,15 @@ export async function searchClassifieds(
 
     return (data || []).map(mapClassifiedReadModel);
   } catch (error) {
+    // Onda 279: erro nao e busca vazia. Quem chama decide a degradacao
+    // (o provider federado isola o bucket; a UI mostra erro), igual as
+    // queries irmas getAll/getByCategory/getUserClassifieds.
     logger.error("Error in searchClassifieds:", error);
     trackError(error as Error, {
       component: "ClassifiedsQueries",
       action: "searchClassifieds",
     });
-    return [];
+    throw error;
   }
 }
 
@@ -294,19 +340,26 @@ export async function getClassifiedById(id: string): Promise<ClassifiedData | nu
  */
 export async function getClassifiedsByCategory(category: string): Promise<ClassifiedData[]> {
   try {
-    const { data, error } = await supabase
-      .from("classifieds")
-      .select(CLASSIFIED_READ_SELECT)
-      .eq("category", category)
-      .eq("is_active", true)
-      .order("created_at", { ascending: false });
+    // Onda 291B: leitura publica exaustiva (sem teto silencioso de
+    // 1000) e status honesto — vendido/inativo/rejeitado mantem
+    // is_active=true (mutations so mudam status), entao o filtro
+    // publico exige status ACTIVE, igual bairros/mapa.
+    const rows = await fetchAllClassifiedRows<ClassifiedReadRow>((from, to) =>
+      supabase
+        .from("classifieds")
+        .select(CLASSIFIED_READ_SELECT)
+        .eq("category", category)
+        .eq("is_active", true)
+        .eq("status", CLASSIFIED_STATUS.ACTIVE)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to) as unknown as PromiseLike<{
+        data: ClassifiedReadRow[] | null;
+        error: ErrorLike | null;
+      }>,
+    );
 
-    if (error) {
-      logger.error("Error fetching classifieds by category:", error);
-      throw error;
-    }
-
-    return ((data || []) as ClassifiedReadRow[]).map(mapClassifiedReadModel);
+    return rows.map(mapClassifiedReadModel);
   } catch (error) {
     logger.error("Error in getClassifiedsByCategory:", error);
     trackError(error as Error, {
@@ -322,18 +375,23 @@ export async function getClassifiedsByCategory(category: string): Promise<Classi
  */
 export async function getUserClassifieds(userId: string): Promise<ClassifiedData[]> {
   try {
-    const { data, error } = await supabase
-      .from("classifieds")
-      .select(CLASSIFIED_READ_SELECT)
-      .eq("seller_id", userId)
-      .order("created_at", { ascending: false });
+    // Onda 291B: exaustiva paginada — a contagem do ecossistema
+    // (useEcosystemSummary) nao pode parar no teto de 1000. Sem
+    // filtro de status: e a lista do proprio dono, todos os status.
+    const rows = await fetchAllClassifiedRows<ClassifiedReadRow>((from, to) =>
+      supabase
+        .from("classifieds")
+        .select(CLASSIFIED_READ_SELECT)
+        .eq("seller_id", userId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to) as unknown as PromiseLike<{
+        data: ClassifiedReadRow[] | null;
+        error: ErrorLike | null;
+      }>,
+    );
 
-    if (error) {
-      logger.error("Error fetching user classifieds:", error);
-      throw error;
-    }
-
-    return ((data || []) as ClassifiedReadRow[]).map(mapClassifiedReadModel);
+    return rows.map(mapClassifiedReadModel);
   } catch (error) {
     logger.error("Error in getUserClassifieds:", error);
     trackError(error as Error, {
@@ -349,22 +407,30 @@ export async function getUserClassifieds(userId: string): Promise<ClassifiedData
  */
 export async function getClassifiedsBySeller(sellerId: string): Promise<ClassifiedData[]> {
   try {
-    const { data, error } = await supabase
-      .from("classifieds")
-      .select(CLASSIFIED_READ_SELECT)
-      .eq("seller_id", sellerId)
-      .eq("is_active", true)
-      .order("created_at", { ascending: false });
+    // Onda 291B: idem categoria — exaustiva + status ACTIVE (a
+    // pagina do vendedor apresenta a lista como anuncios ativos;
+    // vendido com is_active=true inflava a contagem).
+    const rows = await fetchAllClassifiedRows<ClassifiedReadRow>((from, to) =>
+      supabase
+        .from("classifieds")
+        .select(CLASSIFIED_READ_SELECT)
+        .eq("seller_id", sellerId)
+        .eq("is_active", true)
+        .eq("status", CLASSIFIED_STATUS.ACTIVE)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to) as unknown as PromiseLike<{
+        data: ClassifiedReadRow[] | null;
+        error: ErrorLike | null;
+      }>,
+    );
 
-    if (error) {
-      logger.error("Error fetching classifieds by seller:", error);
-      throw error;
-    }
-
-    return ((data || []) as ClassifiedReadRow[]).map(mapClassifiedReadModel);
+    return rows.map(mapClassifiedReadModel);
   } catch (error) {
+    // Onda 279: erro nao e "vendedor sem anuncios" (nem perfil
+    // inexistente na pagina do vendedor): propaga pro react-query.
     logger.error("Error in getClassifiedsBySeller:", error);
-    return [];
+    throw error;
   }
 }
 
@@ -387,7 +453,9 @@ export async function getTotalClassifiedsCount(): Promise<number> {
         service: "ClassifiedsQueries",
         method: "getTotalClassifiedsCount",
       });
-      return 0;
+      // Onda 280: erro nao e zero anuncios (irmaos admin ja lancam;
+      // landing degrada explicito via allSettled).
+      throw error;
     }
 
     return count || 0;
@@ -396,7 +464,7 @@ export async function getTotalClassifiedsCount(): Promise<number> {
       service: "ClassifiedsQueries",
       method: "getTotalClassifiedsCount",
     });
-    return 0;
+    throw error;
   }
 }
 
@@ -409,9 +477,16 @@ export async function getRecentClassifieds(
 ): Promise<ClassifiedData[]> {
   const safeLimit = normalizeClassifiedQueryLimit(limit, CLASSIFIED_QUERY_LIMITS.RECENT_DEFAULT_LIMIT);
   try {
+    // Onda 298B: recentes e vitrine publica (landing) — sem
+    // filtro, pending/rejected/vendido recem-criado entrava em
+    // destaque. Mesmo criterio publico da 291B: is_active +
+    // status ACTIVE. Erro propaga (erro != "nenhum anuncio");
+    // o consumidor da landing ja trata a falha.
     const { data, error } = await supabase
       .from("classifieds")
       .select(CLASSIFIED_READ_SELECT)
+      .eq("is_active", true)
+      .eq("status", CLASSIFIED_STATUS.ACTIVE)
       .order("created_at", { ascending: false })
       .limit(safeLimit);
 
@@ -421,7 +496,8 @@ export async function getRecentClassifieds(
         method: "getRecentClassifieds",
         limit,
       });
-      return [];
+      // Onda 280: erro nao e "nenhum anuncio recente".
+      throw error;
     }
 
     return ((data || []) as ClassifiedReadRow[]).map(mapClassifiedReadModel);
@@ -431,7 +507,7 @@ export async function getRecentClassifieds(
       method: "getRecentClassifieds",
       limit,
     });
-    return [];
+    throw error;
   }
 }
 
@@ -455,7 +531,7 @@ export async function getClassifiedsCreatedInPeriod(
         service: "ClassifiedsQueries",
         method: "getClassifiedsCreatedInPeriod",
       });
-      return 0;
+      throw error;
     }
 
     return count || 0;
@@ -464,7 +540,7 @@ export async function getClassifiedsCreatedInPeriod(
       service: "ClassifiedsQueries",
       method: "getClassifiedsCreatedInPeriod",
     });
-    return 0;
+    throw error;
   }
 }
 
@@ -479,8 +555,16 @@ export async function getSellersWithAds(
   filter?: TerritoryFilter,
 ): Promise<SellerWithAds[]> {
   try {
-    //  Busca todos classificados ativos (reutiliza filtro territorial)
-    const allAds = await getAllClassifieds(filter);
+    //  Busca todos classificados ativos (reutiliza filtro territorial).
+    //  getAllClassifieds e amplo de proposito (detalhe do dono alcanca
+    //  vendido/pending), mas esta vitrine promete "anuncios ativos":
+    //  vendido/pausado/pending/rejected mantem is_active=true
+    //  (mutations so mudam status), entao o corte publico e o status.
+    //  Sem ele, vendedor so com rejeitado aparecia na lista,
+    //  active_ads_count contava nao-ativos e featured_ads os exibia.
+    const allAds = (await getAllClassifieds(filter)).filter(
+      (ad) => ad.status === CLASSIFIED_STATUS.ACTIVE,
+    );
 
     //  Agrupa por vendedor
     const sellerMap = new Map<
@@ -519,7 +603,8 @@ export async function getSellersWithAds(
       }))
       .sort((a, b) => b.active_ads_count - a.active_ads_count);
   } catch (error) {
+    // Onda 279: erro nao e "nenhum vendedor na regiao": propaga.
     logger.error("Error in getSellersWithAds:", error);
-    return [];
+    throw error;
   }
 }

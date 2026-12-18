@@ -3,6 +3,13 @@ import { getClassifiedById } from "@/core/classifieds/services/classifieds.queri
 import { logger } from "@/shared/utils/logger";
 
 export class ClassifiedLinkEligibilityService {
+  /**
+   * Erro de leitura NÃO é inelegibilidade: propaga para o chamador
+   * distinguir "não foi possível verificar" de "não público".
+   * Fail-closed preservado: o throw ocorre antes de qualquer escrita
+   * do consumidor, nenhum link é criado sem verificação.
+   * Ausência real (leitura strict devolve null) continua `false`.
+   */
   static async isCommunityLinkEligible(classifiedId: string): Promise<boolean> {
     try {
       const classified = await getClassifiedById(classifiedId);
@@ -17,7 +24,7 @@ export class ClassifiedLinkEligibilityService {
         classifiedId,
         error,
       });
-      return false;
+      throw error;
     }
   }
 }

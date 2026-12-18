@@ -21,6 +21,40 @@ export interface AdminEventData {
   coordinate_source?: "exact" | "geocoded" | "approximate" | null;
 }
 
+/**
+ * Onda 299B: metricas de eventos do dashboard admin nao afirmam
+ * zero/vazio falso. `count || 0` transformava total exato ausente
+ * em "0 eventos" (e tendencia calculada sobre zero inventado);
+ * `data ?? []` transformava resposta sem linhas em "nenhum
+ * evento"; periodo invalido/invertido devolvia 0/[] como se a
+ * janela estivesse vazia; limite cru (NaN/negativo/fracao/acima
+ * do teto do PostgREST) montava consulta quebrada ou truncada em
+ * silencio; `created_at` invalido era empurrado cru e o grafico
+ * de atividade o descartava sem sinal. Erro/ausencia de dado
+ * lanca; zero/vazio so quando a consulta responde assim.
+ */
+function assertExactCount(count: number | null, method: string): number {
+  if (count === null || !Number.isInteger(count) || count < 0) {
+    throw new Error(
+      `adminEventsRuntimeService.${method}: total nao retornado pelo servidor`,
+    );
+  }
+  return count;
+}
+
+function assertPeriod(
+  startDate: Date,
+  endDate: Date,
+  method: string,
+): { startIso: string; endIso: string } {
+  const startMs = startDate instanceof Date ? startDate.getTime() : Number.NaN;
+  const endMs = endDate instanceof Date ? endDate.getTime() : Number.NaN;
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
+    throw new Error(`adminEventsRuntimeService.${method}: periodo invalido`);
+  }
+  return { startIso: startDate.toISOString(), endIso: endDate.toISOString() };
+}
+
 class AdminEventsRuntimeService {
   async getTotalEventsCount(): Promise<number> {
     const { count, error } = await supabase
@@ -32,22 +66,27 @@ class AdminEventsRuntimeService {
       throw error;
     }
 
-    return count || 0;
+    return assertExactCount(count, "getTotalEventsCount");
   }
 
   async getEventsCreatedInPeriod(startDate: Date, endDate: Date): Promise<number> {
+    const { startIso, endIso } = assertPeriod(
+      startDate,
+      endDate,
+      "getEventsCreatedInPeriod",
+    );
     const { count, error } = await supabase
       .from("events")
       .select("*", { count: "exact", head: true })
-      .gte("created_at", startDate.toISOString())
-      .lt("created_at", endDate.toISOString());
+      .gte("created_at", startIso)
+      .lt("created_at", endIso);
 
     if (error) {
       logger.error("adminEventsRuntimeService.getEventsCreatedInPeriod", error);
       throw error;
     }
 
-    return count || 0;
+    return assertExactCount(count, "getEventsCreatedInPeriod");
   }
 
   /**
@@ -58,6 +97,11 @@ class AdminEventsRuntimeService {
    * getRecentEvents(10).
    */
   async getEventsCreatedAtInPeriod(startDate: Date, endDate: Date): Promise<string[]> {
+    const { startIso, endIso } = assertPeriod(
+      startDate,
+      endDate,
+      "getEventsCreatedAtInPeriod",
+    );
     const pageSize = 1000;
     const createdAt: string[] = [];
 
@@ -65,8 +109,8 @@ class AdminEventsRuntimeService {
       const { data, error } = await supabase
         .from("events")
         .select("created_at")
-        .gte("created_at", startDate.toISOString())
-        .lt("created_at", endDate.toISOString())
+        .gte("created_at", startIso)
+        .lt("created_at", endIso)
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, from + pageSize - 1);
@@ -76,8 +120,24 @@ class AdminEventsRuntimeService {
         throw error;
       }
 
-      const page = (data as Array<{ created_at: string }> | null) ?? [];
-      page.forEach((row) => createdAt.push(row.created_at));
+      if (!data) {
+        throw new Error(
+          "adminEventsRuntimeService.getEventsCreatedAtInPeriod: linhas nao retornadas pelo servidor",
+        );
+      }
+
+      const page = data as Array<{ created_at: string }>;
+      page.forEach((row) => {
+        if (
+          typeof row.created_at !== "string" ||
+          !Number.isFinite(Date.parse(row.created_at))
+        ) {
+          throw new Error(
+            "adminEventsRuntimeService.getEventsCreatedAtInPeriod: created_at invalido retornado pelo servidor",
+          );
+        }
+        createdAt.push(row.created_at);
+      });
       if (page.length < pageSize) break;
     }
 
@@ -85,6 +145,9 @@ class AdminEventsRuntimeService {
   }
 
   async getRecentEvents(limit = 10): Promise<AdminEventData[]> {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      throw new Error("adminEventsRuntimeService.getRecentEvents: limite invalido");
+    }
     const { data, error } = await supabase
       .from("events")
       .select("*")
@@ -96,7 +159,13 @@ class AdminEventsRuntimeService {
       throw error;
     }
 
-    return (data || []) as AdminEventData[];
+    if (!data) {
+      throw new Error(
+        "adminEventsRuntimeService.getRecentEvents: linhas nao retornadas pelo servidor",
+      );
+    }
+
+    return data as AdminEventData[];
   }
 }
 
