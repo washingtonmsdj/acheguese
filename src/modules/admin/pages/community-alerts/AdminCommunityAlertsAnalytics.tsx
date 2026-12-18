@@ -2,7 +2,7 @@ import { Filter, TrendingUp } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import {
-  ALERT_CATEGORY_LABELS,
+  getAlertCategoryLabel,
   type AlertCategory,
 } from "@/core/community/alerts";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
@@ -32,7 +32,7 @@ export function AdminCommunityAlertsAnalytics({
                 <div key={alert.id} className="flex items-center justify-between">
                   <div className="flex-1">
                     <p className="text-sm font-medium">
-                      #{index + 1} - {ALERT_CATEGORY_LABELS[alert.category as AlertCategory]}
+                      #{index + 1} - {getAlertCategoryLabel(alert.category)}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {alert.neighborhood_display}
@@ -65,7 +65,7 @@ export function AdminCommunityAlertsAnalytics({
                 .map(([category, count]) => (
                   <div key={category} className="flex items-center justify-between">
                     <p className="text-sm">
-                      {ALERT_CATEGORY_LABELS[category as AlertCategory]}
+                      {getAlertCategoryLabel(category)}
                     </p>
                     <Badge variant="outline">{count as number}</Badge>
                   </div>

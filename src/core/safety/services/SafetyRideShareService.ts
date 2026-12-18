@@ -153,7 +153,7 @@ export class SafetyRideShareService {
       };
     } catch (error) {
       logger.error("[SafetyRideShareService] Error getting shared ride data:", error);
-      return null;
+      throw error;
     }
   }
 

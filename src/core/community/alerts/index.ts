@@ -14,7 +14,13 @@ export {
   COMMUNITY_ALERTS_ENABLED,
   ALERT_CATEGORY_LABELS,
   ALERT_REPORT_REASON_LABELS,
+  ALERT_STATUS_LABELS,
+  getAlertCategoryLabel,
+  getAlertReportReasonLabel,
+  getAlertStatusLabel,
 } from "./config/alertConfig";
+
+export { ALERT_RPC_ERROR_VALUES, ALERT_STATUS_VALUES } from "./domain/types";
 
 export type {
   AlertCategory,

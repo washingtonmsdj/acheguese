@@ -30,6 +30,19 @@ export interface Post {
   category?: string;
   hidden?: boolean;
 
+  // Autor normalizado na leitura do feed (onda 31): display_name ?? name
+  // (regra SSOT de Profile.ts), avatar e selo do author_profile do JOIN.
+  author_name?: string;
+  author_avatar?: string;
+  is_verified_resident?: boolean;
+  author_profile?: {
+    id: string;
+    name?: string | null;
+    display_name?: string | null;
+    avatar_url?: string | null;
+    verified?: boolean | null;
+  } | null;
+
   // Relacionamentos
   profile?: ProfileSummary;
 }

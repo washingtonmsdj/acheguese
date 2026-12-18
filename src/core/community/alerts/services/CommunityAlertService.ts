@@ -12,11 +12,15 @@ import type { Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
 import { CommunityRpcService } from "@/core/community/services/CommunityRpcService";
+import { ALERT_EXPIRY_MINUTES } from "../config/alertConfig";
+import {
+  ALERT_CATEGORY_VALUES,
+  ALERT_STATUS_VALUES,
+} from "../domain/types";
 import type {
   AlertCategory,
   AlertFeedFilters,
   AlertRpcResult,
-  AlertStartedApprox,
   AlertStatus,
   CommunityAlertPublic,
   CreateAlertPayload,
@@ -64,20 +68,7 @@ class CommunityAlertServiceClass {
   `;
   private readonly DEFAULT_LIMIT = 50;
   private readonly DEFAULT_SPATIAL_LIMIT = 200;
-  private readonly DEFAULT_ALERT_TTL_MS = 24 * 60 * 60 * 1000;
 
-  private readonly CATEGORY_VALUES: AlertCategory[] = [
-    "tiroteio_disparos",
-    "assalto_em_andamento",
-    "tentativa_de_invasao",
-    "incendio_explosao",
-    "acidente_grave",
-    "alagamento_deslizamento",
-    "risco_na_via",
-    "pessoa_vulneravel_em_risco",
-  ];
-
-  private readonly STARTED_APPROX_DEFAULT: AlertStartedApprox = "just_now";
   private readonly FALLBACK_CATEGORY: AlertCategory = "risco_na_via";
 
   async getCountByProfile(profileId: string): Promise<number> {
@@ -136,7 +127,10 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return [];
+      // Erro != vazio (onda 29): propagar p/ o React Query entrar em
+      // isError. Retornar [] fazia feed/mapa exibirem "nenhum alerta
+      // ativo" durante queda/RLS — falsa calmaria no módulo de segurança.
+      throw error;
     }
   }
 
@@ -301,7 +295,10 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return [];
+      // Erro != vazio (onda 29): propagar p/ o React Query entrar em
+      // isError. Retornar [] fazia feed/mapa exibirem "nenhum alerta
+      // ativo" durante queda/RLS — falsa calmaria no módulo de segurança.
+      throw error;
     }
   }
 
@@ -346,16 +343,26 @@ class CommunityAlertServiceClass {
   private _toPublic(row: CommunityAlertsRow): CommunityAlertPublic {
     const createdAt = this._toIso(row.created_at);
     const updatedAt = this._toIso(row.updated_at, createdAt);
-    const status = this._normalizeStatus(row.status, row.removed_at);
-    const expiresAt = new Date(
-      new Date(createdAt).getTime() + this.DEFAULT_ALERT_TTL_MS
-    ).toISOString();
+    const category = this._normalizeCategory(row.type);
+    // TTL: fonte única é ALERT_EXPIRY_MINUTES (alertConfig). Não há
+    // coluna expires_at nem transição server-side p/ 'expirado', então
+    // a expiração é derivada na leitura: ativo vencido vira 'expirado'
+    // aqui e feed/mapa (que filtram 'ativo') o excluem fail-closed.
+    const expiresAtMs =
+      new Date(createdAt).getTime() +
+      ALERT_EXPIRY_MINUTES[category] * 60_000;
+    const expiresAt = new Date(expiresAtMs).toISOString();
+    const normalizedStatus = this._normalizeStatus(row.status, row.removed_at);
+    const status: AlertStatus =
+      normalizedStatus === "ativo" && Date.now() >= expiresAtMs
+        ? "expirado"
+        : normalizedStatus;
     const endedAt = status === "ativo" ? undefined : updatedAt;
 
     return {
       id: row.id,
       author_profile_id: row.profile_id,
-      category: this._normalizeCategory(row.type),
+      category,
       status,
       location_id: row.location_id ?? "",
       latitude: this._toNullableNumber(row.latitude),
@@ -363,10 +370,14 @@ class CommunityAlertServiceClass {
       neighborhood_display: row.neighborhood_display,
       city: row.city,
       description: row.description?.trim() || row.title || "Alerta da comunidade",
-      seen_personally: true,
-      started_at_approx: this.STARTED_APPROX_DEFAULT,
-      is_happening_now: status === "ativo",
-      still_risky: status === "ativo",
+      // Declaração do autor não é persistida (RPC descarta, sem colunas):
+      // null = desconhecido. Fabricar true/"just_now"/acontecendo a
+      // partir do status apresentava relato indireto como direto e
+      // alerta declarado encerrado como acontecendo agora (onda 27).
+      seen_personally: null,
+      started_at_approx: null,
+      is_happening_now: null,
+      still_risky: null,
       expires_at: expiresAt,
       report_count: sanitizePostCount(row.report_count),
       edit_count: sanitizePostCount(row.edit_count),
@@ -380,22 +391,31 @@ class CommunityAlertServiceClass {
     if (removedAt) return "removido";
 
     const normalized = rawStatus.trim().toLowerCase();
-    if (normalized === "ativo" || normalized === "active" || normalized === "open") {
-      return "ativo";
+    if ((ALERT_STATUS_VALUES as readonly string[]).includes(normalized)) {
+      return normalized as AlertStatus;
     }
-    if (normalized.includes("expir")) return "expirado";
-    if (
-      normalized.includes("remov") ||
-      normalized.includes("deleted") ||
-      normalized.includes("removed")
-    ) {
-      return "removido";
-    }
-    return "encerrado";
+    // Aliases legados pré-CHECK: mapa exato espelhando o CASE da
+    // migration de reparo 20260825234410 (que normaliza as linhas e
+    // instala o CHECK). Sem substring: valor fora do mapa é
+    // desconhecido e cai fail-closed em "encerrado", nunca "ativo".
+    // Quando a migration estiver aplicada e certificada, este mapa
+    // pode sair e sobra só a lista canônica.
+    const LEGACY_STATUS: Record<string, AlertStatus> = {
+      open: "ativo",
+      active: "ativo",
+      in_progress: "ativo",
+      resolved: "encerrado",
+      closed: "encerrado",
+      ended: "encerrado",
+      expired: "expirado",
+      removed: "removido",
+      deleted: "removido",
+    };
+    return LEGACY_STATUS[normalized] ?? "encerrado";
   }
 
   private _normalizeCategory(rawType: string): AlertCategory {
-    if (this.CATEGORY_VALUES.includes(rawType as AlertCategory)) {
+    if ((ALERT_CATEGORY_VALUES as readonly string[]).includes(rawType)) {
       return rawType as AlertCategory;
     }
     return this.FALLBACK_CATEGORY;

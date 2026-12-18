@@ -35,7 +35,10 @@ export function AlertFeedSection({
   const [modalOpen, setModalOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  const { data: alerts = [], isLoading } = useAlerts({ territoryFilter, limit: 10 });
+  const { data: alerts = [], isLoading, isError, refetch } = useAlerts({
+    territoryFilter,
+    limit: 10,
+  });
 
   const handleOpenCreateAlert = () => {
     if (!canCreateAlert) {
@@ -91,6 +94,20 @@ export function AlertFeedSection({
               <AlertCardSkeleton />
               <AlertCardSkeleton />
             </>
+          ) : isError ? (
+            <div className="flex items-center gap-2 py-2">
+              <p className="text-xs text-territory-error">
+                Não foi possível carregar os alertas agora.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 px-2 text-xs"
+                onClick={() => void refetch()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
           ) : alerts.length === 0 ? (
             <p className="py-2 text-xs text-territory-muted">
               Nenhum alerta ativo nesta região.

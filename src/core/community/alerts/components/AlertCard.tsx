@@ -13,8 +13,11 @@ import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/utils/cn";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { AlertReportDialog } from "./AlertReportDialog";
-import { ALERT_CATEGORY_LABELS } from "../config/alertConfig";
-import type { CommunityAlertPublic } from "../domain/types";
+import {
+  getAlertCategoryLabel,
+  getAlertStatusLabel,
+} from "../config/alertConfig";
+import type { AlertStatus, CommunityAlertPublic } from "../domain/types";
 
 interface AlertCardProps {
   alert: CommunityAlertPublic;
@@ -28,7 +31,9 @@ export function AlertCard({ alert, onSeeGuidelines }: AlertCardProps) {
 
   const minutesLeft = differenceInMinutes(new Date(alert.expires_at), new Date());
   const isExpiringSoon = minutesLeft <= 15 && minutesLeft > 0;
-  const categoryLabel = getRecordValue(ALERT_CATEGORY_LABELS, alert.category) ?? alert.category;
+  // Label e fallback ("Alerta" p/ categoria fora da lista) vêm do helper
+  // SSOT do alertConfig — mesmo comportamento do admin, sem slug cru.
+  const categoryLabel = getAlertCategoryLabel(alert.category);
   const timeAgo = formatDistanceToNow(new Date(alert.created_at), {
     addSuffix: true,
     locale: ptBR,
@@ -69,12 +74,12 @@ export function AlertCard({ alert, onSeeGuidelines }: AlertCardProps) {
       </p>
 
       <div className="flex flex-wrap gap-2">
-        {!alert.seen_personally ? (
+        {alert.seen_personally === false ? (
           <span className="rounded-full bg-territory-raised px-2 py-0.5 text-xs text-territory-muted">
             Relato indireto
           </span>
         ) : null}
-        {!alert.still_risky ? (
+        {alert.still_risky === false ? (
           <span className="rounded-full bg-territory-warning/12 px-2 py-0.5 text-xs text-territory-warning">
             Situação pode ter se encerrado
           </span>
@@ -149,29 +154,28 @@ export function AlertCard({ alert, onSeeGuidelines }: AlertCardProps) {
 }
 
 function StatusBadge({ status }: { status: CommunityAlertPublic["status"] }) {
-  const config = {
-    ativo: {
-      label: "ATIVO",
-      className: "bg-territory-error/12 text-territory-error",
-    },
-    encerrado: {
-      label: "ENCERRADO",
-      className: "bg-territory-success/12 text-territory-success",
-    },
-    expirado: {
-      label: "EXPIRADO",
-      className: "bg-territory-raised text-territory-muted",
-    },
-    removido: {
-      label: "REMOVIDO",
-      className: "bg-territory-raised text-territory-muted/80",
-    },
+  // Só a cor é apresentação local; o label vem do helper SSOT
+  // getAlertStatusLabel (alertConfig) — maiúsculas são CSS, não uma
+  // segunda fonte.
+  const classNames: Record<AlertStatus, string> = {
+    ativo: "bg-territory-error/12 text-territory-error",
+    encerrado: "bg-territory-success/12 text-territory-success",
+    expirado: "bg-territory-raised text-territory-muted",
+    removido: "bg-territory-raised text-territory-muted/80",
   };
 
-  const { label, className } = getRecordValue(config, status) ?? config.ativo;
+  // Desconhecido nunca rotula Ativo: fallback fail-closed é do helper,
+  // não deste componente (igual ao admin, sem regra duplicada).
+  const className = getRecordValue(classNames, status);
+  const label = getAlertStatusLabel(status);
 
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", className)}>
+    <span
+      className={cn(
+        "rounded-full px-2 py-0.5 text-xs font-bold uppercase",
+        className ?? classNames.encerrado,
+      )}
+    >
       {label}
     </span>
   );

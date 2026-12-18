@@ -3,9 +3,8 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import {
-  ALERT_CATEGORY_LABELS,
-  ALERT_REPORT_REASON_LABELS,
-  type AlertCategory,
+  getAlertCategoryLabel,
+  getAlertReportReasonLabel,
 } from "@/core/community/alerts";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
 
@@ -38,7 +37,7 @@ export function AdminCommunityAlertsReviewList({
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <div className="mb-2 flex items-center gap-2">
-                      <Badge>{ALERT_CATEGORY_LABELS[alert.category as AlertCategory]}</Badge>
+                      <Badge>{getAlertCategoryLabel(alert.category)}</Badge>
                       <Badge variant="destructive">{alert.report_count} reports</Badge>
                     </div>
                     <p className="mb-1 text-sm font-medium">
@@ -52,7 +51,7 @@ export function AdminCommunityAlertsReviewList({
                         <div className="flex flex-wrap gap-2">
                           {alert.reports.map((report) => (
                             <Badge key={report.id} variant="outline">
-                              {ALERT_REPORT_REASON_LABELS[report.reason]}
+                              {getAlertReportReasonLabel(report.reason)}
                             </Badge>
                           ))}
                         </div>

@@ -5,35 +5,14 @@
 import { z } from "zod/v3";
 import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { ALERT_RULES, ALERT_BLOCKED_TERMS_FRONTEND } from "../config/alertConfig";
-
-const VALID_CATEGORIES = [
-  "tiroteio_disparos",
-  "assalto_em_andamento",
-  "tentativa_de_invasao",
-  "incendio_explosao",
-  "acidente_grave",
-  "alagamento_deslizamento",
-  "risco_na_via",
-  "pessoa_vulneravel_em_risco",
-] as const;
-
-const VALID_STARTED_APPROX = [
-  "just_now",
-  "minutes_5",
-  "minutes_15",
-  "minutes_30",
-  "over_30",
-] as const;
-
-const VALID_REPORT_REASONS = [
-  "false_alert",
-  "promotes_crime",
-  "identifies_person",
-  "monitors_operation",
-  "hate_speech",
-  "spam",
-  "other",
-] as const;
+import {
+  ALERT_CATEGORY_VALUES,
+  ALERT_REPORT_REASON_VALUES,
+  ALERT_STARTED_APPROX_VALUES,
+  type AlertCategory,
+  type AlertReportReason,
+  type AlertStartedApprox,
+} from "../domain/types";
 
 function containsBlockedTerm(text: string): boolean {
   const lower = text.toLowerCase();
@@ -42,7 +21,7 @@ function containsBlockedTerm(text: string): boolean {
 
 export const createAlertSchema = z
   .object({
-    category: z.enum(VALID_CATEGORIES, {
+    category: z.enum(ALERT_CATEGORY_VALUES as unknown as [AlertCategory, ...AlertCategory[]], {
       errorMap: () => ({ message: "Selecione uma categoria válida." }),
     }),
 
@@ -68,7 +47,7 @@ export const createAlertSchema = z
 
     seen_personally: z.boolean(),
 
-    started_at_approx: z.enum(VALID_STARTED_APPROX, {
+    started_at_approx: z.enum(ALERT_STARTED_APPROX_VALUES as unknown as [AlertStartedApprox, ...AlertStartedApprox[]], {
       errorMap: () => ({ message: "Selecione quando o evento começou." }),
     }),
 
@@ -113,7 +92,7 @@ export type UpdateAlertFormData = z.infer<typeof updateAlertSchema>;
 
 export const createAlertReportSchema = z.object({
   alert_id: uuidSchema("ID de alerta inválido."),
-  reason: z.enum(VALID_REPORT_REASONS, {
+  reason: z.enum(ALERT_REPORT_REASON_VALUES as unknown as [AlertReportReason, ...AlertReportReason[]], {
     errorMap: () => ({ message: "Selecione um motivo." }),
   }),
 });

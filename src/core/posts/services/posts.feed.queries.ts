@@ -30,7 +30,10 @@ async function expandFeedLocationIds(locationIds: string[]): Promise<string[]> {
       location_count: requestedIds.length,
       error: error.message,
     });
-    return [];
+    // Erro != vazio (onda 30): retornar [] fazia getFeed devolver feed
+    // vazio e a UI exibir "nenhuma publicação" durante queda/RLS, sem
+    // isError. Propagar como PostError, igual à query principal.
+    throw new PostError(error.message, error.code || "FETCH_FAILED");
   }
 
   const expanded = new Set<string>();
@@ -56,9 +59,14 @@ async function expandFeedLocationIds(locationIds: string[]): Promise<string[]> {
         city_count: cityIds.length,
         error: districtError.message,
       });
-    } else {
-      for (const district of districts ?? []) expanded.add(district.id);
+      // Erro != subconjunto (onda 30): seguir sem os distritos entregava
+      // feed parcial silencioso. Propagar.
+      throw new PostError(
+        districtError.message,
+        districtError.code || "FETCH_FAILED",
+      );
     }
+    for (const district of districts ?? []) expanded.add(district.id);
   }
 
   return [...expanded];
@@ -85,12 +93,18 @@ async function resolveFeedLocationIds(params: {
   }
 
   if (city_filter) {
-    const { data: districts } = await supabase
+    const { data: districts, error } = await supabase
       .from("locations")
       .select("id")
       .eq("parent_id", location_id)
       .eq("type", "district")
       .eq("status", "active");
+
+    // Erro != subconjunto (onda 30): ignorar o erro entregava só a
+    // cidade, sem os distritos, como se o feed estivesse completo.
+    if (error) {
+      throw new PostError(error.message, error.code || "FETCH_FAILED");
+    }
 
     return [location_id, ...(districts ?? []).map((district) => district.id)];
   }
@@ -155,6 +169,7 @@ export async function getFeed(params: FeedParams = {}): Promise<FeedResult> {
           author_profile:profiles!author_profile_id(
             id,
             name,
+            display_name,
             avatar_url,
             verified
           ),
@@ -202,7 +217,32 @@ export async function getFeed(params: FeedParams = {}): Promise<FeedResult> {
 
     const rows = (posts ?? []).filter((post) => !hasTechnicalSeedMarker(post.content));
     const hasMore = rows.length > normalizedLimit;
-    const resultPosts = hasMore ? rows.slice(0, normalizedLimit) : rows;
+    const pageRows = hasMore ? rows.slice(0, normalizedLimit) : rows;
+    // Autor normalizado na fonte (onda 31): sem isto o CommunityFeed caía
+    // sempre em "Morador" sem avatar/selo — a query já trazia o
+    // author_profile, mas ninguém mapeava p/ author_name/author_avatar/
+    // is_verified_resident (busca por autor também morta). Nome público =
+    // display_name ?? name (regra SSOT de Profile.ts, nunca só name).
+    const resultPosts = pageRows.map((post) => {
+      const authorProfile = post.author_profile as
+        | {
+            name?: string | null;
+            display_name?: string | null;
+            avatar_url?: string | null;
+            verified?: boolean | null;
+          }
+        | null
+        | undefined;
+      return {
+        ...post,
+        author_name:
+          authorProfile?.display_name?.trim() ||
+          authorProfile?.name?.trim() ||
+          "Morador",
+        author_avatar: authorProfile?.avatar_url?.trim() || undefined,
+        is_verified_resident: authorProfile?.verified === true,
+      };
+    });
     const nextCursor =
       hasMore && resultPosts.length > 0
         ? encodePostFeedCursor({

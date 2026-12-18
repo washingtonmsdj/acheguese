@@ -8,9 +8,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // A auditoria: o insert gravava alert_id e reason crus — o motivo
 // era só tipo TS (fora do conjunto, nenhuma fila de moderação casa)
 // e o id malformado só morria no erro cru do Postgres (22P02). O
-// conjunto é o que o sistema declara em três lugares que concordam:
-// tipo do domínio, VALID_REPORT_REASONS do schema e rótulos do
-// config. A elegibilidade segue no trigger do banco (20260713131000).
+// conjunto é a lista runtime única do domínio
+// (ALERT_REPORT_REASON_VALUES, onda 18), consumida por schema, portão
+// e rótulos. A elegibilidade segue no trigger do banco (20260713131000).
 
 const insertCalls: Array<{ table: string; payload: unknown }> = [];
 
@@ -30,32 +30,33 @@ vi.mock("@/shared/utils/logger", () => ({
 }));
 
 import {
-  ALERT_REPORT_REASONS,
   assertValidAlertReportId,
   assertValidAlertReportReason,
 } from "../alertReportWriteGate";
+import { ALERT_REPORT_REASON_VALUES } from "../domain/types";
 import { alertModerationService } from "./AlertModerationService";
 import { ALERT_REPORT_REASON_LABELS } from "../config/alertConfig";
 
 const ALERT_ID = "44444444-4444-4444-8444-444444444444";
 
 describe("alertReportWriteGate — puros", () => {
-  it("conjunto = tipo do domínio = schema = rótulos do config", () => {
-    expect([...ALERT_REPORT_REASONS].sort()).toEqual(
+  it("conjunto = lista do domínio = schema = rótulos do config", () => {
+    expect([...ALERT_REPORT_REASON_VALUES].sort()).toEqual(
       Object.keys(ALERT_REPORT_REASON_LABELS).sort(),
     );
     const schema = readFileSync(
       "src/core/community/alerts/schemas/alertSchema.ts",
       "utf8",
     );
-    for (const reason of ALERT_REPORT_REASONS) {
-      expect(schema).toContain(`"${reason}"`);
+    expect(schema).toContain("ALERT_REPORT_REASON_VALUES");
+    for (const reason of ALERT_REPORT_REASON_VALUES) {
+      expect(schema).not.toContain(`"${reason}"`);
     }
-    expect(ALERT_REPORT_REASONS).toHaveLength(7);
+    expect(ALERT_REPORT_REASON_VALUES).toHaveLength(7);
   });
 
   it("motivo: só o conjunto fechado", () => {
-    for (const reason of ALERT_REPORT_REASONS) {
+    for (const reason of ALERT_REPORT_REASON_VALUES) {
       expect(assertValidAlertReportReason(reason)).toBe(reason);
     }
     expect(() => assertValidAlertReportReason("motivo-inventado")).toThrow();

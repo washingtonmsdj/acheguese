@@ -195,7 +195,7 @@ export class SafetyEmergencyContactsService {
       return (data || []).map(mapToEmergencyContact);
     } catch (error) {
       logger.error("[SafetyService] Error listing emergency contacts:", error);
-      return [];
+      throw error;
     }
   }
 

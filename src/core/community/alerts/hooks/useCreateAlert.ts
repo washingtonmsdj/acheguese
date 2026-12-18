@@ -13,9 +13,13 @@ const RPC_ERROR_MESSAGES: Record<AlertRpcError, string> = {
   profile_not_found: "Perfil não encontrado.",
   location_id_required: "Localização obrigatória para criar alertas.",
   location_not_found: "Localização informada não foi encontrada.",
+  location_must_be_locality: "O alerta deve ser publicado em um bairro ou distrito.",
   location_must_be_district: "O alerta deve ser publicado em um bairro.",
+  verified_residence_required:
+    "Você precisa de uma residência verificada neste bairro para criar alertas.",
   rate_limit_exceeded: "Você atingiu o limite de 3 alertas em 24 horas.",
   invalid_category: "Categoria inválida.",
+  invalid_title_length: "Título fora do tamanho permitido.",
   invalid_description_length: "Descrição fora do tamanho permitido.",
   blocked_content: "A descrição contém conteúdo não permitido.",
   duplicate_alert: "Já existe um alerta recente desta categoria neste bairro.",
