@@ -1,0 +1,3 @@
+export const MAX_PROPOSED_VALUE_LENGTH = 1200;
+export const MAX_SOURCE_URL_LENGTH = 1200;
+export const MAX_EXPLANATION_LENGTH = 1000;

@@ -1,3 +1,4 @@
+import { MAX_EXPLANATION_LENGTH, MAX_PROPOSED_VALUE_LENGTH, MAX_SOURCE_URL_LENGTH } from "../constants/profileCorrectionLimits";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { resolveSafeRedirectUrl } from "@/shared/utils/safeRedirect";
@@ -132,9 +133,6 @@ function correctionErrorMessage(message: string): string {
 
 // Limites da tela de sugestao; o service e o SSOT da validacao para
 // qualquer chamador nao gravar lixo na fila com sucesso falso.
-export const MAX_PROPOSED_VALUE_LENGTH = 1200;
-export const MAX_SOURCE_URL_LENGTH = 1200;
-export const MAX_EXPLANATION_LENGTH = 1000;
 
 function normalizeCorrectionSourceUrl(
   value: string | undefined,
