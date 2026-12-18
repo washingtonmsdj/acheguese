@@ -210,7 +210,12 @@ export function EmpresasHeroSection({
                       longitude: business.coords.lng,
                     },
                     title: business.name,
-                    status: business.isOpen ? "active" : "inactive",
+                    status:
+                      business.isOpen === null
+                        ? "pending"
+                        : business.isOpen
+                          ? "active"
+                          : "inactive",
                     metadata: {
                       category: business.category,
                       rating: business.rating,

@@ -17,7 +17,8 @@ export interface Business {
   readonly description: string;
   readonly tags: readonly string[];
   readonly premium: boolean;
-  readonly isOpen: boolean;
+  /** Tri-estado SSOT (onda 21): null = horario nao informado, nunca "Fechado". */
+  readonly isOpen: boolean | null;
   readonly statusText?: string;
   readonly neighborRecs: number;
   readonly favoritesCount: number;

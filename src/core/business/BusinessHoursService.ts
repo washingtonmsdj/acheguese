@@ -123,7 +123,9 @@ export interface BusinessOperationConfig {
 }
 
 export interface BusinessStatus {
-  isOpen: boolean;
+  // Tri-estado (onda 22): null = RPC sem retorno. Sem config/linha a
+  // RPC ainda retorna false (desconhecido SQL e D2 pos-#660).
+  isOpen: boolean | null;
   nextOpening: {
     date: string;
     opens_at: string;
@@ -523,7 +525,7 @@ export const BusinessHoursService = {
 
       return {
         data: {
-          isOpen: isOpenResult.data ?? false,
+          isOpen: isOpenResult.data ?? null,
           nextOpening: nextOpeningResult.data,
         },
         error: null,

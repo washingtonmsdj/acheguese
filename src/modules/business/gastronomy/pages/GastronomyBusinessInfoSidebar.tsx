@@ -35,9 +35,9 @@ type GastronomyBusinessInfo = {
 };
 
 type OpeningStatus = {
-  isOpen: boolean;
+  isOpen: boolean | null;
   statusText: string;
-  dotColor: "green" | "red" | "yellow";
+  dotColor: "green" | "red" | "yellow" | "gray";
 };
 
 type BusinessInfoSidebarProps = {
@@ -159,16 +159,18 @@ export function GastronomyBusinessInfoSidebar({
           <div className="flex items-center gap-3">
             <div
               className={cn(
-                "h-3 w-3 rounded-full animate-pulse",
+                "h-3 w-3 rounded-full",
+                openingStatus.isOpen !== null && "animate-pulse",
                 openingStatus.dotColor === "green" && "bg-success",
                 openingStatus.dotColor === "red" && "bg-destructive",
                 openingStatus.dotColor === "yellow" && "bg-warning",
+                openingStatus.dotColor === "gray" && "bg-muted-foreground",
               )}
             />
             <span
               className={cn(
                 "font-medium",
-                openingStatus.isOpen ? "text-success" : "text-warning",
+                openingStatus.isOpen === null ? "text-muted-foreground" : openingStatus.isOpen ? "text-success" : "text-warning",
               )}
             >
               {openingStatus.statusText}

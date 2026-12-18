@@ -7,8 +7,12 @@
 export * from './addressFormatters';
 export * from './businessPublicUrls';
 export {
+  normalizeBusinessHours,
+  isValidOpeningRange,
+  isOpeningRangeActiveAt,
   getCurrentDayOfWeek,
   isOpenNow,
+  resolveOpenNow,
   getTodaySchedule,
   formatSchedule,
   getOpeningStatus,

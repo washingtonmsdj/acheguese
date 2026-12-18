@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadEngineMenu, paymentsFromProfileMetadata, type EngineCatalog } from "@/app/pages/nordeste/engineMenu";
+import {
+  hoursFromEngineCatalog,
+  loadEngineHours,
+  loadEngineMenu,
+  paymentsFromProfileMetadata,
+  type EngineCatalog,
+} from "@/app/pages/nordeste/engineMenu";
 
 const CATALOG: EngineCatalog = {
   business: {
@@ -132,6 +138,83 @@ describe("loadEngineMenu", () => {
         },
       }),
     ).resolves.toBeNull();
+  });
+});
+
+describe("loadEngineHours (produtor runtime via ENGINE_MENU_LINKS, onda 19)", () => {
+  const withHours = (horario: unknown, menu: EngineCatalog["menu"] = CATALOG.menu): EngineCatalog => ({
+    business: { ...CATALOG.business!, horario_funcionamento: horario as never },
+    menu,
+  });
+  const deps = (catalog: EngineCatalog) => ({
+    enabled: () => true,
+    links: { 1: "biz-1" },
+    loadCatalog: async () => catalog,
+  });
+
+  it("projeta o canônico PT: overnight intacto, dia closed omitido", async () => {
+    const catalog = withHours({
+      sexta: { open: "18:00", close: "02:00", closed: false },
+      domingo: { open: "00:00", close: "00:00", closed: true },
+    });
+    // sexta = 5; domingo fechado some (shape da vitrine não tem flag).
+    await expect(loadEngineHours(1, deps(catalog))).resolves.toEqual({ 5: [["18:00", "02:00"]] });
+  });
+
+  it("horário não exige cardápio publicado", async () => {
+    const catalog = withHours({ segunda: { open: "09:00", close: "18:00" } }, null);
+    await expect(loadEngineHours(1, deps(catalog))).resolves.toEqual({ 1: [["09:00", "18:00"]] });
+    await expect(loadEngineMenu(1, deps(catalog))).resolves.toBeNull();
+  });
+
+  it("shape fora do canônico falha fechado: sem-horario, nunca aberto", () => {
+    for (const horario of [
+      { "terça": { open: "09:00", close: "18:00" } },
+      { segunda: { open: "9:00", close: "18:00" } },
+      { segunda: { open: "09:00", close: "18:00", closed: "false" } },
+      { segunda: { open: "09:00", close: "09:00" } },
+      null,
+      undefined,
+    ]) {
+      expect(hoursFromEngineCatalog(withHours(horario))).toBeUndefined();
+    }
+    expect(hoursFromEngineCatalog(null)).toBeUndefined();
+  });
+
+  it("módulo pausado ou sem vínculo não busca nada", async () => {
+    const loadCatalog = vi.fn(async () => withHours({ segunda: { open: "09:00", close: "18:00" } }));
+    await expect(
+      loadEngineHours(1, { enabled: () => false, links: { 1: "biz-1" }, loadCatalog }),
+    ).resolves.toBeUndefined();
+    await expect(
+      loadEngineHours(99, { enabled: () => true, links: {}, loadCatalog }),
+    ).resolves.toBeUndefined();
+    expect(loadCatalog).not.toHaveBeenCalled();
+  });
+
+  it("identidade divergente do vínculo descarta catálogo inteiro (slug antes de id)", async () => {
+    const other: EngineCatalog = {
+      business: {
+        ...CATALOG.business!,
+        business_data_id: "biz-outra",
+        horario_funcionamento: { segunda: { open: "09:00", close: "18:00" } },
+      },
+      menu: CATALOG.menu,
+    };
+    await expect(loadEngineHours(1, deps(other))).resolves.toBeUndefined();
+    await expect(loadEngineMenu(1, deps(other))).resolves.toBeNull();
+  });
+
+  it("falha de leitura devolve sem-horario", async () => {
+    await expect(
+      loadEngineHours(1, {
+        enabled: () => true,
+        links: { 1: "biz-1" },
+        loadCatalog: async () => {
+          throw new Error("rede");
+        },
+      }),
+    ).resolves.toBeUndefined();
   });
 });
 

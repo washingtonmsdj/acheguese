@@ -351,11 +351,12 @@ export default function TerritoryPortalPage({
                       business,
                       businessUrls.canonical,
                     );
-                    const status = business.isOpen
-                      ? "Aberto agora"
-                      : business.statusText?.toLowerCase().includes("inform") || !business.statusText
+                    const status =
+                      business.isOpen === null
                         ? "Horário não informado"
-                        : "Fechado agora";
+                        : business.isOpen
+                          ? "Aberto agora"
+                          : "Fechado agora";
 
                     const cardContent = (
                       <>

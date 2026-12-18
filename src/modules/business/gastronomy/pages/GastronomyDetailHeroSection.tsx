@@ -31,9 +31,9 @@ interface HeroSectionProps {
     delivery_time_max?: number;
   };
   openingStatus: {
-    isOpen: boolean;
+    isOpen: boolean | null;
     statusText: string;
-    dotColor: 'green' | 'red' | 'yellow';
+    dotColor: 'green' | 'red' | 'yellow' | 'gray';
     closingTime?: string | null;
   } | null;
   neighborhoodName: string;
@@ -136,12 +136,14 @@ export function GastronomyDetailHeroSection({
               <Badge
                 className={cn(
                   'gap-1.5 border-0 text-territory-on-image backdrop-blur-sm',
-                  openingStatus.isOpen
-                    ? 'bg-territory-success/90'
-                    : 'bg-territory-warning/90'
+                  openingStatus.isOpen === null
+                    ? 'bg-territory-raised/90'
+                    : openingStatus.isOpen
+                      ? 'bg-territory-success/90'
+                      : 'bg-territory-warning/90'
                 )}
               >
-                <span className="h-2 w-2 animate-pulse rounded-full bg-current opacity-80" />
+                <span className={cn("h-2 w-2 rounded-full bg-current opacity-80", openingStatus.isOpen !== null && "animate-pulse")} />
                 {openingStatus.statusText}
                 {openingStatus.isOpen && openingStatus.closingTime ? (
                   <span className="hidden opacity-80 sm:inline">

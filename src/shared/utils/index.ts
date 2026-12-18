@@ -20,6 +20,5 @@ export * from "./geolocation";
 // Map utilities
 export * from "./mapUtils";
 
-// Business utilities
-export * from "./businessHours";
+// Business utilities (horario: SSOT core/business/utils/openingHoursHelpers)
 export * from "./businessUtils";

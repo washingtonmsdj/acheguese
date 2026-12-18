@@ -1,12 +1,27 @@
-import { logger } from '@/shared/utils/logger';
 /**
- * OpeningHoursService - Cálculo de horário de funcionamento
- * 
- * Fonte de verdade: business_data.opening_hours
+ * OpeningHoursService - adaptador de status de abertura (Gastronomia/Business)
+ *
+ * SSOT da regra "aberto agora" no cliente: `openingHoursHelpers`
+ * (shape canonico de `business_data.opening_hours`, gravado pelo broker:
+ * `{ segunda: { open, close, closed }, ... }`, com overnight da vespera).
+ * Este servico NAO reimplementa a regra: normaliza o shape legado
+ * `{ schedules: { monday: { open, close } } }` para o canonico e delega.
+ * Shape desconhecido/invalido => "Horario nao informado" com
+ * `is_open: null` (tri-estado onda 22: nunca afirma aberto nem fechado
+ * sem base; false so com semana declarada).
+ *
+ * Fuso: o parametro `timezone` e legado e NAO e aplicado (o helper usa o
+ * relogio do aparelho). O fuso do negocio e autoridade do D2/SQL
+ * (`business_operation_config.timezone` + RPC), pos-#660; ate la nenhum
+ * chamador deve tratar este resultado como avaliado no fuso do negocio.
  */
 
+import { isValidWeekDay } from '../constants/weekDays';
+import type { BusinessHours } from '../types';
+import { getOpeningStatus } from '../utils/openingHoursHelpers';
+
 export interface OpeningStatus {
-  is_open: boolean;
+  is_open: boolean | null;
   status_text: string;
   next_change?: {
     time: string;
@@ -14,117 +29,93 @@ export interface OpeningStatus {
   };
 }
 
-interface DaySchedule {
+interface LegacyDaySchedule {
   open: string;
   close: string;
+  closed?: boolean;
 }
 
-interface OpeningHours {
-  schedules?: Record<string, DaySchedule>;
+export interface LegacyOpeningHours {
+  schedules?: Record<string, LegacyDaySchedule>;
 }
 
-const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const LEGACY_DAY_TO_CANONICAL: Record<string, string> = {
+  sunday: 'domingo',
+  monday: 'segunda',
+  tuesday: 'terca',
+  wednesday: 'quarta',
+  thursday: 'quinta',
+  friday: 'sexta',
+  saturday: 'sabado',
+};
 
-function getDayNameByIndex(index: number): string {
-  if (index < 0 || index > 6) {
-    return 'sunday';
+function isDaySchedule(value: unknown): value is LegacyDaySchedule {
+  if (!value || typeof value !== 'object') return false;
+  const schedule = value as Record<string, unknown>;
+  return typeof schedule.open === 'string' && typeof schedule.close === 'string';
+}
+
+/** Normaliza canonico (PT) ou legado (`schedules`/EN); invalido => null. */
+function toCanonicalHours(
+  openingHours: BusinessHours | LegacyOpeningHours | null | undefined,
+): BusinessHours | null {
+  if (!openingHours || typeof openingHours !== 'object') return null;
+
+  const legacy = (openingHours as LegacyOpeningHours).schedules;
+  const source: Record<string, unknown> =
+    legacy && typeof legacy === 'object'
+      ? legacy
+      : (openingHours as Record<string, unknown>);
+
+  const canonical: BusinessHours = {};
+  for (const [day, schedule] of Object.entries(source)) {
+    const canonicalDay = isValidWeekDay(day)
+      ? day
+      : LEGACY_DAY_TO_CANONICAL[day];
+    if (!canonicalDay || !isDaySchedule(schedule)) continue;
+    canonical[canonicalDay] = {
+      open: schedule.open,
+      close: schedule.close,
+      closed: schedule.closed === true,
+    };
   }
-  return DAY_NAMES.at(index) ?? 'sunday';
+
+  return Object.keys(canonical).length > 0 ? canonical : null;
 }
 
 export class OpeningHoursService {
-  /**
-   * Calcula status de abertura atual
-   */
   static calculateStatus(
-    openingHours: OpeningHours | null | undefined,
-    timezone: string = 'America/Bahia',
+    openingHours: BusinessHours | LegacyOpeningHours | null | undefined,
+    // Legado: aceito por compatibilidade, nao aplicado (ver cabecalho).
+    _timezone: string = 'America/Bahia',
   ): OpeningStatus {
-    if (!openingHours || !openingHours.schedules) {
+    const canonical = toCanonicalHours(openingHours);
+    if (!canonical) {
+      return { is_open: null, status_text: 'Horário não informado' };
+    }
+
+    const status = getOpeningStatus(canonical);
+    if (status.isOpen === null) {
+      return { is_open: null, status_text: status.message };
+    }
+    const time = status.nextChange?.match(/(\d{2}:\d{2})/)?.[1];
+
+    if (status.isOpen) {
       return {
-        is_open: false,
-        status_text: 'Horário não informado',
+        is_open: true,
+        status_text: status.message,
+        ...(time ? { next_change: { time, action: 'closes' as const } } : {}),
       };
     }
 
-    try {
-      const now = new Date();
-      const dayIndex = now.getDay();
-      const dayName = getDayNameByIndex(dayIndex);
-      const scheduleMap = new Map(Object.entries(openingHours.schedules));
-      const schedule = scheduleMap.get(dayName);
-
-      if (!schedule) {
-        return {
-          is_open: false,
-          status_text: 'Fechado hoje',
-        };
-      }
-
-      const currentTime = this.formatTime(now);
-      const openTime = schedule.open;
-      const closeTime = schedule.close;
-
-      const isOpen = currentTime >= openTime && currentTime < closeTime;
-
-      if (isOpen) {
-        return {
-          is_open: true,
-          status_text: 'Aberto agora',
-          next_change: {
-            time: closeTime,
-            action: 'closes',
-          },
-        };
-      }
-
-      // Fechado - calcular quando abre
-      if (currentTime < openTime) {
-        return {
-          is_open: false,
-          status_text: `Abre às ${openTime}`,
-          next_change: {
-            time: openTime,
-            action: 'opens',
-          },
-        };
-      }
-
-      // Fechado após horário - abre amanhã
-      const tomorrowIndex = (dayIndex + 1) % 7;
-      const tomorrowName = getDayNameByIndex(tomorrowIndex);
-      const tomorrowSchedule = scheduleMap.get(tomorrowName);
-
-      if (tomorrowSchedule) {
-        return {
-          is_open: false,
-          status_text: `Abre amanhã às ${tomorrowSchedule.open}`,
-          next_change: {
-            time: tomorrowSchedule.open,
-            action: 'opens',
-          },
-        };
-      }
-
+    if (status.nextChange?.startsWith('Abre') && time) {
       return {
         is_open: false,
-        status_text: 'Fechado',
-      };
-    } catch (error: unknown) {
-      logger.error('[OpeningHoursService] Error calculating status:', error);
-      return {
-        is_open: false,
-        status_text: 'Horário indisponível',
+        status_text: status.nextChange,
+        next_change: { time, action: 'opens' },
       };
     }
-  }
 
-  /**
-   * Formata hora atual como HH:MM
-   */
-  private static formatTime(date: Date): string {
-    const hours = date.getHours().toString().padStart(2, '0');
-    const minutes = date.getMinutes().toString().padStart(2, '0');
-    return `${hours}:${minutes}`;
+    return { is_open: false, status_text: status.message };
   }
 }

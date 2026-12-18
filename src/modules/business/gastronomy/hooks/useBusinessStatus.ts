@@ -20,7 +20,8 @@ export function useBusinessStatus(businessId: string) {
   });
 
   return {
-    isOpen: status?.isOpen ?? false,
+    // Loading/erro/desabilitado/sem retorno = desconhecido, nao fechado.
+    isOpen: status?.isOpen ?? null,
     nextOpening: status?.nextOpening ?? null,
     isLoading,
     error,

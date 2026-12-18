@@ -4,7 +4,13 @@
  * Filtros: empresas só com status "validada"; lugares sem fonte única, sem registros
  * históricos/extintos; endereços sem trechos "a confirmar"; descrições internas omitidas.
  * Chave estável: `id` do space.
+ *
+ * Contrato do produtor de horário (onda 17): o gerador emite este import e o
+ * campo opcional `openingHours` abaixo; sem vínculo verificado
+ * id-do-space -> business_data.id e sem linhas em business_hours, o campo é
+ * OMITIDO (nunca horário inventado).
  */
+import type { BusinessHours } from "@/core/business/types";
 
 export type HoodSlug =
   | "nordeste-de-amaralina"
@@ -52,6 +58,12 @@ export interface TerritoryBusiness {
   phone: string;
   instagram: string;
   website: string;
+  /**
+   * Horário semanal canônico PT ({segunda:{open,close,closed}}), projeção
+   * das tabelas SSOT business_hours feita pelo gerador. Ausente = sem
+   * horário informado ("sem-horario" na vitrine), nunca "fechado".
+   */
+  openingHours?: BusinessHours;
 }
 
 export interface TerritoryPlace {
