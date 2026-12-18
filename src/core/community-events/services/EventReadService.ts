@@ -9,6 +9,7 @@ import {
 import { EVENT_PAGE_SIZE } from "@/core/community-events/config/eventReadConfig";
 import {
   PUBLIC_ACTIVE_EVENT_STATUSES,
+  buildActiveEventFreshnessClauses,
   isEventCurrentOrFuture,
   isPublicActiveEventStatus,
 } from "@/core/community-events/eventFreshness";
@@ -71,6 +72,26 @@ export function sanitizeEventCount(count: unknown): number {
     : 0;
 }
 
+/**
+ * Resposta sem linhas/count não é vazio/zero (onda 300B, resíduo
+ * 287B/288B): PostgREST sem erro devolve `data: []` e count exato
+ * inteiro; `data: null` ou count ausente/inválido é resposta
+ * quebrada — lança, nunca vira "nenhum evento"/"total 0" falso.
+ */
+export function assertEventRows<TRow>(data: TRow[] | null): TRow[] {
+  if (!Array.isArray(data)) {
+    throw new Error("Resposta de eventos sem linhas.");
+  }
+  return data;
+}
+
+export function assertExactEventCount(count: unknown): number {
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+    throw new Error("Resposta de eventos sem contagem exata.");
+  }
+  return count;
+}
+
 export function resolveEventSort(input: EventPageInput): { sortBy: EventSortBy; ascending: boolean } {
   return {
     sortBy: EVENT_SORT_COLUMNS.includes(input.sortBy as EventSortBy)
@@ -105,23 +126,9 @@ function applyActiveStatusFreshness<TRow>(
   statuses: readonly PublicEventStatus[],
   now = new Date(),
 ): EventQuery<TRow> {
-  const nowIso = now.toISOString();
-  const ongoingFloorIso = new Date(
-    now.getTime() - 24 * 60 * 60 * 1000,
-  ).toISOString();
-  const clauses: string[] = [];
-
-  if (statuses.includes("upcoming")) {
-    clauses.push(`and(status.eq.upcoming,date.gte.${nowIso})`);
-  }
-
-  if (statuses.includes("ongoing")) {
-    clauses.push(
-      `and(status.eq.ongoing,date.lte.${nowIso},end_date.gte.${nowIso})`,
-      `and(status.eq.ongoing,date.lte.${nowIso},end_date.is.null,date.gte.${ongoingFloorIso})`,
-    );
-  }
-
+  // Janela temporal vem do SSOT (eventFreshness): o rótulo persistido pode
+  // estar atrasado, então "upcoming" já iniciado continua na lista.
+  const clauses = buildActiveEventFreshnessClauses(statuses, now);
   return clauses.length > 0 ? query.or(clauses.join(",")) : query;
 }
 
@@ -202,7 +209,7 @@ export class EventReadService {
 
     const { data, error } = await query;
     if (error) throw error;
-    return (data ?? []).map(mapEventRow);
+    return assertEventRows(data).map(mapEventRow);
   }
 
   async getEvents(filters: EventFilters = {}): Promise<PublicEvent[]> {
@@ -210,58 +217,64 @@ export class EventReadService {
       return await this.getEventsStrict(filters);
     } catch (error) {
       logger.error("EventReadService.getEvents", error);
-      return [];
+      throw error;
     }
   }
 
+  /**
+   * Página de eventos (SSOT erro != vazio, onda 287B): falha de leitura
+   * PROPAGA — nunca vira página vazia/total 0, que o consumidor leria como
+   * "nenhum evento". Página vazia só quando a consulta responde vazia.
+   * Consumidores tratam a falha: prévia da comunidade mostra alerta+retry;
+   * busca federada isola o bucket de eventos sem derrubar os demais.
+   */
   async getEventsPage(input: EventPageInput = {}): Promise<EventPageOutput> {
-    const page = Math.max(0, input.page ?? 0);
-    const pageSize = Math.min(
-      Math.max(input.pageSize ?? EVENT_PAGE_SIZE.DEFAULT, EVENT_PAGE_SIZE.MIN),
+    const page =
+      typeof input.page === "number" && Number.isFinite(input.page)
+        ? Math.max(0, Math.floor(input.page))
+        : 0;
+    const pageSize = clampEventLimit(
+      input.pageSize,
+      EVENT_PAGE_SIZE.DEFAULT,
       EVENT_PAGE_SIZE.MAX,
     );
     const from = page * pageSize;
     const to = from + pageSize - 1;
 
-    try {
-      let query = eventsDb
-        .from<EventRowWithLegacyCity>("events")
-        .select("*", { count: "exact" });
-
-      query = applyFilters(query, input);
-
-      if (input.search?.trim()) {
-        const search = sanitizeForILike(input.search);
-        if (search) {
-          query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%,location.ilike.%${search}%`);
-        }
-      }
-
-      const { sortBy, ascending } = resolveEventSort(input);
-      query = query.order(sortBy, { ascending }).range(from, to);
-
-      const { data, count, error } = await query;
-      if (error) throw error;
-
-      const items = (data ?? []).map(mapEventRow);
-      const totalCount = sanitizeEventCount(count);
-      const hasMore = from + items.length < totalCount;
-
-      return {
-        items,
-        totalCount,
-        hasMore,
-        nextPage: hasMore ? page + 1 : null,
-      };
-    } catch (error) {
-      logger.error("EventReadService.getEventsPage", error);
-      return {
-        items: [],
-        totalCount: 0,
-        hasMore: false,
-        nextPage: null,
-      };
+    // Busca sem caractere pesquisável (ex.: "___", "%%%", ";--") saneia
+    // para vazio: consultar sem o filtro devolveria todos os eventos
+    // como se fossem resultado da busca. Vazio honesto, sem consultar.
+    const search = input.search?.trim() ? sanitizeForILike(input.search) : null;
+    if (search === "") {
+      return { items: [], totalCount: 0, hasMore: false, nextPage: null };
     }
+
+    let query = eventsDb
+      .from<EventRowWithLegacyCity>("events")
+      .select("*", { count: "exact" });
+
+    query = applyFilters(query, input);
+
+    if (search) {
+      query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%,location.ilike.%${search}%`);
+    }
+
+    const { sortBy, ascending } = resolveEventSort(input);
+    query = query.order(sortBy, { ascending }).range(from, to);
+
+    const { data, count, error } = await query;
+    if (error) throw error;
+
+    const items = assertEventRows(data).map(mapEventRow);
+    const totalCount = assertExactEventCount(count);
+    const hasMore = from + items.length < totalCount;
+
+    return {
+      items,
+      totalCount,
+      hasMore,
+      nextPage: hasMore ? page + 1 : null,
+    };
   }
 
   async getByBounds(
@@ -272,94 +285,78 @@ export class EventReadService {
     const { limit = 200, statuses = DEFAULT_BOUNDS_STATUSES, territoryFilter } = options;
     const effectiveStatuses = statuses.length > 0 ? statuses : DEFAULT_BOUNDS_STATUSES;
 
-    try {
-      let query = eventsDb
-        .from<EventRowWithLegacyCity>("events")
-        .select("*")
-        .not("latitude", "is", null)
-        .not("longitude", "is", null)
-        .gte("latitude", south)
-        .lte("latitude", north)
-        .gte("longitude", west)
-        .lte("longitude", east);
+    let query = eventsDb
+      .from<EventRowWithLegacyCity>("events")
+      .select("*")
+      .not("latitude", "is", null)
+      .not("longitude", "is", null)
+      .gte("latitude", south)
+      .lte("latitude", north)
+      .gte("longitude", west)
+      .lte("longitude", east);
 
-      query = applyFilters(query, {
-        statuses: effectiveStatuses,
-        territoryFilter,
-      })
-        .order("date", { ascending: true })
-        .limit(clampEventLimit(limit, 200));
+    query = applyFilters(query, {
+      statuses: effectiveStatuses,
+      territoryFilter,
+    })
+      .order("date", { ascending: true })
+      .limit(clampEventLimit(limit, 200));
 
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data ?? []).map(mapEventRow);
-    } catch (error) {
-      logger.error("EventReadService.getByBounds", error);
-      return [];
-    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return assertEventRows(data).map(mapEventRow);
   }
 
   async getEventsByOrganizerProfile(profileId: string, limit = 20): Promise<PublicEvent[]> {
-    try {
-      const { data, error } = await eventsDb
-        .from<EventRowWithLegacyCity>("events")
-        .select("*")
-        .eq("organizer_profile_id", profileId)
-        .order("created_at", { ascending: false })
-        .limit(clampEventLimit(limit, 20));
+    const { data, error } = await eventsDb
+      .from<EventRowWithLegacyCity>("events")
+      .select("*")
+      .eq("organizer_profile_id", profileId)
+      .order("created_at", { ascending: false })
+      .limit(clampEventLimit(limit, 20));
 
-      if (error) throw error;
-      return (data ?? []).map(mapEventRow);
-    } catch (error) {
-      logger.error("EventReadService.getEventsByOrganizerProfile", error);
-      return [];
-    }
+    if (error) throw error;
+    return assertEventRows(data).map(mapEventRow);
   }
 
+  /**
+   * SSOT erro != vazio (onda 288B, resíduo 287B): getEvents/getByBounds/
+   * getEventsByOrganizerProfile/getRecentEvents e os counts propagam
+   * falha de leitura — nunca []/0 ("nenhum evento"/"total zero" falsos).
+   * Vazio/zero só quando a consulta responde vazia. Consumidores tratam:
+   * calendário/dashboard/relacionados mostram alerta + retry com stale
+   * preservado; getByBounds/recentes/counts não têm consumidor UI hoje,
+   * mas a fachada não mascara a falha.
+   */
   async getTotalEventsCount(): Promise<number> {
-    try {
-      const { count, error } = await eventsDb
-        .from<EventRowWithLegacyCity>("events")
-        .select("*", { count: "exact", head: true });
+    const { count, error } = await eventsDb
+      .from<EventRowWithLegacyCity>("events")
+      .select("*", { count: "exact", head: true });
 
-      if (error) throw error;
-      return sanitizeEventCount(count);
-    } catch (error) {
-      logger.error("EventReadService.getTotalEventsCount", error);
-      return 0;
-    }
+    if (error) throw error;
+    return assertExactEventCount(count);
   }
 
   async getRecentEvents(limit = 10): Promise<PublicEvent[]> {
-    try {
-      const { data, error } = await eventsDb
-        .from<EventRowWithLegacyCity>("events")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(clampEventLimit(limit, 20));
+    const { data, error } = await eventsDb
+      .from<EventRowWithLegacyCity>("events")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(clampEventLimit(limit, 20));
 
-      if (error) throw error;
-      return (data ?? []).map(mapEventRow);
-    } catch (error) {
-      logger.error("EventReadService.getRecentEvents", error);
-      return [];
-    }
+    if (error) throw error;
+    return assertEventRows(data).map(mapEventRow);
   }
 
   async getEventsCreatedInPeriod(startDate: Date, endDate: Date): Promise<number> {
-    try {
-      const { count, error } = await eventsDb
-        .from<EventRowWithLegacyCity>("events")
-        .select("*", { count: "exact", head: true })
-        .gte("created_at", startDate.toISOString())
-        .lte("created_at", endDate.toISOString());
+    const { count, error } = await eventsDb
+      .from<EventRowWithLegacyCity>("events")
+      .select("*", { count: "exact", head: true })
+      .gte("created_at", startDate.toISOString())
+      .lte("created_at", endDate.toISOString());
 
-      if (error) throw error;
-      return sanitizeEventCount(count);
-    } catch (error) {
-      logger.error("EventReadService.getEventsCreatedInPeriod", error);
-      return 0;
-    }
+    if (error) throw error;
+    return assertExactEventCount(count);
   }
 }
 

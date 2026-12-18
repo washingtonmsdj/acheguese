@@ -1,6 +1,7 @@
 import type { PublicEvent } from "@/core/community-events";
 import type { Event, EventCategory, EventFAQ, EventGalleryItem, EventScheduleItem } from "../types";
 import { isEventCategory } from "../constants";
+import { derivePublicEventPhase } from "@/core/community-events/eventFreshness";
 import { normalizePersistedTextEncoding } from "@/shared/utils/textEncodingRepair";
 
 function toEventCategory(category?: string): EventCategory {
@@ -16,20 +17,18 @@ function toEventType(type?: string | null): Event["type"] {
   return "presencial";
 }
 
-function toPresentationStatus(status: PublicEvent["status"]): Event["status"] {
-  switch (status) {
-    case "ongoing":
-      return "em_andamento";
-    case "completed":
-      return "finalizado";
-    case "cancelled":
-      return "cancelado";
-    case "unknown":
-      return "rascunho";
-    case "upcoming":
-    default:
-      return "publicado";
-  }
+function toPresentationStatus(
+  input: Pick<PublicEvent, "date" | "end_date" | "status">,
+): Event["status"] {
+  if (input.status === "completed") return "finalizado";
+  if (input.status === "cancelled") return "cancelado";
+  if (input.status === "unknown") return "rascunho";
+  // Fase derivada do relógio (SSOT eventFreshness): sem writer de
+  // upcoming->ongoing, o rótulo persistido não diz se já começou.
+  const phase = derivePublicEventPhase(input);
+  if (phase === "ongoing") return "em_andamento";
+  if (phase === "ended") return "finalizado";
+  return "publicado";
 }
 
 function readStringRecord(value: unknown): Record<string, unknown> {
@@ -120,7 +119,10 @@ export function mapCommunityEventToEvent(input: PublicEvent): Event {
   const features = readStringRecord(input.features);
   const capacity = input.max_participants ?? undefined;
   const price = input.price ?? 0;
-  const isFree = input.is_free ?? price === 0;
+  // Gratuito só com evidência explícita: is_free=true ou preço gravado 0.
+  // is_free/preço ausentes (null) é desconhecido — nunca vira "Gratuito"
+  // nem inscrição gratuita selecionável (fail-closed).
+  const isFree = input.is_free === true || (input.is_free == null && input.price === 0);
   const gallery = mapGallery(input.gallery);
   const schedule = mapSchedule(input.schedule);
   const faq = mapFaq(input.faq);
@@ -139,7 +141,7 @@ export function mapCommunityEventToEvent(input: PublicEvent): Event {
     category: toEventCategory(input.category),
     tags: input.tags ?? undefined,
     type: toEventType(input.location_type),
-    status: toPresentationStatus(input.status),
+    status: toPresentationStatus(input),
     start_date: input.date,
     end_date: input.end_date ?? undefined,
     timezone: input.timezone ?? "America/Sao_Paulo",

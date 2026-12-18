@@ -82,9 +82,9 @@ describe("community Events canonical owner", () => {
     );
     const migration = read("supabase/migrations/20260905150847_revoke_direct_event_participant_mutations_g6.sql");
 
-    expect(mutationService).toContain('invokeEventRpc<EventJoinResult>("joinEvent"');
-    expect(mutationService).toContain('invokeEventRpc<EventLeaveResult>("leaveEvent"');
-    expect(mutationService).toContain('invokeEventRpc<EventCheckInResult>("checkInEvent"');
+    expect(mutationService).toContain('invokeEventRpc<Partial<EventJoinResult>>("joinEvent"');
+    expect(mutationService).toContain('invokeEventRpc<Partial<EventLeaveResult>>("leaveEvent"');
+    expect(mutationService).toContain('invokeEventRpc<Partial<EventCheckInResult>>("checkInEvent"');
     expect(mutationService).not.toMatch(/\.from\("event_participants"\)[\s\S]{0,240}\.(?:insert|update|delete)\(/);
     expect(migration).toContain("REVOKE INSERT, UPDATE, DELETE");
     expect(migration).toContain("ON TABLE public.event_participants");
@@ -183,11 +183,14 @@ describe("community Events canonical owner", () => {
     );
 
     expect(freshness).toContain("isEventCurrentOrFuture");
+    expect(freshness).toContain("derivePublicEventPhase");
+    // Janela temporal (predicado + cláusulas da query) vive só no SSOT;
+    // o read service apenas aplica as cláusulas geradas.
+    expect(freshness).toContain("buildActiveEventFreshnessClauses");
+    expect(freshness).toContain("end_date.gte");
     expect(readService).toContain("applyActiveStatusFreshness");
-    expect(readService).toContain("status.eq.upcoming");
-    expect(readService).toContain("status.eq.ongoing");
-    expect(readService).toContain("end_date.gte");
-    expect(linkEligibility).toContain("isEventCurrentOrFuture(event)");
+    expect(readService).toContain("buildActiveEventFreshnessClauses");
+    expect(linkEligibility).toContain("getPublicEventByIdStrict(eventId)");
   });
 
 
@@ -228,7 +231,7 @@ describe("community Events canonical owner", () => {
     );
     // Favoritos leem o evento salvo e particionam ativo/encerrado em vez de
     // esconder encerrados atras do filtro publico de frescor.
-    expect(favorites).toContain("eventRuntimeService.getEventById(eventId)");
+    expect(favorites).toContain("eventRuntimeService.getEventByIdStrict(eventId)");
     expect(favorites).toContain("partitionFavoriteEvents(favoriteEvents)");
     expect(calendar).toContain("Nenhum evento publicado neste período");
   });

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Loader2,
+  RefreshCw,
   Send,
   Shield,
 } from "lucide-react";
@@ -93,13 +94,21 @@ export function PublishPermissionBanner({
   permissionMessage,
   businessName,
   empresaFallback,
+  retryable = false,
+  isRetrying = false,
+  onRetry,
 }: {
   canPublish: boolean;
   isLoadingPermission: boolean;
   permissionMessage: string;
   businessName?: string | null;
   empresaFallback?: string;
+  /** Falha de leitura (UNKNOWN): não é bloqueio decidido — oferece retry. */
+  retryable?: boolean;
+  isRetrying?: boolean;
+  onRetry?: () => void;
 }) {
+  const showRetry = !isLoadingPermission && !canPublish && retryable && !!onRetry;
   return (
     <div className="max-w-3xl mx-auto w-full px-4 pt-4">
       <div
@@ -119,11 +128,35 @@ export function PublishPermissionBanner({
               ? "Validando permissão para publicar..."
               : canPublish
                 ? "Publicação liberada"
-                : "Publicação bloqueada"}
+                : retryable
+                  ? "Não foi possível validar a permissão"
+                  : "Publicação bloqueada"}
           </p>
           <p className="text-xs text-muted-foreground">
             {isLoadingPermission ? "Aguarde a validação do perfil/empresa." : permissionMessage}
           </p>
+          {showRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-lg"
+              onClick={onRetry}
+              disabled={isRetrying}
+            >
+              {isRetrying ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  Validando...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                  Tentar novamente
+                </>
+              )}
+            </Button>
+          )}
           {!isLoadingPermission && canPublish && (
             <p className="text-[11px] text-muted-foreground">
               Perfil ativo selecionado {" • "} Empresa:{" "}

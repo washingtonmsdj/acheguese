@@ -40,6 +40,9 @@ export function EventCheckin({ event }: EventCheckinProps) {
   const [showCertificate, setShowCertificate] = useState(false);
   const [showQRCode, setShowQRCode] = useState(false);
   const [isLoadingCheckin, setIsLoadingCheckin] = useState(false);
+  // Erro de carga != sem check-in (onda 283B).
+  const [checkinStatusError, setCheckinStatusError] = useState(false);
+  const [checkinRetry, setCheckinRetry] = useState(0);
   const { toast } = useToast();
   const { activeProfile } = useSessionContext();
 
@@ -52,18 +55,23 @@ export function EventCheckin({ event }: EventCheckinProps) {
         if (mounted) {
           setIsCheckedIn(false);
           setCheckinTime('');
+          setCheckinStatusError(false);
         }
         return;
       }
 
-      const checkedInAt = await eventRuntimeService.getCheckInStatus(
-        event.id,
-        activeProfile.id
-      );
-
-      if (mounted) {
-        setIsCheckedIn(Boolean(checkedInAt));
-        setCheckinTime(checkedInAt ?? '');
+      try {
+        const checkedInAt = await eventRuntimeService.getCheckInStatus(
+          event.id,
+          activeProfile.id
+        );
+        if (mounted) {
+          setIsCheckedIn(Boolean(checkedInAt));
+          setCheckinTime(checkedInAt ?? '');
+          setCheckinStatusError(false);
+        }
+      } catch {
+        if (mounted) setCheckinStatusError(true);
       }
     }
 
@@ -72,7 +80,7 @@ export function EventCheckin({ event }: EventCheckinProps) {
     return () => {
       mounted = false;
     };
-  }, [event.id, activeProfile?.id]);
+  }, [event.id, activeProfile?.id, checkinRetry]);
 
   // Generate QR Code
   const generateQRCode = async () => {
@@ -126,7 +134,11 @@ export function EventCheckin({ event }: EventCheckinProps) {
       setQrCodeUrl(qr);
       setShowQRCode(true);
     } catch (error) {
-      console.error('Failed to generate QR code:', error);
+      toast({
+        title: 'Falha ao gerar QR Code',
+        description: getFriendlyErrorMessage(error, 'Nao foi possivel gerar o QR de check-in.'),
+        variant: 'destructive',
+      });
     }
   };
 
@@ -233,13 +245,32 @@ Achegue-se - Plataforma de Eventos
           <p className="mb-4 text-sm text-muted-foreground">
             Faça o check-in no evento para confirmar sua presença e receber seu certificado de participação.
           </p>
+          {checkinStatusError && (
+            <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
+              <p className="text-sm font-semibold text-destructive">
+                Nao foi possivel verificar seu check-in
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Isso nao significa que o check-in nao tenha sido feito.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => setCheckinRetry((value) => value + 1)}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          )}
 
           <div className="space-y-3">
             <Button
               onClick={generateQRCode}
               className="w-full gap-2"
               size="lg"
-              disabled={isLoadingCheckin}
+              disabled={isLoadingCheckin || checkinStatusError}
             >
               <QrCode className="h-5 w-5" />
               Gerar QR Code para Check-in
@@ -250,7 +281,7 @@ Achegue-se - Plataforma de Eventos
               variant="outline"
               className="w-full gap-2"
               size="lg"
-              disabled={isLoadingCheckin}
+              disabled={isLoadingCheckin || checkinStatusError}
             >
               <CheckCircle className="h-5 w-5" />
               {isLoadingCheckin ? 'Confirmando...' : 'Fazer Check-in Manual'}
@@ -354,7 +385,7 @@ Achegue-se - Plataforma de Eventos
                     onClick={handleCheckin}
                     className="w-full gap-2"
                     size="lg"
-                    disabled={isLoadingCheckin}
+                    disabled={isLoadingCheckin || checkinStatusError}
                   >
                     <CheckCircle className="h-5 w-5" />
                     {isLoadingCheckin ? 'Confirmando...' : 'Confirmar Check-in'}

@@ -12,6 +12,10 @@ import { useSessionContext } from "@/core/session";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { classifiedUrlService, getClassifiedById, updateClassified } from "@/core/classifieds/services";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  isClassifiedOwnerStatus,
+  type ClassifiedStatusValue,
+} from "@/core/classifieds/constants/statuses";
 
 export default function EditarClassificadoPage() {
   const { id } = useParams<{ id: string }>();
@@ -24,9 +28,9 @@ export default function EditarClassificadoPage() {
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState("");
   const [condition, setCondition] = useState("");
-  const [status, setStatus] = useState<"active" | "inactive" | "sold">("active");
+  const [status, setStatus] = useState<ClassifiedStatusValue>("active");
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["classified-edit", id],
     queryFn: async () => {
       if (!id) {
@@ -44,7 +48,7 @@ export default function EditarClassificadoPage() {
     setPrice(String(data.price ?? ""));
     setCategory(data.category || "");
     setCondition(data.condition || "");
-    setStatus((data.status as "active" | "inactive" | "sold") || "active");
+    setStatus(data.status);
   }, [data]);
 
   const mutation = useMutation({
@@ -59,7 +63,11 @@ export default function EditarClassificadoPage() {
         price: price.trim() === "" ? null : Number(price),
         category: category.trim(),
         condition: condition.trim(),
-        status,
+        // Onda 293B: pending/rejected é da moderação — não envia status
+        // (preserva a decisão e permite editar o conteúdo); status do
+        // dono vai normalmente. Antes o select exibia "Ativo" para
+        // pending e salvar ou quebrava ou autoaprovava.
+        status: isClassifiedOwnerStatus(status) ? status : undefined,
       });
     },
     onSuccess: (updatedClassified) => {
@@ -89,11 +97,32 @@ export default function EditarClassificadoPage() {
     );
   }
 
-  if (error || !data) {
+  // Onda 285B: erro de leitura (com retry) nao e anuncio inexistente
+  // (getClassifiedById devolve null so para nao-encontrado).
+  if (error && !data) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-8 space-y-3" role="alert">
+        <h1 className="text-2xl font-bold">Editar classificado</h1>
+        <p className="text-sm text-destructive">
+          Não foi possível carregar o anúncio. Tente novamente em instantes.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void refetch()}>Tentar novamente</Button>
+          <Button variant="outline" onClick={() => navigate(appUrls.classifieds.list)}>
+            Voltar para classificados
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-3">
         <h1 className="text-2xl font-bold">Editar classificado</h1>
-        <p className="text-sm text-destructive">Não foi possível carregar o anúncio.</p>
+        <p className="text-sm text-muted-foreground">
+          Anúncio não encontrado. Ele pode ter sido removido.
+        </p>
         <Button variant="outline" onClick={() => navigate(appUrls.classifieds.list)}>
           Voltar para classificados
         </Button>
@@ -170,13 +199,21 @@ export default function EditarClassificadoPage() {
               <select
                 id="status"
                 value={status}
-                onChange={(event) => setStatus(event.target.value as "active" | "inactive" | "sold")}
-                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                onChange={(event) => setStatus(event.target.value as ClassifiedStatusValue)}
+                disabled={!isClassifiedOwnerStatus(status)}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm disabled:opacity-60"
               >
                 <option value="active">Ativo</option>
                 <option value="inactive">Inativo</option>
                 <option value="sold">Vendido</option>
+                <option value="pending">Em análise (moderação)</option>
+                <option value="rejected">Rejeitado (moderação)</option>
               </select>
+              {!isClassifiedOwnerStatus(status) && (
+                <p className="text-xs text-muted-foreground">
+                  Status definido pela moderação — editar o conteúdo não o altera.
+                </p>
+              )}
             </div>
           </div>
 

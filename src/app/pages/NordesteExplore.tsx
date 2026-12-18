@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { areaPath, type AreaSlug } from "./nordeste/areas";
-import { daysUntil, upcomingAgenda } from "./nordeste/agendaData";
+import { daysUntilEvent, useAgendaEvents } from "./nordeste/useAgendaEvents";
 import { SERVICE_PLACES_COUNT, VERIFIED_BUSINESSES_COUNT } from "./nordeste/directoryUtils";
 import { TOTAL_COMPLEXO } from "./nordeste/populationData";
 import { BUSINESSES } from "./nordeste/territoryContent";
@@ -20,8 +20,14 @@ function whenLabel(days: number): string {
 }
 
 function weekdayDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "short" }).replace(".", "");
+  return new Date(iso)
+    .toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "2-digit",
+      month: "short",
+      timeZone: "America/Sao_Paulo",
+    })
+    .replace(".", "");
 }
 
 const Arrow = () => (
@@ -46,8 +52,12 @@ export function ExploreSection() {
     const t = window.setInterval(() => setNow(new Date()), 60000);
     return () => window.clearInterval(t);
   }, []);
-  const next = upcomingAgenda()[0];
-  const days = next ? daysUntil(next.date, now) : null;
+  // Próximo evento real da agenda; carregando/erro/vazio caem no tile
+  // genérico, sem inventar um "próximo" que não foi lido da fonte.
+  const { data: agendaEvents } = useAgendaEvents();
+  const next = agendaEvents?.[0];
+  const days = next ? daysUntilEvent(next.date, now) : null;
+  const nextPlace = next?.venue_name?.trim() || next?.location?.trim();
 
   return (
     <section id="explorar" className="nh-section nh-explore" aria-labelledby="nh-explore-title">
@@ -84,7 +94,7 @@ export function ExploreSection() {
                 <span className="nh-bento-title nh-bento-title--lg">{next.title}</span>
                 <span className="nh-bento-text">
                   {weekdayDate(next.date)}
-                  {next.place ? ` · ${next.place}` : ""}
+                  {nextPlace ? ` · ${nextPlace}` : ""}
                 </span>
               </>
             ) : (

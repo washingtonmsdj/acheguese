@@ -4,24 +4,36 @@ import { Helmet } from 'react-helmet-async';
 import { BarChart3, Home } from 'lucide-react';
 import { EventAnalyticsCard } from '../components/EventAnalyticsCard';
 import { EventNotFound } from '../components/EventNotFound';
+import { EventsReadErrorBanner } from '../components/EventsReadErrorBanner';
 import { eventRuntimeService } from '@/core/community-events';
 import { mapCommunityEventToEvent } from '../utils/eventAdapters';
 
 export default function EventsOrganizerAnalyticsPage() {
   const { eventId } = useParams<{ eventId: string }>();
 
-  const { data: event, isLoading } = useQuery({
+  const { data: event, isLoading, isError, refetch } = useQuery({
     queryKey: ['events-organizer-analytics', eventId],
     enabled: Boolean(eventId),
     queryFn: async () => {
       if (!eventId) return null;
-      const row = await eventRuntimeService.getEventById(eventId);
+      // Strict (onda 292B, resíduo 286B/289B): erro de leitura propaga;
+      // null é só não-encontrado — nunca 'Evento nao encontrado' falso.
+      const row = await eventRuntimeService.getEventByIdStrict(eventId);
       return row ? mapCommunityEventToEvent(row) : null;
     },
   });
 
   if (isLoading) {
     return <div className="min-h-[30vh] animate-pulse bg-muted/30" />;
+  }
+
+  if (!event && isError) {
+    return (
+      <EventsReadErrorBanner
+        message="Nao foi possivel carregar o evento para analytics."
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   if (!event) {
@@ -60,6 +72,14 @@ export default function EventsOrganizerAnalyticsPage() {
             </div>
           </div>
         </div>
+
+        {isError && (
+          <EventsReadErrorBanner
+            message="Nao foi possivel atualizar o evento para analytics."
+            hasStaleData
+            onRetry={() => void refetch()}
+          />
+        )}
 
         <section className="py-6">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">

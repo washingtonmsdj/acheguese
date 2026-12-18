@@ -38,6 +38,7 @@ import {
   EventsOrganizerStatsSection,
 } from './EventsOrganizerDashboardSections';
 import { eventPublicRoutes } from '@/core/community-events/routes/eventPublicRoutes';
+import { EventsReadErrorBanner } from '../components/EventsReadErrorBanner';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export default function EventsOrganizerDashboard() {
@@ -50,6 +51,8 @@ export default function EventsOrganizerDashboard() {
   const [statusFilter, setStatusFilter] = useState<EventStatus | 'all'>('all');
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [participantsLoading, setParticipantsLoading] = useState(false);
+  // Erro de carga != nenhum participante (onda 283B).
+  const [participantsError, setParticipantsError] = useState(false);
   const [checkInLoadingProfileId, setCheckInLoadingProfileId] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedEventTitle, setSelectedEventTitle] = useState('');
@@ -66,7 +69,11 @@ export default function EventsOrganizerDashboard() {
 
   const [participants, setParticipants] = useState<OrganizerParticipant[]>([]);
 
-  const { data: organizerEvents = [] } = useQuery({
+  const {
+    data: organizerEvents = [],
+    isError: isOrganizerEventsError,
+    refetch: refetchOrganizerEvents,
+  } = useQuery({
     queryKey: ['events-organizer-dashboard', activeProfile?.id],
     enabled: Boolean(activeProfile?.id),
     queryFn: async () => {
@@ -266,6 +273,7 @@ export default function EventsOrganizerDashboard() {
     setSelectedEventId(eventId);
     setSelectedEventTitle(eventTitle);
     setParticipants([]);
+    setParticipantsError(false);
 
     try {
       const rows = await eventRuntimeService.getEventParticipants(eventId);
@@ -280,6 +288,13 @@ export default function EventsOrganizerDashboard() {
         };
       });
       setParticipants(mapped.filter((item) => item.id));
+    } catch (error) {
+      setParticipantsError(true);
+      toast({
+        title: 'Falha ao carregar participantes',
+        description: getFriendlyErrorMessage(error, 'Nao foi possivel carregar os participantes.'),
+        variant: 'destructive',
+      });
     } finally {
       setParticipantsLoading(false);
     }
@@ -564,27 +579,42 @@ export default function EventsOrganizerDashboard() {
           </div>
         </div>
 
-        <EventsOrganizerStatsSection stats={stats} />
+        {isOrganizerEventsError && (
+          <EventsReadErrorBanner
+            message="Não foi possível carregar seus eventos. As estatísticas e a lista abaixo não refletem o estado atual."
+            hasStaleData={organizerEvents.length > 0}
+            onRetry={() => {
+              void refetchOrganizerEvents();
+            }}
+          />
+        )}
 
-        <EventsOrganizerFiltersSection
-          onExportData={handleExportData}
-          search={search}
-          setSearch={setSearch}
-          setStatusFilter={setStatusFilter}
-          statusFilter={statusFilter}
-        />
+        {/* Erro sem dados anteriores: stats 0/lista vazia seriam sucesso falso. */}
+        {!(isOrganizerEventsError && organizerEvents.length === 0) && (
+          <>
+            <EventsOrganizerStatsSection stats={stats} />
 
-        <EventsOrganizerListSection
-          events={filteredEvents}
-          onCreateEvent={handleCreateEvent}
-          onDeleteEvent={handleDeleteEvent}
-          onDuplicateEvent={handleDuplicateEvent}
-          onEditEvent={handleEditEvent}
-          onViewAnalytics={handleViewAnalytics}
-          onViewEvent={handleViewEvent}
-          onViewParticipants={handleViewParticipants}
-          search={search}
-        />
+            <EventsOrganizerFiltersSection
+              onExportData={handleExportData}
+              search={search}
+              setSearch={setSearch}
+              setStatusFilter={setStatusFilter}
+              statusFilter={statusFilter}
+            />
+
+            <EventsOrganizerListSection
+              events={filteredEvents}
+              onCreateEvent={handleCreateEvent}
+              onDeleteEvent={handleDeleteEvent}
+              onDuplicateEvent={handleDuplicateEvent}
+              onEditEvent={handleEditEvent}
+              onViewAnalytics={handleViewAnalytics}
+              onViewEvent={handleViewEvent}
+              onViewParticipants={handleViewParticipants}
+              search={search}
+            />
+          </>
+        )}
       </div>
 
       <Dialog open={participantsOpen} onOpenChange={setParticipantsOpen}>
@@ -594,6 +624,22 @@ export default function EventsOrganizerDashboard() {
           </DialogHeader>
           {participantsLoading ? (
             <p className="text-sm text-muted-foreground">Carregando participantes...</p>
+          ) : participantsError ? (
+            <div className="space-y-3">
+              <p className="text-sm text-destructive">
+                Nao foi possivel carregar os participantes deste evento.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  selectedEventId &&
+                  void handleViewParticipants(selectedEventId, selectedEventTitle)
+                }
+              >
+                Tentar novamente
+              </Button>
+            </div>
           ) : participants.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhum participante inscrito ainda.</p>
           ) : (

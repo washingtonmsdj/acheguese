@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicEvent } from "@/core/community-events";
 import { mapCommunityEventToEvent } from "./eventAdapters";
 
@@ -18,6 +18,20 @@ const baseCommunityEvent: PublicEvent = {
 };
 
 describe("mapCommunityEventToEvent", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows em_andamento for a started event still labelled upcoming", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-20T20:00:00.000Z"));
+    const event = mapCommunityEventToEvent({
+      ...baseCommunityEvent,
+      end_date: "2026-05-20T22:00:00.000Z",
+    });
+    expect(event.status).toBe("em_andamento");
+  });
+
   it("normalizes legacy replacement characters before the event reaches the UI", () => {
     const event = mapCommunityEventToEvent(baseCommunityEvent);
 

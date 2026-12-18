@@ -3,8 +3,10 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { ClassifiedsService } from "@/core/classifieds/services";
-import type { ClassificadoWithVendedor } from "@/core/classifieds/hooks/useClassificados";
+import {
+  ClassifiedsService,
+  mapToClassificadoList,
+} from "@/core/classifieds/services";
 
 export function useSellerAds(sellerId: string | undefined, excludeId?: string) {
   const query = useQuery({
@@ -12,35 +14,20 @@ export function useSellerAds(sellerId: string | undefined, excludeId?: string) {
     queryFn: async () => {
       if (!sellerId) return [];
       const data = await ClassifiedsService.queries.getClassifiedsBySeller(sellerId);
-      return data
-        .filter((item) => item.id !== excludeId)
-        .map((item) => ({
-          id: item.id,
-          public_id: item.public_id || '',
-          slug: item.slug || '',
-          titulo: item.title,
-          descricao: item.description,
-          preco: item.price,
-          categoria: item.category,
-          fotos: item.photos,
-          status: item.is_active ? "active" : "inactive",
-          bairro: item.territory.name,
-          created_at: item.created_at,
-          geographic_path: item.territory.geographic_path,
-          category_slug: item.category_slug,
-          subcategory_slug: item.subcategory_slug,
-          vendedor: {
-            id: item.seller_id,
-            nome: item.seller_name || "",
-            avatar_url: item.seller_avatar || null,
-          },
-        })) as ClassificadoWithVendedor[];
+      // Mapper SSOT (onda 295B) + cache por vendedor (onda 297B):
+      // lista completa no cache, exclusao do atual na leitura —
+      // excluir no queryFn servia a exclusao anterior ao navegar
+      // entre anuncios do mesmo vendedor.
+      return mapToClassificadoList(data);
     },
     enabled: !!sellerId,
   });
 
   return {
-    sellerAds: query.data || [],
+    sellerAds: (query.data || []).filter((item) => item.id !== excludeId),
     isLoading: query.isLoading,
+    // Onda 280: erro nao e "vendedor sem outros anuncios".
+    error: query.error,
+    refetch: query.refetch,
   };
 }

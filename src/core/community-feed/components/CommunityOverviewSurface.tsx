@@ -856,6 +856,41 @@ function ModuleNavLink({
   );
 }
 
+// Erro != vazio (onda 287B, consumidor do getEventsPage que passou a
+// propagar falha): falha de leitura mostra alerta + retry, nunca
+// "nenhum evento". Com lista ja carregada, a lista fica e o alerta avisa
+// que ela pode estar desatualizada.
+function CommunityEventsErrorState({
+  hasEvents,
+  isRetrying,
+  onRetry,
+}: {
+  hasEvents: boolean;
+  isRetrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+    >
+      <span>
+        {hasEvents
+          ? "Não foi possível atualizar os eventos. A lista pode estar desatualizada."
+          : "Não foi possível carregar os eventos. Isso não significa que não há eventos."}
+      </span>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={isRetrying}
+        className="shrink-0 rounded-full border border-destructive/40 px-3 py-1 text-xs font-semibold transition-colors hover:bg-destructive/15 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isRetrying ? "Tentando..." : "Tentar novamente"}
+      </button>
+    </div>
+  );
+}
+
 function EmptyCommunityState({
   icon: Icon,
   title,
@@ -1116,7 +1151,13 @@ export function CommunityOverviewSurface({
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: eventsPreviewPage, isLoading: loadingEventsPreview } = useQuery(
+  const {
+    data: eventsPreviewPage,
+    isLoading: loadingEventsPreview,
+    isError: eventsPreviewError,
+    isRefetching: refetchingEventsPreview,
+    refetch: refetchEventsPreview,
+  } = useQuery(
     {
       queryKey: ["community-overview", "events-preview", filterKey],
       queryFn: () =>
@@ -1167,6 +1208,11 @@ export function CommunityOverviewSurface({
   const displayGastronomy = gastronomy;
   const displayEvents = previewEvents;
   const displayEventsTotal = eventsPreviewTotal;
+  const displayEventsError = eventsPreviewError;
+  const displayRetryingEvents = refetchingEventsPreview;
+  const displayRetryEvents = useCallback(() => {
+    void refetchEventsPreview();
+  }, [refetchEventsPreview]);
   const displayGroups = previewGroups;
   const displayPostCount = displayPosts.length;
   const displayLoadingFeed = isLoading;
@@ -2228,20 +2274,31 @@ export function CommunityOverviewSurface({
                     />
                   ))}
                 </div>
-              ) : displayEvents.length > 0 ? (
-                <div className="space-y-2">
-                  {displayEvents.map((event) => (
-                    <EventPreviewItem key={event.id} event={event} />
-                  ))}
-                </div>
               ) : (
-                <EmptyCommunityState
-                  icon={CalendarDays}
-                  title="Nenhum evento público nesta comunidade"
-                  description="Quando eventos aprovados existirem para este território, eles aparecem aqui em modo de leitura."
-                  ctaHref={fullEventsEnabled ? moduleUrls.events : undefined}
-                  ctaLabel={fullEventsEnabled ? "Abrir eventos" : undefined}
-                />
+                <>
+                  {displayEventsError ? (
+                    <CommunityEventsErrorState
+                      hasEvents={displayEvents.length > 0}
+                      isRetrying={displayRetryingEvents}
+                      onRetry={displayRetryEvents}
+                    />
+                  ) : null}
+                  {displayEvents.length > 0 ? (
+                    <div className="space-y-2">
+                      {displayEvents.map((event) => (
+                        <EventPreviewItem key={event.id} event={event} />
+                      ))}
+                    </div>
+                  ) : displayEventsError ? null : (
+                    <EmptyCommunityState
+                      icon={CalendarDays}
+                      title="Nenhum evento público nesta comunidade"
+                      description="Quando eventos aprovados existirem para este território, eles aparecem aqui em modo de leitura."
+                      ctaHref={fullEventsEnabled ? moduleUrls.events : undefined}
+                      ctaLabel={fullEventsEnabled ? "Abrir eventos" : undefined}
+                    />
+                  )}
+                </>
               )}
             </SurfacePanel>
 

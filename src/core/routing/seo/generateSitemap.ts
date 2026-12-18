@@ -11,7 +11,7 @@ import {
   SUPPORT_PATH,
   TERMS_OF_SERVICE_PATH,
 } from '@/shared/constants/legal';
-import { APP_MODULE_SLUGS, buildAppModulePath } from '@/shared/config/moduleSlugs';
+import { AGENDA_PUBLIC_PATH, APP_MODULE_SLUGS, buildAppModulePath } from '@/shared/config/moduleSlugs';
 import { territorialGroupService, type TerritorialGroupWithMembers } from '@/core/territorial';
 import {
   MODULE_SLUGS,
@@ -138,10 +138,8 @@ const TERRITORY_SITEMAP_MODULES: readonly TerritorySitemapModule[] = [
     surface: 'community',
     buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.community, territoryPath),
   },
-  {
-    surface: 'events',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.events, territoryPath),
-  },
+  // events fora do territorial: /<territorio>/eventos nao tem rota montada;
+  // o destino vivo /agenda entra em PORTAL_TOP_LEVEL_PAGES.
   {
     surface: 'jobs',
     buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.jobs, territoryPath),
@@ -172,7 +170,7 @@ const PORTAL_TOP_LEVEL_PAGES: readonly {
   { surface: 'business', path: '/comercio', priority: 0.8 },
   { surface: 'gastronomy', path: '/gastronomia', priority: 0.8 },
   { surface: 'services', path: '/servicos', priority: 0.8 },
-  { surface: 'events', path: '/agenda', priority: 0.7 },
+  { surface: 'events', path: AGENDA_PUBLIC_PATH, priority: 0.7 },
 ];
 
 function normalizeBaseUrl(value: string): string {

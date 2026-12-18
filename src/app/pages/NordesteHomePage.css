@@ -1694,6 +1694,19 @@
 .nh-agenda .nh-card-addr { color: hsl(0 0% 100% / 0.78); }
 .nh-agenda .nh-agenda-date { background: hsl(var(--territory-sun)); color: hsl(var(--territory-sun-ink)); }
 .nh-agenda .nh-agenda-day { color: hsl(var(--territory-sun-ink)); }
+.nh-agenda .nh-empty { border-color: hsl(0 0% 100% / 0.35); color: hsl(0 0% 100% / 0.85); }
+.nh-agenda-retry {
+  margin-top: 0.75rem;
+  border: 1px solid hsl(var(--territory-sun));
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  background: transparent;
+  color: hsl(var(--territory-sun));
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.nh-agenda-retry:disabled { opacity: 0.6; cursor: wait; }
 .nh-page .nh-opps {
   background:
     radial-gradient(52rem 22rem at 100% 100%, hsl(172 40% 82% / 0.55), transparent 70%),

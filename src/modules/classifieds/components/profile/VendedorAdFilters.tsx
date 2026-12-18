@@ -8,20 +8,22 @@ import React from "react";
 import { Filter, X, ArrowUpDown } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { CLASSIFIED_CATEGORIES } from "@/modules/classifieds/constants/categories";
+import {
+  CLASSIFIED_CONDITIONS,
+  matchesClassifiedConditionFilter,
+} from "@/core/classifieds/constants/conditions";
 import { Badge } from "@/shared/components/ui/badge";
 
 export interface AdFilters {
   category: string;
   condition: string;
   priceRange: [number, number] | null;
-  sortBy: 'recent' | 'price_asc' | 'price_desc' | 'relevant';
+  sortBy: 'recent' | 'price_asc' | 'price_desc';
 }
 
 const CONDITIONS = [
   { id: "todos", label: "Todos" },
-  { id: "Novo", label: "Novo" },
-  { id: "Seminovo", label: "Seminovo" },
-  { id: "Usado", label: "Usado" },
+  ...CLASSIFIED_CONDITIONS,
 ] as const;
 
 const PRICE_RANGES = [
@@ -36,7 +38,6 @@ const SORT_OPTIONS = [
   { id: 'recent' as const, label: "Mais recentes" },
   { id: 'price_asc' as const, label: "Menor preço" },
   { id: 'price_desc' as const, label: "Maior preço" },
-  { id: 'relevant' as const, label: "Mais relevantes" },
 ] as const;
 
 interface VendedorAdFiltersProps {
@@ -211,8 +212,8 @@ export function applyAdFilters<T extends {
     if (filters.category !== "todos") {
       if (ad.category.toLowerCase() !== filters.category.toLowerCase()) return false;
     }
-    if (filters.condition !== "todos") {
-      if (ad.condition !== filters.condition) return false;
+    if (!matchesClassifiedConditionFilter(ad.condition, filters.condition)) {
+      return false;
     }
     if (filters.priceRange) {
       const [min, max] = filters.priceRange;
@@ -228,21 +229,19 @@ export function applyAdFilters<T extends {
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
       break;
+    // Sob consulta (price null) não é o mais barato nem o mais caro:
+    // fica por último nas duas direções.
     case 'price_asc':
-      filtered = filtered.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+      filtered = filtered.sort((a, b) =>
+        a.price === null ? (b.price === null ? 0 : 1)
+        : b.price === null ? -1
+        : a.price - b.price);
       break;
     case 'price_desc':
-      filtered = filtered.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
-      break;
-    case 'relevant':
-      // Relevância: combina recência e preço (anúncios mais recentes e mais caros primeiro)
-      filtered = filtered.sort((a, b) => {
-        const dateA = new Date(a.created_at).getTime();
-        const dateB = new Date(b.created_at).getTime();
-        const recencyScore = (dateB - dateA) / (1000 * 60 * 60 * 24); // dias
-        const priceScore = ((b.price ?? 0) - (a.price ?? 0)) / 1000; // normalizado
-        return (recencyScore * 0.6 + priceScore * 0.4);
-      });
+      filtered = filtered.sort((a, b) =>
+        a.price === null ? (b.price === null ? 0 : 1)
+        : b.price === null ? -1
+        : b.price - a.price);
       break;
   }
 

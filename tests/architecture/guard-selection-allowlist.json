@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "tests/architecture": 209,
+  "tests/architecture": 207,
   "tests/security": 262
  },
  "entries": [
@@ -377,10 +377,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "tests/architecture/events-owner-migration.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "tests/architecture/fare-money-ssot.test.ts",
    "reason": "diagnostics-only"
   },
@@ -670,10 +666,6 @@
   },
   {
    "path": "tests/architecture/public-landing-alias-ownership.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/public-launch-cta-hygiene.test.ts",
    "reason": "diagnostics-only"
   },
   {

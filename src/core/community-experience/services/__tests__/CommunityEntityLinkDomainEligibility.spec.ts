@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getTouristPointById: vi.fn(),
   getPostById: vi.fn(),
   getProfessionalById: vi.fn(),
-  getEventById: vi.fn(),
+  getPublicEventByIdStrict: vi.fn(),
   logger: {
     warn: vi.fn(),
   },
@@ -23,7 +23,7 @@ vi.mock("@/core/classifieds/services/classifieds.queries", () => ({
 
 vi.mock("@/core/guide/tourist-points/services/TouristPointQueryService", () => ({
   TouristPointQueryService: {
-    getById: mocks.getTouristPointById,
+    getByIdStrict: mocks.getTouristPointById,
   },
 }));
 
@@ -33,13 +33,13 @@ vi.mock("@/core/posts/services/posts.queries", () => ({
 
 vi.mock("@/core/professional/services/ProfessionalService", () => ({
   ProfessionalService: {
-    getProfessionalById: mocks.getProfessionalById,
+    getProfessionalLinkEligibilitySnapshot: mocks.getProfessionalById,
   },
 }));
 
 vi.mock("@/core/community-events/services/EventReadService", () => ({
   eventsReadService: {
-    getEventById: mocks.getEventById,
+    getPublicEventByIdStrict: mocks.getPublicEventByIdStrict,
   },
 }));
 
@@ -97,22 +97,15 @@ describe("community entity link domain eligibility", () => {
   });
 
   it("allows only upcoming or ongoing events", async () => {
-    const now = Date.now();
-    mocks.getEventById.mockResolvedValue({
-      id: "event-1",
-      status: "ongoing",
-      date: new Date(now - 60 * 60 * 1000).toISOString(),
-      end_date: new Date(now + 60 * 60 * 1000).toISOString(),
-    });
+    // Frescor é julgado por getPublicEventByIdStrict (SSOT): evento
+    // vigente volta não-nulo; inexistente/cancelado/expirado volta null.
+    mocks.getPublicEventByIdStrict.mockResolvedValue({ id: "event-1" });
 
     await expect(
       EventLinkEligibilityService.isCommunityLinkEligible("event-1"),
     ).resolves.toBe(true);
 
-    mocks.getEventById.mockResolvedValue({
-      id: "event-1",
-      status: "cancelled",
-    });
+    mocks.getPublicEventByIdStrict.mockResolvedValue(null);
 
     await expect(
       EventLinkEligibilityService.isCommunityLinkEligible("event-1"),

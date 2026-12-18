@@ -14,6 +14,7 @@ import { motion } from 'framer-motion';
 import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Calendar, Home, List, Map } from 'lucide-react';
 import { EventCalendar } from '../components/EventCalendar';
+import { EventsReadErrorBanner } from '../components/EventsReadErrorBanner';
 import { Button } from '@/shared/components/ui/button';
 import { eventRuntimeService } from '@/core/community-events';
 import { mapCommunityEventToEvent } from '../utils/eventAdapters';
@@ -29,7 +30,11 @@ export default function EventsCalendarPage() {
     territorialContext?.resolved,
     territorialContext?.activeMemberIds,
   );
-  const { data: events = [] } = useQuery({
+  const {
+    data: events = [],
+    isError: isEventsError,
+    refetch: refetchEvents,
+  } = useQuery({
     queryKey: ['events-calendar', territoryFilter],
     queryFn: async () => {
       const rows = await eventRuntimeService.getEvents({
@@ -125,6 +130,16 @@ export default function EventsCalendarPage() {
             </motion.div>
           </div>
         </section>
+
+        {isEventsError && (
+          <EventsReadErrorBanner
+            message="Não foi possível carregar os eventos do calendário."
+            hasStaleData={events.length > 0}
+            onRetry={() => {
+              void refetchEvents();
+            }}
+          />
+        )}
 
         {/* Calendar */}
         <section className="py-12">

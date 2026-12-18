@@ -1,23 +1,67 @@
 /**
- * Agenda do território: só itens com data confirmada.
- * Fonte: space Achegue-se, exportado em 10/12/2026 (curadoria do Muse).
- * Itens com data já passada saem da tela sozinhos.
+ * Agenda do território: eventos reais publicados na tabela `events`
+ * (admin/organizadores), lidos via useAgendaEvents. Sem item fixo no
+ * cliente: carregando, erro (com retry) e vazio são estados distintos
+ * e honestos — erro nunca é apresentado como "nenhum evento".
  */
-import { CARNAVAL_NOTE, upcomingAgenda } from "./nordeste/agendaData";
+import type { PublicEvent } from "@/core/community-events/types";
+import { useAgendaEvents } from "./nordeste/useAgendaEvents";
 import { areaPath } from "./nordeste/areas";
 import { SeeAll } from "./NordesteUi";
-function formatDate(iso: string): { day: string; month: string; weekday: string } {
-  const [y, m, d] = iso.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
+
+const SP = "America/Sao_Paulo";
+
+function formatDate(iso: string): { day: string; month: string; weekday: string; time: string } {
+  const date = new Date(iso);
   return {
-    day: String(d).padStart(2, "0"),
-    month: date.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
-    weekday: date.toLocaleDateString("pt-BR", { weekday: "long" }),
+    day: date.toLocaleDateString("pt-BR", { day: "2-digit", timeZone: SP }),
+    month: date
+      .toLocaleDateString("pt-BR", { month: "short", timeZone: SP })
+      .replace(".", ""),
+    weekday: date.toLocaleDateString("pt-BR", { weekday: "long", timeZone: SP }),
+    time: date.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: SP,
+    }),
   };
 }
 
+function categoryLabel(category: string): string {
+  const trimmed = category.trim();
+  return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : "Evento";
+}
+
+function AgendaCard({ event }: { event: PublicEvent }) {
+  const f = formatDate(event.date);
+  const place = event.venue_name?.trim() || event.location?.trim();
+  const neighborhood = event.neighborhood?.trim();
+  return (
+    <li className="nh-card nh-card--agenda">
+      <time className="nh-agenda-date" dateTime={event.date}>
+        <span className="nh-agenda-day">{f.day}</span>
+        <span className="nh-agenda-month">{f.month}</span>
+      </time>
+      <div className="nh-agenda-body">
+        <div className="nh-card-meta">
+          <span className="nh-opp-badge">{categoryLabel(event.category)}</span>
+          <span className="nh-agenda-weekday">
+            {f.weekday} · {f.time}
+          </span>
+        </div>
+        <h3 className="nh-card-title">{event.title}</h3>
+        {place ? <p className="nh-card-addr">{place}</p> : null}
+        {neighborhood && neighborhood !== place ? (
+          <p className="nh-card-addr">{neighborhood}</p>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
 export function AgendaSection({ preview = false }: { preview?: boolean }) {
-  const items = upcomingAgenda();
+  const { data: items, isPending, isError, refetch, isFetching } =
+    useAgendaEvents();
 
   return (
     <section id="agenda" className="nh-section nh-agenda" aria-labelledby="nh-agenda-title">
@@ -30,37 +74,34 @@ export function AgendaSection({ preview = false }: { preview?: boolean }) {
             organização antes de ir.
           </p>
         </div>
-        <ul className="nh-card-grid nh-card-grid--agenda">
-          {items.map((i) => {
-            const f = formatDate(i.date);
-            return (
-              <li key={i.id} className="nh-card nh-card--agenda">
-                <time className="nh-agenda-date" dateTime={i.date}>
-                  <span className="nh-agenda-day">{f.day}</span>
-                  <span className="nh-agenda-month">{f.month}</span>
-                </time>
-                <div className="nh-agenda-body">
-                  <div className="nh-card-meta">
-                    <span className="nh-opp-badge">{i.tag}</span>
-                    <span className="nh-agenda-weekday">{f.weekday}</span>
-                  </div>
-                  <h3 className="nh-card-title">{i.title}</h3>
-                  {i.place ? <p className="nh-card-addr">{i.place}</p> : null}
-                  {i.note ? <p className="nh-card-addr">{i.note}</p> : null}
-                </div>
-              </li>
-            );
-          })}
-          <li className="nh-card nh-card--agenda nh-card--highlight">
-            <div className="nh-agenda-body">
-              <div className="nh-card-meta">
-                <span className="nh-opp-badge">Em destaque</span>
-              </div>
-              <h3 className="nh-card-title">{CARNAVAL_NOTE.title}</h3>
-              <p className="nh-card-addr">{CARNAVAL_NOTE.text}</p>
-            </div>
-          </li>
-        </ul>
+        {isPending ? (
+          <p className="nh-empty" role="status">
+            Carregando a agenda…
+          </p>
+        ) : isError ? (
+          <div className="nh-empty" role="alert">
+            <p>Não foi possível carregar a agenda agora.</p>
+            <button
+              type="button"
+              className="nh-agenda-retry"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <p className="nh-empty" role="status">
+            Nenhum evento com data confirmada no Complexo por enquanto. Quando a
+            organização publicar um evento, ele aparece aqui.
+          </p>
+        ) : (
+          <ul className="nh-card-grid nh-card-grid--agenda">
+            {items.map((event) => (
+              <AgendaCard key={event.id} event={event} />
+            ))}
+          </ul>
+        )}
         {preview ? <SeeAll to={areaPath("agenda")}>Abrir a agenda do bairro</SeeAll> : null}
       </div>
     </section>

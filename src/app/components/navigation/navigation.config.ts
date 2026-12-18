@@ -37,7 +37,7 @@ import { messagingRoutes } from '@/core/messaging/routes/messagingRoutes';
 import { notificationRoutes } from '@/core/notifications/routes/notificationRoutes';
 import { centralRoutes } from '@/core/routing/config/centralRoutes';
 import { LAUNCH_URLS } from '@/core/routing/config/territory';
-import { APP_MODULE_SLUGS, buildAppModulePath } from '@/shared/config/moduleSlugs';
+import { AGENDA_PUBLIC_PATH, APP_MODULE_SLUGS, buildAppModulePath } from '@/shared/config/moduleSlugs';
 
 type NavigationLifecycle =
   | { kind: 'always' }
@@ -68,7 +68,8 @@ const NAV_MODULE_ROOTS = {
   education: buildAppModulePath(APP_MODULE_SLUGS.education),
   classifieds: buildAppModulePath(APP_MODULE_SLUGS.classifieds),
   jobs: buildAppModulePath(APP_MODULE_SLUGS.jobs),
-  events: buildAppModulePath(APP_MODULE_SLUGS.events),
+  // Eventos vivos = agenda do portal; /eventos nao tem rota montada.
+  events: AGENDA_PUBLIC_PATH,
   map: buildAppModulePath(APP_MODULE_SLUGS.map),
   nearby: buildAppModulePath(APP_MODULE_SLUGS.nearby),
   mobility: buildAppModulePath(APP_MODULE_SLUGS.mobility),

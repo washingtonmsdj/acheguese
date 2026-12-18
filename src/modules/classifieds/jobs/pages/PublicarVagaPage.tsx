@@ -48,7 +48,11 @@ import {
   toggleListItem,
   type StepId,
 } from "./publicarVaga.shared";
-import { validateBeforePublish } from "./publicarVaga.validation";
+import {
+  validateBeforePublish,
+  validateSalaryInputs,
+  validateVagasQtdInput,
+} from "./publicarVaga.validation";
 import {
   ContactStep,
   DetailsStep,
@@ -76,7 +80,12 @@ export default function PublicarVagaPage() {
     activeLocationId,
     activeLocationName,
   } = useVagasLocation();
-  const { permission, isLoading: isLoadingPermission } = useVagaPublishPermission();
+  const {
+    permission,
+    isLoading: isLoadingPermission,
+    isFetching: isFetchingPermission,
+    refetch: refetchPermission,
+  } = useVagaPublishPermission();
 
   // Form state
   const [titulo, setTitulo] = useState("");
@@ -153,13 +162,26 @@ export default function PublicarVagaPage() {
       const newErrors: Record<string, string> = {};
 
       switch (step) {
-        case "info":
+        case "info": {
           if (!titulo.trim()) newErrors.titulo = "Título obrigatório";
           else if (titulo.trim().length < 5) newErrors.titulo = "Mínimo 5 caracteres";
           if (!empresa.trim()) newErrors.empresa = "Nome da empresa obrigatório";
           if (!descricao.trim()) newErrors.descricao = "Descrição obrigatória";
           else if (descricao.trim().length < 20) newErrors.descricao = "Mínimo 20 caracteres";
+          if (!categoria.trim()) newErrors.categoria = "Selecione a categoria da vaga";
+          const vagasQtdError = validateVagasQtdInput(vagasQtd);
+          if (vagasQtdError) newErrors.vagasQtd = vagasQtdError;
           break;
+        }
+        case "salary": {
+          const salaryError = validateSalaryInputs({
+            salarioMin,
+            salarioMax,
+            ocultarSalario,
+          });
+          if (salaryError) newErrors.salario = salaryError;
+          break;
+        }
         case "location":
           if (!hasActiveLocation) {
             newErrors.location = "Selecione uma localização ativa no sistema";
@@ -184,6 +206,11 @@ export default function PublicarVagaPage() {
       titulo,
       empresa,
       descricao,
+      categoria,
+      vagasQtd,
+      salarioMin,
+      salarioMax,
+      ocultarSalario,
       hasActiveLocation,
       isLoadingPermission,
       contatoEmail,
@@ -240,6 +267,11 @@ export default function PublicarVagaPage() {
       titulo,
       empresa,
       descricao,
+      categoria,
+      vagasQtd,
+      salarioMin,
+      salarioMax,
+      ocultarSalario,
       contatoEmail,
       contatoWhatsapp,
       contatoTelefone,
@@ -401,6 +433,9 @@ export default function PublicarVagaPage() {
         permissionMessage={permission.message}
         businessName={permission.businessName}
         empresaFallback={empresa}
+        retryable={permission.retryable}
+        isRetrying={isFetchingPermission && !isLoadingPermission}
+        onRetry={() => void refetchPermission()}
       />
 
       {/* ─── Step Content ──────────────────────────── */}
@@ -467,6 +502,7 @@ export default function PublicarVagaPage() {
 
           {currentStep === "salary" && (
             <SalaryStep
+              errors={errors}
               ocultarSalario={ocultarSalario}
               setOcultarSalario={setOcultarSalario}
               salarioMin={salarioMin}

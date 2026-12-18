@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Search, ToggleRight, Trash2, Users } from "lucide-react";
 import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
@@ -63,7 +63,13 @@ export default function AdminEventos() {
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [selectedEvent, setSelectedEvent] = useState<AdminEventData | null>(null);
 
-  const { data: eventsData, isLoading, error } = useQuery({
+  const {
+    data: eventsData,
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: ["admin-events", page, search, statusFilter, categoryFilter],
     queryFn: () =>
       adminEventsService.getAllEvents({
@@ -74,6 +80,15 @@ export default function AdminEventos() {
         category: categoryFilter || undefined,
       }),
   });
+
+  // Excluir o ultimo evento de uma pagina deixava o admin encalhado
+  // numa pagina vazia afirmando "Nenhum evento encontrado" (sem
+  // paginacao visivel para voltar), mesmo havendo eventos antes.
+  useEffect(() => {
+    if (eventsData && eventsData.total > 0 && page > eventsData.totalPages) {
+      setPage(eventsData.totalPages);
+    }
+  }, [eventsData, page]);
 
   const cancelMutation = useMutation({
     mutationFn: (id: string) => adminEventsService.cancelEvent(id),
@@ -213,13 +228,38 @@ export default function AdminEventos() {
 
         <Card className="border-border bg-card text-card-foreground">
           <CardContent className="p-0">
-            {isLoading ? (
+            {error && eventsData ? (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 text-sm text-destructive"
+                role="alert"
+              >
+                <span>
+                  Falha ao atualizar a lista — exibindo os dados anteriores.
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void refetch()}
+                  disabled={isFetching}
+                >
+                  {isFetching ? "Tentando..." : "Tentar novamente"}
+                </Button>
+              </div>
+            ) : null}
+            {isLoading && !eventsData ? (
               <div className="p-8 text-center text-muted-foreground" role="status">
                 Carregando...
               </div>
-            ) : error ? (
-              <div className="p-8 text-center text-destructive" role="alert">
-                Erro ao carregar eventos
+            ) : error && !eventsData ? (
+              <div className="space-y-3 p-8 text-center" role="alert">
+                <p className="text-destructive">Erro ao carregar eventos</p>
+                <Button
+                  variant="outline"
+                  onClick={() => void refetch()}
+                  disabled={isFetching}
+                >
+                  {isFetching ? "Tentando..." : "Tentar novamente"}
+                </Button>
               </div>
             ) : !eventsData?.data || eventsData.data.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">

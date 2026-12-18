@@ -97,7 +97,6 @@ describe("Classifieds persistence models", () => {
       neighborhood: "Bairro forjado",
       seller_id: "attacker",
       is_active: false,
-      status: "sold",
     } as unknown as CreateClassifiedInput;
 
     const insert = toClassifiedInsert("seller-1", input, "mesa");
@@ -106,6 +105,17 @@ describe("Classifieds persistence models", () => {
     expect(insert.status).toBe("active");
     expect(insert.location_id).toBe("location-1");
     expect(insert).not.toHaveProperty("neighborhood");
+
+    // Onda 286B: status virou campo legitimo da criacao
+    // (active/inactive = publicar/rascunho); valor fora disso nao
+    // e mais descartado em silencio virando "active" — recusa.
+    expect(() =>
+      toClassifiedInsert(
+        "seller-1",
+        { ...input, status: "sold" } as unknown as CreateClassifiedInput,
+        "mesa",
+      ),
+    ).toThrow("O status do classificado e invalido.");
   });
 
   it("allowlists update fields and discards injected ownership properties", () => {

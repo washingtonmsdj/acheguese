@@ -32,7 +32,8 @@ const PUBLIC_CITY_MODULE_SURFACES = {
   [APP_MODULE_SLUGS.business]: { kind: "product", surface: "business" },
   [APP_MODULE_SLUGS.services]: { kind: "product", surface: "services" },
   [APP_MODULE_SLUGS.gastronomy]: { kind: "product", surface: "gastronomy" },
-  [APP_MODULE_SLUGS.events]: { kind: "product", surface: "events" },
+  // events fora: destino vivo e /agenda (portal), sem rota territorial
+  // /eventos para preservar ao trocar de cidade; cai na home da cidade.
   [APP_MODULE_SLUGS.classifieds]: { kind: "product", surface: "classifieds" },
   [APP_MODULE_SLUGS.jobs]: { kind: "product", surface: "jobs" },
   [APP_MODULE_SLUGS.search]: { kind: "capability", surface: "search" },

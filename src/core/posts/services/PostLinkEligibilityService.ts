@@ -10,6 +10,13 @@ type PostVisibilityFields = Post & {
 };
 
 export class PostLinkEligibilityService {
+  /**
+   * Erro de leitura NÃO é inelegibilidade: propaga para o chamador
+   * distinguir "não foi possível verificar" de "não público".
+   * Fail-closed preservado: o throw ocorre antes de qualquer escrita
+   * do consumidor, nenhum link é criado sem verificação.
+   * Ausência real (leitura strict devolve null) continua `false`.
+   */
   static async isCommunityLinkEligible(postId: string): Promise<boolean> {
     try {
       const post = (await getPostById(postId)) as PostVisibilityFields | null;
@@ -26,7 +33,7 @@ export class PostLinkEligibilityService {
         postId,
         error,
       });
-      return false;
+      throw error;
     }
   }
 }

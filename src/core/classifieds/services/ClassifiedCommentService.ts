@@ -69,11 +69,24 @@ function mapClassifiedComment(row: ClassifiedComment): ClassifiedComment | null 
   return { ...row, content };
 }
 
+/**
+ * Leitura exaustiva paginada (onda 294B): o select sem range era
+ * truncado em silencio pelo teto do PostgREST (1000 linhas) — num
+ * anuncio com mais de 1000 comentarios os mais novos sumiam e a
+ * secao apresentava o subconjunto como total. Pagina com range ate
+ * esgotar, mesmo padrao da listagem de classificados (onda 288B);
+ * erro em qualquer pagina lanca (parcial nunca e total). Ordem
+ * estavel entre paginas: created_at + id como desempate.
+ */
+const CLASSIFIED_COMMENTS_PAGE_SIZE = 1000;
+
 class ClassifiedCommentService {
   async listByClassifiedId(classifiedId: string): Promise<ClassifiedComment[]> {
-    const { data, error } = await supabase
-      .from("classified_comments")
-      .select(`
+    const rows: ClassifiedComment[] = [];
+    for (let from = 0; ; from += CLASSIFIED_COMMENTS_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("classified_comments")
+        .select(`
         id,
         classified_id,
         author_profile_id,
@@ -87,18 +100,25 @@ class ClassifiedCommentService {
           avatar_url
         )
       `)
-      .eq("classified_id", classifiedId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: true });
+        .eq("classified_id", classifiedId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + CLASSIFIED_COMMENTS_PAGE_SIZE - 1);
 
-    if (error) {
-      logger.error("[ClassifiedCommentService] listByClassifiedId failed", error);
-      throw error;
+      if (error) {
+        logger.error("[ClassifiedCommentService] listByClassifiedId failed", error);
+        throw error;
+      }
+
+      const page = (data ?? []) as ClassifiedComment[];
+      rows.push(...page);
+      if (page.length < CLASSIFIED_COMMENTS_PAGE_SIZE) break;
     }
 
     // Leitura fail-closed (onda 28): o content volta saneado e
     // linha sem texto provado sai da superficie — nunca cast cru.
-    return ((data ?? []) as ClassifiedComment[])
+    return rows
       .map(mapClassifiedComment)
       .filter((row): row is ClassifiedComment => row !== null);
   }

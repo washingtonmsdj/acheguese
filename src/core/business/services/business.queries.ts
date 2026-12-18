@@ -472,17 +472,20 @@ export async function isBusinessCommunityLinkEligibleByDataId(
       .maybeSingle();
 
     if (error) {
+      // Erro de leitura NÃO é inelegibilidade: propaga (fail-closed no
+      // consumidor, que não escreve sem verificação). Ausência real
+      // (data null) e id inválido continuam `false`.
       logger.warn("Error checking business community link eligibility", {
         businessDataId,
         error,
       });
-      return false;
+      throw error;
     }
 
     return Boolean(data?.id);
   } catch (error) {
     logger.error("Error in isBusinessCommunityLinkEligibleByDataId:", error);
-    return false;
+    throw error;
   }
 }
 

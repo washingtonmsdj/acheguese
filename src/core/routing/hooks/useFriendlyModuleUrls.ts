@@ -11,6 +11,7 @@ import {
   MODULE_SLUGS,
 } from "@/core/routing/utils/territoryUrls";
 import { usePublicBrowsingCity } from "@/core/location/hooks/usePublicBrowsingCity";
+import { AGENDA_PUBLIC_PATH } from "@/shared/config/moduleSlugs";
 
 interface FriendlyRouteParams {
   state?: string;
@@ -99,7 +100,8 @@ function buildTerritorialUrls(
     classifieds: buildModuleTerritoryUrl(MODULE_SLUGS.classifieds, basePath),
     gastronomy: buildModuleTerritoryUrl(MODULE_SLUGS.gastronomy, basePath),
     gastronomyFavorites: gastronomyPublicRoutes.favorites(),
-    events: buildModuleTerritoryUrl(MODULE_SLUGS.events, basePath),
+    // Destino vivo de eventos e a agenda do portal, nao o slug do modulo.
+    events: AGENDA_PUBLIC_PATH,
     jobs: buildModuleTerritoryUrl(MODULE_SLUGS.jobs, basePath),
     touristPoints: touristPointPublicRoutes.listFromTerritoryPath(basePath),
     ranking: buildModuleTerritoryUrl(MODULE_SLUGS.ranking, basePath),

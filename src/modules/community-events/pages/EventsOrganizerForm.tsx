@@ -19,7 +19,9 @@ import { cn } from '@/shared/utils/cn';
 import {
   buildCommunityEventInput,
   buildEventsOrganizerFormData,
+  canPersistEventsOrganizerForm,
   getEventsOrganizerValidationIssues,
+  resolveEventsOrganizerLoadState,
   type EventsOrganizerFieldChange,
 } from './EventsOrganizerForm.model';
 import { EventsOrganizerFormStepContent } from './EventsOrganizerFormStepContent';
@@ -51,14 +53,27 @@ export default function EventsOrganizerForm() {
   const currentEventId = eventId ?? persistedEventId;
   const isEditing = !!currentEventId;
 
-  const { data: existingEvent = null } = useQuery({
+  const {
+    data: existingEvent = null,
+    isPending: isExistingEventPending,
+    isError: isExistingEventError,
+    refetch: refetchExistingEvent,
+  } = useQuery({
     queryKey: ['events-organizer-form', currentEventId],
     enabled: isEditing,
     queryFn: async () => {
       if (!currentEventId) return null;
-      const row = await eventRuntimeService.getEventById(currentEventId);
+      // Strict: erro de leitura propaga; null e so nao-encontrado.
+      const row = await eventRuntimeService.getEventByIdStrict(currentEventId);
       return row ? mapCommunityEventToEvent(row) : null;
     },
+  });
+
+  const loadState = resolveEventsOrganizerLoadState({
+    isEditingRoute: !!eventId,
+    isPending: isExistingEventPending,
+    isError: isExistingEventError,
+    hasEvent: !!existingEvent,
   });
 
   const [currentStep, setCurrentStep] = useState(1);
@@ -93,6 +108,15 @@ export default function EventsOrganizerForm() {
   };
 
   const persistEvent = async () => {
+    if (!canPersistEventsOrganizerForm(loadState)) {
+      toast({
+        title: 'Evento ainda nao carregado',
+        description: 'Aguarde o carregamento do evento antes de salvar.',
+        variant: 'destructive',
+      });
+      return null;
+    }
+
     const issues = getEventsOrganizerValidationIssues(formData);
     if (issues.length > 0) {
       toast({
@@ -166,6 +190,47 @@ export default function EventsOrganizerForm() {
       navigate(eventPublicRoutes.detail(savedEvent.id));
     }
   };
+
+  if (loadState === 'loading' || loadState === 'error' || loadState === 'not-found') {
+    return (
+      <>
+        <Helmet>
+          <title>Editar Evento | Dashboard | Achegue-se</title>
+          <meta name="robots" content="noindex" />
+        </Helmet>
+        <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20 pb-20">
+          <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+            <Button variant="ghost" onClick={() => navigate('/central/eventos')} className="mb-6 gap-2">
+              <ArrowLeft className="h-4 w-4" />
+              Voltar
+            </Button>
+            <div className="rounded-xl border border-border bg-card p-6" role={loadState === 'error' ? 'alert' : undefined}>
+              {loadState === 'loading' ? (
+                <p className="text-sm text-muted-foreground">Carregando evento...</p>
+              ) : loadState === 'error' ? (
+                <>
+                  <h2 className="text-lg font-semibold text-foreground">Nao foi possivel carregar o evento</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Houve um erro ao buscar os dados. Nada foi alterado; tente novamente antes de editar.
+                  </p>
+                  <Button className="mt-4" onClick={() => void refetchExistingEvent()}>
+                    Tentar novamente
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-lg font-semibold text-foreground">Evento nao encontrado</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Este evento nao existe ou nao esta disponivel para edicao.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

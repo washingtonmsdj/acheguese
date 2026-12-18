@@ -2,9 +2,17 @@ import { ProfessionalService } from "@/core/professional/services/ProfessionalSe
 import { logger } from "@/shared/utils/logger";
 
 export class ProfessionalLinkEligibilityService {
+  /**
+   * Erro de leitura NÃO é inelegibilidade: propaga para o chamador
+   * distinguir "não foi possível verificar" de "não público".
+   * Fail-closed preservado: o throw ocorre antes de qualquer escrita
+   * do consumidor, nenhum link é criado sem verificação.
+   * Ausência real (leitura strict devolve null) continua `false`.
+   */
   static async isCommunityLinkEligible(professionalId: string): Promise<boolean> {
     try {
-      const professional = await ProfessionalService.getProfessionalById(professionalId);
+      const professional =
+        await ProfessionalService.getProfessionalLinkEligibilitySnapshot(professionalId);
 
       return Boolean(
         professional &&
@@ -16,7 +24,7 @@ export class ProfessionalLinkEligibilityService {
         professionalId,
         error,
       });
-      return false;
+      throw error;
     }
   }
 }

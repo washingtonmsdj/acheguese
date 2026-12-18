@@ -1,4 +1,3 @@
-import { logger } from '@/shared/utils/logger';
 import { useQuery } from "@tanstack/react-query";
 import { ClassifiedsService, mapToClassificadoList } from "@/core/classifieds/services";
 import {
@@ -16,8 +15,10 @@ import {
   matchesClassifiedPrice,
   matchesClassifiedSearch,
   normalizeClassifiedPriceRange,
+  sortClassifieds,
 } from "../services/classifieds.filters";
 import type { TerritoryFilter } from "@/core/location/types";
+import { CLASSIFIED_STATUS } from "../constants/statuses";
 export interface ClassificadoWithVendedor {
   id: string;
   public_id: string;
@@ -87,47 +88,48 @@ export function useClassificados(options: UseClassificadosOptions = {}) {
     // filterKey garante invalidação correta ao trocar de território
     queryKey: ["classificados", filterKey, filters],
     queryFn: async () => {
-      let mapped: ClassificadoWithVendedor[];
+      // Erro do backend PROPAGA (query.error): converter falha em []
+      // fazia "Anúncios Relacionados" sumir em silêncio, indistinguível
+      // de "não há relacionados" (resíduo onda 280). Quem consome
+      // decide o estado honesto de erro vs. vazio real.
+      const data = await ClassifiedsService.queries.getAllClassifieds(filter);
 
-      try {
-        // Passa o filtro territorial para o service — query real no backend
-        const data = await ClassifiedsService.queries.getAllClassifieds(filter);
+      // Vitrine publica (onda 298B): so ACTIVE. getAllClassifieds
+      // segue amplo (URL do detalhe alcanca vendido/pending do dono).
+      let filtered = data.filter(
+        (item) => item.status === CLASSIFIED_STATUS.ACTIVE,
+      );
 
-        // Filtros locais do domínio. Lifecycle é composto pela camada app.
-        let filtered = data;
-
-        if (filters?.category) {
-          filtered = filtered.filter((item) => item.category === filters.category);
-        }
-
-        if (filters?.search) {
-          filtered = filtered.filter((item) =>
-            matchesClassifiedSearch(item, filters.search!),
-          );
-        }
-
-        if (filters?.onlyDonations) {
-          filtered = filtered.filter((item) =>
-            matchesClassifiedDonation(item.price, true),
-          );
-        }
-
-        const priceRange = normalizeClassifiedPriceRange(
-          filters?.priceMin,
-          filters?.priceMax,
-        );
-        if (priceRange.priceMin !== undefined || priceRange.priceMax !== undefined) {
-          filtered = filtered.filter((item) =>
-            matchesClassifiedPrice(item.price, priceRange),
-          );
-        }
-
-        mapped = mapToClassificadoList(filtered as ClassifiedData[]);
-      } catch (error) {
-        logger.warn('[useClassificados] API failed', error);
-        mapped = [];
+      if (filters?.category) {
+        filtered = filtered.filter((item) => item.category === filters.category);
       }
-      return mapped as ClassificadoWithVendedor[];
+
+      if (filters?.search) {
+        filtered = filtered.filter((item) =>
+          matchesClassifiedSearch(item, filters.search!),
+        );
+      }
+
+      if (filters?.onlyDonations) {
+        filtered = filtered.filter((item) =>
+          matchesClassifiedDonation(item.price, true),
+        );
+      }
+
+      const priceRange = normalizeClassifiedPriceRange(
+        filters?.priceMin,
+        filters?.priceMax,
+      );
+      if (priceRange.priceMin !== undefined || priceRange.priceMax !== undefined) {
+        filtered = filtered.filter((item) =>
+          matchesClassifiedPrice(item.price, priceRange),
+        );
+      }
+
+      // Onda 292B: sortBy era ignorado — ordena de verdade (SSOT puro).
+      return mapToClassificadoList(
+        sortClassifieds(filtered as ClassifiedData[], filters?.sortBy),
+      ) as ClassificadoWithVendedor[];
     },
     enabled: options.enabled ?? true, // Sempre executa por padrao - filtro territorial e opcional
   });

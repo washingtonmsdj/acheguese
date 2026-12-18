@@ -61,7 +61,6 @@ describe("Federated Search ownership", () => {
       "@/core/work-opportunities",
       "@/core/classifieds/services",
       "@/core/community-events",
-      "@/core/community-events/routes/eventPublicRoutes",
       "@/core/posts/services",
     ]) {
       expect(providers, lazyModule).toContain(lazyModule);

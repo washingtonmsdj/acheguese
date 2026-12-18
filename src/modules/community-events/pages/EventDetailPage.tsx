@@ -55,6 +55,7 @@ import { EventGallery } from '../components/EventGallery';
 import { EventFAQ } from '../components/EventFAQ';
 import { EventShareModal } from '../components/EventShareModal';
 import { EventRelated } from '../components/EventRelated';
+import { EventsReadErrorBanner } from '../components/EventsReadErrorBanner';
 import { EventReviews } from '../components/EventReviews';
 import { EventCheckin } from '../components/EventCheckin';
 import { Button } from '@/shared/components/ui/button';
@@ -81,6 +82,10 @@ export default function EventDetailPage() {
   const ticketsSectionRef = useRef<HTMLElement | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isParticipating, setIsParticipating] = useState(false);
+  // Erro de carga != nao-participante (onda 283B): sem isto a pagina
+  // oferecia reinscricao a quem ja tinha vaga.
+  const [participationLoadError, setParticipationLoadError] = useState(false);
+  const [participationRetry, setParticipationRetry] = useState(0);
   const [isRegistering, setIsRegistering] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const { isFavorited, toggleFavorite } = useFavorites();
@@ -104,7 +109,11 @@ export default function EventDetailPage() {
       return row ? mapCommunityEventToEvent(row) : null;
     },
   });
-  const { data: relatedEvents = [] } = useQuery({
+  const {
+    data: relatedEvents = [],
+    isError: isRelatedError,
+    refetch: refetchRelated,
+  } = useQuery({
     queryKey: ['event-related-ssot', event?.category, event?.id],
     enabled: Boolean(event?.category),
     queryFn: async () => {
@@ -115,7 +124,12 @@ export default function EventDetailPage() {
       return rows.map(mapCommunityEventToEvent).filter((candidate) => candidate.id !== event?.id);
     },
   });
-  const { data: eventReviews = [] } = useQuery({
+  const {
+    data: eventReviews = [],
+    isError: isReviewsError,
+    isLoading: isReviewsLoading,
+    refetch: refetchReviews,
+  } = useQuery({
     queryKey: ['event-reviews', event?.id],
     enabled: Boolean(event?.id),
     queryFn: async () => {
@@ -129,17 +143,24 @@ export default function EventDetailPage() {
 
     async function loadParticipationState() {
       if (!event?.id || !activeProfile?.id) {
-        if (mounted) setIsParticipating(false);
+        if (mounted) {
+          setIsParticipating(false);
+          setParticipationLoadError(false);
+        }
         return;
       }
 
-      const participating = await eventRuntimeService.isParticipating(
-        event.id,
-        activeProfile.id
-      );
-
-      if (mounted) {
-        setIsParticipating(participating);
+      try {
+        const participating = await eventRuntimeService.isParticipating(
+          event.id,
+          activeProfile.id
+        );
+        if (mounted) {
+          setIsParticipating(participating);
+          setParticipationLoadError(false);
+        }
+      } catch {
+        if (mounted) setParticipationLoadError(true);
       }
     }
 
@@ -148,7 +169,7 @@ export default function EventDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [event?.id, activeProfile?.id]);
+  }, [event?.id, activeProfile?.id, participationRetry]);
 
   if (isLoading) {
     return <div className="min-h-[40vh] animate-pulse bg-muted/30" />;
@@ -223,6 +244,14 @@ export default function EventDetailPage() {
     if (isRegistering || isCancelling) {
       return;
     }
+    if (participationLoadError) {
+      toast({
+        title: 'Inscricao indisponivel',
+        description: 'Nao foi possivel confirmar sua participacao. Tente novamente.',
+        variant: 'destructive',
+      });
+      return;
+    }
 
     const selectedTicket = event.tickets.find((ticket) => ticket.id === ticketId);
     if (!selectedTicket) {
@@ -293,7 +322,7 @@ export default function EventDetailPage() {
   };
 
   const handleCTAAction = () => {
-    if (isRegistering || isCancelling) {
+    if (isRegistering || isCancelling || participationLoadError) {
       return;
     }
 
@@ -531,18 +560,44 @@ export default function EventDetailPage() {
             </section>
           )}
 
+          {participationLoadError && (
+            <section className="pt-8">
+              <div className="mx-auto max-w-4xl px-4 sm:px-6">
+                <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 sm:p-5">
+                  <p className="text-sm font-semibold text-destructive">
+                    Nao foi possivel confirmar sua participacao neste evento
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Isso nao significa que voce nao esteja inscrito. A inscricao
+                    fica bloqueada ate a verificacao funcionar.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => setParticipationRetry((value) => value + 1)}
+                  >
+                    Tentar novamente
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Tickets Section */}
           <section ref={ticketsSectionRef}>
             <EventTickets
               tickets={event.tickets}
               isFree={event.is_free}
               onSelectTicket={handleSelectTicket}
-              disabled={isParticipating || isRegistering || isCancelling}
+              disabled={isParticipating || isRegistering || isCancelling || participationLoadError}
               disabledLabel={
                 isRegistering
                   ? 'Processando...'
                   : isCancelling
                   ? 'Cancelando...'
+                  : participationLoadError
+                  ? 'Inscricao indisponivel'
                   : 'Inscricao confirmada'
               }
             />
@@ -587,6 +642,11 @@ export default function EventDetailPage() {
             eventTitle={event.title}
             eventDate={event.start_date}
             reviews={eventReviews}
+            reviewsError={isReviewsError}
+            reviewsLoading={isReviewsLoading}
+            onRetryReviews={() => {
+              void refetchReviews();
+            }}
             canReview={new Date(event.start_date) < new Date() && Boolean(activeProfile?.id)}
             reviewerProfileId={activeProfile?.id ?? null}
             onSubmitReview={async ({ rating, comment }) => {
@@ -727,7 +787,16 @@ export default function EventDetailPage() {
             </div>
           </section>
 
-          {/* Related Events Section */}
+          {/* Related Events Section: erro != "sem relacionados" */}
+          {isRelatedError && (
+            <EventsReadErrorBanner
+              message="Não foi possível carregar os eventos relacionados."
+              hasStaleData={relatedEvents.length > 0}
+              onRetry={() => {
+                void refetchRelated();
+              }}
+            />
+          )}
           <EventRelated
             currentEvent={event}
             events={relatedEvents}
@@ -755,6 +824,8 @@ export default function EventDetailPage() {
                 ? 'Processando inscricao...'
                 : isCancelling
                 ? 'Cancelando inscricao...'
+                : participationLoadError
+                ? 'Inscricao indisponivel'
                 : isParticipating
                 ? 'Inscricao confirmada'
                 : 'Inscricao gratuita',
@@ -763,7 +834,7 @@ export default function EventDetailPage() {
             }}
             isFree
             isSoldOut={isFreeRegistrationSoldOut}
-            disabled={isParticipating || isRegistering || isCancelling}
+            disabled={isParticipating || isRegistering || isCancelling || participationLoadError}
             onAction={handleCTAAction}
           />
         )}

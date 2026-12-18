@@ -9,7 +9,6 @@
  * - Full-text search em português
  * - Filtros territoriais integrados
  */
-
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AdminVagasService } from "@/core/admin/services/AdminVagasRuntimeService";
@@ -50,7 +49,6 @@ import { AdminVagasAnalytics } from "./AdminVagasAnalytics";
 import { AdminVagasFilters } from "./AdminVagasFilters";
 import { AdminVagasStatsCards } from "./AdminVagasStatsCards";
 import { AdminVagasStatusBadge } from "./AdminVagasStatusBadge";
-
 export default function AdminVagas() {
   const queryClient = useQueryClient();
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
@@ -63,15 +61,13 @@ export default function AdminVagas() {
   const [statusFilter, setStatusFilter] =
     useState<StatusFilter>(ALL_STATUS_FILTER);
   const [page, setPage] = useState(1);
-
   // Buscar estatísticas
-  const { data: stats } = useQuery({
+  const { data: stats, isError: isErrorStats, refetch: refetchStats } = useQuery({
     queryKey: ["admin-vagas-stats"],
     queryFn: () => AdminVagasService.getStats(),
   });
-
   // Buscar vagas
-  const { data: vagasData, isLoading } = useQuery({
+  const { data: vagasData, isLoading, isError: isErrorVagas, refetch: refetchVagas } = useQuery({
     queryKey: ["admin-vagas", page, search, contratoFilter, modalidadeFilter, statusFilter],
     queryFn: () =>
       AdminVagasService.getAllVagas({
@@ -87,18 +83,22 @@ export default function AdminVagas() {
         status: statusFilter === ALL_STATUS_FILTER ? undefined : statusFilter,
       }),
   });
-
   // Buscar vagas expirando
-  const { data: expiringVagas } = useQuery({
+  const { data: expiringVagas, isLoading: isLoadingExpiring, isError: isErrorExpiring, refetch: refetchExpiring } = useQuery({
     queryKey: ["admin-vagas-expiring"],
     queryFn: () => AdminVagasService.getVagasExpirando(7),
     enabled: activeTab === "expiring",
   });
-
   // Mutations
   const ativarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.ativarVaga(id),
-    onSuccess: () => {
+    onSuccess: (ok: boolean) => {
+        // false = nada gravou (RLS/erro no servico): sem isto o
+        // toast de sucesso saia mesmo sem efeito (onda 292B).
+        if (!ok) {
+          toast.error("Erro ao ativar vaga");
+          return;
+        }
       queryClient.invalidateQueries({ queryKey: ["admin-vagas"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-stats"] });
       toast.success("Vaga ativada com sucesso");
@@ -107,10 +107,15 @@ export default function AdminVagas() {
       toast.error("Erro ao ativar vaga");
     },
   });
-
   const pausarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.pausarVaga(id),
-    onSuccess: () => {
+    onSuccess: (ok: boolean) => {
+        // false = nada gravou (RLS/erro no servico): sem isto o
+        // toast de sucesso saia mesmo sem efeito (onda 292B).
+        if (!ok) {
+          toast.error("Erro ao pausar vaga");
+          return;
+        }
       queryClient.invalidateQueries({ queryKey: ["admin-vagas"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-stats"] });
       toast.success("Vaga pausada com sucesso");
@@ -119,10 +124,15 @@ export default function AdminVagas() {
       toast.error("Erro ao pausar vaga");
     },
   });
-
   const encerrarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.encerrarVaga(id),
-    onSuccess: () => {
+    onSuccess: (ok: boolean) => {
+        // false = nada gravou (RLS/erro no servico): sem isto o
+        // toast de sucesso saia mesmo sem efeito (onda 292B).
+        if (!ok) {
+          toast.error("Erro ao encerrar vaga");
+          return;
+        }
       queryClient.invalidateQueries({ queryKey: ["admin-vagas"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-stats"] });
       toast.success("Vaga encerrada com sucesso");
@@ -131,10 +141,15 @@ export default function AdminVagas() {
       toast.error("Erro ao encerrar vaga");
     },
   });
-
   const renovarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.renovarVaga(id, 30),
-    onSuccess: () => {
+    onSuccess: (ok: boolean) => {
+        // false = nada gravou (RLS/erro no servico): sem isto o
+        // toast de sucesso saia mesmo sem efeito (onda 292B).
+        if (!ok) {
+          toast.error("Erro ao renovar vaga");
+          return;
+        }
       queryClient.invalidateQueries({ queryKey: ["admin-vagas"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-stats"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-expiring"] });
@@ -144,10 +159,15 @@ export default function AdminVagas() {
       toast.error("Erro ao renovar vaga");
     },
   });
-
   const rejeitarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.rejeitarVaga(id),
-    onSuccess: () => {
+    onSuccess: (ok: boolean) => {
+        // false = nada gravou (RLS/erro no servico): sem isto o
+        // toast de sucesso saia mesmo sem efeito (onda 292B).
+        if (!ok) {
+          toast.error("Erro ao rejeitar vaga");
+          return;
+        }
       queryClient.invalidateQueries({ queryKey: ["admin-vagas"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-stats"] });
       toast.success("Vaga rejeitada com sucesso");
@@ -156,11 +176,16 @@ export default function AdminVagas() {
       toast.error("Erro ao rejeitar vaga");
     },
   });
-
   const toggleDestaqueMutation = useMutation({
     mutationFn: ({ id, destaque }: { id: string; destaque: boolean }) =>
       AdminVagasService.toggleDestaque(id, destaque),
-    onSuccess: () => {
+    onSuccess: (ok: boolean) => {
+        // false = nada gravou (RLS/erro no servico): sem isto o
+        // toast de sucesso saia mesmo sem efeito (onda 292B).
+        if (!ok) {
+          toast.error("Erro ao atualizar destaque");
+          return;
+        }
       queryClient.invalidateQueries({ queryKey: ["admin-vagas"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-stats"] });
       toast.success("Destaque atualizado");
@@ -169,10 +194,15 @@ export default function AdminVagas() {
       toast.error("Erro ao atualizar destaque");
     },
   });
-
   const deleteMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.deleteVaga(id),
-    onSuccess: () => {
+    onSuccess: (ok: boolean) => {
+        // false = nada gravou (RLS/erro no servico): sem isto o
+        // toast de sucesso saia mesmo sem efeito (onda 292B).
+        if (!ok) {
+          toast.error("Erro ao deletar vaga");
+          return;
+        }
       queryClient.invalidateQueries({ queryKey: ["admin-vagas"] });
       queryClient.invalidateQueries({ queryKey: ["admin-vagas-stats"] });
       toast.success("Vaga deletada com sucesso");
@@ -181,7 +211,6 @@ export default function AdminVagas() {
       toast.error("Erro ao deletar vaga");
     },
   });
-
   const handleDeleteVaga = async (vagaId: string) => {
     const confirmed = await confirm({
       title: "Deletar vaga",
@@ -192,7 +221,6 @@ export default function AdminVagas() {
     if (!confirmed) return;
     deleteMutation.mutate(vagaId);
   };
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -205,9 +233,20 @@ export default function AdminVagas() {
           Gerencie vagas de emprego e moderação
         </p>
       </div>
-
-      <AdminVagasStatsCards stats={stats} />
-
+      {isErrorStats ? (
+        <Card>
+          <CardContent className="flex items-center justify-between gap-4 py-6">
+            <p className="text-sm text-destructive">
+              Não foi possível carregar as estatísticas de vagas.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => void refetchStats()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <AdminVagasStatsCards stats={stats} />
+      )}
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
@@ -224,7 +263,6 @@ export default function AdminVagas() {
             Analytics
           </TabsTrigger>
         </TabsList>
-
         {/* Todas as Vagas Tab */}
         <TabsContent value="all" className="space-y-4">
           <AdminVagasFilters
@@ -237,12 +275,20 @@ export default function AdminVagas() {
             onContratoFilterChange={setContratoFilter}
             onModalidadeFilterChange={setModalidadeFilter}
           />
-
           {/* Tabela de Vagas */}
           <Card>
             <CardContent className="pt-6">
               {isLoading ? (
                 <div className="text-center py-8">Carregando...</div>
+              ) : isErrorVagas ? (
+                <div className="flex flex-col items-center gap-3 py-8">
+                  <p className="text-sm text-destructive">
+                    Não foi possível carregar as vagas.
+                  </p>
+                  <Button size="sm" variant="outline" onClick={() => void refetchVagas()}>
+                    Tentar novamente
+                  </Button>
+                </div>
               ) : (
                 <>
                   <Table>
@@ -376,7 +422,11 @@ export default function AdminVagas() {
                       ))}
                     </TableBody>
                   </Table>
-
+                  {vagasData?.data?.length === 0 && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      Nenhuma vaga encontrada com os filtros atuais
+                    </div>
+                  )}
                   {/* Paginação */}
                   {vagasData && vagasData.totalPages > 1 && (
                     <div className="flex items-center justify-between mt-4">
@@ -408,12 +458,22 @@ export default function AdminVagas() {
             </CardContent>
           </Card>
         </TabsContent>
-
         {/* Expirando Tab */}
         <TabsContent value="expiring">
           <Card>
             <CardContent className="pt-6">
-              {expiringVagas && expiringVagas.length > 0 ? (
+              {isLoadingExpiring ? (
+                <div className="text-center py-8">Carregando...</div>
+              ) : isErrorExpiring ? (
+                <div className="flex flex-col items-center gap-3 py-8">
+                  <p className="text-sm text-destructive">
+                    Não foi possível carregar as vagas expirando.
+                  </p>
+                  <Button size="sm" variant="outline" onClick={() => void refetchExpiring()}>
+                    Tentar novamente
+                  </Button>
+                </div>
+              ) : expiringVagas && expiringVagas.length > 0 ? (
                 <div className="space-y-4">
                   {expiringVagas.map((vaga) => (
                     <div key={vaga.id} className="border rounded-lg p-4">
@@ -470,10 +530,15 @@ export default function AdminVagas() {
             </CardContent>
           </Card>
         </TabsContent>
-
         {/* Analytics Tab */}
         <TabsContent value="analytics">
-          <AdminVagasAnalytics stats={stats} />
+          {isErrorStats ? (
+            <p className="text-sm text-destructive">
+              Não foi possível carregar as estatísticas de vagas.
+            </p>
+          ) : (
+            <AdminVagasAnalytics stats={stats} />
+          )}
         </TabsContent>
       </Tabs>
       <ConfirmDialog />

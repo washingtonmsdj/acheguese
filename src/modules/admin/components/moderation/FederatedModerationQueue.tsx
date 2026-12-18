@@ -31,7 +31,7 @@ const DOMAIN_LABELS: Record<FederatedModerationDomain, string> = {
 };
 
 const DOMAIN_ROUTES: Partial<Record<FederatedModerationDomain, string>> = {
-  classified: "/admin/classificados/denuncias",
+  classified: "/admin/classificados/denuncias#denuncias-anuncios",
   vaga: "/admin/vagas",
   review: "/admin/servicos",
   ride: "/admin/reports-passageiros",

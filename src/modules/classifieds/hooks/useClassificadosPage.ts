@@ -8,6 +8,7 @@ import { useVendedores } from "./useVendedores";
 import { useClassifiedUrls } from "./useClassifiedUrls";
 import { classifiedUrlService } from "@/core/classifieds/services";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
+import { matchesClassifiedCondition } from "@/core/classifieds/services/classifieds.filters";
 
 export type ViewMode = "anuncios" | "vendedores";
 
@@ -36,8 +37,8 @@ interface UseClassificadosPageOptions {
 const DEFAULT_FILTERS: ClassificadosFilters = {
   category: "todos",
   search: "",
-  sortBy: "recent",
-  sort: "recent",
+  sortBy: "recente",
+  sort: "recente",
   priceMin: "",
   priceMax: "",
   condition: "todos",
@@ -57,7 +58,12 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
   const [viewMode, setViewMode] = useState<ViewMode>("anuncios");
   const [filters, setFilters] = useState<ClassificadosFilters>(DEFAULT_FILTERS);
 
-  const { classificados, isLoading } = useClassificados({
+  const {
+    classificados,
+    isLoading,
+    error: anunciosError,
+    refetch: refetchAnuncios,
+  } = useClassificados({
     filters: {
       category: filters.category !== "todos" ? filters.category : undefined,
       search: filters.search || undefined,
@@ -78,7 +84,12 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
         : undefined,
   });
 
-  const { vendedores, isLoading: isLoadingVendedores } = useVendedores({
+  const {
+    vendedores,
+    isLoading: isLoadingVendedores,
+    error: vendedoresError,
+    refetch: refetchVendedores,
+  } = useVendedores({
     routeResolved,
     activeMemberIds,
     search: filters.search || undefined,
@@ -87,7 +98,7 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
   // Filtros locais adicionais (condição, foto, tipo vendedor)
   const filteredClassificados = classificados.filter((c) => {
     if (filters.hasPhoto && (!c.fotos || c.fotos.length === 0)) return false;
-    if (filters.condition !== "todos" && c.condition && c.condition !== filters.condition) return false;
+    if (!matchesClassifiedCondition(c.condition, filters.condition)) return false;
     return true;
   });
 
@@ -199,7 +210,13 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
 
     // Data
     classificados: filteredClassificados,
+    // Onda 285B: sem isto o erro da listagem principal era descartado
+    // e virava "Nenhum anúncio encontrado" (vazio falso).
+    anunciosError,
+    refetchAnuncios,
     vendedores,
+    vendedoresError,
+    refetchVendedores,
     activeCount,
     filters,
     

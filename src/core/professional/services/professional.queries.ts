@@ -398,6 +398,33 @@ export async function getProfessionalById(id: string): Promise<Professional> {
   }
 }
 
+export interface ProfessionalLinkEligibilitySnapshot {
+  is_accepting_clients: boolean | null;
+  visibility: "public_listed" | "public_unlisted" | null;
+}
+
+/**
+ * Snapshot strict para elegibilidade de link comunitário: erro de
+ * leitura propaga (erro != inelegível); `null` somente quando o
+ * profissional não existe. `getProfessionalById` não serve aqui —
+ * lança também no not-found, o que afirmaria ausência como erro.
+ */
+export async function getProfessionalLinkEligibilitySnapshot(
+  id: string,
+): Promise<ProfessionalLinkEligibilitySnapshot | null> {
+  const { data, error } = await professionalQueriesDb
+    .from<ProfessionalLinkEligibilitySnapshot>("professional_data")
+    .select("is_accepting_clients, visibility")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message ?? "Erro ao verificar elegibilidade profissional");
+  }
+
+  return data ?? null;
+}
+
 export async function getProfessionalMutationSnapshot(
   idOrProfileId: string,
 ): Promise<ProfessionalMutationSnapshot | null> {

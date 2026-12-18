@@ -200,7 +200,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
       await expect(page.getByText(paused, { exact: true })).toHaveCount(0);
     }
 
-    for (const activeSuggestion of ["pedreiro pituba", "eventos hoje"]) {
+    for (const activeSuggestion of ["pedreiro pituba"]) {
       await expect(
         page.getByRole("button", { name: activeSuggestion, exact: true }),
       ).toBeVisible();

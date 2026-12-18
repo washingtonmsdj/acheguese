@@ -36,7 +36,7 @@ export default function VendedorPerfilPage({
 }: VendedorPerfilPageProps = {}) {
   const { sellerId } = useParams<{ sellerId: string }>();
   const navigate = useNavigate();
-  const { vendedor, isLoading } = useVendedorPerfil(sellerId);
+  const { vendedor, isLoading, error, refetch } = useVendedorPerfil(sellerId);
 
   const [filters, setFilters] = useState<AdFilters>({
     category: "todos",
@@ -65,6 +65,24 @@ export default function VendedorPerfilPage({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
           {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
+        </div>
+      </div>
+    );
+  }
+
+  // Onda 279: falha de leitura nao e "vendedor nao encontrado".
+  if (error && !vendedor) {
+    return (
+      <div className="container max-w-4xl mx-auto px-4 py-20 text-center">
+        <SEO title="Vendedor" noIndex />
+        <Package className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+        <h2 className="text-xl font-bold mb-2">Não foi possível carregar o vendedor</h2>
+        <p className="text-muted-foreground mb-6">Algo falhou ao buscar este perfil. Tente novamente em alguns instantes.</p>
+        <div className="flex justify-center gap-2">
+          <Button onClick={() => void refetch()}>Tentar novamente</Button>
+          <Button onClick={() => navigate(-1)} variant="outline">
+            <ArrowLeft className="h-4 w-4 mr-2" /> Voltar
+          </Button>
         </div>
       </div>
     );

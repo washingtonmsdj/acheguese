@@ -21,6 +21,12 @@ export type VagaPublishDeniedReason =
 export interface VagaPublishPermission {
   canPublish: boolean;
   isAdmin: boolean;
+  /**
+   * true somente quando a negação é falha de leitura (UNKNOWN): nada foi
+   * decidido sobre a permissão, então a UI deve oferecer retry em vez de
+   * afirmar "bloqueada". Negativas definitivas têm retryable=false.
+   */
+  retryable: boolean;
   reason?: VagaPublishDeniedReason;
   message: string;
   activeProfileId?: string;
@@ -48,7 +54,8 @@ const DENIED_MESSAGES: Record<VagaPublishDeniedReason, string> = {
     "A empresa precisa estar ativa para publicar vagas.",
   BUSINESS_POSTING_DISABLED:
     "A publicação de vagas foi desativada para esta empresa. Contate o administrador.",
-  UNKNOWN: "Não foi possível validar as permissões para publicar vagas.",
+  UNKNOWN:
+    "Não foi possível validar as permissões para publicar vagas. Tente novamente.",
 };
 
 function getDeniedMessageByReason(reason: VagaPublishDeniedReason): string {
@@ -72,9 +79,14 @@ export class VagasPublishPermissionService {
     }
 
     let isAdmin = false;
+    let adminCheckFailed = false;
     try {
       isAdmin = await RoleService.isAdmin(userId);
     } catch (error) {
+      // Falha de leitura não é "não é admin": se o caminho da empresa não
+      // liberar por si, a negativa vira UNKNOWN (retry) em vez de definitiva,
+      // pois admin contornaria as negativas abaixo.
+      adminCheckFailed = true;
       logger.warn("[VagasPublishPermissionService] Falha ao verificar admin", {
         userId,
         error,
@@ -98,7 +110,7 @@ export class VagasPublishPermissionService {
       const profileType = profileData.profile_type ?? null;
 
       if (!isAdmin && profileType !== "business") {
-        return this.denied("PROFILE_NOT_BUSINESS", isAdmin);
+        return this.deniedOrUnknown("PROFILE_NOT_BUSINESS", isAdmin, adminCheckFailed);
       }
 
       const isStructuralOwner = profileData.user_id === userId;
@@ -123,7 +135,7 @@ export class VagasPublishPermissionService {
       }
 
       if (!isAdmin && !isManager) {
-        return this.denied("INSUFFICIENT_PROFILE_ROLE", isAdmin);
+        return this.deniedOrUnknown("INSUFFICIENT_PROFILE_ROLE", isAdmin, adminCheckFailed);
       }
 
       // Leitura tipada na fonte unica (core/business, onda 18): a regra
@@ -141,7 +153,7 @@ export class VagasPublishPermissionService {
       }
 
       if (!isAdmin && !businessDataTyped) {
-        return this.denied("BUSINESS_NOT_FOUND", isAdmin);
+        return this.deniedOrUnknown("BUSINESS_NOT_FOUND", isAdmin, adminCheckFailed);
       }
 
       if (
@@ -149,16 +161,17 @@ export class VagasPublishPermissionService {
         businessDataTyped?.status &&
         businessDataTyped.status !== "active"
       ) {
-        return this.denied("BUSINESS_INACTIVE", isAdmin);
+        return this.deniedOrUnknown("BUSINESS_INACTIVE", isAdmin, adminCheckFailed);
       }
 
       if (!isAdmin && businessDataTyped?.canPostVagas === false) {
-        return this.denied("BUSINESS_POSTING_DISABLED", isAdmin);
+        return this.deniedOrUnknown("BUSINESS_POSTING_DISABLED", isAdmin, adminCheckFailed);
       }
 
       return {
         canPublish: true,
         isAdmin,
+        retryable: false,
         message: isAdmin
           ? "Permissão liberada (admin)."
           : "Permissão liberada para publicar vagas.",
@@ -183,9 +196,22 @@ export class VagasPublishPermissionService {
     return {
       canPublish: false,
       isAdmin,
+      retryable: reason === "UNKNOWN",
       reason,
       message: getDeniedMessageByReason(reason),
     };
+  }
+
+  /**
+   * Negativa que admin contornaria: se a leitura de admin falhou, ela não
+   * pode ser afirmada — devolve UNKNOWN (fail-closed, com retry).
+   */
+  private static deniedOrUnknown(
+    reason: VagaPublishDeniedReason,
+    isAdmin: boolean,
+    adminCheckFailed: boolean,
+  ): VagaPublishPermission {
+    return this.denied(adminCheckFailed ? "UNKNOWN" : reason, isAdmin);
   }
 }
 

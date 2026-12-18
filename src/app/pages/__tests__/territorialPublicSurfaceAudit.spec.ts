@@ -138,7 +138,6 @@ describe("public territorial surface audit", () => {
     );
     const classifiedsSource = readProjectFile("src/core/classifieds/hooks/useClassificados.ts");
     const sellersSource = readProjectFile("src/modules/classifieds/hooks/useVendedores.ts");
-    const jobsSource = readProjectFile("src/modules/classifieds/jobs/hooks/useVagas.ts");
     const jobsPublicSource = readProjectFile(
       "src/modules/classifieds/jobs/pages/VagasPublicPage.tsx",
     );
@@ -150,8 +149,6 @@ describe("public territorial surface audit", () => {
     expect(classifiedsSource).toContain("activeMemberIds");
     expect(sellersSource).toContain("const { routeResolved, activeMemberIds, search } = options");
     expect(sellersSource).toContain("useModuleTerritoryFilter({ routeResolved, activeMemberIds })");
-    expect(jobsSource).toContain("const { resolved, activeMemberIds } = params");
-    expect(jobsSource).toContain("useModuleTerritoryFilter({ routeResolved: resolved, activeMemberIds })");
     expect(jobsPublicSource).toContain("activeMemberIds?: string[]");
     expect(jobsPublicSource).toContain(
       "useModuleTerritoryFilter({ routeResolved: resolved, activeMemberIds })",

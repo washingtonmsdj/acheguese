@@ -35,6 +35,13 @@ import {
   VisibilityStep,
 } from "./NovoClassificadoPageSections";
 import { getStepAt, STEPS, type StepId } from "./NovoClassificadoSteps";
+import {
+  appendClassifiedPhotoItems,
+  applyClassifiedPhotoPreview,
+  moveClassifiedPhotoItem,
+  removeClassifiedPhotoItem,
+  type ClassifiedPhotoItem,
+} from "./classifiedPhotoItems";
 // ??? Page ?????????????????????????????????????????????????????
 
 export default function NovoClassificadoPage() {
@@ -63,8 +70,14 @@ export default function NovoClassificadoPage() {
   const [category, setCategory] = useState("");
   const [subcategory, setSubcategory] = useState("");
   const [condition, setCondition] = useState("usado");
-  const [photos, setPhotos] = useState<File[]>([]);
-  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  // Arquivo+preview num item só (onda 302B): listas paralelas
+  // desalinhavam quando o FileReader concluía fora de ordem.
+  const [photoItems, setPhotoItems] = useState<ClassifiedPhotoItem[]>([]);
+  const photos = useMemo(() => photoItems.map((item) => item.file), [photoItems]);
+  const photoPreviews = useMemo(
+    () => photoItems.map((item) => item.preview),
+    [photoItems],
+  );
   const [details, setDetails] = useState<Record<string, string>>({});
   const [contactPhone, setContactPhone] = useState("");
   const [contactWhatsapp, setContactWhatsapp] = useState("");
@@ -96,36 +109,35 @@ export default function NovoClassificadoPage() {
       }
       if (fileArray.length === 0) return;
 
-      // Adicionar previews locais imediatamente
-      setPhotos((prev) => [...prev, ...fileArray]);
-      fileArray.forEach((file) => {
+      // Item nasce com preview null na posição de seleção; a leitura
+      // preenche por id, fora de ordem sem desalinhar (onda 302B).
+      const { added } = appendClassifiedPhotoItems([], fileArray, () =>
+        crypto.randomUUID(),
+      );
+      setPhotoItems((prev) =>
+        [...prev, ...added].slice(0, CLASSIFIED_FORM_LIMITS.MAX_PHOTOS),
+      );
+      added.forEach((item) => {
         const reader = new FileReader();
-        reader.onload = (e) =>
-          setPhotoPreviews((prev) => [...prev, e.target?.result as string]);
-        reader.readAsDataURL(file);
+        reader.onload = (e) => {
+          const preview = e.target?.result;
+          if (typeof preview !== "string") return;
+          setPhotoItems((prev) =>
+            applyClassifiedPhotoPreview(prev, item.id, preview),
+          );
+        };
+        reader.readAsDataURL(item.file);
       });
     },
     [photos.length]
   );
 
   const removePhoto = useCallback((index: number) => {
-    setPhotos((prev) => prev.filter((_, i) => i !== index));
-    setPhotoPreviews((prev) => prev.filter((_, i) => i !== index));
+    setPhotoItems((prev) => removeClassifiedPhotoItem(prev, index));
   }, []);
 
   const movePhoto = useCallback((from: number, to: number) => {
-    setPhotos((prev) => {
-      const arr = [...prev];
-      const [item] = arr.splice(from, 1);
-      arr.splice(to, 0, item);
-      return arr;
-    });
-    setPhotoPreviews((prev) => {
-      const arr = [...prev];
-      const [item] = arr.splice(from, 1);
-      arr.splice(to, 0, item);
-      return arr;
-    });
+    setPhotoItems((prev) => moveClassifiedPhotoItem(prev, from, to));
   }, []);
 
   // ─── Detail change ──────────────────────────────
@@ -249,6 +261,13 @@ export default function NovoClassificadoPage() {
       if (photos.length > 0) {
         toast.info("Enviando fotos...");
         const uploadedImages = await uploadMultipleImages(photos);
+        // Defesa (onda 290B): upload parcial/falho nunca vira anúncio
+        // sem foto com sucesso — aborta antes de criar.
+        if (uploadedImages.length !== photos.length) {
+          throw new Error(
+            "Nem todas as fotos foram enviadas. Tente novamente.",
+          );
+        }
         photoUrls = uploadedImages.map((image) => image.reference);
       }
 
@@ -268,9 +287,16 @@ export default function NovoClassificadoPage() {
         condition,
         photos: photoUrls,
         location_id: locationId,
+        // Etapa Visibilidade: desativado = rascunho (inactive),
+        // nunca publicar ativo contra a escolha do vendedor.
+        status: isActive ? "active" : "inactive",
       });
 
-      toast.success("Anúncio publicado com sucesso!");
+      toast.success(
+        isActive
+          ? "Anúncio publicado com sucesso!"
+          : "Anúncio salvo como rascunho.",
+      );
       navigate(appUrls.classifieds.list);
     } catch (error) {
       logger.error("Erro ao publicar:", error);
@@ -286,6 +312,7 @@ export default function NovoClassificadoPage() {
     category,
     condition,
     photos,
+    isActive,
     activeProfile,
     activeLocationId,
     validateLocationId,
@@ -371,8 +398,7 @@ export default function NovoClassificadoPage() {
           {/* STEP 4: Fotos */}
           {currentStep === "photos" && (
             <PhotosStep
-              photos={photos}
-              photoPreviews={photoPreviews}
+              photoItems={photoItems}
               fileInputRef={fileInputRef}
               uploadingImages={uploadingImages}
               uploadProgress={uploadProgress}
