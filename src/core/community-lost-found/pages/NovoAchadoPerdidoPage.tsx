@@ -250,7 +250,7 @@ export default function NovoAchadoPerdidoPage() {
     // sendo o que o submit enviaria.
     const maxBytes = MEDIA_PRESET_CLIENT_CONFIG.post_image.maxSourceBytes;
     const verdict = judgeLostFoundPhoto(file, maxBytes);
-    if (!verdict.ok) {
+    if (verdict.ok === false) {
       toast({
         title:
           verdict.reason === "type"

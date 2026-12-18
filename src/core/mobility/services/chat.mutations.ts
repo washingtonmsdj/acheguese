@@ -7,7 +7,11 @@
 
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
-import { resolveChatMessageRow, resolveRideChatRow } from "./chatMessage";
+import {
+  MAX_CHAT_MESSAGE_LENGTH,
+  resolveChatMessageRow,
+  resolveRideChatRow,
+} from "./chatMessage";
 import type { ChatMessage, RideChat, SendMessageInput } from "./chat.types";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
@@ -25,8 +29,6 @@ type ChatRpcClient = {
 };
 
 const chatRpc = supabase as unknown as ChatRpcClient;
-
-const MAX_CHAT_MESSAGE_LENGTH = 2000;
 
 function requireRideId(rideId: string): string {
   const normalized = rideId.trim();

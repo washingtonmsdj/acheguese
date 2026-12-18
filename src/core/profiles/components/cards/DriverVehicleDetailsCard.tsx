@@ -1,4 +1,5 @@
 import { MobilityDetailRow } from "./MobilityDetailRow";
+import { MIN_VEHICLE_YEAR } from "@/shared/constants/vehicle";
 
 interface DriverDataRecord {
   vehicle_model: string | null;
@@ -18,7 +19,6 @@ const NOT_INFORMED = "Não informado";
 // o snapshot chega ao cartão com cast (`snapshot as never` no layout) e
 // `driverDataRecord` só prova finitude, então NaN/fracionário/negativo/
 // ano absurdo chegariam à tela como se fossem o veículo registrado.
-const MIN_VEHICLE_YEAR = 1990;
 
 function formatOptionalText(value: unknown): string {
   if (typeof value !== "string") return NOT_INFORMED;

@@ -57,7 +57,7 @@ function nullableDateString(value: unknown): string | null {
   return parseableDateString(value);
 }
 
-const MAX_CHAT_MESSAGE_LENGTH = 2000;
+export const MAX_CHAT_MESSAGE_LENGTH = 2000;
 
 export function resolveChatMessageRow(row: unknown): ChatMessage | null {
   if (!isRecord(row)) return null;

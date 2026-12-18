@@ -17,6 +17,7 @@ import {
   useEmergencyAlerts,
   type SosLocationCandidate,
 } from "@/core/safety";
+import type { EmergencyLocationSource } from "@/core/safety/types";
 import { useSessionContext } from "@/core/session";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -47,7 +48,7 @@ function cleanText(value: unknown): string | undefined {
 
 function cleanLocation(result: unknown): {
   location: { latitude: number; longitude: number; accuracy?: number } | null;
-  source: string | undefined;
+  source: EmergencyLocationSource | undefined;
 } {
   const coords = (result as { coords?: Record<string, unknown> } | null)?.coords;
   const latitude = coords?.latitude;
@@ -61,6 +62,11 @@ function cleanLocation(result: unknown): {
     return { location: null, source: undefined };
   }
   const accuracy = coords?.accuracy;
+  const rawSource = cleanText((result as { source?: unknown }).source);
+  const source: EmergencyLocationSource =
+    rawSource === "gps" || rawSource === "cache" || rawSource === "ip"
+      ? rawSource
+      : "unknown";
   return {
     location: {
       latitude,
@@ -69,7 +75,7 @@ function cleanLocation(result: unknown): {
         ? { accuracy }
         : {}),
     },
-    source: cleanText((result as { source?: unknown }).source),
+    source,
   };
 }
 
@@ -162,7 +168,7 @@ export function EmergencyButton({
         candidate = cleaned.location
           ? {
               ...cleaned.location,
-              source: cleaned.source,
+              source: cleaned.source ?? "unknown",
               capturedAtMs: geoResult.coords.timestamp,
             }
           : null;

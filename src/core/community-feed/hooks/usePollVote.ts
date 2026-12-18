@@ -102,6 +102,11 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
         poll: normalizePoll(initialPoll),
         isVoting: false,
         hasVoted: initialPoll.user_voted,
+        selectedOptionIds: samePoll
+          ? prev.selectedOptionIds
+          : initialPoll.user_vote_option_id
+            ? [initialPoll.user_vote_option_id]
+            : [],
       };
     });
     // normalizePoll/initialPoll são derivados da assinatura acima.

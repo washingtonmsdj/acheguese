@@ -168,7 +168,7 @@ export default function RecomendacaoDetailPage() {
               ? "Não foi possível atualizar as respostas; exibindo as já carregadas."
               : "Não foi possível carregar as respostas."}
           </p>
-          <Button variant="outline" onClick={retryAnswers} className="mt-2">
+          <Button variant="outline" onClick={() => void retryAnswers()} className="mt-2">
             Tentar novamente
           </Button>
         </div>

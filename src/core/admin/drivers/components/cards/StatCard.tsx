@@ -24,7 +24,7 @@ function provenCount(value: unknown): string | null {
 
 export function StatCard({ stat }: StatCardProps) {
   const raw: Record<string, unknown> =
-    stat && typeof stat === "object" ? (stat as Record<string, unknown>) : {};
+    stat && typeof stat === "object" ? (stat as unknown as Record<string, unknown>) : {};
   const label =
     typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : "Indicador";
   const value = provenCount(raw.value);

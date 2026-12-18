@@ -7,6 +7,7 @@
 import { supabase } from "@/integrations/supabase";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { trackError } from "@/shared/utils/errorTracking";
+import { NIL_UUID } from "@/shared/constants/identity";
 import type {
   Comment,
   CommentsPage,
@@ -236,7 +237,7 @@ export async function getCommentsByPost(
       // cada comentário. Sem viewer, uuid nulo não casa com ninguém.
       .eq(
         "viewer_likes.liker_profile_id",
-        viewerProfileId ?? "00000000-0000-0000-0000-000000000000",
+        viewerProfileId ?? NIL_UUID,
       )
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })

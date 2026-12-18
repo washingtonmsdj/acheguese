@@ -226,7 +226,6 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
                 />
                 <GruposTabs
                   tab={tab}
-                  joiningGroupIds={joiningGroupIds}
               onTabChange={setTab}
                   groupsCount={tab === "todos" ? totalCount : groups.length}
                   myGroupsCount={tab === "meus" ? totalCount : myGroupsCount}
@@ -345,6 +344,7 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
                 )
               }
               onTabChange={setTab}
+              joiningGroupIds={joiningGroupIds}
             />
             {hasMore && (
               <div ref={sentinelRef} className="flex items-center justify-center py-3">
