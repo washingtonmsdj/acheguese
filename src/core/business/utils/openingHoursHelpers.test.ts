@@ -34,7 +34,6 @@ describe("openingHoursHelpers", () => {
     expect(isOpenNow(overnightSchedule)).toBe(true);
     expect(getOpeningStatus(overnightSchedule)).toEqual({
       isOpen: true,
-      state: "open",
       message: "Aberto agora",
       nextChange: "Fecha às 02:00",
     });
@@ -63,13 +62,11 @@ describe("openingHoursHelpers", () => {
 
     expect(getOpeningStatus(schedule)).toEqual({
       isOpen: false,
-      state: "closed",
       message: "Fechado agora",
       nextChange: "Abre às 09:00",
     });
   });
 
-<<<<<<< ours
   // Regra unica de fronteira/24h (onda 15): [abre, fecha] inclusivo no
   // minuto do fechamento; 24h = 00:00-23:59; abre == fecha invalido.
   // 2026-09-28 e segunda-feira.
@@ -304,35 +301,5 @@ describe("openingHoursHelpers", () => {
         new Date(2026, 8, 28, 23, 59),
       ),
     ).toBe(true);
-=======
-  it("sem horário ou com horário ilegível é unknown, nunca fechado inventado", () => {
-    vi.useFakeTimers();
-    // Domingo 2026-09-27 10:00
-    vi.setSystemTime(new Date(2026, 8, 27, 10, 0, 0));
-
-    expect(getOpeningStatus(undefined)).toEqual({
-      isOpen: false,
-      state: "unknown",
-      message: "Horário não informado",
-    });
-    expect(getOpeningStatus({})).toMatchObject({ state: "unknown" });
-    expect(
-      getOpeningStatus({ domingo: { open: "25:99", close: "18:00" } }),
-    ).toEqual({
-      isOpen: false,
-      state: "unknown",
-      message: "Horário não informado",
-    });
-    expect(
-      getOpeningStatus({ domingo: { open: "08:00", close: "" } }),
-    ).toMatchObject({ state: "unknown" });
-    // Próxima abertura também não anuncia horário ilegível de outro dia.
-    expect(
-      getNextOpeningTime({
-        domingo: { open: "25:99", close: "18:00" },
-        segunda: { open: "08:00", close: "17:00" },
-      }),
-    ).toBe("Abre amanhã às 08:00");
->>>>>>> theirs
   });
 });

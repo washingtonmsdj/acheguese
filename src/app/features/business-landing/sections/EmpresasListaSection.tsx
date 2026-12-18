@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Search } from "lucide-react";
 import { BusinessCard } from "../components/cards";
@@ -10,9 +10,6 @@ export function EmpresasListaSection({
   businesses,
   isLoading = false,
   isError = false,
-  hasMore = false,
-  isLoadingMore = false,
-  onLoadMore,
   mapHref,
   savedBusinesses,
   onToggleSave,
@@ -20,8 +17,9 @@ export function EmpresasListaSection({
 }: EmpresasListaSectionProps) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Sem reset em [businesses]: carregar a proxima pagina do servidor muda a
-  // identidade da lista e colapsaria a revelacao local de volta para 6.
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [businesses]);
 
   const visibleBusinesses = useMemo(
     () => businesses.slice(0, visibleCount),
@@ -46,10 +44,10 @@ export function EmpresasListaSection({
             id="business-directory-heading"
             className="text-xl font-semibold text-territory-on-image sm:text-2xl"
           >
-            Todas as empresas ({businesses.length}{hasMore ? "+" : ""})
+            Todas as empresas ({businesses.length})
           </h2>
           <p className="mt-1 text-sm text-territory-on-image/50">
-            Lista pública com negócios ativos do território.
+            Lista pública com negócios ativos, recomendados e próximos do território.
           </p>
         </div>
         <Link
@@ -65,14 +63,12 @@ export function EmpresasListaSection({
         <div className="mb-4 rounded-[20px] border border-territory-on-image/10 bg-territory-on-image/[0.025] px-4 py-3 sm:px-5">
           <div className="flex items-center justify-between gap-4 text-xs sm:text-sm">
             <span className="font-medium text-territory-on-image/70">
-              Mostrando {displayedCount} de {businesses.length}{hasMore ? "+" : ""}
+              Mostrando {displayedCount} de {businesses.length}
             </span>
             <span className="text-territory-on-image/45">
               {remainingCount > 0
-                ? `${remainingCount} ${remainingCount === 1 ? "resultado restante" : "resultados restantes"}${hasMore ? " e mais no território" : ""}`
-                : hasMore
-                  ? "Há mais empresas no território"
-                  : "Todos os resultados exibidos"}
+                ? `${remainingCount} ${remainingCount === 1 ? "resultado restante" : "resultados restantes"}`
+                : "Todos os resultados exibidos"}
             </span>
           </div>
           <div
@@ -141,38 +137,17 @@ export function EmpresasListaSection({
             >
               Carregar mais {nextBatchCount} {nextBatchCount === 1 ? "empresa" : "empresas"}
             </button>
-          ) : hasMore && onLoadMore ? (
-            <button
-              type="button"
-              onClick={onLoadMore}
-              disabled={isLoadingMore}
-              className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-2xl border border-territory-action-on-image/20 bg-territory-action-on-image/[0.06] px-4 text-sm font-medium text-territory-action-on-image transition-colors hover:border-territory-action-on-image/30 hover:bg-territory-action-on-image/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-action-on-image/50 focus-visible:ring-offset-2 focus-visible:ring-offset-territory-image-overlay disabled:opacity-60"
-            >
-              {isLoadingMore ? "Carregando mais empresas…" : "Carregar mais empresas do território"}
-            </button>
           ) : null}
         </>
       ) : (
         <div className="rounded-[24px] border border-dashed border-territory-on-image/15 bg-territory-on-image/[0.02] px-6 py-14 text-center">
           <Search className="mx-auto h-10 w-10 text-territory-on-image/30" aria-hidden="true" />
           <h3 className="mt-4 text-lg font-semibold text-territory-on-image">
-            {hasMore ? "Nenhuma empresa nas páginas carregadas" : "Nenhuma empresa encontrada"}
+            Nenhuma empresa encontrada
           </h3>
           <p className="mt-2 text-sm text-territory-on-image/50">
-            {hasMore
-              ? "Os filtros só alcançam as empresas já carregadas. Carregue mais para continuar buscando no território."
-              : "Ajuste a busca, os filtros ou troque o território ativo."}
+            Ajuste a busca, os filtros ou troque o território ativo.
           </p>
-          {hasMore && onLoadMore ? (
-            <button
-              type="button"
-              onClick={onLoadMore}
-              disabled={isLoadingMore}
-              className="mt-5 inline-flex min-h-11 items-center justify-center rounded-2xl bg-territory-action-on-image px-4 text-sm font-semibold text-territory-image-overlay transition-colors hover:bg-territory-action-on-image/90 disabled:opacity-60"
-            >
-              {isLoadingMore ? "Carregando…" : "Carregar mais empresas"}
-            </button>
-          ) : null}
           <Link
             to={mapHref}
             className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-territory-action-on-image/20 bg-territory-action-on-image/10 px-4 text-sm font-medium text-territory-action-on-image transition-colors hover:bg-territory-action-on-image/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-action-on-image/50 focus-visible:ring-offset-2 focus-visible:ring-offset-territory-image-overlay"

@@ -80,11 +80,10 @@ export function EmpresasFiltrosSection({
   activeFilters,
   onToggleFilter,
   resultCount,
-  resultCountIsPartial = false,
   sortBy,
   onSortChange,
 }: EmpresasFiltrosSectionProps) {
-  const resultLabel = `${resultCount}${resultCountIsPartial ? "+" : ""} ${resultCount === 1 && !resultCountIsPartial ? "empresa encontrada" : "empresas encontradas"}`;
+  const resultLabel = `${resultCount} ${resultCount === 1 ? "empresa encontrada" : "empresas encontradas"}`;
 
   return (
     <section

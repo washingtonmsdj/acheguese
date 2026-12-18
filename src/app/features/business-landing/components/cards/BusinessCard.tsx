@@ -108,7 +108,6 @@ export function BusinessCard({
             <span
               className={cn(
                 "font-medium",
-<<<<<<< ours
                 business.isOpen === null
                   ? "text-territory-on-image/40"
                   : business.isOpen
@@ -121,20 +120,6 @@ export function BusinessCard({
                 : business.isOpen
                   ? "Aberto"
                   : "Fechado"}
-=======
-                business.openState === "open"
-                  ? "text-territory-success"
-                  : business.openState === "closed"
-                    ? "text-territory-error"
-                    : "text-territory-on-image/45",
-              )}
-            >
-              {business.openState === "open"
-                ? "Aberto"
-                : business.openState === "closed"
-                  ? "Fechado"
-                  : "Horário não informado"}
->>>>>>> theirs
             </span>
             {business.statusText ? (
               <span className="text-territory-on-image/40">{business.statusText}</span>

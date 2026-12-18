@@ -109,7 +109,6 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
   return {
     id: business.id,
     business_data_id: business.business_data_id,
-    profile_id: business.profile_id,
     name: business.name,
     slug: business.slug,
     category: business.category || "Outros",
@@ -126,20 +125,11 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
       facilities: business.facilidades,
     }),
     premium: business.is_premium || false,
-<<<<<<< ours
     isOpen,
     // Desconhecido nao carrega texto: superficie deriva de isOpen === null,
     // sem recuperar estado por substring de statusText.
     statusText:
       isOpen === null
-=======
-    isOpen: openingStatus.isOpen,
-    openState: openingStatus.state,
-    // Desconhecido não carrega statusText: o rótulo honesto é o próprio
-    // estado, sem duplicar "Horário não informado" ao lado de "Fechado".
-    statusText:
-      openingStatus.state === "unknown"
->>>>>>> theirs
         ? undefined
         : (openingStatus.nextChange ?? openingStatus.message),
     neighborRecs: business.recommendations_count ?? 0,
@@ -165,71 +155,18 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
   };
 }
 
-<<<<<<< ours
-
-/** Texto comparável da busca da vitrine: minúsculas, sem acento, espaços únicos. */
-export function normalizeShowcaseSearchText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * Busca da vitrine pública (cliente): acento-insensível nos dois sentidos
- * ("acai" encontra "Açaí" e vice-versa) sobre todos os campos públicos do
- * card — nome, categoria, subcategoria, descrição, especialidades, tags e
- * território. Antes o re-filtro cliente era sensível a acento e só olhava
- * nome/categoria/descrição, descartando acertos legítimos (ex.: território).
- */
-export function matchesBusinessShowcaseSearch(
-  business: Business,
-  query: string,
-): boolean {
-  const needle = normalizeShowcaseSearchText(query);
-  if (!needle) return true;
-  const haystacks = [
-    business.name,
-    business.category,
-    business.subcategoria ?? "",
-    business.description,
-    ...(business.especialidades ?? []),
-    ...business.tags,
-    (business.geographic_path ?? "").replace(/[-/]/g, " "),
-  ];
-  return haystacks.some((value) =>
-    normalizeShowcaseSearchText(value).includes(needle),
-  );
-=======
-/**
- * O perfil ativo é o dono desta empresa? Só com os dois lados identificados:
- * anônimo nunca é dono e empresa sem profile_id não exclui ninguém.
- * Usado para o dono não contar nas métricas da própria empresa.
- */
-export function isOwnedByActiveProfile(
-  business: Pick<Business, "profile_id">,
-  activeProfileId: string | null | undefined,
-): boolean {
-  return Boolean(activeProfileId) && business.profile_id === activeProfileId;
->>>>>>> theirs
-}
-
 export function buildBusinessHighlights(
   businesses: readonly Business[],
 ): BusinessHighlight[] {
   const used = new Set<string>();
   const pushHighlight = (
-    candidates: readonly Business[],
+    source: Business | undefined,
     label: string,
     description: string,
     tone: BusinessHighlight["tone"],
     target: BusinessHighlight[],
   ) => {
-    // Primeiro candidato com o sinal e ainda não usado em outro destaque.
-    const source = candidates.find((business) => !used.has(business.id));
-    if (!source) return;
+    if (!source || used.has(source.id)) return;
     used.add(source.id);
     target.push({ business: source, label, description, tone });
   };
@@ -247,45 +184,30 @@ export function buildBusinessHighlights(
       compareNearbyRating(left.rating, right.rating) ||
       right.reviews - left.reviews,
   );
-  const createdTime = (business: Business) => {
-    const time = business.createdAt
-      ? new Date(business.createdAt).getTime()
-      : Number.NaN;
-    return Number.isFinite(time) ? time : 0;
-  };
-  const sortedRecent = [...businesses].sort(
-    (left, right) => createdTime(right) - createdTime(left),
-  );
+  const sortedRecent = [...businesses].sort((left, right) => {
+    const leftTime = left.createdAt ? new Date(left.createdAt).getTime() : 0;
+    const rightTime = right.createdAt ? new Date(right.createdAt).getTime() : 0;
+    return rightTime - leftTime;
+  });
 
-  // Destaque só existe com o sinal que o rótulo promete: sem recomendação,
-  // sem selo de verificação ou sem data de cadastro, nenhum card é
-  // rotulado como se tivesse — a seção simplesmente mostra menos (ou nada).
-  const recommended = sortedByRecommendations.filter(
-    (business) => business.neighborRecs > 0,
-  );
-  if (recommended.length > 0) {
-    const top = recommended[0];
-    pushHighlight(
-      recommended,
-      "Mais recomendada",
-      top.neighborRecs === 1
-        ? "1 recomendação de moradores do bairro."
-        : `${top.neighborRecs} recomendações de moradores do bairro.`,
-      "emerald",
-      highlights,
-    );
-  }
   pushHighlight(
-    sortedVerified.filter((business) => business.is_verified),
+    sortedByRecommendations.find((business) => business.neighborRecs > 0) ?? sortedByRecommendations[0],
+    "Mais recomendada",
+    "Negocio com mais sinais de confianca da comunidade.",
+    "emerald",
+    highlights,
+  );
+  pushHighlight(
+    sortedVerified.find((business) => business.is_verified) ?? sortedVerified[0],
     "Verificada",
-    "Perfil com selo de verificação pública.",
+    "Perfil com validacao publica e operacao mais confiavel.",
     "cyan",
     highlights,
   );
   pushHighlight(
-    sortedRecent.filter((business) => createdTime(business) > 0),
+    sortedRecent.find((business) => business.createdAt) ?? sortedRecent[0],
     "Nova no bairro",
-    "Cadastro recente na vitrine local.",
+    "Novo perfil em ascensao na vitrine local.",
     "teal",
     highlights,
   );

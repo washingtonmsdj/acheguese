@@ -27,10 +27,6 @@ import {
 import { CLASSIFIED_STATUS } from "../constants/statuses";
 import { CLASSIFIED_QUERY_LIMITS } from "../constants/query-limits";
 import { normalizeClassifiedQueryLimit } from "./classifiedPagination";
-import {
-  buildRelatedPage,
-  type RelatedPage,
-} from "@/shared/utils/relatedPagination";
 
 //  Instancia do LocationService com repositorio
 const locationService = new LocationService(createLocationRepository());
@@ -55,20 +51,14 @@ type ErrorLike = {
 type ClassifiedQueryPayload = {
   data: ClassifiedReadRow[] | null;
   error: ErrorLike | null;
-  count?: number | null;
 };
 
 type ClassifiedQuery = PromiseLike<ClassifiedQueryPayload> & {
   eq(column: string, value: unknown): ClassifiedQuery;
-  neq(column: string, value: unknown): ClassifiedQuery;
   in(column: string, values: string[]): ClassifiedQuery;
   or(filters: string): ClassifiedQuery;
   order(column: string, options?: { ascending?: boolean }): ClassifiedQuery;
-  limit(count: number): ClassifiedQuery;
-  select(
-    columns?: string,
-    options?: { count?: "exact"; head?: boolean },
-  ): ClassifiedQuery;
+  select(columns?: string): ClassifiedQuery;
 };
 
 //  ============================================================
@@ -135,104 +125,80 @@ export async function getNeighborhoodsWithClassifieds(
  *
  *  SSOT: Inclui anncios com reach='city' ou 'state' quando aplicvel
  */
-/**
- * Aplica o filtro territorial canônico (descendentes + reach da cidade
- * pai) a uma query de classificados. SSOT compartilhado por
- * getAllClassifieds e getRelatedClassifiedsPage (onda 282) — mesma
- * semântica, sem duplicar a expansão hierárquica.
- */
-// NOTA: resolver e aplicar são separados de propósito — o builder do
-// Supabase é thenable; devolvê-lo de função async executaria a query
-// no await (desembrulho de Promise), antes dos filtros seguintes.
-async function resolveClassifiedTerritoryFilter(
-  filter?: TerritoryFilter,
-): Promise<{ resolvedFilter?: TerritoryFilter; parentCityId: string | null }> {
-  let resolvedFilter = filter;
-  let parentCityId: string | null = null;
-
-  if (filter?.scope === "location") {
-    let descendantIds: string[] = [];
-
-    //  SSOT - Expansao ID-only pelo owner canonico de Location.
-    try {
-      descendantIds =
-        await LocationHierarchyReadService.getDescendantIds(filter.location_id);
-    } catch (error) {
-      logger.warn(
-        "[ClassifiedsQueries] Failed to expand territory; using exact location filter",
-        { location_id: filter.location_id, error },
-      );
-    }
-
-    //  SSOT - Busca informaes da location via LocationService
-    try {
-      const { location } = await locationService.getLocationById({
-        id: filter.location_id,
-      });
-
-      if (location.type === "district" && location.parent_id) {
-        parentCityId = location.parent_id;
-      }
-    } catch (error) {
-      logger.error(
-        "[ClassifiedsQueries] Failed to get location info",
-        error as Error,
-        { location_id: filter.location_id },
-      );
-    }
-
-    if (descendantIds.length > 0) {
-      //  Converte para scope='group' com array de IDs
-      resolvedFilter = {
-        scope: "group",
-        location_ids: descendantIds,
-      };
-    }
-    //  Se erro, mantm filter original (exact match)
-  }
-
-  return { resolvedFilter, parentCityId };
-}
-
-function applyResolvedClassifiedTerritoryFilter(
-  query: ClassifiedQuery,
-  resolved: { resolvedFilter?: TerritoryFilter; parentCityId: string | null },
-): ClassifiedQuery {
-  const { resolvedFilter, parentCityId } = resolved;
-  //  Aplica filtro resolvido (se scope !== 'none', aplica filtro)
-  if (resolvedFilter && resolvedFilter.scope !== "none") {
-    //  NOVIDADE: Busca anncios locais + anncios com alcance maior
-    if (resolvedFilter.scope === "group") {
-      //  Anncios do bairro/cidade OU anncios com reach='city' da cidade pai
-      if (parentCityId) {
-        //  Estamos em um bairro: incluir anncios do bairro + anncios com reach='city' da cidade
-        return query.or(
-          `location_id.in.(${resolvedFilter.location_ids.join(",")}),and(location_id.eq.${parentCityId},reach.eq.city)`,
-        );
-      }
-      //  Estamos em uma cidade: apenas anncios da cidade e descendentes
-      return query.in("location_id", resolvedFilter.location_ids);
-    }
-    return applyTerritoryFilter(query, resolvedFilter) as ClassifiedQuery;
-  }
-
-  return query;
-}
-
 export async function getAllClassifieds(
   filter?: TerritoryFilter,
 ): Promise<ClassifiedData[]> {
   try {
-    const baseQuery = supabase
+    let query = supabase
       .from("classifieds")
       .select(CLASSIFIED_READ_SELECT)
       .eq("is_active", true)
       .order("created_at", { ascending: false }) as unknown as ClassifiedQuery;
 
-    const query = applyResolvedClassifiedTerritoryFilter(
-      baseQuery,
-      await resolveClassifiedTerritoryFilter(filter),
-    );
+    //  HIERRQUICO - Resolve descendentes antes de aplicar filtro
+    let resolvedFilter = filter;
+    let parentCityId: string | null = null;
+
+    if (filter?.scope === "location") {
+      let descendantIds: string[] = [];
+
+      //  SSOT - Expansao ID-only pelo owner canonico de Location.
+      try {
+        descendantIds =
+          await LocationHierarchyReadService.getDescendantIds(filter.location_id);
+      } catch (error) {
+        logger.warn(
+          "[ClassifiedsQueries] Failed to expand territory; using exact location filter",
+          { location_id: filter.location_id, error },
+        );
+      }
+
+      //  SSOT - Busca informaes da location via LocationService
+      try {
+        const { location } = await locationService.getLocationById({
+          id: filter.location_id,
+        });
+
+        if (location.type === "district" && location.parent_id) {
+          parentCityId = location.parent_id;
+        }
+      } catch (error) {
+        logger.error(
+          "[ClassifiedsQueries] Failed to get location info",
+          error as Error,
+          { location_id: filter.location_id },
+        );
+      }
+
+      if (descendantIds.length > 0) {
+        //  Converte para scope='group' com array de IDs
+        resolvedFilter = {
+          scope: "group",
+          location_ids: descendantIds,
+        };
+      }
+      //  Se erro, mantm filter original (exact match)
+    }
+
+    //  Aplica filtro resolvido (se scope !== 'none', aplica filtro)
+    if (resolvedFilter && resolvedFilter.scope !== "none") {
+      //  NOVIDADE: Busca anncios locais + anncios com alcance maior
+      if (resolvedFilter.scope === "group") {
+        //  Anncios do bairro/cidade OU anncios com reach='city' da cidade pai
+        if (parentCityId) {
+          //  Estamos em um bairro: incluir anncios do bairro + anncios com reach='city' da cidade
+          query = query.or(
+            `location_id.in.(${resolvedFilter.location_ids.join(",")}),and(location_id.eq.${parentCityId},reach.eq.city)`,
+          );
+        } else {
+          //  Estamos em uma cidade: apenas anncios da cidade e descendentes
+          query = query.in("location_id", resolvedFilter.location_ids);
+        }
+      } else {
+        query = applyTerritoryFilter(query, resolvedFilter);
+      }
+    }
+
     const { data, error } = await query;
 
     if (error) {
@@ -246,110 +212,6 @@ export async function getAllClassifieds(
     trackError(error as Error, {
       component: "ClassifiedsQueries",
       action: "getAllClassifieds",
-    });
-    throw error;
-  }
-}
-
-export interface RelatedClassifiedsCursor {
-  createdAt: string;
-  id: string;
-}
-
-export type RelatedClassifiedsPage = RelatedPage<
-  ClassifiedData,
-  RelatedClassifiedsCursor
->;
-
-const RELATED_CURSOR_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
-const RELATED_CURSOR_TIMESTAMP_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
-
-function assertValidRelatedCursor(
-  cursor: RelatedClassifiedsCursor,
-): RelatedClassifiedsCursor {
-  if (
-    !RELATED_CURSOR_ID_PATTERN.test(cursor.id) ||
-    !RELATED_CURSOR_TIMESTAMP_PATTERN.test(cursor.createdAt) ||
-    Number.isNaN(Date.parse(cursor.createdAt))
-  ) {
-    throw new Error("Cursor de anúncios relacionados inválido");
-  }
-  return cursor;
-}
-
-/**
- * Onda 282 — anúncios relacionados paginados além do teto de exibição.
- *
- * Antes o detalhe baixava TODOS os classificados do território,
- * filtrava a categoria no cliente e cortava em slice(0, 4): sem total,
- * sem carregar mais e com erro engolido como lista vazia. Agora a
- * categoria/exclusão vão para a query, a ordem (created_at desc,
- * id desc) é estável para cursor keyset, o count exact da primeira
- * página é o total honesto e erro de leitura LANÇA (erro ≠ vazio).
- */
-export async function getRelatedClassifiedsPage(options: {
-  category?: string | null;
-  excludeId?: string | null;
-  filter?: TerritoryFilter;
-  cursor?: RelatedClassifiedsCursor | null;
-  limit?: number;
-}): Promise<RelatedClassifiedsPage> {
-  const category = options.category?.trim();
-  if (!category) {
-    return { items: [], total: 0, nextCursor: null, hasMore: false };
-  }
-
-  const pageSize = normalizeClassifiedQueryLimit(
-    options.limit,
-    CLASSIFIED_QUERY_LIMITS.RELATED_DEFAULT_LIMIT,
-  );
-  const cursor = options.cursor
-    ? assertValidRelatedCursor(options.cursor)
-    : null;
-
-  try {
-    let query = supabase
-      .from("classifieds")
-      .select(CLASSIFIED_READ_SELECT, { count: "exact" })
-      .eq("is_active", true)
-      .eq("category", category) as unknown as ClassifiedQuery;
-
-    if (options.excludeId) {
-      query = query.neq("id", options.excludeId);
-    }
-
-    query = applyResolvedClassifiedTerritoryFilter(
-      query,
-      await resolveClassifiedTerritoryFilter(options.filter),
-    );
-
-    if (cursor) {
-      query = query.or(
-        `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
-      );
-    }
-
-    const { data, error, count } = await query
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(pageSize + 1);
-
-    if (error) {
-      logger.error("Error fetching related classifieds:", error);
-      throw error;
-    }
-
-    const mapped = (data || []).map(mapClassifiedReadModel);
-    return buildRelatedPage(mapped, pageSize, count, (item) => ({
-      createdAt: item.created_at,
-      id: item.id,
-    }));
-  } catch (error) {
-    logger.error("Error in getRelatedClassifiedsPage:", error);
-    trackError(error as Error, {
-      component: "ClassifiedsQueries",
-      action: "getRelatedClassifiedsPage",
     });
     throw error;
   }

@@ -37,11 +37,6 @@ export function ProductCard({ product }: ProductCardProps) {
           <h3 className="line-clamp-2 text-sm font-semibold text-territory-on-image sm:text-[15px] xl:text-[13.5px] [@media(max-height:1100px)]:text-[12.5px] [@media(max-height:860px)]:text-[12px]">
             {product.name}
           </h3>
-          {product.description?.trim() ? (
-            <p className="line-clamp-2 text-xs text-territory-on-image/64 xl:text-[11px]">
-              {product.description.trim()}
-            </p>
-          ) : null}
         </div>
 
         <div className="space-y-0.5 [@media(max-height:980px)]:space-y-0">

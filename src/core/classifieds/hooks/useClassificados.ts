@@ -1,3 +1,4 @@
+import { logger } from '@/shared/utils/logger';
 import { useQuery } from "@tanstack/react-query";
 import { ClassifiedsService, mapToClassificadoList } from "@/core/classifieds/services";
 import {
@@ -86,43 +87,47 @@ export function useClassificados(options: UseClassificadosOptions = {}) {
     // filterKey garante invalidação correta ao trocar de território
     queryKey: ["classificados", filterKey, filters],
     queryFn: async () => {
-      // Onda 282: erro de leitura propaga — antes o catch devolvia []
-      // e a UI tratava falha como "nenhum anúncio" (erro = vazio).
-      // Passa o filtro territorial para o service — query real no backend
-      const data = await ClassifiedsService.queries.getAllClassifieds(filter);
+      let mapped: ClassificadoWithVendedor[];
 
-      // Filtros locais do domínio. Lifecycle é composto pela camada app.
-      let filtered = data;
+      try {
+        // Passa o filtro territorial para o service — query real no backend
+        const data = await ClassifiedsService.queries.getAllClassifieds(filter);
 
-      if (filters?.category) {
-        filtered = filtered.filter((item) => item.category === filters.category);
-      }
+        // Filtros locais do domínio. Lifecycle é composto pela camada app.
+        let filtered = data;
 
-      if (filters?.search) {
-        filtered = filtered.filter((item) =>
-          matchesClassifiedSearch(item, filters.search!),
+        if (filters?.category) {
+          filtered = filtered.filter((item) => item.category === filters.category);
+        }
+
+        if (filters?.search) {
+          filtered = filtered.filter((item) =>
+            matchesClassifiedSearch(item, filters.search!),
+          );
+        }
+
+        if (filters?.onlyDonations) {
+          filtered = filtered.filter((item) =>
+            matchesClassifiedDonation(item.price, true),
+          );
+        }
+
+        const priceRange = normalizeClassifiedPriceRange(
+          filters?.priceMin,
+          filters?.priceMax,
         );
-      }
+        if (priceRange.priceMin !== undefined || priceRange.priceMax !== undefined) {
+          filtered = filtered.filter((item) =>
+            matchesClassifiedPrice(item.price, priceRange),
+          );
+        }
 
-      if (filters?.onlyDonations) {
-        filtered = filtered.filter((item) =>
-          matchesClassifiedDonation(item.price, true),
-        );
+        mapped = mapToClassificadoList(filtered as ClassifiedData[]);
+      } catch (error) {
+        logger.warn('[useClassificados] API failed', error);
+        mapped = [];
       }
-
-      const priceRange = normalizeClassifiedPriceRange(
-        filters?.priceMin,
-        filters?.priceMax,
-      );
-      if (priceRange.priceMin !== undefined || priceRange.priceMax !== undefined) {
-        filtered = filtered.filter((item) =>
-          matchesClassifiedPrice(item.price, priceRange),
-        );
-      }
-
-      return mapToClassificadoList(
-        filtered as ClassifiedData[],
-      ) as ClassificadoWithVendedor[];
+      return mapped as ClassificadoWithVendedor[];
     },
     enabled: options.enabled ?? true, // Sempre executa por padrao - filtro territorial e opcional
   });

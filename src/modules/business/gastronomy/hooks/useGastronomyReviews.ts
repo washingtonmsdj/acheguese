@@ -309,8 +309,6 @@ export function useReviewsManager(businessProfileId: string) {
     reviews: reviews.data?.pages.flat() ?? [],
     stats: stats.data,
     canReview: canReview.data || false,
-    isErrorCanReview: canReview.isError,
-    refetchCanReview: canReview.refetch,
 
     // Loading states
     isLoadingReviews: reviews.isLoading,

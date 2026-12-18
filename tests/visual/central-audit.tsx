@@ -108,15 +108,6 @@ function CatalogPreview() {
               ],
         )
       }
-      onToggleActive={async (item, active) =>
-        setItems((current) =>
-          current.map((candidate) =>
-            candidate.id === item.id && candidate.kind === item.kind
-              ? { ...candidate, active }
-              : candidate,
-          ),
-        )
-      }
       onRemove={async (item) =>
         setItems((current) =>
           current.filter((candidate) => candidate.id !== item.id),

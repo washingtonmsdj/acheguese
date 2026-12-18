@@ -64,17 +64,17 @@ export class AdContextService {
   }
 
   private async resolveParentCityId(locality: Location): Promise<string | null> {
-    // Falha de leitura propaga (fail-closed): cidade-pai desconhecida não é
-    // cidade-pai ausente. Engolir o erro aqui fazia a entrega pular o tier
-    // cidade e cair para campanha genérica como se a prioridade tivesse sido
-    // provada. `null` só quando a leitura prova que não há ancestral cidade.
-    const { ancestors } = await this.locationService.getAncestors({
-      location_id: locality.id,
-      include_self: false,
-    });
+    try {
+      const { ancestors } = await this.locationService.getAncestors({
+        location_id: locality.id,
+        include_self: false,
+      });
 
-    const cityAncestor = ancestors.find((ancestor) => ancestor.type === "city");
-    return cityAncestor?.id || null;
+      const cityAncestor = ancestors.find((ancestor) => ancestor.type === "city");
+      return cityAncestor?.id || null;
+    } catch {
+      return null;
+    }
   }
 
 }

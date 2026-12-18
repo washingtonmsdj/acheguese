@@ -31,7 +31,6 @@ interface ExtrasStepProps {
   onFacebookChange: (value: string) => void;
   selectedPagamentos: string[];
   onPagamentosChange: (pagamentos: string[]) => void;
-  errors?: Record<string, string>;
   especialidades: string;
   onEspecialidadesChange: (value: string) => void;
   onEspecialidadesBlur: () => void;
@@ -57,7 +56,6 @@ export function ExtrasStep({
   onFacebookChange,
   selectedPagamentos,
   onPagamentosChange,
-  errors = {},
   especialidades,
   onEspecialidadesChange,
   onEspecialidadesBlur,
@@ -147,43 +145,25 @@ export function ExtrasStep({
               </p>
             </div>
           </div>
-          {/* Erro de validacao precisa aparecer aqui: sem isto o
-              Salvar nao fazia nada visivel (a etapa de criacao ja
-              mostrava; a de edicao nao recebia os erros). */}
           <div className="grid gap-3">
-            <div>
-              <Input
-                id="website"
-                placeholder={copy.websitePlaceholder}
-                value={website}
-                onChange={(e) => onWebsiteChange(e.target.value)}
-                aria-invalid={Boolean(errors.website)}
-                className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
-              />
-              {errors.website ? <p className="mt-1 text-xs text-destructive">{errors.website}</p> : null}
-            </div>
-            <div>
-              <Input
-                id="instagram"
-                placeholder={copy.instagramPlaceholder}
-                value={instagram}
-                onChange={(e) => onInstagramChange(e.target.value)}
-                aria-invalid={Boolean(errors.instagram)}
-                className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
-              />
-              {errors.instagram ? <p className="mt-1 text-xs text-destructive">{errors.instagram}</p> : null}
-            </div>
-            <div>
-              <Input
-                id="facebook"
-                placeholder={copy.facebookPlaceholder}
-                value={facebook}
-                onChange={(e) => onFacebookChange(e.target.value)}
-                aria-invalid={Boolean(errors.facebook)}
-                className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
-              />
-              {errors.facebook ? <p className="mt-1 text-xs text-destructive">{errors.facebook}</p> : null}
-            </div>
+            <Input
+              placeholder={copy.websitePlaceholder}
+              value={website}
+              onChange={(e) => onWebsiteChange(e.target.value)}
+              className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
+            />
+            <Input
+              placeholder={copy.instagramPlaceholder}
+              value={instagram}
+              onChange={(e) => onInstagramChange(e.target.value)}
+              className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
+            />
+            <Input
+              placeholder={copy.facebookPlaceholder}
+              value={facebook}
+              onChange={(e) => onFacebookChange(e.target.value)}
+              className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
+            />
           </div>
         </div>
 

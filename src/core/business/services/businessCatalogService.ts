@@ -1,9 +1,5 @@
-<<<<<<< ours
 import { supabase } from "@/integrations/supabase";
 import { isValidCatalogPrice } from "@/core/business/utils/catalogPrice";
-=======
-import { supabase, type Tables } from "@/integrations/supabase";
->>>>>>> theirs
 
 export type CatalogKind = "product" | "service";
 export interface BusinessCatalogItem {
@@ -35,7 +31,6 @@ export type CatalogInput = Omit<
   | "promotion"
 >;
 
-<<<<<<< ours
 const CATALOG_PAGE_SIZE = 1000;
 
 function requireBusinessId(businessId: string): string {
@@ -213,83 +208,6 @@ async function list(businessId: string): Promise<BusinessCatalogItem[]> {
 export interface CatalogSaveResult {
   id: string;
   kind: CatalogKind;
-=======
-const CATALOG_PAGE_SIZE = 500;
-
-/**
- * Leitura exaustiva do catálogo: pagina com `.range()` até esgotar
- * cada tabela, com desempate por `id`. Sem isto a consulta única era
- * cortada pelo PostgREST em 1.000 linhas e itens além da janela
- * sumiam da gestão (contagem e busca afirmavam um total falso) em
- * silêncio. Erro em qualquer página propaga — nenhuma lista parcial
- * disfarçada de completa.
- */
-async function list(businessId: string): Promise<BusinessCatalogItem[]> {
-  const fetchProducts = async () => {
-    const rows: Tables<"business_products">[] = [];
-    for (let from = 0; ; from += CATALOG_PAGE_SIZE) {
-      const { data, error } = await supabase
-        .from("business_products")
-        .select("*")
-        .eq("profile_id", businessId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, from + CATALOG_PAGE_SIZE - 1);
-      if (error) throw error;
-      const page = data ?? [];
-      rows.push(...page);
-      if (page.length < CATALOG_PAGE_SIZE) return rows;
-    }
-  };
-  const fetchServices = async () => {
-    const rows: Tables<"business_services">[] = [];
-    for (let from = 0; ; from += CATALOG_PAGE_SIZE) {
-      const { data, error } = await supabase
-        .from("business_services")
-        .select("*")
-        .eq("business_id", businessId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, from + CATALOG_PAGE_SIZE - 1);
-      if (error) throw error;
-      const page = data ?? [];
-      rows.push(...page);
-      if (page.length < CATALOG_PAGE_SIZE) return rows;
-    }
-  };
-  const [productRows, serviceRows] = await Promise.all([
-    fetchProducts(),
-    fetchServices(),
-  ]);
-  return [
-    ...productRows.map(
-      (item): BusinessCatalogItem => ({
-        id: item.id,
-        kind: "product",
-        name: item.nome,
-        description: item.descricao ?? "",
-        price: item.preco,
-        active: item.ativo,
-        category: item.categoria ?? "",
-        image: item.imagem,
-        createdAt: item.created_at,
-      }),
-    ),
-    ...serviceRows.map(
-      (item): BusinessCatalogItem => ({
-        id: item.id,
-        kind: "service",
-        name: item.name,
-        description: item.description ?? "",
-        price: item.price,
-        active: item.is_active,
-        category: "",
-        image: null,
-        createdAt: item.created_at,
-      }),
-    ),
-  ];
->>>>>>> theirs
 }
 
 async function save(
@@ -308,15 +226,8 @@ async function save(
   // business_services nao tem categoria/imagem; a UI ja esconde os campos
   // para servico, entao isto so barra caller programatico que perderia dado.
   if (
-<<<<<<< ours
     input.kind === "service" &&
     (input.category.trim() || input.image?.trim())
-=======
-    input.price !== null &&
-    (!Number.isFinite(input.price) ||
-      input.price < 0 ||
-      Math.abs(input.price * 100 - Math.round(input.price * 100)) > 1e-9)
->>>>>>> theirs
   ) {
     throw new Error("Serviço não aceita categoria nem foto; remova esses campos.");
   }
@@ -370,37 +281,6 @@ async function save(
   }
 }
 
-/**
- * Ativar/desativar é update parcial só da disponibilidade. Reusar
- * `save` com o item da lista reescreveria nome/descrição/preço/
- * categoria/imagem a partir de um snapshot que pode estar velho
- * (outra aba/gestor editou depois da leitura), revertendo a edição
- * concorrente em silêncio sob um toast de "Item desativado.".
- */
-async function setActive(
-  businessId: string,
-  item: Pick<BusinessCatalogItem, "id" | "kind">,
-  active: boolean,
-) {
-  const query =
-    item.kind === "product"
-      ? supabase
-          .from("business_products")
-          .update({ ativo: active })
-          .eq("profile_id", businessId)
-          .eq("id", item.id)
-      : supabase
-          .from("business_services")
-          .update({ is_active: active })
-          .eq("business_id", businessId)
-          .eq("id", item.id);
-  const { data, error } = await query.select("id").single();
-  if (error) throw error;
-  if (!data) {
-    throw new Error("Não foi possível atualizar a disponibilidade do item.");
-  }
-}
-
 async function remove(businessId: string, item: BusinessCatalogItem) {
   const ownerProfileId = requireBusinessId(businessId);
   if (item.kind !== "product" && item.kind !== "service") {
@@ -423,7 +303,6 @@ async function remove(businessId: string, item: BusinessCatalogItem) {
   if (!data) throw new Error("Não foi possível remover o item.");
 }
 
-<<<<<<< ours
 export const businessCatalogService = {
   list,
   listProducts,
@@ -432,6 +311,3 @@ export const businessCatalogService = {
   save,
   remove,
 };
-=======
-export const businessCatalogService = { list, save, setActive, remove };
->>>>>>> theirs

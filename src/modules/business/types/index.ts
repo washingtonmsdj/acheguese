@@ -11,6 +11,9 @@ export interface Service {
   duration: string | null;
   business_id: string;
   active: boolean;
+  category: string;
+  featured: boolean;
+  image_url: string | null;
 }
 
 /**

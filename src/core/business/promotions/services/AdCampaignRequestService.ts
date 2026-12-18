@@ -9,14 +9,7 @@ import type {
   AdPlacementKey,
   AdTargetScope,
 } from "@/core/business/promotions/types";
-<<<<<<< ours
-import {
-  normalizeAdCampaignDate,
-  normalizeOptionalAdCampaignEndDate,
-} from "./adCampaignDates";
-=======
 import { fetchAllRows } from "@/shared/utils/exhaustiveRead";
->>>>>>> theirs
 
 const CAMPAIGNS_TABLE = "ad_campaigns";
 const CAMPAIGN_MANAGEMENT_SELECT = [
@@ -166,6 +159,24 @@ function trimOptional(value: string | null | undefined, maxLength: number): stri
   return trimmed;
 }
 
+function normalizeIsoDate(value: string, fieldName: string): string {
+  const trimmed = trimRequired(value, fieldName, 40);
+  const candidate = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00.000Z`
+    : trimmed;
+  const date = new Date(candidate);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`${fieldName} invalido.`);
+  }
+  return date.toISOString();
+}
+
+function normalizeOptionalIsoDate(value: string | null | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  return normalizeIsoDate(trimmed, "Data final");
+}
+
 function normalizeBudget(value: number | null | undefined): number | undefined {
   if (value === null || value === undefined) return undefined;
   if (!Number.isFinite(value) || value < 0) {
@@ -222,7 +233,6 @@ function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
   const targets = input.targets?.length
     ? input.targets
     : [{ locationId: territoryRefId, targetScope: territoryType }];
-<<<<<<< ours
   const ctaLabel = trimOptional(input.ctaLabel, 36);
   const ctaUrl = normalizeOptionalAdUrl(input.ctaUrl, "URL do CTA");
   // O card so exibe CTA com rotulo E destino; um sem o outro e CTA morto
@@ -231,8 +241,6 @@ function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
     throw new Error("Texto do CTA e URL do CTA devem ser informados juntos.");
   }
 
-=======
->>>>>>> theirs
   return {
     owner_business_id: trimRequired(input.ownerBusinessId, "Empresa", 80),
     advertiser_name: trimRequired(input.advertiserName, "Anunciante", 120, 2),
@@ -243,8 +251,8 @@ function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
     cta_label: ctaLabel,
     cta_url: ctaUrl,
     placement_key: input.placementKey,
-    starts_at: normalizeAdCampaignDate(input.startsAt, "Data inicial", "start"),
-    ends_at: normalizeOptionalAdCampaignEndDate(input.endsAt, input.startsAt),
+    starts_at: normalizeIsoDate(input.startsAt, "Data inicial"),
+    ends_at: normalizeOptionalIsoDate(input.endsAt),
     budget_total: normalizeBudget(input.budgetTotal),
     territory_ref_id: territoryRefId,
     territory_type: territoryType,

@@ -9,7 +9,6 @@ import { SessionService } from '@/core/session/services/SessionService';
 import { ProfileRpcService } from '../ProfileRpcService';
 import type { ProfileMember, ProfileRole, ServiceResponse } from './types';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
-<<<<<<< ours
 import {
   inviteFailureMessage,
   inviteSuccessMessage,
@@ -17,17 +16,6 @@ import {
   normalizeInviteEmail,
   type InviteRole,
 } from "./profileInviteFlow";
-=======
-import { immediateAccessGrantMessage } from './profileMemberAccess';
-
-/** Resultado do convite: o servidor concede acesso ativo na hora (sem aceite). */
-export interface ProfileInviteResult {
-  success: boolean;
-  accessState: 'active';
-  acceptanceRequired: false;
-  message: string;
-}
->>>>>>> theirs
 
 
 export class ProfileMembersService {
@@ -147,7 +135,6 @@ export class ProfileMembersService {
     profileId: string,
     email: string,
     role: ProfileRole = 'member',
-<<<<<<< ours
   ): Promise<ServiceResponse<{ success: boolean; message?: string }>> {
     // Sem migration não há aceite: a API concede acesso imediato. O cliente
     // valida antes, nunca repete o erro cru do servidor (oráculo de
@@ -161,9 +148,6 @@ export class ProfileMembersService {
       return { success: false, error: 'Nível de acesso inválido para convite.' };
     }
     const inviteRole: InviteRole = role;
-=======
-  ): Promise<ServiceResponse<ProfileInviteResult>> {
->>>>>>> theirs
     try {
       const result = await ProfileRpcService.inviteMemberByEmail<{
         success?: boolean;
@@ -174,19 +158,11 @@ export class ProfileMembersService {
         return { success: false, error: inviteFailureMessage() };
       }
 
-      // O RPC grava is_active=true de imediato (sem pendente/aceite/recusa);
-      // nao repassar a mensagem crua do servidor nem fingir convite pendente.
       return {
         success: true,
         data: {
           success: true,
-<<<<<<< ours
           message: inviteSuccessMessage(normalizedEmail, inviteRole),
-=======
-          accessState: 'active',
-          acceptanceRequired: false,
-          message: immediateAccessGrantMessage(role),
->>>>>>> theirs
         },
       };
     } catch {

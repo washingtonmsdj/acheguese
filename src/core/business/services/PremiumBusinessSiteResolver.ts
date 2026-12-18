@@ -28,7 +28,7 @@ export interface PremiumBusinessSiteRoutes {
 
 function parseTerritoryPath(geographicPath: string): Omit<PremiumBusinessTerritoryRoute, "businessSlug"> | null {
   const parts = geographicPath.split("/").filter(Boolean);
-  if (parts.length !== 4) {
+  if (parts.length < 4) {
     return null;
   }
 
@@ -52,13 +52,7 @@ export class PremiumBusinessSiteResolver {
 
     const territory = parseTerritoryPath(context.geographic_path);
     if (!territory) {
-      // Empresa premium existe, mas o territorio gravado esta
-      // malformado: isso e erro de dados, nao link inexistente.
-      // null aqui viraria /404 falso. Erros de consulta ja
-      // propagam de BusinessUrlService (throw), nunca null.
-      throw new Error(
-        "Não foi possível carregar a empresa premium.",
-      );
+      return null;
     }
 
     return {

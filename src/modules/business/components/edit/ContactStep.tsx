@@ -31,11 +31,10 @@ interface ContactStepProps {
   onEmailChange: (value: string) => void;
   address: string;
   onAddressChange: (value: string) => void;
-  // Raw text as typed (comma or dot decimal); parsing/dirty live in the page.
-  latitude: string;
-  onLatitudeChange: (value: string) => void;
-  longitude: string;
-  onLongitudeChange: (value: string) => void;
+  latitude?: number;
+  onLatitudeChange: (value: number | undefined) => void;
+  longitude?: number;
+  onLongitudeChange: (value: number | undefined) => void;
   selectedModos: string[];
   onModosChange: (modos: string[]) => void;
   errors: Record<string, string>;
@@ -163,28 +162,30 @@ export function ContactStep({
               <Label htmlFor="latitude">Latitude</Label>
               <Input
                 id="latitude"
-                type="text"
-                inputMode="decimal"
-                value={latitude}
-                onChange={(e) => onLatitudeChange(e.target.value)}
-                placeholder="-12,9714"
+                type="number"
+                step="any"
+                value={latitude ?? ""}
+                onChange={(e) =>
+                  onLatitudeChange(e.target.value ? parseFloat(e.target.value) : undefined)
+                }
+                placeholder="-12.9714"
                 className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
               />
-              {errors.latitude ? <p className="text-xs text-destructive">{errors.latitude}</p> : null}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="longitude">Longitude</Label>
               <Input
                 id="longitude"
-                type="text"
-                inputMode="decimal"
-                value={longitude}
-                onChange={(e) => onLongitudeChange(e.target.value)}
-                placeholder="-38,5014"
+                type="number"
+                step="any"
+                value={longitude ?? ""}
+                onChange={(e) =>
+                  onLongitudeChange(e.target.value ? parseFloat(e.target.value) : undefined)
+                }
+                placeholder="-38.5014"
                 className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
               />
-              {errors.longitude ? <p className="text-xs text-destructive">{errors.longitude}</p> : null}
             </div>
           </div>
 

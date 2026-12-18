@@ -19,7 +19,6 @@ import { useToast } from '@/shared/hooks/use-toast';
 import { Trash2, Plus, Shield, User, Crown, Loader2 } from 'lucide-react';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import {
-<<<<<<< ours
   DEFAULT_INVITE_ROLE,
   buildInviteConfirmation,
   findExistingMemberByEmail,
@@ -27,12 +26,6 @@ import {
   normalizeInviteEmail,
   type InviteRole,
 } from "../services/multi-profile/profileInviteFlow";
-=======
-  hasActiveProfileAccess,
-  immediateAccessGrantMessage,
-  profileRoleLabel,
-} from '../services/multi-profile/profileMemberAccess';
->>>>>>> theirs
 
 interface ProfileMembersManagerProps {
   profileId: string;
@@ -48,13 +41,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
   const { members, loading, error, inviteMemberByEmail, removeMember, updateRole, refetch } = useProfileMembers(profileId);
   const canManageAccess = Boolean(
-    user &&
-      members.some(
-        (member) =>
-          member.user_id === user.id &&
-          member.role === 'owner' &&
-          hasActiveProfileAccess(member),
-      ),
+    user && members.some((member) => member.user_id === user.id && member.role === 'owner'),
   );
   
   const [showAdd, setShowAdd] = useState(false);
@@ -81,7 +68,6 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
       return;
     }
 
-<<<<<<< ours
     // Sem reconvite silencioso: quem já está na equipe muda de nível na
     // lista abaixo, à vista — o RPC trocaria o papel sem aviso.
     if (findExistingMemberByEmail(members, email)) {
@@ -100,17 +86,6 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
       description: buildInviteConfirmation(email, newMember.role),
       confirmLabel: 'Liberar acesso agora',
       variant: newMember.role === 'admin' ? 'destructive' : undefined,
-=======
-    // Sem convite pendente/aceite no servidor: confirmar aqui e o unico
-    // freio antes de o acesso de Gestor valer de imediato.
-    const confirmed = await confirm({
-      title: 'Conceder acesso imediato?',
-      description:
-        `Não existe convite pendente nem etapa de aceite. Ao confirmar, ` +
-        `${newMember.email.trim()} vira ${profileRoleLabel(newMember.role)} ` +
-        'na hora e já pode operar este perfil. Só confirme se isso já foi combinado com a pessoa.',
-      confirmLabel: 'Conceder acesso agora',
->>>>>>> theirs
     });
     if (!confirmed) return;
 
@@ -128,14 +103,8 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
       }
 
       toast({
-<<<<<<< ours
         title: 'Acesso liberado imediatamente',
         description: result.data?.message || 'A pessoa já tem acesso a este perfil.',
-=======
-        title: 'Acesso imediato concedido',
-        description:
-          result.data?.message || immediateAccessGrantMessage(newMember.role),
->>>>>>> theirs
       });
       
       setShowAdd(false);
@@ -247,7 +216,13 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     }
   };
 
-  const getRoleLabel = profileRoleLabel;
+  const getRoleLabel = (role: ProfileRole) => {
+    switch (role) {
+      case 'owner': return 'Proprietário';
+      case 'admin': return 'Gestor';
+      case 'member': return 'Membro';
+    }
+  };
 
   if (loading) {
     return <div className="text-center py-4">Carregando membros...</div>;
@@ -322,13 +297,8 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               disabled={addingMember}
             />
             <p className="text-xs text-muted-foreground mt-1">
-<<<<<<< ours
               A pessoa precisa já ter conta com esse e-mail. O acesso é liberado
               na hora, sem convite de aceite — confira o e-mail antes de confirmar.
-=======
-              Sem etapa de aceite: ao confirmar, o acesso vale imediatamente
-              para a conta com este email. Não fica convite pendente.
->>>>>>> theirs
             </p>
           </div>
 
@@ -354,17 +324,10 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               {addingMember ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-<<<<<<< ours
                   Liberando acesso...
                 </>
               ) : (
                 'Revisar e liberar acesso'
-=======
-                  Concedendo...
-                </>
-              ) : (
-                'Conceder acesso'
->>>>>>> theirs
               )}
             </Button>
             <Button onClick={() => setShowAdd(false)} variant="outline" size="sm" disabled={addingMember}>
@@ -394,13 +357,11 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {member.email ? <span>{member.email} · </span> : null}
-                  {hasActiveProfileAccess(member)
-                    ? `Entrou em ${new Date(member.joined_at).toLocaleDateString('pt-BR')}`
-                    : 'Sem acesso (inativo) — não é convite pendente'}
+                  Entrou em {new Date(member.joined_at).toLocaleDateString('pt-BR')}
                 </p>
               </div>
 
-              {canManageAccess && member.role !== 'owner' && hasActiveProfileAccess(member) ? (
+              {canManageAccess && member.role !== 'owner' ? (
                 <>
                   <Select
                     value={member.role}
@@ -453,24 +414,9 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                   </Button>
                 </>
               ) : (
-                <>
-                  <span className="rounded-md border px-3 py-2 text-center text-sm">
-                    {hasActiveProfileAccess(member)
-                      ? getRoleLabel(member.role)
-                      : `${getRoleLabel(member.role)} · sem acesso`}
-                  </span>
-                  {canManageAccess && member.role !== 'owner' ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={transferringOwnerId !== null}
-                      onClick={() => handleRemove(member.user_id)}
-                      aria-label="Remover registro sem acesso"
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  ) : null}
-                </>
+                <span className="rounded-md border px-3 py-2 text-center text-sm">
+                  {getRoleLabel(member.role)}
+                </span>
               )}
             </div>
           ))}

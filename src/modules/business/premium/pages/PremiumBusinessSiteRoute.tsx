@@ -8,7 +8,7 @@ import type { PremiumBusinessSiteContextValue } from "@/modules/business/premium
 import type { PublicSlugRouteParams } from "@/modules/business/public/types";
 
 interface ResolutionState {
-  readonly status: "loading" | "resolved" | "not-found" | "error";
+  readonly status: "loading" | "resolved" | "not-found";
   readonly snapshotParams?: PublicSlugRouteParams;
   readonly premiumSlug?: string;
 }
@@ -18,7 +18,6 @@ export default function PremiumBusinessSiteRoute() {
   const [resolution, setResolution] = useState<ResolutionState>({
     status: "loading",
   });
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -31,18 +30,7 @@ export default function PremiumBusinessSiteRoute() {
         return;
       }
 
-      let resolved: Awaited<ReturnType<typeof PremiumBusinessSiteResolver.resolve>>;
-      try {
-        resolved = await PremiumBusinessSiteResolver.resolve(slug);
-      } catch {
-        // Falha de consulta/dados nao e link inexistente: sem
-        // catch, a rejeicao prendia a tela no loader para sempre
-        // (e null forcado viraria /404 falso).
-        if (isMounted) {
-          setResolution({ status: "error" });
-        }
-        return;
-      }
+      const resolved = await PremiumBusinessSiteResolver.resolve(slug);
       if (!isMounted) return;
 
       if (!resolved) {
@@ -67,7 +55,7 @@ export default function PremiumBusinessSiteRoute() {
     return () => {
       isMounted = false;
     };
-  }, [slug, attempt]);
+  }, [slug]);
 
   const snapshotParams = resolution.snapshotParams;
 
@@ -76,27 +64,6 @@ export default function PremiumBusinessSiteRoute() {
 
   if (resolution.status === "loading") {
     return <PageLoader fullScreen message="Abrindo link premium..." />;
-  }
-
-  if (resolution.status === "error") {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
-        <h1 className="mb-2 text-2xl font-bold">
-          Não foi possível carregar a empresa
-        </h1>
-        <p className="mb-6">Houve uma falha ao buscar os dados. Tente novamente.</p>
-        <button
-          type="button"
-          onClick={() => {
-            setResolution({ status: "loading" });
-            setAttempt((current) => current + 1);
-          }}
-          className="rounded-lg px-4 py-2 font-semibold"
-        >
-          Tentar novamente
-        </button>
-      </div>
-    );
   }
 
   if (resolution.status === "not-found" || !snapshotParams || !resolution.premiumSlug) {
@@ -111,7 +78,6 @@ export default function PremiumBusinessSiteRoute() {
     return <PageLoader fullScreen message="Carregando dados da empresa..." />;
   }
 
-<<<<<<< ours
   if (businessSnapshotQuery.isError) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center">
@@ -121,20 +87,6 @@ export default function PremiumBusinessSiteRoute() {
           type="button"
           onClick={() => void businessSnapshotQuery.refetch()}
           className="rounded-lg bg-black px-4 py-2 font-semibold text-white"
-=======
-  // Falha de RPC nao e link inexistente: erro nao vira /404.
-  if (businessSnapshotQuery.isError) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
-        <h1 className="mb-2 text-2xl font-bold">
-          Não foi possível carregar a empresa
-        </h1>
-        <p className="mb-6">Houve uma falha ao buscar os dados. Tente novamente.</p>
-        <button
-          type="button"
-          onClick={() => void businessSnapshotQuery.refetch()}
-          className="rounded-lg px-4 py-2 font-semibold"
->>>>>>> theirs
         >
           Tentar novamente
         </button>

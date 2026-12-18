@@ -311,27 +311,6 @@ export const AnalyticsService = {
     });
   },
 
-  async trackShare(businessId: string): Promise<ServiceResult<string>> {
-    return this.trackEvent({
-      entity_type: "business",
-      entity_id: businessId,
-      event_type: "share",
-      session_id: this.getSessionId(),
-    });
-  },
-
-  async trackFavorite(
-    businessId: string,
-    favorited: boolean,
-  ): Promise<ServiceResult<string>> {
-    return this.trackEvent({
-      entity_type: "business",
-      entity_id: businessId,
-      event_type: favorited ? "favorite_added" : "favorite_removed",
-      session_id: this.getSessionId(),
-    });
-  },
-
   async getMetrics(
     entityType: string,
     entityId: string,

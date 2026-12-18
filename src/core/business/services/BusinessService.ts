@@ -27,10 +27,8 @@ export {
   searchBusinessesByName,
   getProducts,
   getProductsPage,
-  getProductCategories,
   getServices,
   getSimilarBusinesses,
-  getSimilarBusinessesPage,
   getGallery,
 } from "./business.queries";
 
@@ -111,10 +109,6 @@ export type {
   BusinessDataWithProfiles,
   BusinessMetadata,
   Product,
-<<<<<<< ours
-=======
-  ProductRecord,
->>>>>>> theirs
   Review,
   ReviewRecord,
   ReviewWithUser,
@@ -202,10 +196,8 @@ export class BusinessService {
   static searchBusinessesByName = BusinessQueries.searchBusinessesByName;
   static getProducts = BusinessQueries.getProducts;
   static getProductsPage = BusinessQueries.getProductsPage;
-  static getProductCategories = BusinessQueries.getProductCategories;
   static getServices = BusinessQueries.getServices;
   static getSimilarBusinesses = BusinessQueries.getSimilarBusinesses;
-  static getSimilarBusinessesPage = BusinessQueries.getSimilarBusinessesPage;
   static getGallery = BusinessQueries.getGallery;
   static resolveBusinessDataIdFromProfileId =
     BusinessIdentity.resolveBusinessDataIdFromProfileId;

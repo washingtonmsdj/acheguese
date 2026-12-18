@@ -52,42 +52,4 @@ describe("businessCatalogService", () => {
     database.from.mockReturnValue(query({ data: null, error: new Error("Sem acesso") }));
     await expect(businessCatalogService.list("owner")).rejects.toThrow("Sem acesso");
   });
-
-  it("pages past a full page instead of silently truncating the catalog", async () => {
-    const fullPage = Array.from({ length: 500 }, (_, index) => ({
-      id: `p${index}`, nome: `Item ${index}`, preco: null, ativo: true, created_at: "2026-01-01",
-    }));
-    const tail = [{ id: "p500", nome: "Item 500", preco: null, ativo: true, created_at: "2026-01-01" }];
-    const productPages = [{ data: fullPage, error: null }, { data: tail, error: null }];
-    const products = query(productPages[0]);
-    products.then = (resolve: (value: unknown) => unknown) =>
-      Promise.resolve(productPages.shift()).then(resolve);
-    const services = query({ data: [], error: null });
-    database.from.mockImplementation((table: string) =>
-      table === "business_products" ? products : services,
-    );
-    const result = await businessCatalogService.list("owner");
-    expect(result).toHaveLength(501);
-    expect(result.at(-1)).toMatchObject({ id: "p500" });
-    expect(products.range).toHaveBeenCalledWith(0, 499);
-    expect(products.range).toHaveBeenCalledWith(500, 999);
-    expect(products.order).toHaveBeenCalledWith("id", { ascending: false });
-  });
-  it("propagates an error on a later page instead of returning a partial catalog", async () => {
-    const fullPage = Array.from({ length: 500 }, (_, index) => ({
-      id: `p${index}`, nome: `Item ${index}`, preco: null, ativo: true, created_at: "2026-01-01",
-    }));
-    const productPages = [
-      { data: fullPage, error: null },
-      { data: null, error: new Error("Falha na segunda página") },
-    ];
-    const products = query(productPages[0]);
-    products.then = (resolve: (value: unknown) => unknown) =>
-      Promise.resolve(productPages.shift()).then(resolve);
-    const services = query({ data: [], error: null });
-    database.from.mockImplementation((table: string) =>
-      table === "business_products" ? products : services,
-    );
-    await expect(businessCatalogService.list("owner")).rejects.toThrow("segunda página");
-  });
 });

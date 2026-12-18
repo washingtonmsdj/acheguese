@@ -203,13 +203,7 @@ export class BusinessUrlService {
       if (error) throw error;
       if (!data) return null;
       const geographicPath = data.location?.geographic_path;
-      // Linha encontrada mas incompleta nao prova inexistencia:
-      // null aqui viraria 404 falso para empresa existente.
-      if (!data.profile_id || !data.slug || !geographicPath) {
-        throw new Error(
-          "[BusinessUrlService] Empresa encontrada com dados publicos incompletos.",
-        );
-      }
+      if (!geographicPath) return null;
 
       return {
         id: data.profile_id,
@@ -259,9 +253,9 @@ export class BusinessUrlService {
         location?: { geographic_path?: string | null } | null;
       };
 
-      // Inelegivel provado (sem premium, inativa, papel fora do
-      // publico) e nao-encontrado legitimo do link premium.
       if (
+        !business.profile_id ||
+        !business.slug ||
         !business.is_premium ||
         business.status !== PUBLIC_BUSINESS_STATUS ||
         !isPublicBusinessRole(business.business_role)
@@ -270,12 +264,8 @@ export class BusinessUrlService {
       }
 
       const geographicPath = business.location?.geographic_path;
-      // Elegivel mas incompleta nao prova inexistencia: null aqui
-      // viraria 404 falso para empresa premium existente.
-      if (!business.profile_id || !business.slug || !geographicPath) {
-        throw new Error(
-          "[BusinessUrlService] Empresa premium encontrada com dados publicos incompletos.",
-        );
+      if (!geographicPath) {
+        return null;
       }
 
       return {
@@ -293,10 +283,6 @@ export class BusinessUrlService {
   /**
    * Resolve empresa por ID (profile_id), retornando o contexto completo de URL.
    * Usado por componentes internos que recebem apenas o identificador da empresa.
-   *
-   * `null` só para ausência provada (sem linha ativa). Linha encontrada mas
-   * incompleta (sem profile_id/slug/geographic_path) rejeita: a empresa
-   * existe e o contexto está corrompido — não é "não encontrada".
    */
   static async resolveById(id: string): Promise<BusinessUrlContext | null> {
     try {
@@ -314,14 +300,9 @@ export class BusinessUrlService {
         .maybeSingle();
 
       if (error) throw error;
-      if (!data) return null;
+      if (!data || !data.slug) return null;
       const geographicPath = data.location?.geographic_path;
-      if (!data.profile_id || !data.slug || !geographicPath) {
-        throw new Error(
-          `[BusinessUrlService] Empresa ${id} encontrada com contexto de URL incompleto ` +
-            `(profile_id/slug/geographic_path ausente).`,
-        );
-      }
+      if (!geographicPath) return null;
 
       return {
         id: data.profile_id,
@@ -339,9 +320,7 @@ export class BusinessUrlService {
    * Resolve empresa por UF + cidade + território da URL + slug.
    * A empresa continua validada contra sua localização geográfica canônica.
    *
-   * Retorna null se não encontrada/inativa (ausência provada) ou se o
-   * território provado é outro (404 legítimo nesta URL). Linha encontrada
-   * mas incompleta rejeita — não vira 404 falso de empresa existente.
+   * Retorna null se não encontrada, inativa, ou território não bate.
    */
   static async resolveByTerritoryAndSlug(
     uf: string,
@@ -371,12 +350,6 @@ export class BusinessUrlService {
       if (!data) return null;
 
       const geoPath: string = data.location?.geographic_path ?? '';
-      if (!data.profile_id || !data.slug || !geoPath) {
-        throw new Error(
-          `[BusinessUrlService] Empresa "${slug}" encontrada com contexto de URL incompleto ` +
-            `(profile_id/slug/geographic_path ausente).`,
-        );
-      }
 
       // Valida que o geographic_path e o mesmo territorio da URL, na
       // forma normalizada SSOT (sem /br, sem barra final, sem caixa).

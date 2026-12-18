@@ -38,8 +38,6 @@ export function OrderPublicReviewPanel({
 }: OrderPublicReviewPanelProps) {
   const { user, activeProfile, profiles } = useSessionContext();
   const [canReview, setCanReview] = useState(false);
-  const [checkFailed, setCheckFailed] = useState(false);
-  const [checkAttempt, setCheckAttempt] = useState(0);
   const [isChecking, setIsChecking] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -65,7 +63,6 @@ export function OrderPublicReviewPanel({
       }
 
       setIsChecking(true);
-      setCheckFailed(false);
       try {
         const allowed = await ReviewQueryService.canUserReviewBusiness({
           userId: user.id,
@@ -73,12 +70,6 @@ export function OrderPublicReviewPanel({
           reviewerProfileId,
         });
         if (!cancelled) setCanReview(allowed);
-      } catch {
-        // Erro de leitura nao e inelegibilidade nem "ja avaliou".
-        if (!cancelled) {
-          setCanReview(false);
-          setCheckFailed(true);
-        }
       } finally {
         if (!cancelled) setIsChecking(false);
       }
@@ -96,7 +87,6 @@ export function OrderPublicReviewPanel({
     order.merchant_profile_id,
     reviewerProfileId,
     submitted,
-    checkAttempt,
   ]);
 
   const statusMessage = useMemo(() => {
@@ -106,19 +96,10 @@ export function OrderPublicReviewPanel({
     }
     if (submitted)
       return "Avaliação registrada. Obrigado por ajudar a comunidade local.";
-    if (checkFailed && !isChecking)
-      return "Não foi possível verificar se você pode avaliar esta loja.";
     if (!canReview && !isChecking)
       return "Você já avaliou esta loja ou ainda não está elegível para avaliar.";
     return null;
-  }, [
-    canReview,
-    checkFailed,
-    isChecking,
-    isCustomerOrder,
-    isReviewableStatus,
-    submitted,
-  ]);
+  }, [canReview, isChecking, isCustomerOrder, isReviewableStatus, submitted]);
 
   const canShowCompactPreview = compact && preview;
   if (!isCustomerOrder && !canShowCompactPreview) return null;
@@ -229,18 +210,7 @@ export function OrderPublicReviewPanel({
             ) : (
               <AlertCircle className="mt-0.5 h-4 w-4 text-amber-600" />
             )}
-            <div className="space-y-3">
-              <p>{statusMessage}</p>
-              {checkFailed && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setCheckAttempt((attempt) => attempt + 1)}
-                >
-                  Tentar novamente
-                </Button>
-              )}
-            </div>
+            <p>{statusMessage}</p>
           </div>
         )}
       </CardContent>

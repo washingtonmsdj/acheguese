@@ -30,11 +30,6 @@ const BRL_NO_CENTS_FORMATTER = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 0,
 });
 
-const BRL_INPUT_FORMATTER = new Intl.NumberFormat('pt-BR', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
 function assertFiniteAmount(value: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new RangeError(`Valor monetário inválido: ${String(value)}`);
@@ -184,78 +179,4 @@ export function brlAmountToCents(value: number, fieldName = 'value'): number {
 /** Centavos inteiros seguros → reais (inverso exato de brlAmountToCents). */
 export function centsToBrlAmount(valueInCents: number): number {
   return assertCents(valueInCents) / 100;
-}
-
-/**
-<<<<<<< ours
- * Entrada digitada PT-BR → reais (SSOT de parse de preço em formulário).
- * Aceita "1.234,56" (milhar com ponto, decimal com vírgula), "25,50",
- * "25.50" (decimal com ponto, sem milhar), "1.234" (milhar inteiro) e
- * "25", com "R$" opcional. Inválido — agrupamento quebrado ("1.23,45"),
- * mais de 2 casas ("25,505"), formato US ("1,234.56"), texto — vira
- * null, nunca um número adivinhado: quem chama distingue campo vazio
- * (ausência) de inválido (erro) antes de chamar. Sinal é preservado;
- * regra de negócio (ex.: preço >= 0) é de quem chama. A conversão é em
- * centavos inteiros: "1.234,56" é exatamente 1234.56, sem float sujo.
- */
-export function parseBrlInput(value: string): number | null {
-  if (typeof value !== 'string') return null;
-  const text = value.trim().replace(/^R\$\s*/i, '');
-  const match =
-    /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(text) ??
-    /^(-?)(\d+)\.(\d{1,2})$/.exec(text);
-  if (!match) return null;
-  const [, sign, integerPart, fractionPart = ''] = match;
-  const cents =
-    Number(integerPart.replace(/\./g, '')) * 100 +
-    Number(fractionPart.padEnd(2, '0'));
-  if (!Number.isSafeInteger(cents)) return null;
-  const amount = cents / 100;
-  return amount === 0 ? 0 : sign === '-' ? -amount : amount;
-}
-
-/**
- * Reais → texto inicial de campo de preço PT-BR, sem "R$":
- * 1234.56 → "1.234,56", 25.5 → "25,50" (inverso de parseBrlInput).
- * Não-finito ou mais de 2 casas lança em vez de arredondar calado e
- * mudar o preço num salvar sem edição.
- */
-export function formatBrlInput(value: number): string {
-  const amount = assertFiniteAmount(value);
-  if (Math.abs(amount * 100 - brlAmountToCents(amount)) > 1e-6) {
-    throw new RangeError(`Valor monetário inválido: ${String(value)}`);
-  }
-  return BRL_INPUT_FORMATTER.format(amount);
-=======
- * Parser SSOT de preço digitado em pt-BR (cartão 196): ponto é milhar
- * em grupos de 3, vírgula é decimal de 1–2 casas, `R$`/espaços ok.
- * Fail-closed: vazio, ponto-decimal ("25.50"), >2 casas, lixo ou
- * negativo viram null — nunca um valor 1000× menor em silêncio
- * ("1.500" é mil e quinhentos, não R$ 1,50). Zero é válido (grátis
- * ≠ sem preço; ausência quem chama representa antes, ex.: null).
- */
-export function parseBrlInputToCents(raw: string): number | null {
-  const text = raw.trim().replace(/^R\$\s*/i, '');
-  if (!text) return null;
-  const match = /^(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?$/.exec(text);
-  if (!match) return null;
-  const cents =
-    Number(match[1].replace(/\./g, '')) * 100 +
-    Number((match[2] ?? '0').padEnd(2, '0'));
-  return Number.isSafeInteger(cents) ? cents : null;
-}
-
-const BRL_INPUT_FORMATTER = new Intl.NumberFormat('pt-BR', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-/**
- * Valor salvo → texto do campo de preço (round-trip com
- * parseBrlInputToCents): 1500 → "1.500,00". Reabrir edição com
- * String(value) gerava ponto-decimal que o parser recusa.
- */
-export function formatBrlForInput(value: number): string {
-  return BRL_INPUT_FORMATTER.format(assertFiniteAmount(value));
->>>>>>> theirs
 }

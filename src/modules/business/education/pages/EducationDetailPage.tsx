@@ -467,13 +467,9 @@ export function EducationDetailPage() {
                         : 'bg-territory-on-image/15 hover:bg-territory-on-image/25',
                     )}
                     aria-label={
-                      isFavorite === null
-                        ? 'Estado de favorito indisponivel'
-                        : isFavorite
-                          ? 'Remover dos favoritos'
-                          : 'Adicionar aos favoritos'
+                      isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'
                     }
-                    aria-pressed={isFavorite ?? undefined}
+                    aria-pressed={isFavorite}
                   >
                     <Heart
                       className={cn(

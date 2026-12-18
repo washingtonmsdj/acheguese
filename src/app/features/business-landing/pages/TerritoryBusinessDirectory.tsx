@@ -57,9 +57,6 @@ interface TerritoryBusinessDirectoryProps {
   savedBusinesses: ReadonlySet<string>;
   isLoading: boolean;
   isError: boolean;
-  hasMore?: boolean;
-  isLoadingMore?: boolean;
-  onLoadMore?: () => void;
   createHref: string;
   mapHref: string;
   nearbyHref: string;
@@ -182,9 +179,6 @@ export function TerritoryBusinessDirectory({
   savedBusinesses,
   isLoading,
   isError,
-  hasMore = false,
-  isLoadingMore = false,
-  onLoadMore,
   createHref,
   mapHref,
   nearbyHref,
@@ -222,7 +216,7 @@ export function TerritoryBusinessDirectory({
             >
               <Grid2X2 />
               <span>Todas</span>
-              <small>{businesses.length}{hasMore ? "+" : ""}</small>
+              <small>{businesses.length}</small>
             </button>
             {categories.map(({ icon: Icon, ...category }) => (
               <button
@@ -345,7 +339,7 @@ export function TerritoryBusinessDirectory({
           </div>
 
           <div className="tbd-results-heading">
-            <h2 id="tbd-results-title">{businesses.length}{hasMore ? "+" : ""} empresas encontradas</h2>
+            <h2 id="tbd-results-title">{businesses.length} empresas encontradas</h2>
             <Link to={mapHref}><MapPin /> Ver no mapa</Link>
           </div>
 
@@ -367,13 +361,8 @@ export function TerritoryBusinessDirectory({
           {!isLoading && !isError && businesses.length === 0 ? (
             <div className="tbd-state">
               <Store />
-              <strong>{hasMore ? "Nenhuma empresa nas páginas carregadas." : "Nenhuma empresa encontrada."}</strong>
-              <span>{hasMore ? "Os filtros só alcançam as empresas já carregadas." : "Tente outra categoria ou remova algum filtro."}</span>
-              {hasMore && onLoadMore ? (
-                <button type="button" onClick={onLoadMore} disabled={isLoadingMore}>
-                  {isLoadingMore ? "Carregando…" : "Carregar mais empresas"}
-                </button>
-              ) : null}
+              <strong>Nenhuma empresa encontrada.</strong>
+              <span>Tente outra categoria ou remova algum filtro.</span>
             </div>
           ) : null}
 
@@ -391,17 +380,6 @@ export function TerritoryBusinessDirectory({
                 />
               ))}
             </div>
-          ) : null}
-
-          {!isLoading && !isError && businesses.length > 0 && hasMore && onLoadMore ? (
-            <button
-              type="button"
-              className="tbd-load-more"
-              onClick={onLoadMore}
-              disabled={isLoadingMore}
-            >
-              {isLoadingMore ? "Carregando mais empresas…" : "Carregar mais empresas do território"}
-            </button>
           ) : null}
         </main>
 

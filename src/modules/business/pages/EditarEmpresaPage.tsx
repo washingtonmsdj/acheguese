@@ -13,16 +13,7 @@ import { useSessionContext } from "@/core/session";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useBusinessEdit, useBusinessEditImageUpload } from "@/modules/business/hooks/useBusinessEdit";
 import { shouldHydrateBusinessEditForm } from "@/modules/business/utils/shouldHydrateBusinessEditForm";
-<<<<<<< ours
 import { useCommaListText } from "@/modules/business/hooks/useCommaListText";
-=======
-import {
-  formatCommaSeparatedList,
-  formatCoordinateInput,
-  parseCommaSeparatedList,
-  parseCoordinateInput,
-} from "@/modules/business/utils/businessEditInput";
->>>>>>> theirs
 import { updateBusinessSchema } from "@/shared/schemas/business/businessSchemas";
 import type {
   UpdateBusinessInput,
@@ -75,13 +66,6 @@ export default function EditarEmpresaPage() {
     ++capaUploadSequenceRef.current;
   }, [businessId]);
 
-  // Raw text for list/coordinate fields: the form stores the parsed value,
-  // so typing a trailing comma/decimal separator is preserved on screen
-  // while dirty detection compares parsed values against the baseline.
-  const [especialidadesText, setEspecialidadesText] = useState("");
-  const [facilidadesText, setFacilidadesText] = useState("");
-  const [latitudeText, setLatitudeText] = useState("");
-  const [longitudeText, setLongitudeText] = useState("");
   // Estados para preview de imagens
   const [logoPreview, setLogoPreview] = useState<string>("");
   const [capaPreview, setCapaPreview] = useState<string>("");
@@ -127,8 +111,6 @@ export default function EditarEmpresaPage() {
 
   const formDirty = form.formState.isDirty;
 
-<<<<<<< ours
-<<<<<<< ours
   // Toda edição passa por aqui: setValue sem shouldDirty não marca o form
   // como sujo e a re-hidratação abaixo sobrescreveria o que foi digitado.
   const setField = <K extends FieldPath<UpdateBusinessInput>>(
@@ -150,26 +132,6 @@ export default function EditarEmpresaPage() {
   });
   const hasUncommittedCommaText =
     especialidadesText.hasUncommittedText || facilidadesText.hasUncommittedText;
-=======
-  // SSOT de edição: toda alteração do usuário passa por aqui e marca
-  // shouldDirty — sem isso isDirty fica falso e a reidratação
-  // (shouldHydrateBusinessEditForm) sobrescreve edições não salvas.
-  const setFieldValue = <K extends keyof UpdateBusinessInput>(
-    field: K,
-    value: UpdateBusinessInput[K],
-    shouldValidate = false,
-  ) => form.setValue(field, value, { shouldDirty: true, shouldValidate });
->>>>>>> theirs
-=======
-  // Every user edit must go through here: react-hook-form only recomputes
-  // dirty state with shouldDirty, and hydration relies on it to never
-  // overwrite unsaved fields on a same-Business refetch. Reverting a field
-  // to its hydrated value clears dirty again (deep comparison).
-  const setField = <K extends keyof UpdateBusinessInput>(
-    field: K,
-    value: UpdateBusinessInput[K],
-  ) => form.setValue(field, value, { shouldDirty: true });
->>>>>>> theirs
 
   useEffect(() => {
     if (
@@ -206,14 +168,9 @@ export default function EditarEmpresaPage() {
       especialidades: business.especialidades || [],
       facilidades: business.facilidades || [],
       modos_atendimento: business.modos_atendimento || ["presencial"],
-      latitude: business.address?.latitude ?? undefined,
-      longitude: business.address?.longitude ?? undefined,
+      latitude: business.address?.latitude,
+      longitude: business.address?.longitude,
     });
-
-    setEspecialidadesText(formatCommaSeparatedList(business.especialidades));
-    setFacilidadesText(formatCommaSeparatedList(business.facilidades));
-    setLatitudeText(formatCoordinateInput(business.address?.latitude));
-    setLongitudeText(formatCoordinateInput(business.address?.longitude));
 
     // Inicializar previews de imagens
     setLogoPreview(business.logo_url || "");
@@ -260,11 +217,7 @@ export default function EditarEmpresaPage() {
     try {
       const url = await uploadBusinessImage(file, "logos");
       if (uploadId !== logoUploadSequenceRef.current) return;
-<<<<<<< ours
       setField("logo_url", url, { shouldValidate: true });
-=======
-      setFieldValue("logo_url", url, true);
->>>>>>> theirs
       setLogoPreview(url);
       toast.success("Logo enviado. Salve as alterações para publicá-lo.");
     } catch {
@@ -297,11 +250,7 @@ export default function EditarEmpresaPage() {
     try {
       const url = await uploadBusinessImage(file, "banners");
       if (uploadId !== capaUploadSequenceRef.current) return;
-<<<<<<< ours
       setField("banner_url", url, { shouldValidate: true });
-=======
-      setFieldValue("banner_url", url, true);
->>>>>>> theirs
       setCapaPreview(url);
       toast.success("Capa enviada. Salve as alterações para publicá-la.");
     } catch {
@@ -398,34 +347,12 @@ export default function EditarEmpresaPage() {
             <>
               <BasicInfoStep
                 name={form.watch("name") || ""}
-<<<<<<< ours
-<<<<<<< ours
                 onNameChange={(value) => setField("name", value)}
                 description={form.watch("description") || ""}
                 onDescriptionChange={(value) => setField("description", value)}
                 category={form.watch("category") || "outros"}
                 onCategoryChange={(value) =>
                   setField("category", value as BusinessCategory)
-=======
-                onNameChange={(value) => setFieldValue("name", value)}
-                description={form.watch("description") || ""}
-                onDescriptionChange={(value) =>
-                  setFieldValue("description", value)
-                }
-                category={form.watch("category") || "outros"}
-                onCategoryChange={(value) =>
-                  setFieldValue("category", value as BusinessCategory)
->>>>>>> theirs
-=======
-                onNameChange={(value) => setField("name", value)}
-                description={form.watch("description") || ""}
-                onDescriptionChange={(value) =>
-                  setField("description", value)
-                }
-                category={form.watch("category") || "outros"}
-                onCategoryChange={(value) =>
-                  setField("category", value as BusinessCategory)
->>>>>>> theirs
                 }
                 logoPreview={logoPreview}
                 logoRef={logoRef}
@@ -450,10 +377,6 @@ export default function EditarEmpresaPage() {
             {currentStep === 2 && (
             <ContactStep
               phone={form.watch("phone") || ""}
-<<<<<<< ours
-<<<<<<< ours
-=======
->>>>>>> theirs
               onPhoneChange={(value) => setField("phone", value)}
               whatsapp={form.watch("whatsapp") || ""}
               onWhatsappChange={(value) => setField("whatsapp", value)}
@@ -461,45 +384,12 @@ export default function EditarEmpresaPage() {
               onEmailChange={(value) => setField("email", value)}
               address={form.watch("address") || ""}
               onAddressChange={(value) => setField("address", value)}
-<<<<<<< ours
               latitude={form.watch("latitude")}
               onLatitudeChange={(value) => setField("latitude", value)}
               longitude={form.watch("longitude")}
               onLongitudeChange={(value) => setField("longitude", value)}
               selectedModos={form.watch("modos_atendimento") || []}
               onModosChange={(value) => setField("modos_atendimento", value)}
-=======
-              onPhoneChange={(value) => setFieldValue("phone", value)}
-              whatsapp={form.watch("whatsapp") || ""}
-              onWhatsappChange={(value) => setFieldValue("whatsapp", value)}
-              email={form.watch("email") || ""}
-              onEmailChange={(value) => setFieldValue("email", value)}
-              address={form.watch("address") || ""}
-              onAddressChange={(value) => setFieldValue("address", value)}
-              latitude={form.watch("latitude")}
-              onLatitudeChange={(value) => setFieldValue("latitude", value)}
-              longitude={form.watch("longitude")}
-              onLongitudeChange={(value) => setFieldValue("longitude", value)}
-              selectedModos={form.watch("modos_atendimento") || []}
-              onModosChange={(value) =>
-                setFieldValue("modos_atendimento", value)
-=======
-              latitude={latitudeText}
-              onLatitudeChange={(value) => {
-                setLatitudeText(value);
-                setField("latitude", parseCoordinateInput(value));
-              }}
-              longitude={longitudeText}
-              onLongitudeChange={(value) => {
-                setLongitudeText(value);
-                setField("longitude", parseCoordinateInput(value));
-              }}
-              selectedModos={form.watch("modos_atendimento") || []}
-              onModosChange={(value) =>
-                setField("modos_atendimento", value)
->>>>>>> theirs
-              }
->>>>>>> theirs
               errors={getErrors()}
               onBack={() => setCurrentStep(1)}
               onNext={handleNextStep2}
@@ -515,51 +405,14 @@ export default function EditarEmpresaPage() {
                 onCapaChange={handleCapaChange}
                 uploading={uploading}
                 website={form.watch("website") || ""}
-<<<<<<< ours
-<<<<<<< ours
                 onWebsiteChange={(value) => setField("website", value)}
                 instagram={form.watch("instagram") || ""}
                 onInstagramChange={(value) => setField("instagram", value)}
                 facebook={form.watch("facebook") || ""}
-<<<<<<< ours
                 onFacebookChange={(value) => setField("facebook", value)}
-=======
-                onFacebookChange={(value) => form.setValue("facebook", value)}
-                errors={getErrors()}
->>>>>>> theirs
                 selectedPagamentos={form.watch("formas_pagamento") || []}
                 onPagamentosChange={(value) =>
                   setField("formas_pagamento", value)
-=======
-                onWebsiteChange={(value) => setFieldValue("website", value)}
-                instagram={form.watch("instagram") || ""}
-                onInstagramChange={(value) => setFieldValue("instagram", value)}
-                facebook={form.watch("facebook") || ""}
-                onFacebookChange={(value) => setFieldValue("facebook", value)}
-                selectedPagamentos={form.watch("formas_pagamento") || []}
-                onPagamentosChange={(value) =>
-                  setFieldValue("formas_pagamento", value)
-                }
-                especialidades={(form.watch("especialidades") || []).join(", ")}
-                onEspecialidadesChange={(value) =>
-                  setFieldValue(
-                    "especialidades",
-                    value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  )
-                }
-                facilidades={(form.watch("facilidades") || []).join(", ")}
-                onFacilidadesChange={(value) =>
-                  setFieldValue(
-                    "facilidades",
-                    value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  )
->>>>>>> theirs
                 }
                 especialidades={especialidadesText.text}
                 onEspecialidadesChange={especialidadesText.onChange}
@@ -567,27 +420,6 @@ export default function EditarEmpresaPage() {
                 facilidades={facilidadesText.text}
                 onFacilidadesChange={facilidadesText.onChange}
                 onFacilidadesBlur={facilidadesText.onBlur}
-=======
-                onWebsiteChange={(value) => setField("website", value)}
-                instagram={form.watch("instagram") || ""}
-                onInstagramChange={(value) => setField("instagram", value)}
-                facebook={form.watch("facebook") || ""}
-                onFacebookChange={(value) => setField("facebook", value)}
-                selectedPagamentos={form.watch("formas_pagamento") || []}
-                onPagamentosChange={(value) =>
-                  setField("formas_pagamento", value)
-                }
-                especialidades={especialidadesText}
-                onEspecialidadesChange={(value) => {
-                  setEspecialidadesText(value);
-                  setField("especialidades", parseCommaSeparatedList(value));
-                }}
-                facilidades={facilidadesText}
-                onFacilidadesChange={(value) => {
-                  setFacilidadesText(value);
-                  setField("facilidades", parseCommaSeparatedList(value));
-                }}
->>>>>>> theirs
                 saving={saving || pendingMediaUploads > 0}
                 onBack={() => setCurrentStep(2)}
                 onSave={handleSave}

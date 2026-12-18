@@ -16,11 +16,6 @@ import { profileService } from "@/core/profiles/services/ProfileService";
 import { EntityContactService } from "@/core/contact";
 import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 import {
-  buildRelatedPage,
-  normalizeRelatedPageSize,
-  type RelatedPage,
-} from "@/shared/utils/relatedPagination";
-import {
   isValidBusinessId,
   isValidPageParam,
   isValidPageSize,
@@ -72,7 +67,6 @@ interface QueryBuilder<TRow> extends PromiseLike<QueryArrayResult<TRow>> {
   eq: (column: string, value: unknown) => QueryBuilder<TRow>;
   in: (column: string, values: unknown[]) => QueryBuilder<TRow>;
   ilike: (column: string, pattern: string) => QueryBuilder<TRow>;
-  or: (filters: string) => QueryBuilder<TRow>;
   order: (
     column: string,
     options?: { ascending?: boolean },
@@ -94,21 +88,6 @@ export class BusinessNotFoundError extends Error {
   }
 }
 
-<<<<<<< ours
-=======
-/** Linha real de `business_services` (SSOT: types.generated). */
-export interface BusinessServiceRow {
-  id: string;
-  business_id: string;
-  name: string;
-  description: string | null;
-  price: number | null;
-  duration: number | null;
-  is_active: boolean;
-  created_at: string;
-}
-
->>>>>>> theirs
 interface BusinessCommunityLinkEligibilityRow {
   id: string;
   status: string | null;
@@ -133,7 +112,6 @@ const PUBLIC_BUSINESS_LIST_SELECT = `
   is_verified,
   rating,
   recommendations_count,
-  opening_hours,
   business_role,
   metadata,
   created_at,
@@ -691,7 +669,6 @@ export async function searchBusinessesByName(
 }
 
 /**
-<<<<<<< ours
  * Projecao publica pura do item tipado do catalogo (sem remapear coluna
  * de banco: destaque/promocao/preco promocional/estoque ja vem traduzidos
  * da fonte unica). Semantica legada preservada: preco ausente vira 0 no
@@ -723,78 +700,29 @@ export function toPublicProduct(
  * inativos preservados (quem exibe decide). Delega a fonte tipada unica
  * do catalogo (businessCatalogService.listProducts); nao manter
  * query/mapper paralelo aqui. Erro propaga (erro != vazio).
-=======
- * Obter produtos ativos de uma empresa (vitrine pública).
- *
- * O filtro `ativo` é no servidor: filtrar no cliente depois da leitura
- * deixava produtos inativos ocuparem o teto de linhas do PostgREST e
- * empurravam ativos para fora da resposta (vitrine vazia falsa). A
- * leitura é exaustiva em faixas pelo mesmo motivo — sem `range`, o
- * corte no teto é silencioso. `id` desempata `created_at` para a
- * ordem entre faixas ser total e estável.
->>>>>>> theirs
  */
 export async function getProducts(businessId: string): Promise<Product[]> {
   if (!isValidBusinessId(businessId)) {
     throw new Error("ID de empresa inválido");
   }
   try {
-<<<<<<< ours
     const items = await businessCatalogService.listProducts(businessId);
     return items.map((item) => toPublicProduct(item, businessId));
-=======
-    const products: Product[] = [];
-    const rangeSize = 500;
-    for (let from = 0; ; from += rangeSize) {
-      const { data, error } = await businessQueriesDb
-        .from<ProductRecord>("business_products")
-        .select("*")
-        .eq("profile_id", businessId)
-        .eq("ativo", true)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(from, from + rangeSize - 1);
-
-      if (error) throw error;
-
-      const rows = data ?? [];
-      products.push(...rows.map(mapProductRecordToProduct));
-      if (rows.length < rangeSize) break;
-    }
-
-    return products;
->>>>>>> theirs
   } catch (error) {
     const message = extractErrorMessage(error);
     throw new Error(`Erro ao buscar produtos: ${message}`);
   }
 }
 
-export interface ProductsPageFilters {
-  /** Termo livre; cada palavra precisa casar nome, descrição ou categoria. */
-  search?: string;
-  /** Categoria exata (case-insensitive); "geral" = sem categoria ou "geral". */
-  category?: string;
-}
-
 /**
-<<<<<<< ours
  * Pagina da vitrine publica de produtos (so ativos, destaque >
  * categoria > nome). Delega a fonte tipada unica do catalogo
  * (businessCatalogService.listProductsPage). Erro propaga.
-=======
- * Buscar página de produtos ativos.
- *
- * Busca/categoria filtram no servidor, antes da paginação: filtrar só
- * as páginas já carregadas no cliente devolve "nenhum item" para item
- * que existe numa página ainda não buscada (vazio falso).
->>>>>>> theirs
  */
 export async function getProductsPage(
   businessId: string,
   page: number,
   pageSize: number,
-  filters: ProductsPageFilters = {},
 ): Promise<Product[]> {
   if (!isValidBusinessId(businessId)) {
     throw new Error("ID de empresa inválido");
@@ -805,7 +733,6 @@ export async function getProductsPage(
   if (!isValidPageSize(pageSize)) {
     throw new Error("Tamanho de página inválido");
   }
-<<<<<<< ours
   try {
     const items = await businessCatalogService.listProductsPage(
       businessId,
@@ -814,51 +741,6 @@ export async function getProductsPage(
     );
     return items.map((item) => toPublicProduct(item, businessId));
   } catch (error) {
-=======
-
-  const from = page * pageSize;
-  const to = from + pageSize - 1;
-
-  let query = businessQueriesDb
-    .from<ProductRecord>("business_products")
-    .select("*")
-    .eq("profile_id", businessId)
-    .eq("ativo", true);
-
-  const category = filters.category?.trim();
-  if (category && category !== "todas") {
-    query =
-      category === "geral"
-        ? query.or("categoria.is.null,categoria.ilike.geral")
-        : query.ilike(
-            "categoria",
-            category.replace(/[%_\\]/g, (char) => `\\${char}`),
-          );
-  }
-
-  // sanitizeForILike tira (),%_\ que quebrariam a sintaxe do or() do
-  // PostgREST; termo que sobra vazio não vira filtro (nem erro).
-  const terms = (filters.search ?? "")
-    .split(/\s+/)
-    .map((term) => sanitizeForILike(term))
-    .filter(Boolean);
-  for (const term of terms) {
-    query = query.or(
-      `nome.ilike.%${term}%,descricao.ilike.%${term}%,categoria.ilike.%${term}%`,
-    );
-  }
-
-  const { data, error } = await query
-    .order("destaque", { ascending: false })
-    .order("categoria", { ascending: true })
-    .order("nome", { ascending: true })
-    // Ordem total: sem desempate, itens com destaque/categoria/nome
-    // iguais podem duplicar ou pular entre páginas offset.
-    .order("id", { ascending: true })
-    .range(from, to);
-
-  if (error) {
->>>>>>> theirs
     throw new Error(
       `Erro ao buscar página de produtos: ${extractErrorMessage(error)}`,
     );
@@ -866,54 +748,9 @@ export async function getProductsPage(
 }
 
 /**
-<<<<<<< ours
  * Servicos publicos de uma empresa (profile_id).
  * Delega a fonte tipada unica do catalogo (businessCatalogService);
  * nao manter query/mapper paralelo aqui. Erro propaga (erro != vazio).
-=======
- * Categorias dos produtos ativos, para os chips do catálogo público.
- * Leitura exaustiva em faixas: derivar das páginas carregadas esconde
- * categoria que só aparece depois da primeira página. Sem categoria
- * (null/vazia) vira "geral", mesmo rótulo do mapeamento do item.
- */
-export async function getProductCategories(
-  businessId: string,
-): Promise<string[]> {
-  if (!isValidBusinessId(businessId)) {
-    throw new Error("ID de empresa inválido");
-  }
-
-  const categories = new Set<string>();
-  const rangeSize = 500;
-  for (let from = 0; ; from += rangeSize) {
-    const { data, error } = await businessQueriesDb
-      .from<{ categoria: string | null }>("business_products")
-      .select("categoria")
-      .eq("profile_id", businessId)
-      .eq("ativo", true)
-      .order("categoria", { ascending: true })
-      .range(from, from + rangeSize - 1);
-
-    if (error) {
-      throw new Error(
-        `Erro ao buscar categorias de produtos: ${extractErrorMessage(error)}`,
-      );
-    }
-
-    const rows = data ?? [];
-    for (const row of rows) {
-      categories.add(row.categoria?.trim() || "geral");
-    }
-    if (rows.length < rangeSize) break;
-  }
-
-  return [...categories].sort((a, b) => a.localeCompare(b, "pt-BR"));
-}
-
-/**
-<<<<<<< ours
- * Buscar serviços de uma empresa
->>>>>>> theirs
  */
 export async function getServices(
   profileId: string,
@@ -923,81 +760,22 @@ export async function getServices(
   } catch (error) {
     logger.error("Error fetching business services:", error);
     throw error;
-=======
- * Buscar serviços ativos de uma empresa (leitura pública).
- *
- * Erro propaga (erro ≠ vazio), `is_active` filtra no servidor — inativos
- * não ocupam o teto de linhas do PostgREST — e a leitura é exaustiva em
- * faixas, com ordem total (`name`, `id`) para as faixas não duplicarem
- * nem pularem itens. O catálogo do gestor (com inativos) é
- * `businessCatalogService.list`, não esta leitura.
- */
-export async function getServices(
-  businessId: string,
-): Promise<BusinessServiceRow[]> {
-  if (!isValidBusinessId(businessId)) {
-    throw new Error("ID de empresa inválido");
-  }
-
-  const PAGE_SIZE = 500;
-  const services: BusinessServiceRow[] = [];
-  try {
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const { data, error } = await businessQueriesDb
-        .from<BusinessServiceRow>("business_services")
-        .select("*")
-        .eq("business_id", businessId)
-        .eq("is_active", true)
-        .order("name", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-
-      if (error) throw error;
-      const page = data || [];
-      services.push(...page);
-      if (page.length < PAGE_SIZE) break;
-    }
-    return services;
-  } catch (error) {
-    const message = extractErrorMessage(error);
-    throw new Error(`Erro ao buscar serviços: ${message}`);
->>>>>>> theirs
   }
 }
 
 /**
- * Onda 282 — empresas relacionadas paginadas além do teto.
- *
- * Antes: limit cru sem ordem estável, erro devolvido como [] e o
- * detalhe cortava em slice(0, 4)/slice(0, 3) sem total nem carregar
- * mais. Agora: ordem estável por profile_id (cursor keyset), count
- * exact da primeira página como total honesto e erro LANÇA
- * (erro ≠ vazio). Busca pageSize+1; a linha extra só prova hasMore.
+ * Buscar empresas similares (mesma categoria)
  */
-export type SimilarBusinessesPage = RelatedPage<Partial<Business>, string>;
-
-const SIMILAR_BUSINESSES_MAX_PAGE_SIZE = 100;
-const SIMILAR_CURSOR_PATTERN = /^[A-Za-z0-9_-]+$/;
-
-export async function getSimilarBusinessesPage(
+export async function getSimilarBusinesses(
   profileId: string,
   category: string,
-  options: { limit?: number; cursor?: string | null } = {},
-): Promise<SimilarBusinessesPage> {
-  const pageSize = normalizeRelatedPageSize(
-    options.limit,
-    5,
-    SIMILAR_BUSINESSES_MAX_PAGE_SIZE,
-  );
-  const cursor = options.cursor ?? null;
-  if (cursor !== null && !SIMILAR_CURSOR_PATTERN.test(cursor)) {
-    throw new Error("Cursor de empresas relacionadas inválido");
-  }
-
-  let query = supabase
-    .from("public_business_search")
-    .select(
-      `
+  limit = 5,
+): Promise<Partial<Business>[]> {
+  try {
+    const { data, error } = await supabase
+      .from("public_business_search")
+      .select(
+        `
         profile_id,
         business_name,
         category,
@@ -1005,7 +783,6 @@ export async function getSimilarBusinessesPage(
         is_verified,
         is_premium
       `,
-<<<<<<< ours
       )
       .eq("category", category)
       .eq("status", PUBLIC_BUSINESS_STATUS)
@@ -1017,23 +794,17 @@ export async function getSimilarBusinessesPage(
       logger.error("Error fetching similar businesses:", error);
       throw error;
     }
-=======
-      { count: "exact" },
-    )
-    .eq("category", category)
-    .eq("status", "active")
-    .neq("profile_id", profileId);
 
-  if (cursor) {
-    query = query.gt("profile_id", cursor);
-  }
->>>>>>> theirs
+    return ((data as unknown[]) || []).map((item: unknown) => {
+      const typed = item as {
+        profile_id?: string;
+        business_name?: string;
+        category?: string;
+        slug?: string;
+        is_verified?: boolean;
+        is_premium?: boolean;
+      };
 
-  const { data, error, count } = await query
-    .order("profile_id", { ascending: true })
-    .limit(pageSize + 1);
-
-<<<<<<< ours
       return {
         id: typed.profile_id,
         name: typed.business_name,
@@ -1045,47 +816,8 @@ export async function getSimilarBusinessesPage(
     });
   } catch (error) {
     logger.error("Error in getSimilarBusinesses:", error);
-=======
-  if (error) {
-    logger.error("Error fetching similar businesses:", error);
->>>>>>> theirs
     throw error;
   }
-
-  const mapped = ((data as unknown[]) || []).map((item: unknown) => {
-    const typed = item as {
-      profile_id?: string;
-      business_name?: string;
-      category?: string;
-      slug?: string;
-      is_verified?: boolean;
-      is_premium?: boolean;
-    };
-
-    return {
-      id: typed.profile_id,
-      name: typed.business_name,
-      slug: typed.slug,
-      category: typed.category,
-      is_premium: typed.is_premium || false,
-      is_verified: typed.is_verified,
-    } as Partial<Business>;
-  });
-
-  return buildRelatedPage(mapped, pageSize, count, (item) => item.id ?? "");
-}
-
-/**
- * Buscar empresas similares (mesma categoria) — primeira página.
- * Erro de leitura propaga (antes devolvia [], erro = vazio).
- */
-export async function getSimilarBusinesses(
-  profileId: string,
-  category: string,
-  limit = 5,
-): Promise<Partial<Business>[]> {
-  const page = await getSimilarBusinessesPage(profileId, category, { limit });
-  return page.items;
 }
 
 /**

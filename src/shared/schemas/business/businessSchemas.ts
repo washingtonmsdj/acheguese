@@ -8,14 +8,7 @@ import { z } from "zod/v3";
 import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { BUSINESS_CATEGORIES } from "@/shared/taxonomy/businessCategories";
 import { normalizeMediaAssetReference } from "@/shared/media/mediaAssetReference";
-<<<<<<< ours
 import { businessHoursRecordToRows } from "@/shared/validation/businessHoursShape";
-=======
-import {
-  buildFacebookUrl,
-  buildInstagramUrl,
-} from "@/shared/utils/contactLinks";
->>>>>>> theirs
 
 export { BUSINESS_CATEGORIES } from "@/shared/taxonomy/businessCategories";
 
@@ -100,36 +93,10 @@ const optionalEmail = z.preprocess(
   z.string().email("Email invalido").optional(),
 );
 
-// z.string().url() aceita qualquer protocolo (javascript:, data:, ftp:);
-// link publico da empresa so pode ser http/https. Sem esquema tambem
-// recusa: o placeholder pede https:// e o erro precisa aparecer no
-// formulario, nao virar descarte silencioso no sanitize da mutation.
 const optionalUrl = z.preprocess(
   emptyStringToUndefined,
-  z
-    .string()
-    .url("URL invalida")
-    .refine((value) => /^https?:\/\//i.test(value), {
-      message: "URL deve comecar com https://",
-    })
-    .optional(),
+  z.string().url("URL invalida").optional(),
 );
-
-// Rede social valida e a que o link publico consegue montar (SSOT
-// contactLinks): handle, @handle ou URL do host certo. Texto livre
-// ("@@@ lixo", URL de outro host) era salvo com sucesso e o link
-// simplesmente nao aparecia no perfil publico.
-const optionalSocial = (
-  max: number,
-  buildUrl: (value: string) => string | null,
-  message: string,
-) =>
-  z.preprocess(
-    emptyStringToUndefined,
-    z.string().max(max, `Maximo de ${max} caracteres`).trim().refine((value) => buildUrl(value) !== null, {
-      message,
-    }).optional(),
-  );
 
 const optionalCep = z.preprocess(
   emptyStringToUndefined,
@@ -216,16 +183,8 @@ const baseBusinessObjectSchema = z.object({
     whatsapp: optionalPhone,
     email: optionalEmail,
     website: optionalUrl,
-    instagram: optionalSocial(
-      120,
-      buildInstagramUrl,
-      "Instagram invalido: informe @usuario ou a URL do perfil",
-    ),
-    facebook: optionalSocial(
-      200,
-      buildFacebookUrl,
-      "Facebook invalido: informe a pagina ou a URL do perfil",
-    ),
+    instagram: optionalTrimmedString(120, "Instagram deve ter no maximo 120 caracteres"),
+    facebook: optionalTrimmedString(200, "Facebook deve ter no maximo 200 caracteres"),
 
     // Modelo canonico
     address_id: uuidSchema().optional(),

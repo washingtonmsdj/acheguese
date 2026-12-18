@@ -9,7 +9,6 @@
 export {
   getNeighborhoodsWithClassifieds,
   getAllClassifieds,
-  getRelatedClassifiedsPage,
   searchClassifieds,
   getClassifiedById,
   getClassifiedsByCategory,

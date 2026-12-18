@@ -67,14 +67,10 @@ export function useBusinessData(idOrSlug: string) {
     reviews: reviews || [],
     gallery: gallery || [],
     isLoading,
-<<<<<<< ours
     error: businessError,
     // Aditivos: falha de servicos/galeria nao vira lista vazia silenciosa.
     servicesError,
     galleryError,
-=======
-    error: businessError || servicesError,
->>>>>>> theirs
     averageRating,
     totalReviews,
   };

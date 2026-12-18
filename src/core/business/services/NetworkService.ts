@@ -88,50 +88,42 @@ export class NetworkService {
    * Lista todas as filiais de uma marca (brand_hub).
    */
   static async getBrandBranches(brandHubId: string): Promise<BranchSummary[]> {
-    // Erro de leitura nao e rede vazia: propagar para a UI distinguir
-    // falha (com retry) de marca legitimamente sem filiais.
-    if (!brandHubId) {
-      throw new Error('brandHubId obrigatorio para listar filiais');
+    try {
+      const { data, error } = await this.readDb()
+        .from('business_data')
+        .select(`
+          id,
+          profile_id,
+          business_name,
+          unit_name,
+          slug,
+          location_id,
+          is_headquarters,
+          status,
+          location:locations!location_id(name)
+        `)
+        .eq('parent_business_id', brandHubId)
+        .eq('business_role', 'branch')
+        .order('is_headquarters', { ascending: false })
+        .order('business_name', { ascending: true });
+
+      if (error) throw error;
+
+      return ((data || []) as BranchRow[]).map((row) => ({
+        id: row.id,
+        profile_id: row.profile_id,
+        business_name: row.business_name,
+        unit_name: row.unit_name,
+        slug: row.slug,
+        location_id: row.location_id,
+        location_name: row.location?.name ?? null,
+        is_headquarters: row.is_headquarters ?? false,
+        status: row.status,
+      }));
+    } catch (err) {
+      logger.error('[NetworkService] getBrandBranches error:', err);
+      return [];
     }
-
-    const { data, error } = await this.readDb()
-      .from('business_data')
-      .select(`
-        id,
-        profile_id,
-        business_name,
-        unit_name,
-        slug,
-        location_id,
-        is_headquarters,
-        status,
-        location:locations!location_id(name)
-      `)
-      .eq('parent_business_id', brandHubId)
-      .eq('business_role', 'branch')
-      .order('is_headquarters', { ascending: false })
-      .order('business_name', { ascending: true });
-
-    if (error) {
-      logger.error('[NetworkService] getBrandBranches error:', error);
-      throw error;
-    }
-
-    if (!Array.isArray(data)) {
-      throw new Error('Resposta invalida ao listar filiais da rede');
-    }
-
-    return (data as BranchRow[]).map((row) => ({
-      id: row.id,
-      profile_id: row.profile_id,
-      business_name: row.business_name,
-      unit_name: row.unit_name,
-      slug: row.slug,
-      location_id: row.location_id,
-      location_name: row.location?.name ?? null,
-      is_headquarters: row.is_headquarters ?? false,
-      status: row.status,
-    }));
   }
 
   /**

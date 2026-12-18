@@ -55,8 +55,7 @@ describe("AdCampaignRequestService", () => {
         title: "Pao frances em destaque",
         description: "Fresquinho todos os dias para o bairro.",
         placement_key: "sidebar_widget",
-        // Data só-dia = meia-noite local do dia escolhido (onda 294A).
-        starts_at: new Date(2026, 6, 9).toISOString(),
+        starts_at: "2026-07-09T00:00:00.000Z",
         budget_total: 100,
         territory_ref_id: "location-1",
         territory_type: "district",

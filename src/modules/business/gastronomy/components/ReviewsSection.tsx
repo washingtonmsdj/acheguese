@@ -39,8 +39,6 @@ export function ReviewsSection({
     reviews,
     stats,
     canReview,
-    isErrorCanReview,
-    refetchCanReview,
     isLoadingReviews,
     isLoadingStats,
     isErrorReviews,
@@ -146,24 +144,12 @@ export function ReviewsSection({
         )}
       </div>
 
-<<<<<<< ours
       {isErrorStats && (
         <div className="rounded-xl border border-dashed p-6 text-center" role="alert">
           <p className="text-sm text-muted-foreground">
             Não foi possível carregar o resumo das avaliações.
           </p>
           <Button variant="outline" className="mt-3" onClick={() => void refetchStats()}>
-=======
-      {user && isErrorCanReview && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4"
-          role="alert"
-        >
-          <p className="text-sm text-muted-foreground">
-            Não foi possível verificar se você pode avaliar esta loja.
-          </p>
-          <Button variant="outline" onClick={() => void refetchCanReview()}>
->>>>>>> theirs
             Tentar novamente
           </Button>
         </div>
@@ -338,43 +324,20 @@ function ReviewCardWithVote({
   onVote: (isHelpful: boolean) => void;
   voterProfileId?: string;
 }) {
-  const {
-    data: userVote,
-    isError: isErrorUserVote,
-    refetch: refetchUserVote,
-  } = useUserReviewVote({
+  const { data: userVote } = useUserReviewVote({
     reviewId: review.id,
     voterProfileId: voterProfileId || '',
     enabled: !!voterProfileId,
   });
 
   return (
-    <div className="space-y-2">
-      <ReviewCard
-        review={review}
-        canEdit={canEdit}
-        userVote={isErrorUserVote ? undefined : userVote}
-        onDelete={onDelete}
-        onReport={onReport}
-        onVote={isErrorUserVote ? undefined : onVote}
-      />
-      {isErrorUserVote && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-3"
-          role="alert"
-        >
-          <p className="text-sm text-muted-foreground">
-            Não foi possível carregar o seu voto nesta avaliação.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refetchUserVote()}
-          >
-            Tentar novamente
-          </Button>
-        </div>
-      )}
-    </div>
+    <ReviewCard
+      review={review}
+      canEdit={canEdit}
+      userVote={userVote}
+      onDelete={onDelete}
+      onReport={onReport}
+      onVote={onVote}
+    />
   );
 }

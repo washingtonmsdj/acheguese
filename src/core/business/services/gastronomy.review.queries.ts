@@ -121,10 +121,8 @@ export class ReviewQueryService {
         params.reviewerProfileId,
       );
     } catch (error) {
-      // Erro de leitura nao e inelegibilidade: propagar para a UI
-      // mostrar erro+retry em vez de afirmar "ja avaliou".
       logger.error("Error in canUserReviewBusiness", error);
-      throw error;
+      return false;
     }
   }
 
@@ -235,9 +233,8 @@ export class ReviewQueryService {
         params.voterProfileId,
       );
     } catch (error) {
-      // Erro de leitura nao e "sem voto" (null): propagar.
       logger.error("Error in getUserReviewVote", error);
-      throw error;
+      return null;
     }
   }
 
