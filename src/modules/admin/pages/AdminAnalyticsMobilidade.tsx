@@ -3,7 +3,7 @@ import { BarChart3, Loader2 } from "lucide-react";
 
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
 import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { cn } from "@/shared/utils/cn";
 import { AdminMobilityRates } from "./mobility-analytics/AdminMobilityRates";
 import { AdminMobilityStatsCards } from "./mobility-analytics/AdminMobilityStatsCards";

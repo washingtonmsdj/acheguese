@@ -26,18 +26,6 @@ export enum PlanTier {
 }
 
 /**
- * SSOT plan_code persistido -> tier. Codigos do catalogo vem prefixados
- * (`base-pro`); sem assinatura ou codigo desconhecido e FREE, nunca um
- * tier inventado a partir do texto livre.
- */
-export function planTierFromPlanCode(planCode: string | null | undefined): PlanTier {
-  const normalized = (planCode ?? '').trim().toLowerCase().replace(/^base-/, '');
-  if (normalized === PlanTier.DELIVERY) return PlanTier.DELIVERY;
-  if (normalized === PlanTier.PRO) return PlanTier.PRO;
-  return PlanTier.FREE;
-}
-
-/**
  * Status da assinatura
  */
 export type SubscriptionStatus = 'active' | 'canceled' | 'past_due' | 'trialing';

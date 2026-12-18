@@ -8,8 +8,7 @@ on:
       - "tests/**"
       - "tools/**"
       - "supabase/**"
-      - ".env"
-      - ".env.production"
+      - ".env*"
       - "tools/security/validate-env-production-placeholders.mjs"
       - "package.json"
       - "package-lock.json"
@@ -17,7 +16,7 @@ on:
       - "eslint.config.js"
       - ".eslintrc*.json"
       - ".gitignore"
-      - ".github/workflows/security-check.yml"
+      - ".github/workflows/**"
   workflow_call:
   workflow_dispatch:
 
@@ -35,6 +34,7 @@ jobs:
   security-validation:
     name: Validate No Hardcoded Credentials
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
@@ -48,8 +48,11 @@ jobs:
           node-version: "24"
           cache: "npm"
 
-      - name: Gate .env.production placeholders (sem segredos)
-        run: node tools/security/validate-env-production-placeholders.mjs .env.production
+      - name: Validate workflow permissions (least privilege)
+        run: node tools/security/validate-workflow-permissions.mjs
+
+      - name: Gate env versionados placeholders (sem segredos)
+        run: node tools/security/validate-env-production-placeholders.mjs
 
       - name: Install dependencies
         run: npm ci
@@ -79,6 +82,7 @@ jobs:
   lint-and-typecheck:
     name: Lint and Type Check
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -116,6 +120,7 @@ jobs:
   release-build-preflight:
     name: Canonical Release Build Preflight
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -145,6 +150,7 @@ jobs:
   maps-architecture-enforcement:
     name: Maps Architecture Enforcement
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
@@ -170,6 +176,7 @@ jobs:
   test:
     name: Run Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code

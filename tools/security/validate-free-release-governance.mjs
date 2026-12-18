@@ -57,6 +57,29 @@ const ALLOWED_EXCEPTION_SCOPES = [
   "AUTH_HIBP_NATIVE_CONTROL",
   "POSTGIS_PUBLIC_EXTENSION_SURFACE",
 ];
+// SSOT das exceções ativas: a policy só pode declarar estas duas, uma vez
+// cada. Exceção extra, duplicada ou fora desta lista é exceção genérica
+// disfarçada e reprova, mesmo com seção no registro (onda 306B).
+const EXPECTED_ACTIVE_EXCEPTIONS = [
+  {
+    id: "EXC-2026-08-11-AUTH-HIBP-FREE-PLAN",
+    scope: "AUTH_HIBP_NATIVE_CONTROL",
+    control: "hibp",
+    mitigations: REQUIRED_HIBP_MITIGATIONS,
+    triggers: REQUIRED_HIBP_TRIGGERS,
+  },
+  {
+    id: "EXC-2026-08-11-POSTGIS-PUBLIC-SURFACE",
+    scope: "POSTGIS_PUBLIC_EXTENSION_SURFACE",
+    control: "postgis",
+    mitigations: REQUIRED_POSTGIS_MITIGATIONS,
+    triggers: REQUIRED_POSTGIS_TRIGGERS,
+  },
+];
+const EXPECTED_HISTORICAL_EXCEPTION_IDS = [
+  "EXC-2026-07-08-AUTH-HIBP-DASHBOARD",
+  "EXC-2026-07-08-POSTGIS-EXTENSION-OWNER",
+];
 const EXPECTED_RELEASE_MIGRATIONS = [
   "20260719122000",
   "20260720100000",
@@ -167,9 +190,36 @@ function validateException({
     issues.push(`EXCEPTION_TOO_LONG:${expectedId}`);
 }
 
+// Enumeração fail-closed: toda entrada declarada precisa ser uma das
+// esperadas, exatamente uma vez. Entrada malformada, desconhecida ou
+// duplicada reprova nomeada — nunca é ignorada em silêncio.
+function enumerateDeclaredExceptions(declared, expectedIds, kind, issues) {
+  if (!Array.isArray(declared)) {
+    issues.push(`INVALID_${kind}_EXCEPTIONS`);
+    return [];
+  }
+  const seen = new Set();
+  for (const [index, entry] of declared.entries()) {
+    const id =
+      entry && typeof entry === "object" && typeof entry.id === "string"
+        ? entry.id
+        : null;
+    if (!id) {
+      issues.push(`INVALID_${kind}_EXCEPTION_ENTRY:${index}`);
+      continue;
+    }
+    if (seen.has(id)) issues.push(`DUPLICATE_${kind}_EXCEPTION:${id}`);
+    seen.add(id);
+    if (!expectedIds.includes(id)) {
+      issues.push(`UNEXPECTED_${kind}_EXCEPTION:${id}`);
+    }
+  }
+  return declared;
+}
+
 export function validateFreeReleaseGovernance(policy, options = {}) {
   const now = options.now ?? new Date();
-  const exceptionRegister = options.exceptionRegister ?? "";
+  const exceptionRegister = options.exceptionRegister;
   const issues = [];
 
   if (policy?.schemaVersion !== "acheguese-free-release-governance/v1") {
@@ -194,30 +244,30 @@ export function validateFreeReleaseGovernance(policy, options = {}) {
   if (policy?.release?.technicalGateOverride !== false)
     issues.push("TECHNICAL_GATE_OVERRIDE_FORBIDDEN");
 
-  const exceptions = Array.isArray(policy?.exceptions) ? policy.exceptions : [];
   const hibp = policy?.controls?.hibp;
   const postgis = policy?.controls?.postgis;
+  const controls = { hibp, postgis };
+  const exceptions = enumerateDeclaredExceptions(
+    policy?.exceptions,
+    EXPECTED_ACTIVE_EXCEPTIONS.map((expected) => expected.id),
+    "ACTIVE",
+    issues,
+  );
 
-  validateException({
-    exception: exceptions.find((item) => item.id === hibp?.exceptionId),
-    expectedId: "EXC-2026-08-11-AUTH-HIBP-FREE-PLAN",
-    expectedScope: "AUTH_HIBP_NATIVE_CONTROL",
-    ownerGithub: owner?.github,
-    now,
-    mitigations: REQUIRED_HIBP_MITIGATIONS,
-    triggers: REQUIRED_HIBP_TRIGGERS,
-    issues,
-  });
-  validateException({
-    exception: exceptions.find((item) => item.id === postgis?.exceptionId),
-    expectedId: "EXC-2026-08-11-POSTGIS-PUBLIC-SURFACE",
-    expectedScope: "POSTGIS_PUBLIC_EXTENSION_SURFACE",
-    ownerGithub: owner?.github,
-    now,
-    mitigations: REQUIRED_POSTGIS_MITIGATIONS,
-    triggers: REQUIRED_POSTGIS_TRIGGERS,
-    issues,
-  });
+  for (const expected of EXPECTED_ACTIVE_EXCEPTIONS) {
+    validateException({
+      exception: exceptions.find(
+        (item) => item?.id === controls[expected.control]?.exceptionId,
+      ),
+      expectedId: expected.id,
+      expectedScope: expected.scope,
+      ownerGithub: owner?.github,
+      now,
+      mitigations: expected.mitigations,
+      triggers: expected.triggers,
+      issues,
+    });
+  }
 
   if (hibp?.nativeControl !== "HIBP_UNAVAILABLE_ON_PLAN")
     issues.push("HIBP_STATE_MUST_REMAIN_UNAVAILABLE");
@@ -367,29 +417,47 @@ export function validateFreeReleaseGovernance(policy, options = {}) {
     issues.push("MANDATORY_TECHNICAL_GATE_REMOVED");
   }
 
-  for (const historicalId of [
-    "EXC-2026-07-08-AUTH-HIBP-DASHBOARD",
-    "EXC-2026-07-08-POSTGIS-EXTENSION-OWNER",
-  ]) {
-    const historical = policy?.historicalExceptions?.find(
-      (item) => item.id === historicalId,
+  const historicalExceptions = enumerateDeclaredExceptions(
+    policy?.historicalExceptions,
+    EXPECTED_HISTORICAL_EXCEPTION_IDS,
+    "HISTORICAL",
+    issues,
+  );
+  for (const historicalId of EXPECTED_HISTORICAL_EXCEPTION_IDS) {
+    const historical = historicalExceptions.find(
+      (item) => item?.id === historicalId,
     );
     if (historical?.state !== "EXPIRED_EXCEPTION")
       issues.push(`HISTORICAL_EXCEPTION_NOT_EXPIRED:${historicalId}`);
   }
 
-  if (exceptionRegister) {
+  // Registro fornecido vazio/não-texto não pula a conferência: quem chama
+  // com registro (CLI local e remoto) precisa entregar o registro real.
+  // Omitir a opção segue sendo o modo local sem registro (teste I).
+  if (exceptionRegister !== undefined) {
+    if (
+      typeof exceptionRegister !== "string" ||
+      exceptionRegister.trim() === ""
+    ) {
+      issues.push("EXCEPTION_REGISTER_REQUIRED");
+    } else {
     for (const exception of exceptions) {
+      if (!exception || typeof exception !== "object") continue;
       const section = exceptionRegisterSection(exceptionRegister, exception.id);
       if (!section) issues.push(`EXCEPTION_NOT_IN_REGISTER:${exception.id}`);
-      if (!section.includes(`Responsavel: ${owner.name} (@${owner.github})`)) {
+      if (
+        !section.includes(
+          `Responsavel: ${owner?.name} (@${owner?.github})`,
+        )
+      ) {
         issues.push(`OWNER_NOT_IN_EXCEPTION_REGISTER:${exception.id}`);
       }
       if (!section.includes(`Valida ate: ${exception.validUntil}`)) {
         issues.push(`EXPIRY_NOT_IN_EXCEPTION_REGISTER:${exception.id}`);
       }
     }
-    for (const historical of policy.historicalExceptions ?? []) {
+    for (const historical of historicalExceptions) {
+      if (!historical || typeof historical !== "object") continue;
       const section = exceptionRegisterSection(
         exceptionRegister,
         historical.id,
@@ -401,6 +469,7 @@ export function validateFreeReleaseGovernance(policy, options = {}) {
       ) {
         issues.push(`HISTORICAL_EXCEPTION_REGISTER_INVALID:${historical.id}`);
       }
+    }
     }
   }
 

@@ -121,13 +121,7 @@ async function main() {
       case "business":
       case "gastronomy":
       case "services":
-      case "classifieds":
-      case "touristPoints":
-      case "mobility":
-      case "community":
       case "events":
-      case "jobs":
-      case "education":
         return isProductModuleEnabled(surface);
       case "map":
       case "nearby":

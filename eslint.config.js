@@ -451,7 +451,6 @@ export default tseslint.config(
   {
     files: [
       "src/shared/types/**/*.ts",
-      "src/shared/utils/commentTree.ts",
       "src/test/**/*.ts",
       "src/test/**/*.tsx",
     ],

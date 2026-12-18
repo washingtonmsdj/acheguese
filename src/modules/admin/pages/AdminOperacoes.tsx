@@ -34,7 +34,7 @@ import { RolloutSource, RolloutStatus } from "@/core/rollout/types";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
 import { AdminPanelGate } from "@/modules/admin/components/AdminPanelGate";
 import { resolveAdminNavPath } from "@/modules/admin/config/adminNavigation.config";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import {
   operationalDiagnosticsService,
   type OperationalTable,

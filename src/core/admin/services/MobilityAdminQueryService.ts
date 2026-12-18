@@ -449,30 +449,4 @@ export class MobilityAdminQueryService {
     }
   }
 
-  static async countOpenRideRequests(): Promise<number> {
-    try {
-      // Contagem de corridas abertas (conjunto canonico de status) para
-      // consumidores fora do dominio de mobilidade (ex.: MetricsService):
-      // a leitura de ride_requests pertence a este read model
-      // (trava ssot/no-direct-mobility-access).
-      const { count, error } = await mobilityDb
-        .from<RideRequestRow>("ride_requests")
-        .select("id", { count: "exact", head: true })
-        .in("status", QUERYABLE_OPEN_RIDE_STATUSES);
-
-      if (error) throw error;
-      if (count === null || count === undefined || !Number.isInteger(count) || count < 0) {
-        throw new Error(
-          "MobilityAdminQueryService.countOpenRideRequests: contagem ausente/invalida sem erro do servidor",
-        );
-      }
-      return count;
-    } catch (error) {
-      logger.error(
-        "MobilityAdminQueryService.countOpenRideRequests",
-        error as Error,
-      );
-      throw error;
-    }
-  }
 }

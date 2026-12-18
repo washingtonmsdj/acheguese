@@ -10,10 +10,6 @@ const ONE_WAY_OWNER_FACADES = [
     "@/core/admin/services/OperationalDiagnosticsService",
   ],
   [
-    "src/modules/admin/services/PlanChangeValidator.ts",
-    "@/core/admin/services/PlanChangeValidator",
-  ],
-  [
     "src/modules/ai/core/client/aiClient.ts",
     "@/core/ai/platform/client/aiClient",
   ],
@@ -48,10 +44,6 @@ const ONE_WAY_OWNER_FACADES = [
   [
     "src/modules/classifieds/jobs/types/vagas.types.ts",
     "@/core/classifieds/jobs/types/vagas.types",
-  ],
-  [
-    "src/modules/classifieds/jobs/constants/query-limits.ts",
-    "@/core/classifieds/jobs/constants/query-limits",
   ],
 ] as const;
 

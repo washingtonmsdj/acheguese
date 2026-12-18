@@ -7,9 +7,6 @@ function readProjectFile(path: string): string {
 }
 
 describe("G88 driver stats semantics", () => {
-  const compact = readProjectFile(
-    "src/modules/mobility/components/driver/DriverStatsCompact.tsx",
-  );
   const card = readProjectFile(
     "src/modules/mobility/components/driver/DriverStatsCard.tsx",
   );
@@ -18,7 +15,7 @@ describe("G88 driver stats semantics", () => {
   );
 
   it("resolves a driver from the canonical session user/profile identity", () => {
-    for (const source of [compact, card]) {
+    for (const source of [card]) {
       expect(source).toContain('activeProfile.profileType === "driver"');
       expect(source).toContain("activeProfile.userId");
       expect(source).not.toContain("getProfileByType(\n        activeProfile.id");
@@ -26,7 +23,7 @@ describe("G88 driver stats semantics", () => {
   });
 
   it("derives completion from completed rides instead of acceptance rate", () => {
-    for (const source of [compact, card]) {
+    for (const source of [card]) {
       expect(source).toContain("completedRides / totalRides");
       expect(source).not.toContain("completion_rate: Number(driverData.acceptance_rate");
       expect(source).not.toContain("completion_rate = Number(data.acceptance_rate");
@@ -34,7 +31,6 @@ describe("G88 driver stats semantics", () => {
   });
 
   it("does not invent a local dispatch priority score", () => {
-    expect(compact).not.toContain("priority_score");
     expect(card).not.toContain("priority_score");
     expect(card).not.toContain("prioridade no sistema de match");
   });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { supabase } from '@/integrations/supabase';
-import { OrderDeliverySSOTService } from './OrderDeliverySSOTService';
+import { OrderDeliverySSOTService } from '@/core/mobility/delivery/services/OrderDeliverySSOTService';
 
 vi.mock('@/integrations/supabase', () => ({
   supabase: {

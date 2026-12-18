@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/shared/components/ui/button";
-import { useProfileHub } from "@/modules/profile/hooks/useProfileHub";
+import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
 import { ContaHubLayout } from "./ContaHubLayout";
 import {
   getProfileTypeLabel,

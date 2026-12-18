@@ -2,7 +2,7 @@ import type { ElementType } from "react";
 import { Building2, Home } from "lucide-react";
 
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
-import { centralRoutes } from "@/modules/central/routes/centralRoutes";
+import { centralRoutes } from "@/core/routing/config/centralRoutes";
 
 export interface CentralNavItem {
   id: string;

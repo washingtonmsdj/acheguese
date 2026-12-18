@@ -272,9 +272,6 @@ supabase db push --linked
 # Testar aplicação
 npm run test
 
-# Verificar performance
-npm run test:performance
-
 # Monitorar logs
 supabase logs
 ```

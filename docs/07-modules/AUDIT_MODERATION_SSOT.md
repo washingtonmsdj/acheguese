@@ -44,8 +44,8 @@ como bridge de compatibilidade, mas a implementacao React nao pode voltar a
 `src/core/trust/components`.
 
 O path historico
-`src/core/moderation/components/ReportReasonDialog.tsx` permanece somente como
-bridge one-way para o owner em `shared`; ele nao pode conter implementacao React.
+`src/core/moderation/components/ReportReasonDialog.tsx` foi removido (onda
+289B, legados lote 9); o owner unico e `shared`.
 
 `community_reports` e o unico agregado de denuncia para conteudo comunitario.
 Seus alvos canonicos sao `post`, `comment`, `profile`, `lost_found_post`,

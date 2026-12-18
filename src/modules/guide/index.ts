@@ -24,10 +24,6 @@ export {
 } from './types';
 
 // Services
-export { TouristPointQueryService } from './services/TouristPointQueryService';
-export { TouristPointService } from './services/TouristPointService';
+export { TouristPointQueryService } from '@/core/guide/tourist-points/services/TouristPointQueryService';
+export { TouristPointService } from '@/core/guide/tourist-points/services/TouristPointService';
 
-// Hooks
-export { useTouristPoints, useTouristPointsCount } from './hooks/useTouristPoints';
-export { useTouristPoint } from './hooks/useTouristPoint';
-export { useHasTouristPoints } from './hooks/useHasTouristPoints';

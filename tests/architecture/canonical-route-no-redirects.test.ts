@@ -79,9 +79,10 @@ describe("MVP canonical routing without compatibility redirects", () => {
     expect(prefetch).not.toContain('path.startsWith("/notifications")');
     expect(serviceWorker).toContain("function getLaunchSafeNotificationUrl(url, fallback = '/notificacoes')");
     expect(serviceWorker).not.toContain("notificacoes|mensagens");
-    expect(serviceWorker).toContain("gastronomia|servicos|services|classificados|classifieds");
+    expect(serviceWorker).toContain("comunidade|classificados|classifieds");
+    expect(serviceWorker).not.toContain("gastronomia|servicos");
     expect(serviceWorker).toContain("return getLaunchSafeNotificationUrl(data.url, '/mensagens')");
-    expect(serviceWorker).toContain("return '/conta/notificacoes'");
+    expect(serviceWorker).toContain("return getLaunchSafeNotificationUrl('/conta/notificacoes')");
     expect(serviceWorker).not.toContain("return '/notifications'");
 
     expect(notificationItem).toContain("resolveNotificationActionTarget");

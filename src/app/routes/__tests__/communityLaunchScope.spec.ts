@@ -19,11 +19,41 @@ describe("community launch scope routing", () => {
     expect(isLaunchSurfaceEnabled("communityIssues")).toBe(false);
   });
 
-  it("keeps production feature flags aligned with paused community launch surfaces", () => {
-    const productionEnv = readProjectFile(".env.production");
+  it("derives community alerts/issues activation from the module registry, with no parallel env flag", async () => {
+    // alertConfig vive em core/community/* (fronteira transversal): a
+    // projecao e provada pela fonte, sem import direto de src/app.
+    const alertConfigSource = readProjectFile(
+      "src/core/community/alerts/config/alertConfig.ts",
+    );
+    expect(alertConfigSource).toContain(
+      'isLaunchSurfaceEnabled("communityAlerts")',
+    );
+    const COMMUNITY_ALERTS_ENABLED = isLaunchSurfaceEnabled("communityAlerts");
+    const { COMMUNITY_ISSUES_ENABLED } = await import(
+      "@/core/community-issues/config/issueConfig"
+    );
 
-    expect(productionEnv).toMatch(/^VITE_FEATURE_COMMUNITY_ALERTS=false$/m);
-    expect(productionEnv).toMatch(/^VITE_FEATURE_COMMUNITY_ISSUES=false$/m);
+    // Unpause derives from the registry only: the config constants are the
+    // launch-scope projection, never a second source of truth.
+    expect(COMMUNITY_ALERTS_ENABLED).toBe(
+      isLaunchSurfaceEnabled("communityAlerts"),
+    );
+    expect(COMMUNITY_ISSUES_ENABLED).toBe(
+      isLaunchSurfaceEnabled("communityIssues"),
+    );
+    expect(COMMUNITY_ALERTS_ENABLED).toBe(false);
+    expect(COMMUNITY_ISSUES_ENABLED).toBe(false);
+
+    for (const envFile of [
+      ".env.production",
+      ".env.example",
+      ".env.local.example",
+    ]) {
+      const env = readProjectFile(envFile);
+      expect(env).not.toMatch(/^VITE_FEATURE_COMMUNITY_ALERTS=/m);
+      expect(env).not.toMatch(/^VITE_FEATURE_COMMUNITY_ISSUES=/m);
+      expect(env).not.toMatch(/^VITE_FEATURE_COMMUNITY_LEADERBOARD=/m);
+    }
   });
 
   it("keeps paused community routes outside the active public tree", () => {

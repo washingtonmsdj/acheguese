@@ -22,5 +22,5 @@ export type { MobilityMetricCardProps } from "./MobilityMetricCard";
 export { MobilityDetailRow } from "./MobilityDetailRow";
 export type { MobilityDetailRowProps } from "./MobilityDetailRow";
 
-export { DriverOperationalSnapshotCard } from "./DriverOperationalSnapshotCard";
-export { DriverVehicleDetailsCard } from "./DriverVehicleDetailsCard";
+export { DriverOperationalSnapshotCard } from "@/core/profiles/components/cards/DriverOperationalSnapshotCard";
+export { DriverVehicleDetailsCard } from "@/core/profiles/components/cards/DriverVehicleDetailsCard";

@@ -114,8 +114,8 @@ lifecycle.
 Busca é capability horizontal ativa do MVP. Ela é um orquestrador e não um segundo owner de dados.
 
 Regras:
-- Business é provider ativo no corte atual;
-- Community, Serviços, Classificados, Eventos, Vagas e demais providers pausados permanecem desligados;
+- Business/`business` (`businesses`), Serviços/`services` (`professionals`) e Eventos/`events` (bucket `events`) são providers ativos no corte atual, derivados do lifecycle em `searchProviderScope.ts`;
+- Community, Classificados, Vagas e demais providers de domínios pausados permanecem desligados;
 - filtros/coleções de módulos pausados não aparecem na UI;
 - `/busca` permanece a busca federada canônica;
 - `/buscar` permanece a busca assistida deliberada, com intents filtradas por `aiSearchIntentScope.ts`;

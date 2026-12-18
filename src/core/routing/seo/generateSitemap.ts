@@ -19,7 +19,6 @@ import {
   buildModuleTerritoryUrl,
   geoPathToPublicUrl,
 } from '@/core/routing/utils/territoryUrls';
-import { touristPointPublicRoutes } from '@/core/guide/tourist-points/routes/touristPointPublicRoutes';
 import {
   LocationsReadService,
   type PublicRoutingLocationRecord,
@@ -50,17 +49,20 @@ export interface SitemapArtifact {
   urlCount: number;
 }
 
+/**
+ * Only surfaces with a real public route today. gastronomy/services/events
+ * exist as portal top-level pages (/gastronomia, /servicos, /agenda) and
+ * have NO territorial route (TerritoryHomePage portalView only resolves
+ * empresas/mapa/perto-de-mim/busca), so they must never emit
+ * /:state/:city/:territory/<slug> URLs. Paused modules without any public
+ * route (classifieds, touristPoints, mobility, community, jobs, education)
+ * stay out entirely until a route exists; activation alone is not a route.
+ */
 export type SitemapSurfaceKey =
   | 'business'
   | 'gastronomy'
   | 'services'
-  | 'classifieds'
-  | 'touristPoints'
-  | 'mobility'
-  | 'community'
   | 'events'
-  | 'jobs'
-  | 'education'
   | 'map'
   | 'nearby';
 
@@ -113,40 +115,6 @@ const TERRITORY_SITEMAP_MODULES: readonly TerritorySitemapModule[] = [
   {
     surface: 'business',
     buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.business, territoryPath),
-  },
-  {
-    surface: 'gastronomy',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.gastronomy, territoryPath),
-  },
-  {
-    surface: 'services',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.services, territoryPath),
-  },
-  {
-    surface: 'classifieds',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.classifieds, territoryPath),
-  },
-  {
-    surface: 'touristPoints',
-    buildUrl: (territoryPath) => touristPointPublicRoutes.listFromTerritoryPath(territoryPath),
-  },
-  {
-    surface: 'mobility',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.mobility, territoryPath),
-  },
-  {
-    surface: 'community',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.community, territoryPath),
-  },
-  // events fora do territorial: /<territorio>/eventos nao tem rota montada;
-  // o destino vivo /agenda entra em PORTAL_TOP_LEVEL_PAGES.
-  {
-    surface: 'jobs',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.jobs, territoryPath),
-  },
-  {
-    surface: 'education',
-    buildUrl: (territoryPath) => buildModuleTerritoryUrl(MODULE_SLUGS.education, territoryPath),
   },
   {
     surface: 'map',

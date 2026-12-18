@@ -9,7 +9,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/shared/components/ui/avatar";
-import { CATEGORY_CONFIGS } from "@/modules/business/config/categoryFilters";
+import { CATEGORY_CONFIGS } from "@/core/business/config/categoryFilters";
 import { BUSINESS_COMPANY_TYPES, BUSINESS_EMPLOYEE_COUNTS } from "@/shared/schemas/business/businessSchemas";
 import { getBusinessCreateFieldCopy } from "./businessCreateCopy";
 

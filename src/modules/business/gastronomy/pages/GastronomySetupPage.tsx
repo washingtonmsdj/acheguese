@@ -35,7 +35,7 @@ import {
 } from "@/shared/components/ui/select";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Switch } from "@/shared/components/ui/switch";
-import { CUISINE_TYPES, getCuisineLabel } from "../constants/cuisine";
+import { CUISINE_TYPES, getCuisineLabel } from "@/core/verticals/gastronomy";
 import { useGastronomySetup } from "../hooks/useGastronomySetup";
 import type { PriceRange } from "../types/gastronomy";
 

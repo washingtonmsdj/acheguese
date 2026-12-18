@@ -23,7 +23,7 @@ import { SEO } from "@/shared/components/seo/SEO";
 import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
-import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
+import { useMobilityUrls } from "@/core/mobility/hooks/useMobilityUrls";
 import { MobilidadeHeader } from "@/modules/mobility/components";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 

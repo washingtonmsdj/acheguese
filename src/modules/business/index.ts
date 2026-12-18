@@ -13,7 +13,7 @@ export { ContactLink } from "./components/ContactLink";
 
 // Hooks
 export { useBusiness } from "@/core/business/hooks/useBusiness";
-export { useBusinessById } from "./hooks/useBusinessById";
+export { useBusinessById } from "@/core/business/hooks/useBusinessById";
 export { useBusinessEdit } from "./hooks/useBusinessEdit";
 export {
   useCanonicalBusinessFavorite,
@@ -24,9 +24,9 @@ export { useBusinessForm } from "./hooks/useBusinessForm";
 export { useBusinessFormSteps } from "./hooks/useBusinessFormSteps";
 export { useBusinessGallery } from "./hooks/useBusinessGallery";
 export { useBusinessImageUpload } from "@/core/business/hooks/useBusinessImageUpload";
-export { useBusinessList } from "./hooks/useBusinessList";
+export { useBusinessList } from "@/core/business/hooks/useBusinessList";
 export { useBusinessMetrics } from "./hooks/useBusinessMetrics";
-export { useBusinessNavigation } from "./hooks/useBusinessNavigation";
+export { useBusinessNavigation } from "@/core/business/hooks/useBusinessNavigation";
 export { useBusinessProducts } from "./hooks/useBusinessProducts";
 export { useBusinessReviews } from "./hooks/useBusinessReviews";
 export { useBusinessServices } from "./hooks/useBusinessServices";

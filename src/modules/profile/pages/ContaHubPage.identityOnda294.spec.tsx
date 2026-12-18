@@ -31,7 +31,7 @@ const businessProfile = {
   updated_at: "2026-01-01T00:00:00.000Z",
 };
 
-vi.mock("@/modules/profile/hooks/useProfileHub", () => ({
+vi.mock("@/core/profiles/hooks/useProfileHub", () => ({
   useProfileHub: () => ({
     // Sessão com a empresa ativa: workspace, handle e verificação são dela.
     profile: businessProfile,

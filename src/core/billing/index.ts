@@ -11,6 +11,9 @@
 // Types
 export * from './types';
 
+// SSOT codigo de plano <-> PlanTier
+export * from './planTier';
+
 // Entitlements
 export * from './entitlements';
 export * from './entitlements-extended';

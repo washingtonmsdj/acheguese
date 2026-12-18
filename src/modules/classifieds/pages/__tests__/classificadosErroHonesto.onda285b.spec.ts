@@ -52,11 +52,4 @@ describe("classificados erro honesto (onda 285B)", () => {
     expect(grid).toContain("Nenhum anúncio encontrado");
   });
 
-  it("editar distingue erro (retry) de nao-encontrado", () => {
-    const edit = read("src/modules/classifieds/pages/EditarClassificadoPage.tsx");
-    expect(edit).not.toContain("if (error || !data)");
-    expect(edit).toContain("if (error && !data)");
-    expect(edit).toContain("onClick={() => void refetch()}");
-    expect(edit).toContain("Anúncio não encontrado");
-  });
 });

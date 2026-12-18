@@ -5,8 +5,6 @@ export * from "./useServiceUrls";
 
 // Geographic Foundation Integration
 export * from "./useServicesLocation";
-export * from "./useServicesCoverage";
-export * from "./useServicesRollout";
 
 // Ads - consome modules/ads
 export * from "./useServicesAd";

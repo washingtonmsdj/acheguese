@@ -5,14 +5,18 @@
  * Nenhum valor hardcoded em componentes ou services.
  */
 
+import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
+
 import type { IssueCategory, IssueStatus, IssuePriority, IssueReportReason } from "../domain/types";
 
 // ============================================================================
-// FEATURE FLAG
+// ATIVAÇÃO — deriva do registry de módulos (SSOT: productModuleRegistry via
+// launchScope). Sem flag de env paralela: despausar o módulo no registry é
+// o único caminho de ativação.
 // ============================================================================
 
 export const COMMUNITY_ISSUES_ENABLED =
-  (import.meta.env.VITE_FEATURE_COMMUNITY_ISSUES ?? "false") === "true";
+  isLaunchSurfaceEnabled("communityIssues");
 
 // ============================================================================
 // LABELS DE CATEGORIA (pt-BR)

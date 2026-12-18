@@ -14,4 +14,4 @@ export type {
 } from "@/core/communication-territorial/types";
 
 export * from "./constants";
-export * from "./errors";
+export { getCommunicationErrorMessage } from "@/core/communication-territorial/utils/communicationErrorMessages";

@@ -135,13 +135,11 @@ describe("anonymous root bootstrap performance", () => {
   });
 
   it("mounts public overlays inside the routed runtime, not the root", () => {
-    // Merge PC x VM (13/12/2026): PublicRootOverlays ficou orfao com a
-    // remocao da raiz enxuta (arquivo mantido ate decisao de remocao);
-    // overlays fluem pelo FullAppRuntimeShell/GlobalOverlays e o banner
-    // roteado usa ConsentBannerContent sem duplicar conteudo.
+    // PublicRootOverlays foi removido (onda 289B lote 9): overlays fluem
+    // pelo FullAppRuntimeShell/GlobalOverlays e o banner roteado usa
+    // ConsentBannerContent sem duplicar conteudo.
     const runtime = read("src/app/components/AppRuntime.tsx");
     const fullShell = read("src/app/components/FullAppRuntimeShell.tsx");
-    const overlays = read("src/app/components/PublicRootOverlays.tsx");
     const routedBanner = read("src/app/components/privacy/ConsentBanner.tsx");
     const bannerContent = read("src/app/components/privacy/ConsentBannerContent.tsx");
 
@@ -149,16 +147,6 @@ describe("anonymous root bootstrap performance", () => {
     expect(runtime).not.toContain("shouldMountOverlays");
     expect(fullShell).toContain("GlobalOverlays");
 
-    expect(overlays).toContain("<ConsentBannerContent pathname={pathname} />");
-    expect(overlays).not.toContain("BrowserRouter");
-    expect(overlays).not.toContain("react-router-dom");
-    expect(overlays).not.toContain("<ConsentBanner />");
-    expect(overlays).not.toContain("QueryClientProvider");
-    expect(overlays).not.toContain("queryClient");
-    expect(overlays).not.toContain("<Toaster />");
-    expect(overlays).not.toContain("GlobalOverlays");
-    expect(overlays).not.toContain("OfflineIndicator");
-    expect(overlays).not.toContain("Sonner");
 
     expect(routedBanner).toContain('from "react-router-dom"');
     expect(routedBanner).toContain("useLocation()");

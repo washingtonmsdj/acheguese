@@ -48,6 +48,21 @@ describe("G4 Auth/session SSOT ownership", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("retires the dead MetricsService legacy user_sessions reader without a shim", () => {
+    // Onda 279: MetricsService nao tinha nenhum importador (so o proprio
+    // barrel e guardas lendo o arquivo como texto); lia user_sessions
+    // (tracker legado), chamava a RPC inexistente increment_metric e
+    // assinava metrics.operational (binding na tabela inexistente rides).
+    // Metricas vivas sao de admin.queries/AdminStatsService.
+    expect(fs.existsSync(projectPath("src/core/metrics"))).toBe(false);
+    expect(
+      read("src/core/realtime/config/realtimeRegistry.ts"),
+    ).not.toContain('"metrics.operational"');
+    expect(
+      read("src/core/admin/services/MobilityAdminQueryService.ts"),
+    ).not.toContain("countOpenRideRequests");
+  });
+
   it("retires parallel auth hooks for session/profile runtime state", () => {
     for (const retiredPath of [
       "src/core/auth/hooks/useSession.ts",

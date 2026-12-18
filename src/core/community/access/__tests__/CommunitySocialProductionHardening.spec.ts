@@ -303,10 +303,6 @@ const groupsService = readFileSync(
   join(root, "src/core/community-groups/services/CommunityGroupsService.ts"),
   "utf8",
 );
-const favoriteGroupsHook = readFileSync(
-  join(root, "src/core/community-groups/hooks/useFavoriteGroups.ts"),
-  "utf8",
-);
 const moderationQueueService = readFileSync(
   join(
     root,
@@ -749,8 +745,6 @@ describe("community social production hardening", () => {
       'supabase.rpc("list_community_groups_page"',
     );
     expect(groupsService).not.toContain("normalized.sort(");
-    expect(favoriteGroupsHook).toContain("onlyMemberGroups: true");
-    expect(favoriteGroupsHook).not.toContain("getUserGroupIds");
   });
 
   it("reviews reported content atomically through the active admin queue", () => {

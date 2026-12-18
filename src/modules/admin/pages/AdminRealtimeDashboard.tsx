@@ -22,7 +22,7 @@ import {
 
 import { useRealtimeMetrics } from "@/core/admin/hooks/useRealtimeMetrics";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { StatusBadge } from "@/core/mobility/components/StatusBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Badge } from "@/shared/components/ui/badge";

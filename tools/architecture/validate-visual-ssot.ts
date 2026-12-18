@@ -43,7 +43,6 @@ const MIGRATED_RUNTIME_FILES = [
   'src/modules/mobility/components/BoardingPointsPanel.tsx',
   'src/modules/mobility/components/DriverOfferCard.tsx',
   'src/modules/mobility/components/EmergencyButton.tsx',
-  'src/modules/mobility/components/GeolocationButton.tsx',
   'src/modules/mobility/components/NeighborRankingPanel.tsx',
   'src/modules/mobility/components/ShareRideButton.tsx',
   'src/core/mobility/components/StatusBadge.tsx',
@@ -52,8 +51,6 @@ const MIGRATED_RUNTIME_FILES = [
   'src/modules/mobility/components/driver/CancelRideDialog.tsx',
   'src/modules/mobility/components/driver/CompleteRideDialog.tsx',
   'src/modules/mobility/components/driver/DriverQuickActions.tsx',
-  'src/modules/mobility/components/driver/DriverRealtimeStatus.tsx',
-  'src/modules/mobility/components/driver/DriverStatsPanel.tsx',
   'src/modules/mobility/components/driver/DriverSubscriptionCard.tsx',
   'src/modules/mobility/components/driver/RatePassengerDialog.tsx',
   'src/modules/mobility/components/passenger/ActiveRideCard.tsx',
@@ -94,7 +91,6 @@ const MIGRATED_RUNTIME_FILES = [
   'src/modules/central/components/CentralLayout.tsx',
   'src/modules/central/components/CentralHeader.tsx',
   'src/modules/central/components/CentralNavigation.tsx',
-  'src/modules/central/components/CentralBreadcrumbs.tsx',
   'src/modules/central/pages/CentralHubPage.tsx',
   'src/modules/central/pages/CentralEmpresasPage.tsx',
   'src/modules/central/pages/CentralEmpresasPage.css',
@@ -407,24 +403,6 @@ function main(): void {
       '.accessibility-font-large',
       '.accessibility-font-extra-large',
     ],
-    violations,
-  );
-
-  const centralBreadcrumbs = readRequired(
-    'src/modules/central/components/CentralBreadcrumbs.tsx',
-    violations,
-  );
-  for (const legacyUtility of ['text-muted-foreground', 'text-foreground']) {
-    if (centralBreadcrumbs.includes(legacyUtility)) {
-      violations.push(
-        `src/modules/central/components/CentralBreadcrumbs.tsx: ${legacyUtility} is a generic theme utility; consume territory text tokens instead.`,
-      );
-    }
-  }
-  requireIncludes(
-    'src/modules/central/components/CentralBreadcrumbs.tsx',
-    centralBreadcrumbs,
-    ['text-territory-muted', 'text-territory-ink'],
     violations,
   );
 

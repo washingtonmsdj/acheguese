@@ -64,7 +64,11 @@ describe("generateSitemap", () => {
   });
 
 
-  it("inclui gastronomia e mobilidade somente quando as superficies estao ativas", () => {
+  it("nunca emite URL territorial sem rota real, mesmo com superficie ativa", () => {
+    // gastronomia/servicos/eventos sao paginas top-level do portal; nao ha
+    // rota /:state/:city/:territorio/<slug> para eles (portalView resolve
+    // apenas empresas/mapa/perto-de-mim/busca). Ativar o modulo nao cria a
+    // rota, entao o gerador nao pode anunciar essas URLs (NotFound).
     const locations = [
       {
         status: "active",
@@ -72,29 +76,33 @@ describe("generateSitemap", () => {
         geographic_path: "/br/ba/salvador/chapada-do-rio-vermelho",
       },
     ] as never;
-    const enabled = generateSitemap(
+    const allEnabled = generateSitemap(
       locations,
       [],
       "https://acheguese.com.br",
-      (surface) => ["gastronomy", "mobility"].includes(surface),
+      () => true,
       launchCityPath,
     );
-    expect(enabled).toContain(
-      "https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/gastronomia",
+    for (const slug of ["gastronomia", "servicos", "eventos"]) {
+      expect(allEnabled).not.toContain(
+        `https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/${slug}`,
+      );
+    }
+    for (const slug of ["mobilidade", "comunidade", "classificados", "vagas", "educacao", "pontos-turisticos"]) {
+      expect(allEnabled).not.toContain(`/${slug}</loc>`);
+      expect(allEnabled).not.toContain(`/${slug}/`);
+    }
+    // Territoriais com rota real seguem anunciadas.
+    expect(allEnabled).toContain(
+      "https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/empresas</loc>",
     );
-    expect(enabled).toContain(
-      "https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/mobilidade",
+    expect(allEnabled).toContain(
+      "https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/mapa</loc>",
     );
-
-    const paused = generateSitemap(
-      locations,
-      [],
-      "https://acheguese.com.br",
-      () => false,
-      launchCityPath,
-    );
-    expect(paused).not.toContain("/gastronomia");
-    expect(paused).not.toContain("/mobilidade");
+    // E as areas ativas do portal entram no top-level.
+    for (const path of ["/comercio", "/gastronomia", "/servicos", "/agenda"]) {
+      expect(allEnabled).toContain(`https://acheguese.com.br${path}</loc>`);
+    }
   });
 
   it("inclui top-level do portal somente com a superficie ativa", () => {
@@ -120,42 +128,6 @@ describe("generateSitemap", () => {
     for (const path of ["/comercio", "/gastronomia", "/servicos", "/agenda"]) {
       expect(paused).not.toContain(`https://acheguese.com.br${path}</loc>`);
     }
-  });
-
-  it("inclui vagas e educacao territoriais somente quando ativas; eventos so via /agenda", () => {
-    const locations = [
-      {
-        status: "active",
-        type: "district",
-        geographic_path: "/br/ba/salvador/chapada-do-rio-vermelho",
-      },
-    ] as never;
-    const enabled = generateSitemap(
-      locations,
-      [],
-      "https://acheguese.com.br",
-      (surface) => ["events", "jobs", "education"].includes(surface),
-      launchCityPath,
-    );
-    for (const slug of ["vagas", "educacao"]) {
-      expect(enabled).toContain(
-        `https://acheguese.com.br/ba/salvador/chapada-do-rio-vermelho/${slug}`,
-      );
-    }
-    // /eventos nao tem rota montada: sitemap nao anuncia, so a agenda viva.
-    expect(enabled).not.toContain("/eventos");
-    expect(enabled).toContain("https://acheguese.com.br/agenda</loc>");
-
-    const paused = generateSitemap(
-      locations,
-      [],
-      "https://acheguese.com.br",
-      () => false,
-      launchCityPath,
-    );
-    expect(paused).not.toContain("/eventos");
-    expect(paused).not.toContain("/vagas");
-    expect(paused).not.toContain("/educacao");
   });
 
   it("deduplica URLs canonicas quando pagina estatica e territorio convergem", () => {
@@ -328,5 +300,39 @@ describe("generateSitemap", () => {
     expect(publicArtifacts).not.toContain("https://acheguese.com.br/vagas/");
     expect(publicArtifacts).not.toContain("https://acheguese.com.br/educacao/");
     expect(publicArtifacts).not.toContain("https://acheguese.com.br/comunicacao/");
+
+    // Snapshot commitado: nenhuma URL territorial sem rota real e as areas
+    // ativas do portal presentes no top-level.
+    const sitemap = readFileSync("public/sitemap.xml", "utf8");
+    const paths = [...sitemap.matchAll(/<loc>https:\/\/acheguese\.com\.br([^<]*)<\/loc>/g)].map(
+      (match) => match[1] || "/",
+    );
+    for (const path of paths) {
+      const segments = path.split("/").filter(Boolean);
+      if (segments.length > 1) {
+        expect(
+          segments.some((segment) =>
+            ["gastronomia", "servicos", "eventos"].includes(segment),
+          ),
+          `URL territorial morta no sitemap: ${path}`,
+        ).toBe(false);
+      }
+    }
+    for (const path of ["/comercio", "/gastronomia", "/servicos", "/agenda"]) {
+      expect(paths).toContain(path);
+    }
+
+    // Robots: grupo especifico com Allow: / repete os Disallow privados
+    // (grupos nao herdam as regras do *).
+    const robots = readFileSync("public/robots.txt", "utf8");
+    const groups = robots.split(/\n(?=User-agent:)/);
+    for (const group of groups) {
+      if (!/^Allow: \/$/m.test(group) || /^Disallow: \/$/m.test(group)) continue;
+      for (const prefix of ["/admin/", "/conta/", "/checkout/", "/pagamento/", "/central/", "/api/"]) {
+        expect(group, `grupo robots sem Disallow: ${prefix}`).toContain(
+          `Disallow: ${prefix}`,
+        );
+      }
+    }
   });
 });

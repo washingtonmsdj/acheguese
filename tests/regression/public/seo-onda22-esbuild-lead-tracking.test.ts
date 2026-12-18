@@ -109,8 +109,6 @@ describe("SEO onda 22 — varredura esbuild e lead tracking de profissionais", (
       "src/modules/community-events/pages/EventsListPage.tsx",
       "src/modules/community-events/pages/EventsMapPage.tsx",
       "src/modules/gamification/pages/RankingPage.tsx",
-      "src/modules/guide/pages/TouristPointDetailPage.tsx",
-      "src/modules/guide/pages/TouristPointsPage.tsx",
       "src/modules/mobility/components/MobilityOperationalSeo.tsx",
       "src/modules/mobility/pages/BuscandoMotoristaPage.tsx",
       "src/modules/mobility/pages/CriarMotoristaPage.tsx",

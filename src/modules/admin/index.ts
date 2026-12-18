@@ -24,7 +24,7 @@ export { default as AdminMensagens } from "./pages/AdminMensagens";
 export { default as AdminCupons } from "./pages/AdminCupons";
 export { default as AdminOperacoes } from "./pages/AdminOperacoes";
 export { default as AdminSSOT } from "./pages/AdminSSOT";
-export { default as AdminVerificacoes } from "./pages/AdminVerificacoes";
+export { default as AdminVerificacoes } from "@/core/verification/pages/AdminVerificationsPage";
 export { default as AdminPontosEmbarque } from "./pages/AdminPontosEmbarque";
 export { default as AdminReportsPassageiros } from "./pages/AdminReportsPassageiros";
 export { default as AdminReivindicacoes } from "./pages/AdminReivindicacoes";

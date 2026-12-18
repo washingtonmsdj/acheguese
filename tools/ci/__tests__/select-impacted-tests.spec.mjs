@@ -5,6 +5,7 @@ import {
   extractSpecifiers,
   moduleKey,
   parseArgs,
+  parseNameStatusZ,
   parsePorcelainZ,
   resolveSpecifier,
   selectImpacted,
@@ -198,13 +199,51 @@ describe("select-impacted-tests", () => {
     expect(parseArgs(["--files", "a.ts,b.ts"]).files).toEqual(["a.ts", "b.ts"]);
   });
 
-  it("porcelain -z preserva espaço no nome e resolve rename", () => {
+  it("porcelain -z preserva espaço e rename/copy mantém origem E destino", () => {
     const stdout = " M src/com espaço.ts\0R  src/novo.ts\0src/velho.ts\0?? novo arquivo.md\0";
     expect(parsePorcelainZ(stdout)).toEqual([
       "src/com espaço.ts",
       "src/novo.ts",
+      "src/velho.ts",
       "novo arquivo.md",
     ]);
+    expect(parsePorcelainZ("C  docs/copia.md\0src/core/auth/AuthService.ts\0")).toEqual([
+      "docs/copia.md",
+      "src/core/auth/AuthService.ts",
+    ]);
+    expect(() => parsePorcelainZ("R  docs/x.md\0")).toThrow("sem origem");
+  });
+
+  it("name-status -z: rename/copy mantém origem E destino; malformado lança", () => {
+    const stdout =
+      "R100\0src/core/auth/AuthService.ts\0docs/AuthService.md\0" +
+      "C75\0src/core/auth/sessionStore.ts\0docs/sessionStore.md\0" +
+      "M\0src/com espaço.ts\0D\0src/apagado.ts\0";
+    expect(parseNameStatusZ(stdout)).toEqual([
+      "src/core/auth/AuthService.ts",
+      "docs/AuthService.md",
+      "src/core/auth/sessionStore.ts",
+      "docs/sessionStore.md",
+      "src/com espaço.ts",
+      "src/apagado.ts",
+    ]);
+    expect(parseNameStatusZ("")).toEqual([]);
+    expect(() => parseNameStatusZ("R100\0src/x.ts\0")).toThrow("sem destino");
+    expect(() => parseNameStatusZ("M\0")).toThrow("sem caminho");
+    expect(() => parseNameStatusZ("src/x.ts\0")).toThrow("malformado");
+  });
+
+  it("rename de código para docs/*.md não fecha em nenhum teste", () => {
+    // Antes: só o destino (docs/*.md) chegava à seleção -> mode "none".
+    const changed = parseNameStatusZ(
+      "R100\0src/core/auth/AuthService.ts\0docs/AuthService.md\0",
+    );
+    const result = selectImpacted(changed, TEST_FILES, index);
+    expect(result.mode).toBe("targeted");
+    expect(result.vitest).toContain("src/core/auth/__tests__/AuthService.spec.ts");
+    expect(result.vitest).toContain("tests/architecture/auth-boundary.test.ts");
+    const dirty = parsePorcelainZ("R  docs/AuthService.md\0src/core/auth/AuthService.ts\0");
+    expect(selectImpacted(dirty, TEST_FILES, index).mode).toBe("targeted");
   });
 
   it("src sem importador cai para testes do módulo dono, com aviso", () => {

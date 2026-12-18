@@ -35,14 +35,6 @@ describe("SEO standalone restantes + GastronomyDetailSeo (onda 13)", () => {
     expect(
       read("src/modules/professionals/services/pages/ServicosLandingPage.tsx"),
     ).toContain("moduleSeoRobots('services')");
-    expect(read("src/modules/guide/pages/TouristPointsPage.tsx")).toContain(
-      "moduleSeoRobots('touristPoints')",
-    );
-    // Detalhe soma o veredito de entidade (não-publicado = noindex mesmo
-    // com o módulo ativo); a lista segue só com o gate do módulo.
-    expect(
-      read("src/modules/guide/pages/TouristPointDetailPage.tsx"),
-    ).toContain("displayPoint.status !== 'published'");
     expect(
       read("src/modules/community-events/pages/EventsCalendarPage.tsx"),
     ).toContain("moduleSeoRobots('events')");

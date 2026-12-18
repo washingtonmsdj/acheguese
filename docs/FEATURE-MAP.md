@@ -63,7 +63,7 @@ Descoberta por proximidade. Depende de `map` e `location`; providers de produto 
 
 ### Busca
 
-Orquestra providers de domínios ativos. No MVP, Business é o provider público principal. Providers de Community, Serviços, Classificados, Eventos e Vagas permanecem fail-closed.
+Orquestra providers de domínios ativos. No MVP, os buckets autorizados por `searchProviderScope.ts` são empresas (`business`), profissionais (`services`) e eventos (`events`). Providers de Community, Classificados e Vagas permanecem fail-closed.
 
 ### Mensagens
 
@@ -101,13 +101,10 @@ Auth, sessão, Conta/Perfis, Território, Localização, Mensagens, Notificaçõ
 Permanecem versionados e fail-closed até certificação individual:
 
 - Community;
-- Gastronomia;
-- Serviços/Profissionais;
 - Classificados;
 - Pontos Turísticos;
 - Educação;
 - Vagas/Oportunidades;
-- Eventos;
 - Comunicação territorial;
 - Mobilidade;
 - Cupons;

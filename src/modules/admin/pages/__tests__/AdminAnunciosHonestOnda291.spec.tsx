@@ -21,7 +21,7 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
-vi.mock("@/modules/admin/hooks/useAdminGuard", () => ({
+vi.mock("@/core/admin/hooks/useAdminGuard", () => ({
   useAdminGuard: () => ({ canModerate: true, isChecking: false }),
 }));
 

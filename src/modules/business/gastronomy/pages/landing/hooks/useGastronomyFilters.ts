@@ -10,7 +10,7 @@ import {
   type GastronomyBusinessFilters,
   type PriceRange,
 } from '@/modules/business/gastronomy/types';
-import { getCuisineLabel } from '@/modules/business/gastronomy/constants/cuisine';
+import { getCuisineLabel } from '@/core/verticals/gastronomy';
 
 export function useGastronomyFilters() {
   const [searchParams, setSearchParams] = useSearchParams();

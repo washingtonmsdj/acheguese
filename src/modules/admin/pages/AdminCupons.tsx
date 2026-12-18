@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Search, ToggleRight, Trash2 } from "lucide-react";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { adminCouponsService } from "@/core/admin";
 import type { CouponData } from "@/core/admin";
 import { Button } from "@/shared/components/ui/button";

@@ -175,18 +175,38 @@ export function extractImportReferences(source) {
   return [...deduped.values()];
 }
 
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
+function walk(dir, scanErrors) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    scanErrors.push(`Nao foi possivel varrer ${dir}: ${error.message}`);
+    return [];
+  }
   const files = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of entries) {
     if (["node_modules", ".git", "dist", "build", "coverage"].includes(entry.name)) {
       continue;
     }
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      files.push(...walk(fullPath));
+      files.push(...walk(fullPath, scanErrors));
     } else if (entry.isFile() && CODE_FILE_RE.test(entry.name)) {
       files.push(fullPath);
+    } else if (entry.isSymbolicLink()) {
+      // Symlink nao varrido em silencio: arquivo de codigo entra na
+      // varredura; qualquer outro alvo reprova em vez de esconder import.
+      let targetStat = null;
+      try {
+        targetStat = fs.statSync(fullPath);
+      } catch {
+        targetStat = null;
+      }
+      if (targetStat?.isFile() && CODE_FILE_RE.test(entry.name)) {
+        files.push(fullPath);
+      } else if (CODE_FILE_RE.test(entry.name) || targetStat?.isDirectory()) {
+        scanErrors.push(`Symlink nao varrido: ${fullPath}`);
+      }
     }
   }
   return files;
@@ -232,15 +252,45 @@ function resolveRelativeTarget(rootDir, sourceFile, specifier) {
   return null;
 }
 
-export function collectReverseLayerViolations(rootDir = process.cwd()) {
+// Varredura completa + prova de cobertura. collectReverseLayerViolations
+// (API historica dos testes unitarios) devolve so as violacoes; o gate de
+// CI (main) usa o scan e reprova varredura vazia/incompleta e excecao
+// stale: antes, src/ ausente ou vazio aprovava com 0 arquivos e excecao
+// sem uso guardava vaga para reintroduzir o import reverso depois.
+export function collectReverseLayerScan(rootDir = process.cwd()) {
   const srcDir = path.join(rootDir, "src");
   const violations = [];
+  const scanErrors = [];
+  const filesByLayer = Object.fromEntries([...LAYERS].map((layer) => [layer, 0]));
+  const usedExceptions = new Set();
+  let filesScanned = 0;
 
-  for (const sourceFile of walk(srcDir)) {
+  let srcStat = null;
+  try {
+    srcStat = fs.statSync(srcDir);
+  } catch {
+    srcStat = null;
+  }
+  if (!srcStat?.isDirectory()) {
+    scanErrors.push("src/ nao encontrado: varredura vazia nao aprova.");
+    return { filesScanned, filesByLayer, violations, staleExceptions: [], scanErrors };
+  }
+
+  for (const sourceFile of walk(srcDir, scanErrors)) {
     const sourceLayer = layerFromPath(rootDir, sourceFile);
     if (!sourceLayer) continue;
+    filesScanned += 1;
+    filesByLayer[sourceLayer] += 1;
 
-    const content = fs.readFileSync(sourceFile, "utf8");
+    let content;
+    try {
+      content = fs.readFileSync(sourceFile, "utf8");
+    } catch (error) {
+      scanErrors.push(
+        `Nao foi possivel ler ${normalize(path.relative(rootDir, sourceFile))}: ${error.message}`,
+      );
+      continue;
+    }
     for (const reference of extractImportReferences(content)) {
       if (reference.typeOnly) continue;
 
@@ -261,6 +311,7 @@ export function collectReverseLayerViolations(rootDir = process.cwd()) {
           reference.specifier,
         )
       ) {
+        usedExceptions.add(`${sourceLayer}->${targetLayer}|${reference.specifier}`);
         continue;
       }
 
@@ -277,31 +328,84 @@ export function collectReverseLayerViolations(rootDir = process.cwd()) {
     }
   }
 
-  return violations.sort((a, b) =>
-    `${a.file}|${a.specifier}|${a.importKind}`.localeCompare(
-      `${b.file}|${b.specifier}|${b.importKind}`,
-    ),
-  );
-}
-
-function main() {
-  const jsonOutput = process.argv.includes("--json");
-  const violations = collectReverseLayerViolations();
-
-  if (jsonOutput) {
-    console.log(JSON.stringify(violations, null, 2));
-  } else if (violations.length === 0) {
-    console.log("Reverse-layer runtime imports: nenhum item.");
-  } else {
-    console.error(`Reverse-layer runtime imports: ${violations.length}`);
-    for (const violation of violations) {
-      console.error(
-        `- ${violation.file}: ${violation.sourceLayer} -> ${violation.targetLayer} via ${violation.specifier}`,
+  if (filesScanned === 0) {
+    scanErrors.push("Nenhum arquivo de codigo em src/: varredura vazia nao aprova.");
+  }
+  for (const layer of LAYERS) {
+    if (filesByLayer[layer] === 0) {
+      scanErrors.push(
+        `Camada src/${layer} sem arquivos de codigo varridos: checkout parcial nao aprova.`,
       );
     }
   }
 
-  if (violations.length > 0) process.exit(1);
+  const staleExceptions = ALLOWED_REVERSE_RUNTIME_IMPORT_EXCEPTIONS.flatMap((rule) =>
+    [...rule.specifiers]
+      .filter(
+        (specifier) =>
+          !usedExceptions.has(`${rule.sourceLayer}->${rule.targetLayer}|${specifier}`),
+      )
+      .map((specifier) => ({
+        sourceLayer: rule.sourceLayer,
+        targetLayer: rule.targetLayer,
+        specifier,
+      })),
+  );
+
+  violations.sort((a, b) =>
+    `${a.file}|${a.specifier}|${a.importKind}`.localeCompare(
+      `${b.file}|${b.specifier}|${b.importKind}`,
+    ),
+  );
+
+  return { filesScanned, filesByLayer, violations, staleExceptions, scanErrors };
+}
+
+export function collectReverseLayerViolations(rootDir = process.cwd()) {
+  return collectReverseLayerScan(rootDir).violations;
+}
+
+function main() {
+  const jsonOutput = process.argv.includes("--json");
+  const scan = collectReverseLayerScan();
+  const failed =
+    scan.violations.length > 0
+    || scan.staleExceptions.length > 0
+    || scan.scanErrors.length > 0;
+
+  if (jsonOutput) {
+    console.log(JSON.stringify(scan, null, 2));
+  } else {
+    if (scan.scanErrors.length > 0) {
+      console.error("Reverse-layer scan incompleto (fail-closed):");
+      for (const error of scan.scanErrors) console.error(`- ${error}`);
+    }
+    if (scan.staleExceptions.length > 0) {
+      console.error(
+        "Excecoes reverse-layer stale (sem uso runtime; remova a excecao):",
+      );
+      for (const stale of scan.staleExceptions) {
+        console.error(
+          `- ${stale.sourceLayer} -> ${stale.targetLayer} via ${stale.specifier}`,
+        );
+      }
+    }
+    if (scan.violations.length > 0) {
+      console.error(`Reverse-layer runtime imports: ${scan.violations.length}`);
+      for (const violation of scan.violations) {
+        console.error(
+          `- ${violation.file}: ${violation.sourceLayer} -> ${violation.targetLayer} via ${violation.specifier}`,
+        );
+      }
+    }
+    if (!failed) {
+      console.log(
+        `Reverse-layer runtime imports: nenhum item (${scan.filesScanned} arquivos varridos).`,
+      );
+    }
+  }
+
+  if (failed) process.exit(1);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

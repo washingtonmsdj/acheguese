@@ -4,7 +4,7 @@ import { CircleStop, Eye, MessageSquare, Search, ShieldAlert } from "lucide-reac
 import { adminMessagingService } from "@/core/admin";
 import type { AdminConversationData } from "@/core/admin";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";

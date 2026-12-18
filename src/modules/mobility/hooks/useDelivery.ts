@@ -23,7 +23,7 @@ import { RideOperationalService } from "@/core/mobility/core/RideOperationalServ
 import { isOpenRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
 import { logger } from "@/shared/utils/logger";
 import { useRideRealtime } from "./useRideRealtime";
-import { buildFailedDeliveryMetadata } from "@/modules/mobility/utils/failedDelivery";
+import { buildFailedDeliveryMetadata } from "@/core/mobility/utils/failedDelivery";
 import { isDeliveryRideOfSource } from "@/core/mobility/services/deliverySourceFilter";
 import {
   resolveDeliveryActionBlock,

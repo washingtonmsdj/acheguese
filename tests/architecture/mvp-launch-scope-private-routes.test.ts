@@ -131,9 +131,9 @@ describe("MVP private launch-scope boundaries", () => {
     expect(activeLazy).not.toContain("ProfessionalGuard");
     expect(
       existsSync(join(ROOT, "src/modules/central/guards/ProfessionalGuard.tsx")),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       existsSync(join(ROOT, "src/modules/central/pages/CentralProfissionalPage.tsx")),
-    ).toBe(true);
+    ).toBe(false);
   });
 });

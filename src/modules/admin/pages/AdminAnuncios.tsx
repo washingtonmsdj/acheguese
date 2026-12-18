@@ -34,7 +34,7 @@ import {
   type AdPlacementKey,
 } from "@/core/business/promotions";
 import { AdminErrorState, AdminPagination, AdminStatsCard } from "@/core/admin/components";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { formatBrl } from "@/shared/utils/currency";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 

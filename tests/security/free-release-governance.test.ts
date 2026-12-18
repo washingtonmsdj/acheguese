@@ -52,6 +52,81 @@ describe("controlled Supabase Free release governance", () => {
     expect(issuesFor(policy)).toContain("GENERIC_EXCEPTION_SCOPE_FORBIDDEN");
   });
 
+  it("A2: rejects a third generic exception even with a register section", () => {
+    const policy = policyCopy();
+    policy.exceptions.push({
+      id: "EXC-GENERICA-ETERNA",
+      scope: "GENERIC_TECHNICAL_CHANGE",
+      status: "OPEN",
+      ownerGithub: "qualquer",
+      createdAt: "2026-08-11",
+      validUntil: "9999-12-31",
+      mitigations: [],
+      closureTriggers: [],
+    });
+    const registerWithSection =
+      exceptionRegister +
+      `\n## EXC-GENERICA-ETERNA\nResponsavel: ${policy.owner.name} (@${policy.owner.github})\nValida ate: 9999-12-31\n`;
+    expect(
+      validateFreeReleaseGovernance(policy, {
+        now: validNow,
+        exceptionRegister: registerWithSection,
+      }).issues,
+    ).toContain("UNEXPECTED_ACTIVE_EXCEPTION:EXC-GENERICA-ETERNA");
+  });
+
+  it("A3: rejects duplicated and malformed exception entries", () => {
+    const duplicated = policyCopy();
+    duplicated.exceptions.push(structuredClone(duplicated.exceptions[0]));
+    expect(issuesFor(duplicated)).toContain(
+      "DUPLICATE_ACTIVE_EXCEPTION:EXC-2026-08-11-AUTH-HIBP-FREE-PLAN",
+    );
+
+    const malformed = policyCopy();
+    malformed.exceptions.push("EXC-SEM-ID");
+    expect(issuesFor(malformed)).toContain(
+      "INVALID_ACTIVE_EXCEPTION_ENTRY:2",
+    );
+
+    const notArray = policyCopy();
+    notArray.exceptions = { id: "EXC-2026-08-11-AUTH-HIBP-FREE-PLAN" };
+    expect(issuesFor(notArray)).toContain("INVALID_ACTIVE_EXCEPTIONS");
+  });
+
+  it("A4: rejects an extra open historical exception", () => {
+    const policy = policyCopy();
+    policy.historicalExceptions.push({
+      id: "EXC-HIST-OPEN",
+      state: "OPEN",
+      validUntil: "9999-12-31",
+    });
+    const registerWithSection =
+      exceptionRegister +
+      "\n## EXC-HIST-OPEN\nStatus: fechada\nEstado de encerramento: EXPIRED_EXCEPTION\nValida ate: 9999-12-31\n";
+    expect(
+      validateFreeReleaseGovernance(policy, {
+        now: validNow,
+        exceptionRegister: registerWithSection,
+      }).issues,
+    ).toContain("UNEXPECTED_HISTORICAL_EXCEPTION:EXC-HIST-OPEN");
+  });
+
+  it("A5: an empty supplied register does not skip the register check", () => {
+    expect(
+      validateFreeReleaseGovernance(policyCopy(), {
+        now: validNow,
+        exceptionRegister: "",
+      }).issues,
+    ).toContain("EXCEPTION_REGISTER_REQUIRED");
+    // Controle positivo: registro real segue limpo.
+    expect(
+      validateFreeReleaseGovernance(policyCopy(), {
+        now: validNow,
+        exceptionRegister,
+      }).issues,
+    ).toEqual([]);
+  });
+
   it("B: rejects an expired active exception", () => {
     const policy = policyCopy();
     policy.exceptions[0].validUntil = "2026-08-10";

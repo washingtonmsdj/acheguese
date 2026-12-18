@@ -34,21 +34,21 @@ import {
 import { cn } from "@/shared/utils/cn";
 import { formatBrl } from "@/shared/utils/currency";
 import { useMotoboyPage } from "@/modules/mobility/hooks/useMotoboyPage";
-import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
+import { useMobilityUrls } from "@/core/mobility/hooks/useMobilityUrls";
 import { ErrorBoundary } from "@/shared/components/errors/ErrorBoundary";
 import { ErrorState } from "../components/ErrorState";
 import { DriverOfferCard } from "../components";
 import { CancelRideDialog } from "../components/driver/CancelRideDialog";
 import { CompleteRideDialog } from "../components/driver/CompleteRideDialog";
-import { DriverEarningsCard } from "../components/driver/DriverEarningsCard";
-import { DriverNotifications } from "../components/driver/DriverNotifications";
-import { DriverRidesList } from "../components/driver/DriverRidesList";
-import { DriverSettingsPanel } from "../components/driver/DriverSettingsPanel";
+import { DriverEarningsCard } from "@/core/mobility/components/driver/DriverEarningsCard";
+import { DriverNotifications } from "@/core/mobility/components/driver/DriverNotifications";
+import { DriverRidesList } from "@/core/mobility/components/driver/DriverRidesList";
+import { DriverSettingsPanel } from "@/core/mobility/components/driver/DriverSettingsPanel";
 import { DriverSubscriptionCard } from "../components/driver/DriverSubscriptionCard";
 import { DriverSuspensionAlert } from "../components/driver/DriverSuspensionAlert";
-import { MotoboyDeliveryActions } from "../components/driver/MotoboyDeliveryActions";
+import { MotoboyDeliveryActions } from "@/core/mobility/components/driver/MotoboyDeliveryActions";
 import { RatePassengerDialog } from "../components/driver/RatePassengerDialog";
-import { WeeklyEarningsChart } from "../components/driver/WeeklyEarningsChart";
+import { WeeklyEarningsChart } from "@/core/mobility/components/driver/WeeklyEarningsChart";
 
 type MotoboyHook = ReturnType<typeof useMotoboyPage>;
 

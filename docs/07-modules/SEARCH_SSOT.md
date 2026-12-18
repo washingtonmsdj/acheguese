@@ -114,7 +114,11 @@ Nenhum desses contratos substitui `SearchService`.
   `providerBuckets` explicitamente;
 - chamada sem `providerBuckets` falha fechada e executa zero providers;
 - providers nao autorizados nao consultam nem carregam seus dominios;
-- no MVP, `searchProviderScope.ts` autoriza apenas Business.
+- no corte vigente, `searchProviderScope.ts` autoriza os buckets cujos
+  domínios estão `active` no registry e têm provider registrado:
+  `businesses` (`business`), `professionals` (`services`) e `events`
+  (`events`); buckets de domínios `paused` (comunidades, oportunidades,
+  classificados, posts) nunca são autorizados.
 
 O contrato atual entrega um conjunto superior limitado e nao oferece
 paginacao. Adicionar cursor artificial sem ranking federado estavel nao e

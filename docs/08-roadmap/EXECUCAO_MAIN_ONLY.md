@@ -57,7 +57,7 @@ Regra permanente: **vertical de produto não é capability horizontal**. Pausar 
 
 O corte estrutural do MVP está consolidado:
 
-- Business é o único domínio público ativo;
+- domínios públicos ativos: `business`, `gastronomy` (depende de `business`), `services` e `events` (decisão do dono de 2026-12-13);
 - Map, Nearby, Search e Messaging usam providers lifecycle-scoped;
 - Notifications mantém histórico horizontal e governa ações pela policy de lifecycle;
 - rotas e prefetch ativos não montam módulos pausados;

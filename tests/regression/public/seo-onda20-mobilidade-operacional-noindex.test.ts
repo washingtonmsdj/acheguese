@@ -83,14 +83,6 @@ describe("SEO mobilidade operacional noindex (onda 20)", () => {
     expect(layout).toContain(
       '<meta name="robots" content="noindex, nofollow" />',
     );
-    for (const page of [
-      "src/modules/central/pages/CentralMotoristaPage.tsx",
-      "src/modules/central/pages/CentralMotoboyPage.tsx",
-    ]) {
-      const source = read(page);
-      expect(source).not.toContain("index, follow");
-      expect(source).not.toContain('"@type": "Person"');
-    }
   });
 
   it("policy territorial tem o override operacional antes do gate do modulo", () => {

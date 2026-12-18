@@ -6,7 +6,6 @@
  */
 
 // Components - Main
-export { MobilidadeFeed } from "./components/MobilidadeFeed";
 export { MobilidadeLeftSidebar } from "./components/MobilidadeLeftSidebar";
 export { MobilidadeRightSidebar } from "./components/MobilidadeRightSidebar";
 export { CreateRideModal } from "./components/CreateRideModal";
@@ -15,9 +14,8 @@ export {
   RideRequestCard,
   DriverOfferCard,
   RouteEstimateCard,
-  RouteEstimateCardSkeleton,
 } from "./components";
-export { RideTrackingMap } from "./components/RideTrackingMap";
+export { RideTrackingMap } from "@/core/mobility/components/RideTrackingMap";
 export { ActiveRideWidget } from "./components/ActiveRideWidget";
 export { RideHistoryList } from "./components/RideHistoryList";
 export { EmergencyButton } from "./components/EmergencyButton";
@@ -26,13 +24,10 @@ export { StatusBadge } from "@/core/mobility/components/StatusBadge";
 export { StatusTimeline } from "./components/StatusTimeline";
 
 // Components - Driver
-export { DriverHeader } from "./components/driver/DriverHeader";
 export { DriverStatsCard } from "./components/driver/DriverStatsCard";
-export { DriverEarningsCard } from "./components/driver/DriverEarningsCard";
-export { DriverRidesList } from "./components/driver/DriverRidesList";
-export { DriverRegistrationModal } from "./components/DriverRegistrationModal";
-export { DriverRegistrationCTA } from "./components/driver/DriverRegistrationCTA";
-export { MotoboyDeliveryActions } from "./components/driver/MotoboyDeliveryActions";
+export { DriverEarningsCard } from "@/core/mobility/components/driver/DriverEarningsCard";
+export { DriverRidesList } from "@/core/mobility/components/driver/DriverRidesList";
+export { MotoboyDeliveryActions } from "@/core/mobility/components/driver/MotoboyDeliveryActions";
 
 // Components - Passenger
 export { ActiveRideCard } from "./components/passenger/ActiveRideCard";
@@ -40,13 +35,9 @@ export { PassengerRideHistory } from "./components/passenger/PassengerRideHistor
 export { RateDriverModal } from "./components/passenger/RateDriverModal";
 
 // Components - Chat
-export { RideChatDialog } from "./components/RideChatDialog";
-export { PassengerRideChatButton } from "./components/PassengerRideChatButton";
 
 // Components - Landing
 export { HeroBanner } from "./components/landing/HeroBanner";
-export { HowItWorksSteps } from "./components/landing/HowItWorksSteps";
-export { MobilidadeTabs } from "./components/landing/MobilidadeTabs";
 
 // Services
 export { rideService } from "@/core/mobility/services/RideService";
@@ -62,10 +53,9 @@ export type { CreateDeliveryData, DeliveryProof } from "./hooks/useDelivery";
 
 // Hooks - Driver
 export { useDriverProfile } from "./hooks/useDriverProfile";
-export { useDriverLocation } from "./hooks/useDriverLocation";
 
 // Hooks - Chat
-export { useRideChat } from "./hooks/useRideChat";
+export { useRideChat } from "@/core/mobility/hooks/useRideChat";
 
 // Pages
 export { default as MobilidadeLandingPage } from "./pages/MobilidadeLandingPage";

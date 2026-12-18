@@ -30,11 +30,6 @@ const MIGRATED_READERS = [
   "src/core/business/services/BusinessMapQueryService.ts",
   "src/core/business/services/gastronomy.queries.ts",
   "src/core/education/services/education.queries.ts",
-  // Onda 27 (Empresas B): leitores de pin de gastronomia do mapa eram os
-  // unicos publicos fora do SSOT -- literal solto e sem filtro de papel
-  // (brand_hub ativo virava pin). Migrados e travados aqui.
-  "src/core/maps/services/MapGastronomyLayerRuntimeService.ts",
-  "src/core/maps/services/MapLayerRuntimeService.ts",
 ] as const;
 
 const ROLE_LITERAL = /\[\s*["']standalone["']\s*,\s*["']branch["']\s*\]/g;
@@ -65,12 +60,7 @@ describe("SSOT de visibilidade pública de Business (onda 16)", () => {
       const source = read(path);
       // gastronomy.queries: 3 literais são de gastronomy_profiles.status
       // (outro domínio); os de business_data já migraram.
-      // MapGastronomy: 1 literal restante é gastronomy_profiles.status.
-      const allowed = path.endsWith("gastronomy.queries.ts")
-        ? 3
-        : path.endsWith("MapGastronomyLayerRuntimeService.ts")
-          ? 1
-          : 0;
+      const allowed = path.endsWith("gastronomy.queries.ts") ? 3 : 0;
       expect(count(source, STATUS_LITERAL)).toBe(allowed);
       expect(source).toContain("PUBLIC_BUSINESS_STATUS");
       expect(source).toContain("PUBLIC_BUSINESS_ROLES");

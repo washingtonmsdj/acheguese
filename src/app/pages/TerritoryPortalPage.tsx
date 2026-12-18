@@ -17,8 +17,8 @@ import {
 import { BrandMark, PublicBrandHeader } from "@/app/components/navigation/PublicBrandHeader";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 import { TerritorialModuleHero, type TerritorialHeroBreadcrumb, type TerritoryModuleNavItem } from "@/app/components/territorial";
-import { useBusinessList } from "@/modules/business/hooks/useBusinessList";
-import { useBusinessUrls } from "@/modules/business/hooks/useBusinessUrls";
+import { useBusinessList } from "@/core/business/hooks/useBusinessList";
+import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { getBusinessUrl, normalizeRealBusinessEntry } from "@/app/features/business-landing/utils";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { mapEntityProjection } from "@/core/maps/services/MapEntityProjectionService";

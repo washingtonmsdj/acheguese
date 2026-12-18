@@ -30,7 +30,6 @@ const LEGACY_ADAPTER_BRIDGE = "src/core/maps/components/v3/LazyMapLibreAdapter.t
 const MIGRATED_CONSUMERS = [
   "src/core/maps/components/MiniMap.tsx",
   "src/core/maps/components/LocationPickerSheet.tsx",
-  "src/core/guide/tourist-points/components/TouristPointsMap.tsx",
   "src/core/community-lost-found/components/LostFoundMiniMap.tsx",
   "src/core/mobility/components/RideTrackingMap.tsx",
   "src/modules/mobility/pages/BuscandoMotoristaPage.tsx",
@@ -91,16 +90,8 @@ describe("MapLibre production security runtime", () => {
     }
   });
 
-  it("keeps RouteLayer as a map-instance consumer rather than a second runtime loader", () => {
-    const routeLayer = readProjectFile(
-      "src/core/maps/components/v3/RouteLayer.tsx",
-    );
-
-    expect(routeLayer).toContain("MapLibreMap");
-    expect(routeLayer).not.toMatch(STATIC_MAPLIBRE_IMPORT);
-    expect(routeLayer).not.toMatch(STATIC_MAPLIBRE_CSS_IMPORT);
-    expect(routeLayer).not.toContain("loadMapLibreRuntime");
-  });
+  // RouteLayer.tsx era órfão (zero importador) e foi aposentado na
+  // onda 285B lote 6; o gate de loader único segue no teste abaixo.
 
   it("forbids new static MapLibre engine or CSS owners outside the canonical core", () => {
     const violations = collectSourceFiles("src").flatMap((sourcePath) => {

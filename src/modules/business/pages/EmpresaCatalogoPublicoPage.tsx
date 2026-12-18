@@ -25,8 +25,8 @@ import {
 import CatalogHeader from "@/shared/components/catalogo/CatalogHeader";
 import CatalogBusinessCard from "@/shared/components/catalogo/CatalogBusinessCard";
 import CatalogProductCard from "@/shared/components/catalogo/CatalogProductCard";
-import { useBusinessNavigation } from "@/modules/business/hooks/useBusinessNavigation";
-import { useBusinessUrls } from "@/modules/business/hooks/useBusinessUrls";
+import { useBusinessNavigation } from "@/core/business/hooks/useBusinessNavigation";
+import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { ALERT_STATUS } from "@/shared/types/constants";
 import { BusinessService } from "@/core/business";
 import { businessCatalogQueryKeys } from "@/core/business/services/businessCatalogQueryKeys";

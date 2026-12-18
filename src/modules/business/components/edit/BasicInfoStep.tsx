@@ -8,7 +8,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Label } from "@/shared/components/ui/label";
-import { CATEGORY_CONFIGS } from "@/modules/business/config/categoryFilters";
+import { CATEGORY_CONFIGS } from "@/core/business/config/categoryFilters";
 import { getBusinessCreateFieldCopy } from "@/modules/business/components/create/businessCreateCopy";
 
 interface BasicInfoStepProps {

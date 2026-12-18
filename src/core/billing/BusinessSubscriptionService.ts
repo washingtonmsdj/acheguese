@@ -11,6 +11,7 @@ import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { supabase } from "@/integrations/supabase";
 import { BillingService } from "./services/BillingService";
 import { PlanTier, type BusinessSubscription, type SubscriptionStatus } from "./types";
+import { planTierFromPlanCode } from "./planTier";
 import { BILLING_SUBSCRIPTION_STATUS } from "./constants/subscription-status";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
@@ -55,18 +56,6 @@ type BillingDbClient = {
 
 const billingDb = supabase as unknown as BillingDbClient;
 
-function toPlanTier(planCode: string | null | undefined): PlanTier {
-  if (planCode === PlanTier.DELIVERY || planCode?.includes("delivery")) {
-    return PlanTier.DELIVERY;
-  }
-
-  if (planCode === PlanTier.PRO || planCode?.includes("pro")) {
-    return PlanTier.PRO;
-  }
-
-  return PlanTier.FREE;
-}
-
 function toSubscriptionStatus(status: string | null | undefined): SubscriptionStatus {
   if (status === BILLING_SUBSCRIPTION_STATUS.ACTIVE) return BILLING_SUBSCRIPTION_STATUS.ACTIVE;
   if (status === BILLING_SUBSCRIPTION_STATUS.TRIALING) return BILLING_SUBSCRIPTION_STATUS.TRIALING;
@@ -104,7 +93,7 @@ function mapCanonicalRow(
   return {
     id: row.id,
     business_id: row.business_id ?? businessDataId,
-    plan_tier: toPlanTier(row.plan_code),
+    plan_tier: planTierFromPlanCode(row.plan_code),
     status: toSubscriptionStatus(row.status_v2),
     current_period_start: row.current_period_start ?? row.created_at ?? now,
     current_period_end: row.current_period_end ?? row.updated_at ?? now,

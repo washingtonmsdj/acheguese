@@ -13,6 +13,10 @@ import {
   type BlockedImageExtension,
   type BlockedURLProtocol,
 } from '@/shared/config/security.config';
+import {
+  hasControlCharacters,
+  isSafeInternalPath,
+} from '@/shared/utils/internalPathSafety';
 import { logger } from '@/shared/utils/logger';
 import { resolveMediaAssetReference } from '@/shared/media/mediaAssetReference';
 
@@ -50,29 +54,11 @@ function normalizeUrlInput(rawUrl: string, context: string): string | null {
   return input;
 }
 
-function hasControlCharacters(input: string): boolean {
-  for (let index = 0; index < input.length; index += 1) {
-    const charCode = input.charCodeAt(index);
-    if (charCode <= 31 || charCode === 127) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-const ENCODED_PATH_SEPARATOR_REGEX = /%(?:25)*(?:2f|5c)/i;
-
 function isSafeRelativeUrl(input: string): boolean {
-  if (input.startsWith('#')) return true;
-  if (!input.startsWith('/') || input.startsWith('//')) return false;
-
-  // O parser de URL do navegador trata "\" como "/" em esquemas especiais:
-  // "/\evil.example.com" resolve para https://evil.example.com/ (open redirect
-  // disfarçado de link interno). Separador codificado (%2f/%5c, inclusive
-  // duplo %252f) também é recusado, alinhado ao safeRedirect.
-  const pathname = input.split(/[?#]/, 1)[0] ?? input;
-  return !pathname.includes('\\') && !ENCODED_PATH_SEPARATOR_REGEX.test(pathname);
+  // Predicado de caminho interno é SSOT em internalPathSafety (mesma
+  // região copiada verbatim para o service worker); aqui só soma o
+  // fragmento puro, que é link in-app e nunca destino de push.
+  return input.startsWith('#') || isSafeInternalPath(input);
 }
 
 function hasExplicitProtocol(input: string): boolean {

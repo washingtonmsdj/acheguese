@@ -3,7 +3,6 @@
  *
  * Usado por:
  * - MapLibreAdapter (DOM puro para MapLibre GL JS)
- * - MapMarkerPopup (componente React)
  * - MapLayerControl (cores das camadas)
  */
 

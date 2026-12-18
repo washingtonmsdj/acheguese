@@ -11,7 +11,7 @@ import {
 import { PASSENGER_PAGE_LABELS } from "@/core/mobility/constants/passengerPageLabels";
 import type { RideRequest } from "@/core/mobility/types";
 import { useMobilidade } from "@/modules/mobility/hooks/useMobilidade";
-import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
+import { useMobilityUrls } from "@/core/mobility/hooks/useMobilityUrls";
 import { RIDE_STATUS } from "@/shared/types/constants";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";

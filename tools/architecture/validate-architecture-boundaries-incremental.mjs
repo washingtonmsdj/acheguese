@@ -33,6 +33,7 @@ const MODULES_WITHOUT_PUBLIC_ROOT_BARREL = new Set([
   "community-events",
   "community-feed",
   "community-groups",
+  "community-issues",
   "community-lost-found",
   "community-recommendations",
   "work-opportunities",
@@ -129,7 +130,11 @@ function dedupe(violations) {
 }
 
 function collectMissingBarrels() {
-  if (!fs.existsSync(MODULES_DIR)) return [];
+  // MODULES_DIR ausente e tratado como erro em collectViolations (fail-closed):
+  // retornar [] aqui aprovaria uma varredura que nao varreu modulo algum.
+  if (!fs.existsSync(MODULES_DIR)) {
+    throw new Error("src/modules nao encontrado: varredura de boundaries sem modulos nao aprova.");
+  }
   const entries = fs.readdirSync(MODULES_DIR, { withFileTypes: true });
   const violations = [];
 
@@ -259,14 +264,23 @@ function collectDeprecatedModuleImportViolations(files) {
 }
 
 function collectViolations() {
+  // Fail-closed: cwd errado, sparse checkout sem src/ ou src/ renomeado
+  // gerava 0 arquivos -> 0 violacoes -> verde sem varrer nada.
+  if (!fs.existsSync(SRC_DIR)) {
+    throw new Error("src/ nao encontrado: rode a partir da raiz do repo; varredura vazia nao aprova.");
+  }
   const files = walk(SRC_DIR);
-  return dedupe([
+  if (files.length === 0) {
+    throw new Error("src/ sem nenhum arquivo de codigo: varredura vazia nao aprova.");
+  }
+  const violations = dedupe([
     ...collectCrossModuleViolations(files),
     ...collectModuleIntegrationViolations(files),
     ...collectSupabaseTsxViolations(files),
     ...collectDeprecatedModuleImportViolations(files),
     ...collectMissingBarrels(),
   ]).sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+  return { violations, scannedFiles: files.length };
 }
 
 function readBaseline() {
@@ -275,7 +289,25 @@ function readBaseline() {
   }
   const raw = fs.readFileSync(BASELINE_PATH, "utf-8");
   const payload = JSON.parse(raw);
-  return new Set(payload.keys ?? []);
+  // Baseline malformado nao vira conjunto vazio silencioso nem absorve
+  // chaves duplicadas: qualquer divergencia reprova (fail-closed).
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.keys)) {
+    throw new Error("Baseline incremental invalido: keys deve ser array.");
+  }
+  for (const key of payload.keys) {
+    if (typeof key !== "string" || key.length === 0) {
+      throw new Error("Baseline incremental invalido: cada key deve ser string nao vazia.");
+    }
+  }
+  if (new Set(payload.keys).size !== payload.keys.length) {
+    throw new Error("Baseline incremental invalido: keys duplicadas.");
+  }
+  if (payload.total !== payload.keys.length) {
+    throw new Error(
+      `Baseline incremental invalido: total (${payload.total}) difere de keys.length (${payload.keys.length}).`,
+    );
+  }
+  return new Set(payload.keys);
 }
 
 function readModuleIntegrationAllowlist() {
@@ -366,7 +398,7 @@ function main() {
   const updateBaseline = args.has("--update-baseline");
   const jsonOutput = args.has("--json");
 
-  const currentAll = collectViolations();
+  const { violations: currentAll, scannedFiles } = collectViolations();
   const moduleIntegrationDebt = classifyModuleIntegrationDebt(currentAll);
 
   if (moduleIntegrationDebt.stale.length > 0) {
@@ -417,9 +449,9 @@ function main() {
 
   const baseline = readBaseline();
   const newViolations = current.filter((item) => !baseline.has(keyOf(item)));
-  const resolvedCount = [...baseline].filter(
-    (key) => !current.some((item) => keyOf(item) === key),
-  ).length;
+  const currentKeys = new Set(current.map(keyOf));
+  const staleBaselineKeys = [...baseline].filter((key) => !currentKeys.has(key)).sort();
+  const resolvedCount = staleBaselineKeys.length;
 
   if (jsonOutput) {
     console.log(
@@ -432,6 +464,8 @@ function main() {
           newModuleIntegrationViolations: moduleIntegrationDebt.unexpected,
           newViolations,
           resolvedCount,
+          staleBaselineKeys,
+          scannedFiles,
         },
         null,
         2,
@@ -439,12 +473,27 @@ function main() {
     );
   } else {
     console.log(
-      `Arquitetura incremental: ${current.length} violacoes bloqueantes atuais, ${resolvedCount} resolvidas vs baseline, ${newViolations.length} novas; ${moduleIntegrationDebt.allowed.length} excecoes module -> integrations temporarias.`,
+      `Arquitetura incremental: ${scannedFiles} arquivos varridos, ${current.length} violacoes bloqueantes atuais, ${resolvedCount} resolvidas vs baseline, ${newViolations.length} novas; ${moduleIntegrationDebt.allowed.length} excecoes module -> integrations temporarias.`,
     );
     printGrouped("Novas violacoes (bloqueantes)", newViolations);
   }
 
   if (newViolations.length > 0) {
+    process.exit(1);
+  }
+
+  // Ratchet monotonicamente decrescente, como a allowlist module ->
+  // integrations acima: violacao corrigida sai do baseline no mesmo PR.
+  // Sem isso a chave stale ficava e reintroduzir a mesma violacao depois
+  // passava verde sem ninguem ver.
+  if (staleBaselineKeys.length > 0) {
+    console.error(
+      `Baseline incremental stale: ${staleBaselineKeys.length} chave(s) sem violacao atual. ` +
+        "Rode com --update-baseline para encolher o baseline; ele nunca guarda vaga para reintroducao.",
+    );
+    for (const key of staleBaselineKeys.slice(0, 20)) {
+      console.error(`- ${key}`);
+    }
     process.exit(1);
   }
 }

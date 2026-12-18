@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { Helmet } from "react-helmet-async";
 import { Link, useLocation } from "react-router-dom";
 
+import { SEO } from "@/shared/components/seo/SEO";
 import { trackNotFound } from "@/shared/utils/errorTracking";
 
 const NotFound = () => {
@@ -14,10 +14,13 @@ const NotFound = () => {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-territory-canvas px-4 text-territory-ink">
-      <Helmet>
-        <title>Página não encontrada | Achegue-se</title>
-        <meta name="robots" content="noindex, nofollow" />
-      </Helmet>
+      {/* Sem `url`: rota inexistente não ganha canonical/og:url (soft-404
+          indexável); o SEO substitui description/OG genéricos do index.html. */}
+      <SEO
+        title="Página não encontrada"
+        description="O endereço que você tentou abrir não existe ou foi movido."
+        noIndex
+      />
       <main className="w-full max-w-md rounded-3xl border border-territory-border bg-territory-surface p-8 text-center shadow-sm">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-territory-brand">
           Erro 404

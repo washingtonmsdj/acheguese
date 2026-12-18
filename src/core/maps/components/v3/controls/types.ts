@@ -46,11 +46,6 @@ export interface TerritoryControlConfig {
   compact?: boolean;
 }
 
-export interface NeighborhoodsControlConfig {
-  enabled: boolean;
-  position?: ControlPosition;
-}
-
 export interface ControlStyleConfig {
   variant?: 'default' | 'blur' | 'solid';
   shadow?: boolean;
