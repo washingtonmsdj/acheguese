@@ -31,6 +31,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui
 import { cn } from "@/shared/utils/cn";
 import { formatBrl } from "@/shared/utils/currency";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  deriveRealtimeDashboardState,
+  formatDriverRating,
+  formatDriverRides,
+  formatRealtimeCount,
+  formatRealtimeMoney,
+  formatRealtimeRate,
+  formatRealtimeTime,
+} from "./AdminRealtimeDashboard.model";
 
 const SYSTEM_HEALTH = {
   healthy: {
@@ -70,15 +79,9 @@ function StatusIndicator({
   );
 }
 
-const formatCurrency = formatBrl;
-
-function formatTime(dateString: string) {
-  const date = new Date(dateString);
-  return date.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const formatCurrency = (value: number) =>
+  formatRealtimeMoney(value, formatBrl);
+const formatTime = formatRealtimeTime;
 
 export default function AdminRealtimeDashboard() {
   const { canModerate, isChecking } = useAdminGuard();
@@ -96,7 +99,13 @@ export default function AdminRealtimeDashboard() {
     return <AdminAccessDenied />;
   }
 
-  if (loading && !metrics) {
+  const viewState = deriveRealtimeDashboardState({
+    loading,
+    hasMetrics: metrics !== null,
+    hasError: error !== null,
+  });
+
+  if (viewState === "loading") {
     return (
       <div className="flex items-center justify-center py-20" role="status">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -105,13 +114,13 @@ export default function AdminRealtimeDashboard() {
     );
   }
 
-  if (error) {
+  if (viewState === "error" || viewState === "empty") {
     return (
       <div className="flex flex-col items-center justify-center space-y-4 py-20">
         <AlertTriangle className="h-12 w-12 text-destructive" aria-hidden="true" />
         <div className="text-center">
           <h3 className="text-lg font-semibold text-foreground">Erro ao carregar métricas</h3>
-          <p className="text-muted-foreground">{getFriendlyErrorMessage(error, "Não foi possível carregar agora. Tente novamente.")}</p>
+          <p className="text-muted-foreground">{error ? getFriendlyErrorMessage(error, "Não foi possível carregar agora. Tente novamente.") : "Nenhuma leitura de métricas foi confirmada ainda."}</p>
         </div>
         <Button onClick={refetch} variant="outline">
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -163,32 +172,48 @@ export default function AdminRealtimeDashboard() {
         </div>
       </div>
 
+      {viewState === "ready-stale" ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3"
+        >
+          <p className="text-sm text-foreground">
+            Atualização falhou — exibindo a última leitura confirmada (
+            {formatTime(metrics.lastUpdate)}).
+          </p>
+          <Button onClick={refetch} variant="outline" size="sm">
+            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard
           icon={Users}
           iconClassName="bg-success/10 text-success"
-          value={metrics.driversOnline}
+          value={formatRealtimeCount(metrics.driversOnline)}
           label="Motoristas online"
-          detail={`de ${metrics.driversTotal} total`}
+          detail={`de ${formatRealtimeCount(metrics.driversTotal)} total`}
         />
         <MetricCard
           icon={Car}
           iconClassName="bg-info/10 text-info"
-          value={metrics.ridesActive}
+          value={formatRealtimeCount(metrics.ridesActive)}
           label="Corridas ativas"
-          detail={`${metrics.ridesPending} aguardando motorista`}
+          detail={`${formatRealtimeCount(metrics.ridesPending)} aguardando motorista`}
         />
         <MetricCard
           icon={DollarSign}
           iconClassName="bg-primary/10 text-primary"
           value={formatCurrency(metrics.completedValueToday)}
           label="Valor concluído hoje"
-          detail={`${metrics.ridesToday} corridas criadas hoje`}
+          detail={`${formatRealtimeCount(metrics.ridesToday)} corridas criadas hoje`}
         />
         <MetricCard
           icon={TrendingUp}
           iconClassName="bg-warning/10 text-warning"
-          value={`${metrics.completionRate}%`}
+          value={formatRealtimeRate(metrics.completionRate)}
           label="Taxa de conclusão"
           detail={`Nota ${metrics.avgRating ?? "sem avaliação"} · resposta ${
             metrics.avgResponseTime === null
@@ -204,7 +229,7 @@ export default function AdminRealtimeDashboard() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Navigation className="h-4 w-4 text-info" aria-hidden="true" />
-                Corridas ativas ({metrics.ridesActive})
+                Corridas ativas ({formatRealtimeCount(metrics.ridesActive)})
               </CardTitle>
             </CardHeader>
             <CardContent className="max-h-96 space-y-3 overflow-y-auto">
@@ -263,7 +288,7 @@ export default function AdminRealtimeDashboard() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Users className="h-4 w-4 text-success" aria-hidden="true" />
-                Motoristas online ({metrics.driversOnline})
+                Motoristas online ({formatRealtimeCount(metrics.driversOnline)})
               </CardTitle>
             </CardHeader>
             <CardContent className="max-h-96 space-y-3 overflow-y-auto">
@@ -301,13 +326,9 @@ export default function AdminRealtimeDashboard() {
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
                           <Star className="h-3 w-3" aria-hidden="true" />
-                          {driver.rating !== null ? driver.rating.toFixed(1) : "sem avaliação"}
+                          {formatDriverRating(driver.rating)}
                         </span>
-                        <span>
-                          {driver.total_rides !== null
-                            ? `${driver.total_rides} corridas`
-                            : "corridas não informadas"}
-                        </span>
+                        <span>{formatDriverRides(driver.total_rides)}</span>
                         {driver.vehicle_model ? (
                           <span className="truncate">{driver.vehicle_model}</span>
                         ) : null}

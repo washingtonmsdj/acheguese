@@ -10,7 +10,7 @@
  * - Estatisticas agregadas
  */
 
-import { useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { RideReportsService } from "@/core/mobility/services/runtime";
@@ -105,6 +105,9 @@ export default function AdminReportsPassageiros() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [resolutionNotes, setResolutionNotes] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
+  // Alvo do dialogo em ref: o ack de um report nunca fecha/limpa o dialogo
+  // de outro report aberto depois (onda336a).
+  const selectedReportIdRef = useRef<string | null>(null);
 
   // Buscar reports
   const {
@@ -143,10 +146,12 @@ export default function AdminReportsPassageiros() {
   const updateReportMutation = useMutation({
     mutationFn: ({ reportId, updates }: { reportId: string; updates: UpdateReportInput }) =>
       RideReportsService.updateReport(reportId, updates),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["admin-ride-reports"] });
       queryClient.invalidateQueries({ queryKey: ["admin-ride-reports-stats"] });
       toast.success("Report atualizado com sucesso");
+      if (selectedReportIdRef.current !== variables.reportId) return;
+      selectedReportIdRef.current = null;
       setDetailsOpen(false);
       setSelectedReport(null);
       setResolutionNotes("");
@@ -158,6 +163,8 @@ export default function AdminReportsPassageiros() {
   });
 
   const handleViewDetails = (report: RideReport) => {
+    if (updateReportMutation.isPending) return;
+    selectedReportIdRef.current = report.id;
     setSelectedReport(report);
     setResolutionNotes(report.resolution_notes || "");
     setAdminNotes(report.admin_notes || "");
@@ -462,7 +469,13 @@ export default function AdminReportsPassageiros() {
       )}
 
       {/* Modal de Detalhes */}
-      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+      <Dialog
+        open={detailsOpen}
+        onOpenChange={(open) => {
+          if (!open && updateReportMutation.isPending) return;
+          setDetailsOpen(open);
+        }}
+      >
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Detalhes do Report</DialogTitle>
@@ -507,6 +520,7 @@ export default function AdminReportsPassageiros() {
                   onChange={(e) => setResolutionNotes(e.target.value)}
                   placeholder="Adicionar notas de resolucao..."
                   rows={3}
+                  disabled={updateReportMutation.isPending}
                 />
               </div>
 
@@ -517,6 +531,7 @@ export default function AdminReportsPassageiros() {
                   onChange={(e) => setAdminNotes(e.target.value)}
                   placeholder="Notas internas para equipe..."
                   rows={3}
+                  disabled={updateReportMutation.isPending}
                 />
               </div>
             </div>
@@ -540,7 +555,11 @@ export default function AdminReportsPassageiros() {
                 </Button>
               </>
             )}
-            <Button onClick={() => setDetailsOpen(false)} variant="ghost">
+            <Button
+              onClick={() => setDetailsOpen(false)}
+              variant="ghost"
+              disabled={updateReportMutation.isPending}
+            >
               Fechar
             </Button>
           </DialogFooter>

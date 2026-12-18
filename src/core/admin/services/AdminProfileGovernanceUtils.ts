@@ -5,6 +5,8 @@ import { buildBusinessPremiumUrl } from '@/core/business/utils/businessPublicUrl
 
 import type {
   AdminProfileIdentityIssue,
+  AdminProfileIdentitySubscriptionSummary,
+  AdminProfileIdentityRoleSummary,
   AdminProfileLinkedEntitySummary,
   RawRecord,
 } from './AdminProfileGovernanceTypes';
@@ -19,29 +21,65 @@ export function requiredText(value: unknown, fallback: string): string {
   return normalizeText(value) ?? fallback;
 }
 
-export function resolveProfileVerified(profile: RawRecord): boolean {
-  return Boolean(profile.verified ?? profile.is_verified);
+// Onda 344A: estado de governanca so e afirmado quando o campo e
+// boolean provado. Ausente/nulo/fora do contrato = desconhecido
+// (null), nunca "publico"/"ativo" por omissao nem "suspenso"/
+// "verificado" por Boolean("false").
+export function resolveProfileVerified(profile: RawRecord): boolean | null {
+  return normalizeBoolean(profile.verified ?? profile.is_verified);
 }
 
-export function resolveProfileVisibility(profile: RawRecord): boolean {
-  return profile.is_public !== false;
+export function resolveProfileVisibility(profile: RawRecord): boolean | null {
+  return normalizeBoolean(profile.is_public);
 }
 
-export function resolveProfileSuspended(profile: RawRecord): boolean {
-  return Boolean(profile.is_suspended ?? profile.suspended);
+export function resolveProfileSuspended(profile: RawRecord): boolean | null {
+  return normalizeBoolean(profile.is_suspended ?? profile.suspended);
+}
+
+export function resolveProfileActive(profile: RawRecord): boolean | null {
+  return normalizeBoolean(profile.is_active);
 }
 
 export function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
 }
 
+// Roles válidos chegam como nomes (string[]); entrada fora do contrato
+// não vira "member" nem é aparada até virar um role real.
+export function buildAdminRoleSummaries(
+  roles: readonly unknown[],
+): AdminProfileIdentityRoleSummary[] {
+  const proven = roles.filter(
+    (role): role is string =>
+      typeof role === 'string' && role.length > 0 && role.trim() === role,
+  );
+  return unique(proven).map((role) => ({ role }));
+}
+
 export function normalizeBoolean(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null;
 }
 
+// Numero provado: numero finito ou string numerica bem-formada (coluna
+// numeric do PostgREST). null/vazio/booleano nao viram 0/1 inventados.
 export function normalizeNumber(value: unknown): number | null {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+// Contagem provada: inteiro >= 0; resto e desconhecido (null), nao 0.
+export function normalizeCount(value: unknown): number | null {
+  const parsed = normalizeNumber(value);
+  return parsed !== null && Number.isInteger(parsed) && parsed >= 0
+    ? parsed
+    : null;
 }
 
 export function createCountMap(
@@ -58,6 +96,24 @@ export function createCountMap(
   return map;
 }
 
+function triStateLabel(
+  value: unknown,
+  whenTrue: string,
+  whenFalse: string,
+  whenUnknown: string,
+): string {
+  const normalized = normalizeBoolean(value);
+  if (normalized === true) return whenTrue;
+  if (normalized === false) return whenFalse;
+  return whenUnknown;
+}
+
+function locationIdLabel(value: unknown): string {
+  if (normalizeText(value)) return 'com location_id';
+  if (value === null) return 'sem location_id';
+  return 'location_id desconhecido';
+}
+
 export function buildLinkedEntities(payload: {
   business?: RawRecord | null;
   professional?: RawRecord | null;
@@ -68,19 +124,22 @@ export function buildLinkedEntities(payload: {
   if (payload.business) {
     const row = payload.business;
     const businessSlug = normalizeText(row.slug);
+    const status = normalizeText(row.status) ?? 'unknown';
     entities.push({
       kind: 'business',
       id: requiredText(row.id, 'business'),
       title: normalizeText(row.business_name) ?? 'Empresa sem nome',
       subtitle: normalizeText(row.category),
-      status:
-        normalizeText(row.status) ??
-        ADMIN_PROFILE_PERMISSION_GOVERNANCE_STATUS.ACTIVE,
-      verified: Boolean(row.is_verified),
-      publicUrl: businessSlug ? buildBusinessPremiumUrl(businessSlug) : null,
+      status,
+      verified: normalizeBoolean(row.is_verified),
+      // URL publica so com status active provado: slug sozinho nao prova pagina no ar.
+      publicUrl:
+        businessSlug && status === ADMIN_PROFILE_PERMISSION_GOVERNANCE_STATUS.ACTIVE
+          ? buildBusinessPremiumUrl(businessSlug)
+          : null,
       metadata: [
-        row.is_premium ? 'premium' : 'standard',
-        row.location_id ? 'com location_id' : 'sem location_id',
+        triStateLabel(row.is_premium, 'premium', 'standard', 'premium desconhecido'),
+        locationIdLabel(row.location_id),
       ],
     });
   }
@@ -98,29 +157,46 @@ export function buildLinkedEntities(payload: {
         normalizeText(row.profession) ??
         normalizeText(row.service_category) ??
         null,
-      status: row.is_accepting_clients === false ? 'paused' : 'accepting_clients',
-      verified: Boolean(row.is_verified),
+      status: triStateLabel(
+        row.is_accepting_clients,
+        'accepting_clients',
+        'paused',
+        'unknown',
+      ),
+      verified: normalizeBoolean(row.is_verified),
       publicUrl: null,
       metadata: [
-        row.accepts_remote ? 'aceita remoto' : 'presencial',
-        row.location_id ? 'com location_id' : 'sem location_id',
+        triStateLabel(row.accepts_remote, 'aceita remoto', 'presencial', 'remoto desconhecido'),
+        locationIdLabel(row.location_id),
       ],
     });
   }
 
   if (payload.driver) {
     const row = payload.driver;
+    const vehicleType = normalizeText(row.vehicle_type);
     entities.push({
       kind: 'driver',
       id: requiredText(row.id, 'driver'),
       title: 'Perfil de motorista',
-      subtitle: row.vehicle_type ? `Veiculo: ${row.vehicle_type}` : null,
-      status: row.is_online ? 'online' : 'offline',
-      verified: Boolean(row.is_verified ?? row.documents_verified),
+      subtitle: vehicleType ? `Veiculo: ${vehicleType}` : null,
+      status: triStateLabel(row.is_online, 'online', 'offline', 'unknown'),
+      verified:
+        normalizeBoolean(row.is_verified) ?? normalizeBoolean(row.documents_verified),
       publicUrl: null,
       metadata: [
-        row.subscription_active ? 'assinatura ativa' : 'sem assinatura',
-        row.is_available ? 'disponivel' : 'indisponivel',
+        triStateLabel(
+          row.subscription_active,
+          'assinatura ativa',
+          'sem assinatura',
+          'assinatura desconhecida',
+        ),
+        triStateLabel(
+          row.is_available,
+          'disponivel',
+          'indisponivel',
+          'disponibilidade desconhecida',
+        ),
       ],
     });
   }
@@ -137,15 +213,18 @@ export function buildIdentityIssues(payload: {
   const { profile, accountProfileCount, hasNotificationSettings } = payload;
   const username = normalizeText(profile.username);
 
-  if (resolveProfileVisibility(profile) && !username) {
+  if (resolveProfileVisibility(profile) === true && !username) {
     issues.push('public_without_username');
   }
 
-  if (resolveProfileVisibility(profile) && !resolveProfileVerified(profile)) {
+  if (
+    resolveProfileVisibility(profile) === true &&
+    resolveProfileVerified(profile) === false
+  ) {
     issues.push('public_unverified');
   }
 
-  if (resolveProfileSuspended(profile)) {
+  if (resolveProfileSuspended(profile) === true) {
     issues.push('suspended');
   }
 
@@ -162,4 +241,33 @@ export function buildIdentityIssues(payload: {
   }
 
   return issues;
+}
+
+export function subscriptionActiveLabel(active: boolean | null): string {
+  if (active === true) return 'assinatura ativa';
+  if (active === false) return 'assinatura inativa';
+  return 'assinatura: estado desconhecido';
+}
+
+/**
+ * Resumo da assinatura do detalhe: só afirma o provado. Campo ausente ou
+ * fora do contrato é desconhecido (null) — nunca ativo/basic/0 inventados.
+ */
+export function buildAdminSubscriptionSummary(
+  row: RawRecord | null | undefined,
+): AdminProfileIdentitySubscriptionSummary | null {
+  if (!row) return null;
+  const amount = row.amount_cents;
+  return {
+    id: normalizeText(row.id),
+    planType: normalizeText(row.plan_type),
+    status: normalizeText(row.status),
+    active: normalizeBoolean(row.active),
+    startedAt: normalizeText(row.started_at),
+    expiresAt: normalizeText(row.expires_at),
+    amountCents:
+      typeof amount === 'number' && Number.isInteger(amount) && amount >= 0
+        ? amount
+        : null,
+  };
 }

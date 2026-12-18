@@ -51,14 +51,16 @@ describe("admin restante confirma linha afetada (onda 8)", () => {
   };
 
   it("classificados: excluir/aprovar/rejeitar/vendido/reativar/alternar sem linha nao finge sucesso", async () => {
+    state.single = { data: { id: "c1" }, error: null };
     await expect(adminClassifiedsService.deleteClassified("c1")).rejects.toThrow(/sem permissao/);
     await expect(adminClassifiedsService.approveClassified("c1")).rejects.toThrow(/sem permissao/);
     await expect(adminClassifiedsService.rejectClassified("c1")).rejects.toThrow(/sem permissao/);
     await expect(adminClassifiedsService.markAsSold("c1")).rejects.toThrow(/sem permissao/);
     await expect(adminClassifiedsService.reactivateClassified("c1")).rejects.toThrow(/sem permissao/);
     await expect(adminClassifiedsService.toggleActive("c1", true)).rejects.toThrow(/sem permissao/);
-    ok();
+    state.result = { data: [{ id: "c1", status: "active" }], error: null };
     await expect(adminClassifiedsService.approveClassified("c1")).resolves.toBe(true);
+    state.result = { data: [{ id: "c1" }], error: null };
     await expect(adminClassifiedsService.deleteClassified("c1")).resolves.toBe(true);
   });
 
@@ -85,11 +87,11 @@ describe("admin restante confirma linha afetada (onda 8)", () => {
 
   it("fraude: revisar alerta sem linha nao finge revisao", async () => {
     await expect(
-      AdminFraudService.updateAlertStatus("a1", "dismissed" as never, "ok"),
+      AdminFraudService.updateAlertStatus("a1", "confirmed", "ok"),
     ).rejects.toThrow(/sem permissao/);
-    ok();
+    state.result = { data: [{ id: "a1", status: "confirmed" }], error: null };
     await expect(
-      AdminFraudService.updateAlertStatus("a1", "dismissed" as never, "ok"),
+      AdminFraudService.updateAlertStatus("a1", "confirmed", "ok"),
     ).resolves.toBeUndefined();
   });
 });

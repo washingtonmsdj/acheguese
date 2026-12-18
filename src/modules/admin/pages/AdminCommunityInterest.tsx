@@ -304,22 +304,28 @@ export default function AdminCommunityInterest() {
   };
 
   const handleSave = async () => {
-    if (!selected) return;
+    if (!selected || isSaving) return;
     setIsSaving(true);
-    const res = await adminCommunityInterestService.updateRegistration(
-      selected.id,
-      { admin_status: editStatus, admin_notes: editNotes || null },
-      user?.id ?? null,
-    );
-    setIsSaving(false);
-    if (!res.ok) {
-      toast.error(`Falha ao salvar: ${res.error ?? "erro"}`);
-      return;
+    try {
+      const res = await adminCommunityInterestService.updateRegistration(
+        selected.id,
+        { admin_status: editStatus, admin_notes: editNotes || null },
+        user?.id ?? null,
+      );
+      if (!res.ok) {
+        // Sem ack exato o dialogo fica aberto com status/notas intactos.
+        toast.error(`Falha ao salvar: ${res.error ?? "erro"}`);
+        return;
+      }
+      toast.success("Registro atualizado");
+      setSelected(null);
+      queryClient.invalidateQueries({ queryKey: ["admin-community-interest"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-community-interest-stats"] });
+    } catch {
+      toast.error("Falha ao salvar: erro inesperado");
+    } finally {
+      setIsSaving(false);
     }
-    toast.success("Registro atualizado");
-    setSelected(null);
-    queryClient.invalidateQueries({ queryKey: ["admin-community-interest"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-community-interest-stats"] });
   };
 
   return (
@@ -631,7 +637,13 @@ export default function AdminCommunityInterest() {
         )}
       </AdminSectionCard>
 
-      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+      <Dialog
+        open={!!selected}
+        onOpenChange={(open) => {
+          // Esc/X durante a gravacao nao apaga a triagem sem ack.
+          if (!open && !isSaving) setSelected(null);
+        }}
+      >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Detalhes do cadastro</DialogTitle>

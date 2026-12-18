@@ -144,15 +144,22 @@ export class AdminFraudService {
     };
 
     // Sem .select(), RLS filtrando a linha devolve error=null e nada muda —
-    // alerta de fraude pareceria revisado sem ter sido.
+    // alerta de fraude pareceria revisado sem ter sido. E array nao-vazio
+    // nao prova nada: o ack precisa ser exatamente a linha comandada, ja
+    // no status comandado (outro alerta/status oposto nao e sucesso).
     const { data, error } = await db
       .from<FraudAlert>("fraud_alerts")
       .update(patch)
       .eq("id", alertId)
-      .select("id");
+      .select("id, status");
 
     if (error) throw error;
-    if (!Array.isArray(data) || data.length === 0)
+    if (
+      !Array.isArray(data) ||
+      data.length !== 1 ||
+      data[0]?.id !== alertId ||
+      data[0]?.status !== status
+    )
       throw new Error("Alerta de fraude nao encontrado ou sem permissao para revisar.");
   }
 }

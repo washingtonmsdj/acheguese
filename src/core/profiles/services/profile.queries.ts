@@ -533,7 +533,10 @@ export async function getTotalProfilesCount(): Promise<number> {
       throw error;
     }
 
-    return count || 0;
+    if (!Number.isInteger(count) || (count as number) < 0) {
+      throw new Error("getTotalProfilesCount: contagem exata indisponivel");
+    }
+    return count as number;
   } catch (error) {
     trackError(error as Error, {
       component: "profile.queries",
@@ -541,6 +544,29 @@ export async function getTotalProfilesCount(): Promise<number> {
     });
     throw error;
   }
+}
+
+/**
+ * Contagem exata de profiles verificados (head count, sem teto de listagem).
+ * Contagem nula/invalida rejeita: nunca vira 0 inventado.
+ */
+export async function getVerifiedProfilesCount(): Promise<number> {
+  const { count, error } = await supabase
+    .from(TABLE)
+    .select("id", { count: "exact", head: true })
+    .eq("verified", true);
+
+  if (error) {
+    trackError(error, {
+      component: "profile.queries",
+      action: "getVerifiedProfilesCount",
+    });
+    throw error;
+  }
+  if (!Number.isInteger(count) || (count as number) < 0) {
+    throw new Error("getVerifiedProfilesCount: contagem exata indisponivel");
+  }
+  return count as number;
 }
 
 /**

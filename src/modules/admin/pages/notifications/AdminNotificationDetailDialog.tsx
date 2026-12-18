@@ -9,9 +9,9 @@ import {
 } from "@/shared/components/ui/dialog";
 import {
   formatNotificationType,
+  getNotificationMessageText,
   getPriorityBadge,
 } from "./AdminNotifications.helpers";
-import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface AdminNotificationDetailDialogProps {
   notification: AdminNotificationRecord | null;
@@ -64,7 +64,7 @@ export function AdminNotificationDetailDialog({
                 Mensagem
               </p>
               <p className="whitespace-pre-wrap text-sm leading-6">
-                {getFriendlyErrorMessage(notification, "Sem mensagem")}
+                {getNotificationMessageText(notification.message)}
               </p>
             </div>
 

@@ -7,6 +7,7 @@
 import { Badge } from "@/shared/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import type { GovernanceCardProps } from "../../sections/types";
+import { subscriptionActiveLabel } from "@/core/admin/services/AdminProfileGovernanceUtils";
 import { PlanBadge } from "../badges";
 
 export function GovernanceCard({ detail }: GovernanceCardProps) {
@@ -18,17 +19,28 @@ export function GovernanceCard({ detail }: GovernanceCardProps) {
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="flex flex-wrap gap-2">
-          <PlanBadge plan={detail.profile.activePlan} />
-          <Badge variant="outline">{detail.profile.subscriptionStatus}</Badge>
+          {detail.subscription?.planType ? (
+            <PlanBadge plan={detail.subscription.planType} />
+          ) : (
+            <Badge variant="outline">plano desconhecido</Badge>
+          )}
+          <Badge variant="outline">
+            {detail.subscription?.status ?? "status desconhecido"}
+          </Badge>
+          <Badge variant="outline">
+            {subscriptionActiveLabel(detail.subscription?.active ?? null)}
+          </Badge>
           {detail.roles.map((role) => (
-            <Badge key={role.id} variant="outline">
+            <Badge key={role.role} variant="outline">
               {role.role}
             </Badge>
           ))}
         </div>
         <div>
           <span className="text-muted-foreground">Reputacao:</span>{" "}
-          {detail.effectiveContext?.reputation.score ?? detail.profile.reputation}
+          {detail.effectiveContext?.reputation.score ??
+            detail.profile.reputation ??
+            "desconhecida"}
         </div>
         <div>
           <span className="text-muted-foreground">Origens reputacionais:</span>{" "}

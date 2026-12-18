@@ -25,8 +25,9 @@ export interface DriverRequest {
   readonly license_expiry?: string | null;
   readonly license_state?: string | null;
   readonly is_online: boolean;
-  readonly rating: number;
-  readonly total_rides: number;
+  // null = desconhecido (nunca zero inventado); UI mostra "—".
+  readonly rating: number | null;
+  readonly total_rides: number | null;
   readonly created_at: string;
   readonly updated_at?: string | null;
   readonly neighborhood?: string | null;
@@ -72,7 +73,8 @@ export interface DriverStats {
   readonly pending: number;
   readonly approved: number;
   readonly online: number;
-  readonly totalRides: number;
+  // null quando alguma contagem da fila e desconhecida (soma nao provada).
+  readonly totalRides: number | null;
 }
 
 export interface StatItem {

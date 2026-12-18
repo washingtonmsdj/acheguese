@@ -10,6 +10,11 @@ import {
 } from "recharts";
 
 import type { ActivityData } from "@/core/admin/services/AdminStatsService";
+import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
+import {
+  formatActivityDay,
+  resolveActivityChartState,
+} from "./AdminDashboardCharts.model";
 import {
   Card,
   CardContent,
@@ -30,12 +35,40 @@ const chartConfig = {
   classificados: { label: "Classificados", color: "hsl(160 60% 45%)" },
 };
 
-function formatDate(date: string) {
-  const [, month, day] = date.split("-");
-  return `${day}/${month}`;
-}
-
 export function AdminDashboardCharts({ activity }: { activity: ActivityData[] }) {
+  const state = resolveActivityChartState(activity);
+
+  if (state.status === "invalid") {
+    return (
+      <div className="lg:col-span-2">
+        <AdminErrorState
+          title="Dados de atividade indisponíveis"
+          description={`${state.reason} Os gráficos não são exibidos para não apresentar números não confirmados.`}
+        />
+      </div>
+    );
+  }
+
+  if (state.status === "empty") {
+    return (
+      <div className="lg:col-span-2 space-y-6">
+        {["Atividade", "Cadastros por tipo"].map((title) => (
+          <Card key={title}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">{title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+                Sem dados de atividade no período.
+              </p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  const data = state.data;
   return (
     <div className="lg:col-span-2 space-y-6">
       <Card>
@@ -48,7 +81,7 @@ export function AdminDashboardCharts({ activity }: { activity: ActivityData[] })
         <CardContent>
           <ChartContainer config={chartConfig} className="h-[260px] w-full">
             <AreaChart
-              data={activity}
+              data={data}
               margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
             >
               <defs>
@@ -80,14 +113,14 @@ export function AdminDashboardCharts({ activity }: { activity: ActivityData[] })
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
               <XAxis
                 dataKey="date"
-                tickFormatter={formatDate}
+                tickFormatter={formatActivityDay}
                 tick={{ fontSize: 10 }}
                 interval="preserveStartEnd"
               />
               <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
               <ChartTooltip
                 content={
-                  <ChartTooltipContent labelFormatter={(value) => formatDate(value as string)} />
+                  <ChartTooltipContent labelFormatter={(value) => formatActivityDay(value as string)} />
                 }
               />
               <Area
@@ -116,20 +149,20 @@ export function AdminDashboardCharts({ activity }: { activity: ActivityData[] })
         <CardContent>
           <ChartContainer config={chartConfig} className="h-[220px] w-full">
             <BarChart
-              data={activity}
+              data={data}
               margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
               <XAxis
                 dataKey="date"
-                tickFormatter={formatDate}
+                tickFormatter={formatActivityDay}
                 tick={{ fontSize: 10 }}
                 interval="preserveStartEnd"
               />
               <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
               <ChartTooltip
                 content={
-                  <ChartTooltipContent labelFormatter={(value) => formatDate(value as string)} />
+                  <ChartTooltipContent labelFormatter={(value) => formatActivityDay(value as string)} />
                 }
               />
               <Bar dataKey="businesses" fill="hsl(45 93% 47%)" radius={[3, 3, 0, 0]} />

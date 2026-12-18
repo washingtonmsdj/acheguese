@@ -142,30 +142,97 @@ function boundedInteger(
   return Math.min(Math.max(Math.trunc(value), minimum), maximum);
 }
 
-function asReviewResult(value: unknown): CommunityContentReviewResult {
+function isCounter(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function asReviewResult(
+  value: unknown,
+  commanded: {
+    targetType: "post" | "comment";
+    targetId: string;
+    decision: CommunityContentModerationDecision;
+  },
+): CommunityContentReviewResult {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Resposta invalida da moderacao comunitaria.");
   }
 
   const row = value as Record<string, unknown>;
+  // Sucesso so com ack provado do alvo e da decisao comandados: eco de outro
+  // alvo/decisao, contagem nao inteira ou flag nao booleana nao viram toast
+  // de sucesso, e revisao nova sem nenhuma denuncia afetada nao aconteceu.
   if (
-    (row.target_type !== "post" && row.target_type !== "comment") ||
-    (row.decision !== "dismiss" &&
-      row.decision !== "hide" &&
-      row.decision !== "remove") ||
-    typeof row.target_id !== "string"
+    row.target_type !== commanded.targetType ||
+    row.target_id !== commanded.targetId ||
+    row.decision !== commanded.decision ||
+    !isCounter(row.affected_reports) ||
+    typeof row.already_reviewed !== "boolean" ||
+    (!row.already_reviewed && row.affected_reports === 0)
   ) {
     throw new Error("Contrato invalido da moderacao comunitaria.");
   }
 
   return {
-    targetType: row.target_type,
-    targetId: row.target_id,
-    decision: row.decision,
-    affectedReports:
-      typeof row.affected_reports === "number" ? row.affected_reports : 0,
-    alreadyReviewed: row.already_reviewed === true,
+    targetType: commanded.targetType,
+    targetId: commanded.targetId,
+    decision: commanded.decision,
+    affectedReports: row.affected_reports,
+    alreadyReviewed: row.already_reviewed,
   };
+}
+
+function assertPendingPage(
+  data: unknown,
+  count: number | null | undefined,
+  offset: number,
+  pageSize: number,
+  status: string | undefined,
+  priorityOf: (row: Record<string, unknown>) => boolean,
+): Record<string, unknown>[] {
+  // Erro de leitura nao e fila limpa: payload ausente, total nao provado,
+  // pagina maior que o comandado, duplicado ou linha fora do filtro
+  // comandado invalidam a pagina em vez de afirmar total/fim da fila.
+  if (!Array.isArray(data) || !isCounter(count) || data.length > pageSize) {
+    throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+  }
+  if (data.length === 0 && count > offset) {
+    throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+  }
+  if (data.length > 0 && count < offset + data.length) {
+    throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+  }
+  const seen = new Set<string>();
+  for (const row of data as unknown[]) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+    }
+    const record = row as Record<string, unknown>;
+    if (
+      typeof record.id !== "string" ||
+      !record.id.trim() ||
+      seen.has(record.id) ||
+      typeof record.author_profile_id !== "string" ||
+      !record.author_profile_id.trim() ||
+      typeof record.status !== "string" ||
+      !record.status.trim() ||
+      (status !== undefined && record.status !== status) ||
+      !priorityOf(record)
+    ) {
+      throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+    }
+    seen.add(record.id);
+  }
+  return data as Record<string, unknown>[];
+}
+
+function priorityInRange(
+  value: unknown,
+  priority: "high" | "medium" | "low" | undefined,
+  ranges: Record<"high" | "medium" | "low", (n: number) => boolean>,
+): boolean {
+  if (priority === undefined) return true;
+  return typeof value === "number" && Number.isFinite(value) && ranges[priority](value);
 }
 
 function normalizeStatus(status: unknown): string | undefined {
@@ -260,13 +327,25 @@ class CommunityContentModerationService {
     );
     if (error) throw error;
 
-    const row = (data?.[0] ?? null) as CommunityModerationStatsRow | null;
-    const pendingPosts = row?.pending_posts ?? 0;
-    const pendingComments = row?.pending_comments ?? 0;
-    const approvedReports = row?.approved_reports ?? 0;
-    const rejectedReports = row?.rejected_reports ?? 0;
-    const hiddenTotal = row?.hidden_content ?? 0;
-    const removedTotal = row?.removed_content ?? 0;
+    // Sem linha provada nao ha estatistica: payload vazio/nulo ou contador
+    // ausente nao afirmam fila zerada.
+    if (!Array.isArray(data) || data.length !== 1) {
+      throw new Error("Resposta invalida das estatisticas de moderacao.");
+    }
+    const row = data[0] as CommunityModerationStatsRow;
+    const counters = [
+      row?.pending_posts,
+      row?.pending_comments,
+      row?.approved_reports,
+      row?.rejected_reports,
+      row?.hidden_content,
+      row?.removed_content,
+    ];
+    if (!counters.every(isCounter)) {
+      throw new Error("Resposta invalida das estatisticas de moderacao.");
+    }
+    const [pendingPosts, pendingComments, approvedReports, rejectedReports, hiddenTotal, removedTotal] =
+      counters as number[];
 
     const resolvedTotal = approvedReports + rejectedReports;
 
@@ -298,16 +377,15 @@ class CommunityContentModerationService {
     offset: number;
     pageSize: number;
   }): Promise<PendingPage<PendingPost>> {
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new Error("Fila de moderacao comunitaria com offset invalido.");
+    }
     if (offset > COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX) {
       // Beyond the ceiling is truncation, not an empty queue.
       return { items: [], total: null, truncated: true };
     }
 
-    const boundedOffset = boundedInteger(
-      offset,
-      0,
-      COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX,
-    );
+    const boundedOffset = offset;
     const boundedPageSize = boundedInteger(
       pageSize,
       1,
@@ -330,8 +408,13 @@ class CommunityContentModerationService {
     const { data, error, count } = await request;
     if (error) throw error;
 
-    const rows = (data ?? []) as unknown as PendingPostReportRow[];
-
+    const rows = assertPendingPage(data, count, boundedOffset, boundedPageSize, status, (row) =>
+      priorityInRange(row.priority, filters.priority, {
+        high: (n) => n >= 50,
+        medium: (n) => n >= 20 && n < 50,
+        low: (n) => n < 20,
+      }),
+    ) as unknown as PendingPostReportRow[];
     return {
       items: rows.map(mapPendingPost),
       ...pendingPageMeta({
@@ -352,16 +435,15 @@ class CommunityContentModerationService {
     offset: number;
     pageSize: number;
   }): Promise<PendingPage<PendingComment>> {
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new Error("Fila de moderacao comunitaria com offset invalido.");
+    }
     if (offset > COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX) {
       // Beyond the ceiling is truncation, not an empty queue.
       return { items: [], total: null, truncated: true };
     }
 
-    const boundedOffset = boundedInteger(
-      offset,
-      0,
-      COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX,
-    );
+    const boundedOffset = offset;
     const boundedPageSize = boundedInteger(
       pageSize,
       1,
@@ -384,8 +466,13 @@ class CommunityContentModerationService {
     const { data, error, count } = await request;
     if (error) throw error;
 
-    const rows = (data ?? []) as unknown as PendingCommentReportRow[];
-
+    const rows = assertPendingPage(data, count, boundedOffset, boundedPageSize, status, (row) =>
+      priorityInRange(row.priority, filters.priority, {
+        high: (n) => n >= 3,
+        medium: (n) => n === 2,
+        low: (n) => n <= 1,
+      }),
+    ) as unknown as PendingCommentReportRow[];
     return {
       items: rows.map(mapPendingComment),
       ...pendingPageMeta({
@@ -419,7 +506,11 @@ class CommunityContentModerationService {
     );
 
     if (error) throw error;
-    return asReviewResult(data);
+    return asReviewResult(data, {
+      targetType: input.targetType,
+      targetId: input.targetId,
+      decision: input.decision,
+    });
   }
 }
 

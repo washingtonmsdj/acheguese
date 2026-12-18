@@ -1,5 +1,11 @@
 import { Car, Clock, FileText, MapPin, Shield, TrendingUp } from "lucide-react";
 import type { DriverDetail } from "@/modules/admin/hooks/useAdminUserDetail";
+import {
+  documentsVerifiedLabel,
+  driverMetricLabel,
+  driverModalityLabel,
+  driverRateLabel,
+} from "@/core/admin/services/adminDriverDetailState";
 import { Badge } from "@/shared/components/ui/badge";
 import {
   Card,
@@ -54,13 +60,10 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
             <Detail label="Cor" value={driverData.vehicle_color || "N/A"} />
             <Detail
               label="Modalidade"
-              value={
-                driverData.can_do_delivery
-                  ? "Entregas"
-                  : driverData.can_do_rides
-                    ? "Corridas"
-                    : "Não habilitada"
-              }
+              value={driverModalityLabel(
+                driverData.can_do_rides,
+                driverData.can_do_delivery,
+              )}
             />
           </div>
         </CardContent>
@@ -94,15 +97,15 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
             <Badge
               className={cn(
                 "border",
-                driverData.documents_verified
+                driverData.documents_verified === true
                   ? "border-success/30 bg-success/10 text-success"
-                  : "border-warning/30 bg-warning/10 text-warning",
+                  : driverData.documents_verified === false
+                    ? "border-warning/30 bg-warning/10 text-warning"
+                    : "border-border bg-muted text-muted-foreground",
               )}
             >
               <Shield className="mr-1 h-3 w-3" aria-hidden="true" />
-              {driverData.documents_verified
-                ? "Documentos verificados"
-                : "Documentos pendentes"}
+              {documentsVerifiedLabel(driverData.documents_verified)}
             </Badge>
             <Badge variant="outline" className="text-muted-foreground">
               Antecedentes: {driverData.background_check_status || "não informado"}
@@ -120,20 +123,23 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-3">
-            <Metric label="Corridas registradas" value={driverData.total_rides ?? 0} />
+            <Metric
+              label="Corridas registradas"
+              value={driverMetricLabel(driverData.total_rides)}
+            />
             <Metric
               label="Concluídas"
-              value={driverData.total_rides_completed ?? 0}
+              value={driverMetricLabel(driverData.total_rides_completed)}
               tone="success"
             />
             <Metric
               label="Canceladas"
-              value={driverData.total_rides_cancelled ?? 0}
+              value={driverMetricLabel(driverData.total_rides_cancelled)}
               tone="destructive"
             />
             <Metric
               label="Taxa de aceitação"
-              value={`${driverData.acceptance_rate ?? 0}%`}
+              value={driverRateLabel(driverData.acceptance_rate)}
               tone="info"
             />
           </div>
@@ -148,8 +154,8 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <BooleanStatus label="Online" value={Boolean(driverData.is_online)} />
-          <BooleanStatus label="Disponível" value={Boolean(driverData.is_available)} />
+          <BooleanStatus label="Online" value={driverData.is_online} />
+          <BooleanStatus label="Disponível" value={driverData.is_available} />
 
           {driverData.active_ride_id ? (
             <Detail
@@ -214,18 +220,24 @@ function Metric({
   );
 }
 
-function BooleanStatus({ label, value }: { label: string; value: boolean }) {
+function BooleanStatus({
+  label,
+  value,
+}: {
+  label: string;
+  value: boolean | null;
+}) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm text-muted-foreground">{label}</span>
       <Badge
         className={
-          value
+          value === true
             ? "border border-success/30 bg-success/10 text-success"
             : "border border-border bg-muted text-muted-foreground"
         }
       >
-        {value ? "Sim" : "Não"}
+        {value === null ? "Desconhecido" : value ? "Sim" : "Não"}
       </Badge>
     </div>
   );

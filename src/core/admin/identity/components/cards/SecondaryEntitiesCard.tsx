@@ -22,7 +22,7 @@ export function SecondaryEntitiesCard({ residence, family }: SecondaryEntitiesCa
             <div className="space-y-1">
               <div className="font-medium">Residencia</div>
               <div className="text-xs text-muted-foreground">
-                {residence?.locationName || "Sem territorio principal"}
+                {residence?.locationName || (residence ? "Territorio nao informado" : "Sem residencia primaria")}
               </div>
             </div>
             <ResidenceStatusBadge residence={residence} />
@@ -34,6 +34,10 @@ export function SecondaryEntitiesCard({ residence, family }: SecondaryEntitiesCa
               <div>
                 {residence.postalCode || "CEP nao informado"} -{" "}
                 {residence.country || "Pais nao informado"}
+              </div>
+              <div>
+                Primaria:{" "}
+                {residence.isPrimary === null ? "desconhecido" : residence.isPrimary ? "sim" : "nao"}
               </div>
             </div>
           ) : (

@@ -93,7 +93,7 @@ export interface PricingRule {
   pricePerKm: number;
   pricePerMinute: number;
   minimumFare: number;
-  maximumFare?: number;
+  maximumFare?: number | null;
   peakHourMultipliers?: {
     morning?: number;
     afternoon?: number;

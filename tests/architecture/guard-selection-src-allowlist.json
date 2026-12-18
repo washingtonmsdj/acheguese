@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 17,
-  "src/core": 220,
+  "src/core": 218,
   "src/modules/business": 68,
   "src/modules/mobility": 123,
   "src/resto": 19,
@@ -118,14 +118,6 @@
   },
   {
    "path": "src/core/admin/services/__tests__/CommunityRpcOperationsService.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/affectedRowAdminRestante.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/affectedRowOnda9.spec.ts",
    "reason": "diagnostics-only"
   },
   {

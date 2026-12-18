@@ -1,6 +1,6 @@
 import { AdminMotoboyReadService } from "@/core/admin/services/AdminMotoboyReadService";
 import type {
-  AdminMotoboyDelivery,
+  AdminMotoboyDeliveryWindow,
   AdminMotoboyStatsRow,
 } from "@/core/admin/services/AdminMotoboyReadService";
 import { RideOperationalService } from "@/core/mobility/core/RideOperationalService";
@@ -12,7 +12,10 @@ import {
 import { MobilityRpcService } from "@/core/mobility/services/MobilityRpcService";
 import { RideOperationalContextReadService } from "@/core/mobility/services/RideOperationalContextReadService";
 
-export type { AdminMotoboyDelivery } from "@/core/admin/services/AdminMotoboyReadService";
+export type {
+  AdminMotoboyDelivery,
+  AdminMotoboyDeliveryWindow,
+} from "@/core/admin/services/AdminMotoboyReadService";
 
 const ADMIN_CANCELLATION_TARGETS: readonly RideState[] = [
   RIDE_STATE.CANCELLED_BY_PASSENGER,
@@ -43,7 +46,8 @@ export class AdminMotoboyOperationsService {
   static async listDeliveries(filters: {
     status?: string;
     sourceType?: string;
-  }): Promise<AdminMotoboyDelivery[]> {
+    limit?: number;
+  }): Promise<AdminMotoboyDeliveryWindow> {
     return AdminMotoboyReadService.listDeliveries(filters);
   }
 

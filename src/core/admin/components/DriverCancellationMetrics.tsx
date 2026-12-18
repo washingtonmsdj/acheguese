@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Ban, Clock, Shield, TrendingDown, Users, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { adminMobilityService } from "@/core/admin";
+import { AdminDriverModerationService } from "@/core/admin/services/AdminDriverModerationService";
+import { AdminErrorState } from "./AdminErrorState";
 import {
-  AdminDriverModerationService,
-  type DriverModerationRow,
-} from "@/core/admin/services/AdminDriverModerationService";
+  formatCancellationRate,
+  resolveDriverCancellationState,
+  type DriverCancellationInputRow,
+} from "./DriverCancellationMetrics.model";
 import { adminMobilityRuntimeService } from "@/core/admin/services/AdminMobilityRuntimeService";
 import { AdminUserService } from "@/core/admin/services/AdminUserService";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
@@ -17,29 +20,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui
 import { ptBR } from "@/shared/utils/dateLocale";
 import { logger } from "@/shared/utils/logger";
 
-interface DriverCancellationData {
-  id: string;
-  name: string;
-  avatar_url?: string;
-  assignedRideCount: number;
-  driverCancelledRideCount: number;
-  driverCancellationRate: number;
-  suspensionCount: number;
-  moderation?: DriverModerationRow;
-}
-
 export function DriverCancellationMetrics() {
-  const [drivers, setDrivers] = useState<DriverCancellationData[]>([]);
+  const [rows, setRows] = useState<DriverCancellationInputRow[] | null>(null);
   const [loading, setLoading] = useState(true);
-  // Erro de carga nao pode virar painel zerado (0,0% / 0 suspensos como se
-  // fossem reais): sem dados confirmados, mostra erro honesto + retry.
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const loadSequence = useRef(0);
 
   useEffect(() => {
     void loadDriversData();
   }, []);
 
   async function loadDriversData() {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setLoadError(null);
     try {
@@ -58,13 +50,18 @@ export function DriverCancellationMetrics() {
         moderation: moderationByProfile.get(driver.profile_id),
       }));
 
-      rows.sort((left, right) => right.driverCancellationRate - left.driverCancellationRate);
-      setDrivers(rows);
+      if (sequence !== loadSequence.current) return;
+      setRows(rows);
+      setLoadError(false);
     } catch (error) {
+      if (sequence !== loadSequence.current) return;
       logger.error("DriverCancellationMetrics.loadDriversData", error as Error);
-      setLoadError("Erro ao carregar dados dos motoristas");
+      // Erro de leitura nao e painel zerado: sem metricas ate nova leitura.
+      setRows(null);
+      setLoadError(true);
+      toast.error("Erro ao carregar dados dos motoristas");
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }
 
@@ -99,39 +96,44 @@ export function DriverCancellationMetrics() {
     );
   }
 
-  if (loadError) {
+  if (loadError || rows === null) {
+    return (
+      <AdminErrorState
+        title="Falha ao carregar cancelamentos"
+        description="Nenhuma metrica foi confirmada nesta leitura. Tente novamente."
+        onRetry={() => void loadDriversData()}
+      />
+    );
+  }
+
+  const state = resolveDriverCancellationState(rows);
+  if (state.status === "invalid") {
+    return (
+      <AdminErrorState
+        title="Leitura de cancelamentos inconsistente"
+        description={state.reason}
+        onRetry={() => void loadDriversData()}
+      />
+    );
+  }
+  if (state.status === "empty") {
     return (
       <Card>
-        <CardContent className="space-y-3 p-8 text-center">
-          <p className="font-semibold text-foreground">{loadError}</p>
-          <p className="text-sm text-muted-foreground">
-            As métricas de cancelamento não foram carregadas; nenhum valor é exibido até a leitura confirmar.
-          </p>
-          <Button size="sm" variant="outline" onClick={() => void loadDriversData()}>
-            Tentar novamente
-          </Button>
+        <CardContent className="p-6 text-sm text-muted-foreground">
+          Nenhum motorista retornou na leitura confirmada; nao ha taxa de
+          cancelamento para afirmar.
         </CardContent>
       </Card>
     );
   }
 
-  const suspendedDrivers = drivers.filter((driver) => driver.moderation?.is_suspended === true);
-  const totalAssignedRides = drivers.reduce(
-    (sum, driver) => sum + driver.assignedRideCount,
-    0,
-  );
-  const totalDriverCancellations = drivers.reduce(
-    (sum, driver) => sum + driver.driverCancelledRideCount,
-    0,
-  );
-  // Sem corridas atribuidas nao ha taxa: 0,0% inventaria desempenho perfeito.
-  const overallDriverCancellationRate = totalAssignedRides > 0
-    ? (totalDriverCancellations / totalAssignedRides) * 100
-    : null;
-  const totalSuspensionEvents = drivers.reduce(
-    (sum, driver) => sum + driver.suspensionCount,
-    0,
-  );
+  const {
+    drivers,
+    suspendedDrivers,
+    totalDriverCancellations,
+    overallCancellationRate,
+    totalSuspensionEvents,
+  } = state;
 
   return (
     <div className="space-y-6">
@@ -143,9 +145,7 @@ export function DriverCancellationMetrics() {
               <TrendingDown className="h-4 w-4 text-blue-500" />
             </div>
             <div className="text-2xl font-bold text-blue-500">
-              {overallDriverCancellationRate == null
-                ? "N/A"
-                : `${overallDriverCancellationRate.toFixed(1)}%`}
+              {formatCancellationRate(overallCancellationRate)}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Canceladas pelo motorista / corridas atribuídas
@@ -231,21 +231,26 @@ export function DriverCancellationMetrics() {
                     <p className="text-xs text-muted-foreground">
                       {driver.moderation?.suspension_reason || "Motivo não informado"}
                     </p>
-                    {driver.moderation?.suspended_until ? (
+                    {driver.suspendedUntil ? (
                       <p className="mt-1 flex items-center gap-1 text-xs text-red-700 dark:text-red-400">
                         <Clock className="h-3 w-3" />
                         Expira{" "}
-                        {formatDistanceToNow(new Date(driver.moderation.suspended_until), {
+                        {formatDistanceToNow(driver.suspendedUntil, {
                           addSuffix: true,
                           locale: ptBR,
                         })}
+                      </p>
+                    ) : driver.suspendedUntilInvalid ? (
+                      <p className="mt-1 flex items-center gap-1 text-xs text-red-700 dark:text-red-400">
+                        <Clock className="h-3 w-3" />
+                        Data de expiracao invalida na leitura
                       </p>
                     ) : null}
                   </div>
 
                   <div className="text-right">
                     <p className="text-lg font-bold">
-                      {driver.driverCancellationRate.toFixed(1)}%
+                      {formatCancellationRate(driver.cancellationRate)}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {driver.driverCancelledRideCount}/{driver.assignedRideCount} atribuídas
@@ -303,7 +308,7 @@ export function DriverCancellationMetrics() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="truncate text-sm font-medium">{driver.name}</p>
-                    {driver.moderation?.is_suspended ? (
+                    {driver.isSuspended ? (
                       <Badge variant="destructive" className="text-[0.65rem]">
                         Suspenso
                       </Badge>
@@ -316,7 +321,7 @@ export function DriverCancellationMetrics() {
                 </div>
 
                 <Badge variant="outline" className="font-semibold">
-                  {driver.driverCancellationRate.toFixed(1)}%
+                  {formatCancellationRate(driver.cancellationRate)}
                 </Badge>
               </div>
             ))}

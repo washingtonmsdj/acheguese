@@ -28,7 +28,7 @@ interface ActivityTabProps {
 export function ActivityTab({ user, driverData }: ActivityTabProps) {
   const lastActivity =
     driverData?.last_online_at || user?.updated_at || user?.created_at;
-  const isOnline = driverData?.is_online || false;
+  const isOnline = driverData?.is_online ?? null;
   const hasCoordinates =
     driverData?.current_lat != null && driverData?.current_lng != null;
 
@@ -46,7 +46,7 @@ export function ActivityTab({ user, driverData }: ActivityTabProps) {
             <div className="flex items-center gap-3">
               <div
                 className={`h-3 w-3 rounded-full ${
-                  isOnline
+                  isOnline === true
                     ? "animate-pulse bg-success motion-reduce:animate-none"
                     : "bg-muted-foreground"
                 }`}
@@ -55,18 +55,22 @@ export function ActivityTab({ user, driverData }: ActivityTabProps) {
               <div>
                 <p className="text-xs text-muted-foreground">Status</p>
                 <p className="text-sm text-foreground">
-                  {isOnline ? "Online" : "Offline"}
+                  {isOnline === null
+                    ? "Presença desconhecida"
+                    : isOnline
+                      ? "Online"
+                      : "Offline"}
                 </p>
               </div>
             </div>
             <Badge
               className={
-                isOnline
+                isOnline === true
                   ? "bg-success/10 text-success hover:bg-success/10"
                   : "bg-muted text-muted-foreground hover:bg-muted"
               }
             >
-              {isOnline ? "Ativo" : "Inativo"}
+              {isOnline === null ? "Desconhecido" : isOnline ? "Ativo" : "Inativo"}
             </Badge>
           </div>
 

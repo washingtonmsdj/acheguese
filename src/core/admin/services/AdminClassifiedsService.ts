@@ -153,6 +153,28 @@ async function fetchAllRows<T>(
   return rows;
 }
 
+/**
+ * Ack exato de mutacao de moderacao: exatamente a linha comandada, com o
+ * status comandado. Array nao-vazio qualquer (outro id, varias linhas ou
+ * status oposto) nao prova que o anuncio comandado mudou — sem isso o
+ * painel afirmava "aprovado/rejeitado/excluido" sem prova do alvo.
+ */
+function assertClassifiedMutationAck(
+  data: unknown,
+  id: string,
+  status: string | null,
+  message: string,
+): void {
+  const rows = Array.isArray(data) ? data : [];
+  const row =
+    rows.length === 1 && rows[0] && typeof rows[0] === "object"
+      ? (rows[0] as { id?: unknown; status?: unknown })
+      : null;
+  if (!row || row.id !== id || (status !== null && row.status !== status)) {
+    throw new Error(message);
+  }
+}
+
 class AdminClassifiedsServiceClass {
   async getTotalClassifiedsCount(): Promise<number> {
     const { count, error } = await supabase
@@ -603,6 +625,12 @@ class AdminClassifiedsServiceClass {
         return null;
       }
 
+      assertClassifiedMutationAck(
+        data ? [data] : data,
+        id,
+        null,
+        "Leitura do classificado retornou outro anuncio que o comandado.",
+      );
       return data as AdminClassifiedData;
     } catch (error) {
       logger.error("Error in getClassifiedById:", error);
@@ -665,6 +693,12 @@ class AdminClassifiedsServiceClass {
         throw error;
       }
 
+      assertClassifiedMutationAck(
+        data ? [data] : data,
+        id,
+        null,
+        "Classificado nao encontrado ou sem permissao para atualizar.",
+      );
       return data as AdminClassifiedData;
     } catch (error) {
       logger.error("Error in updateClassified:", error);
@@ -695,8 +729,12 @@ class AdminClassifiedsServiceClass {
         logger.error("Error deleting classified:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0)
-        throw new Error("Classificado nao encontrado ou sem permissao para excluir.");
+      assertClassifiedMutationAck(
+        data,
+        id,
+        null,
+        "Classificado nao encontrado ou sem permissao para excluir.",
+      );
 
       return true;
     } catch (error) {
@@ -715,14 +753,18 @@ class AdminClassifiedsServiceClass {
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.ACTIVE })
         .eq("id", id)
-        .select("id");
+        .select("id, status");
 
       if (error) {
         logger.error("Error approving classified:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0)
-        throw new Error("Classificado nao encontrado ou sem permissao para aprovar.");
+      assertClassifiedMutationAck(
+        data,
+        id,
+        CLASSIFIED_STATUS.ACTIVE,
+        "Classificado nao encontrado ou sem permissao para aprovar.",
+      );
 
       return true;
     } catch (error) {
@@ -741,14 +783,18 @@ class AdminClassifiedsServiceClass {
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.REJECTED })
         .eq("id", id)
-        .select("id");
+        .select("id, status");
 
       if (error) {
         logger.error("Error rejecting classified:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0)
-        throw new Error("Classificado nao encontrado ou sem permissao para rejeitar.");
+      assertClassifiedMutationAck(
+        data,
+        id,
+        CLASSIFIED_STATUS.REJECTED,
+        "Classificado nao encontrado ou sem permissao para rejeitar.",
+      );
 
       return true;
     } catch (error) {
@@ -774,14 +820,18 @@ class AdminClassifiedsServiceClass {
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.SOLD })
         .eq("id", id)
-        .select("id");
+        .select("id, status");
 
       if (error) {
         logger.error("Error marking classified as sold:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0)
-        throw new Error("Classificado nao encontrado ou sem permissao para marcar como vendido.");
+      assertClassifiedMutationAck(
+        data,
+        id,
+        CLASSIFIED_STATUS.SOLD,
+        "Classificado nao encontrado ou sem permissao para marcar como vendido.",
+      );
 
       return true;
     } catch (error) {
@@ -807,14 +857,18 @@ class AdminClassifiedsServiceClass {
         .from("classifieds")
         .update({ status: CLASSIFIED_STATUS.ACTIVE })
         .eq("id", id)
-        .select("id");
+        .select("id, status");
 
       if (error) {
         logger.error("Error reactivating classified:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0)
-        throw new Error("Classificado nao encontrado ou sem permissao para reativar.");
+      assertClassifiedMutationAck(
+        data,
+        id,
+        CLASSIFIED_STATUS.ACTIVE,
+        "Classificado nao encontrado ou sem permissao para reativar.",
+      );
 
       return true;
     } catch (error) {
@@ -834,14 +888,18 @@ class AdminClassifiedsServiceClass {
         .from("classifieds")
         .update({ status })
         .eq("id", id)
-        .select("id");
+        .select("id, status");
 
       if (error) {
         logger.error("Error toggling classified active status:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0)
-        throw new Error("Classificado nao encontrado ou sem permissao para alterar.");
+      assertClassifiedMutationAck(
+        data,
+        id,
+        status,
+        "Classificado nao encontrado ou sem permissao para alterar.",
+      );
 
       return true;
     } catch (error) {

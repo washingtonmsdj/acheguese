@@ -9,6 +9,10 @@ import {
   type AdminDriverDetail,
 } from "@/core/admin/services/AdminDriverDetailReadService";
 import { DriverModerationEventsService } from "@/core/mobility/services/runtime";
+import {
+  normalizeReportSeverity,
+  normalizeReportStatus,
+} from "@/core/mobility/services/rideReport";
 
 export interface UserReport {
   id: string;
@@ -75,7 +79,7 @@ type ReportRowsQuery = PromiseLike<{
 // nao opcional. Nada de lista parcial disfarcada de completa.
 async function fetchAllRideReportRows(
   buildQuery: () => ReportRowsQuery,
-): Promise<{ data: RideReportRow[] | null; error: unknown }> {
+): Promise<RideReportRow[]> {
   const rows: RideReportRow[] = [];
   let from = 0;
 
@@ -84,28 +88,63 @@ async function fetchAllRideReportRows(
       from,
       from + REPORTS_PAGE_SIZE - 1,
     );
-    if (error) return { data: null, error };
+    if (error) throw error;
+    if (!Array.isArray(data)) {
+      throw new Error("ride_reports: leitura sem payload (data null sem erro)");
+    }
+    if (data.length > REPORTS_PAGE_SIZE) {
+      throw new Error("ride_reports: pagina maior que o comandado");
+    }
 
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < REPORTS_PAGE_SIZE) return { data: rows, error: null };
+    rows.push(...data);
+    if (data.length < REPORTS_PAGE_SIZE) return rows;
     from += REPORTS_PAGE_SIZE;
   }
 }
 
-function normalizeSeverity(value: string | null | undefined): UserReport["severity"] {
-  if (value === "low" || value === "medium" || value === "high" || value === "critical") {
-    return value;
+function assertReportRows(rows: RideReportRow[], label: string): void {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!row || typeof row.id !== "string" || row.id.trim() === "") {
+      throw new Error(`ride_reports (${label}): linha sem id valido`);
+    }
+    if (seen.has(row.id)) {
+      throw new Error(`ride_reports (${label}): denuncia duplicada ${row.id}`);
+    }
+    seen.add(row.id);
+    const when = row.reported_at || row.created_at;
+    if (!when || Number.isNaN(new Date(when).getTime())) {
+      throw new Error(`ride_reports (${label}): denuncia ${row.id} sem data valida`);
+    }
   }
-  return "medium";
 }
 
-function normalizeStatus(value: string | null | undefined): UserReport["status"] {
-  if (value === "under_review") return ADMIN_USER_REPORT_STATUS.INVESTIGATING;
-  if (value === ADMIN_USER_REPORT_STATUS.PENDING) return ADMIN_USER_REPORT_STATUS.PENDING;
-  if (value === ADMIN_USER_REPORT_STATUS.RESOLVED) return ADMIN_USER_REPORT_STATUS.RESOLVED;
-  if (value === ADMIN_USER_REPORT_STATUS.DISMISSED) return ADMIN_USER_REPORT_STATUS.DISMISSED;
-  return ADMIN_USER_REPORT_STATUS.PENDING;
+// Onda 325A (residual da 314A): severidade/status fora do contrato
+// de ride_reports nao viram medium/pending inventados — denuncia
+// critica suja nao pode ser rebaixada nem encerrada reabrir na fila.
+// O SSOT rideReport prova os enums (null = fora do contrato) e aqui
+// null e erro de leitura. under_review e o unico status do banco
+// com rotulo proprio no admin (investigating).
+function parseSeverity(row: RideReportRow): UserReport["severity"] {
+  const severity = normalizeReportSeverity(row.severity);
+  if (!severity) {
+    throw new Error(
+      `AdminUserDetailService: ride report ${row.id} has invalid severity`,
+    );
+  }
+  return severity;
+}
+
+function parseStatus(row: RideReportRow): UserReport["status"] {
+  const status = normalizeReportStatus(row.status);
+  if (!status) {
+    throw new Error(
+      `AdminUserDetailService: ride report ${row.id} has invalid status`,
+    );
+  }
+  return status === "under_review"
+    ? ADMIN_USER_REPORT_STATUS.INVESTIGATING
+    : status;
 }
 
 function toUserReport(row: RideReportRow, namesByProfileId: Map<string, string>): UserReport {
@@ -113,13 +152,21 @@ function toUserReport(row: RideReportRow, namesByProfileId: Map<string, string>)
     id: row.id,
     title: row.title || "Report",
     description: row.description || "",
-    severity: normalizeSeverity(row.severity),
-    status: normalizeStatus(row.status),
+    severity: parseSeverity(row),
+    status: parseStatus(row),
     reporter_name: row.reporter_profile_id
       ? (namesByProfileId.get(row.reporter_profile_id) ?? null)
       : null,
-    created_at: row.reported_at || row.created_at || new Date().toISOString(),
+    created_at: (row.reported_at || row.created_at) as string,
   };
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value === value.trim();
+}
+
+function isValidDateString(value: unknown): value is string {
+  return isNonEmptyString(value) && !Number.isNaN(Date.parse(value));
 }
 
 export class AdminUserDetailService {
@@ -129,6 +176,24 @@ export class AdminUserDetailService {
     driverData: AdminDriverDetail | null;
     suspensionHistory: AdminSuspensionHistory[];
   }> {
+    // Onda 315A: o historico e derivado por pareamento
+    // suspensao -> reativacao. Antes cada evento virava uma
+    // "suspensao" (a reativacao duplicava a entrada e inflava a
+    // contagem), a mesma reativacao fechava todas as suspensoes
+    // anteriores e varias podiam ficar "ativas" ao mesmo tempo.
+    // Perfil atualmente suspenso sem suspensao aberta nos eventos
+    // (suspensao generica) aparecia como tudo removido.
+    if (
+      !profile ||
+      typeof profile !== "object" ||
+      !isNonEmptyString(profile.id) ||
+      !isNonEmptyString(profile.user_id) ||
+      (profile.is_suspended != null && typeof profile.is_suspended !== "boolean") ||
+      (profile.suspended_until != null && !isValidDateString(profile.suspended_until))
+    ) {
+      throw new Error("Invalid admin moderation profile snapshot");
+    }
+
     const isDriver = profile.profile_type === "driver";
 
     const [driverData, moderationEvents] = await Promise.all([
@@ -138,96 +203,121 @@ export class AdminUserDetailService {
         : Promise.resolve([]),
     ]);
 
-    const moderationTimeline = moderationEvents.filter(
-      (event) => event.action === "suspended" || event.action === "reactivated",
+    if (driverData != null && driverData.profile_id !== profile.id) {
+      throw new Error("Admin driver detail ack target mismatch");
+    }
+    if (!Array.isArray(moderationEvents)) {
+      throw new Error("Invalid driver moderation events response");
+    }
+
+    const timeline = moderationEvents.filter(
+      (event) => event?.action === "suspended" || event?.action === "reactivated",
     );
 
-    if (moderationTimeline.length > 0) {
-      const reactivationEvents = moderationTimeline
-        .filter((event) => event.action === "reactivated")
-        .sort(
-          (a, b) =>
-            new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-        );
+    const seenEventIds = new Set<string>();
+    for (const event of timeline) {
+      if (
+        !isNonEmptyString(event.id) ||
+        seenEventIds.has(event.id) ||
+        event.driver_profile_id !== profile.id ||
+        !isValidDateString(event.created_at) ||
+        (event.reason != null && typeof event.reason !== "string") ||
+        (event.admin_profile_id != null && typeof event.admin_profile_id !== "string") ||
+        (event.admin_name != null && typeof event.admin_name !== "string")
+      ) {
+        throw new Error("Invalid driver moderation event ack");
+      }
+      seenEventIds.add(event.id);
+    }
 
-      const history = moderationTimeline.map((event) => {
-        const nextReactivation = reactivationEvents.find(
-          (reactivation) =>
-            new Date(reactivation.created_at).getTime() >
-            new Date(event.created_at).getTime(),
-        );
+    const chronological = [...timeline].sort((a, b) => {
+      const byTime = Date.parse(a.created_at) - Date.parse(b.created_at);
+      return byTime !== 0 ? byTime : a.id.localeCompare(b.id);
+    });
 
-        const isSuspensionEvent = event.action === "suspended";
-        const isActiveSuspension =
-          isSuspensionEvent && !nextReactivation && Boolean(profile.is_suspended);
+    const history: AdminSuspensionHistory[] = [];
+    const openSuspensions: AdminSuspensionHistory[] = [];
 
-        const liftedAt =
-          nextReactivation?.created_at ||
-          (event.action === "reactivated" ? event.created_at : null);
-        const liftedBy =
-          nextReactivation?.admin_profile_id ||
-          (event.action === "reactivated" ? event.admin_profile_id : null);
+    for (const event of chronological) {
+      if (event.action === "reactivated") {
+        const open = openSuspensions.pop();
+        if (!open) {
+          // Reativacao sem suspensao registrada: historico
+          // incompleto nao vira fila limpa nem suspensao inventada.
+          throw new Error("Driver reactivation without a recorded suspension");
+        }
+        open.lifted_at = event.created_at;
+        open.lifted_by = isNonEmptyString(event.admin_profile_id)
+          ? event.admin_profile_id
+          : null;
+        continue;
+      }
 
-        return {
-          id: event.id,
-          user_id: profile.user_id,
-          reason:
-            event.reason ||
-            (event.action === "reactivated"
-              ? "Suspensao removida"
-              : "Suspensao aplicada"),
-          suspended_at: event.created_at,
-          suspended_until:
-            isActiveSuspension && profile.suspended_until
-              ? profile.suspended_until
-              : "",
-          suspended_by: event.admin_profile_id || "admin",
-          suspended_by_name: event.admin_name || "Administrador",
-          lifted_at: liftedAt,
-          lifted_by: liftedBy,
-          is_active: isActiveSuspension,
-        } satisfies AdminSuspensionHistory;
-      });
-
-      return {
-        driverData,
-        suspensionHistory: history.sort(
-          (a, b) =>
-            new Date(b.suspended_at).getTime() - new Date(a.suspended_at).getTime(),
-        ),
+      const entry: AdminSuspensionHistory = {
+        id: event.id,
+        user_id: profile.user_id,
+        reason: isNonEmptyString(event.reason) ? event.reason : "Suspensao aplicada",
+        suspended_at: event.created_at,
+        suspended_until: "",
+        suspended_by: isNonEmptyString(event.admin_profile_id)
+          ? event.admin_profile_id
+          : "admin",
+        suspended_by_name: isNonEmptyString(event.admin_name)
+          ? event.admin_name
+          : "Administrador",
+        lifted_at: null,
+        lifted_by: null,
+        is_active: false,
       };
+      history.push(entry);
+      openSuspensions.push(entry);
     }
 
     if (profile.is_suspended) {
-      return {
-        driverData,
-        suspensionHistory: [
-          {
-            id: `${profile.id}-active-suspension`,
-            user_id: profile.user_id,
-            reason: profile.suspension_reason || "Suspensao ativa",
-            suspended_at:
-              profile.suspended_at ||
-              profile.updated_at ||
-              new Date().toISOString(),
-            suspended_until: profile.suspended_until || "",
-            suspended_by: "admin",
-            suspended_by_name: "Administrador",
-            lifted_at: null,
-            lifted_by: null,
-            is_active: true,
-          },
-        ],
-      };
+      const current = openSuspensions[openSuspensions.length - 1];
+      if (current) {
+        current.is_active = true;
+        current.suspended_until = profile.suspended_until ?? "";
+      } else {
+        const suspendedAt = isValidDateString(profile.suspended_at)
+          ? profile.suspended_at
+          : isValidDateString(profile.updated_at)
+            ? profile.updated_at
+            : null;
+        if (!suspendedAt) {
+          throw new Error("Suspended profile without a suspension timestamp");
+        }
+        history.push({
+          id: `${profile.id}-active-suspension`,
+          user_id: profile.user_id,
+          reason: isNonEmptyString(profile.suspension_reason)
+            ? profile.suspension_reason
+            : "Suspensao ativa",
+          suspended_at: suspendedAt,
+          suspended_until: profile.suspended_until ?? "",
+          suspended_by: "admin",
+          suspended_by_name: "Administrador",
+          lifted_at: null,
+          lifted_by: null,
+          is_active: true,
+        });
+      }
     }
 
-    return { driverData, suspensionHistory: [] };
+    history.sort(
+      (a, b) => Date.parse(b.suspended_at) - Date.parse(a.suspended_at),
+    );
+
+    return { driverData, suspensionHistory: history };
   }
 
   static async loadRideReports(userId: string): Promise<{
     reportsMade: UserReport[];
     reportsReceived: UserReport[];
   }> {
+    if (typeof userId !== "string" || userId.trim() === "") {
+      throw new Error("loadRideReports: userId vazio");
+    }
     const selectReportFields =
       "id, title, description, severity, status, created_at, reported_at, reporter_profile_id";
 
@@ -264,30 +354,23 @@ export class AdminUserDetailService {
         ),
       ]);
 
-    const reportError =
-      reportsMadeResult.error ??
-      reportsReceivedAsPassengerResult.error ??
-      reportsReceivedAsDriverResult.error;
-    if (reportError) {
-      const message =
-        typeof reportError === "object" &&
-        reportError !== null &&
-        "message" in reportError &&
-        typeof (reportError as { message?: unknown }).message === "string"
-          ? (reportError as { message: string }).message
-          : "Falha ao carregar denuncias do usuario";
-      throw new Error(message);
-    }
+    // Onda 314A: qualquer erro de leitura ja lancou em
+    // fetchAllRideReportRows (inclusive tabela ausente — sem
+    // legado, ausencia de tabela e erro real, nao "nenhum
+    // report"). Aqui so conferimos o ack das linhas lidas.
+    assertReportRows(reportsMadeResult, "feitos");
+    assertReportRows(reportsReceivedAsPassengerResult, "recebidos-passageiro");
+    assertReportRows(reportsReceivedAsDriverResult, "recebidos-motorista");
 
-    const reportsMadeRows = reportsMadeResult.data ?? [];
+    const reportsMadeRows = reportsMadeResult;
     const receivedRowsMap = new Map<string, RideReportRow>();
 
-    for (const row of reportsReceivedAsPassengerResult.data ?? []) {
-      if (row?.id) receivedRowsMap.set(row.id, row);
+    for (const row of reportsReceivedAsPassengerResult) {
+      receivedRowsMap.set(row.id, row);
     }
 
-    for (const row of reportsReceivedAsDriverResult.data ?? []) {
-      if (row?.id) receivedRowsMap.set(row.id, row);
+    for (const row of reportsReceivedAsDriverResult) {
+      receivedRowsMap.set(row.id, row);
     }
 
     const reportsReceivedRows = Array.from(receivedRowsMap.values());
@@ -320,9 +403,10 @@ export class AdminUserDetailService {
       profileIds,
     )) as Array<{ id: string; name?: string | null }>;
 
+    const requested = new Set(profileIds);
     const names = new Map<string, string>();
     for (const item of data ?? []) {
-      if (typeof item.name === "string" && item.name.length > 0) {
+      if (item && requested.has(item.id) && typeof item.name === "string" && item.name.length > 0) {
         names.set(item.id, item.name);
       }
     }

@@ -146,9 +146,10 @@ export function TrustEventsQueue({
     () => TrustPolicyService.buildProfileDecisions(filteredEvents),
     [filteredEvents],
   );
-  const attentionQueue = decisions
-    .filter((decision) => decision.risk_level !== "trusted")
-    .slice(0, 8);
+  const attentionDecisions = decisions.filter(
+    (decision) => decision.risk_level !== "trusted",
+  );
+  const attentionQueue = attentionDecisions.slice(0, 8);
 
   const criticalClassifiedEvents = useMemo(
     () =>
@@ -382,7 +383,7 @@ export function TrustEventsQueue({
     <div className="space-y-6">
       {!hideScoreSummary && (
         <TrustEventsQueueSummary
-          decisionsCount={decisions.length}
+          attentionTotal={attentionDecisions.length}
           attentionQueue={attentionQueue}
         />
       )}

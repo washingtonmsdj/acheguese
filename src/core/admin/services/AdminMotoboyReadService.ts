@@ -29,6 +29,17 @@ export type AdminMotoboyStatsRow = Pick<
 
 const STATS_PAGE_SIZE = 1000;
 
+/** Janela operacional declarada da fila (entregas mais recentes). */
+export const ADMIN_MOTOBOY_DELIVERY_WINDOW = 200;
+
+export interface AdminMotoboyDeliveryWindow {
+  deliveries: AdminMotoboyDelivery[];
+  /** Tamanho da janela comandada. */
+  windowLimit: number;
+  /** Provado por sonda limit+1: existe entrega fora da janela. */
+  hasMore: boolean;
+}
+
 const DELIVERY_SELECT = [
   "id",
   "status",
@@ -56,14 +67,22 @@ export class AdminMotoboyReadService {
     status?: string;
     sourceType?: string;
     limit?: number;
-  }): Promise<AdminMotoboyDelivery[]> {
+  }): Promise<AdminMotoboyDeliveryWindow> {
+    const windowLimit = filters.limit ?? ADMIN_MOTOBOY_DELIVERY_WINDOW;
+    if (!Number.isInteger(windowLimit) || windowLimit <= 0) {
+      throw new RangeError("limit de entregas motoboy deve ser inteiro positivo");
+    }
     try {
+      // Sonda limit+1: a linha extra prova truncamento sem count;
+      // sem ela, janela cheia e fila completa sao indistinguiveis
+      // e a tela afirmava a janela como total (residuo 339A).
       let query = supabase
         .from("ride_requests")
         .select(DELIVERY_SELECT)
         .eq("ride_mode", "motoboy")
         .order("created_at", { ascending: false })
-        .limit(filters.limit ?? 200);
+        .order("id", { ascending: false })
+        .limit(windowLimit + 1);
 
       if (filters.status && filters.status !== "all") {
         query = query.eq("status", filters.status);
@@ -74,12 +93,18 @@ export class AdminMotoboyReadService {
 
       const { data, error } = await query;
       if (error) throw error;
-      return ((data as unknown as AdminMotoboyDelivery[] | null) ?? []).map(
-        (row) => ({
+      if (!Array.isArray(data)) {
+        throw new Error("Resposta invalida ao listar entregas motoboy");
+      }
+      const rows = data as unknown as AdminMotoboyDelivery[];
+      return {
+        deliveries: rows.slice(0, windowLimit).map((row) => ({
           ...row,
           suggested_price: parseFareMoney(row.suggested_price),
-        }),
-      );
+        })),
+        windowLimit,
+        hasMore: rows.length > windowLimit,
+      };
     } catch (error) {
       logger.error("AdminMotoboyReadService.listDeliveries", error as Error, {
         status: filters.status ?? null,

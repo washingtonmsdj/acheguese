@@ -3,23 +3,25 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import {
-  ISSUE_CATEGORY_LABELS,
-  ISSUE_REPORT_REASON_LABELS,
-  type IssueCategory,
-} from "@/core/community-issues";
+  resolveIssueCategoryLabel,
+  resolveIssueReportReasonLabel,
+} from "./AdminCommunityIssueLabels.model";
 import { getPriorityBadge } from "./AdminCommunityIssueBadges";
 import type { IssueAdminItem } from "./AdminCommunityIssues.types";
+import { reviewQueueState } from "./adminCommunityIssuesListState";
 
 interface AdminCommunityIssuesReviewListProps {
   reviewIssues?: IssueAdminItem[];
-  isClearingReview: boolean;
+  isLoading: boolean;
+  isModerationPending: boolean;
   onClearReview: (issueId: string) => void;
   onOpenRemoveDialog: (issue: IssueAdminItem) => void;
 }
 
 export function AdminCommunityIssuesReviewList({
   reviewIssues,
-  isClearingReview,
+  isLoading,
+  isModerationPending,
   onClearReview,
   onOpenRemoveDialog,
 }: AdminCommunityIssuesReviewListProps) {
@@ -32,14 +34,20 @@ export function AdminCommunityIssuesReviewList({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {reviewIssues && reviewIssues.length > 0 ? (
+        {reviewQueueState({ isLoading, reviewIssues }) === "pending" ? (
+          <p className="py-8 text-center text-muted-foreground">
+            Carregando issues sob revisao...
+          </p>
+        ) : reviewIssues && reviewIssues.length > 0 ? (
           <div className="space-y-4">
             {reviewIssues.map((issue) => (
               <div key={issue.id} className="rounded-lg border p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <div className="mb-2 flex items-center gap-2">
-                      <Badge>{ISSUE_CATEGORY_LABELS[issue.category as IssueCategory]}</Badge>
+                      <Badge variant={resolveIssueCategoryLabel(issue.category).known ? "default" : "outline"}>
+                        {resolveIssueCategoryLabel(issue.category).label}
+                      </Badge>
                       {getPriorityBadge(issue.priority)}
                       <Badge variant="destructive">{issue.report_count} reports</Badge>
                     </div>
@@ -55,7 +63,7 @@ export function AdminCommunityIssuesReviewList({
                         <div className="flex flex-wrap gap-2">
                           {issue.reports.map((report) => (
                             <Badge key={report.id} variant="outline">
-                              {ISSUE_REPORT_REASON_LABELS[report.reason]}
+                              {resolveIssueReportReasonLabel(report.reason).label}
                             </Badge>
                           ))}
                         </div>
@@ -68,7 +76,7 @@ export function AdminCommunityIssuesReviewList({
                       size="sm"
                       variant="outline"
                       onClick={() => onClearReview(issue.id)}
-                      disabled={isClearingReview}
+                      disabled={isModerationPending}
                     >
                       <CheckCircle className="mr-2 h-4 w-4" />
                       Aprovar
@@ -77,6 +85,7 @@ export function AdminCommunityIssuesReviewList({
                       size="sm"
                       variant="destructive"
                       onClick={() => onOpenRemoveDialog(issue)}
+                      disabled={isModerationPending}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
                       Remover

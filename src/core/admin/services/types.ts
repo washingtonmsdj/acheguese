@@ -66,9 +66,13 @@ export interface OnlineDriver {
  */
 export interface ReputationStats {
   totalPassengers: number;
+  /** null = sem fonte agregada confirmada; nunca 0 inventado. */
+  avgPassengerRating: number | null;
   totalDrivers: number;
-  avgDriverRating: number;
-  trustedPassengers: number;
+  /** null = nenhum motorista com avaliacao registrada. */
+  avgDriverRating: number | null;
+  /** Perfis verificados (todos os tipos), contagem exata. */
+  verifiedProfiles: number;
   suspendedDrivers: number;
 }
 

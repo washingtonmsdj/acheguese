@@ -1,5 +1,4 @@
 import type {
-  IssueCategory,
   IssuePriority,
   IssueStatus,
 } from "@/core/community-issues";
@@ -9,7 +8,9 @@ export type IssueAdminItem = {
   id: string;
   title: string;
   description: string;
-  category: IssueCategory;
+  // `string | null` honesto com a coluna: null = sem categoria
+  // registrada, nao "outro" (onda 350A).
+  category: string | null;
   neighborhood_display: string;
   city: string;
   status: IssueStatus;

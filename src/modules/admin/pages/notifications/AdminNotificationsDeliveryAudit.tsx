@@ -1,6 +1,9 @@
-import { format } from "date-fns";
-import { ptBR } from "@/shared/utils/dateLocale";
 import { Mail } from "lucide-react";
+import {
+  deliveryAuditStatusPresentation,
+  formatDeliveryAuditDate,
+  resolveDeliveryAuditView,
+} from "./AdminNotificationsDeliveryAudit.model";
 import type { AdminEmailDeliveryAuditResult } from "@/core/admin/services/AdminNotificationsService";
 import {
   AdminDataState,
@@ -30,25 +33,39 @@ export function AdminNotificationsDeliveryAudit({
   isError,
   onRetry,
 }: AdminNotificationsDeliveryAuditProps) {
+  const view = resolveDeliveryAuditView({
+    isError,
+    isLoading,
+    rowCount: deliveryAudit?.data.length,
+  });
   return (
     <AdminSectionCard
       title="Auditoria de entrega (e-mail)"
       description="Eventos recentes de `email_logs` para governanca de envio, entrega e falhas."
       icon={Mail}
     >
-      {isError ? (
+      {view === "error" ? (
         <AdminErrorState
           title="Falha ao carregar auditoria de entrega"
           description="A leitura canonica de `email_logs` nao ficou disponivel."
           onRetry={onRetry}
         />
       ) : (
-        <AdminDataState
-          loading={isLoading}
-          isEmpty={!isLoading && !deliveryAudit?.data.length}
-          emptyTitle="Sem eventos de entrega"
-          emptyDescription="Nao foram encontrados registros recentes em `email_logs`."
-        >
+        <>
+          {view === "error-with-data" ? (
+            <AdminErrorState
+              className="mb-4"
+              title="Falha ao atualizar auditoria de entrega"
+              description="Exibindo a ultima leitura confirmada de `email_logs`."
+              onRetry={onRetry}
+            />
+          ) : null}
+          <AdminDataState
+            loading={view === "loading"}
+            isEmpty={view === "empty"}
+            emptyTitle="Sem eventos de entrega"
+            emptyDescription="Nao foram encontrados registros recentes em `email_logs`."
+          >
           <AdminTable>
             <TableHeader>
               <TableRow>
@@ -60,34 +77,36 @@ export function AdminNotificationsDeliveryAudit({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {deliveryAudit?.data.map((item) => (
-                <TableRow key={item.id}>
+              {deliveryAudit?.data.map((item, index) => {
+                const status = deliveryAuditStatusPresentation(item.status);
+                return (
+                <TableRow key={`${item.id}-${index}`}>
                   <TableCell className="font-medium">{item.email}</TableCell>
                   <TableCell>
                     <Badge variant="outline">{item.template}</Badge>
                   </TableCell>
                   <TableCell>
-                    {item.status === "failed" || item.status === "bounced" ? (
-                      <Badge variant="destructive">{item.status}</Badge>
-                    ) : (
+                    {status.kind === "failure" ? (
+                      <Badge variant="destructive">{status.label}</Badge>
+                    ) : status.kind === "success" ? (
                       <Badge className="bg-emerald-600 hover:bg-emerald-600">
-                        {item.status}
+                        {status.label}
                       </Badge>
+                    ) : (
+                      <Badge variant="outline">{status.label}</Badge>
                     )}
                   </TableCell>
                   <TableCell className="max-w-[280px] truncate">{item.subject}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {item.createdAt
-                      ? format(new Date(item.createdAt), "dd/MM/yyyy HH:mm", {
-                          locale: ptBR,
-                        })
-                      : "-"}
+                    {formatDeliveryAuditDate(item.createdAt)}
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
-          </AdminTable>
-        </AdminDataState>
+            </AdminTable>
+          </AdminDataState>
+        </>
       )}
     </AdminSectionCard>
   );
