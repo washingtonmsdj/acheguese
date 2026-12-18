@@ -22,7 +22,7 @@ const SERVICE_NAME = "DriverEarningsReadService";
 function mapEarningRow(value: unknown, index: number): DriverEarningReadRow {
   const invalid = (): Error =>
     new Error(
-      `${SERVICE_NAME}: linha de ganhos ${index + 1} inválida — leitura recusada em vez de ganho omitido`,
+      `${SERVICE_NAME}: linha de ganhos ${index} inválida — leitura recusada em vez de ganho omitido`,
     );
   if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
   const row = value as Record<string, unknown>;

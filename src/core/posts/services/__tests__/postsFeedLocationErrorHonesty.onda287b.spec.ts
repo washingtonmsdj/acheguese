@@ -26,6 +26,30 @@ vi.mock("@/integrations/supabase", () => ({
   },
 }));
 
+vi.mock("@/core/profiles/services/ProfileService", () => ({
+  profileService: { getActiveProfile: async () => null },
+}));
+
+vi.mock(
+  "@/core/location/repositories/createLocationRepository",
+  () => ({
+    createLocationRepository: () => ({
+      findByIds: async () => {
+        const result = queue.shift();
+        if (!result) throw new Error("unexpected locations query");
+        if (result.error) throw result.error;
+        return result.data;
+      },
+      findActiveChildren: async () => {
+        const result = queue.shift();
+        if (!result) throw new Error("unexpected districts query");
+        if (result.error) throw result.error;
+        return result.data;
+      },
+    }),
+  }),
+);
+
 vi.mock("@/shared/utils/errorTracking", () => ({ trackError: vi.fn() }));
 
 import { getFeed } from "../posts.feed.queries";

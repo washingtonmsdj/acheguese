@@ -28,8 +28,14 @@ import {
  */
 function toPostError(e: unknown): PostError {
   const details = (e as { details?: { dbCode?: string } })?.details;
-  const message = e instanceof Error ? e.message : "FETCH_FAILED";
-  return new PostError(message, details?.dbCode || "FETCH_FAILED");
+  const code = (e as { code?: string })?.code;
+  const message =
+    e instanceof Error
+      ? e.message
+      : typeof (e as { message?: unknown })?.message === "string"
+        ? (e as { message: string }).message
+        : "FETCH_FAILED";
+  return new PostError(message, details?.dbCode || code || "FETCH_FAILED");
 }
 
 function locationRepository() {

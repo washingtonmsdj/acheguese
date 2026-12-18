@@ -11,7 +11,7 @@ vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/core/routing/hooks/useAppUrls", () => ({
   useAppUrls: () => ({ messages: "/mensagens" }),
 }));
-vi.mock("../RideTrackingMap", () => ({
+vi.mock("@/core/mobility/components/RideTrackingMap", () => ({
   RideTrackingMap: (props: Record<string, unknown>) => {
     captured.mapProps.push(props);
     return <div data-testid="ride-map" />;

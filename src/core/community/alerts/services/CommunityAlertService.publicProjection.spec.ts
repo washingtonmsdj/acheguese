@@ -73,6 +73,8 @@ describe("CommunityAlertService — projeção pública honesta", () => {
   });
 
   it("não fabrica campos que a leitura não tem", async () => {
+    const now = new Date().toISOString();
+    state.row = row({ created_at: now, updated_at: now });
     const alert = await communityAlertService.getAlertById("alert-1");
     expect(alert).not.toBeNull();
     expect(alert?.seen_personally).toBeNull(); // desconhecido, nunca fabricado

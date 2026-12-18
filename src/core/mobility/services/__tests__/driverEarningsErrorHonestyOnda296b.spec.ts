@@ -62,7 +62,7 @@ describe("ganhos do motorista: erro != vazio (onda296b)", () => {
       earnings: [earningRow({ completed_at: 123 })],
     } as never);
     await expect(DriverEarningsReadService.list("driver-1")).rejects.toThrow(
-      "linha de ganhos 1 inválida",
+      "linha de ganhos 0 inválida",
     );
   });
 

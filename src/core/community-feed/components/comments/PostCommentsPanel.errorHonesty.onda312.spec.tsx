@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/core/comments/services", () => ({
   CommentService: { getCommentsByPost: mocks.getCommentsByPost },
 }));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: null, isLoading: false, isError: false }),
+}));
+
 vi.mock("@/core/session", () => ({
   useSessionContext: () => ({
     user: { id: "user-1" },
@@ -77,7 +81,7 @@ describe("PostCommentsPanel — erro de leitura não é conversa vazia (onda 312
   it("falha inicial mostra erro com retry, nunca 'ninguém comentou'; retry recupera", async () => {
     mocks.getCommentsByPost
       .mockRejectedValueOnce(new Error("rede caiu"))
-      .mockResolvedValueOnce([comment("c1", "post-1", "Comentário real")]);
+      .mockResolvedValueOnce({ comments: [comment("c1", "post-1", "Comentário real")], nextCursor: null });
 
     render(<PostCommentsPanel postId="post-1" />);
 
@@ -96,7 +100,7 @@ describe("PostCommentsPanel — erro de leitura não é conversa vazia (onda 312
   });
 
   it("vazio legítimo continua sendo vazio, sem erro", async () => {
-    mocks.getCommentsByPost.mockResolvedValueOnce([]);
+    mocks.getCommentsByPost.mockResolvedValueOnce({ comments: [], nextCursor: null });
 
     render(<PostCommentsPanel postId="post-1" />);
 
@@ -113,14 +117,14 @@ describe("PostCommentsPanel — erro de leitura não é conversa vazia (onda 312
     });
     mocks.getCommentsByPost
       .mockReturnValueOnce(oldPending)
-      .mockResolvedValueOnce([comment("c2", "post-2", "Do post novo")]);
+      .mockResolvedValueOnce({ comments: [comment("c2", "post-2", "Do post novo")], nextCursor: null });
 
     const { rerender } = render(<PostCommentsPanel postId="post-1" />);
     rerender(<PostCommentsPanel postId="post-2" />);
 
     expect(await screen.findByText("Do post novo")).toBeTruthy();
 
-    resolveOld([comment("c1", "post-1", "Do post antigo")]);
+    resolveOld({ comments: [comment("c1", "post-1", "Do post antigo")], nextCursor: null });
     await waitFor(() => {
       expect(screen.queryByText("Do post antigo")).toBeNull();
     });

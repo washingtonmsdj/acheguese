@@ -5,6 +5,10 @@ import type { CommunityComment } from "@/core/community-feed/hooks/comments/useC
 
 const commentsMock = vi.hoisted(() => ({ current: [] as CommunityComment[] }));
 
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: null, isLoading: false, isError: false }),
+}));
+
 vi.mock("@/core/session", () => ({
   useSessionContext: () => ({ user: null, activeProfile: null }),
 }));

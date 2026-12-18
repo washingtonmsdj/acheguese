@@ -5,6 +5,33 @@ const mocks = vi.hoisted(() => ({
   fromCalls: [] as string[],
 }));
 
+vi.mock("@/core/profiles/services/ProfileService", () => ({
+  profileService: { getActiveProfile: async () => null },
+}));
+
+vi.mock(
+  "@/core/location/repositories/createLocationRepository",
+  () => ({
+    createLocationRepository: () => ({
+      findByIds: async () => {
+        mocks.fromCalls.push("locations");
+        const result = mocks.results.shift() ?? { data: [], error: null };
+        if (result.error) throw result.error;
+        return (result.data as Array<Record<string, unknown>>).map((row) => ({
+          status: "active",
+          ...row,
+        }));
+      },
+      findActiveChildren: async () => {
+        mocks.fromCalls.push("locations");
+        const result = mocks.results.shift() ?? { data: [], error: null };
+        if (result.error) throw result.error;
+        return result.data;
+      },
+    }),
+  }),
+);
+
 vi.mock("@/integrations/supabase", () => ({
   supabase: {
     from: (table: string) => {

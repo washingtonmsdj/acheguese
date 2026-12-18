@@ -16,6 +16,10 @@ const comment = {
   replies: [],
 };
 
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: null, isLoading: false, isError: false }),
+}));
+
 vi.mock("@/core/session", () => ({
   useSessionContext: () => ({
     user: { id: "user-1" },
