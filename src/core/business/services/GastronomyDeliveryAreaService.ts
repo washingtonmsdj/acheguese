@@ -135,13 +135,13 @@ export const DeliveryAreaService = {
   async createArea(input: {
     business_id: string;
     name: string;
-    description?: string;
+    description?: string | null;
     area_type?: AreaType;
     radius_km?: number;
     center_lat?: number;
     center_lng?: number;
     delivery_fee: number;
-    minimum_order_value?: number;
+    minimum_order_value?: number | null;
     estimated_time_min?: number;
     is_active?: boolean;
     display_order?: number;

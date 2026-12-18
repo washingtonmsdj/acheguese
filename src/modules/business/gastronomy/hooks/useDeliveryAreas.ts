@@ -27,9 +27,9 @@ export function useDeliveryAreas(businessId: string) {
   const createAreaMutation = useMutation({
     mutationFn: async (input: {
       name: string;
-      description?: string;
+      description?: string | null;
       delivery_fee: number;
-      minimum_order_value?: number;
+      minimum_order_value?: number | null;
       estimated_time_min?: number;
     }) => {
       const result = await DeliveryAreaService.createArea({

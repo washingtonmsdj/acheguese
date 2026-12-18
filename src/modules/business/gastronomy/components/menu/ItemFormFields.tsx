@@ -50,7 +50,8 @@ export function PriceCategoryFields({ form, categories, allowCategorySelection }
                 value={field.value ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
-                  field.onChange(val === '' ? 0 : Number(val));
+                  // Vazio é "não informado" (schema exige), nunca R$ 0.
+                  field.onChange(val === '' ? undefined : Number(val));
                 }}
               />
             </FormControl>
