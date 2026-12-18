@@ -220,7 +220,6 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/classifieds/jobs/services/__tests__/vagasIrmaosErroHonesto.onda295b.spec.ts",
   "src/core/classifieds/services/__tests__/classifiedCategoriaUsuarioVendedor.onda291b.spec.ts",
   "src/core/classifieds/services/__tests__/classifiedCommentsHonesty.onda294b.spec.ts",
-  "src/core/classifieds/services/__tests__/classifiedConditionVocabulary.onda296b.spec.ts",
   "src/core/classifieds/services/__tests__/classifiedCreateDraft.onda286b.spec.ts",
   "src/core/classifieds/services/__tests__/classifiedErrorHonesty.onda279.spec.ts",
   "src/core/classifieds/services/__tests__/classifiedListagemTruncamento.onda288b.spec.ts",
@@ -266,12 +265,13 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/modules/community-events/pages/EventsOrganizerForm.model.spec.ts",
   "src/modules/community-events/utils/eventAdapters.test.ts",
   "src/modules/community-events/utils/eventPrecoGratuitoHonesto.onda302b.spec.ts",
-  "src/shared/config/__tests__/agendaPublicPath.spec.ts",
   "tests/architecture/events-owner-migration.test.ts",
   "tests/architecture/public-launch-cta-hygiene.test.ts",
   "tests/architecture/vagas-legado-removido-onda288b.test.ts",
   "tests/regression/public/seo-onda17-breadcrumb-gastronomia-listas-orfa.test.ts",
   "tests/regression/public/seo-onda22-esbuild-lead-tracking.test.ts",
+  "src/app/config/__tests__/agendaPublicPath.spec.ts",
+  "src/modules/classifieds/components/profile/__tests__/classifiedConditionVocabulary.onda296b.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

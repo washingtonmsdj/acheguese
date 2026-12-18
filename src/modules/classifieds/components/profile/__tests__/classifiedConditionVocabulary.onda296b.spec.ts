@@ -5,7 +5,7 @@ import {
   classifiedConditionLabel,
   matchesClassifiedConditionFilter,
   normalizeClassifiedCondition,
-} from "../../constants/conditions";
+} from "@/core/classifieds/constants/conditions";
 import {
   applyAdFilters,
   type AdFilters,
