@@ -4,7 +4,7 @@
  * Orquestra o fluxo de criação/edição; schema, payload e blocos visuais ficam isolados.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -76,6 +76,20 @@ export function ItemForm({
     defaultValues: buildItemFormDefaults(item),
   });
 
+  // Form montado sempre (open controlado pelo pai, como o CategoryForm):
+  // ao abrir, sincroniza com o item alvo pela mesma porta dos defaults
+  // p/ nao editar/salvar estado velho de outra abertura. Depende do id:
+  // refetch do mesmo item com o dialogo aberto nao atropela a edicao.
+  useEffect(() => {
+    if (open) {
+      form.reset(buildItemFormDefaults(item));
+      setImageFitMode('cover');
+      setFocalPointX(50);
+      setFocalPointY(50);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, item?.id]);
+
   const handleSubmit = async (values: ItemFormValues) => {
     const processedValues = buildMenuItemPayload(values, itemNutritionalInfo, {
       allowCategorySelection,
@@ -84,7 +98,7 @@ export function ItemForm({
 
     const shouldReset = await onSubmit(processedValues);
     if (shouldReset !== false) {
-      form.reset();
+      form.reset(buildItemFormDefaults(null));
       onClose();
     }
   };

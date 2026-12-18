@@ -22,11 +22,12 @@ export default function DeliveryAreaPage() {
   const {
     areas,
     isLoading,
-    createArea,
-    updateArea,
-    deleteArea,
+    createAreaAsync,
+    updateAreaAsync,
+    deleteAreaAsync,
     isCreating,
     isUpdating,
+    isDeleting,
   } = useDeliveryAreas(businessDataId);
 
   const [isCreatingNew, setIsCreatingNew] = useState(false);
@@ -42,7 +43,7 @@ export default function DeliveryAreaPage() {
     );
   }
 
-  const handleSaveArea = (data: {
+  const handleSaveArea = async (data: {
     name: string;
     description?: string;
     delivery_fee: number;
@@ -50,24 +51,29 @@ export default function DeliveryAreaPage() {
     estimated_time_min?: number;
     is_active?: boolean;
   }) => {
-    if (editingArea) {
-      // Atualizar área existente
-      updateArea({
-        areaId: editingArea.id,
-        data,
-      });
-      setEditingArea(null);
-    } else {
-      // Criar nova área
-      createArea(data);
-      setIsCreatingNew(false);
+    // So fecha o formulario apos sucesso (I-E5); falha preserva a edicao
+    // (toast de erro vem do hook).
+    try {
+      if (editingArea) {
+        await updateAreaAsync({ areaId: editingArea.id, data });
+        setEditingArea(null);
+      } else {
+        await createAreaAsync(data);
+        setIsCreatingNew(false);
+      }
+    } catch {
+      // mantem formulario aberto
     }
   };
 
-  const handleConfirmDeleteArea = () => {
+  const handleConfirmDeleteArea = async () => {
     if (!areaToDelete) return;
-    deleteArea(areaToDelete);
-    setAreaToDelete(null);
+    try {
+      await deleteAreaAsync(areaToDelete);
+      setAreaToDelete(null);
+    } catch {
+      // Dialogo permanece aberto p/ retry (ConfirmActionDialog assincrono).
+    }
   };
 
   // Se está gerenciando bairros, mostra apenas o manager
@@ -164,6 +170,7 @@ export default function DeliveryAreaPage() {
         description="Esta ação remove a área e todos os bairros vinculados. Evite remover coberturas usadas por pedidos em andamento."
         confirmLabel="Deletar área"
         onConfirm={handleConfirmDeleteArea}
+        disabled={isDeleting}
       />
     </div>
   );

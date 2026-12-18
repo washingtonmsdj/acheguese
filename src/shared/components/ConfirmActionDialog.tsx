@@ -16,7 +16,7 @@ interface ConfirmActionDialogProps {
   description: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   disabled?: boolean;
 }
 
@@ -41,7 +41,12 @@ export function ConfirmActionDialog({
           <AlertDialogCancel disabled={disabled}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             disabled={disabled}
-            onClick={onConfirm}
+            onClick={(event) => {
+              const result = onConfirm();
+              // Confirmacao assincrona: nao fecha antes do resultado;
+              // o pai fecha no sucesso e mantem aberto p/ retry na falha.
+              if (result instanceof Promise) event.preventDefault();
+            }}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             {confirmLabel}

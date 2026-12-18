@@ -59,12 +59,13 @@ export default function MenuManagementPage() {
   const {
     categories,
     isLoading: loadingCategories,
-    createCategory,
-    updateCategory,
-    deleteCategory,
+    createCategoryAsync,
+    updateCategoryAsync,
+    deleteCategoryAsync,
     reorderCategories,
     isCreating: creatingCategory,
     isUpdating: updatingCategory,
+    isDeleting: deletingCategory,
   } = useMenuCategories(menuId ?? '');
 
   const {
@@ -74,10 +75,11 @@ export default function MenuManagementPage() {
     createItemAsync,
     updateItem,
     updateItemAsync,
-    deleteItem,
+    deleteItemAsync,
     toggleAvailability,
     isCreating: creatingItem,
     isUpdating: updatingItem,
+    isDeleting: deletingItem,
     totalCount: filteredItemsCount,
     hasNextPage,
   } = useMenuItems(menuId ?? '', filterCategory === 'all' ? undefined : filterCategory, {
@@ -128,21 +130,31 @@ export default function MenuManagementPage() {
     setCategoryFormOpen(true);
   };
 
-  const handleCategorySubmit = (values: { name: string; description?: string; display_order?: number }) => {
-    if (selectedCategory) {
-      updateCategory({ categoryId: selectedCategory.id, ...values });
-    } else {
-      if (!canUseCategories || !canAddMoreCategories) return;
-      createCategory(values);
+  const handleCategorySubmit = async (values: { name: string; description?: string; display_order?: number }) => {
+    // So fecha o formulario apos sucesso (I-E5), como ja fazia o item.
+    try {
+      if (selectedCategory) {
+        await updateCategoryAsync({ categoryId: selectedCategory.id, ...values });
+      } else {
+        if (!canUseCategories || !canAddMoreCategories) return false;
+        await createCategoryAsync(values);
+      }
+    } catch {
+      return false; // mantem formulario aberto (toast de erro vem do hook)
     }
     setCategoryFormOpen(false);
     setSelectedCategory(null);
+    return true;
   };
 
-  const handleConfirmDeleteCategory = () => {
+  const handleConfirmDeleteCategory = async () => {
     if (!categoryToDelete) return;
-    deleteCategory(categoryToDelete);
-    setCategoryToDelete(null);
+    try {
+      await deleteCategoryAsync(categoryToDelete);
+      setCategoryToDelete(null);
+    } catch {
+      // Dialogo permanece aberto p/ retry (ConfirmActionDialog assincrono).
+    }
   };
 
   const handleCreateItem = () => {
@@ -187,10 +199,14 @@ export default function MenuManagementPage() {
     return true;
   };
 
-  const handleConfirmDeleteItem = () => {
+  const handleConfirmDeleteItem = async () => {
     if (!itemToDelete) return;
-    deleteItem(itemToDelete);
-    setItemToDelete(null);
+    try {
+      await deleteItemAsync(itemToDelete);
+      setItemToDelete(null);
+    } catch {
+      // Dialogo permanece aberto p/ retry (ConfirmActionDialog assincrono).
+    }
   };
 
   const handleMarkItemSoldOut = (itemId: string) => {
@@ -511,6 +527,7 @@ export default function MenuManagementPage() {
         description="A categoria será removida do cardápio. Confira antes se existem itens dependentes dela."
         confirmLabel="Deletar categoria"
         onConfirm={handleConfirmDeleteCategory}
+        disabled={deletingCategory}
       />
 
       <ConfirmActionDialog
@@ -522,6 +539,7 @@ export default function MenuManagementPage() {
         description="O item será removido do cardápio e deixará de aparecer para clientes."
         confirmLabel="Deletar item"
         onConfirm={handleConfirmDeleteItem}
+        disabled={deletingItem}
       />
     </div>
   );

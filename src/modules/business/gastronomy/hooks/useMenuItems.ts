@@ -141,6 +141,7 @@ export function useMenuItems(
     updateItem: updateMutation.mutate,
     updateItemAsync: updateMutation.mutateAsync,
     deleteItem: deleteMutation.mutate,
+    deleteItemAsync: deleteMutation.mutateAsync,
     toggleAvailability: toggleAvailabilityMutation.mutate,
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,

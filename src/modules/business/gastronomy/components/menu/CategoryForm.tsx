@@ -4,6 +4,7 @@
  * Usado para criar e editar categorias
  */
 
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod/v3';
@@ -41,7 +42,8 @@ type CategoryFormValues = z.infer<typeof categorySchema>;
 interface CategoryFormProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (values: CategoryFormValues) => void;
+  // Contrato do ItemForm: false = falha, formulario preservado (I-E5).
+  onSubmit: (values: CategoryFormValues) => Promise<boolean | void> | boolean | void;
   category?: MenuCategory | null;
   isSubmitting?: boolean;
 }
@@ -62,9 +64,23 @@ export function CategoryForm({
     },
   });
 
-  const handleSubmit = (values: CategoryFormValues) => {
-    onSubmit(values);
-    form.reset();
+  // Form montado sempre (open controlado pelo pai): ao abrir, sincroniza
+  // com a categoria alvo p/ nao editar/salvar estado velho de outra abertura.
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        name: category?.name || '',
+        description: category?.description || '',
+        is_active: category?.is_active ?? true,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, category?.id]);
+
+  const handleSubmit = async (values: CategoryFormValues) => {
+    // So limpa apos sucesso (I-E5), como o ItemForm; falha preserva valores.
+    const shouldReset = await onSubmit(values);
+    if (shouldReset !== false) form.reset();
   };
 
   return (

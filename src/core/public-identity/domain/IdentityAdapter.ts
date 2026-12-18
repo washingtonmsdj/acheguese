@@ -22,15 +22,20 @@ export interface IdentityAdapter {
 
   /**
    * Verifica se identificador já existe (checagem exata de unicidade)
-   * Compatível com constraint real do banco
-   * @throws Error se infraestrutura falhar
+   * Compatível com constraint real do banco.
+   * Identificador acima do máximo da policy é rejeitado antes de
+   * normalizar (normalize trunca e casaria outra entidade); nome
+   * longo deve virar identificador via policy/service antes.
+   * @throws Error se acima do máximo ou se infraestrutura falhar
    */
   identifierExists(identifier: string, excludeEntityId?: EntityId): Promise<boolean>;
 
   /**
-   * Busca identificadores similares para sugestão (busca frouxa)
-   * Usado apenas para gerar sugestões, não para decisão de disponibilidade
-   * @throws Error se infraestrutura falhar
+   * Busca identificadores similares para sugestão (busca frouxa,
+   * limitada/paginada: pode omitir existentes — quem sugere deve
+   * confirmar o candidato com identifierExists).
+   * Usado apenas para gerar sugestões, não para decisão de disponibilidade.
+   * @throws Error se acima do máximo ou se infraestrutura falhar
    */
   getExistingSimilar(identifier: string): Promise<string[]>;
 
@@ -61,6 +66,7 @@ export interface IdentityAdapter {
    * Resolve identificador antigo (se aplicável)
    * Business: resolve publicamente
    * Profile: retorna null (sem resolução pública)
+   * Acima do máximo da policy: retorna null, sem casar prefixo truncado.
    * @throws Error se falhar
    */
   resolveOldIdentifier(oldIdentifier: string): Promise<{

@@ -10,6 +10,7 @@
 import { logger } from '@/shared/utils/logger';
 import { ProfileService } from '@/core/profiles/services/ProfileService';
 import { ProfileIdentityPolicy } from '../policies/ProfileIdentityPolicy';
+import { assertIdentifierWithinMax } from '../domain/identifier-lookup';
 import type { IdentityAdapter } from '../domain/IdentityAdapter';
 import type { 
   EntityType,
@@ -35,6 +36,7 @@ export class ProfileIdentityAdapter implements IdentityAdapter {
    * @throws Error se infraestrutura falhar
    */
   async identifierExists(username: string, excludeEntityId?: EntityId): Promise<boolean> {
+    assertIdentifierWithinMax(this.policy, username);
     // Normaliza o username antes de checar (mesma normalização da policy)
     const normalizedUsername = this.policy.normalize(username);
 
@@ -51,8 +53,9 @@ export class ProfileIdentityAdapter implements IdentityAdapter {
    * @throws Error se infraestrutura falhar
    */
   async getExistingSimilar(username: string): Promise<string[]> {
-    // ✅ SSOT: Delega para ProfileService
-    return await ProfileService.getSimilarUsernames(username, 20);
+    assertIdentifierWithinMax(this.policy, username);
+    // ✅ SSOT: Delega para ProfileService (prefixo normalizado, como os demais adapters)
+    return await ProfileService.getSimilarUsernames(this.policy.normalize(username), 20);
   }
 
   /**

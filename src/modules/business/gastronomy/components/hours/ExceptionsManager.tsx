@@ -17,13 +17,17 @@ import { ConfirmActionDialog } from '@/shared/components/ConfirmActionDialog';
 import { Calendar, Plus, Trash2, X } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
+import {
+  isRealCalendarDate,
+  normalizeBusinessTime,
+} from '@/shared/validation/businessHoursShape';
 
 interface ExceptionsManagerProps {
   businessId: string;
 }
 
 export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
-  const { exceptions, isLoading, setException, deleteException, isSettingException } = useBusinessExceptions(businessId);
+  const { exceptions, isLoading, setException, deleteException, isSettingException, isDeletingException } = useBusinessExceptions(businessId);
 
   const [isAdding, setIsAdding] = useState(false);
   const [exceptionToDelete, setExceptionToDelete] = useState<string | null>(null);
@@ -35,19 +39,44 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
     reason: '',
   });
 
-  const handleAdd = () => {
-    if (!newException.date) return;
+  const [formError, setFormError] = useState<string | null>(null);
 
-    setException({
-      business_id: businessId,
-      date: newException.date,
-      opens_at: newException.is_closed ? undefined : newException.opens_at,
-      closes_at: newException.is_closed ? undefined : newException.closes_at,
-      is_closed: newException.is_closed,
-      reason: newException.reason || undefined,
-    });
+  const handleAdd = async () => {
+    // Mesma porta de shape do escritor (businessHoursShape): erro aqui e
+    // inline e preserva o formulario, nao um toast apos limpar tudo.
+    if (!isRealCalendarDate(newException.date)) {
+      setFormError('Informe uma data válida para a exceção.');
+      return;
+    }
+    if (!newException.is_closed) {
+      const opens = normalizeBusinessTime(newException.opens_at);
+      const closes = normalizeBusinessTime(newException.closes_at);
+      if (!opens || !closes) {
+        setFormError('Informe abertura e fechamento no formato HH:MM.');
+        return;
+      }
+      if (opens === closes) {
+        setFormError('Abertura e fechamento não podem ser iguais em dia aberto.');
+        return;
+      }
+    }
+    setFormError(null);
+    try {
+      await setException({
+        business_id: businessId,
+        date: newException.date,
+        opens_at: newException.is_closed ? undefined : newException.opens_at,
+        closes_at: newException.is_closed ? undefined : newException.closes_at,
+        is_closed: newException.is_closed,
+        reason: newException.reason || undefined,
+      });
+    } catch {
+      // Toast do hook ja avisa; formulario e valores ficam p/ corrigir/repetir.
+      setFormError('Não foi possível salvar a exceção. Confira os dados e tente novamente.');
+      return;
+    }
 
-    // Reset form
+    // So limpa/fecha apos o sucesso confirmado.
     setNewException({
       date: '',
       opens_at: '08:00',
@@ -58,10 +87,15 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
     setIsAdding(false);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!exceptionToDelete) return;
-    deleteException(exceptionToDelete);
-    setExceptionToDelete(null);
+    try {
+      await deleteException(exceptionToDelete);
+      setExceptionToDelete(null);
+    } catch {
+      // Dialogo permanece aberto (ConfirmActionDialog assincrono) p/ retry;
+      // toast do hook ja avisa o erro.
+    }
   };
 
   if (isLoading) {
@@ -133,7 +167,8 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
                 variant="ghost"
                 size="icon" className="h-11 w-11"
                 aria-label="Fechar formulário"
-                onClick={() => setIsAdding(false)}
+                disabled={isSettingException}
+                onClick={() => { setFormError(null); setIsAdding(false); }}
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -203,6 +238,12 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
               />
             </div>
 
+            {formError && (
+              <p role="alert" className="text-sm text-destructive">
+                {formError}
+              </p>
+            )}
+
             <Button
               onClick={handleAdd}
               disabled={!newException.date || isSettingException}
@@ -230,6 +271,7 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
           title="Deletar excecao"
           description="Esta exceção de horário será removida e o dia voltará a seguir a configuração padrão."
           confirmLabel="Deletar excecao"
+          disabled={isDeletingException}
           onConfirm={handleConfirmDelete}
         />
       </CardContent>

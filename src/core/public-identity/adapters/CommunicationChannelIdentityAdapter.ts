@@ -8,6 +8,10 @@ import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import { insertLooseRow, selectLooseRows } from '@/integrations/supabase';
 import { CommunicationChannelIdentityPolicy } from '../policies/CommunicationChannelIdentityPolicy';
+import {
+  assertIdentifierWithinMax,
+  isIdentifierWithinMax,
+} from '../domain/identifier-lookup';
 import type { IdentityAdapter } from '../domain/IdentityAdapter';
 import type {
   ChangeReason,
@@ -44,6 +48,7 @@ export class CommunicationChannelIdentityAdapter implements IdentityAdapter {
   readonly policy = new CommunicationChannelIdentityPolicy();
 
   async identifierExists(identifier: string, excludeEntityId?: EntityId): Promise<boolean> {
+    assertIdentifierWithinMax(this.policy, identifier);
     const normalized = this.policy.normalize(identifier);
 
     let query = supabase
@@ -61,6 +66,7 @@ export class CommunicationChannelIdentityAdapter implements IdentityAdapter {
   }
 
   async getExistingSimilar(identifier: string): Promise<string[]> {
+    assertIdentifierWithinMax(this.policy, identifier);
     const normalized = this.policy.normalize(identifier);
     if (!normalized) return [];
 
@@ -160,6 +166,8 @@ export class CommunicationChannelIdentityAdapter implements IdentityAdapter {
     entityId: EntityId;
     currentIdentifier: string;
   } | null> {
+    // Acima do máximo não é slug canônico: não resolver pelo prefixo truncado.
+    if (!isIdentifierWithinMax(this.policy, oldIdentifier)) return null;
     const normalized = this.policy.normalize(oldIdentifier);
     const { data, error } = await selectLooseRows<CommunicationAuditRow>('communication_channel_audit', {
       columns: 'id,channel_id,action_type,metadata,created_at',
@@ -172,7 +180,12 @@ export class CommunicationChannelIdentityAdapter implements IdentityAdapter {
 
     const row = (data ?? []).find((entry) => {
       const oldSlug = entry.metadata?.old_slug;
-      return typeof oldSlug === 'string' && this.policy.normalize(oldSlug) === normalized;
+      // Legado acima do máximo também não casa por truncamento.
+      return (
+        typeof oldSlug === 'string' &&
+        isIdentifierWithinMax(this.policy, oldSlug) &&
+        this.policy.normalize(oldSlug) === normalized
+      );
     });
 
     if (!row?.channel_id) return null;

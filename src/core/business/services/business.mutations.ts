@@ -30,6 +30,7 @@ import {
   sanitizeEmail,
   sanitizePhone,
 } from "@/shared/utils/sanitization";
+import { businessHoursRecordToRows } from "@/shared/validation/businessHoursShape";
 import { toBusinessData } from "./business.mappers";
 import { BusinessUrlService } from "./BusinessUrlService";
 import { getBusinessById } from "./business.queries";
@@ -72,19 +73,6 @@ const STRUCTURAL_FIELDS = [
   "is_headquarters",
   "unit_name",
 ] as const;
-
-function getDayIndex(day: string): number | undefined {
-  switch (day) {
-    case "domingo": return 0;
-    case "segunda": return 1;
-    case "terca": return 2;
-    case "quarta": return 3;
-    case "quinta": return 4;
-    case "sexta": return 5;
-    case "sabado": return 6;
-    default: return undefined;
-  }
-}
 
 function sanitizeOptionalText(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -303,37 +291,14 @@ async function prepareAddressMutation(
   };
 }
 
-function toBusinessHoursRows(hours: unknown): Array<{
-  day_of_week: number;
-  opens_at: string;
-  closes_at: string;
-  is_closed: boolean;
-}> {
-  if (!hours || typeof hours !== "object") return [];
-
-  return Object.entries(
-    hours as Record<string, { open?: string; close?: string; closed?: boolean }>,
-  )
-    .map(([day, value]) => {
-      const dayOfWeek = getDayIndex(day.toLowerCase());
-      if (dayOfWeek === undefined) return null;
-      return {
-        day_of_week: dayOfWeek,
-        opens_at: value.closed ? "00:00" : value.open || "00:00",
-        closes_at: value.closed ? "00:00" : value.close || "00:00",
-        is_closed: Boolean(value.closed),
-      };
-    })
-    .filter(
-      (
-        value,
-      ): value is {
-        day_of_week: number;
-        opens_at: string;
-        closes_at: string;
-        is_closed: boolean;
-      } => Boolean(value),
-    );
+function toBusinessHoursRows(hours: unknown) {
+  // Porta unica de shape (shared/validation/businessHoursShape), a mesma do
+  // schema e do BusinessHoursService: dia desconhecido/duplicado, hora fora
+  // do relogio e abre==fecha aberto sao erro visivel antes do broker —
+  // nunca descarte silencioso nem 00:00 inventado p/ dia aberto.
+  const result = businessHoursRecordToRows(hours);
+  if ("error" in result) throw new Error(result.error);
+  return result.rows;
 }
 
 function buildBusinessBrokerPatch(

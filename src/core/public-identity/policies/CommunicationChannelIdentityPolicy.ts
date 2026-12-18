@@ -6,6 +6,7 @@
 import type { IdentityPolicy } from '../domain/IdentityPolicy';
 import type { EntityType, ValidationResult } from '../domain/types';
 import { getReservedForEntityType } from '../utils/reserved-names';
+import { fitIdentifierWithSuffix, truncateIdentifier } from '../domain/identifier-fit';
 
 export class CommunicationChannelIdentityPolicy implements IdentityPolicy {
   readonly entityType: EntityType = 'communication_channel';
@@ -24,7 +25,7 @@ export class CommunicationChannelIdentityPolicy implements IdentityPolicy {
   }
 
   normalize(name: string): string {
-    return name
+    const normalized = name
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
@@ -33,6 +34,8 @@ export class CommunicationChannelIdentityPolicy implements IdentityPolicy {
       .replace(/[\s_]+/g, '-')
       .replace(/-+/g, '-')
       .replace(/^-+|-+$/g, '');
+    // Nome longo não inviabiliza a geração: nasce no máximo da policy.
+    return truncateIdentifier(normalized, this.maxLength, '-');
   }
 
   validate(identifier: string): ValidationResult {
@@ -65,13 +68,13 @@ export class CommunicationChannelIdentityPolicy implements IdentityPolicy {
   suggest(name: string, existingIdentifiers: string[]): string {
     let slug = this.normalize(name);
 
-    if (this.isReserved(slug)) slug = `${slug}-canal`;
+    if (this.isReserved(slug)) slug = fitIdentifierWithSuffix(slug, '-canal', this.maxLength, '-');
     if (!existingIdentifiers.includes(slug)) return slug;
 
     let counter = 1;
-    while (existingIdentifiers.includes(`${slug}-${counter}`)) {
+    while (existingIdentifiers.includes(fitIdentifierWithSuffix(slug, `-${counter}`, this.maxLength, '-'))) {
       counter += 1;
     }
-    return `${slug}-${counter}`;
+    return fitIdentifierWithSuffix(slug, `-${counter}`, this.maxLength, '-');
   }
 }

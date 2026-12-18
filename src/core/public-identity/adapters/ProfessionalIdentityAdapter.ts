@@ -10,6 +10,7 @@
 import { logger } from '@/shared/utils/logger';
 import { ProfessionalService } from '@/core/professional/services/ProfessionalService';
 import { ProfessionalIdentityPolicy } from '../policies/ProfessionalIdentityPolicy';
+import { assertIdentifierWithinMax } from '../domain/identifier-lookup';
 import type { IdentityAdapter } from '../domain/IdentityAdapter';
 import type {
   EntityType,
@@ -40,6 +41,7 @@ export class ProfessionalIdentityAdapter implements IdentityAdapter {
    * @throws Error se infraestrutura falhar
    */
   async identifierExists(slug: string, excludeEntityId?: EntityId): Promise<boolean> {
+    assertIdentifierWithinMax(this.policy, slug);
     try {
       const normalizedSlug = this.policy.normalize(slug);
       return await ProfessionalService.checkSlugExists(normalizedSlug, excludeEntityId);
@@ -57,8 +59,10 @@ export class ProfessionalIdentityAdapter implements IdentityAdapter {
    * @throws Error se infraestrutura falhar
    */
   async getExistingSimilar(slug: string): Promise<string[]> {
+    assertIdentifierWithinMax(this.policy, slug);
     try {
-      return await ProfessionalService.getSimilarSlugs(slug, 20);
+      // Prefixo normalizado, como os demais adapters.
+      return await ProfessionalService.getSimilarSlugs(this.policy.normalize(slug), 20);
     } catch (error) {
       logger.error('[ProfessionalIdentityAdapter] getExistingSimilar error:', error);
       throw new Error('Infrastructure error getting similar identifiers');

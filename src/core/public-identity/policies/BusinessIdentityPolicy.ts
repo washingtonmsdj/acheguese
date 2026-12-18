@@ -6,6 +6,7 @@
 import type { IdentityPolicy } from '../domain/IdentityPolicy';
 import type { EntityType, ValidationResult } from '../domain/types';
 import { getReservedForEntityType } from '../utils/reserved-names';
+import { fitIdentifierWithSuffix, truncateIdentifier } from '../domain/identifier-fit';
 
 export class BusinessIdentityPolicy implements IdentityPolicy {
   readonly entityType: EntityType = 'business';
@@ -31,7 +32,7 @@ export class BusinessIdentityPolicy implements IdentityPolicy {
   }
 
   normalize(name: string): string {
-    return name
+    const normalized = name
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
@@ -40,6 +41,8 @@ export class BusinessIdentityPolicy implements IdentityPolicy {
       .replace(/[\s_]+/g, '-')
       .replace(/-+/g, '-') // Remove hífens duplicados
       .replace(/^-+|-+$/g, '');
+    // Nome longo não inviabiliza a geração: nasce no máximo da policy.
+    return truncateIdentifier(normalized, this.maxLength, '-');
   }
 
   validate(identifier: string): ValidationResult {
@@ -78,9 +81,9 @@ export class BusinessIdentityPolicy implements IdentityPolicy {
   suggest(name: string, existingSlugs: string[]): string {
     let slug = this.normalize(name);
 
-    // Se é reservado, adiciona sufixo
+    // Se é reservado, adiciona sufixo (cabendo no máximo da policy)
     if (this.isReserved(slug)) {
-      slug = `${slug}-empresa`;
+      slug = fitIdentifierWithSuffix(slug, '-empresa', this.maxLength, '-');
     }
 
     if (!existingSlugs.includes(slug)) {
@@ -88,9 +91,9 @@ export class BusinessIdentityPolicy implements IdentityPolicy {
     }
 
     let counter = 1;
-    while (existingSlugs.includes(`${slug}-${counter}`)) {
+    while (existingSlugs.includes(fitIdentifierWithSuffix(slug, `-${counter}`, this.maxLength, '-'))) {
       counter++;
     }
-    return `${slug}-${counter}`;
+    return fitIdentifierWithSuffix(slug, `-${counter}`, this.maxLength, '-');
   }
 }

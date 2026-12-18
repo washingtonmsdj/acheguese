@@ -68,8 +68,11 @@ export function useBusinessExceptions(businessId: string) {
     exceptions,
     isLoading,
     error,
-    setException: setExceptionMutation.mutate,
-    deleteException: deleteExceptionMutation.mutate,
-    isSettingException: setExceptionMutation.isPending || deleteExceptionMutation.isPending,
+    // Awaitable de proposito: quem chama so limpa/fecha apos o sucesso
+    // (fire-and-forget perdia o formulario em caso de falha — I-E5).
+    setException: setExceptionMutation.mutateAsync,
+    deleteException: deleteExceptionMutation.mutateAsync,
+    isSettingException: setExceptionMutation.isPending,
+    isDeletingException: deleteExceptionMutation.isPending,
   };
 }

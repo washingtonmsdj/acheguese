@@ -13,6 +13,12 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
  * - Cálculo de próximo horário
  */
 import { logger } from '@/shared/utils/logger';
+import { fetchAllRows, fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
+import {
+  isRealCalendarDate,
+  normalizeBusinessTime,
+  validateBusinessDayHours,
+} from '@/shared/validation/businessHoursShape';
 import { supabase } from '@/integrations/supabase';
 
 type QueryError = { message?: string | null };
@@ -32,6 +38,7 @@ type QueryBuilder<T extends object> = PromiseLike<QueryArrayResult<T>> & {
   eq(column: string, value: unknown): QueryBuilder<T>;
   in(column: string, values: readonly unknown[]): QueryBuilder<T>;
   order(column: string, options?: { ascending?: boolean }): QueryBuilder<T>;
+  range(from: number, to: number): QueryBuilder<T>;
   delete(): QueryBuilder<T>;
   upsert(
     values: Record<string, unknown> | Array<Record<string, unknown>>,
@@ -58,6 +65,15 @@ type BusinessTemporarilyClosedRow = {
 };
 
 const businessHoursDb = supabase as unknown as BusinessHoursDbClient;
+
+// Shape canonico: porta unica em shared/validation/businessHoursShape
+// (schema + broker + este service). Erro sem `message` nunca vira
+// `error: undefined` (falsy = sucesso p/ os hooks).
+
+function queryErrorMessage(error: QueryError, fallback: string): string {
+  return typeof error.message === 'string' && error.message ? error.message : fallback;
+}
+
 
 const BUSINESS_OPERATION_CONFIG_COLUMNS = [
   "id",
@@ -166,7 +182,7 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] listHours error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       return { data: data ?? [], error: null };
@@ -186,14 +202,16 @@ export const BusinessHoursService = {
     closes_at: string;
     is_closed?: boolean;
   }): Promise<ServiceResult<BusinessHours>> {
+    const validated = validateBusinessDayHours(input);
+    if ('error' in validated) return { data: null, error: validated.error };
     try {
       const { data, error } = await businessHoursDb
         .from<BusinessHours>('business_hours')
         .upsert({
           business_id: input.business_id,
           day_of_week: input.day_of_week,
-          opens_at: input.opens_at,
-          closes_at: input.closes_at,
+          opens_at: validated.opens_at,
+          closes_at: validated.closes_at,
           is_closed: input.is_closed ?? false,
         }, {
           onConflict: 'business_id,day_of_week',
@@ -203,7 +221,7 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] setDayHours error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       return { data, error: null };
@@ -225,21 +243,39 @@ export const BusinessHoursService = {
       is_closed: boolean;
     }>
   ): Promise<ServiceResult<boolean>> {
-    try {
-      const records = hours.map((h) => ({
+    if (hours.length === 0) {
+      return { data: null, error: 'Invalid opening hours: empty bulk update' };
+    }
+    if (new Set(hours.map((h) => h.day_of_week)).size !== hours.length) {
+      return { data: null, error: 'Invalid opening hours: duplicated day_of_week' };
+    }
+    const records = [];
+    for (const h of hours) {
+      const validated = validateBusinessDayHours(h);
+      if ('error' in validated) return { data: null, error: validated.error };
+      records.push({
         business_id: businessId,
-        ...h,
-      }));
-
-      const { error } = await businessHoursDb
+        day_of_week: h.day_of_week,
+        opens_at: validated.opens_at,
+        closes_at: validated.closes_at,
+        is_closed: h.is_closed,
+      });
+    }
+    try {
+      const { data, error } = await businessHoursDb
         .from<BusinessHours>('business_hours')
         .upsert(records, {
           onConflict: 'business_id,day_of_week',
-        });
+        })
+        .select('day_of_week');
 
       if (error) {
         logger.error('[BusinessHoursService] setBulkHours error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
+      }
+      // Sem confirmar as linhas, RLS filtrando vira sucesso falso (I-E2).
+      if (!data || data.length !== records.length) {
+        return { data: null, error: 'Business hours bulk update did not affect every day' };
       }
 
       return { data: true, error: null };
@@ -258,15 +294,21 @@ export const BusinessHoursService = {
    */
   async listExceptions(businessId: string): Promise<ServiceResult<BusinessHoursException[]>> {
     try {
-      const { data, error } = await businessHoursDb
-        .from<BusinessHoursException>('business_hours_exceptions')
-        .select('*')
-        .eq('business_id', businessId)
-        .order('date', { ascending: true });
+      // Excecoes nao tem teto de 7 como o semanal: paginar ate esgotar
+      // (ordem total date+id), erro de pagina = erro total (I-P1/I-P3).
+      const { data, error } = await fetchAllRows<BusinessHoursException>((from, to) =>
+        businessHoursDb
+          .from<BusinessHoursException>('business_hours_exceptions')
+          .select('*')
+          .eq('business_id', businessId)
+          .order('date', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
 
       if (error) {
         logger.error('[BusinessHoursService] listExceptions error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       return { data: data ?? [], error: null };
@@ -287,14 +329,31 @@ export const BusinessHoursService = {
     is_closed: boolean;
     reason?: string;
   }): Promise<ServiceResult<BusinessHoursException>> {
+    if (!isRealCalendarDate(input.date)) {
+      return { data: null, error: 'Invalid exception date: expected a real YYYY-MM-DD date' };
+    }
+    // Aberta sem os dois horarios cai no semanal em silencio na RPC;
+    // fechada guarda null/null (is_closed e a autoridade, sem faixa morta).
+    let opensAt: string | null = null;
+    let closesAt: string | null = null;
+    if (!input.is_closed) {
+      opensAt = normalizeBusinessTime(input.opens_at);
+      closesAt = normalizeBusinessTime(input.closes_at);
+      if (!opensAt || !closesAt) {
+        return { data: null, error: 'Invalid exception hours: open exception needs opens_at and closes_at as HH:MM' };
+      }
+      if (opensAt === closesAt) {
+        return { data: null, error: 'Invalid exception hours: opens_at equals closes_at for an open exception' };
+      }
+    }
     try {
       const { data, error } = await businessHoursDb
         .from<BusinessHoursException>('business_hours_exceptions')
         .upsert({
           business_id: input.business_id,
           date: input.date,
-          opens_at: input.opens_at || null,
-          closes_at: input.closes_at || null,
+          opens_at: opensAt,
+          closes_at: closesAt,
           is_closed: input.is_closed,
           reason: input.reason || null,
         }, {
@@ -305,7 +364,7 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] setException error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       return { data, error: null };
@@ -330,7 +389,7 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] deleteException error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       if (!data?.length) {
@@ -361,7 +420,7 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] getOperationConfig error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       return { data, error: null };
@@ -382,28 +441,36 @@ export const BusinessHoursService = {
         return { data: [], error: null };
       }
 
-      const { data, error } = await businessHoursDb
-        .from<BusinessTemporarilyClosedRow>("business_operation_config")
-        .select("business_id, is_temporarily_closed, temporarily_closed_until")
-        .in("business_id", businessIds)
-        .eq("is_temporarily_closed", true);
+      const uniqueIds = [...new Set(businessIds)];
+      const { data, error } = await fetchAllRowsInChunks<BusinessTemporarilyClosedRow, string>(
+        uniqueIds,
+        (chunk, from, to) =>
+          businessHoursDb
+            .from<BusinessTemporarilyClosedRow>("business_operation_config")
+            .select("business_id, is_temporarily_closed, temporarily_closed_until")
+            .in("business_id", chunk)
+            .eq("is_temporarily_closed", true)
+            .order("business_id", { ascending: true })
+            .range(from, to),
+      );
 
       if (error) {
         logger.error("[BusinessHoursService] listTemporarilyClosedBusinessIds error", error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       const now = Date.now();
       const ids = (data ?? [])
-        .filter(
-          (row) =>
-            !row.temporarily_closed_until ||
-            new Date(row.temporarily_closed_until).getTime() > now,
-        )
+        .filter((row) => {
+          if (!row.temporarily_closed_until) return true;
+          const until = new Date(row.temporarily_closed_until).getTime();
+          // Until ilegivel nao reabre a loja (fail-closed, nao fail-open).
+          return !Number.isFinite(until) || until > now;
+        })
         .map((row) => row.business_id)
         .filter((id): id is string => typeof id === "string" && id.length > 0);
 
-      return { data: ids, error: null };
+      return { data: [...new Set(ids)], error: null };
     } catch (err) {
       const msg = extractErrorMessage(err);
       return { data: null, error: msg };
@@ -426,22 +493,48 @@ export const BusinessHoursService = {
     temporarily_closed_reason?: string | null;
     temporarily_closed_until?: string | null;
   }): Promise<ServiceResult<BusinessOperationConfig>> {
+    if (
+      input.preparation_time_min !== undefined &&
+      (!Number.isInteger(input.preparation_time_min) || input.preparation_time_min < 0)
+    ) {
+      return { data: null, error: 'Invalid preparation_time_min: expected a non-negative integer' };
+    }
+    if (
+      input.advance_order_hours !== undefined &&
+      input.advance_order_hours !== null &&
+      (!Number.isInteger(input.advance_order_hours) || input.advance_order_hours < 0)
+    ) {
+      return { data: null, error: 'Invalid advance_order_hours: expected a non-negative integer or null' };
+    }
+    if (
+      input.temporarily_closed_until !== undefined &&
+      input.temporarily_closed_until !== null &&
+      !Number.isFinite(new Date(input.temporarily_closed_until).getTime())
+    ) {
+      return { data: null, error: 'Invalid temporarily_closed_until: expected a valid date-time or null' };
+    }
+    // Payload parcial: campo omitido nao volta ao default (o hook expoe
+    // Partial<>; defaults do banco cobrem o insert, update so toca o
+    // que veio). Null explicito continua limpando o campo.
+    const payload: Record<string, unknown> = { business_id: input.business_id };
+    for (const key of [
+      'accepts_pickup',
+      'accepts_delivery',
+      'accepts_dine_in',
+      'uses_own_delivery',
+      'uses_platform_delivery',
+      'preparation_time_min',
+      'advance_order_hours',
+      'is_temporarily_closed',
+      'temporarily_closed_reason',
+      'temporarily_closed_until',
+    ] as const) {
+      if (input[key] !== undefined) payload[key] = input[key];
+    }
     try {
       const { data, error } = await businessHoursDb
         .from<BusinessOperationConfig>('business_operation_config')
-        .upsert({
-          business_id: input.business_id,
-          accepts_pickup: input.accepts_pickup ?? true,
-          accepts_delivery: input.accepts_delivery ?? false,
-          accepts_dine_in: input.accepts_dine_in ?? true,
-          uses_own_delivery: input.uses_own_delivery ?? false,
-          uses_platform_delivery: input.uses_platform_delivery ?? false,
-          preparation_time_min: input.preparation_time_min ?? 30,
-          advance_order_hours: input.advance_order_hours ?? null,
-          is_temporarily_closed: input.is_temporarily_closed ?? false,
-          temporarily_closed_reason: input.temporarily_closed_reason ?? null,
-          temporarily_closed_until: input.temporarily_closed_until ?? null,
-        }, {
+        .upsert(payload, {
           onConflict: 'business_id',
         })
         .select(BUSINESS_OPERATION_CONFIG_COLUMNS)
@@ -449,7 +542,7 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] setOperationConfig error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       return { data, error: null };
@@ -474,7 +567,10 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] isOpenNow error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
+      }
+      if (typeof data !== 'boolean') {
+        return { data: null, error: 'Business open status unavailable' };
       }
 
       return { data, error: null };
@@ -495,7 +591,7 @@ export const BusinessHoursService = {
 
       if (error) {
         logger.error('[BusinessHoursService] getNextOpening error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
       return { data, error: null };

@@ -8,6 +8,7 @@ import { z } from "zod/v3";
 import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { BUSINESS_CATEGORIES } from "@/shared/taxonomy/businessCategories";
 import { normalizeMediaAssetReference } from "@/shared/media/mediaAssetReference";
+import { businessHoursRecordToRows } from "@/shared/validation/businessHoursShape";
 
 export { BUSINESS_CATEGORIES } from "@/shared/taxonomy/businessCategories";
 
@@ -134,7 +135,17 @@ const businessHoursDaySchema = z.object({
   closed: z.boolean().optional(),
 });
 
-const businessHoursSchema = z.record(businessHoursDaySchema);
+// Mesma porta de shape do escritor (businessHoursShape): dia desconhecido,
+// hora fora do relogio (25:99) e abre==fecha aberto sao erro aqui tambem,
+// nao so no broker/service.
+const businessHoursSchema = z
+  .record(businessHoursDaySchema)
+  .superRefine((hours, ctx) => {
+    const result = businessHoursRecordToRows(hours);
+    if ("error" in result) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: result.error });
+    }
+  });
 
 const baseBusinessObjectSchema = z.object({
     name: z
