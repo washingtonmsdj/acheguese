@@ -17,8 +17,7 @@ import {
   type PostStatus,
   type PostUrgency,
 } from "@/shared/constants/statusConfig";
-import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "@/shared/utils/dateLocale";
+import { resolvePostRelativeTime } from "./postRelativeTime";
 import {
   SPACING,
 } from "@/core/community-feed/styles/communityDesignSystem";
@@ -147,13 +146,9 @@ const UnifiedPostCardComponent = ({
     return COMMUNITY_POST_CARD_COPY.locationFallback;
   }, [post.location]);
 
-  // Memoizar tempo relativo
+  // Memoizar tempo relativo (timestamp não provado não derruba o feed)
   const relativeTime = useMemo(
-    () =>
-      formatDistanceToNow(new Date(post.created_at), {
-        addSuffix: true,
-        locale: ptBR,
-      }),
+    () => resolvePostRelativeTime(post.created_at),
     [post.created_at],
   );
 
@@ -259,8 +254,8 @@ const UnifiedPostCardComponent = ({
           authorInitials={authorInitials}
           isVerifiedResident={post.is_verified_resident}
           location={formattedLocation}
-          relativeTime={relativeTime}
-          createdAt={post.created_at}
+          relativeTime={relativeTime.label}
+          createdAt={relativeTime.dateTime}
           isOwnPost={isOwnPost}
           onEdit={onEdit ? handleEdit : undefined}
           onDelete={onDelete ? handleDelete : undefined}

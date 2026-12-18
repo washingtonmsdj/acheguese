@@ -245,6 +245,22 @@ export async function getTopDrivers(
   }
 }
 
+function provenRecordCount(
+  result: QueryPayload<{ id: string }>,
+  label: string,
+): number {
+  if (result.error) {
+    throw new Error(
+      `getMobilityStats: ${label} count failed: ${result.error.message ?? result.error.code ?? "unknown error"}`,
+    );
+  }
+  // count ausente/fora do contrato não é zero: é leitura não provada.
+  if (!Number.isSafeInteger(result.count) || (result.count as number) < 0) {
+    throw new Error(`getMobilityStats: ${label} count not proven`);
+  }
+  return result.count as number;
+}
+
 export async function getMobilityStats(): Promise<{ total_drivers: number; total_rides: number }> {
   try {
     const [driversResult, ridesResult] = await Promise.all([
@@ -253,12 +269,12 @@ export async function getMobilityStats(): Promise<{ total_drivers: number; total
     ]);
 
     return {
-      total_drivers: driversResult.count ?? 0,
-      total_rides: ridesResult.count ?? 0,
+      total_drivers: provenRecordCount(driversResult, "drivers"),
+      total_rides: provenRecordCount(ridesResult, "rides"),
     };
   } catch (error) {
     logger.error("MobilityQueries.getMobilityStats", error as Error);
-    return { total_drivers: 0, total_rides: 0 };
+    throw error;
   }
 }
 
@@ -267,9 +283,18 @@ export async function getMobilityStats(): Promise<{ total_drivers: number; total
  * No terminal ride metadata is fetched by the browser.
  */
 export async function getDriverEarnings(driverProfileId: string): Promise<unknown[]> {
-  // Erro propaga (onda296b): [] afirmava "sem ganhos" a partir de falha de
-  // leitura, igual ao irmão getCompletedRidePaymentsByDriver abaixo.
-  return DriverEarningsReadService.list(driverProfileId);
+  // Erro de leitura não é "sem ganhos": propaga para quem chama mostrar
+  // erro/retry. Vazio provado continua []. Identidade em branco recusa
+  // antes do broker (ganhos amarrados ao dono, nunca sob id não provado).
+  if (typeof driverProfileId !== "string" || driverProfileId.trim().length === 0) {
+    throw new Error("getDriverEarnings requires a proven driver profile id");
+  }
+  try {
+    return await DriverEarningsReadService.list(driverProfileId);
+  } catch (error) {
+    logger.error("MobilityQueries.getDriverEarnings", error as Error);
+    throw error;
+  }
 }
 
 export async function getCompletedRidePaymentsByDriver(

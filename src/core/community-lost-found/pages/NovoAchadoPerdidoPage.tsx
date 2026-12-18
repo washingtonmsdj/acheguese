@@ -1,5 +1,5 @@
 import type { ChangeEvent } from "react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodV3FormResolver } from "@/shared/validation/zodV3FormResolver";
 import { useNavigate, useOutletContext } from "react-router-dom";
@@ -8,7 +8,6 @@ import {
   Upload,
   Loader2,
   CalendarIcon,
-  MapPin,
   Search,
   HeartHandshake,
 } from "lucide-react";
@@ -32,7 +31,14 @@ import {
 } from "@/shared/components/ui/popover";
 import { useToast } from "@/shared/hooks/use-toast";
 import { lostFoundService } from "@/core/community-lost-found/services";
-import { MEDIA_PRESET_CLIENT_CONFIG } from "@/core/media/config/mediaPresets";
+import {
+  MEDIA_IMAGE_SOURCE_MIME_TYPES,
+  MEDIA_PRESET_CLIENT_CONFIG,
+} from "@/core/media/config/mediaPresets";
+import {
+  createLatestPhotoPreviewGuard,
+  judgeLostFoundPhoto,
+} from "./lostFoundPhotoSelection";
 import { useSessionContext } from "@/core/session";
 import {
   useCityLocalities,
@@ -58,12 +64,6 @@ import {
 } from "@/shared/validation/schemas/lostfound.schema";
 
 type TerritorySelectOption = Pick<LocationOption, "id" | "name" | "type">;
-
-const LazyLocationPickerSheet = lazy(() =>
-  import("@/core/maps/components/LocationPickerSheet").then((module) => ({
-    default: module.LocationPickerSheet,
-  })),
-);
 
 export default function NovoAchadoPerdidoPage() {
   const navigate = useNavigate();
@@ -105,7 +105,7 @@ export default function NovoAchadoPerdidoPage() {
   const [loading, setLoading] = useState(false);
   const [photoPreview, setFotoPreview] = useState<string | null>(null);
   const [photoFile, setFotoFile] = useState<File | null>(null);
-  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const photoPreviewGuardRef = useRef(createLatestPhotoPreviewGuard());
 
   const {
     register,
@@ -126,14 +126,9 @@ export default function NovoAchadoPerdidoPage() {
       location_id: undefined,
       localizacaoAprox: "",
       dateOcorrido: new Date(),
-      latitude: null,
-      longitude: null,
     },
   });
 
-  const watchTipo = watch("tipo");
-  const watchLatitude = watch("latitude");
-  const watchLongitude = watch("longitude");
   const selectedLocationId = watch("location_id");
   const routeLocationOption = useMemo<TerritorySelectOption | null>(() => {
     if (!routeLocationId) return null;
@@ -246,23 +241,50 @@ export default function NovoAchadoPerdidoPage() {
 
   const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      // Teto antes da leitura: o preview le o arquivo inteiro em memoria,
-      // entao o limite do preset vale ja na selecao, nao so no upload.
-      const maxBytes = MEDIA_PRESET_CLIENT_CONFIG.post_image.maxSourceBytes;
-      if (file.size > maxBytes) {
-        toast({
-          title: "Foto muito grande",
-          description: `Maximo: ${maxBytes / 1024 / 1024}MB`,
-          variant: "destructive",
-        });
-        return;
-      }
-      setFotoFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => setFotoPreview(reader.result as string);
-      reader.readAsDataURL(file);
+    // Limpa o input para re-selecionar o mesmo arquivo disparar change.
+    e.target.value = "";
+    if (!file) return;
+    // Julgamento na seleção (tipo da SSOT + teto do preset): o preview
+    // lê o arquivo inteiro em memória e o `accept` é só dica do
+    // seletor. Rejeição mantém foto/preview anteriores, que seguem
+    // sendo o que o submit enviaria.
+    const maxBytes = MEDIA_PRESET_CLIENT_CONFIG.post_image.maxSourceBytes;
+    const verdict = judgeLostFoundPhoto(file, maxBytes);
+    if (!verdict.ok) {
+      toast({
+        title:
+          verdict.reason === "type"
+            ? "Formato de foto não suportado"
+            : "Foto muito grande",
+        description:
+          verdict.reason === "type"
+            ? "Use uma imagem JPEG, PNG, WebP ou GIF."
+            : `Maximo: ${maxBytes / 1024 / 1024}MB`,
+        variant: "destructive",
+      });
+      return;
     }
+    const token = photoPreviewGuardRef.current.next();
+    setFotoFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      // Leitura tardia de seleção anterior não sobrescreve o preview
+      // da foto atual (preview tem de ser o arquivo que será enviado).
+      if (!photoPreviewGuardRef.current.isCurrent(token)) return;
+      if (typeof reader.result === "string") setFotoPreview(reader.result);
+    };
+    reader.onerror = () => {
+      if (!photoPreviewGuardRef.current.isCurrent(token)) return;
+      // Fail-closed: sem preview confiável, nenhuma foto é enviada.
+      setFotoFile(null);
+      setFotoPreview(null);
+      toast({
+        title: "Não foi possível ler a foto",
+        description: "Selecione a foto novamente.",
+        variant: "destructive",
+      });
+    };
+    reader.readAsDataURL(file);
   };
 
   const onValid = async (data: NovoAchadoPerdidoInput) => {
@@ -349,7 +371,6 @@ export default function NovoAchadoPerdidoPage() {
         photoFile,
       );
 
-      if (!result) throw new Error("Erro ao criar post");
       toast({ title: "Publicação criada!" });
       navigate(appUrls.community.lostAndFoundDetail(result.id));
     } catch {
@@ -475,7 +496,7 @@ export default function NovoAchadoPerdidoPage() {
           <label className="cursor-pointer w-full">
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept={MEDIA_IMAGE_SOURCE_MIME_TYPES.join(",")}
               className="hidden"
               onChange={handleFotoChange}
             />
@@ -585,41 +606,6 @@ export default function NovoAchadoPerdidoPage() {
           />
         </div>
 
-        {/* Localização Exata no Mapa */}
-        <div className="space-y-2">
-          <Label>Localização Exata (Opcional)</Label>
-          <p className="text-xs text-muted-foreground mb-2">
-            Marque no mapa o ponto exato onde{" "}
-            {watchTipo === "perdido" ? "perdeu" : "encontrou"} o item. Isso
-            ajuda outras pessoas a localizarem melhor.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => setLocationPickerOpen(true)}
-          >
-            <MapPin className="h-4 w-4 mr-2" />
-            {watchLatitude && watchLongitude
-              ? `Localização marcada (${watchLatitude.toFixed(4)}, ${watchLongitude.toFixed(4)})`
-              : "Marcar no Mapa"}
-          </Button>
-          {watchLatitude && watchLongitude && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full text-xs"
-              onClick={() => {
-                setValue("latitude", null);
-                setValue("longitude", null);
-              }}
-            >
-              Remover localização
-            </Button>
-          )}
-        </div>
-
         {/* Data */}
         <div className="space-y-1.5">
           <Label>Data do ocorrido *</Label>
@@ -667,21 +653,6 @@ export default function NovoAchadoPerdidoPage() {
         </Button>
       </form>
 
-      {locationPickerOpen && (
-        <Suspense fallback={null}>
-          <LazyLocationPickerSheet
-            open={locationPickerOpen}
-            onOpenChange={setLocationPickerOpen}
-            initialLat={watchLatitude || undefined}
-            initialLng={watchLongitude || undefined}
-            onConfirm={(lat, lng) => {
-              setValue("latitude", lat);
-              setValue("longitude", lng);
-              setLocationPickerOpen(false);
-            }}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

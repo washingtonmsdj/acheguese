@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2, TrendingUp } from "lucide-react";
 import {
   DriverEarningsReadService,
@@ -7,7 +7,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { formatBrlNoCents } from "@/shared/utils/currency";
-import { resolveFareAmount } from "@/core/mobility/services/fareMoney";
+import { resolveFareAmountOrNull } from "@/core/mobility/services/fareMoney";
 import { logger } from "@/shared/utils/logger";
 
 interface WeeklyEarningsChartProps {
@@ -29,22 +29,6 @@ function getEarningAmount(earning: DriverEarningReadRow): number {
   return resolveFareAmount(earning.final_price, earning.actual_fare);
 }
 
-function getEmptyWeek(): DailyEarning[] {
-  const today = new Date();
-  const result: DailyEarning[] = [];
-
-  for (let i = 6; i >= 0; i -= 1) {
-    const date = new Date(today);
-    date.setDate(today.getDate() - i);
-    result.push({
-      day: DAY_NAMES[date.getDay()],
-      amount: 0,
-    });
-  }
-
-  return result;
-}
-
 export function WeeklyEarningsChart({
   driverProfileId,
 }: WeeklyEarningsChartProps) {
@@ -52,10 +36,21 @@ export function WeeklyEarningsChart({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
+  // Resposta tardia de outro motorista/conta nunca sobrescreve a atual:
+  // só a consulta mais recente pode gravar dados, erro ou loading.
+  const requestGeneration = useRef(0);
+
   const fetchWeeklyEarnings = useCallback(async () => {
-    if (!driverProfileId) {
-      setWeeklyData(getEmptyWeek());
-      setError(false);
+    // Sem identidade não há semana zerada afirmável: é erro, não vazio
+    // comprovado (onda311b).
+    const generation = ++requestGeneration.current;
+    const isCurrent = () => requestGeneration.current === generation;
+
+    // Sem perfil provado nao existe semana de R$ 0: ausencia de identidade
+    // e erro, nao ganho zero, e nada e consultado.
+    if (!driverProfileId.trim()) {
+      setWeeklyData([]);
+      setError(true);
       setLoading(false);
       return;
     }
@@ -71,37 +66,68 @@ export function WeeklyEarningsChart({
       const earnings = await DriverEarningsReadService.list(driverProfileId, {
         sinceIso: startOfWindow.toISOString(),
       });
+      if (!isCurrent()) return;
+
+      if (!Array.isArray(earnings)) {
+        throw new Error("Driver earnings list is missing");
+      }
+      // Linha com timestamp ilegível não pode sumir do total em silêncio:
+      // o total da semana seria afirmado sobre um subconjunto.
+      for (const earning of earnings) {
+        const earningDate = new Date(getEarningTimestamp(earning));
+        if (Number.isNaN(earningDate.getTime())) {
+          throw new Error("Driver earning row has an invalid timestamp");
+        }
+      }
 
       const result: DailyEarning[] = [];
+      const bucketByDate = new Map<string, DailyEarning>();
       for (let i = 6; i >= 0; i -= 1) {
         const date = new Date(today);
         date.setDate(today.getDate() - i);
-
-        const amount = earnings
-          .filter((earning) => {
-            const earningDate = new Date(getEarningTimestamp(earning));
-            return earningDate.toDateString() === date.toDateString();
-          })
-          .reduce((sum, earning) => sum + getEarningAmount(earning), 0);
-
-        result.push({
+        const bucket: DailyEarning = {
           day: DAY_NAMES[date.getDay()],
-          amount,
-        });
+          amount: 0,
+        };
+        result.push(bucket);
+        bucketByDate.set(date.toDateString(), bucket);
+      }
+
+      for (const earning of earnings) {
+        const earningDate = new Date(getEarningTimestamp(earning));
+        if (Number.isNaN(earningDate.getTime())) {
+          // Linha sem data provada nao some do total em silencio.
+          throw new Error("Ganho semanal com data invalida");
+        }
+        const bucket = bucketByDate.get(earningDate.toDateString());
+        if (!bucket) continue; // fora da janela de 7 dias: filtro, nao erro
+        const amount = resolveFareAmountOrNull(
+          earning.final_price,
+          earning.actual_fare,
+        );
+        if (amount === null) {
+          // Corrida da semana sem valor provado nao vira R$ 0 no total.
+          throw new Error("Ganho semanal sem valor provado");
+        }
+        bucket.amount += amount;
       }
 
       setWeeklyData(result);
     } catch (fetchError) {
+      if (!isCurrent()) return;
       logger.error("Error fetching weekly earnings:", fetchError);
       setWeeklyData([]);
       setError(true);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [driverProfileId]);
 
   useEffect(() => {
     void fetchWeeklyEarnings();
+    return () => {
+      requestGeneration.current += 1;
+    };
   }, [fetchWeeklyEarnings]);
 
   if (loading) {

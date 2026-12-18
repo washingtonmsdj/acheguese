@@ -260,14 +260,14 @@ describe("CommunityContentModerationService", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("parses the review RPC contract and never invents affected counts", async () => {
+  it("parses the exact review RPC ack for the requested target and decision", async () => {
     rpc.mockResolvedValue({
       data: {
         target_type: "post",
         target_id: postRow.id,
         decision: "remove",
-        affected_reports: "3",
-        already_reviewed: "true",
+        affected_reports: 3,
+        already_reviewed: false,
       },
       error: null,
     });
@@ -291,10 +291,44 @@ describe("CommunityContentModerationService", () => {
       targetType: "post",
       targetId: postRow.id,
       decision: "remove",
-      affectedReports: 0,
+      affectedReports: 3,
       alreadyReviewed: false,
     });
   });
+
+  it.each([
+    ["outro alvo", { target_id: commentRow.id }],
+    ["outro tipo", { target_type: "comment" }],
+    ["outra decisao", { decision: "dismiss" }],
+    ["contagem como texto", { affected_reports: "3" }],
+    ["contagem negativa", { affected_reports: -1 }],
+    ["contagem fracionada", { affected_reports: 1.5 }],
+    ["already_reviewed como texto", { already_reviewed: "true" }],
+  ])(
+    "rejects a review ack that is not exact (%s) instead of false success",
+    async (_label, patch) => {
+      rpc.mockResolvedValue({
+        data: {
+          target_type: "post",
+          target_id: postRow.id,
+          decision: "remove",
+          affected_reports: 3,
+          already_reviewed: false,
+          ...patch,
+        },
+        error: null,
+      });
+
+      await expect(
+        communityContentModerationService.reviewContentReports({
+          targetType: "post",
+          targetId: postRow.id,
+          decision: "remove",
+          reason: "spam repetido",
+        }),
+      ).rejects.toThrow("Contrato invalido da moderacao comunitaria.");
+    },
+  );
 
   it("rejects an invalid review RPC contract", async () => {
     rpc.mockResolvedValue({
@@ -318,7 +352,7 @@ describe("CommunityContentModerationService", () => {
     ).rejects.toThrow("Contrato invalido da moderacao comunitaria.");
   });
 
-  it("aggregates moderation stats and tolerates an empty RPC row", async () => {
+  it("aggregates moderation stats and rejects an empty RPC row", async () => {
     rpc.mockResolvedValue({
       data: [
         {
@@ -342,12 +376,8 @@ describe("CommunityContentModerationService", () => {
     );
 
     rpc.mockResolvedValue({ data: [], error: null });
-    await expect(communityContentModerationService.getStats()).resolves.toEqual(
-      {
-        pending_reports: { posts: 0, comments: 0, total: 0 },
-        resolved_reports: { approved: 0, rejected: 0, total: 0 },
-        content_actions: { hidden: 0, removed: 0, total: 0 },
-      },
+    await expect(communityContentModerationService.getStats()).rejects.toThrow(
+      "Contrato invalido das estatisticas de moderacao.",
     );
   });
 });

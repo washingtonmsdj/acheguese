@@ -59,7 +59,28 @@ export class RideOperationalService {
       const ride = { id: creation.ride_id };
       logger.info("RideOperationalService.createRide - success", { rideId: ride.id });
 
-      await this.transitionTo(ride.id, RIDE_STATE.SEARCHING_DRIVER, "system");
+      // transitionTo reporta falha no resultado (nao lanca): ignorar o
+      // retorno afirmava "buscando motorista" para corrida que nunca
+      // entrou em searching_driver. Sucesso so com a transicao provada;
+      // na falha o rideId vai junto para o chamador nao perder a corrida
+      // criada (retry/cancelamento), sem toast de sucesso.
+      const transition = await this.transitionTo(
+        ride.id,
+        RIDE_STATE.SEARCHING_DRIVER,
+        "system",
+      );
+      if (
+        transition.success !== true ||
+        (transition.newState ?? transition.toState) !== RIDE_STATE.SEARCHING_DRIVER
+      ) {
+        return {
+          success: false,
+          rideId: ride.id,
+          error:
+            transition.error ??
+            "Corrida criada, mas nao entrou em busca de motorista.",
+        };
+      }
 
       logger.info("RideOperationalService.createRide - Auto-dispatch edge function will be triggered", {
         rideId: ride.id,

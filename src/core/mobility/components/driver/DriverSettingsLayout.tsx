@@ -31,13 +31,61 @@ export function DriverSettingsLayout({ service }: DriverSettingsLayoutProps) {
     queryScope: `driver-settings-layout-${service}`
   });
 
+  // Servico fora do contrato nao vira "motoboy" por omissao.
+  if (service !== "motorista" && service !== "motoboy") {
+    return (
+      <p role="alert" className="text-sm text-muted-foreground">
+        Configuracoes indisponiveis: tipo de servico nao reconhecido.
+      </p>
+    );
+  }
+
+  const rawProfileId: unknown = identity.driverProfileId;
+  const driverProfileId =
+    typeof rawProfileId === "string" && rawProfileId.trim() !== ""
+      ? rawProfileId
+      : null;
+
+  // Identidade desconhecida (carregando/erro/id invalido) nao e ausencia
+  // provada: nao afirmar "perfil ausente" nem montar paineis que agem
+  // sobre o perfil.
+  if (!driverProfileId) {
+    if (rawProfileId != null && rawProfileId !== "") {
+      return (
+        <p role="alert" className="text-sm text-muted-foreground">
+          Configuracoes indisponiveis: perfil operacional invalido.
+        </p>
+      );
+    }
+    if (identity.isLoading) {
+      return (
+        <p className="text-sm text-muted-foreground">
+          Carregando perfil operacional...
+        </p>
+      );
+    }
+    if (identity.error) {
+      return (
+        <div role="alert" className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Nao foi possivel carregar o perfil operacional. Nenhuma
+            configuracao foi alterada.
+          </p>
+          <Button variant="outline" onClick={() => void identity.refetch()}>
+            Tentar de novo
+          </Button>
+        </div>
+      );
+    }
+  }
+
   const isMotorista = service === "motorista";
   const title = isMotorista ? "Configuracoes de Motorista" : "Configuracoes de Motoboy";
   const description = isMotorista
     ? "Preferencias, notificacoes e controles do fluxo de corridas."
     : "Preferencias, notificacoes e controles do fluxo de entregas.";
   const profileLabel = isMotorista ? "motorista" : "motoboy";
-  const profileStatus = identity.driverProfileId
+  const profileStatus = driverProfileId
     ? `Perfil de ${profileLabel} vinculado`
     : `Perfil de ${profileLabel} ausente`;
   const quickActionLabel = isMotorista ? "corridas" : "entregas";
@@ -106,8 +154,8 @@ export function DriverSettingsLayout({ service }: DriverSettingsLayoutProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {identity.driverProfileId ? (
-            <ServiceAreasManager profileId={identity.driverProfileId} />
+          {driverProfileId ? (
+            <ServiceAreasManager profileId={driverProfileId} />
           ) : (
             <p className="text-sm text-muted-foreground">
               Crie e vincule o perfil operacional antes de configurar a cobertura.

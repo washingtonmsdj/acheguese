@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { Crown } from "lucide-react";
 import {
   Avatar,
@@ -10,22 +11,68 @@ import type { GroupMemberItem } from "./GrupoDetailShared";
 
 export function GrupoDetailMembersPanel({
   members,
+  totalMembersCount,
   canManageRoles,
+  canViewMembers,
   currentProfileId,
   onRoleChange,
+  hasMoreMembers,
+  loadingMoreMembers,
+  onLoadMoreMembers,
 }: {
   members: GroupMemberItem[];
+  // Total real do grupo; a lista é uma página (teto 50) — onda 314B.
+  totalMembersCount?: number;
   canManageRoles: boolean;
+  canViewMembers: boolean;
   currentProfileId?: string;
   onRoleChange: (
     memberProfileId: string,
     role: "admin" | "moderator" | "member",
-  ) => void;
+  ) => Promise<void>;
+  hasMoreMembers: boolean;
+  loadingMoreMembers: boolean;
+  onLoadMoreMembers: () => void;
 }) {
+  // Single-flight por membro: uma segunda mudança enquanto a escrita está
+  // em voo dispararia mutação concorrente para o mesmo membro e a ordem de
+  // conclusão poderia inverter a última escolha do moderador. O erro já é
+  // reportado pelo chamador/hook; aqui só liberamos o select.
+  const [pendingMemberIds, setPendingMemberIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const pendingRef = useRef<Set<string>>(new Set());
+
+  const handleRoleChange = async (
+    memberProfileId: string,
+    role: "admin" | "moderator" | "member",
+  ) => {
+    if (pendingRef.current.has(memberProfileId)) return;
+    pendingRef.current.add(memberProfileId);
+    setPendingMemberIds(new Set(pendingRef.current));
+    try {
+      await onRoleChange(memberProfileId, role);
+    } catch {
+      // Falha já exibida pelo chamador; sem rejeição solta nem sucesso falso.
+    } finally {
+      pendingRef.current.delete(memberProfileId);
+      setPendingMemberIds(new Set(pendingRef.current));
+    }
+  };
+  if (!canViewMembers) {
+    return (
+      <div className="space-y-2 px-4 py-4 text-foreground">
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          A lista de membros é visível apenas para membros deste grupo.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2 px-4 py-4 text-foreground">
       <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        Membros ({members.length})
+        Membros ({Math.max(totalMembersCount ?? 0, members.length)})
       </h3>
       {members.map((member) => (
         <div
@@ -56,8 +103,9 @@ export function GrupoDetailMembersPanel({
             {canManageRoles && member.member_profile_id !== currentProfileId ? (
               <select
                 value={member.role || "member"}
+                disabled={pendingMemberIds.has(member.member_profile_id)}
                 onChange={(event) =>
-                  onRoleChange(
+                  void handleRoleChange(
                     member.member_profile_id,
                     event.target.value as "admin" | "moderator" | "member",
                   )
@@ -77,6 +125,22 @@ export function GrupoDetailMembersPanel({
         <p className="py-8 text-center text-sm text-muted-foreground">
           Nenhum membro ainda
         </p>
+      ) : null}
+      {hasMoreMembers ? (
+        <div className="space-y-2 py-3 text-center">
+          <p className="text-xs text-muted-foreground">
+            Mostrando os {members.length} membros mais antigos. Há mais
+            membros neste grupo.
+          </p>
+          <button
+            type="button"
+            onClick={onLoadMoreMembers}
+            disabled={loadingMoreMembers}
+            className="rounded-lg border border-input bg-background px-3 py-1.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-muted disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {loadingMoreMembers ? "Carregando…" : "Carregar mais membros"}
+          </button>
+        </div>
       ) : null}
     </div>
   );

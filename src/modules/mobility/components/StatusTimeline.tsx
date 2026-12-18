@@ -7,6 +7,7 @@ import { RIDE_STATE, type RideState } from "@/core/mobility/core/RideStateMachin
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "@/shared/utils/dateLocale";
 import {
+  AlertCircle,
   Car,
   CheckCircle2,
   FileText,
@@ -38,6 +39,35 @@ const PASSENGER_RIDE_TIMELINE: readonly RideState[] = [
   RIDE_STATE.IN_PROGRESS,
   RIDE_STATE.COMPLETED,
 ];
+
+/**
+ * Estados canônicos fora da linha do passageiro (terminais sem cancelamento e
+ * fluxo de entrega): nunca viram etapas pendentes de passageiro nem progresso
+ * inventado — só o estado provado, com as etapas que o timestamp comprova.
+ */
+const OUT_OF_TIMELINE_LABELS: Partial<Record<RideState, string>> = {
+  [RIDE_STATE.EXPIRED]: "Expirada sem motorista",
+  [RIDE_STATE.FAILED]: "Corrida falhou",
+  [RIDE_STATE.FAILED_DELIVERY]: "Entrega falhou",
+  [RIDE_STATE.DELIVERED]: "Entregue",
+  [RIDE_STATE.PICKUP_CONFIRMED]: "Coleta confirmada",
+  [RIDE_STATE.IN_DELIVERY]: "Entrega em andamento",
+};
+
+const FAILURE_STATES = new Set<RideState>([
+  RIDE_STATE.EXPIRED,
+  RIDE_STATE.FAILED,
+  RIDE_STATE.FAILED_DELIVERY,
+]);
+
+/** Timestamp só é prova se for data válida e já ocorrida (tolerância de relógio). */
+function provenTimestamp(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  if (date.getTime() > Date.now() + 5 * 60 * 1000) return null;
+  return date;
+}
 
 export function StatusTimeline({ ride }: StatusTimelineProps) {
   const currentState = toCanonicalRideState(ride.status);
@@ -94,21 +124,33 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
     },
   ];
 
+  const cancelled = isCancelledRideStatus(ride.status);
+  // Estado fora da linha (terminal/entrega/desconhecido): o status é a prova;
+  // timestamp de etapa futura não conclui etapa quando o estado atual, dentro
+  // da linha, ainda não a alcançou (linha inconsistente não vira sucesso).
+  const outsideTimeline = currentIndex < 0;
+
   const steps = definitions.map((step, index) => {
     const current = currentState === step.status;
+    const timestampDate = provenTimestamp(step.timestamp);
     const completed =
       !current &&
       (currentState === RIDE_STATE.COMPLETED ||
         (currentIndex >= 0 && currentIndex > index) ||
-        Boolean(step.timestamp));
+        (outsideTimeline && timestampDate !== null));
 
-    return { ...step, completed, current };
+    return { ...step, completed, current, timestampDate };
   });
 
-  const cancelled = isCancelledRideStatus(ride.status);
-  const relevantSteps = cancelled
+  const relevantSteps = outsideTimeline
     ? steps.filter((step) => step.completed || step.current)
     : steps;
+  const outsideLabel = cancelled
+    ? null
+    : currentState
+      ? (OUT_OF_TIMELINE_LABELS[currentState] ?? null)
+      : "Status em atualização";
+  const cancelledAt = provenTimestamp(ride.cancelled_at);
 
   return (
     <div className="space-y-4">
@@ -149,9 +191,9 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
               >
                 {step.label}
               </p>
-              {step.timestamp && (
+              {step.timestampDate && (
                 <p className="text-xs text-gray-500">
-                  {formatDistanceToNow(new Date(step.timestamp), {
+                  {formatDistanceToNow(step.timestampDate, {
                     addSuffix: true,
                     locale: ptBR,
                   })}
@@ -165,6 +207,25 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
         </div>
       ))}
 
+      {outsideLabel && (
+        <div className="flex gap-3" role="status">
+          <div
+            className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm ${
+              currentState && FAILURE_STATES.has(currentState)
+                ? "border-red-500 bg-red-50"
+                : "border-gray-300 bg-gray-50"
+            }`}
+          >
+            {currentState && FAILURE_STATES.has(currentState) ? (
+              <XCircle className="h-4 w-4 text-red-600" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-4 w-4 text-gray-600" aria-hidden="true" />
+            )}
+          </div>
+          <p className="font-medium text-gray-900">{outsideLabel}</p>
+        </div>
+      )}
+
       {cancelled && (
         <div className="flex gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-red-500 bg-red-50 text-sm">
@@ -172,9 +233,9 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
           </div>
           <div className="flex-1">
             <p className="font-medium text-red-600">Cancelada</p>
-            {ride.cancelled_at && (
+            {cancelledAt && (
               <p className="text-xs text-gray-500">
-                {formatDistanceToNow(new Date(ride.cancelled_at), {
+                {formatDistanceToNow(cancelledAt, {
                   addSuffix: true,
                   locale: ptBR,
                 })}

@@ -93,7 +93,7 @@ describe("CommunityQAService — erro != vazio/não-encontrado (onda 286B)", () 
     await expect(CommunityQAService.getAnswersByQuestionId("q1")).rejects.toEqual(dbError);
 
     state.answers = { data: [], error: null };
-    await expect(CommunityQAService.getAnswersByQuestionId("q1")).resolves.toEqual([]);
+    await expect(CommunityQAService.getAnswersByQuestionId("q1")).resolves.toEqual({ items: [], hasMore: false });
   });
 
   it("getAnswersByQuestionId: erro na subleitura de likes não finge liked=false", async () => {

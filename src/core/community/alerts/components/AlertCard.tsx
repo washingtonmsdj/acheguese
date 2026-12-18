@@ -86,8 +86,8 @@ export function AlertCard({ alert, onSeeGuidelines }: AlertCardProps) {
           <span className="rounded-full bg-territory-raised px-2 py-0.5 text-xs text-territory-muted">
             Atualizado {alert.edit_count}×
           </span>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       <p className="flex items-center gap-1 text-xs text-territory-muted">
         <Clock className="h-3 w-3" aria-hidden="true" />

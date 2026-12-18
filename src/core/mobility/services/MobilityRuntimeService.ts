@@ -298,14 +298,25 @@ class MobilityServiceInstance {
   }
 
   async getDriverEarnings(driverProfileId: string, days = 30): Promise<number> {
-    // Erro propaga (onda291b): 0 afirmava "ganhou R$ 0 em 30 dias" a
-    // partir de falha de leitura; o DriverProfilePage ja mostra
-    // "Nao informado" quando a query de metricas falha.
-    const since = new Date();
-    since.setDate(since.getDate() - days);
-    return DriverEarningsReadService.total(driverProfileId, {
-      sinceIso: since.toISOString(),
-    });
+    // Erro de leitura não é R$ 0: propaga (a página mostra "Nao informado",
+    // nunca zero inventado). Zero provado continua 0. Identidade em branco
+    // e janela não provada recusam antes do broker.
+    if (typeof driverProfileId !== "string" || driverProfileId.trim().length === 0) {
+      throw new Error("getDriverEarnings requires a proven driver profile id");
+    }
+    if (typeof days !== "number" || !Number.isFinite(days) || days <= 0) {
+      throw new Error("getDriverEarnings requires a proven positive day window");
+    }
+    try {
+      const since = new Date();
+      since.setDate(since.getDate() - days);
+      return await DriverEarningsReadService.total(driverProfileId, {
+        sinceIso: since.toISOString(),
+      });
+    } catch (error) {
+      logger.error("mobilityService.getDriverEarnings", error as Error);
+      throw error;
+    }
   }
 
 }

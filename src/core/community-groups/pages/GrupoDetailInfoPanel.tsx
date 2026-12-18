@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   Copy,
@@ -19,7 +19,6 @@ import {
 } from "@/core/community-groups/hooks/useGroupQueries";
 import type { GroupMessageReportStatus } from "@/core/community-groups/types";
 import {
-  DEFAULT_GROUP_RULES,
   GROUP_CAPABILITY_LABELS,
   getGroupCategory,
 } from "@/shared/constants/groupTaxonomy";
@@ -88,28 +87,58 @@ const REPORT_STATUS_LABELS: Record<string, string> = {
   dismissed: "Dispensada",
 };
 
-export function GrupoDetailInfoPanel({
+// Página da leitura de denúncias (limit do serviço) e tamanho do lote exibido.
+const REPORTS_FETCH_LIMIT = 50;
+const REPORTS_VISIBLE_STEP = 8;
+
+const REPORT_EMPTY_LABELS: Record<ReportFilter, string> = {
+  pending: "Nenhuma denúncia pendente.",
+  reviewing: "Nenhuma denúncia em análise.",
+  resolved: "Nenhuma denúncia resolvida.",
+  dismissed: "Nenhuma denúncia dispensada.",
+  all: "Sem denúncias no momento.",
+};
+
+interface GrupoDetailInfoPanelProps {
+  groupId?: string;
+  viewerProfileId?: string;
+  group: GroupInfoPanelGroup;
+  membersCount: number;
+  canModerate: boolean;
+  onCopyShareLink: () => void;
+}
+
+// O filtro e a seleção da fila de denúncias pertencem ao grupo e à conta
+// que os escolheu: trocar de grupo (mesma rota, instância preservada pelo
+// router) ou de perfil ativo remonta o painel e zera esse estado, em vez de
+// abrir o grupo/conta seguinte já filtrado ou com o detalhe anterior aberto.
+export function GrupoDetailInfoPanel(props: GrupoDetailInfoPanelProps) {
+  return (
+    <GrupoDetailInfoPanelInner
+      key={`${props.groupId ?? ""}:${props.viewerProfileId ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+function GrupoDetailInfoPanelInner({
   groupId,
   group,
   membersCount,
   canModerate,
   onCopyShareLink,
-}: {
-  groupId?: string;
-  group: GroupInfoPanelGroup;
-  membersCount: number;
-  canModerate: boolean;
-  onCopyShareLink: () => void;
-}) {
+}: GrupoDetailInfoPanelProps) {
   const [reportFilter, setReportFilter] = useState<ReportFilter>("pending");
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const categoryInfo = getGroupCategory(group.category || "geral");
   const {
-    data: messageReports = [],
+    data: reportsPage,
     isLoading: reportsLoading,
     isError: reportsError,
     refetch: refetchReports,
   } = useGroupMessageReports(groupId, canModerate);
+  const messageReports = reportsPage?.items ?? [];
+  const reportsHasMore = reportsPage?.hasMore ?? false;
   const updateReportStatusMutation = useUpdateGroupMessageReportStatus();
   const typedReports = messageReports as GroupMessageReportItem[];
   const pendingReportsCount = typedReports.filter(
@@ -120,7 +149,9 @@ export function GrupoDetailInfoPanel({
   );
   const selectedReport =
     filteredReports.find((report) => report.id === selectedReportId) || null;
-  const ruleLines = (group.rules || DEFAULT_GROUP_RULES.join("\n"))
+  // Sem regras gravadas (null/vazio) o grupo não tem regras próprias:
+  // o padrão de criação é só sugestão editável, nunca regra vigente.
+  const ruleLines = (group.rules ?? "")
     .split("\n")
     .map((rule) => rule.trim())
     .filter(Boolean);
@@ -265,6 +296,7 @@ export function GrupoDetailInfoPanel({
             messageReports={typedReports}
             filteredReports={filteredReports}
             pendingReportsCount={pendingReportsCount}
+            hasMore={reportsHasMore}
             reportFilter={reportFilter}
             selectedReport={selectedReport}
             selectedReportId={selectedReportId}
@@ -292,6 +324,11 @@ export function GrupoDetailInfoPanel({
           <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-foreground">Regras e moderação</h3>
         </div>
+        {ruleLines.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Este grupo não definiu regras próprias.
+          </p>
+        ) : null}
         <ol className="space-y-2">
           {ruleLines.map((rule, index) => (
             <li
@@ -357,6 +394,7 @@ function ModerationReports({
   messageReports,
   filteredReports,
   pendingReportsCount,
+  hasMore,
   reportFilter,
   selectedReport,
   selectedReportId,
@@ -370,6 +408,7 @@ function ModerationReports({
   messageReports: GroupMessageReportItem[];
   filteredReports: GroupMessageReportItem[];
   pendingReportsCount: number;
+  hasMore: boolean;
   reportFilter: ReportFilter;
   selectedReport: GroupMessageReportItem | null;
   selectedReportId: string | null;
@@ -383,6 +422,14 @@ function ModerationReports({
   isError: boolean;
   onRetry: () => void;
 }) {
+  const [visibleCount, setVisibleCount] = useState(REPORTS_VISIBLE_STEP);
+  useEffect(() => {
+    setVisibleCount(REPORTS_VISIBLE_STEP);
+  }, [reportFilter]);
+  const visibleReports = filteredReports.slice(0, visibleCount);
+  const hiddenCount = filteredReports.length - visibleReports.length;
+  const otherStatusCount = messageReports.length - filteredReports.length;
+
   // Erro/carregando nunca afirmam fila vazia: contagem e "sem denúncias"
   // só existem depois de uma leitura bem-sucedida.
   if (isLoading || isError) {
@@ -416,7 +463,9 @@ function ModerationReports({
           Fila de moderação
         </span>
         <span className="text-right text-sm text-warning">
-          {pendingReportsCount} denúncia(s) pendente(s)
+          {hasMore
+            ? `${pendingReportsCount} denúncia(s) pendente(s) entre as 50 mais recentes — pode haver mais`
+            : `${pendingReportsCount} denúncia(s) pendente(s)`}
         </span>
       </div>
 
@@ -424,7 +473,9 @@ function ModerationReports({
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">Denúncias recentes</p>
           <span className="text-xs text-muted-foreground">
-            {messageReports.length} no total
+            {hasMore
+              ? `${messageReports.length} mais recentes — há mais denúncias além destas`
+              : `${messageReports.length} no total`}
           </span>
         </div>
 
@@ -448,7 +499,7 @@ function ModerationReports({
         </div>
 
         <div className="space-y-2">
-          {filteredReports.slice(0, 8).map((report) => (
+          {visibleReports.map((report) => (
             <div
               key={report.id}
               className={cn(
@@ -490,8 +541,41 @@ function ModerationReports({
               </div>
             </div>
           ))}
+          {filteredReports.length > 8 ? (
+            <p className="text-xs text-muted-foreground">
+              Mostrando 8 de {filteredReports.length} denúncia(s) deste filtro
+              {hasMore ? " entre as 50 mais recentes" : ""}.
+            </p>
+          ) : null}
           {filteredReports.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Sem denúncias no momento.</p>
+            <p className="text-xs text-muted-foreground">
+              {messageReports.length === 0
+                ? "Sem denúncias no momento."
+                : `${REPORT_EMPTY_LABELS[reportFilter]} Há ${otherStatusCount} denúncia(s) em outros status.`}
+            </p>
+          ) : null}
+          {hiddenCount > 0 ? (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="text-xs text-muted-foreground">
+                Mostrando {visibleReports.length} de {filteredReports.length}{" "}
+                denúncia(s) neste filtro.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleCount((count) => count + REPORTS_VISIBLE_STEP)
+                }
+                className="shrink-0 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Mostrar mais
+              </button>
+            </div>
+          ) : null}
+          {messageReports.length >= REPORTS_FETCH_LIMIT ? (
+            <p className="pt-1 text-xs text-muted-foreground">
+              A fila mostra apenas as {REPORTS_FETCH_LIMIT} denúncias mais
+              recentes do grupo.
+            </p>
           ) : null}
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -104,18 +104,14 @@ export function CreateRideModal({
   const [seats, setSeats] = useState("1");
   const [trustPreference, setTrustPreference] = useState<TrustPreference>("qualquer");
   const [submitting, setSubmitting] = useState(false);
+  // Guarda sincrona: o estado `submitting` so desabilita o botao apos o
+  // render; duplo clique/Enter no mesmo tick criaria enderecos e corrida
+  // duplicados.
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (open) setType(initialType);
   }, [initialType, open]);
-
-  useEffect(() => {
-    if (type !== "agendada" && !departureTime) {
-      const now = new Date();
-      now.setMinutes(now.getMinutes() + 5);
-      setDepartureTime(now.toISOString().slice(0, 16));
-    }
-  }, [type, departureTime]);
 
   const inferLocationId = useCallback(
     (info: ReturnType<typeof geocodingService.extractLocationInfo>): string | undefined =>
@@ -207,6 +203,9 @@ export function CreateRideModal({
         accuracy: result.coords.accuracy,
       };
       setOriginCoords(coords);
+      // GPS capturado e a origem escolhida agora: ponto de embarque
+      // selecionado antes nao pode continuar vencendo em silencio.
+      setSelectedPoint(null);
 
       const reverseResult = await geocodingService.reverseGeocode(
         coords.latitude,
@@ -267,14 +266,43 @@ export function CreateRideModal({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current) return;
 
     const finalOrigin = selectedPoint
       ? `${selectedPoint.name} - ${selectedPoint.address}`
       : origin;
 
-    if (!finalOrigin.trim() || !destination.trim()) return;
-    if (type === "agendada" && !departureTime) return;
+    if (!finalOrigin.trim() || !destination.trim()) {
+      toast.error("Informe a origem e o destino da corrida.");
+      return;
+    }
 
+    // Saida fail-closed: agendada exige data valida e futura; viagem/
+    // compartilhada saem agora (no submit), nunca de um campo escondido
+    // preenchido na abertura do modal (velho e deslocado pelo fuso).
+    const now = new Date();
+    let departure = now;
+    if (type === "agendada") {
+      departure = new Date(departureTime);
+      if (!departureTime || Number.isNaN(departure.getTime()) || departure <= now) {
+        toast.error("Informe uma data e hora futura para a corrida agendada.");
+        return;
+      }
+    }
+
+    // Vagas fail-closed no limite da UI (1-4): parseInt cru enviava
+    // 99/0/-1 e NaN (campo vazio) como available_seats.
+    let availableSeats: number | undefined;
+    if (type === "carona_compartilhada") {
+      const parsedSeats = Number(seats);
+      if (!Number.isInteger(parsedSeats) || parsedSeats < 1 || parsedSeats > 4) {
+        toast.error("Informe de 1 a 4 vagas para compartilhar.");
+        return;
+      }
+      availableSeats = parsedSeats;
+    }
+
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       let resolvedOriginCoords = originCoords;
@@ -314,12 +342,11 @@ export function CreateRideModal({
       await onSubmit({
         origin: finalOrigin,
         destination,
-        departure_time: new Date(departureTime || Date.now()).toISOString(),
+        departure_time: departure.toISOString(),
         type,
         payment_method: paymentMethod,
         observation: combinedObservation || undefined,
-        available_seats:
-          type === "carona_compartilhada" ? Number.parseInt(seats, 10) : undefined,
+        available_seats: availableSeats,
         origin_lat: resolvedOriginCoords.latitude,
         origin_lng: resolvedOriginCoords.longitude,
         destination_lat: resolvedDestinationCoords.latitude,
@@ -339,6 +366,7 @@ export function CreateRideModal({
         getFriendlyErrorMessage(error, "Erro ao criar corrida. Tente novamente."),
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -380,7 +408,7 @@ export function CreateRideModal({
             </Button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="grid grid-cols-3 gap-2">
               {rideTypeOptions.map((option) => (
                 <button
@@ -428,6 +456,9 @@ export function CreateRideModal({
                     setOrigin(event.target.value);
                     setOriginCoords(null);
                     setOriginLocationId("");
+                    // Origem digitada vence o ponto: sem limpar, o submit
+                    // ignorava o texto e usava o ponto antigo em silencio.
+                    setSelectedPoint(null);
                   }}
                   onBlur={() => {
                     if (!selectedPoint && origin.trim() && !originCoords) {
@@ -436,7 +467,7 @@ export function CreateRideModal({
                   }}
                   placeholder={loadingOriginGps ? "Obtendo localização..." : "Digite o endereço de origem"}
                   className="bg-secondary/50 border-border text-foreground placeholder:text-muted-foreground pr-20"
-                  required
+                  required={!selectedPoint}
                   disabled={loadingOriginGps || geocodingOrigin}
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -450,6 +481,7 @@ export function CreateRideModal({
                         setOrigin("");
                         setOriginCoords(null);
                         setOriginLocationId("");
+                        setSelectedPoint(null);
                       }}
                       className="text-muted-foreground hover:text-foreground"
                       aria-label="Limpar origem"

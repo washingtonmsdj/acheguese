@@ -73,14 +73,19 @@ export default function CriarMotoristaPage() {
     },
   });
 
-  const handleSubmit = (input: Parameters<typeof createDriver>[0]) => {
-    // ✅ Adicionar capacidades baseadas no tipo
+  const handleSubmit = (
+    input: Parameters<typeof createDriver>[0],
+    documents: Parameters<typeof createDriver>[1],
+  ) => {
+    // Adicionar capacidades baseadas no tipo. Os documentos (CNH/CRLV)
+    // seguem junto: sem repassá-los o perfil era criado e o sucesso
+    // anunciado sem upload nem solicitação de verificação.
     const enhancedInput = {
       ...input,
       bio: config.bio(input.city),
       capabilities: config.capabilities,
     };
-    createDriver(enhancedInput);
+    createDriver(enhancedInput, documents);
   };
 
   return (

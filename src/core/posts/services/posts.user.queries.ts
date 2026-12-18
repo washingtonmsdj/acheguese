@@ -73,7 +73,7 @@ export async function getPostUserInteractions(
             .eq("post_id", postId)
             .eq("liker_profile_id", profileId)
             .maybeSingle()
-        : Promise.resolve({ data: null }),
+        : Promise.resolve({ data: null, error: null }),
       profileId
         ? supabase
             .from("saved_posts_new")
@@ -81,7 +81,7 @@ export async function getPostUserInteractions(
             .eq("post_id", postId)
             .eq("saver_profile_id", profileId)
             .maybeSingle()
-        : Promise.resolve({ data: null }),
+        : Promise.resolve({ data: null, error: null }),
     ]);
 
     // Erro != nao-curtido/nao-salvo (onda 288B): o .error das duas
@@ -104,7 +104,6 @@ export async function getPostUserInteractions(
     };
   } catch (error) {
     if (error instanceof PostError) throw error;
-
     trackError(error as Error, {
       component: "posts.queries",
       action: "getPostUserInteractions",

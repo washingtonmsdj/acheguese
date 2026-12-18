@@ -114,13 +114,19 @@ export default function PassageiroPage() {
     setCancelDialogOpen(true);
   };
 
-  const handleCancelRide = async (reason: string) => {
-    if (!rideToCancel) return;
-    const success = await cancelRide(rideToCancel.id, reason);
+  const handleCancelRide = async (
+    rideId: string,
+    reason: string,
+  ): Promise<boolean> => {
+    // Identidade provada + sucesso provado: divergência/falha resolve
+    // `false` e o diálogo permanece aberto com o motivo para retentar.
+    if (!rideToCancel || rideToCancel.id !== rideId) return false;
+    const success = await cancelRide(rideId, reason);
     if (success) {
       setCancelDialogOpen(false);
       setRideToCancel(null);
     }
+    return success;
   };
 
   const stats = {

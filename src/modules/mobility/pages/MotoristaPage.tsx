@@ -352,7 +352,9 @@ function PageHeader({
               <div className="flex items-center gap-1">
                 <Star className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
                 <span className="text-sm font-bold">
-                  {hook.driverStats.avgRating.toFixed(1)}
+                  {hook.driverStats.avgRating === null
+                    ? "—"
+                    : hook.driverStats.avgRating.toFixed(1)}
                 </span>
               </div>
               <span className="text-xs text-muted-foreground">estrelas</span>
@@ -368,7 +370,9 @@ function PageHeader({
               <div className="flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
                 <span className="text-sm font-bold">
-                  {hook.driverStats.acceptanceRate}%
+                  {hook.driverStats.acceptanceRate === null
+                    ? "—"
+                    : `${hook.driverStats.acceptanceRate}%`}
                 </span>
               </div>
               <span className="text-xs text-muted-foreground">OK</span>

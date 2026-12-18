@@ -19,6 +19,11 @@ import { RIDE_STATE } from "@/core/mobility/core/RideStateMachine";
 import { logger } from "@/shared/utils/logger";
 import { RIDE_STATUS, TIMEOUTS } from "@/core/mobility/constants";
 import { RideRatingService } from "@/core/mobility/services/RideRatingService";
+import { resolveDriverDashboardStats } from "@/core/mobility/hooks/driverDashboardStats";
+import {
+  assertValidRideRating,
+  assertValidRideSubRating,
+} from "@/core/mobility/services/rideRating";
 
 interface MobilityRide {
   id: string;
@@ -84,11 +89,6 @@ function sumRideAmounts(
 
 function isPayableRide(ride: MobilityRide): boolean {
   return ride.status === RIDE_STATE.COMPLETED;
-}
-
-function clampRating(value: number): number {
-  if (!Number.isFinite(value)) return 5;
-  return Math.max(1, Math.min(5, Math.round(value)));
 }
 
 export function useDriverDashboardBase({
@@ -373,16 +373,13 @@ export function useDriverDashboardBase({
     total: sumRideAmounts(payableCompletedByMe),
   };
 
-  const driverStats = {
-    avgRating: driverData?.rating ?? 5.0,
-    totalRides: driverData?.total_rides ?? completedByMe.length,
-    acceptanceRate: driverData?.acceptance_rate ?? 100,
-    completedRides: driverData?.total_rides_completed ?? payableCompletedByMe.length,
-    cancelledRides:
-      driverData?.total_rides_cancelled ??
-      rides.filter((ride) => isCancelledRideStatus(ride.status)).length,
-    onlineHoursToday: 0,
-  };
+  const driverStats = resolveDriverDashboardStats(driverData, {
+    completedCount: completedByMe.length,
+    payableCompletedCount: payableCompletedByMe.length,
+    cancelledCount: rides.filter((ride) =>
+      isCancelledRideStatus(ride.status),
+    ).length,
+  });
 
   const handleGoBack = useCallback(
     () => navigate(mobilityUrls.home),
@@ -511,79 +508,108 @@ export function useDriverDashboardBase({
     setCancelDialogOpen(true);
   }, []);
 
-  const handleCompleteRide = useCallback(async () => {
-    if (!rideToComplete || !driverProfileId) {
+  const handleCompleteRide = useCallback(
+    async (rideId: string): Promise<boolean> => {
+      // Identidade provada: conclui só a corrida exibida no diálogo.
+      if (!rideToComplete || rideToComplete.id !== rideId) {
+        toast.error("Corrida nao encontrada");
+        return false;
+      }
       if (!driverProfileId) {
         toast.error("Perfil de motorista nao encontrado");
-      }
-      return;
-    }
-
-    setActionsLoading(true);
-    try {
-      const result = await RideOperationalService.completeRide(
-        rideToComplete.id,
-        driverProfileId,
-      );
-      if (!result.success) {
-        throw new Error(result.error || "Ride completion was not applied");
+        return false;
       }
 
-      setCompleteDialogOpen(false);
-      setRideToRate(rideToComplete);
-      setRatePassengerOpen(true);
-      await refetchDashboard();
-      toast.success("Corrida finalizada!");
-    } catch (error) {
-      logger.error("useDriverDashboardBase.completeRide", error as Error, {
-        rideId: rideToComplete.id,
-        driverProfileId,
-      });
-      toast.error("Erro ao finalizar");
-    } finally {
-      setActionsLoading(false);
-    }
-  }, [driverProfileId, refetchDashboard, rideToComplete]);
+      setActionsLoading(true);
+      try {
+        const result = await RideOperationalService.completeRide(
+          rideToComplete.id,
+          driverProfileId,
+        );
+        if (!result.success) {
+          throw new Error(result.error || "Ride completion was not applied");
+        }
 
-  const handleCancelRide = useCallback(async (reason: string) => {
-    if (!rideToCancel || !driverProfileId) {
+        setCompleteDialogOpen(false);
+        setRideToRate(rideToComplete);
+        setRatePassengerOpen(true);
+        await refetchDashboard();
+        toast.success("Corrida finalizada!");
+        return true;
+      } catch (error) {
+        logger.error("useDriverDashboardBase.completeRide", error as Error, {
+          rideId: rideToComplete.id,
+          driverProfileId,
+        });
+        toast.error("Erro ao finalizar");
+        return false;
+      } finally {
+        setActionsLoading(false);
+      }
+    },
+    [driverProfileId, refetchDashboard, rideToComplete],
+  );
+
+  const handleCancelRide = useCallback(
+    async (rideId: string, reason: string): Promise<boolean> => {
+      // Identidade provada: cancela só a corrida exibida no diálogo, nunca
+      // um estado obsoleto/divergente. Falha resolve `false` (diálogo aberto).
+      if (!rideToCancel || rideToCancel.id !== rideId) {
+        toast.error("Corrida nao encontrada");
+        return false;
+      }
       if (!driverProfileId) {
         toast.error("Perfil de motorista nao encontrado");
-      }
-      return;
-    }
-
-    setActionsLoading(true);
-    try {
-      const result = await RideOperationalService.cancelRide({
-        rideId: rideToCancel.id,
-        cancelledBy: "driver",
-        profileId: driverProfileId,
-        reason,
-      });
-      if (!result.success) {
-        throw new Error(result.error || "Ride cancellation was not applied");
+        return false;
       }
 
-      setCancelDialogOpen(false);
-      await refetchDashboard();
-      toast.success("Corrida cancelada");
-    } catch (error) {
-      logger.error("useDriverDashboardBase.cancelRide", error as Error, {
-        rideId: rideToCancel.id,
-        driverProfileId,
-      });
-      toast.error("Erro ao cancelar");
-    } finally {
-      setActionsLoading(false);
-    }
-  }, [driverProfileId, refetchDashboard, rideToCancel]);
+      setActionsLoading(true);
+      try {
+        const result = await RideOperationalService.cancelRide({
+          rideId,
+          cancelledBy: "driver",
+          profileId: driverProfileId,
+          reason,
+        });
+        if (!result.success) {
+          throw new Error(result.error || "Ride cancellation was not applied");
+        }
+
+        setCancelDialogOpen(false);
+        // Cancelamento já provado: falha de refetch não o desfaz nem deve
+        // manter o diálogo aberto convidando a cancelar de novo.
+        try {
+          await refetchDashboard();
+        } catch (refetchError) {
+          logger.error(
+            "useDriverDashboardBase.cancelRide.refetch",
+            refetchError as Error,
+            { rideId, driverProfileId },
+          );
+        }
+        toast.success("Corrida cancelada");
+        return true;
+      } catch (error) {
+        logger.error("useDriverDashboardBase.cancelRide", error as Error, {
+          rideId,
+          driverProfileId,
+        });
+        toast.error("Erro ao cancelar");
+        return false;
+      } finally {
+        setActionsLoading(false);
+      }
+    },
+    [driverProfileId, refetchDashboard, rideToCancel],
+  );
 
   const handleRatePassenger = useCallback(
     async (ratingPayload: unknown) => {
       if (!rideToRate?.id || !driverProfileId) {
-        setRatePassengerOpen(false);
-        return;
+        // Sem corrida/motorista provados nao ha sucesso silencioso nem
+        // fechamento como se tivesse enviado: o dialog recebe o erro,
+        // permanece aberto e mostra a falha.
+        throw new Error("Corrida ou perfil de motorista nao identificados.");
       }
 
       const typedPayload = ratingPayload as {
@@ -594,10 +620,22 @@ export function useDriverDashboardBase({
         comment?: string;
       };
 
-      const rating = clampRating(typedPayload?.rating ?? 5);
-      const behavior = clampRating(typedPayload?.behavior_rating ?? rating);
-      const punctuality = clampRating(typedPayload?.punctuality_rating ?? rating);
-      const payment = clampRating(typedPayload?.payment_rating ?? rating);
+      // Sem clamp inventado: nota ausente/NaN/fora de 1-5 nao vira 5
+      // nem copia da nota geral; sub-nota ausente e ausencia (null).
+      // O juiz e o mesmo do servico (rideRating, SSOT da escrita).
+      const rating = assertValidRideRating(typedPayload?.rating);
+      const behavior = assertValidRideSubRating(
+        typedPayload?.behavior_rating,
+        "comportamento",
+      );
+      const punctuality = assertValidRideSubRating(
+        typedPayload?.punctuality_rating,
+        "pontualidade",
+      );
+      const payment = assertValidRideSubRating(
+        typedPayload?.payment_rating,
+        "pagamento",
+      );
       const comment = (typedPayload?.comment || "").trim();
       try {
         await RideRatingService.upsert({
@@ -617,6 +655,9 @@ export function useDriverDashboardBase({
           driverProfileId,
         });
         toast.error("Nao foi possivel enviar a avaliacao.");
+        // Relanca: quem chamou (dialog) nao pode fechar/apagar o
+        // formulario como se o envio tivesse dado certo.
+        throw error;
       }
     },
     [driverProfileId, rideToRate],

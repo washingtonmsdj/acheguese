@@ -106,7 +106,7 @@ function asCommentItem(comment: PendingComment): QueueItem {
   };
 }
 
-function QueueList({
+export function QueueList({
   targetType,
   items,
   total,
@@ -141,12 +141,20 @@ function QueueList({
     );
   }
 
-  // Error with nothing loaded is not an empty queue.
+  // Erro de paginacao/refetch nao apaga a fila ja carregada: com itens,
+  // o erro vira banner sobre a lista; sem itens, estado de erro com retry
+  // (nunca "nenhuma denuncia pendente").
   if (error && items.length === 0) {
     return (
-      <div className="space-y-3 py-10 text-center text-sm text-destructive">
+      <div className="py-10 text-center text-sm text-destructive" role="alert">
         <p>Nao foi possivel carregar a fila de moderacao.</p>
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          onClick={onRetry}
+        >
           Tentar novamente
         </Button>
       </div>
@@ -173,7 +181,7 @@ function QueueList({
             } (total da fila indisponivel)`}
       </p>
       {error ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive" role="alert">
           <span>
             Falha ao atualizar a fila; os itens ja carregados foram mantidos.
           </span>
@@ -542,6 +550,26 @@ export function CommunityContentModerationQueue() {
           Atualizar
         </Button>
       </div>
+
+      {statsQuery.isError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 px-3 py-2 text-sm"
+        >
+          <span>
+            Não foi possível carregar as estatísticas de moderação
+            {stats ? " (mostrando os últimos valores conhecidos)" : ""}.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void statsQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-md border px-3 py-2">

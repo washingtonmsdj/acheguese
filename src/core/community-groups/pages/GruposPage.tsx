@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useGrupos, type GroupSort } from "@/core/community-groups/hooks/useGrupos";
 import { useHomeCommunityHref } from "@/core/routing/hooks/useHomeCommunityHref";
@@ -74,6 +74,7 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
     updateNewGroup,
     handleCreate,
     handleJoin,
+    joiningGroupIds,
   } = useGrupos({
     territoryFilter,
     defaultLocationId,
@@ -91,10 +92,21 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
       : groups.filter((group) => (group.category || "geral") === categoryFilter),
     [categoryFilter, groups],
   );
-  const categoryOptions = useMemo(() => {
-    const used = new Set(groups.map((group) => group.category || "geral"));
-    return GROUP_CATEGORIES.filter((category) => used.has(category.id)).slice(0, 12);
-  }, [groups]);
+  // A taxonomia e a fonte das categorias (SSOT): derivar os chips da pagina
+  // carregada escondia categorias que so existem em paginas seguintes.
+  const categoryOptions = GROUP_CATEGORIES;
+  // O filtro de categoria e aplicado no cliente sobre as paginas carregadas
+  // (a RPC nao recebe categoria). Com paginas restantes, o resultado e
+  // parcial: completar a paginacao antes de afirmar vazio/total.
+  const categoryIncomplete = categoryFilter !== "todos" && hasMore;
+  useEffect(() => {
+    if (categoryIncomplete && !isLoading && !isLoadingMore) {
+      loadMore();
+    }
+  }, [categoryIncomplete, isLoading, isLoadingMore, loadMore, groups.length]);
+  // Contadores derivados da pagina carregada sao piso, nao total, enquanto
+  // houver pagina restante.
+  const formatLoadedCount = (count: number) => (hasMore ? `${count}+` : `${count}`);
   const handleOpenCreateGroup = () => {
     if (!communityAccess.can.create_group) {
       toast.info("Criar grupos exige participacao ativa e residencia verificada nesta comunidade.");
@@ -192,7 +204,7 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
             <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:gap-2 lg:w-[380px]">
               {[
                 { label: "grupos", value: totalCount, icon: Hash },
-                { label: "meus", value: myGroupsCount, icon: Users },
+                { label: "meus", value: formatLoadedCount(myGroupsCount), icon: Users },
               ].map(({ label, value, icon: Icon }) => (
                 <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-black/25 p-2.5 sm:p-3">
                   <Icon className="mb-1.5 h-3.5 w-3.5 text-teal-200 sm:mb-2 sm:h-4 sm:w-4" />
@@ -214,9 +226,10 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
                 />
                 <GruposTabs
                   tab={tab}
-                  onTabChange={setTab}
-                  groupsCount={groups.length}
-                  myGroupsCount={myGroupsCount}
+                  joiningGroupIds={joiningGroupIds}
+              onTabChange={setTab}
+                  groupsCount={tab === "todos" ? totalCount : groups.length}
+                  myGroupsCount={tab === "meus" ? totalCount : myGroupsCount}
                 />
               </div>
               <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -241,7 +254,7 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h2 className="text-xs font-semibold text-white sm:text-sm">Categorias</h2>
-                  <span className="text-xs text-white/55">{visibleGroups.length} visiveis</span>
+                  <span className="text-xs text-white/55">{formatLoadedCount(visibleGroups.length)} visiveis</span>
                 </div>
                 <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2">
                   <div className="flex items-center justify-between gap-1 rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[11px]">
@@ -249,14 +262,14 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
                       <Lock className="h-3.5 w-3.5 text-amber-300" />
                       abertos
                     </span>
-                    <span className="font-semibold text-white">{openGroupsCount}</span>
+                    <span className="font-semibold text-white">{formatLoadedCount(openGroupsCount)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-1 rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[11px]">
                     <span className="inline-flex items-center gap-1 text-white/60">
                       <Users className="h-3.5 w-3.5 text-teal-300" />
                       participando
                     </span>
-                    <span className="font-semibold text-white">{myGroupsCount}</span>
+                    <span className="font-semibold text-white">{formatLoadedCount(myGroupsCount)}</span>
                   </div>
                 </div>
               </div>
@@ -310,15 +323,27 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
               </div>
             ) : null}
 
+            {categoryIncomplete && visibleGroups.length > 0 ? (
+              <p className="text-xs text-white/55">
+                Carregando mais grupos para completar esta categoria…
+              </p>
+            ) : null}
             <GruposList
               groups={visibleGroups.map((group) => ({
                 ...group,
                 members_count: sanitizePostCount(group.members_count),
               }))}
-              isLoading={isLoading}
+              isLoading={isLoading || (categoryIncomplete && visibleGroups.length === 0)}
+              isError={isError}
+              onRetry={() => void refetch()}
               tab={tab}
               getGroupHref={(groupId) => `${communityHref}/grupos/${groupId}`}
-              onJoin={(_e, groupId) => handleJoin(groupId)}
+              onJoin={(_e, groupId) =>
+                handleJoin(
+                  groupId,
+                  groups.find((group) => group.id === groupId)?.join_policy,
+                )
+              }
               onTabChange={setTab}
             />
             {hasMore && (

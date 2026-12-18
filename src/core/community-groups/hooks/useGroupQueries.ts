@@ -1,5 +1,5 @@
 ﻿import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { QUERY_KEYS } from "@/shared/utils/queryClient";
 import { toast } from "sonner";
 import { useSessionContext } from "@/core/session"; // ✅ SSOT - Migrado de useAuth
@@ -10,6 +10,7 @@ import {
   nextLikeCount,
   sanitizePostCount,
 } from "@/shared/utils/postCounts";
+import { friendlyGroupJoinError } from "@/shared/utils/groupJoinPolicy";
 // Hooks are defined below and exported directly
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -17,6 +18,27 @@ function getErrorMessage(error: unknown, fallback: string): string {
     return error.message;
   }
   return fallback;
+}
+
+// Onda 344B: mensagens (com is_liked do perfil ativo) e denúncias do
+// grupo são dados do viewer, não do grupo sozinho. Sem conta+perfil na
+// chave, trocar de conta/perfil na mesma sessão servia o cache do viewer
+// anterior (chat privado e fila de moderação alheios) enquanto a nova
+// leitura carregava — ou para sempre, se ela falhasse. "anon:sem-perfil"
+// preserva a leitura pública sem sessão, em chave própria. As
+// invalidações por prefixo (enviar/editar/excluir/atualizar denúncia)
+// continuam alcançando as chaves escopadas.
+function useGroupViewerKey(): string {
+  const { user, activeProfile } = useSessionContext();
+  const userId = user?.id?.trim() ? user.id.trim() : "anon";
+  const profileId = activeProfile?.id?.trim()
+    ? activeProfile.id.trim()
+    : "sem-perfil";
+  return `${userId}:${profileId}`;
+}
+
+function groupMessagesKey(groupId: string, viewerKey: string) {
+  return [...QUERY_KEYS.community.groupMessages(groupId), viewerKey] as const;
 }
 
 // Types
@@ -39,23 +61,116 @@ interface GroupMessage {
   is_liked?: boolean;
 }
 
+export const GROUP_MESSAGES_PAGE_SIZE = 100;
+
+function sortGroupMessages(messages: GroupMessage[]): GroupMessage[] {
+  return [...messages].sort((left, right) =>
+    left.created_at.localeCompare(right.created_at),
+  );
+}
+
+/**
+ * A página recente (desc, do servidor) é a autoridade sobre o trecho que
+ * cobre; mensagens em cache mais antigas que ela (histórico já carregado via
+ * "carregar anteriores") sobrevivem ao refetch, sem ressuscitar excluídas
+ * dentro do trecho coberto. Página parcial = grupo inteiro, cache substituído.
+ */
+function mergeRecentGroupMessagesPage(
+  recentDesc: GroupMessage[],
+  cached: GroupMessage[] | undefined,
+): GroupMessage[] {
+  const recent = sortGroupMessages(recentDesc);
+  if (!cached?.length || recentDesc.length < GROUP_MESSAGES_PAGE_SIZE) {
+    return recent;
+  }
+  const recentIds = new Set(recent.map((message) => message.id));
+  const oldestRecentAt = recent[0]?.created_at ?? "";
+  const olderCached = cached.filter(
+    (message) =>
+      !recentIds.has(message.id) && message.created_at < oldestRecentAt,
+  );
+  return sortGroupMessages([...olderCached, ...recent]);
+}
+
 export function useGroupMessages(groupId: string | undefined) {
   const queryClient = useQueryClient();
+  const viewerKey = useGroupViewerKey();
+  const [olderExhaustedGroupId, setOlderExhaustedGroupId] = useState<
+    string | null
+  >(null);
+  const [loadingOlderGroupId, setLoadingOlderGroupId] = useState<
+    string | null
+  >(null);
   const query = useQuery({
-    queryKey: QUERY_KEYS.community.groupMessages(groupId || ""),
+    queryKey: groupMessagesKey(groupId || "", viewerKey),
     queryFn: async () => {
       if (!groupId) return [];
 
       const messages = await SocialGroupInteractionsService.getGroupMessages(
         groupId,
-        100,
+        GROUP_MESSAGES_PAGE_SIZE,
         0,
       );
-      return [...(messages as GroupMessage[])].reverse();
+      const cached = queryClient.getQueryData<GroupMessage[]>(
+        QUERY_KEYS.community.groupMessages(groupId),
+      );
+      return mergeRecentGroupMessagesPage(messages as GroupMessage[], cached);
     },
     enabled: !!groupId,
     staleTime: 30 * 1000,
   });
+
+  const hasOlderMessages =
+    !!groupId &&
+    (query.data?.length ?? 0) >= GROUP_MESSAGES_PAGE_SIZE &&
+    olderExhaustedGroupId !== groupId;
+  const isLoadingOlderMessages = loadingOlderGroupId === groupId;
+
+  const loadOlderMessages = useCallback(async () => {
+    if (!groupId || loadingOlderGroupId === groupId) return;
+    const queryKey = QUERY_KEYS.community.groupMessages(groupId);
+    const current = queryClient.getQueryData<GroupMessage[]>(queryKey) ?? [];
+    if (current.length < GROUP_MESSAGES_PAGE_SIZE) return;
+
+    setLoadingOlderGroupId(groupId);
+    try {
+      // Offset = quantas já estão carregadas a partir da mais recente;
+      // realtime/exclusão mantêm o trecho carregado contíguo e o dedupe
+      // abaixo absorve qualquer repetição de borda.
+      const olderDesc =
+        await SocialGroupInteractionsService.getGroupMessages(
+          groupId,
+          GROUP_MESSAGES_PAGE_SIZE,
+          current.length,
+        );
+      if (olderDesc.length < GROUP_MESSAGES_PAGE_SIZE) {
+        setOlderExhaustedGroupId(groupId);
+      }
+      const knownIds = new Set(current.map((message) => message.id));
+      const older = (olderDesc as GroupMessage[]).filter(
+        (message) => !knownIds.has(message.id),
+      );
+      if (older.length > 0) {
+        queryClient.setQueryData<GroupMessage[]>(queryKey, (cached = []) =>
+          sortGroupMessages([
+            ...older.filter(
+              (message) => !cached.some((item) => item.id === message.id),
+            ),
+            ...cached,
+          ]),
+        );
+      }
+    } catch (error: unknown) {
+      // Sem marcar esgotado: o botão continua para tentar de novo.
+      toast.error(
+        getErrorMessage(error, "Não foi possível carregar mensagens anteriores"),
+      );
+    } finally {
+      setLoadingOlderGroupId((currentGroupId) =>
+        currentGroupId === groupId ? null : currentGroupId,
+      );
+    }
+  }, [groupId, loadingOlderGroupId, queryClient]);
 
   useEffect(() => {
     if (!groupId) return;
@@ -65,7 +180,7 @@ export function useGroupMessages(groupId: string | undefined) {
       async ({ eventType, row }) => {
         if (typeof row.id !== "string") return;
 
-        const queryKey = QUERY_KEYS.community.groupMessages(groupId);
+        const queryKey = groupMessagesKey(groupId, viewerKey);
         if (eventType === "DELETE") {
           queryClient.setQueryData<GroupMessage[]>(queryKey, (current = []) =>
             current.filter((message) => message.id !== row.id),
@@ -95,19 +210,22 @@ export function useGroupMessages(groupId: string | undefined) {
             (item) => item.id !== message.id,
           );
 
-          return [...withoutCurrentVersion, message]
-            .sort((left, right) =>
-              left.created_at.localeCompare(right.created_at),
-            )
-            .slice(-100);
+          // Sem corte: mensagem nova não pode descartar o histórico
+          // anterior já carregado pelo usuário.
+          return sortGroupMessages([...withoutCurrentVersion, message]);
         });
       },
     );
 
     return () => subscription.unsubscribe();
-  }, [groupId, queryClient]);
+  }, [groupId, queryClient, viewerKey]);
 
-  return query;
+  return {
+    ...query,
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    loadOlderMessages,
+  };
 }
 
 // Hook for send mensagem
@@ -203,7 +321,7 @@ export function useJoinGroup() {
       toast.success("Você entrou no grupo!");
     },
     onError: (error: unknown) => {
-      toast.error(getErrorMessage(error, "Error entrar no grupo"));
+      toast.error(friendlyGroupJoinError(error));
     },
   });
 }
@@ -353,7 +471,8 @@ export function useReportGroupMessage() {
 
 export function useToggleGroupMessageLike(groupId: string) {
   const queryClient = useQueryClient();
-  const queryKey = QUERY_KEYS.community.groupMessages(groupId);
+  const viewerKey = useGroupViewerKey();
+  const queryKey = groupMessagesKey(groupId, viewerKey);
 
   return useMutation({
     mutationFn: async (messageId: string) => {
@@ -405,10 +524,11 @@ export function useToggleGroupMessageLike(groupId: string) {
 }
 
 export function useGroupMessageReports(groupId: string | undefined, enabled: boolean) {
+  const viewerKey = useGroupViewerKey();
   return useQuery({
-    queryKey: ["group-message-reports", groupId],
+    queryKey: ["group-message-reports", groupId, viewerKey],
     queryFn: async () => {
-      if (!groupId) return [];
+      if (!groupId) return { items: [], hasMore: false };
       return SocialGroupInteractionsService.getGroupMessageReports(groupId);
     },
     enabled: !!groupId && enabled,

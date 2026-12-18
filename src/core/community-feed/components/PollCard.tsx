@@ -178,7 +178,9 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
         ) : hasVoted && !isExpired ? (
           <span className="inline-flex items-center gap-1" style={INLINE_STYLES.textCyan}>
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            Você votou
+            {allowMultipleChoice
+              ? "Você votou — pode votar em outras opções"
+              : "Você votou"}
           </span>
         ) : null}
 

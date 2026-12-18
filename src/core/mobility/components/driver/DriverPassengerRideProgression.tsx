@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Navigation, RefreshCw, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
 
 import { getDriverRideActionAvailability } from "@/core/mobility/core/DriverRideActionPolicy";
@@ -19,7 +19,17 @@ interface DriverPassengerRideProgressionProps {
 }
 
 type VerificationReadState = "idle" | "loading" | "ready" | "error";
-type ActionInFlight = "pickup" | "boarding" | null;
+type ActionKind = "pickup" | "boarding";
+
+/**
+ * Todo o estado local e amarrado ao rideId que o produziu. Trocar de
+ * corrida nunca reaproveita PIN, verificacao, erro ou acao em voo da
+ * corrida anterior, e resposta tardia de outra corrida e descartada.
+ */
+interface RideBound<T> {
+  rideId: string;
+  value: T;
+}
 
 export function DriverPassengerRideProgression({
   rideId,
@@ -28,53 +38,106 @@ export function DriverPassengerRideProgression({
   onStartPickupRoute,
   onConfirmBoarding,
 }: DriverPassengerRideProgressionProps) {
+  const normalizedRideId = typeof rideId === "string" ? rideId.trim() : "";
   const actions = useMemo(
     () => getDriverRideActionAvailability(status),
     [status],
   );
-  const [verificationState, setVerificationState] =
-    useState<VerificationReadState>("idle");
-  const [verification, setVerification] =
-    useState<VerificationStatusSummary | null>(null);
-  const [pin, setPin] = useState("");
-  const [actionInFlight, setActionInFlight] = useState<ActionInFlight>(null);
+  const [verificationEntry, setVerificationEntry] =
+    useState<RideBound<VerificationStatusSummary | null> | null>(null);
+  const [verificationStateEntry, setVerificationStateEntry] =
+    useState<RideBound<VerificationReadState> | null>(null);
+  const [pinEntry, setPinEntry] = useState<RideBound<string> | null>(null);
+  const [actionInFlight, setActionInFlight] =
+    useState<RideBound<ActionKind> | null>(null);
+  const [actionError, setActionError] =
+    useState<RideBound<string> | null>(null);
+
+  const currentRideIdRef = useRef(normalizedRideId);
+  currentRideIdRef.current = normalizedRideId;
+  const loadGenerationRef = useRef(0);
+
+  const verification =
+    verificationEntry?.rideId === normalizedRideId
+      ? verificationEntry.value
+      : null;
+  const verificationState: VerificationReadState =
+    verificationStateEntry?.rideId === normalizedRideId
+      ? verificationStateEntry.value
+      : actions.canConfirmBoarding && normalizedRideId
+        ? "loading"
+        : "idle";
+  const pin = pinEntry?.rideId === normalizedRideId ? pinEntry.value : "";
+  const busyKind =
+    actionInFlight?.rideId === normalizedRideId ? actionInFlight.value : null;
+  const currentActionError =
+    actionError?.rideId === normalizedRideId ? actionError.value : null;
 
   const loadVerification = useCallback(async () => {
-    if (!actions.canConfirmBoarding) {
-      setVerification(null);
-      setVerificationState("idle");
-      setPin("");
+    const targetRideId = normalizedRideId;
+    if (!actions.canConfirmBoarding || !targetRideId) {
+      setVerificationEntry(null);
+      setVerificationStateEntry(null);
+      setPinEntry((current) =>
+        current?.rideId === targetRideId ? null : current,
+      );
       return;
     }
 
-    setVerificationState("loading");
+    const generation = ++loadGenerationRef.current;
+    setVerificationStateEntry({ rideId: targetRideId, value: "loading" });
     const result =
       await OperationalVerificationService.getVerificationStatusSummaryResult(
-        rideId,
+        targetRideId,
       );
 
-    if (!result.success) {
-      setVerification(null);
-      setVerificationState("error");
+    if (
+      generation !== loadGenerationRef.current ||
+      currentRideIdRef.current !== targetRideId
+    ) {
       return;
     }
 
-    setVerification(result.data ?? null);
-    setVerificationState("ready");
-  }, [actions.canConfirmBoarding, rideId]);
+    if (!result.success) {
+      setVerificationEntry({ rideId: targetRideId, value: null });
+      setVerificationStateEntry({ rideId: targetRideId, value: "error" });
+      return;
+    }
+
+    setVerificationEntry({
+      rideId: targetRideId,
+      value: result.data ?? null,
+    });
+    setVerificationStateEntry({ rideId: targetRideId, value: "ready" });
+  }, [actions.canConfirmBoarding, normalizedRideId]);
 
   useEffect(() => {
     void loadVerification();
+    return () => {
+      loadGenerationRef.current += 1;
+    };
   }, [loadVerification]);
 
   const handleStartPickupRoute = async () => {
-    if (!onStartPickupRoute || disabled || actionInFlight) return;
+    if (!onStartPickupRoute || disabled || busyKind || !normalizedRideId) return;
 
-    setActionInFlight("pickup");
+    const targetRideId = normalizedRideId;
+    setActionError(null);
+    setActionInFlight({ rideId: targetRideId, value: "pickup" });
     try {
-      await onStartPickupRoute(rideId);
+      await onStartPickupRoute(targetRideId);
+    } catch {
+      if (currentRideIdRef.current === targetRideId) {
+        setActionError({
+          rideId: targetRideId,
+          value:
+            "Não foi possível iniciar o deslocamento. Tente novamente.",
+        });
+      }
     } finally {
-      setActionInFlight(null);
+      setActionInFlight((current) =>
+        current?.rideId === targetRideId ? null : current,
+      );
     }
   };
 
@@ -82,7 +145,8 @@ export function DriverPassengerRideProgression({
     if (
       !onConfirmBoarding ||
       disabled ||
-      actionInFlight ||
+      busyKind ||
+      !normalizedRideId ||
       verificationState !== "ready"
     ) {
       return;
@@ -93,23 +157,39 @@ export function DriverPassengerRideProgression({
       return;
     }
 
-    setActionInFlight("boarding");
+    const targetRideId = normalizedRideId;
+    const submittedPin = requiresPin ? pin : undefined;
+    setActionError(null);
+    setActionInFlight({ rideId: targetRideId, value: "boarding" });
     try {
-      const applied = await onConfirmBoarding(
-        rideId,
-        requiresPin ? pin : undefined,
-      );
+      const applied = await onConfirmBoarding(targetRideId, submittedPin);
+
+      if (currentRideIdRef.current !== targetRideId) return;
 
       if (applied === false) {
         await loadVerification();
         return;
       }
 
-      setPin("");
+      setPinEntry((current) =>
+        current?.rideId === targetRideId ? null : current,
+      );
+    } catch {
+      if (currentRideIdRef.current === targetRideId) {
+        setActionError({
+          rideId: targetRideId,
+          value:
+            "Não foi possível confirmar o embarque. Confira o PIN e tente novamente.",
+        });
+      }
     } finally {
-      setActionInFlight(null);
+      setActionInFlight((current) =>
+        current?.rideId === targetRideId ? null : current,
+      );
     }
   };
+
+  if (!normalizedRideId) return null;
 
   if (actions.canStartPickupRoute && onStartPickupRoute) {
     return (
@@ -117,14 +197,19 @@ export function DriverPassengerRideProgression({
         <p className="mb-2 text-xs text-muted-foreground">
           Confirme quando iniciar o deslocamento até o passageiro.
         </p>
+        {currentActionError && (
+          <p role="alert" className="mb-2 text-xs text-destructive">
+            {currentActionError}
+          </p>
+        )}
         <Button
           type="button"
           size="sm"
           className="w-full"
-          disabled={disabled || actionInFlight !== null}
+          disabled={disabled || busyKind !== null}
           onClick={handleStartPickupRoute}
         >
-          {actionInFlight === "pickup" ? (
+          {busyKind === "pickup" ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
             <Navigation className="mr-2 h-4 w-4" />
@@ -166,7 +251,7 @@ export function DriverPassengerRideProgression({
           variant="outline"
           size="sm"
           className="mt-3 w-full"
-          disabled={disabled || actionInFlight !== null}
+          disabled={disabled || busyKind !== null}
           onClick={() => void loadVerification()}
         >
           <RefreshCw className="mr-2 h-3.5 w-3.5" />
@@ -205,12 +290,21 @@ export function DriverPassengerRideProgression({
         </div>
       </div>
 
+      {currentActionError && (
+        <p role="alert" className="mt-3 text-xs text-destructive">
+          {currentActionError}
+        </p>
+      )}
+
       {pinRequired && !pinVerified && !attemptsExhausted && (
         <div className="mt-3 space-y-2">
           <Input
             value={pin}
             onChange={(event) =>
-              setPin(event.target.value.replace(/\D/g, "").slice(0, 4))
+              setPinEntry({
+                rideId: normalizedRideId,
+                value: event.target.value.replace(/\D/g, "").slice(0, 4),
+              })
             }
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -218,7 +312,7 @@ export function DriverPassengerRideProgression({
             aria-label="PIN de embarque"
             placeholder="0000"
             className="text-center font-mono text-lg tracking-[0.35em]"
-            disabled={disabled || actionInFlight !== null}
+            disabled={disabled || busyKind !== null}
           />
           {typeof attemptsRemaining === "number" && (
             <p className="text-[11px] text-muted-foreground">
@@ -241,12 +335,12 @@ export function DriverPassengerRideProgression({
           className="mt-3 w-full"
           disabled={
             disabled ||
-            actionInFlight !== null ||
+            busyKind !== null ||
             !pinReady
           }
           onClick={handleConfirmBoarding}
         >
-          {actionInFlight === "boarding" ? (
+          {busyKind === "boarding" ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
             <UserCheck className="mr-2 h-4 w-4" />

@@ -196,13 +196,24 @@ export class SocialGroupInteractionsService {
       const activeProfile =
         await profileService.getRequiredActiveProfile();
 
-      const { error } = await this.db
+      // Sem .select(), RLS filtrando a linha (ou vínculo já inexistente)
+      // devolve error=null e 0 linhas: sucesso falso, a UI afirmaria a
+      // saída com a pessoa ainda no grupo. Confirmar a linha removida,
+      // mesmo padrão de updateGroupMemberRole/deleteGroupMessage.
+      const { data, error } = await this.db
         .from<GroupMemberRow>("group_members_new")
         .delete()
         .eq("group_id", groupId)
-        .eq("member_profile_id", activeProfile.id);
+        .eq("member_profile_id", activeProfile.id)
+        .select("id");
 
       if (error) throw error;
+      if (!data?.length) {
+        return {
+          success: false,
+          error: "Você não é membro deste grupo ou a saída não foi confirmada",
+        };
+      }
 
       return { success: true };
     } catch (error) {
@@ -284,13 +295,51 @@ export class SocialGroupInteractionsService {
   }
 
   /**
+   * Membership do profile ativo num grupo (linha própria, com papel).
+   * Onda 314B: isMember/userRole nunca derivam da página de membros
+   * (limit 50, joined_at asc) — quem entrou depois dos 50 primeiros
+   * virava "não-membro", perdia o papel e o direito de postar.
+   * null só quando a consulta responde sem linha; erro relança
+   * (falha != não-membro, mesmo contrato da 291B).
+   */
+  static async getOwnGroupMembership(
+    groupId: string,
+  ): Promise<{ role: string } | null> {
+    try {
+      assertValidInteractionId(groupId, "Grupo");
+      const activeProfile =
+        await profileService.getRequiredActiveProfile();
+
+      const { data, error } = await this.db
+        .from<Pick<GroupMemberRow, "role">>("group_members_new")
+        .select("role")
+        .eq("group_id", groupId)
+        .eq("member_profile_id", activeProfile.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data ? { role: data.role } : null;
+    } catch (error) {
+      trackError(error as Error, {
+        component: "SocialGroupInteractionsService",
+        action: "getOwnGroupMembership",
+        metadata: { groupId },
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Buscar membros de um grupo
    */
   static async getGroupMembers(
     groupId: string,
     limit = 50,
+    offset = 0,
   ): Promise<GroupMember[]> {
     try {
+      const boundedLimit = boundedInteger(limit, 1, 100);
+      const boundedOffset = boundedInteger(offset, 0, Number.MAX_SAFE_INTEGER);
       const { data, error } = await this.db
         .from<GroupMember>("group_members_new")
         .select(
@@ -301,7 +350,7 @@ export class SocialGroupInteractionsService {
         )
         .eq("group_id", groupId)
         .order("joined_at", { ascending: true })
-        .limit(boundedInteger(limit, 1, 100));
+        .range(boundedOffset, boundedOffset + boundedLimit - 1);
 
       if (error) throw error;
 
@@ -427,7 +476,10 @@ export class SocialGroupInteractionsService {
         action: "getGroupMessages",
         metadata: { groupId, limit, offset },
       });
-      return [];
+      // Onda 310B: falha != conversa vazia. [] afirmava "Nenhuma
+      // mensagem ainda" numa falha transitória, sem retry; relança
+      // para a query expor o erro (ver GrupoDetailChat).
+      throw error;
     }
   }
 
@@ -450,7 +502,9 @@ export class SocialGroupInteractionsService {
         action: "getGroupMessageReactionStates",
         metadata: { messageCount: uniqueMessageIds.length },
       });
-      return new Map();
+      // Onda 310B: mapa vazio inventava likes_count=0/is_liked=false
+      // para toda mensagem; relança junto com getGroupMessages.
+      throw error;
     }
   }
 
@@ -590,8 +644,8 @@ export class SocialGroupInteractionsService {
 
   static async getGroupMessageReports(
     groupId: string,
-  ): Promise<
-    Array<{
+  ): Promise<{
+    items: Array<{
       id: string;
       message_id: string;
       reason: string;
@@ -611,8 +665,9 @@ export class SocialGroupInteractionsService {
         sender_profile_id: string;
         profile?: { id: string; name: string; avatar_url?: string | null };
       } | null;
-    }>
-  > {
+    }>;
+    hasMore: boolean;
+  }> {
     try {
       const { data, error } = await this.db
         .from<GroupMessageReportListRow>("group_message_reports")
@@ -635,9 +690,14 @@ export class SocialGroupInteractionsService {
         `)
         .eq("group_id", groupId)
         .order("created_at", { ascending: false })
-        .limit(50);
+        // 51ª linha é só a prova de truncamento (onda 337B): sem ela o
+        // painel afirmava as 50 mais recentes como total da fila.
+        .limit(51);
       if (error) throw error;
-      return (data || []).map((report) => ({
+      const rows = data || [];
+      return {
+        hasMore: rows.length > 50,
+        items: rows.slice(0, 50).map((report) => ({
         ...report,
         moderation_history: asModerationHistory(report.moderation_history),
         message: report.message
@@ -648,7 +708,8 @@ export class SocialGroupInteractionsService {
                 : report.message.profile,
             }
           : null,
-      }));
+        })),
+      };
     } catch (error) {
       trackError(error as Error, {
         component: "SocialGroupInteractionsService",

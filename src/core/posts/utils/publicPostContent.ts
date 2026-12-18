@@ -15,7 +15,15 @@ function findTechnicalSeedPrefixEnd(value: string): number {
     if (closing === -1) break;
 
     const marker = value.slice(cursor + 1, closing).toUpperCase();
-    const isSeedMarker = TECHNICAL_SEED_PREFIXES.some((prefix) => marker.startsWith(prefix));
+    // The prefix must be a bounded token: "[TEST]"/"[MOCK_FEED_SEED_V1]" are
+    // technical markers, but user words that merely start with one
+    // ("[Teste]", "[Devocional]", "[Mocktail]") are real post content and
+    // must neither be stripped nor filtered out of the feed.
+    const isSeedMarker = TECHNICAL_SEED_PREFIXES.some((prefix) => {
+      if (!marker.startsWith(prefix)) return false;
+      const next = marker.charAt(prefix.length);
+      return next === "" || !/\p{L}/u.test(next);
+    });
     if (!isSeedMarker) break;
 
     cursor = closing + 1;

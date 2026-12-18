@@ -677,8 +677,10 @@ export class TouristPointService {
       if (!results.length) return [];
       return results;
     } catch (error) {
+      // Fail-closed: propagar p/ useCommunityPhotos (react-query)
+      // expor estado de erro; [] afirmaria "sem fotos" em falha.
       logger.error('TouristPointService.getCommunityPhotos', error);
-      return [];
+      throw error;
     }
   }
 }

@@ -20,7 +20,6 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import {
-  DEFAULT_GROUP_RULES,
   GROUP_CATEGORIES,
   GROUP_GOVERNANCE_PRESETS,
 } from "@/shared/constants/groupTaxonomy";
@@ -280,7 +279,7 @@ export function CreateGroupDialog({
             </label>
             <Textarea
               id="new-group-rules"
-              value={newGroup.rules || DEFAULT_GROUP_RULES.join("\n")}
+              value={newGroup.rules ?? ""}
               onChange={(event) => onUpdateGroup({ rules: event.target.value })}
               className="min-h-32 resize-none text-sm"
             />

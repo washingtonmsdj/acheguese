@@ -142,29 +142,41 @@ function boundedInteger(
   return Math.min(Math.max(Math.trunc(value), minimum), maximum);
 }
 
-function asReviewResult(value: unknown): CommunityContentReviewResult {
+function asReviewResult(
+  value: unknown,
+  expected: {
+    targetType: "post" | "comment";
+    targetId: string;
+    decision: CommunityContentModerationDecision;
+  },
+): CommunityContentReviewResult {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Resposta invalida da moderacao comunitaria.");
   }
 
+  // Ack exato: a RPC devolve o eco do pedido (tipo/alvo/decisao),
+  // affected_reports inteiro >= 0 e already_reviewed booleano. Qualquer
+  // divergencia e contrato quebrado — nunca sucesso sobre outro conteudo,
+  // outra decisao, nem contagem/flag inventadas a partir de tipo errado.
   const row = value as Record<string, unknown>;
   if (
-    (row.target_type !== "post" && row.target_type !== "comment") ||
-    (row.decision !== "dismiss" &&
-      row.decision !== "hide" &&
-      row.decision !== "remove") ||
-    typeof row.target_id !== "string"
+    row.target_type !== expected.targetType ||
+    row.target_id !== expected.targetId ||
+    row.decision !== expected.decision ||
+    typeof row.affected_reports !== "number" ||
+    !Number.isInteger(row.affected_reports) ||
+    row.affected_reports < 0 ||
+    typeof row.already_reviewed !== "boolean"
   ) {
     throw new Error("Contrato invalido da moderacao comunitaria.");
   }
 
   return {
-    targetType: row.target_type,
-    targetId: row.target_id,
-    decision: row.decision,
-    affectedReports:
-      typeof row.affected_reports === "number" ? row.affected_reports : 0,
-    alreadyReviewed: row.already_reviewed === true,
+    targetType: expected.targetType,
+    targetId: expected.targetId,
+    decision: expected.decision,
+    affectedReports: row.affected_reports,
+    alreadyReviewed: row.already_reviewed,
   };
 }
 
@@ -260,13 +272,32 @@ class CommunityContentModerationService {
     );
     if (error) throw error;
 
-    const row = (data?.[0] ?? null) as CommunityModerationStatsRow | null;
-    const pendingPosts = row?.pending_posts ?? 0;
-    const pendingComments = row?.pending_comments ?? 0;
-    const approvedReports = row?.approved_reports ?? 0;
-    const rejectedReports = row?.rejected_reports ?? 0;
-    const hiddenTotal = row?.hidden_content ?? 0;
-    const removedTotal = row?.removed_content ?? 0;
+    // Sem linha ou contador inválido não é "fila vazia": inventar 0
+    // afirmava ao moderador que não há nada pendente. Contrato quebrado
+    // propaga como erro (a tela mostra erro + retry, nunca zero falso).
+    const row = (Array.isArray(data) ? data[0] : null) as
+      | CommunityModerationStatsRow
+      | null
+      | undefined;
+    if (!row || typeof row !== "object") {
+      throw new Error("Contrato invalido das estatisticas de moderacao.");
+    }
+    const count = (value: number | null): number => {
+      if (
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 0
+      ) {
+        throw new Error("Contrato invalido das estatisticas de moderacao.");
+      }
+      return Math.trunc(value);
+    };
+    const pendingPosts = count(row.pending_posts);
+    const pendingComments = count(row.pending_comments);
+    const approvedReports = count(row.approved_reports);
+    const rejectedReports = count(row.rejected_reports);
+    const hiddenTotal = count(row.hidden_content);
+    const removedTotal = count(row.removed_content);
 
     const resolvedTotal = approvedReports + rejectedReports;
 
@@ -419,7 +450,7 @@ class CommunityContentModerationService {
     );
 
     if (error) throw error;
-    return asReviewResult(data);
+    return asReviewResult(data, input);
   }
 }
 

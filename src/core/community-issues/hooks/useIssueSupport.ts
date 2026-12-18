@@ -4,8 +4,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useSessionContext } from "@/core/session";
 import { communityIssueService } from "../services/CommunityIssueService";
+import { issueSupportErrorMessage } from "./issueSupportErrors";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 export function useIssueSupport(issueId: string, initialSupportCount: number) {
@@ -60,6 +62,11 @@ export function useIssueSupport(issueId: string, initialSupportCount: number) {
       setIsSupportStateUnknown(false);
       setSupportCount(result.new_count);
       queryClient.invalidateQueries({ queryKey: ["community-issues"] });
+    },
+    // Recusa da RPC (residência, rate-limit, perfil) nunca é clique
+    // morto: toast com o motivo; contador e isSupporting intactos.
+    onError: (error) => {
+      toast.error(issueSupportErrorMessage(error));
     },
   });
 

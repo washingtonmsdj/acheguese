@@ -8,8 +8,6 @@ import type { CreateAlertPayload, AlertRpcError, AlertRpcResult } from "../domai
 
 const RPC_ERROR_MESSAGES: Record<AlertRpcError, string> = {
   not_authenticated: "Você precisa estar autenticado.",
-  phone_not_verified: "Verifique seu telefone antes de criar alertas.",
-  account_too_new: "Sua conta precisa ter pelo menos 7 dias.",
   profile_not_found: "Perfil não encontrado.",
   location_id_required: "Localização obrigatória para criar alertas.",
   location_not_found: "Localização informada não foi encontrada.",
@@ -21,7 +19,7 @@ const RPC_ERROR_MESSAGES: Record<AlertRpcError, string> = {
   invalid_category: "Categoria inválida.",
   invalid_title_length: "Título fora do tamanho permitido.",
   invalid_description_length: "Descrição fora do tamanho permitido.",
-  blocked_content: "A descrição contém conteúdo não permitido.",
+  rate_limit_exceeded: "Você atingiu o limite de 3 alertas em 24 horas.",
   duplicate_alert: "Já existe um alerta recente desta categoria neste bairro.",
   internal_error: "Erro interno. Tente novamente.",
 };

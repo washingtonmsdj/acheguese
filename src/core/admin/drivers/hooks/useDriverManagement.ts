@@ -21,39 +21,10 @@ import {
   type DriverModerationRow,
 } from "@/core/admin/services/AdminDriverModerationService";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
-
-type AdminDriverRow = {
-  profile_id: string;
-  name?: string | null;
-  avatar_url?: string | null;
-  vehicle_plate?: string | null;
-  vehicle_model?: string | null;
-  vehicle_year?: number | null;
-  license_number?: string | null;
-  license_category?: string | null;
-  license_expiry?: string | null;
-  license_state?: string | null;
-  is_verified?: boolean | null;
-  is_online?: boolean | null;
-  rating?: number | null;
-  total_rides?: number | null;
-  created_at: string;
-  updated_at?: string | null;
-  neighborhood?: string | null;
-  city?: string | null;
-};
-
-function isAdminDriverRow(value: unknown): value is AdminDriverRow {
-  return (
-    Boolean(value) &&
-    typeof value === "object" &&
-    "profile_id" in value &&
-    typeof (value as { profile_id?: unknown }).profile_id === "string" &&
-    "created_at" in value &&
-    typeof (value as { created_at?: unknown }).created_at === "string"
-  );
-}
-
+import {
+  adminDriverProfileIds,
+  mapAdminDriverRows,
+} from "../utils/driverReadModel";
 
 export function useDriverManagement(canModerate: boolean, isChecking: boolean) {
   const { toast } = useToast();
@@ -97,48 +68,18 @@ export function useDriverManagement(canModerate: boolean, isChecking: boolean) {
         return;
       }
 
-      const driverRows = (driversData || []).filter(isAdminDriverRow);
-      const profileIds = driverRows.map((driver) => driver.profile_id);
-
-      let moderationMap = new Map<string, DriverModerationRow>();
-      if (profileIds.length > 0) {
-        moderationMap = await AdminDriverModerationService.getModerationRows(profileIds);
+      // Composição fail-closed (onda 308B): linha fora do contrato lança
+      // e cai no catch (toast + lista limpa), em vez de sumir do total ou
+      // virar nome/nota/presença inventados.
+      if (!Array.isArray(driversData)) {
+        throw new Error("AdminMotoristas: payload sem lista de motoristas");
       }
-
-      const driverReadModels: DriverRequest[] = driverRows.map((driverRow) => {
-        const moderation = moderationMap.get(driverRow.profile_id);
-        const verificationStatus = AdminDriverModerationService.resolveVerificationStatus({
-          verificationStatus: moderation?.verification_status,
-          fallbackVerified: Boolean(driverRow.is_verified),
-        });
-
-        return {
-          id: driverRow.profile_id,
-          profile_id: driverRow.profile_id,
-          name: driverRow.name ?? "Motorista",
-          avatar_url: driverRow.avatar_url ?? null,
-          vehicle_plate: driverRow.vehicle_plate ?? null,
-          vehicle_model: driverRow.vehicle_model ?? null,
-          vehicle_year: driverRow.vehicle_year ?? null,
-          license_number: driverRow.license_number ?? null,
-          license_category: driverRow.license_category ?? null,
-          license_expiry: driverRow.license_expiry ?? null,
-          license_state: driverRow.license_state ?? null,
-          is_online: Boolean(driverRow.is_online),
-          rating: driverRow.rating ?? 0,
-          total_rides: driverRow.total_rides ?? 0,
-          created_at: driverRow.created_at,
-          updated_at: driverRow.updated_at ?? null,
-          neighborhood: driverRow.neighborhood ?? null,
-          city: driverRow.city ?? null,
-          verification_status: verificationStatus,
-          verification_rejection_reason: moderation?.verification_rejection_reason ?? null,
-          is_suspended: moderation?.is_suspended ?? false,
-          suspended_at: moderation?.suspended_at ?? null,
-          suspended_until: moderation?.suspended_until ?? null,
-          suspension_reason: moderation?.suspension_reason ?? null,
-        };
-      });
+      const profileIds = adminDriverProfileIds(driversData);
+      const moderationMap =
+        profileIds.length > 0
+          ? await AdminDriverModerationService.getModerationRows(profileIds)
+          : new Map<string, DriverModerationRow>();
+      const driverReadModels = mapAdminDriverRows(driversData, moderationMap);
 
       setDrivers(driverReadModels);
     } catch (error) {

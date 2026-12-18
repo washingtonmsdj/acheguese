@@ -21,6 +21,13 @@ export interface CreateRideRatingInput {
   paymentRating?: number | null;
 }
 
+function assertProvenId(value: unknown, label: string): string {
+  if (typeof value !== "string" || value.trim() === "" || value !== value.trim()) {
+    throw new Error(`Identificador de ${label} invalido.`);
+  }
+  return value;
+}
+
 export class RideRatingService {
   static async upsert(
     input: CreateRideRatingInput,
@@ -52,8 +59,9 @@ export class RideRatingService {
   }
 
   static async getSummary(profileId: string): Promise<RideRatingSummary> {
+    const provenProfileId = assertProvenId(profileId, "perfil");
     const { data, error } = await supabase.rpc("get_ride_rating_summary", {
-      p_profile_id: profileId,
+      p_profile_id: provenProfileId,
     });
     if (error) throw error;
     // Barreira onda46: identidade ecoada, contagem sem coerção e par

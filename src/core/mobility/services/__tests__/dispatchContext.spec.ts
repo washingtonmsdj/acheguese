@@ -111,6 +111,7 @@ describe("agendamento e estratégia fail-closed (onda51)", () => {
       expect(() =>
         svc.createContext({
           ride_mode: "ride",
+          source_type: "passenger",
           is_scheduled: true,
           scheduled_for,
         }),
@@ -210,15 +211,16 @@ describe("agendamento e estratégia fail-closed (onda51)", () => {
 
   it("estratégias legítimas seguem intactas", () => {
     expect(
-      svc.determineStrategy(svc.createContext({ ride_mode: "ride" })),
+      svc.determineStrategy(svc.createContext({ ride_mode: "ride", source_type: "passenger", is_scheduled: false })),
     ).toBe("exclusive_offer");
     expect(
-      svc.determineStrategy(svc.createContext({ ride_mode: "motoboy" })),
+      svc.determineStrategy(svc.createContext({ ride_mode: "motoboy", source_type: "business", is_scheduled: false })),
     ).toBe("open_board");
     expect(
       svc.determineStrategy(
         svc.createContext({
           ride_mode: "ride",
+          source_type: "passenger",
           is_scheduled: true,
           scheduled_for: future,
         }),

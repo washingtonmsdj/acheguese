@@ -1,17 +1,43 @@
 /**
  * Driver Helpers
  *
- * Funções utilitárias para manipulação de dados de motoristas
+ * Funções utilitárias para manipulação de dados de motoristas.
+ * Fail-closed: a linha do servidor não é validada por completo antes de
+ * virar DriverRequest, então nenhum helper afirma fato a partir de valor
+ * fora do contrato (string "false" não é booleano, data ilegível não é
+ * "Invalid Date", nome em branco não tem inicial).
  */
 
 import { formatBrl } from "@/shared/utils/currency";
 import type { DriverRequest } from "../sections/types";
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseDriverDate(dateStr: unknown): Date | null {
+  if (typeof dateStr !== "string" || !dateStr.trim()) return null;
+  const dateOnly = DATE_ONLY.exec(dateStr.trim());
+  if (dateOnly) {
+    const [, year, month, day] = dateOnly;
+    // Componentes locais: "YYYY-MM-DD" via Date() é UTC e exibe o dia
+    // anterior no fuso do Brasil; data impossível (30/02) é rejeitada.
+    const parsed = new Date(Number(year), Number(month) - 1, Number(day));
+    return parsed.getFullYear() === Number(year) &&
+      parsed.getMonth() === Number(month) - 1 &&
+      parsed.getDate() === Number(day)
+      ? parsed
+      : null;
+  }
+  const parsed = new Date(dateStr);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 /**
- * Formata data para exibição
+ * Formata data para exibição; ilegível vira "Data indisponível".
  */
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("pt-BR", {
+  const parsed = parseDriverDate(dateStr);
+  if (!parsed) return "Data indisponível";
+  return parsed.toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -19,10 +45,12 @@ export function formatDate(dateStr: string): string {
 }
 
 /**
- * Formata data e hora para exibição
+ * Formata data e hora para exibição; ilegível vira "Data indisponível".
  */
 export function formatDateTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleString("pt-BR", {
+  const parsed = parseDriverDate(dateStr);
+  if (!parsed) return "Data indisponível";
+  return parsed.toLocaleString("pt-BR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -33,10 +61,10 @@ export function formatDateTime(dateStr: string): string {
 
 /**
  * Verifica se motorista está pendente de aprovação.
- * O status já chega resolvido pela composição administrativa.
+ * Só afirma com status exato e suspensão comprovadamente falsa.
  */
 export function isDriverPending(driver: DriverRequest): boolean {
-  return driver.verification_status === "pending" && !driver.is_suspended;
+  return driver.verification_status === "pending" && driver.is_suspended === false;
 }
 
 /**
@@ -47,25 +75,27 @@ export function isDriverApproved(driver: DriverRequest): boolean {
 }
 
 /**
- * Verifica se motorista está suspenso.
+ * Verifica se motorista está suspenso (booleano estrito).
  */
 export function isDriverSuspended(driver: DriverRequest): boolean {
-  return driver.is_suspended;
+  return driver.is_suspended === true;
 }
 
 /**
  * Verifica se motorista está online.
- * Presença é informativa e vem de driver_availability.
+ * Presença é informativa e vem de driver_availability; só afirma com
+ * presença verdadeira e suspensão comprovadamente falsa.
  */
 export function isDriverOnline(driver: DriverRequest): boolean {
-  return driver.is_online && !isDriverSuspended(driver);
+  return driver.is_online === true && driver.is_suspended === false;
 }
 
 /**
- * Obtém iniciais do nome do motorista
+ * Obtém iniciais do nome do motorista; sem nome provado, "?".
  */
 export function getDriverInitials(name: string): string {
-  return name.charAt(0).toUpperCase();
+  if (typeof name !== "string" || !name.trim()) return "?";
+  return name.trim().charAt(0).toUpperCase();
 }
 
 /**

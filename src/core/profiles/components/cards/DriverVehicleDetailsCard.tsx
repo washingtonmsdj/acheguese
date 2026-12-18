@@ -8,17 +8,55 @@ interface DriverDataRecord {
 }
 
 interface DriverVehicleDetailsCardProps {
-  readonly driverSnapshot: DriverDataRecord;
+  readonly driverSnapshot: DriverDataRecord | null | undefined;
 }
 
-function formatOptionalNumber(value?: number | null): string {
-  if (typeof value !== "number") return "Não informado";
+const NOT_INFORMED = "Não informado";
+
+// Mesmo contrato de `DriverProfileSchema` (mobilitySchemas): ano inteiro
+// entre 1990 e o ano seguinte. Fora disso é dado não provado, não fato —
+// o snapshot chega ao cartão com cast (`snapshot as never` no layout) e
+// `driverDataRecord` só prova finitude, então NaN/fracionário/negativo/
+// ano absurdo chegariam à tela como se fossem o veículo registrado.
+const MIN_VEHICLE_YEAR = 1990;
+
+function formatOptionalText(value: unknown): string {
+  if (typeof value !== "string") return NOT_INFORMED;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : NOT_INFORMED;
+}
+
+function formatVehicleYear(value: unknown): string {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    return NOT_INFORMED;
+  }
+  const maxVehicleYear = new Date().getFullYear() + 1;
+  if (value < MIN_VEHICLE_YEAR || value > maxVehicleYear) {
+    return NOT_INFORMED;
+  }
   return String(value);
 }
 
 export function DriverVehicleDetailsCard({
   driverSnapshot,
 }: DriverVehicleDetailsCardProps) {
+  if (
+    driverSnapshot === null ||
+    driverSnapshot === undefined ||
+    typeof driverSnapshot !== "object"
+  ) {
+    return (
+      <div className="rounded-2xl border border-border bg-background p-4">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+          Veiculo registrado
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Dados do veículo indisponíveis.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-2xl border border-border bg-background p-4">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -27,19 +65,19 @@ export function DriverVehicleDetailsCard({
       <div className="mt-3 space-y-2">
         <MobilityDetailRow
           label="Modelo"
-          value={driverSnapshot.vehicle_model || "Não informado"}
+          value={formatOptionalText(driverSnapshot.vehicle_model)}
         />
         <MobilityDetailRow
           label="Placa"
-          value={driverSnapshot.vehicle_plate || "Não informado"}
+          value={formatOptionalText(driverSnapshot.vehicle_plate)}
         />
         <MobilityDetailRow
           label="Ano"
-          value={formatOptionalNumber(driverSnapshot.vehicle_year)}
+          value={formatVehicleYear(driverSnapshot.vehicle_year)}
         />
         <MobilityDetailRow
           label="Cor"
-          value={driverSnapshot.vehicle_color || "Não informado"}
+          value={formatOptionalText(driverSnapshot.vehicle_color)}
         />
       </div>
     </div>

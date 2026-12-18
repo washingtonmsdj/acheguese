@@ -5,6 +5,7 @@
  * coordena estado de sessão, cache e feedback de UI.
  */
 
+import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/core/session";
 import { PostsFacade, postService } from "@/core/posts/services";
@@ -57,6 +58,28 @@ function updateFeedItem(
   return embedded ? { ...item, data: updated } : updated;
 }
 
+interface PostDetailCache {
+  id?: string;
+  is_liked?: boolean;
+  likes_count?: number;
+  is_saved?: boolean;
+}
+
+// O detalhe do post (PostDetailModal) lê da query ["community-post", ...]
+// (usePostById), não do cache do feed: sem atualizar essa query, curtir/
+// salvar no detalhe gravava no servidor sem mudar coração/contagem na
+// tela — clique aparentemente morto que convida a clicar de novo e desfazer.
+const POST_DETAIL_QUERY_KEY = ["community-post"] as const;
+
+function updatePostDetailCache(
+  cache: PostDetailCache | null | undefined,
+  postId: string,
+  updater: (post: PostDetailCache) => FeedInteractionPatch,
+): PostDetailCache | null | undefined {
+  if (!cache || cache.id !== postId) return cache;
+  return { ...cache, ...updater(cache) };
+}
+
 function updateFeedCache(
   cache: CommunityFeedCache | undefined,
   postId: string,
@@ -83,6 +106,30 @@ export function usePostActions() {
   const { user, activeProfile: profileContext } = useSessionContext();
 
   const queryClient = useQueryClient();
+
+  // Single-flight síncrono por ação+post: curtir/salvar são toggles que leem
+  // o estado atual antes de inverter — dois cliques em voo (o card do feed
+  // delega pra cá e não desabilita o botão) disparavam dois toggles e a
+  // ação se desfazia. A trava é por post: outro post segue livre, e libera
+  // ao assentar para o próximo clique ser o toggle legítimo.
+  const togglesInFlight = useRef<Set<string>>(new Set());
+  const runToggleOnce = (
+    action: "like" | "save",
+    postId: string,
+    mutate: (
+      postId: string,
+      options: { onSettled: () => void },
+    ) => void,
+  ) => {
+    const key = `${action}:${postId}`;
+    if (togglesInFlight.current.has(key)) return;
+    togglesInFlight.current.add(key);
+    mutate(postId, {
+      onSettled: () => {
+        togglesInFlight.current.delete(key);
+      },
+    });
+  };
 
   const likeMutation = useMutation({
     mutationFn: async (postId: string) => {
@@ -123,29 +170,43 @@ export function usePostActions() {
       const previousFeeds = queryClient.getQueriesData<CommunityFeedCache>({
         queryKey: communityFeedQueryKeys.root,
       });
+      const previousDetails =
+        queryClient.getQueriesData<PostDetailCache | null>({
+          queryKey: POST_DETAIL_QUERY_KEY,
+        });
 
+      const likePatch = (post: FeedLikeablePost): FeedInteractionPatch => {
+        const isLiked = Boolean(post.is_liked);
+        return {
+          is_liked: !isLiked,
+          likes_count: nextLikeCount(post.likes_count, isLiked),
+        };
+      };
       queryClient.setQueriesData(
         { queryKey: communityFeedQueryKeys.root },
         (old: CommunityFeedCache | undefined) =>
-          updateFeedCache(old, postId, (post) => {
-            const isLiked = Boolean(post.is_liked);
-            return {
-              is_liked: !isLiked,
-              likes_count: nextLikeCount(post.likes_count, isLiked),
-            };
-          }),
+          updateFeedCache(old, postId, likePatch),
+      );
+      queryClient.setQueriesData(
+        { queryKey: POST_DETAIL_QUERY_KEY },
+        (old: PostDetailCache | null | undefined) =>
+          updatePostDetailCache(old, postId, likePatch),
       );
 
-      return { previousFeeds };
+      return { previousFeeds, previousDetails };
     },
     onError: (error: Error, _postId, context) => {
       context?.previousFeeds.forEach(([queryKey, data]) =>
+        queryClient.setQueryData(queryKey, data),
+      );
+      context?.previousDetails.forEach(([queryKey, data]) =>
         queryClient.setQueryData(queryKey, data),
       );
       toast.error(error.message);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: communityFeedQueryKeys.root });
+      queryClient.invalidateQueries({ queryKey: POST_DETAIL_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["user-reputation"] });
     },
   });
@@ -188,6 +249,10 @@ export function usePostActions() {
       const previousFeeds = queryClient.getQueriesData<CommunityFeedCache>({
         queryKey: communityFeedQueryKeys.root,
       });
+      const previousDetails =
+        queryClient.getQueriesData<PostDetailCache | null>({
+          queryKey: POST_DETAIL_QUERY_KEY,
+        });
       queryClient.setQueriesData(
         { queryKey: communityFeedQueryKeys.root },
         (old: CommunityFeedCache | undefined) =>
@@ -195,13 +260,24 @@ export function usePostActions() {
             is_saved: !post.is_saved,
           })),
       );
-      return { previousFeeds };
+      queryClient.setQueriesData(
+        { queryKey: POST_DETAIL_QUERY_KEY },
+        (old: PostDetailCache | null | undefined) =>
+          updatePostDetailCache(old, postId, (post) => ({
+            is_saved: !post.is_saved,
+          })),
+      );
+      return { previousFeeds, previousDetails };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: communityFeedQueryKeys.root });
+      queryClient.invalidateQueries({ queryKey: POST_DETAIL_QUERY_KEY });
     },
     onError: (error: Error, _postId, context) => {
       context?.previousFeeds.forEach(([queryKey, data]) =>
+        queryClient.setQueryData(queryKey, data),
+      );
+      context?.previousDetails.forEach(([queryKey, data]) =>
         queryClient.setQueryData(queryKey, data),
       );
       toast.error(error.message);
@@ -246,8 +322,10 @@ export function usePostActions() {
   });
 
   return {
-    likePost: likeMutation.mutate,
-    savePost: saveMutation.mutate,
+    likePost: (postId: string) =>
+      runToggleOnce("like", postId, likeMutation.mutate),
+    savePost: (postId: string) =>
+      runToggleOnce("save", postId, saveMutation.mutate),
     sharePost,
     deletePost: deleteMutation.mutate,
     isLiking: likeMutation.isPending,

@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
-import { parseFareMoney } from "@/core/mobility/services/fareMoney";
+import {
+  parseFareMoney,
+  sumFareAmounts,
+} from "@/core/mobility/services/fareMoney";
 import {
   ArrowRight,
   Calendar,
@@ -23,6 +26,8 @@ import { formatBrl, formatBrlNoCents } from "@/shared/utils/currency";
 import { StatusBadge } from "@/core/mobility/components/StatusBadge";
 
 type PassengerRide = RideRequest & {
+  // Valor realizado legado (SSOT fareMoney: final_price ?? actual_fare).
+  actual_fare?: number | string | null;
   driver?: { name?: string | null; vehicle_plate?: string | null } | null;
   rating?: number | { rating?: number; comment?: string } | null;
   departure_time?: string | null;
@@ -38,22 +43,33 @@ interface PassengerRideHistoryProps {
 type RideTypeFilter = "all" | "viagem" | "entrega";
 type RideStatusFilter = "all" | "completed" | "cancelled";
 
+function provenText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** Avaliação do passageiro é estrela inteira de 1 a 5 (RateDriverModal). */
+function provenRating(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 5
+    ? value
+    : null;
+}
+
 function getPassengerRideRatingMeta(rating: unknown): {
   numericRating: number | null;
   commentRating?: string;
 } {
-  if (typeof rating === "number" && Number.isFinite(rating)) {
-    return { numericRating: rating };
+  const direct = provenRating(rating);
+  if (direct != null) {
+    return { numericRating: direct };
   }
 
   if (rating && typeof rating === "object") {
     const typedRating = rating as { rating?: unknown; comment?: unknown };
     return {
-      numericRating:
-        typeof typedRating.rating === "number" &&
-        Number.isFinite(typedRating.rating)
-          ? typedRating.rating
-          : null,
+      numericRating: provenRating(typedRating.rating),
       commentRating:
         typeof typedRating.comment === "string" && typedRating.comment.trim()
           ? typedRating.comment.trim()
@@ -80,23 +96,58 @@ function matchesRideType(
   return filter === "entrega" ? isDeliveryRide(ride) : !isDeliveryRide(ride);
 }
 
-function getRidePrice(ride: PassengerRide): number | null {
-  return parseFareMoney(ride.final_price) ?? parseFareMoney(ride.suggested_price);
+/** Valor realizado provado (SSOT fareMoney); sugerido nunca é gasto. */
+function getRideRealizedPrice(ride: PassengerRide): number | null {
+  return parseFareMoney(ride.final_price) ?? parseFareMoney(ride.actual_fare);
 }
 
-function getRideEventTimestamp(ride: PassengerRide): string {
+/** Preço exibido/filtrado: realizado, ou sugerido rotulado como tal. */
+function getRidePrice(ride: PassengerRide): number | null {
+  return getRideRealizedPrice(ride) ?? parseFareMoney(ride.suggested_price);
+}
+
+/**
+ * Timestamp provado: ISO completo com hora e fuso e calendário real.
+ * Data sem hora viraria meia-noite UTC inventada; 30/02 rolaria p/ março.
+ */
+function parseProvenTimestamp(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.exec(
+      value.trim(),
+    );
+  if (!match) return null;
+  const [, y, mo, d, h, mi, sec] = match.map(Number);
+  const daysInMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  if (
+    mo < 1 ||
+    mo > 12 ||
+    d < 1 ||
+    d > daysInMonth ||
+    h > 23 ||
+    mi > 59 ||
+    sec > 59
+  ) {
+    return null;
+  }
+  const date = new Date(value.trim());
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getRideEventDate(ride: PassengerRide): Date | null {
+  // Carimbo do evento presente mas inválido é ausência, não substitui
+  // silenciosamente pelo updated_at como se fosse o evento.
   if (ride.status === RIDE_STATUS.COMPLETED && ride.completed_at) {
-    return ride.completed_at;
+    return parseProvenTimestamp(ride.completed_at);
   }
   if (isCancelledRideStatus(ride.status) && ride.cancelled_at) {
-    return ride.cancelled_at;
+    return parseProvenTimestamp(ride.cancelled_at);
   }
-  return ride.updated_at;
+  return parseProvenTimestamp(ride.updated_at);
 }
 
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Data indisponível";
+function formatDate(date: Date | null): string {
+  if (!date) return "Data indisponível";
 
   return date.toLocaleDateString("pt-BR", {
     day: "2-digit",
@@ -105,9 +156,8 @@ function formatDate(value: string): string {
   });
 }
 
-function formatTime(value: string): string | null {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
+function formatTime(date: Date | null): string | null {
+  if (!date) return null;
 
   return date.toLocaleTimeString("pt-BR", {
     hour: "2-digit",
@@ -130,12 +180,47 @@ export function PassengerRideHistory({
   const [showFilters, setShowFilters] = useState(false);
 
   const allRides = useMemo<PassengerRide[]>(() => {
-    return [...completedRides, ...cancelledRides].sort(
-      (a, b) =>
-        new Date(getRideEventTimestamp(b)).getTime() -
-        new Date(getRideEventTimestamp(a)).getTime(),
-    );
+    // Mesma corrida nas duas listas conta uma vez (total/gasto/chave).
+    const seen = new Set<string>();
+    const unique = [...completedRides, ...cancelledRides].filter((ride) => {
+      const id = provenText(ride.id);
+      if (!id) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    // Sem data provada vai para o fim; NaN nunca ordena.
+    return unique.sort((a, b) => {
+      const dateA = getRideEventDate(a)?.getTime();
+      const dateB = getRideEventDate(b)?.getTime();
+      if (dateA == null && dateB == null) return 0;
+      if (dateA == null) return 1;
+      if (dateB == null) return -1;
+      return dateB - dateA;
+    });
   }, [completedRides, cancelledRides]);
+
+  const invalidFilter = useMemo<string | null>(() => {
+    const min = filterPriceMin ? Number(filterPriceMin) : null;
+    const max = filterPriceMax ? Number(filterPriceMax) : null;
+    if (
+      (min != null && (!Number.isFinite(min) || min < 0)) ||
+      (max != null && (!Number.isFinite(max) || max < 0))
+    ) {
+      return "Faixa de preço inválida: use valores maiores ou iguais a zero.";
+    }
+    if (min != null && max != null && min > max) {
+      return "Faixa de preço inválida: o mínimo é maior que o máximo.";
+    }
+    if (
+      filterDateStart &&
+      filterDateEnd &&
+      filterDateStart > filterDateEnd
+    ) {
+      return "Período inválido: a data inicial é posterior à final.";
+    }
+    return null;
+  }, [filterDateEnd, filterDateStart, filterPriceMax, filterPriceMin]);
 
   const filteredRides = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -143,6 +228,7 @@ export function PassengerRideHistory({
     const maxPrice = filterPriceMax ? Number(filterPriceMax) : null;
     const startDate = filterDateStart ? new Date(`${filterDateStart}T00:00:00`) : null;
     const endDate = filterDateEnd ? new Date(`${filterDateEnd}T23:59:59`) : null;
+    if (invalidFilter) return [];
 
     return allRides.filter((ride) => {
       if (!matchesRideType(ride, filterType)) return false;
@@ -161,15 +247,13 @@ export function PassengerRideHistory({
       }
 
       const price = getRidePrice(ride);
-      if (minPrice != null && Number.isFinite(minPrice)) {
-        if (price == null || price < minPrice) return false;
-      }
-      if (maxPrice != null && Number.isFinite(maxPrice)) {
-        if (price == null || price > maxPrice) return false;
-      }
+      if (minPrice != null && (price == null || price < minPrice)) return false;
+      if (maxPrice != null && (price == null || price > maxPrice)) return false;
 
-      const rideDate = new Date(getRideEventTimestamp(ride));
-      if (!Number.isNaN(rideDate.getTime())) {
+      const rideDate = getRideEventDate(ride);
+      // Sem data provada não pertence a período nenhum declarado.
+      if ((startDate || endDate) && !rideDate) return false;
+      if (rideDate) {
         if (startDate && rideDate < startDate) return false;
         if (endDate && rideDate > endDate) return false;
       }
@@ -195,6 +279,7 @@ export function PassengerRideHistory({
     });
   }, [
     allRides,
+    invalidFilter,
     filterDateEnd,
     filterDateStart,
     filterPriceMax,
@@ -208,10 +293,9 @@ export function PassengerRideHistory({
     const completed = filteredRides.filter(
       (ride) => ride.status === RIDE_STATUS.COMPLETED,
     );
-    const totalSpent = completed.reduce((sum, ride) => {
-      const price = getRidePrice(ride);
-      return price == null ? sum : sum + price;
-    }, 0);
+    // Gasto registrado é só valor realizado (SSOT sumFareAmounts, em
+    // centavos); preço sugerido é estimativa, nunca gasto.
+    const totalSpent = sumFareAmounts(completed);
 
     return {
       total: filteredRides.length,
@@ -438,6 +522,12 @@ export function PassengerRideHistory({
             </div>
           </div>
 
+          {invalidFilter ? (
+            <p role="alert" className="text-xs font-semibold text-destructive">
+              {invalidFilter}
+            </p>
+          ) : null}
+
           {hasActiveFilters ? (
             <Button
               type="button"
@@ -481,24 +571,31 @@ export function PassengerRideHistory({
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredRides.map((ride) => {
+          {filteredRides.map((ride, rideIndex) => {
             const isCompleted = ride.status === RIDE_STATUS.COMPLETED;
             const isCancelled = isCancelledRideStatus(ride.status);
             const isDelivery = isDeliveryRide(ride);
-            const needsRating = isCompleted && ride.rating == null;
-            const ridePrice = getRidePrice(ride);
-            const eventTimestamp = getRideEventTimestamp(ride);
-            const eventTime = formatTime(eventTimestamp);
             const ratingMeta = getPassengerRideRatingMeta(ride.rating);
+            // Avaliar exige corrida identificada e sem avaliação provada.
+            const needsRating =
+              isCompleted &&
+              ratingMeta.numericRating == null &&
+              provenText(ride.id) != null;
+            const ridePrice = getRidePrice(ride);
+            const isSuggestedPrice =
+              ridePrice != null && getRideRealizedPrice(ride) == null;
+            const eventDate = getRideEventDate(ride);
+            const eventTime = formatTime(eventDate);
             const driverName = ride.driver?.name?.trim() || null;
             const vehiclePlate = ride.driver?.vehicle_plate?.trim() || null;
-            const paymentMethodLabel = ride.payment_method
-              ? getPaymentMethodLabel(ride.payment_method)
+            const paymentMethod = provenText(ride.payment_method);
+            const paymentMethodLabel = paymentMethod
+              ? getPaymentMethodLabel(paymentMethod)
               : null;
 
             return (
               <div
-                key={ride.id}
+                key={provenText(ride.id) ?? `sem-id-${rideIndex}`}
                 className={cn(
                   "rounded-2xl border bg-card p-4",
                   isCancelled ? "border-destructive/20" : "border-border",
@@ -525,18 +622,20 @@ export function PassengerRideHistory({
                     <StatusBadge status={ride.status} size="sm" />
                   </div>
                   <span className="text-[0.6rem] text-muted-foreground">
-                    {formatDate(eventTimestamp)}
+                    {formatDate(eventDate)}
                   </span>
                 </div>
 
                 <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate font-medium text-foreground">
-                    {ride.origin || ride.origin_address || "Origem não informada"}
+                    {provenText(ride.origin) ??
+                      provenText(ride.origin_address) ??
+                      "Origem não informada"}
                   </span>
                   <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 truncate font-medium text-foreground">
-                    {ride.destination ||
-                      ride.destination_address ||
+                    {provenText(ride.destination) ??
+                      provenText(ride.destination_address) ??
                       "Destino não informado"}
                   </span>
                 </div>
@@ -551,6 +650,9 @@ export function PassengerRideHistory({
                   {ridePrice != null ? (
                     <div className="flex items-center gap-1">
                       <DollarSign className="h-3 w-3" aria-hidden="true" />
+                      {isSuggestedPrice ? (
+                        <span>Valor sugerido</span>
+                      ) : null}
                       <span className="font-bold text-success">
                         {formatBrl(ridePrice)}
                       </span>
@@ -584,7 +686,7 @@ export function PassengerRideHistory({
                             key={index}
                             className={cn(
                               "h-3 w-3",
-                              index < Math.round(ratingMeta.numericRating!)
+                              index < ratingMeta.numericRating!
                                 ? "fill-warning text-warning"
                                 : "text-muted-foreground/30",
                             )}

@@ -4,6 +4,7 @@ import {
   getPublicPostPreview,
   normalizePublicPostPreviewContent,
   stripTechnicalSeedMarker,
+  hasTechnicalSeedMarker,
 } from "../publicPostContent";
 
 describe("publicPostContent", () => {
@@ -14,6 +15,27 @@ describe("publicPostContent", () => {
 
   it("keeps regular bracketed user content", () => {
     expect(stripTechnicalSeedMarker("[AVISO] Reuniao hoje")).toBe("[AVISO] Reuniao hoje");
+  });
+
+  it("keeps user words that merely start with a seed prefix", () => {
+    // Regression (onda 332B): startsWith classified real posts as seed data,
+    // so the feed query dropped them and previews stripped their opening.
+    for (const content of [
+      "[Teste] Mutirao de limpeza no sabado",
+      "[Devocional] Encontro da comunidade as 19h",
+      "[Mocktail] Receita sem alcool para a festa",
+      "[testemunho] Relato da moradora",
+    ]) {
+      expect(hasTechnicalSeedMarker(content)).toBe(false);
+      expect(stripTechnicalSeedMarker(content)).toBe(content);
+    }
+  });
+
+  it("still flags bounded technical markers", () => {
+    for (const content of ["[TEST] rascunho", "[SEED-2] rascunho", "[DEV: local] rascunho"]) {
+      expect(hasTechnicalSeedMarker(content)).toBe(true);
+    }
+    expect(stripTechnicalSeedMarker("[TEST] rascunho")).toBe("rascunho");
   });
 
   it("uses fallback for empty content after sanitization", () => {

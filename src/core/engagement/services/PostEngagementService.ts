@@ -1,4 +1,10 @@
-/** Canonical owner for post likes and saved posts. */
+/**
+ * Canonical owner for post likes and saved posts.
+ *
+ * Leituras propagam erro (erro ≠ "não curtiu/não salvou/vazio"): quem decide
+ * o toggle ou exibe a lista precisa distinguir falha de ausência real
+ * (`PGRST116` continua sendo ausência).
+ */
 
 import { supabase } from "@/integrations/supabase";
 import type { Database } from "@/integrations/supabase";
@@ -159,18 +165,20 @@ export class PostEngagementService {
    */
   static async getLikesForPosts(
     postIds: string[],
+    profileId?: string,
   ): Promise<Set<string>> {
     try {
       const selectedPostIds = normalizePostIds(postIds);
       if (selectedPostIds.length === 0) return new Set();
 
-      const activeProfile =
-        await profileService.getRequiredActiveProfile();
+      const likerProfileId =
+        profileId ??
+        (await profileService.getRequiredActiveProfile()).id;
 
       const { data, error } = await this.db
         .from<Pick<PostLikeRow, "post_id">>("post_likes_new")
         .select("post_id")
-        .eq("liker_profile_id", activeProfile.id)
+        .eq("liker_profile_id", likerProfileId)
         .in("post_id", selectedPostIds);
 
       if (error) throw error;
@@ -288,18 +296,20 @@ export class PostEngagementService {
    */
   static async getSavedForPosts(
     postIds: string[],
+    profileId?: string,
   ): Promise<Set<string>> {
     try {
       const selectedPostIds = normalizePostIds(postIds);
       if (selectedPostIds.length === 0) return new Set();
 
-      const activeProfile =
-        await profileService.getRequiredActiveProfile();
+      const saverProfileId =
+        profileId ??
+        (await profileService.getRequiredActiveProfile()).id;
 
       const { data, error } = await this.db
         .from<Pick<SavedPostRow, "post_id">>("saved_posts_new")
         .select("post_id")
-        .eq("saver_profile_id", activeProfile.id)
+        .eq("saver_profile_id", saverProfileId)
         .in("post_id", selectedPostIds);
 
       if (error) throw error;

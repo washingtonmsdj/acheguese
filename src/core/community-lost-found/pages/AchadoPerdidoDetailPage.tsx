@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { lostFoundService } from "@/core/community-lost-found/services";
 import { useAppUrls } from "@/core/routing/hooks"; // SSOT URLs
@@ -45,14 +45,6 @@ type CommentProfileSummary = {
   avatarUrl?: string | null;
 };
 
-const LazyLostFoundMiniMap = lazy(() =>
-  import("@/core/community-lost-found/components/LostFoundMiniMap").then(
-    (module) => ({
-      default: module.LostFoundMiniMap,
-    }),
-  ),
-);
-
 const profileServiceInstance = new ProfileService();
 
 interface Post {
@@ -64,8 +56,6 @@ interface Post {
   photo_url: string;
   publicNeighborhood: string;
   localizacao_aprox: string;
-  latitude: number | null;
-  longitude: number | null;
   date_ocorrido: string;
   resolvido: boolean;
   created_at: string;
@@ -80,7 +70,22 @@ interface Comment {
   autor: { name: string; avatar_url: string } | null;
 }
 
+// Onda 340B: estado do detalhe (post, comentarios, rascunho, denuncia) e
+// da publicacao+perfil exibidos. Trocar de id na mesma rota ou de perfil
+// ativo remonta o detalhe: nada da publicacao/conta anterior vaza para a
+// nova e a leitura lenta da anterior, ao resolver, cai numa instancia
+// desmontada em vez de sobrescrever a tela nova.
 export default function AchadoPerdidoDetailPage() {
+  const { id } = useParams();
+  const { activeProfile } = useSessionContext();
+  return (
+    <AchadoPerdidoDetailPageInner
+      key={`${id ?? ""}:${activeProfile?.id ?? ""}`}
+    />
+  );
+}
+
+function AchadoPerdidoDetailPageInner() {
   const { id } = useParams();
   const navigate = useNavigate();
   const appUrls = useAppUrls(); // SSOT URLs
@@ -124,6 +129,44 @@ export default function AchadoPerdidoDetailPage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setNotFound(false);
+    setLoadError(false);
+    try {
+      const data = await lostFoundService.getPostById(id);
+
+      if (!data) {
+        setNotFound(true);
+        return;
+      }
+
+      const [profile] = await profileServiceInstance.getProfilesSummary([
+        data.autor_id,
+      ]);
+
+      setPost({
+        id: data.id,
+        tipo: data.tipo,
+        category: data.categoria || "",
+        titulo: data.titulo,
+        description: data.descricao || "",
+        photo_url:
+          resolveMediaAssetSource(data.imagens?.[0], "post_image") ?? "",
+        publicNeighborhood: "",
+        localizacao_aprox: data.local_perdido || "",
+        latitude: null,
+        longitude: null,
+        date_ocorrido: data.data_perdido || "",
+        resolvido: data.resolvido || false,
+        created_at: data.created_at || "",
+        autor_id: data.autor_id,
+        autor: profile
+          ? {
+              name: profile.displayName,
+              avatar_url: profile.avatarUrl || "",
+            }
+          : null,
+      });
 
     const [profile] = await profileServiceInstance
       .getProfilesSummary([data.autor_id])
@@ -138,8 +181,6 @@ export default function AchadoPerdidoDetailPage() {
       photo_url: resolveMediaAssetSource(data.imagens?.[0], "post_image") ?? "",
       publicNeighborhood: "",
       localizacao_aprox: data.local_perdido || "",
-      latitude: null,
-      longitude: null,
       date_ocorrido: data.data_perdido || "",
       resolvido: data.resolvido || false,
       created_at: data.created_at || "",
@@ -251,6 +292,11 @@ export default function AchadoPerdidoDetailPage() {
           : "Marcado como resolvido!",
       });
       await loadPost();
+    } catch {
+      toast({
+        title: "Erro ao atualizar a publicação",
+        variant: "destructive",
+      });
     } finally {
       setResolving(false);
     }
@@ -298,7 +344,6 @@ export default function AchadoPerdidoDetailPage() {
     );
 
   const isAuthor = activeProfile?.id === post.autor_id;
-  const hasLocation = post.latitude !== null && post.longitude !== null;
 
   return (
     <div className="flex flex-col lg:flex-row pb-24 gap-6 max-w-7xl mx-auto">
@@ -521,22 +566,10 @@ export default function AchadoPerdidoDetailPage() {
 
       <div className="hidden lg:block lg:w-[380px] lg:sticky lg:top-4 lg:self-start">
         <div className="space-y-4">
-          {hasLocation ? (
-            <Suspense fallback={<Skeleton className="h-[400px] rounded-xl" />}>
-              <LazyLostFoundMiniMap
-                latitude={post.latitude!}
-                longitude={post.longitude!}
-                title={post.titulo}
-                tipo={post.tipo as "perdido" | "encontrado"}
-                className="h-[400px]"
-              />
-            </Suspense>
-          ) : (
-            <LostFoundLocationCard
-              neighborhood={post.publicNeighborhood}
-              localizacaoAprox={post.localizacao_aprox}
-            />
-          )}
+          <LostFoundLocationCard
+            neighborhood={post.publicNeighborhood}
+            localizacaoAprox={post.localizacao_aprox}
+          />
 
           <div className="bg-card rounded-xl border p-4 space-y-3">
             <h3 className="font-semibold text-sm">Informações</h3>

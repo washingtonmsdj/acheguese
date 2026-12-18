@@ -35,13 +35,38 @@ import {
   isDriverPending,
   isDriverSuspended,
   isDriverApproved,
+  isDriverOnline,
 } from "../../utils";
+
+/** Texto só é afirmado quando presente (string não-vazia após trim). */
+function provenText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
 
 export function DriverCard({ driver, actions }: DriverCardProps) {
   const isPending = isDriverPending(driver);
   const isSuspended = isDriverSuspended(driver);
   const isApproved = isDriverApproved(driver);
   const isRejected = driver.verification_status === "rejected";
+  // Suspensão desconhecida (fora do contrato) não afirma status nem
+  // libera ação de moderação: fail-closed até a leitura provar o estado.
+  const suspensionKnown = typeof driver.is_suspended === "boolean";
+  const statusKnown =
+    suspensionKnown && (isSuspended || isRejected || isApproved || isPending);
+  const name = provenText(driver.name);
+  const neighborhood = provenText(driver.neighborhood);
+  const city = provenText(driver.city);
+  const vehicleModel = provenText(driver.vehicle_model);
+  const vehiclePlate = provenText(driver.vehicle_plate);
+  const ratingKnown =
+    typeof driver.rating === "number" &&
+    Number.isFinite(driver.rating) &&
+    driver.rating >= 0 &&
+    driver.rating <= 5;
+  const ridesKnown =
+    typeof driver.total_rides === "number" &&
+    Number.isInteger(driver.total_rides) &&
+    driver.total_rides >= 0;
 
   return (
     <Card
@@ -53,7 +78,7 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
       <CardContent className="p-5">
         <div className="flex items-start gap-4">
           <Avatar className="h-14 w-14 border-2 border-background">
-            <AvatarImage src={driver.avatar_url ?? undefined} />
+            <AvatarImage src={provenText(driver.avatar_url) ?? undefined} />
             <AvatarFallback className="bg-secondary text-secondary-foreground font-bold">
               {getDriverInitials(driver.name)}
             </AvatarFallback>
@@ -63,7 +88,7 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
             <div className="flex items-start justify-between gap-3 mb-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-lg">{driver.name}</h3>
+                  <h3 className="font-semibold text-lg">{name ?? "Nome não informado"}</h3>
                   {isSuspended ? (
                     <Badge className="bg-destructive text-destructive-foreground hover:bg-destructive">
                       <XCircle className="w-3 h-3 mr-1" /> Suspenso
@@ -72,16 +97,20 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
                     <Badge className="bg-destructive text-destructive-foreground hover:bg-destructive">
                       <XCircle className="w-3 h-3 mr-1" /> Rejeitado
                     </Badge>
-                  ) : isApproved ? (
+                  ) : isApproved && suspensionKnown ? (
                     <Badge className="bg-success text-success-foreground hover:bg-success">
                       <Shield className="w-3 h-3 mr-1" /> Verificado
                     </Badge>
-                  ) : (
+                  ) : isPending ? (
                     <Badge className="bg-warning text-warning-foreground hover:bg-warning">
                       <Clock className="w-3 h-3 mr-1" /> Pendente
                     </Badge>
+                  ) : (
+                    <Badge variant="outline">
+                      <AlertTriangle className="w-3 h-3 mr-1" /> Status indisponível
+                    </Badge>
                   )}
-                  {driver.is_online && !isSuspended && (
+                  {isDriverOnline(driver) && (
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Badge className="bg-info text-info-foreground hover:bg-info">
@@ -96,10 +125,10 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
                   )}
                 </div>
                 <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
-                  {driver.neighborhood && (
+                  {neighborhood && (
                     <span className="flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5" />
-                      {driver.neighborhood}, {driver.city ?? "N/A"}
+                      {city ? `${neighborhood}, ${city}` : neighborhood}
                     </span>
                   )}
                   <span className="flex items-center gap-1">
@@ -114,25 +143,29 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
               <CarFront className="h-5 w-5 text-muted-foreground" />
               <div className="flex-1">
                 <p className="text-sm font-medium">
-                  {driver.vehicle_model ?? "Modelo não informado"}
+                  {vehicleModel ?? "Modelo não informado"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Placa: {driver.vehicle_plate ?? "N/A"}
+                  Placa: {vehiclePlate ?? "não informada"}
                 </p>
               </div>
-              {driver.rating > 0 && (
+              {ratingKnown && driver.rating > 0 ? (
                 <div className="flex items-center gap-1">
                   <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
                   <span className="text-sm font-semibold">
                     {driver.rating.toFixed(1)}
                   </span>
                 </div>
-              )}
-              {driver.total_rides > 0 && (
+              ) : !ratingKnown ? (
+                <span className="text-xs text-muted-foreground">Nota indisponível</span>
+              ) : null}
+              {ridesKnown && driver.total_rides > 0 ? (
                 <span className="text-xs text-muted-foreground">
                   {driver.total_rides} corridas
                 </span>
-              )}
+              ) : !ridesKnown ? (
+                <span className="text-xs text-muted-foreground">Corridas indisponíveis</span>
+              ) : null}
             </div>
 
             <div className="flex gap-2 flex-wrap">
@@ -181,7 +214,7 @@ export function DriverCard({ driver, actions }: DriverCardProps) {
                   </Tooltip>
                 </>
               ) : (
-                isApproved && (
+                isApproved && statusKnown && driver.is_suspended === false && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button

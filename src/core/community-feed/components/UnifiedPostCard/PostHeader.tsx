@@ -22,7 +22,7 @@ interface PostHeaderProps {
   isVerifiedResident?: boolean;
   location: string;
   relativeTime: string;
-  createdAt: string;
+  createdAt?: string;
   isOwnPost: boolean;
   onEdit?: () => void;
   onDelete?: () => void;

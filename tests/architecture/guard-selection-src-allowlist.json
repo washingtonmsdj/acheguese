@@ -1,9 +1,9 @@
 {
  "ceilings": {
   "src/app": 17,
-  "src/core": 220,
+  "src/core": 213,
   "src/modules/business": 68,
-  "src/modules/mobility": 123,
+  "src/modules/mobility": 120,
   "src/resto": 19,
   "src/shared": 33
  },
@@ -122,10 +122,6 @@
   },
   {
    "path": "src/core/admin/services/__tests__/affectedRowAdminRestante.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/affectedRowOnda9.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -392,11 +388,6 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/core/community-feed/drafts/postDraft.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/core/community-feed/hooks/adminCommunicationBrokerSweep.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
@@ -507,27 +498,7 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/core/community-groups/services/groupCreateWriteGate.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/core/community-issues/services/issueReportWriteGate.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-lost-found/services/lostFoundWriteGate.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-recommendations/hooks/useRecomendacaoDetail.mentions.gate.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-recommendations/services/qaWriteGate.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -558,10 +529,6 @@
   {
    "path": "src/core/education/services/__tests__/educationAnalyticsExport.test.ts",
    "reason": "modulo-pausado"
-  },
-  {
-   "path": "src/core/engagement/services/PostEngagementService.spec.ts",
-   "reason": "diagnostics-only"
   },
   {
    "path": "src/core/family/utils/__tests__/familyLocationStatus.spec.ts",
@@ -1437,11 +1404,6 @@
    "theme": "mobilidade"
   },
   {
-   "path": "src/modules/mobility/__tests__/AdminDriverDirectoryAuthorityG106.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
    "path": "src/modules/mobility/__tests__/AdminDriverLifecycleMetricsAuthorityG97.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -1613,11 +1575,6 @@
   },
   {
    "path": "src/modules/mobility/__tests__/FareDisplayFailClosed.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
-   "path": "src/modules/mobility/__tests__/FareDisplayFailClosedOnda14.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },
@@ -1948,11 +1905,6 @@
   },
   {
    "path": "src/modules/mobility/__tests__/StaticRideReaderRetirementG137.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
-   "path": "src/modules/mobility/__tests__/WeeklyEarningsReadModelG128.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },

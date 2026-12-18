@@ -22,6 +22,44 @@ function formatRelativeDate(value: string | null): string {
   return formatDistanceToNow(date, { addSuffix: true, locale: ptBR });
 }
 
+// Campos anuláveis do cadastro: ausência é desconhecido, nunca fato
+// (zero, pendente, não habilitado). Só valor provado é afirmado.
+function formatModality(
+  canDoRides: boolean | null,
+  canDoDelivery: boolean | null,
+): string {
+  if (canDoRides === true && canDoDelivery === true) return "Corridas e entregas";
+  if (canDoRides === true && canDoDelivery === false) return "Corridas";
+  if (canDoDelivery === true && canDoRides === false) return "Entregas";
+  if (canDoRides === false && canDoDelivery === false) return "Não habilitada";
+  return "Não informado";
+}
+
+function formatCount(value: number | null): string {
+  return value !== null && Number.isInteger(value) && value >= 0
+    ? String(value)
+    : "Indisponível";
+}
+
+function formatRate(value: number | null): string {
+  return value !== null && Number.isFinite(value) && value >= 0
+    ? `${value}%`
+    : "Indisponível";
+}
+
+function formatLicenseExpiry(value: string | null): string {
+  if (!value) return "N/A";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "Data indisponível";
+  return date.toLocaleDateString("pt-BR");
+}
+
+function formatActiveOperation(mode: string | null): string {
+  if (mode === "motoboy") return "Entrega";
+  if (mode === "ride") return "Corrida";
+  return "Não informado";
+}
+
 export function DriverDataTab({ driverData }: DriverDataTabProps) {
   if (!driverData) {
     return (
@@ -54,13 +92,10 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
             <Detail label="Cor" value={driverData.vehicle_color || "N/A"} />
             <Detail
               label="Modalidade"
-              value={
-                driverData.can_do_delivery
-                  ? "Entregas"
-                  : driverData.can_do_rides
-                    ? "Corridas"
-                    : "Não habilitada"
-              }
+              value={formatModality(
+                driverData.can_do_rides,
+                driverData.can_do_delivery,
+              )}
             />
           </div>
         </CardContent>
@@ -80,13 +115,7 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
             <Detail label="UF" value={driverData.license_state || "N/A"} />
             <Detail
               label="Validade"
-              value={
-                driverData.license_expiry
-                  ? new Date(`${driverData.license_expiry}T00:00:00`).toLocaleDateString(
-                      "pt-BR",
-                    )
-                  : "N/A"
-              }
+              value={formatLicenseExpiry(driverData.license_expiry)}
             />
           </div>
 
@@ -94,15 +123,19 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
             <Badge
               className={cn(
                 "border",
-                driverData.documents_verified
+                driverData.documents_verified === true
                   ? "border-success/30 bg-success/10 text-success"
-                  : "border-warning/30 bg-warning/10 text-warning",
+                  : driverData.documents_verified === false
+                    ? "border-warning/30 bg-warning/10 text-warning"
+                    : "border-border bg-muted text-muted-foreground",
               )}
             >
               <Shield className="mr-1 h-3 w-3" aria-hidden="true" />
-              {driverData.documents_verified
+              {driverData.documents_verified === true
                 ? "Documentos verificados"
-                : "Documentos pendentes"}
+                : driverData.documents_verified === false
+                  ? "Documentos pendentes"
+                  : "Documentos: não informado"}
             </Badge>
             <Badge variant="outline" className="text-muted-foreground">
               Antecedentes: {driverData.background_check_status || "não informado"}
@@ -120,20 +153,23 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-3">
-            <Metric label="Corridas registradas" value={driverData.total_rides ?? 0} />
+            <Metric
+              label="Corridas registradas"
+              value={formatCount(driverData.total_rides)}
+            />
             <Metric
               label="Concluídas"
-              value={driverData.total_rides_completed ?? 0}
+              value={formatCount(driverData.total_rides_completed)}
               tone="success"
             />
             <Metric
               label="Canceladas"
-              value={driverData.total_rides_cancelled ?? 0}
+              value={formatCount(driverData.total_rides_cancelled)}
               tone="destructive"
             />
             <Metric
               label="Taxa de aceitação"
-              value={`${driverData.acceptance_rate ?? 0}%`}
+              value={formatRate(driverData.acceptance_rate)}
               tone="info"
             />
           </div>
@@ -154,7 +190,7 @@ export function DriverDataTab({ driverData }: DriverDataTabProps) {
           {driverData.active_ride_id ? (
             <Detail
               label="Operação ativa"
-              value={driverData.active_ride_mode === "motoboy" ? "Entrega" : "Corrida"}
+              value={formatActiveOperation(driverData.active_ride_mode)}
             />
           ) : null}
 

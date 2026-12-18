@@ -275,11 +275,13 @@ export class CommunityGroupsService {
     }
   }
 
-  static async createGroup(groupData: GroupCreateInput): Promise<GroupRow | null> {
+  static async createGroup(groupData: GroupCreateInput): Promise<GroupRow> {
     try {
       // Onda 23: portão de escrita — tudo é julgado pelo
       // groupCreateWriteGate antes de qualquer ida ao banco; dado
-      // sujo cai no catch e volta null sem chamar o insert.
+      // sujo rejeita com a mensagem específica sem chamar o insert.
+      // Onda 324B: nenhuma recusa (validação, perfil, servidor) vira
+      // `null` — o motivo propaga e sucesso só com a linha criada.
       const name = assertValidGroupName(groupData.name);
       const description = sanitizeGroupDescription(groupData.description);
       const category = sanitizeGroupCategory(groupData.category);
@@ -328,13 +330,16 @@ export class CommunityGroupsService {
         .single();
 
       if (error) throw error;
-      return data ? normalizeGroup(data) : null;
+      if (!data) {
+        throw new Error("Criação do grupo não confirmada pelo servidor.");
+      }
+      return normalizeGroup(data);
     } catch (error) {
       trackError(error as Error, {
         component: "CommunityGroupsService",
         action: "createGroup",
       });
-      return null;
+      throw error;
     }
   }
 }

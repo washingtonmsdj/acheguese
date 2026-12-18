@@ -54,6 +54,12 @@ export interface CommunityAnswer {
   liked?: boolean;
 }
 
+export interface CommunityAnswerPage {
+  items: CommunityAnswer[];
+  /** true quando há respostas além da página exibida (truncamento honesto). */
+  hasMore: boolean;
+}
+
 export interface CreateAnswerInput {
   question_id: string;
   texto: string;

@@ -14,9 +14,18 @@ import {
   type AlertStartedApprox,
 } from "../domain/types";
 
+function normalizeForBlockedTermCheck(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 function containsBlockedTerm(text: string): boolean {
-  const lower = text.toLowerCase();
-  return ALERT_BLOCKED_TERMS_FRONTEND.some((term) => lower.includes(term.toLowerCase()));
+  const normalized = normalizeForBlockedTermCheck(text);
+  return ALERT_BLOCKED_TERMS_FRONTEND.some((term) =>
+    normalized.includes(normalizeForBlockedTermCheck(term)),
+  );
 }
 
 export const createAlertSchema = z

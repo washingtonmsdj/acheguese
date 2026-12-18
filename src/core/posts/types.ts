@@ -21,6 +21,9 @@ export interface Post {
   reach?: "street" | "neighborhood" | "city";
   likes_count: number;
   comments_count: number;
+  /** Estado do viewer (perfil ativo), preenchido na leitura do feed. */
+  is_liked?: boolean;
+  is_saved?: boolean;
   created_at: string;
   updated_at: string;
   content_intent?: string;
@@ -56,6 +59,11 @@ export interface FeedParams {
   includeStreetReach?: boolean;
 
   // Contexto do feed
+  /**
+   * Perfil viewer dono de `is_liked`/`is_saved`: id explícito, `null`
+   * para anônimo, ou omitido para resolver o perfil ativo na leitura.
+   */
+  viewer_profile_id?: string | null;
   // Paginação
   cursor?: string;
   limit?: number;

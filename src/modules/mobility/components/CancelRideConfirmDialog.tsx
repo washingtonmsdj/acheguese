@@ -1,9 +1,17 @@
 /**
  * Diálogo de confirmação de cancelamento de corrida.
  * Mostra o lifecycle atual sem inventar penalidades ou regras comerciais locais.
+ *
+ * Honestidade (onda 327B): o `AlertDialogAction` do Radix fecha o diálogo no
+ * clique por padrão — sem `preventDefault`, o diálogo sumia antes do resultado
+ * (sucesso falso visual) e a falha ficava invisível. Aqui o diálogo só fecha
+ * com `true` provado do pai; `false`/exceção mantêm aberto com alerta e
+ * retry, corrida já encerrada não oferece cancelamento, fechar durante o
+ * envio é bloqueado e resultado de uma abertura anterior nunca fecha nem
+ * contamina uma abertura nova.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,19 +47,60 @@ export function CancelRideConfirmDialog({
   isDriver = false,
 }: CancelRideConfirmDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const pendingRef = useRef(false);
+  // Geração da abertura atual: resultado assíncrono de uma abertura já
+  // encerrada/reaberta pelo pai é descartado, nunca aplicado à nova.
+  const generationRef = useRef(0);
 
-  const handleConfirm = async () => {
+  useEffect(() => {
+    generationRef.current += 1;
+    if (open) {
+      setHasFailed(false);
+    }
+  }, [open]);
+
+  const isClosed = rideStatus ? isClosedRideStatus(rideStatus) : false;
+
+  const handleConfirm = async (event: MouseEvent) => {
+    // Impede o fechamento automático do Radix: quem fecha é o sucesso provado.
+    event.preventDefault();
+    if (pendingRef.current || isClosed) return;
+    pendingRef.current = true;
+    const generation = generationRef.current;
     setIsLoading(true);
+    setHasFailed(false);
     logger.info("CancelRideConfirmDialog - confirmando cancelamento", { rideStatus, isDriver });
 
     try {
       const success = await onConfirm();
-      if (success) {
+      if (generation !== generationRef.current) return;
+      if (success === true) {
         onOpenChange(false);
+      } else {
+        setHasFailed(true);
+      }
+    } catch (error) {
+      logger.error("CancelRideConfirmDialog - cancelamento falhou", error as Error, {
+        rideStatus,
+        isDriver,
+      });
+      if (generation === generationRef.current) {
+        setHasFailed(true);
       }
     } finally {
+      // Nenhuma tentativa nova roda enquanto esta está pendente
+      // (pendingRef), então liberar o loading aqui nunca apaga outra.
+      pendingRef.current = false;
       setIsLoading(false);
     }
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    // Não fecha (Esc/cancelar) enquanto o cancelamento está em voo: o
+    // resultado precisa ser visto nesta abertura, não depois dela.
+    if (!nextOpen && pendingRef.current) return;
+    onOpenChange(nextOpen);
   };
 
   const getStatusMessage = () => {
@@ -67,15 +116,15 @@ export function CancelRideConfirmDialog({
       return "O motorista já confirmou participação e a corrida entrou na etapa operacional. Confirme se deseja solicitar o cancelamento.";
     }
 
-    if (isClosedRideStatus(rideStatus)) {
-      return "Esta corrida já está encerrada. O servidor validará a solicitação antes de qualquer alteração.";
+    if (isClosed) {
+      return "Esta corrida já está encerrada, então não há cancelamento a solicitar.";
     }
 
     return "Tem certeza que deseja solicitar o cancelamento desta corrida? A regra final é validada pelo servidor.";
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent className="max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">
@@ -96,15 +145,22 @@ export function CancelRideConfirmDialog({
                 </div>
               </div>
             )}
+
+            {hasFailed && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                O cancelamento não foi confirmado. A corrida pode continuar
+                ativa — verifique o estado dela e tente novamente.
+              </p>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>
-            Manter Corrida
+            {isClosed ? "Fechar" : "Manter Corrida"}
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={handleConfirm}
-            disabled={isLoading}
+            disabled={isLoading || isClosed}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             {isLoading ? "Cancelando..." : "Sim, Cancelar"}

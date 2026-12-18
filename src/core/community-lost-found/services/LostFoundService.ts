@@ -16,6 +16,7 @@ import {
   sanitizeLostFoundLocationId,
 } from "@/core/community-lost-found/lostFoundWriteGate";
 import { isValidUUID } from "@/shared/utils/validation";
+import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 
 type QueryResult<T> = Promise<{
   data: T;
@@ -148,6 +149,8 @@ class LostFoundServiceClass {
         .maybeSingle();
 
       if (error) throw error;
+      // null só quando a leitura deu certo e não há linha (404 honesto);
+      // erro de leitura propaga, como em getPostsPage (onda 303B).
       return data;
     } catch (error) {
       // Erro ≠ não-encontrado: null só para ausência legítima (maybeSingle
@@ -160,7 +163,7 @@ class LostFoundServiceClass {
 
   async createPost(
     postData: CreateLostFoundPostInput,
-  ): Promise<LostFoundPost | null> {
+  ): Promise<LostFoundPost> {
     try {
       // Portão de escrita (onda 22): tipo, título, descrição, categoria,
       // local, data, imagens e território julgados pelos puros de
@@ -185,8 +188,10 @@ class LostFoundServiceClass {
       if (error) throw error;
       return data;
     } catch (error) {
+      // Escrita que falhou não vira null: quem chama afirmava sucesso
+      // (ou genérico) sem prova de persistência. Propaga (onda 305B).
       logger.error("LostFoundService.createPost", error);
-      return null;
+      throw error;
     }
   }
 
@@ -194,7 +199,7 @@ class LostFoundServiceClass {
     postData: Omit<CreateLostFoundPostInput, "imagens">,
     ownerProfileId: string,
     imageFile: File | null,
-  ): Promise<LostFoundPost | null> {
+  ): Promise<LostFoundPost> {
     if (!imageFile) return this.createPost({ ...postData, imagens: [] });
 
     try {
@@ -203,15 +208,13 @@ class LostFoundServiceClass {
         imageFile,
         "post_image",
       );
-      const createdPost = await this.createPost({
+      return await this.createPost({
         ...postData,
         imagens: [asset.reference],
       });
-      if (!createdPost) throw new Error("lost_found_post_insert_failed");
-      return createdPost;
     } catch (error) {
       logger.error("LostFoundService.createPostWithImage", error);
-      return null;
+      throw error;
     }
   }
 
@@ -230,8 +233,11 @@ class LostFoundServiceClass {
       if (!data?.length) return false;
       return true;
     } catch (error) {
+      // false = publicação ausente ou 0 linhas (RLS); erro de leitura/
+      // escrita propaga — a página afirmava "Marcado como resolvido!"
+      // em qualquer desfecho (onda 305B).
       logger.error("LostFoundService.toggleResolved", error);
-      return false;
+      throw error;
     }
   }
 
@@ -262,7 +268,7 @@ class LostFoundServiceClass {
 
   async createComment(
     commentData: Pick<LostFoundComment, "post_id" | "conteudo">,
-  ): Promise<LostFoundComment | null> {
+  ): Promise<LostFoundComment> {
     try {
       // Portão de escrita (onda 22): post_id e texto julgados antes do
       // insert — comentário vazio/gigante não grava.
@@ -279,8 +285,10 @@ class LostFoundServiceClass {
       if (error) throw error;
       return data;
     } catch (error) {
+      // O detalhe limpava o texto e afirmava "Comentário enviado!"
+      // com o insert falhado; o catch dele era morto (onda 305B).
       logger.error("LostFoundService.createComment", error);
-      return null;
+      throw error;
     }
   }
 
@@ -288,6 +296,7 @@ class LostFoundServiceClass {
     filters: {
       tipo?: LostFoundPost["tipo"] | "todos";
       categoria?: string;
+      search?: string;
       territoryFilter?: TerritoryFilter;
     } = {},
     cursor: LostFoundPageCursor | null = null,
@@ -299,6 +308,17 @@ class LostFoundServiceClass {
         COMMUNITY_RUNTIME_LIMITS.LOST_FOUND_PAGE_SIZE_MAX,
       );
       const normalizedCursor = normalizeCursor(cursor);
+      // Busca na consulta (onda 308B): filtrar só a página carregada no
+      // cliente escondia item publicado além dela. Mesmo filtro seguro
+      // do Q&A; termo só de curingas não vira "sem filtro" (devolveria
+      // tudo como se correspondesse) — é página vazia honesta.
+      const searchFilter = buildSafeOrILikeFilter(
+        ["titulo", "descricao", "local_perdido"],
+        filters.search,
+      );
+      if (filters.search?.trim() && !searchFilter) {
+        return { items: [], nextCursor: null };
+      }
       let query = lostFoundDb
         .from<LostFoundPost>("lost_found_posts")
         .select(LOST_FOUND_POST_SELECT)
@@ -312,6 +332,7 @@ class LostFoundServiceClass {
         );
       }
 
+      if (searchFilter) query = query.or(searchFilter);
       if (filters.tipo && filters.tipo !== "todos")
         query = query.eq("tipo", filters.tipo);
       if (filters.categoria && filters.categoria !== "todos")

@@ -108,6 +108,13 @@ export function sanitizeLostFoundDate(raw: unknown): string | undefined {
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw) {
     throw new Error("Data do achado/perdido inválida.");
   }
+  // O calendário do formulário desabilita dias futuros (o ocorrido já
+  // aconteceu); o portão julga o mesmo contrato para quem chama o
+  // serviço direto. Comparação lexicográfica yyyy-mm-dd contra hoje
+  // (UTC) — no Brasil (UTC-2 a UTC-5) a data local nunca passa da UTC.
+  if (raw > new Date().toISOString().slice(0, 10)) {
+    throw new Error("Data do achado/perdido inválida.");
+  }
   return raw;
 }
 

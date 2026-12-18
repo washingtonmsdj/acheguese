@@ -9,6 +9,14 @@ interface TrustRideFilterProps {
   onChange: (v: TrustPreference) => void;
 }
 
+/**
+ * Honestidade da preferência (onda 346B): a escolha do passageiro é
+ * registrada apenas como texto na observação da corrida
+ * (CreateRideModal) — nenhum filtro de dispatch a impõe. Os rótulos
+ * declaram preferência, nunca garantia ("apenas"/"só"), e o efeito
+ * real fica explícito para o passageiro não contar com uma restrição
+ * que o sistema não faz.
+ */
 const options: {
   value: TrustPreference;
   label: string;
@@ -21,7 +29,7 @@ const options: {
   {
     value: "qualquer",
     label: "Qualquer motorista",
-    desc: "Mais rápido, maior disponibilidade",
+    desc: "Sem preferência anotada na corrida",
     icon: <Users className="h-4 w-4" />,
     color: "text-gray-300",
     border: "border-white/20",
@@ -29,8 +37,8 @@ const options: {
   },
   {
     value: "verificado",
-    label: "Apenas verificados ✔",
-    desc: "CNH e veículo confirmados",
+    label: "Prefiro motorista verificado",
+    desc: "Preferência anotada na observação da corrida",
     icon: <BadgeCheck className="h-4 w-4" />,
     color: "text-teal-400",
     border: "border-teal-400/40",
@@ -38,8 +46,8 @@ const options: {
   },
   {
     value: "vizinho",
-    label: "Só vizinhos 🏘️",
-    desc: "Motoristas do mesmo bairro",
+    label: "Prefiro vizinho do bairro",
+    desc: "Preferência anotada na observação da corrida",
     icon: <Home className="h-4 w-4" />,
     color: "text-blue-400",
     border: "border-blue-400/40",
@@ -48,20 +56,38 @@ const options: {
 ];
 
 export function TrustRideFilter({ value, onChange }: TrustRideFilterProps) {
+  const known = options.some((opt) => opt.value === value);
+
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
         <ShieldCheck className="h-3.5 w-3.5 text-teal-400" />
         <span className="text-xs text-gray-400 font-medium">
-          Corrida de Confiança
+          Preferência de confiança
         </span>
       </div>
+      <p className="text-[0.65rem] text-gray-500">
+        É uma preferência registrada na observação da corrida: não
+        restringe quem pode aceitar.
+      </p>
 
-      <div className="grid grid-cols-1 gap-2">
+      {!known && (
+        <p role="alert" className="text-[0.65rem] text-amber-400">
+          Preferência não reconhecida — escolha uma opção abaixo.
+        </p>
+      )}
+
+      <div
+        className="grid grid-cols-1 gap-2"
+        role="radiogroup"
+        aria-label="Preferência de confiança"
+      >
         {options.map((opt) => (
           <button
             key={opt.value}
             type="button"
+            role="radio"
+            aria-checked={value === opt.value}
             onClick={() => onChange(opt.value)}
             className={cn(
               "flex items-center gap-3 p-3 rounded-xl border-2 transition-all text-left w-full",

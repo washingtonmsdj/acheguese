@@ -47,6 +47,19 @@ export function ImageGallery({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
 
+  // O componente é reutilizado ao trocar de post (detalhe sem remontagem):
+  // o estado do lightbox pertence ao conjunto de imagens atual. Conjunto
+  // diferente fecha o lightbox e zera índice/zoom no próprio render — sem
+  // contador fantasma ("4 / 1") nem lightbox ressuscitado de outro post.
+  const imageSetKey = images.join("\n");
+  const [renderedImageSetKey, setRenderedImageSetKey] = useState(imageSetKey);
+  if (renderedImageSetKey !== imageSetKey) {
+    setRenderedImageSetKey(imageSetKey);
+    setLightboxOpen(false);
+    setCurrentIndex(0);
+    setZoom(1);
+  }
+
   if (!images || images.length === 0) return null;
 
   const openLightbox = (index: number) => {

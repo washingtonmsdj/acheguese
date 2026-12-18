@@ -6,7 +6,11 @@ import {
   isClosedRideStatus,
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { useAuth } from "@/core/auth";
-import { RIDE_STATUS, MOBILITY_QUERY_KEYS } from "@/core/mobility/constants";
+import {
+  RIDE_MODE,
+  RIDE_STATUS,
+  MOBILITY_QUERY_KEYS,
+} from "@/core/mobility/constants";
 import type { RideRequest } from "@/core/mobility/types/types";
 
 export interface RideHistoryItem {
@@ -14,9 +18,11 @@ export interface RideHistoryItem {
   origin: string;
   destination: string;
   status: string;
-  price: number;
-  final_price: number;
-  type: string;
+  // null = sem preco provado (SSOT fareMoney); nunca R$ 0,00 inventado.
+  price: number | null;
+  final_price: number | null;
+  // null = ride_mode ausente/desconhecido; nunca "viagem" presumida.
+  type: RideHistoryType | null;
   created_at: string;
   driver_name?: string;
   driver?: { name: string; avatar_url: string | null };
@@ -24,8 +30,11 @@ export interface RideHistoryItem {
   rating?: number;
 }
 
+export type RideHistoryType = "viagem" | "entrega";
+
 export interface RideHistoryFilters {
   status?: string;
+  type?: RideHistoryType;
   dateFrom?: string;
   dateTo?: string;
 }
@@ -48,15 +57,21 @@ function matchesStatusFilter(ride: RideRequest, status?: string): boolean {
   return ride.status === status;
 }
 
+function rideHistoryType(ride: RideRequest): RideHistoryType | null {
+  if (ride.ride_mode === RIDE_MODE.MOTOBOY) return "entrega";
+  if (ride.ride_mode === RIDE_MODE.RIDE) return "viagem";
+  return null;
+}
+
 function toHistoryItem(ride: RideRequest): RideHistoryItem {
   return {
     id: ride.id,
     origin: ride.origin_address || "",
     destination: ride.destination_address || "",
     status: ride.status,
-    price: ride.estimated_price || 0,
-    final_price: parseFareMoney(ride.final_price) ?? 0,
-    type: "viagem",
+    price: parseFareMoney(ride.estimated_price),
+    final_price: parseFareMoney(ride.final_price),
+    type: rideHistoryType(ride),
     created_at: ride.created_at,
     driver_name: undefined,
     driver: undefined,
@@ -74,6 +89,7 @@ export function useRideHistory(
   const queryFilters = filters
     ? ({
         status: filters.status,
+        type: filters.type,
         dateFrom: filters.dateFrom,
         dateTo: filters.dateTo,
       } satisfies Record<string, unknown>)
@@ -99,7 +115,9 @@ export function useRideHistory(
       let filteredRides = allRides.filter(
         (ride) =>
           isClosedRideStatus(ride.status) &&
-          matchesStatusFilter(ride, filters?.status),
+          matchesStatusFilter(ride, filters?.status) &&
+          // Tipo desconhecido nao entra em nenhum recorte de tipo.
+          (!filters?.type || rideHistoryType(ride) === filters.type),
       );
 
       if (filters?.dateFrom) {

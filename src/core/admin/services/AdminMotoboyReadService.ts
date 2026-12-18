@@ -45,6 +45,28 @@ const DELIVERY_SELECT = [
   "failed_delivery_reason",
 ].join(", ");
 
+// Payload ausente sem erro nao e prova de vazio: `data: null` nao
+// vira [] nem `count: null` vira 0 — o painel afirmaria "nenhuma
+// entrega" sem prova. Vazio provado ([], 0) continua vazio; payload
+// ausente lanca, como o erro explicito (erro != vazio).
+function requireRows<T>(data: T[] | null, method: string): T[] {
+  if (!Array.isArray(data)) {
+    throw new Error(
+      `AdminMotoboyReadService.${method}: resposta sem payload de linhas`,
+    );
+  }
+  return data;
+}
+
+function requireCount(count: number | null, method: string): number {
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+    throw new Error(
+      `AdminMotoboyReadService.${method}: resposta sem contagem valida`,
+    );
+  }
+  return count;
+}
+
 /**
  * Admin-only read boundary for motoboy operational screens and aggregates.
  *
@@ -74,7 +96,10 @@ export class AdminMotoboyReadService {
 
       const { data, error } = await query;
       if (error) throw error;
-      return ((data as unknown as AdminMotoboyDelivery[] | null) ?? []).map(
+      return requireRows(
+        data as unknown as AdminMotoboyDelivery[] | null,
+        "listDeliveries",
+      ).map(
         (row) => ({
           ...row,
           suggested_price: parseFareMoney(row.suggested_price),
@@ -106,7 +131,10 @@ export class AdminMotoboyReadService {
           .range(from, from + STATS_PAGE_SIZE - 1);
 
         if (error) throw error;
-        const page = (data as AdminMotoboyStatsRow[] | null) ?? [];
+        const page = requireRows(
+          data as AdminMotoboyStatsRow[] | null,
+          "listStatsRows",
+        );
         rows.push(...page);
         if (page.length < STATS_PAGE_SIZE) break;
       }
@@ -131,7 +159,7 @@ export class AdminMotoboyReadService {
         .eq("status", "delivered");
 
       if (error) throw error;
-      return count ?? 0;
+      return requireCount(count, "countDeliveredBySource");
     } catch (error) {
       logger.error("AdminMotoboyReadService.countDeliveredBySource", error as Error, {
         sourceType,
@@ -150,7 +178,7 @@ export class AdminMotoboyReadService {
         .eq("status", "delivered");
 
       if (error) throw error;
-      return count ?? 0;
+      return requireCount(count, "countDeliveredTotal");
     } catch (error) {
       logger.error("AdminMotoboyReadService.countDeliveredTotal", error as Error);
       throw error;

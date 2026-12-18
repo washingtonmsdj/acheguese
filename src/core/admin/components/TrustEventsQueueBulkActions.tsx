@@ -31,11 +31,15 @@ export function TrustEventsQueueBulkActions({
 }: TrustEventsQueueBulkActionsProps) {
   if (selectedEventsCount === 0) return null;
 
+  // Qualquer revisao em andamento (individual ou em lote) bloqueia o lote:
+  // moderar os mesmos eventos em paralelo geraria decisoes concorrentes.
+  const busy = reviewingId !== null;
+
   return (
     <div className="sticky top-3 z-20 mb-4 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/75">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-medium">
-          {selectedEventsCount} selecionados
+          {selectedEventsCount} {selectedEventsCount === 1 ? "selecionado" : "selecionados"}
           {selectedClassifiedEventsCount > 0
             ? ` (${selectedClassifiedEventsCount} classificados)`
             : ""}
@@ -44,7 +48,7 @@ export function TrustEventsQueueBulkActions({
           <Button
             size="sm"
             variant="outline"
-            disabled={reviewingId === "bulk"}
+            disabled={busy}
             onClick={() => onBulkReview(TRUST_EVENT_STATUSES.UNDER_REVIEW)}
           >
             Em analise
@@ -52,7 +56,7 @@ export function TrustEventsQueueBulkActions({
           <Button
             size="sm"
             variant="outline"
-            disabled={reviewingId === "bulk"}
+            disabled={busy}
             onClick={() => onBulkReview(TRUST_EVENT_STATUSES.CONFIRMED)}
           >
             Confirmar
@@ -60,7 +64,7 @@ export function TrustEventsQueueBulkActions({
           <Button
             size="sm"
             variant="destructive"
-            disabled={reviewingId === "bulk"}
+            disabled={busy}
             onClick={() =>
               onConfirmBulkAction({
                 title: "Penalizar eventos em lote?",
@@ -76,20 +80,28 @@ export function TrustEventsQueueBulkActions({
           <Button
             size="sm"
             variant="outline"
-            disabled={reviewingId === "bulk"}
-            onClick={() => onBulkAdminAction(TRUST_ADMIN_ACTION_TYPES.WARNING)}
+            disabled={busy}
+            onClick={() =>
+              onConfirmBulkAction({
+                title: "Aplicar aviso em lote?",
+                description:
+                  "Os perfis dos eventos selecionados receberao um aviso administrativo.",
+                confirmLabel: "Avisar em lote",
+                run: () => onBulkAdminAction(TRUST_ADMIN_ACTION_TYPES.WARNING),
+              })
+            }
           >
             Aviso
           </Button>
           <Button
             size="sm"
             variant="destructive"
-            disabled={reviewingId === "bulk"}
+            disabled={busy}
             onClick={() =>
               onConfirmBulkAction({
                 title: "Aplicar restricao de 7 dias?",
                 description:
-                  "Todos os perfis selecionados receberao restricao temporaria de 7 dias.",
+                  "Os perfis dos eventos selecionados receberao restricao temporaria de 7 dias.",
                 confirmLabel: "Restringir 7 dias",
                 run: () =>
                   onBulkAdminAction(TRUST_ADMIN_ACTION_TYPES.TEMPORARY_RESTRICTION, 7),
@@ -101,12 +113,12 @@ export function TrustEventsQueueBulkActions({
           <Button
             size="sm"
             variant="destructive"
-            disabled={reviewingId === "bulk"}
+            disabled={busy}
             onClick={() =>
               onConfirmBulkAction({
                 title: "Aplicar restricao de 30 dias?",
                 description:
-                  "Todos os perfis selecionados receberao restricao temporaria de 30 dias.",
+                  "Os perfis dos eventos selecionados receberao restricao temporaria de 30 dias.",
                 confirmLabel: "Restringir 30 dias",
                 run: () =>
                   onBulkAdminAction(TRUST_ADMIN_ACTION_TYPES.TEMPORARY_RESTRICTION, 30),
@@ -118,12 +130,12 @@ export function TrustEventsQueueBulkActions({
           <Button
             size="sm"
             variant="outline"
-            disabled={reviewingId === "bulk"}
+            disabled={busy}
             onClick={() =>
               onConfirmBulkAction({
                 title: "Remover restricoes em lote?",
                 description:
-                  "Esta acao remove restricoes ativas dos perfis selecionados.",
+                  "Esta acao remove restricoes ativas dos perfis dos eventos selecionados.",
                 confirmLabel: "Desbloquear em lote",
                 run: () => onBulkAdminAction(TRUST_ADMIN_ACTION_TYPES.CLEAR_RESTRICTION),
               })

@@ -62,6 +62,21 @@ export class SettlementContextService {
       );
     }
 
+    // Breakdown parcial também é fail-closed: mesmo sem um dos
+    // componentes, as partes conhecidas nunca repartem mais do que o
+    // order_total (resto não repartido é legítimo, excesso não é).
+    if (
+      merchantNet !== null &&
+      roundMoney(
+        merchantNet + (platformFee ?? 0) + (courierAmount ?? 0),
+        "merchant_net_amount",
+      ) > orderTotal
+    ) {
+      throw new Error(
+        "Breakdown financeiro invalido: merchant_net_amount somado a platform_fee_amount/courier_amount conhecidos supera order_total.",
+      );
+    }
+
     if (
       merchantNet !== null &&
       platformFee !== null &&

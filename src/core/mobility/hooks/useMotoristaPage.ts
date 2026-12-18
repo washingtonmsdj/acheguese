@@ -6,7 +6,8 @@ import {
   QUERYABLE_CLOSED_RIDE_STATUSES,
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { buildFailedDeliveryMetadata } from "@/core/mobility/utils/failedDelivery";
-import { RIDE_MODE, RIDE_STATUS } from "@/core/mobility/constants";
+import { RIDE_STATUS } from "@/core/mobility/constants";
+import { partitionActiveDriverRides } from "./driverActiveRidePartition";
 import type { DeliveryProof } from "@/core/mobility/delivery/proof-of-delivery/types";
 import { useDriverDashboardBase } from "./useDriverDashboardBase";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
@@ -34,12 +35,11 @@ export function useMotoristaPage() {
   const [deliveryActionsLoading, setDeliveryActionsLoading] = useState(false);
   const { refetch } = base;
 
-  const activeDeliveries = base.acceptedByMe.filter(
-    (ride: DashboardRide) => base.canAcceptDeliveryOffers && ride.ride_mode === RIDE_MODE.MOTOBOY,
-  );
-  const activeRides = base.acceptedByMe.filter(
-    (ride: DashboardRide) => base.canAcceptRideOffers && ride.ride_mode !== RIDE_MODE.MOTOBOY,
-  );
+  // Fail-closed por modo provado: ride_mode null/desconhecido (o null
+  // que o read model emite para modo fora do contrato) nao entra nem
+  // como passageiro nem como entrega. Ver driverActiveRidePartition.
+  const { activeRides, activeDeliveries } =
+    partitionActiveDriverRides<DashboardRide>(base.acceptedByMe, base);
 
   const startPassengerPickupRoute = useCallback(async (rideId: string) => {
     const driverProfileId = base.currentDriverId;

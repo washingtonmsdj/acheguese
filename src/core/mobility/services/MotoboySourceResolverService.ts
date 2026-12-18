@@ -22,10 +22,26 @@ export type {
   SourceProfileSummary,
 } from "./motoboySourceSummary";
 
+/**
+ * Resolução da origem da entrega (empresa/perfil/território/plano).
+ *
+ * Erro de leitura nunca é ausência: `null`/`undefined` só com ausência
+ * comprovada (consulta conclui sem linha). Falha propaga para o
+ * consumidor falhar fechado — nunca "sem empresa/sem território/sem
+ * plano" afirmado a partir de uma leitura que não aconteceu, e nunca
+ * fallback para outra identidade quando a primeira leitura falhou.
+ */
+function requireId(value: string, label: string): string {
+  const id = value.trim();
+  if (!id) throw new Error(`${label} é obrigatório.`);
+  return id;
+}
+
 export class MotoboySourceResolverService {
   static async resolveBusinessDataIdFromSource(
     sourceId: string,
   ): Promise<string | undefined> {
+    sourceId = requireId(sourceId, "sourceId");
     const businessById = await this.getBusinessDataByBusinessId(sourceId);
     if (businessById?.id) return businessById.id;
 
@@ -38,7 +54,8 @@ export class MotoboySourceResolverService {
       .eq("id", sourceId)
       .maybeSingle();
     if (gastronomyByIdError) {
-      logger.warn("MotoboySourceResolverService.resolveBusinessDataIdFromSource.gastronomyById", gastronomyByIdError);
+      logger.error("MotoboySourceResolverService.resolveBusinessDataIdFromSource.gastronomyById", gastronomyByIdError as Error);
+      throw gastronomyByIdError;
     }
     const gastronomyBusinessId = resolveSourceBusinessId(gastronomyById);
     if (gastronomyBusinessId) return gastronomyBusinessId;
@@ -70,13 +87,16 @@ export class MotoboySourceResolverService {
       .maybeSingle();
 
     if (currentPlanError) {
-      logger.warn("MotoboySourceResolverService.resolvePlanTier.userSubscriptions", currentPlanError);
-    } else {
-      const planCode = resolveSourcePlanCode(currentPlan);
-      if (planCode) return planCode;
+      logger.error("MotoboySourceResolverService.resolvePlanTier.userSubscriptions", currentPlanError as Error);
+      throw currentPlanError;
     }
-
-    return undefined;
+    if (!currentPlan) return undefined;
+    if (typeof currentPlan.plan_code !== "string" || !currentPlan.plan_code.trim()) {
+      throw new Error(
+        `Assinatura ativa da empresa ${businessDataId} sem plan_code comprovado.`,
+      );
+    }
+    return currentPlan.plan_code;
   }
 
   static async resolveLocationIdFromSource(
@@ -93,24 +113,31 @@ export class MotoboySourceResolverService {
     }
 
     const businessData = await this.getBusinessDataByBusinessId(businessDataId);
-    return businessData?.location_id ?? undefined;
+    if (!businessData) {
+      throw new Error(
+        `Empresa ${businessDataId} resolvida da origem não foi encontrada.`,
+      );
+    }
+    return businessData.location_id ?? undefined;
   }
 
   static async getProfileSummaryById(
     sourceId: string,
   ): Promise<SourceProfileSummary | null> {
+    sourceId = requireId(sourceId, "sourceId");
     try {
       const profile = await profileService.getProfileById(sourceId);
       return resolveSourceProfileSummary(profile, sourceId);
     } catch (error) {
-      logger.warn("MotoboySourceResolverService.getProfileSummaryById", error);
-      return null;
+      logger.error("MotoboySourceResolverService.getProfileSummaryById", error as Error);
+      throw error;
     }
   }
 
   static async getBusinessDataFromSource(
     sourceId: string,
   ): Promise<SourceBusinessDataSummary | null> {
+    sourceId = requireId(sourceId, "sourceId");
     const byBusinessId = await this.getBusinessDataByBusinessId(sourceId);
     if (byBusinessId) return byBusinessId;
 
@@ -124,8 +151,8 @@ export class MotoboySourceResolverService {
       .maybeSingle();
 
     if (byGastronomyProfileIdError) {
-      logger.warn("MotoboySourceResolverService.getBusinessDataFromSource.gastronomyProfile", byGastronomyProfileIdError);
-      return null;
+      logger.error("MotoboySourceResolverService.getBusinessDataFromSource.gastronomyProfile", byGastronomyProfileIdError as Error);
+      throw byGastronomyProfileIdError;
     }
 
     const gastronomyBusinessId =
@@ -134,12 +161,21 @@ export class MotoboySourceResolverService {
       return null;
     }
 
-    return this.getBusinessDataByBusinessId(gastronomyBusinessId);
+    const linked = await this.getBusinessDataByBusinessId(
+      gastronomyBusinessId,
+    );
+    if (!linked) {
+      throw new Error(
+        `Empresa ${gastronomyBusinessId} vinculada ao perfil gastronomy não foi encontrada.`,
+      );
+    }
+    return linked;
   }
 
   static async getLocationSummaryById(
     locationId: string,
   ): Promise<SourceLocationSummary | null> {
+    locationId = requireId(locationId, "locationId");
     // Leitura de `locations` pertence ao owner core/location (SSOT,
     // projecao enxuta LOCATION_COLUMNS): delegar em vez de ler a
     // tabela direto. Ausente = null; erro de leitura lanca
@@ -162,8 +198,8 @@ export class MotoboySourceResolverService {
       .maybeSingle();
 
     if (error) {
-      logger.warn("MotoboySourceResolverService.getBusinessDataByBusinessId", error);
-      return null;
+      logger.error("MotoboySourceResolverService.getBusinessDataByBusinessId", error as Error);
+      throw error;
     }
 
     return resolveSourceBusinessDataSummary(data, { id: businessId });
@@ -179,8 +215,8 @@ export class MotoboySourceResolverService {
       .maybeSingle();
 
     if (error) {
-      logger.warn("MotoboySourceResolverService.getBusinessDataByProfileId", error);
-      return null;
+      logger.error("MotoboySourceResolverService.getBusinessDataByProfileId", error as Error);
+      throw error;
     }
 
     return resolveSourceBusinessDataSummary(data, { profileId });
