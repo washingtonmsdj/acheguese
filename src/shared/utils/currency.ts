@@ -192,11 +192,20 @@ export function centsToBrlAmount(valueInCents: number): number {
 export function parseBrlInputToCents(raw: string): number | null {
   const text = raw.trim().replace(/^R\$\s*/i, '');
   if (!text) return null;
-  const match = /^(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?$/.exec(text);
-  if (!match) return null;
+  const parts = text.split(',');
+  if (parts.length > 2) return null;
+  const [intPart, decPart] = parts;
+  if (decPart !== undefined && !/^\d{1,2}$/.test(decPart)) return null;
+  const groups = intPart.split('.');
+  const validInt =
+    groups.length === 1
+      ? /^\d+$/.test(groups[0])
+      : /^\d{1,3}$/.test(groups[0]) &&
+        groups.slice(1).every((g) => /^\d{3}$/.test(g));
+  if (!validInt) return null;
   const cents =
-    Number(match[1].replace(/\./g, '')) * 100 +
-    Number((match[2] ?? '0').padEnd(2, '0'));
+    Number(groups.join('')) * 100 +
+    Number((decPart ?? '0').padEnd(2, '0'));
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
