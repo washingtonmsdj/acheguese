@@ -21,6 +21,7 @@ import {
 
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
+import { getBusinessStatusPresentation } from "../presentation/businessStatusPresentation";
 import { useBusinessGallery } from "@/modules/business/dashboard/hooks/useBusinessGallery";
 import { BusinessPhotoMutationStatus } from "@/modules/business/dashboard/components/BusinessPhotoMutationStatus";
 import type { BusinessGalleryPhoto } from "@/core/business/services/BusinessGalleryService";
@@ -34,12 +35,23 @@ import "./BusinessPhotosPage.css";
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function BusinessPhotosPage() {
+  const { businessId } = useActiveBusinessDashboardContext();
+  // Trocar de empresa remonta a view: foto ampliada/diálogo de remoção e
+  // refs da empresa anterior nunca vazam para a atual (Outlet sem key).
+  return <BusinessPhotosView key={businessId} />;
+}
+
+function BusinessPhotosView() {
   const { businessId, business, publicUrl } = useActiveBusinessDashboardContext();
   const inputRef = useRef<HTMLInputElement>(null);
   const removalTriggerRef = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [viewingPhoto, setViewingPhoto] = useState<BusinessGalleryPhoto | null>(null);
   const [removingPhoto, setRemovingPhoto] = useState<BusinessGalleryPhoto | null>(null);
+  // Página pública só existe com empresa ativa (SSOT de Configurações/
+  // Identidade): sem status provado, nenhum link público é prometido.
+  const isActive = business.status === "active";
+  const resolvedPublicUrl = isActive ? publicUrl?.trim() || null : null;
   const businessDataId = business.business_data_id;
   const gallery = useBusinessGallery(businessDataId, business.profile_id);
   const photos = gallery.query.data ?? [];
@@ -178,7 +190,7 @@ export default function BusinessPhotosPage() {
           </section>
         </section>
 
-        <aside className="business-photo-preview" aria-label="Pré-visualização pública">
+        <aside className="business-photo-preview" aria-label={isActive ? "Pré-visualização pública" : "Pré-visualização da galeria"}>
           <div className="business-photo-preview__title">
             <Sparkles aria-hidden="true" />
             <div><strong>Pré-visualização da galeria</strong><span>A capa da galeria é independente da capa do perfil.</span></div>
@@ -200,7 +212,13 @@ export default function BusinessPhotosPage() {
               })}
             </div>
           ) : null}
-          {publicUrl ? <Link to={publicUrl}>Ver página pública <ArrowUpRight aria-hidden="true" /></Link> : null}
+          {resolvedPublicUrl ? (
+            <Link to={resolvedPublicUrl}>Ver página pública <ArrowUpRight aria-hidden="true" /></Link>
+          ) : (
+            <p className="business-photo-preview__unavailable" role="status">
+              {getBusinessStatusPresentation(business.status).unavailablePublicMessage}
+            </p>
+          )}
         </aside>
       </div>
       <Dialog open={Boolean(viewingPhoto)} onOpenChange={(open) => { if (!open) setViewingPhoto(null); }}>
@@ -224,7 +242,10 @@ export default function BusinessPhotosPage() {
             <AlertDialogTitle>Remover foto da galeria?</AlertDialogTitle>
             <AlertDialogDescription>
               {removingPhoto?.caption ? `Foto: ${removingPhoto.caption}. ` : ""}
-              A imagem deixará de aparecer na galeria pública. Para adicioná-la novamente, será necessário reenviar o arquivo.
+              {isActive
+                ? "A imagem deixará de aparecer na galeria pública. "
+                : "A imagem será removida da galeria. "}
+              Para adicioná-la novamente, será necessário reenviar o arquivo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

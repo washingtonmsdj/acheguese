@@ -6,29 +6,18 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { QuickFilterChip } from "../components/filters";
+import { formatBusinessResultCountLabel } from "../utils/presentation";
 import type { BusinessSortOption, EmpresasFiltrosSectionProps } from "./types";
-
-const SORT_OPTIONS = [
-  { value: "relevance", label: "Mais úteis no bairro" },
-  { value: "recommendations", label: "Mais recomendadas" },
-  { value: "rating", label: "Melhor avaliadas" },
-  { value: "distance", label: "Mais próximas" },
-  { value: "recent", label: "Mais recentes" },
-] as const satisfies readonly {
-  value: BusinessSortOption;
-  label: string;
-}[];
-
-const SORTABLE_OPTIONS = SORT_OPTIONS.filter(
-  (option) => option.value !== "distance",
-);
-
-function isBusinessSortOption(value: string): value is BusinessSortOption {
-  return SORT_OPTIONS.some((option) => option.value === value);
-}
+import {
+  BUSINESS_SORT_OPTIONS,
+  isBusinessSortOption,
+} from "../utils/businessSortOptions";
 
 function getSortLabel(value: BusinessSortOption): string {
-  return SORT_OPTIONS.find((option) => option.value === value)?.label ?? "Ordenar por";
+  return (
+    BUSINESS_SORT_OPTIONS.find((option) => option.value === value)?.label ??
+    "Ordenar por"
+  );
 }
 
 interface BusinessSortSelectProps {
@@ -61,7 +50,7 @@ function BusinessSortSelect({
         <SelectValue placeholder="Ordenar por">{getSortLabel(sortBy)}</SelectValue>
       </SelectTrigger>
       <SelectContent className="border-territory-on-image/10 bg-territory-image-overlay text-territory-on-image">
-        {SORTABLE_OPTIONS.map((option) => (
+        {BUSINESS_SORT_OPTIONS.map((option) => (
           <SelectItem
             key={option.value}
             value={option.value}
@@ -80,10 +69,18 @@ export function EmpresasFiltrosSection({
   activeFilters,
   onToggleFilter,
   resultCount,
+  isLoading,
+  isError,
+  hasNextPage,
   sortBy,
   onSortChange,
 }: EmpresasFiltrosSectionProps) {
-  const resultLabel = `${resultCount} ${resultCount === 1 ? "empresa encontrada" : "empresas encontradas"}`;
+  const resultLabel = formatBusinessResultCountLabel({
+    count: resultCount,
+    isLoading,
+    isError,
+    hasNextPage,
+  });
 
   return (
     <section

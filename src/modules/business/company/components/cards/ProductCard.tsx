@@ -4,6 +4,10 @@ import { resolveProductPrice } from '@/shared/utils/currency';
 import { formatPrice } from '../../utils';
 import type { ProductCardProps } from '../../sections/types';
 
+function isValidPrice(value: number | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
 export function ProductCard({ product }: ProductCardProps) {
   // Mesmo juiz do catálogo público: promo 0 conta, promo >= regular não
   // vira "Oferta" nem eleva o preço, inválido não derruba o card.
@@ -40,7 +44,7 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
 
         <div className="space-y-0.5 [@media(max-height:980px)]:space-y-0">
-          {promotionalPrice !== null ? (
+          {promotionalPrice !== null && regularPrice !== null ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-territory-action-on-image sm:text-[15px]">
                 {formatPrice(promotionalPrice)}
@@ -52,14 +56,16 @@ export function ProductCard({ product }: ProductCardProps) {
                 <Percent className="mr-1 h-2.5 w-2.5" /> Oferta
               </Badge>
             </div>
-          ) : displayPrice !== null ? (
+          ) : (
             <>
-              <p className="text-[11px] font-medium text-territory-on-image/40 xl:text-[10px]">A partir de</p>
+              {displayPrice !== null && displayPrice > 0 ? (
+                <p className="text-[11px] font-medium text-territory-on-image/40 xl:text-[10px]">A partir de</p>
+              ) : null}
               <span className="text-[1.08rem] font-bold leading-none text-territory-on-image sm:text-[1.12rem] xl:text-[1rem] [@media(max-height:980px)]:text-[0.95rem] [@media(max-height:860px)]:text-[0.9rem]">
-                {formatPrice(displayPrice)}
+                {displayPrice === null ? "Consultar preço" : formatPrice(displayPrice)}
               </span>
             </>
-          ) : null}
+          )}
         </div>
       </div>
     </div>

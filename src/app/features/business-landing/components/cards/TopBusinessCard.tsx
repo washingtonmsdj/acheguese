@@ -6,7 +6,12 @@ import {
 } from "lucide-react";
 import { BusinessLogo } from "@/shared/components/ui/business-logo";
 import { cn } from "@/shared/utils/cn";
-import { formatDistanceLabel, getBusinessTerritoryLabel } from "../../utils/presentation";
+import {
+  formatDistanceLabel,
+  getBusinessTerritoryLabel,
+  resolveLandingCardRating,
+} from "../../utils/presentation";
+import { resolvePublicBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import type { TopBusinessCardProps } from "../../sections/types";
 
 function toneClasses(tone: TopBusinessCardProps["highlight"]["tone"]): string {
@@ -31,6 +36,7 @@ export function TopBusinessCard({
   const favoriteTargetId = business.business_data_id;
   const territoryLabel = getBusinessTerritoryLabel(business.geographic_path);
   const distanceLabel = formatDistanceLabel(business);
+  const cardRating = resolveLandingCardRating(business);
 
   return (
     <article
@@ -65,8 +71,14 @@ export function TopBusinessCard({
               ? "border-territory-action-on-image/35 bg-territory-action-on-image/10 text-territory-action-on-image"
               : "border-territory-on-image/10 bg-territory-image-overlay/40 text-territory-on-image/55 hover:border-territory-on-image/20 hover:text-territory-on-image",
           )}
-          aria-label={isSaved ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-          aria-pressed={isSaved}
+          aria-label={
+            isSaved === null
+              ? "Favorito indisponível no momento; toque para tentar novamente"
+              : isSaved
+                ? "Remover dos favoritos"
+                : "Adicionar aos favoritos"
+          }
+          aria-pressed={isSaved ?? undefined}
         >
           <Bookmark className={cn("h-4 w-4", isSaved && "fill-current")} aria-hidden="true" />
         </button>
@@ -89,14 +101,20 @@ export function TopBusinessCard({
               <BadgeCheck className="mt-0.5 h-4.5 w-4.5 shrink-0 text-territory-action-on-image" />
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-territory-on-image/60">{business.category}</p>
+          <p className="mt-1 text-sm text-territory-on-image/60">{resolvePublicBusinessCategoryLabel(business.category, business.subcategoria)}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            {business.rating > 0 ? (
+            {cardRating.kind === "rated" ? (
               <span className="inline-flex items-center gap-1 text-territory-sun">
                 <Star className="h-4 w-4 fill-current" />
-                <span className="font-medium">{business.rating.toFixed(1)}</span>
-                <span className="text-territory-on-image/45">({business.reviews})</span>
+                <span className="font-medium">{cardRating.rating.toFixed(1)}</span>
+                <span className="text-territory-on-image/45">({cardRating.reviews})</span>
               </span>
+            ) : cardRating.kind === "count-only" ? (
+              <span className="text-territory-on-image/45">
+                {cardRating.reviews} {cardRating.reviews === 1 ? "avaliação" : "avaliações"}
+              </span>
+            ) : cardRating.kind === "unknown" ? (
+              <span className="text-territory-on-image/45">Avaliações indisponíveis</span>
             ) : null}
             {territoryLabel ? <span className="text-territory-on-image/45">{territoryLabel}</span> : null}
           </div>

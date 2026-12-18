@@ -42,6 +42,9 @@ export interface Business {
     string,
     { open: string; close: string; closed?: boolean } | { closed: true; open?: string; close?: string }
   >;
+  /** Flags canônicas do modelo (`tem_delivery`/`aceita_pix`), p/ filtro/tag. */
+  readonly hasDelivery?: boolean;
+  readonly acceptsPix?: boolean;
   readonly formas_pagamento?: readonly string[];
   readonly especialidades?: readonly string[];
   readonly facilidades?: readonly string[];
@@ -70,11 +73,12 @@ export interface QuickFilter {
   readonly icon: LucideIcon;
 }
 
+// Sem "distance": a landing não tem distância provada por empresa
+// (ver businessSortOptions.ts); oferecer "Mais próximas" seria falso.
 export type BusinessSortOption =
   | "relevance"
   | "recommendations"
   | "rating"
-  | "distance"
   | "recent";
 
 export interface BusinessHighlight {
@@ -113,13 +117,17 @@ export interface EmpresasFiltrosSectionProps {
   readonly activeFilters: readonly string[];
   readonly onToggleFilter: (id: string) => void;
   readonly resultCount: number;
+  readonly isLoading?: boolean;
+  readonly isError?: boolean;
+  readonly hasNextPage?: boolean;
   readonly sortBy: BusinessSortOption;
   readonly onSortChange: (value: BusinessSortOption) => void;
 }
 
 export interface EmpresasRecomendacoesSectionProps {
   readonly highlights: readonly BusinessHighlight[];
-  readonly savedBusinesses: ReadonlySet<string>;
+  /** Estado de favorito provado por empresa; `null` = leitura desconhecida. */
+  readonly savedStateFor: (businessDataId: string | undefined) => boolean | null;
   readonly onToggleSave: (id: string, event: React.MouseEvent) => void;
   readonly onOpenBusiness: (business: Business) => void;
 }
@@ -128,8 +136,10 @@ export interface EmpresasListaSectionProps {
   readonly businesses: readonly Business[];
   readonly isLoading?: boolean;
   readonly isError?: boolean;
+  readonly hasNextPage?: boolean;
   readonly mapHref: string;
-  readonly savedBusinesses: ReadonlySet<string>;
+  /** Estado de favorito provado por empresa; `null` = leitura desconhecida. */
+  readonly savedStateFor: (businessDataId: string | undefined) => boolean | null;
   readonly onToggleSave: (id: string, event: React.MouseEvent) => void;
   readonly onOpenBusiness: (business: Business) => void;
 }
@@ -144,14 +154,16 @@ export interface BusinessCardProps {
   readonly business: Business;
   readonly onClick: () => void;
   readonly onToggleSave: (id: string, event: React.MouseEvent) => void;
-  readonly isSaved: boolean;
+  /** `null` = favorito desconhecido (loading/erro): nunca afirmar não salvo. */
+  readonly isSaved: boolean | null;
 }
 
 export interface TopBusinessCardProps {
   readonly highlight: BusinessHighlight;
   readonly onClick: () => void;
   readonly onToggleSave: (id: string, event: React.MouseEvent) => void;
-  readonly isSaved: boolean;
+  /** `null` = favorito desconhecido (loading/erro): nunca afirmar não salvo. */
+  readonly isSaved: boolean | null;
 }
 
 export interface QuickFilterChipProps {

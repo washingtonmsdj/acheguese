@@ -81,11 +81,11 @@ export default function BusinessAnalyticsPage() {
       {!businessDataId ? (
         <AnalyticsNotice text="As métricas estarão disponíveis quando a página pública estiver vinculada à empresa." />
       ) : metricsQuery.isPending ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3" aria-label="Carregando métricas">
-          {Array.from({ length: 6 }, (_, index) => <div key={index} className="h-32 animate-pulse rounded-2xl border border-border bg-muted/50" />)}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3" role="status" aria-label="Carregando métricas">
+          {Array.from({ length: 6 }, (_, index) => <div key={index} aria-hidden="true" className="h-32 animate-pulse rounded-2xl border border-border bg-muted/50" />)}
         </div>
       ) : metricsQuery.isError && !metrics ? (
-        <AnalyticsNotice
+        <AnalyticsError
           text="Não foi possível carregar as métricas agora."
           onRetry={() => void metricsQuery.refetch()}
           retrying={metricsQuery.isFetching}
@@ -93,8 +93,8 @@ export default function BusinessAnalyticsPage() {
       ) : (
         <>
           {metricsQuery.isError ? (
-            <AnalyticsNotice
-              text="Não foi possível atualizar as métricas; os números abaixo são da última leitura."
+            <AnalyticsError
+              text="Não foi possível atualizar as métricas agora; exibindo a última leitura."
               onRetry={() => void metricsQuery.refetch()}
               retrying={metricsQuery.isFetching}
             />
@@ -119,18 +119,16 @@ export default function BusinessAnalyticsPage() {
 
 function MetricCard({ label, value, previous, icon: Icon }: { label: string; value: number; previous: number; icon: typeof Eye }) {
   const change = getMetricChange(value, previous);
-  const TrendIcon =
-    change === null || change === 0 ? Minus : change < 0 ? TrendingDown : TrendingUp;
+  const isNewInPeriod = change === null && previous === 0 && value > 0;
+  const TrendIcon = change !== null && change < 0 ? TrendingDown : (change !== null && change > 0) || isNewInPeriod ? TrendingUp : Minus;
   return (
     <article className="min-w-0 rounded-2xl border border-border bg-card p-3.5 sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-4 w-4" aria-hidden="true" /></span>
-        <span className={`inline-flex items-center gap-1 text-xs font-semibold ${change !== null && change < 0 ? "text-destructive" : change !== null && change > 0 ? "text-success" : "text-muted-foreground"}`}>
+        <span className={`inline-flex items-center gap-1 text-xs font-semibold ${change !== null && change < 0 ? "text-destructive" : (change !== null && change > 0) || isNewInPeriod ? "text-success" : "text-muted-foreground"}`}>
           <TrendIcon className="h-3.5 w-3.5" aria-hidden="true" />
           {change === null
-            ? value > 0
-              ? "Novo"
-              : "Sem base"
+            ? isNewInPeriod ? "Novo no período" : "Sem comparação"
             : `${change > 0 ? "+" : ""}${change.toLocaleString("pt-BR")}%`}
         </span>
       </div>
@@ -166,6 +164,22 @@ function AnalyticsNotice({
           {retrying ? "Tentando…" : "Tentar novamente"}
         </button>
       ) : null}
+    </section>
+  );
+}
+
+function AnalyticsError({ text, onRetry, retrying }: { text: string; onRetry: () => void; retrying: boolean }) {
+  return (
+    <section role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5 text-sm leading-6 text-muted-foreground">
+      <p>{text}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        className="min-h-10 shrink-0 rounded-lg border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+      >
+        Tentar novamente
+      </button>
     </section>
   );
 }

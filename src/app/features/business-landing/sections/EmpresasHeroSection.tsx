@@ -9,7 +9,11 @@ import {
 import { MapLibreAdapter } from "@/core/maps/components/v3/MapLibreAdapter";
 import { DEFAULT_TILE_STYLE } from "@/core/maps/providers/MapProvider";
 import { cn } from "@/shared/utils/cn";
-import { HERO_BADGES, HERO_TRUST_ITEMS } from "../utils";
+import {
+  buildHeroBusinessMarker,
+  HERO_BADGES,
+  HERO_TRUST_ITEMS,
+} from "../utils";
 import type { EmpresasHeroSectionProps } from "./types";
 
 function HeroBackdrop() {
@@ -200,27 +204,14 @@ export function EmpresasHeroSection({
                 resolved={resolved}
                 enableClustering
                 markers={businesses
-                  .filter((business) => business.coords.lat && business.coords.lng)
+                  // coords já vem provado ou sentinela (0,0); um eixo zero
+                  // sozinho (equador/meridiano) é lugar real e entra no mapa.
+                  .filter(
+                    (business) =>
+                      !(business.coords.lat === 0 && business.coords.lng === 0),
+                  )
                   .slice(0, 24)
-                  .map((business) => ({
-                    id: business.id,
-                    type: "business" as const,
-                    coordinates: {
-                      latitude: business.coords.lat,
-                      longitude: business.coords.lng,
-                    },
-                    title: business.name,
-                    status:
-                      business.isOpen === null
-                        ? "pending"
-                        : business.isOpen
-                          ? "active"
-                          : "inactive",
-                    metadata: {
-                      category: business.category,
-                      rating: business.rating,
-                    },
-                  }))}
+                  .map(buildHeroBusinessMarker)}
                 onMarkerClick={(id) => {
                   const business = businesses.find((item) => item.id === id);
                   if (business) {

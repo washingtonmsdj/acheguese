@@ -38,7 +38,7 @@ vi.mock("@/modules/business/dashboard/businessDashboardContext", () => ({
       phone: null,
       location_id: "loc-1",
       geographic_path: "brasil/bahia/salvador",
-      location: { full_name: "Salvador" },
+      location: { full_name: "Salvador", type: "city" },
     },
   }),
 }));
@@ -116,7 +116,7 @@ describe("BusinessAdsPage (onda 283A)", () => {
       },
     ]);
     renderPage();
-    expect(await screen.findByText(/Data inválida registrada/)).toBeTruthy();
+    expect(await screen.findByText(/Data não informada/)).toBeTruthy();
   });
 
   it("fim antes do início bloqueia antes do RPC", async () => {

@@ -19,7 +19,7 @@
  * @date 2026-04-15
  */
 
-import { memo, forwardRef, useCallback, useMemo } from 'react';
+import { memo, forwardRef, useCallback, useMemo, useState } from 'react';
 import { ExternalLink, Megaphone, Star, Store, type LucideIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { MOTION_DURATION_S } from '@/shared/constants/motion';
@@ -63,10 +63,12 @@ interface SponsoredAdCardProps {
 // ============================================================================
 
 /**
- * Verifica se o anúncio tem imagem
+ * URL de imagem exibivel, ou null sem imagem. Espacos nao sao imagem:
+ * renderizar `<img src="   ">` so produz icone quebrado e alt duplicado.
  */
-function hasImage(campaign: AdCampaignWithTargets): boolean {
-  return !!campaign.image_url;
+function resolveImageUrl(campaign: AdCampaignWithTargets): string | null {
+  const imageUrl = campaign.image_url?.trim();
+  return imageUrl ? imageUrl : null;
 }
 
 /**
@@ -105,6 +107,22 @@ function resolveCtaUrl(campaign: AdCampaignWithTargets): string | null {
 }
 
 /**
+ * Cópia provada da campanha: título em branco não ocupa o espaço
+ * patrocinado nem vira nome acessível vazio — cai para o anunciante
+ * gravado; sem nenhum dos dois, o card não é entregue. Descrição em
+ * branco é ausência declarada pela omissão, nunca parágrafo vazio.
+ */
+function resolveCampaignCopy(campaign: AdCampaignWithTargets): {
+  title: string | null;
+  description: string | null;
+} {
+  const title =
+    campaign.title?.trim() || campaign.advertiser_name?.trim() || null;
+  const description = campaign.description?.trim() || null;
+  return { title, description };
+}
+
+/**
  * Obtém ícone baseado no tipo de owner
  */
 function getCampaignIcon(campaign: AdCampaignWithTargets): LucideIcon {
@@ -132,7 +150,17 @@ export const SponsoredAdCard = memo(
     // COMPUTED VALUES
     // ========================================================================
 
-    const hasImg = useMemo(() => hasImage(campaign), [campaign]);
+    const { title, description } = useMemo(
+      () => resolveCampaignCopy(campaign),
+      [campaign],
+    );
+    const imageUrl = useMemo(() => resolveImageUrl(campaign), [campaign]);
+    // A falha e da URL, nao do card: o mesmo componente pode passar a
+    // exibir a campanha de outra empresa, cuja imagem nao pode herdar
+    // o erro da anterior. URL que falhou sai da tela (sem icone quebrado
+    // nem area vazia); titulo, descricao e CTA seguem entregues.
+    const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+    const hasImg = imageUrl !== null && failedImageUrl !== imageUrl;
     const ctaUrl = useMemo(() => resolveCtaUrl(campaign), [campaign]);
     const hasCta = ctaUrl !== null;
     const CampaignIcon = useMemo(() => getCampaignIcon(campaign), [campaign]);
@@ -155,6 +183,8 @@ export const SponsoredAdCard = memo(
       }
     }, [campaign.id, ctaUrl, onAdClick]);
 
+    if (!title) return null;
+
     // ========================================================================
     // RENDER VARIANTS
     // ========================================================================
@@ -174,7 +204,7 @@ export const SponsoredAdCard = memo(
             className,
           )}
           role="article"
-          aria-label={`Anúncio patrocinado: ${campaign.title}`}
+          aria-label={`Anúncio patrocinado: ${title}`}
         >
           {/* Ícone */}
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-purple-500/20">
@@ -184,7 +214,7 @@ export const SponsoredAdCard = memo(
           {/* Conteúdo */}
           <div className="min-w-0 flex-1">
             <p className="line-clamp-1 text-xs font-bold leading-tight text-foreground transition-colors group-hover:text-primary">
-              {campaign.title}
+              {title}
             </p>
             <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
               <Megaphone className="h-2.5 w-2.5" />
@@ -215,7 +245,7 @@ export const SponsoredAdCard = memo(
             className,
           )}
           role="article"
-          aria-label={`Anúncio patrocinado: ${campaign.title}`}
+          aria-label={`Anúncio patrocinado: ${title}`}
         >
           {/* Badge Patrocinado */}
           <div className="absolute right-3 top-3">
@@ -229,10 +259,11 @@ export const SponsoredAdCard = memo(
           {hasImg && (
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg">
               <img
-                src={campaign.image_url!}
-                alt={campaign.title}
+                src={imageUrl!}
+                alt={title ?? ""}
                 className="h-full w-full object-cover"
                 loading="lazy"
+                onError={() => setFailedImageUrl(imageUrl)}
               />
             </div>
           )}
@@ -240,11 +271,13 @@ export const SponsoredAdCard = memo(
           {/* Conteúdo */}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="line-clamp-1 text-base font-bold text-foreground transition-colors group-hover:text-primary">
-              {campaign.title}
+              {title}
             </h3>
-            <p className="line-clamp-2 text-sm text-muted-foreground">
-              {campaign.description}
-            </p>
+            {description && (
+              <p className="line-clamp-2 text-sm text-muted-foreground">
+                {description}
+              </p>
+            )}
           </div>
 
           {/* CTA */}
@@ -288,7 +321,7 @@ export const SponsoredAdCard = memo(
           className,
         )}
         role="article"
-        aria-label={`Anúncio patrocinado: ${campaign.title}`}
+        aria-label={`Anúncio patrocinado: ${title}`}
       >
         {/* Badge Patrocinado */}
         <div className="absolute right-2 top-2 z-10">
@@ -302,10 +335,11 @@ export const SponsoredAdCard = memo(
         {hasImg && (
           <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-primary/10 to-purple-500/10">
             <img
-              src={campaign.image_url!}
-              alt={campaign.title}
+              src={imageUrl!}
+              alt={title ?? ""}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
+              onError={() => setFailedImageUrl(imageUrl)}
             />
           </div>
         )}
@@ -314,13 +348,15 @@ export const SponsoredAdCard = memo(
         <div className="flex flex-col gap-2 p-3">
           {/* Título */}
           <h3 className="line-clamp-2 text-sm font-bold leading-tight text-foreground transition-colors group-hover:text-primary">
-            {campaign.title}
+            {title}
           </h3>
 
           {/* Descrição */}
-          <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
-            {campaign.description}
-          </p>
+          {description && (
+            <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+              {description}
+            </p>
+          )}
 
           {/* CTA */}
           {hasCta && (

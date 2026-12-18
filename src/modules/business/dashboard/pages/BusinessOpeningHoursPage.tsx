@@ -44,13 +44,32 @@ function scheduleKey(hours: DraftHours) {
 export default function BusinessOpeningHoursPage() {
   const { businessId, business, publicUrl } =
     useActiveBusinessDashboardContext();
-  const [draft, setDraft] = useState<DraftHours | null>(null);
+  // A Central renderiza o Outlet sem key: trocar de empresa mantém esta
+  // página montada. O rascunho é chaveado pela empresa dona — sem isso, os
+  // horários editados da empresa anterior apareciam na tela da atual e
+  // salvar gravava os horários de uma empresa na outra.
+  const [draftState, setDraftState] = useState<{
+    ownerBusinessId: string;
+    draft: DraftHours;
+  } | null>(null);
+  const draft =
+    draftState?.ownerBusinessId === businessId ? draftState.draft : null;
+  const setDraft = (next: DraftHours | null) =>
+    setDraftState(
+      next ? { ownerBusinessId: businessId, draft: next } : null,
+    );
   const hours = draft ?? business.horario_funcionamento ?? {};
   const changed =
     scheduleKey(hours) !== scheduleKey(business.horario_funcionamento ?? {});
   const invalidDays = WEEK_DAYS.filter((day) => getScheduleError(hours[day]));
   const valid = invalidDays.length === 0;
-  const edit = useBusinessEdit({ onSuccess: () => setDraft(null) });
+  const edit = useBusinessEdit({
+    // Só limpa o rascunho da empresa que o recibo confirma ter salvo.
+    onSuccess: (receipt) =>
+      setDraftState((current) =>
+        current?.ownerBusinessId === receipt.profile_id ? null : current,
+      ),
+  });
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!changed || !valid || edit.isLoading) return;

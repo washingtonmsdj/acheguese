@@ -97,8 +97,16 @@ describe("tri-estado horario gastronomia (onda 22)", () => {
     const hero = read(
       "src/app/features/business-landing/sections/EmpresasHeroSection.tsx",
     );
-    expect(hero).toContain('"pending"');
+    // Marcador do hero: status é da entidade publicada (active), nunca
+    // derivado do horário — fechado/desconhecido não vira inactive.
+    expect(hero).toContain("buildHeroBusinessMarker");
     expect(hero).not.toContain('business.isOpen ? "active" : "inactive"');
+    const presentation = read(
+      "src/app/features/business-landing/utils/presentation.ts",
+    );
+    // Status da entidade publicada vem do SSOT, nunca literal repetido.
+    expect(presentation).toContain("status: PUBLIC_BUSINESS_STATUS");
+    expect(presentation).not.toContain('status: "active"');
     const neighborhood = read("src/core/business/components/NeighborhoodMap.tsx");
     expect(neighborhood).toContain("isOpen?: boolean | null");
     expect(neighborhood).toContain("'pending'");

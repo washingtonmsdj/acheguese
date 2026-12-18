@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
@@ -38,7 +38,18 @@ export default function BusinessPlansPage() {
     refetch: refetchAccess,
   } = useDashboardAccess(business.profile_id);
   const canManageBilling = permissions.role === "owner";
-  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+  // A shell troca de empresa sem remontar a tela: o pendente tem dono
+  // (businessDataId) e o desfecho so age se a empresa atual for a dona.
+  const [pendingPlan, setPendingPlan] = useState<{
+    businessDataId: string;
+    planCode: string;
+  } | null>(null);
+  const loadingPlan =
+    pendingPlan?.businessDataId === businessDataId
+      ? pendingPlan.planCode
+      : null;
+  const currentBusinessDataIdRef = useRef(businessDataId);
+  currentBusinessDataIdRef.current = businessDataId;
   const showCoupons = isLaunchSurfaceEnabled("coupons");
   const showMobility = isLaunchSurfaceEnabled("mobility");
   const showAnalytics = isLaunchSurfaceEnabled("publicAnalytics");
@@ -83,20 +94,34 @@ export default function BusinessPlansPage() {
       return;
     }
     if (targetTier === planTier) return;
+    if (loadingPlan !== null) return;
 
-    setLoadingPlan(planCode);
+    const ownerBusinessDataId = businessDataId;
+    setPendingPlan({ businessDataId: ownerBusinessDataId, planCode });
     try {
       const result = await BusinessSubscriptionService.updatePlan(
-        businessDataId,
+        ownerBusinessDataId,
         targetTier,
       );
-      if (result.error) {
+      if (
+        result.error &&
+        currentBusinessDataIdRef.current === ownerBusinessDataId
+      ) {
         toast.error("Nao foi possivel iniciar a alteracao do plano.");
       }
     } catch {
-      toast.error("Nao foi possivel iniciar a alteracao do plano.");
+      if (currentBusinessDataIdRef.current === ownerBusinessDataId) {
+        toast.error("Nao foi possivel iniciar a alteracao do plano.");
+      }
     } finally {
-      setLoadingPlan(null);
+      // So limpa o proprio pendente: concluir a troca da empresa anterior
+      // nao libera um checkout iniciado na empresa atual.
+      setPendingPlan((current) =>
+        current?.businessDataId === ownerBusinessDataId &&
+        current.planCode === planCode
+          ? null
+          : current,
+      );
     }
   };
 

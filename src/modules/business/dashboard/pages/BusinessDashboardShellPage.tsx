@@ -40,8 +40,19 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     businessId || "",
   );
 
+  // SSOT fail-closed: a página pública só existe para empresa `active`
+  // provada. Sem esse gate na fonte, toda superfície da Central que lê
+  // `publicUrl` do contexto (Detalhes, Fotos, CTA de campanha, link
+  // premium) expõe link morto de empresa pending/suspended/inactive ou
+  // de status desconhecido — cada página gatear por conta própria já
+  // deixou resíduo (337A). Não-ativa nem resolve URL.
   const publicUrlContext = useMemo(() => {
-    if (!business?.id || !business.slug || !business.geographic_path)
+    if (
+      business?.status !== "active" ||
+      !business.id ||
+      !business.slug ||
+      !business.geographic_path
+    )
       return null;
     return {
       id: business.id,
@@ -54,8 +65,12 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     business?.id,
     business?.is_premium,
     business?.slug,
+    business?.status,
   ]);
-  const { url: publicUrl } = useResolvedBusinessPublicUrl(publicUrlContext);
+  const { url: resolvedPublicUrl } =
+    useResolvedBusinessPublicUrl(publicUrlContext);
+  const publicUrl =
+    business?.status === "active" ? resolvedPublicUrl : null;
 
   if (isLoading) {
     return (

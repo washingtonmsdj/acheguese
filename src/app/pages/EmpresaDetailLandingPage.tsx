@@ -71,11 +71,8 @@ export default function EmpresaDetailLandingPage(
   const { user, activeProfile } = useSessionContext();
   const messagingEnabled = isPlatformCapabilityEnabled("messaging");
 
-  const [nearbyBusinesses, setNearbyBusinesses] = useState<NearbyBusiness[]>([]);
   const [nearbyError, setNearbyError] = useState(false);
   const [nearbyRetry, setNearbyRetry] = useState(0);
-  const [operationConfig, setOperationConfig] = useState<BusinessOperationConfig | null>(null);
-  const [businessHoursStatus, setBusinessHoursStatus] = useState<BusinessStatus | null>(null);
   const [hoursCheckState, setHoursCheckState] =
     useState<BusinessHoursCheckState>("pending");
   const [, setMessageLoading] = useState(false);
@@ -88,6 +85,32 @@ export default function EmpresaDetailLandingPage(
   });
   const snapshotBusiness = (snapshot?.institutional.business as BusinessExtended | undefined) ?? null;
   const institutionalBusinessDataId = snapshot?.identity.businessId ?? undefined;
+  // Estado assíncrono com dono: a rota troca de empresa sem remontar a
+  // página, então relacionadas/horário da empresa anterior nunca podem
+  // aparecer na atual enquanto a busca dela não resolve — sem dono
+  // coincidente, vale ausência declarada (lista vazia / status do
+  // snapshot), nunca o fato da outra empresa.
+  const [nearbyState, setNearbyState] = useState<{
+    ownerBusinessId: string;
+    items: NearbyBusiness[];
+  } | null>(null);
+  const [hoursState, setHoursState] = useState<{
+    ownerBusinessId: string;
+    operationConfig: BusinessOperationConfig | null;
+    businessHoursStatus: BusinessStatus | null;
+  } | null>(null);
+  const nearbyBusinesses =
+    nearbyState && nearbyState.ownerBusinessId === snapshotBusiness?.id
+      ? nearbyState.items
+      : [];
+  const operationConfig =
+    hoursState && hoursState.ownerBusinessId === institutionalBusinessDataId
+      ? hoursState.operationConfig
+      : null;
+  const businessHoursStatus =
+    hoursState && hoursState.ownerBusinessId === institutionalBusinessDataId
+      ? hoursState.businessHoursStatus
+      : null;
   const trackedBusinessViews = useRef(new Set<string>());
 
   useEffect(() => {
@@ -98,8 +121,11 @@ export default function EmpresaDetailLandingPage(
     trackedBusinessViews.current.add(institutionalBusinessDataId);
     void AnalyticsService.trackPageView("business", institutionalBusinessDataId);
   }, [activeProfile?.id, institutionalBusinessDataId, snapshotBusiness]);
-  const { isFavorite, toggleFavorite, loading: favoriteLoading } =
-    useCanonicalBusinessFavorite(institutionalBusinessDataId);
+  const {
+    isFavorite,
+    toggleFavorite,
+    loading: favoriteLoading,
+  } = useCanonicalBusinessFavorite(institutionalBusinessDataId);
   const {
     isRecommended,
     toggleRecommendation,
@@ -107,6 +133,7 @@ export default function EmpresaDetailLandingPage(
   } = useBusinessRecommendation(institutionalBusinessDataId);
   const {
     products: rawProducts,
+    isLoading: productsLoading,
     isError: productsError,
     refetch: refetchProducts,
   } = useBusinessProducts(snapshotBusiness?.id);
@@ -117,7 +144,7 @@ export default function EmpresaDetailLandingPage(
         id: product.id,
         name: product.name,
         description: product.description || undefined,
-        price: product.price || 0,
+        price: product.price,
         promotional_price: product.promotional_price,
         category: product.category || "Geral",
         image_url: product.image_url || null,
@@ -131,24 +158,24 @@ export default function EmpresaDetailLandingPage(
     let cancelled = false;
 
     const loadBusinessHoursState = async () => {
-      // Troca de empresa invalida a checagem anterior: fechamento
-      // temporario de outra empresa nunca vale para esta.
-      setOperationConfig(null);
-      setBusinessHoursStatus(null);
       if (!institutionalBusinessDataId) {
         setHoursCheckState("unavailable");
         return;
       }
+      const ownerBusinessId = institutionalBusinessDataId;
       setHoursCheckState("pending");
 
       const [operationResult, statusResult] = await Promise.all([
-        BusinessHoursService.getOperationConfig(institutionalBusinessDataId),
-        BusinessHoursService.getStatus(institutionalBusinessDataId),
+        BusinessHoursService.getOperationConfig(ownerBusinessId),
+        BusinessHoursService.getStatus(ownerBusinessId),
       ]);
       if (cancelled) return;
 
-      setOperationConfig(operationResult.error ? null : operationResult.data);
-      setBusinessHoursStatus(statusResult.error ? null : statusResult.data);
+      setHoursState({
+        ownerBusinessId,
+        operationConfig: operationResult.error ? null : operationResult.data,
+        businessHoursStatus: statusResult.error ? null : statusResult.data,
+      });
       // Erro nao equivale a "sem fechamento temporario": o resolver
       // mantem o status desconhecido em vez de afirmar aberto.
       setHoursCheckState(
@@ -186,10 +213,10 @@ export default function EmpresaDetailLandingPage(
 
     const loadNearbyBusinesses = async () => {
       if (!snapshotBusiness?.id || !snapshotBusiness.category) {
-        setNearbyBusinesses([]);
         setNearbyError(false);
         return;
       }
+      const ownerBusinessId = snapshotBusiness.id;
       setNearbyError(false);
 
       try {
@@ -204,7 +231,7 @@ export default function EmpresaDetailLandingPage(
 
         if (!ids.length) {
           if (!cancelled) {
-            setNearbyBusinesses([]);
+            setNearbyState({ ownerBusinessId, items: [] });
             setNearbyError(false);
           }
           return;
@@ -234,7 +261,6 @@ export default function EmpresaDetailLandingPage(
               id: item.id,
               name: detail?.name || item.name || "Empresa",
               category: detail?.category || item.category || "Empresa",
-              rating: detail?.rating || 0,
               isOpen: undefined,
               canonicalUrl,
               logoUrl: detail?.logo ?? null,
@@ -245,14 +271,14 @@ export default function EmpresaDetailLandingPage(
           .slice(0, 4);
 
         if (!cancelled) {
-          setNearbyBusinesses(mapped);
+          setNearbyState({ ownerBusinessId, items: mapped });
           setNearbyError(false);
         }
       } catch {
         // Erro != "sem relacionadas": a secao mostra falha + retry em
         // vez de sumir como se nao houvesse empresas proximas.
         if (!cancelled) {
-          setNearbyBusinesses([]);
+          setNearbyState({ ownerBusinessId, items: [] });
           setNearbyError(true);
         }
       }
@@ -477,6 +503,7 @@ export default function EmpresaDetailLandingPage(
         business={business}
         institutional={institutional}
         products={products}
+        productsLoading={productsLoading}
         productsError={productsError}
         onRetryProducts={() => void refetchProducts()}
         nearbyBusinesses={displayNearbyBusinesses}

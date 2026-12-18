@@ -261,3 +261,49 @@ export function getBusinessSubcategoryOptions(category: BusinessCategory | strin
 export function isBusinessSubcategory(category: BusinessCategory | string, subcategory: string): boolean {
   return getBusinessSubcategories(category).includes(subcategory);
 }
+
+function foldCategoryText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Rótulo público de categoria/subcategoria (listagem e detalhe).
+ *
+ * O banco grava o id (`saude`, `farmacia`); exibir o id cru vaza termo
+ * interno sem acento. Subcategoria só é afirmada se for canônica da
+ * categoria declarada (variante sem acento/caixa volta à grafia do
+ * catálogo); subcategoria de outra categoria ou desconhecida cai para o
+ * rótulo da categoria, e categoria ausente é ausência declarada.
+ */
+export function resolvePublicBusinessCategoryLabel(
+  category: string | null | undefined,
+  subcategory?: string | null,
+): string {
+  const declaredCategory = category?.trim() ? category : null;
+  const foldedSubcategory = subcategory?.trim() ? foldCategoryText(subcategory) : null;
+
+  if (foldedSubcategory) {
+    const scopes = declaredCategory
+      ? [getBusinessSubcategories(declaredCategory)]
+      : BUSINESS_CATEGORIES.map((id) => BUSINESS_SUBCATEGORIES[id]);
+    const matches = scopes.flatMap((scope) =>
+      scope.filter((candidate) => foldCategoryText(candidate) === foldedSubcategory),
+    );
+    const [onlyMatch] = matches;
+    if (onlyMatch && matches.length === 1) {
+      return onlyMatch;
+    }
+  }
+
+  if (!declaredCategory) {
+    return "Categoria não informada";
+  }
+
+  return getBusinessCategoryLabel(declaredCategory);
+}

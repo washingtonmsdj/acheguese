@@ -1,30 +1,23 @@
 import type { Business } from "@/core/business/types";
+import { parseCoordinates, type Coordinates } from "@/shared/geo/coordinates";
 
-export interface PhysicalBusinessCoordinates {
-  latitude: number;
-  longitude: number;
-}
+export type PhysicalBusinessCoordinates = Coordinates;
 
 /**
  * Coordenadas físicas de uma empresa existem somente quando o Address
- * canônico possui latitude e longitude válidas.
+ * canônico possui um par real (SSOT `parseCoordinates`: finito, faixa
+ * WGS84, nunca o sentinela 0,0).
  *
  * Nenhuma outra fonte substitui um endereço físico geocodificado.
+ * Par inválido retorna `null` para o chamador usar o fallback honesto
+ * (endereço textual ou referência do território rotulada) em vez de
+ * mostrar minimapa/rota para um lugar impossível.
  */
 export function getPhysicalBusinessCoordinates(
   business: Pick<Business, "address">,
 ): PhysicalBusinessCoordinates | null {
-  const latitude = business.address?.latitude;
-  const longitude = business.address?.longitude;
-
-  if (
-    typeof latitude !== "number" ||
-    !Number.isFinite(latitude) ||
-    typeof longitude !== "number" ||
-    !Number.isFinite(longitude)
-  ) {
-    return null;
-  }
-
-  return { latitude, longitude };
+  return parseCoordinates(
+    business.address?.latitude,
+    business.address?.longitude,
+  );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type 
 import { Link } from "react-router-dom";
 import {
   Accessibility,
+  AlertTriangle,
   ArrowRight,
   BadgeDollarSign,
   Camera,
@@ -33,13 +34,28 @@ import {
   Utensils,
 } from "lucide-react";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
+import { getServiceModeById } from "@/core/business/constants/serviceModes";
+import {
+  getFacilityById,
+  getFacilityLabel,
+  isFacilitySelected,
+  normalizeFacilitySelection,
+} from "@/core/business/constants/facilities";
+import {
+  getPaymentMethodLabel,
+  normalizePaymentMethodSelection,
+} from "@/core/business/constants/paymentMethods";
+import {
+  getServiceModeLabel,
+  normalizeServiceModeSelection,
+} from "@/core/business/constants/serviceModes";
 import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBusinessCoordinates";
 import { getPublicOpenStatusLabel } from "@/core/business/utils/publicOpenStatus";
 import { resolveDetailSectionState } from "@/core/business/utils/detailSectionState";
 import { LazyMiniMap } from "@/core/maps/components/LazyMiniMap";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
 import { SafeLink } from "@/shared/components/security/SafeLink";
-import { formatBrl, resolveProductPrice } from "@/shared/utils/currency";
+import { resolveDetailProductPriceLabel } from "./detailProductPrice";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import {
   buildFacebookUrl,
@@ -55,6 +71,10 @@ import type {
   Product,
 } from "@/modules/business/company/sections/types";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
+import { formatProvenServiceModes } from "@/modules/business/company/utils/serviceModesLabel";
+import { resolvePublicBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
+import { resolveRelatedBusinessLocationLabel } from "@/modules/business/company/utils/relatedBusinessMeta";
+import { parseCoordinates } from "@/shared/geo/coordinates";
 
 import "./TerritoryBusinessDetail.css";
 
@@ -62,6 +82,7 @@ interface TerritoryBusinessDetailProps {
   business: BusinessExtended;
   institutional: PublicSnapshotInstitutional;
   products: readonly Product[];
+  productsLoading?: boolean;
   productsError?: boolean;
   onRetryProducts?: () => void;
   nearbyBusinesses: readonly NearbyBusiness[];
@@ -71,15 +92,40 @@ interface TerritoryBusinessDetailProps {
   territoryName: string;
   territoryUrl: string;
   businessDirectoryUrl: string;
-  isFavorite: boolean;
-  favoriteLoading: boolean;
-  isRecommended: boolean;
+  // Tri-estado (294A/300A): null = leitura desconhecida (loading/erro/sem
+  // empresa) — o detalhe não afirma "não salvo"/"não recomendado" sem prova.
+  isFavorite: boolean | null;
+  isRecommended: boolean | null;
+  favoriteLoading?: boolean;
   recommendationLoading: boolean;
   onToggleFavorite: () => void;
   onToggleRecommendation: () => void;
   onShare: () => void;
   onRoute?: () => void;
   onMessage?: () => void;
+}
+
+function CatalogProductImage({
+  imageUrl,
+  name,
+  PlaceholderIcon,
+}: {
+  imageUrl: string | null | undefined;
+  name: string;
+  PlaceholderIcon: ComponentType<{ className?: string }>;
+}) {
+  // Falha chaveada pela URL: foto morta vira o placeholder de "sem foto";
+  // trocar a foto limpa a falha, voltar à URL morta não retenta.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  if (!imageUrl || failedUrl === imageUrl) return <PlaceholderIcon />;
+  return (
+    <img
+      src={imageUrl}
+      alt={name}
+      loading="lazy"
+      onError={() => setFailedUrl(imageUrl)}
+    />
+  );
 }
 
 function BrandMark() {
@@ -107,18 +153,6 @@ function SectionTitle({
   );
 }
 
-const formatPrice = formatBrl;
-
-/** SSOT com catálogo/ProductCard: promo 0 conta; promo >= regular ou
- * inválida não eleva nem inventa preço (ausência declarada). */
-function productDisplayPriceLabel(product: Product): string {
-  const { displayPrice } = resolveProductPrice(
-    product.price,
-    product.promotional_price,
-  );
-  return displayPrice !== null ? formatPrice(displayPrice) : "Consulte a empresa";
-}
-
 function humanizeLabel(value: string) {
   return value
     .replace(/[_-]+/g, " ")
@@ -139,6 +173,7 @@ export function TerritoryBusinessDetail({
   business,
   institutional,
   products,
+  productsLoading = false,
   productsError = false,
   onRetryProducts,
   nearbyBusinesses,
@@ -149,8 +184,8 @@ export function TerritoryBusinessDetail({
   territoryUrl,
   businessDirectoryUrl,
   isFavorite,
-  favoriteLoading,
   isRecommended,
+  favoriteLoading = false,
   recommendationLoading,
   onToggleFavorite,
   onToggleRecommendation,
@@ -163,6 +198,21 @@ export function TerritoryBusinessDetail({
   const [photoIndex, setPhotoIndex] = useState(0);
   const photoTouchStart = useRef<{ x: number; y: number } | null>(null);
 
+  // The viewer belongs to one Business: navigating to another detail
+  // (cached snapshot, no unmount) must not keep it open over the new
+  // gallery, and a gallery that shrinks must not invent a counter
+  // beyond the photos that exist.
+  const [photoViewerOwnerId, setPhotoViewerOwnerId] = useState(business.id);
+  if (photoViewerOwnerId !== business.id) {
+    setPhotoViewerOwnerId(business.id);
+    setPhotoViewerOpen(false);
+    setPhotoIndex(0);
+  }
+  const safePhotoIndex = Math.min(
+    photoIndex,
+    Math.max(institutional.photos.length - 1, 0),
+  );
+
   const openPhoto = (index: number) => {
     if (institutional.photos.length === 0) return;
     setPhotoIndex(index);
@@ -171,9 +221,9 @@ export function TerritoryBusinessDetail({
   const navigatePhoto = (direction: -1 | 1) => {
     const count = institutional.photos.length;
     if (count < 2) return;
-    setPhotoIndex((current) => (current + direction + count) % count);
+    setPhotoIndex((safePhotoIndex + direction + count) % count);
   };
-  const category = humanizeLabel(business.subcategoria || business.category || "Empresa local");
+  const category = resolvePublicBusinessCategoryLabel(business.category, business.subcategoria);
   const normalizedCategory = `${business.category || ""} ${business.subcategoria || ""}`.toLowerCase();
   const isFoodBusiness = ["aliment", "gastr", "restaurante", "lanch", "padaria"].some((term) => normalizedCategory.includes(term));
   const CatalogIcon = isFoodBusiness ? Utensils : ShoppingBag;
@@ -181,7 +231,10 @@ export function TerritoryBusinessDetail({
   const primaryContactLabel = isFoodBusiness ? "Fazer pedido" : "Entrar em contato";
   const cover = business.banner_url || institutional.photos[0];
   const gallery = institutional.photos.slice(0, 3);
-  const visibleProducts = products.filter((product) => product.active !== false).slice(0, 6);
+  // Só ativo provado aparece como disponível: `active` ausente/nulo é
+  // desconhecido, não afirmação de disponibilidade (fail-closed).
+  const activeProducts = products.filter((product) => product.active === true);
+  const visibleProducts = activeProducts.slice(0, 6);
   const related = nearbyBusinesses.filter((item) => item.id !== business.id).slice(0, 3);
   const phone = institutional.phone || business.phone;
   const whatsapp = institutional.whatsapp || business.whatsapp;
@@ -189,14 +242,35 @@ export function TerritoryBusinessDetail({
   const location = institutional.locationText || business.location?.full_name || territoryName;
   const rating = institutional.rating || business.rating || 0;
   const reviewCount = institutional.reviewCount || business.total_reviews || 0;
-  const paymentMethods = [
-    ...(business.aceita_pix ? ["PIX"] : []),
+  // Fatos do perfil só pelo SSOT de cada catálogo: id e rótulo da mesma
+  // entrada deduplicam no rótulo canônico, texto declarado é preservado e
+  // vazio é ausência — nunca humanize cru ("credito", "CartãO") nem duplicata.
+  const paymentMethods = normalizePaymentMethodSelection([
+    ...(business.aceita_pix ? ["pix"] : []),
     ...(business.aceita_cartao ? ["Cartão"] : []),
     ...(business.formas_pagamento || []),
-  ].filter((item, index, array) => array.findIndex((value) => value.toLowerCase() === item.toLowerCase()) === index);
-  const tags = [category, ...(business.especialidades || []), ...(business.facilidades || [])]
-    .map(humanizeLabel)
+  ]).map(getPaymentMethodLabel);
+  const facilityLabels = normalizeFacilitySelection(
+    business.facilidades || [],
+  ).map(getFacilityLabel);
+  const tags = [
+    category,
+    ...(business.especialidades || []).map((item) => humanizeLabel(item.trim())),
+    ...facilityLabels,
+  ]
+    .filter((tag, index, array) =>
+      tag !== "" &&
+      array.findIndex((value) => value.toLowerCase() === tag.toLowerCase()) === index,
+    )
     .slice(0, 6);
+  // Acessibilidade só com a facilidade provada do catálogo: substring
+  // ("sem acessibilidade", "acesso restrito") não afirma entrada acessível.
+  const accessibilityLabel = isFacilitySelected(
+    business.facilidades || [],
+    "acessibilidade",
+  )
+    ? getFacilityById("acessibilidade")?.description ?? "Consulte a empresa"
+    : "Consulte a empresa";
   const todayHours = openStatus.todayHours || "Horário sob consulta";
   const displayedOpenStatus = openStatus.todayHours ? openStatus.open : null;
   const openStatusLabel = openStatus.unknown
@@ -214,21 +288,18 @@ export function TerritoryBusinessDetail({
   const instagramHref = buildInstagramUrl(business.instagram);
   const facebookHref = buildFacebookUrl(business.facebook);
   const websiteHref = buildWebsiteUrl(institutional.website);
-  const serviceModes = (business.modos_atendimento || ["Presencial"])
-    .map(humanizeLabel)
-    .join(", ");
+  const provenServiceModes = formatProvenServiceModes(business.modos_atendimento);
+  const serviceModes =
+    provenServiceModes === "Não informadas" ? "Consulte a empresa" : provenServiceModes;
   const shortDescription = business.description?.split(".")[0]?.trim() || "Negócio local";
   const heroDescription = shortDescription.length > 82
     ? `${shortDescription.slice(0, 79).trimEnd()}…`
     : shortDescription;
   const physicalCoordinates = getPhysicalBusinessCoordinates(business);
-  const territoryLatitude = business.location?.canonical_lat;
-  const territoryLongitude = business.location?.canonical_lng;
-  const territoryCoordinates =
-    typeof territoryLatitude === "number" && Number.isFinite(territoryLatitude) &&
-    typeof territoryLongitude === "number" && Number.isFinite(territoryLongitude)
-      ? { latitude: territoryLatitude, longitude: territoryLongitude }
-      : null;
+  const territoryCoordinates = parseCoordinates(
+    business.location?.canonical_lat,
+    business.location?.canonical_lng,
+  );
   const mapCoordinates = physicalCoordinates || territoryCoordinates;
   const isTerritoryReference = !physicalCoordinates && Boolean(territoryCoordinates);
   const navigateToSection = (event: MouseEvent<HTMLAnchorElement>, sectionId: DetailSectionId) => {
@@ -320,16 +391,23 @@ export function TerritoryBusinessDetail({
                     <span className="bd-review-count-long">({reviewCount} avaliações)</span>
                     <span className="bd-review-count-short">({reviewCount})</span>
                   </span>
-                  <button type="button" onClick={onToggleFavorite} aria-pressed={isFavorite} disabled={favoriteLoading}>
-                    <Heart className={isFavorite ? "is-filled" : ""} /><span>{isFavorite ? "Salvo" : "Salvar"}</span>
+                  <button
+                    type="button"
+                    onClick={onToggleFavorite}
+                    aria-pressed={isFavorite ?? undefined}
+                    aria-label={isFavorite === null ? "Favorito indisponível no momento; toque para tentar novamente" : undefined}
+                    disabled={favoriteLoading}
+                  >
+                    <Heart className={isFavorite ? "is-filled" : ""} /><span>{isFavorite === null ? "Favorito" : isFavorite ? "Salvo" : "Salvar"}</span>
                   </button>
                   <button
                     type="button"
                     onClick={onToggleRecommendation}
-                    aria-pressed={isRecommended}
+                    aria-pressed={isRecommended ?? undefined}
+                    aria-label={isRecommended === null ? "Recomendação indisponível no momento; toque para tentar novamente" : undefined}
                     disabled={recommendationLoading}
                   >
-                    <ThumbsUp /><span>{isRecommended ? "Recomendado" : "Recomendar"}</span>
+                    <ThumbsUp /><span>{isRecommended === null ? "Recomendação" : isRecommended ? "Recomendado" : "Recomendar"}</span>
                   </button>
                   <button className="bd-share-button" type="button" onClick={onShare} aria-label="Compartilhar empresa"><Share2 /><span>Compartilhar</span></button>
                 </div>
@@ -376,28 +454,57 @@ export function TerritoryBusinessDetail({
               <article className="bd-card bd-facts-card" id="informacoes">
                 <div className="bd-fact"><Clock3 /><span><strong>{openStatus.unknown ? "Status não confirmado" : displayedOpenStatus === true ? "Aberto agora" : displayedOpenStatus === false ? "Fechado agora" : "Funcionamento"}</strong><small>{todayHours}</small></span></div>
                 <div className="bd-fact"><BadgeDollarSign /><span><strong>Faixa de preço</strong><small>{business.price_band_label || "Consulte a empresa"}</small></span></div>
-                <div className="bd-fact"><Accessibility /><span><strong>Acessibilidade</strong><small>{business.facilidades?.some((item) => item.toLowerCase().includes("acess")) ? "Entrada acessível" : "Consulte a empresa"}</small></span></div>
-                <div className="bd-fact"><CreditCard /><span><strong>Formas de pagamento</strong><small>{paymentMethods.slice(0, 4).map(humanizeLabel).join(", ") || "Consulte a empresa"}</small></span></div>
+                <div className="bd-fact"><Accessibility /><span><strong>Acessibilidade</strong><small>{accessibilityLabel}</small></span></div>
+                <div className="bd-fact"><CreditCard /><span><strong>Formas de pagamento</strong><small>{paymentMethods.slice(0, 4).join(", ") || "Consulte a empresa"}</small></span></div>
                 <div className="bd-fact"><PackageCheck /><span><strong>Atendimento</strong><small>{serviceModes}</small></span></div>
               </article>
             </section>
 
             <section className="bd-card bd-products" id="produtos">
               <SectionTitle icon={CatalogIcon}>Produtos e serviços</SectionTitle>
-              {resolveDetailSectionState({ itemCount: visibleProducts.length, hasError: productsError }) === "error" ? (
-                <div className="bd-empty" role="alert"><ShoppingBag /><span><strong>Não foi possível carregar o catálogo</strong><small>Isso não significa que a empresa não tenha produtos e serviços.</small></span>{onRetryProducts ? <button type="button" onClick={onRetryProducts}>Tentar novamente</button> : null}</div>
-              ) : visibleProducts.length ? (
-                <div className="bd-product-grid">
-                  {visibleProducts.map((product) => (
-                    <article key={product.id}>
-                      <div className="bd-product-image">
-                        {product.image_url ? <img src={product.image_url} alt={product.name} /> : <CatalogIcon />}
-                      </div>
-                      <strong>{product.name}</strong>
-                      <span>{productDisplayPriceLabel(product)}</span>
-                    </article>
-                  ))}
+              {productsError ? (
+                <div className="bd-empty" role="alert">
+                  <AlertTriangle />
+                  <span>
+                    <strong>
+                      {visibleProducts.length
+                        ? "Não foi possível atualizar o catálogo"
+                        : "Não foi possível carregar o catálogo"}
+                    </strong>
+                    <small>
+                      {visibleProducts.length
+                        ? "Os produtos abaixo podem estar desatualizados."
+                        : "Isso não significa que a empresa não tenha produtos ou serviços."}
+                    </small>
+                    {onRetryProducts ? (
+                      <button type="button" onClick={onRetryProducts}>
+                        Tentar novamente
+                      </button>
+                    ) : null}
+                  </span>
                 </div>
+              ) : null}
+              {visibleProducts.length ? (
+                <>
+                  <div className="bd-product-grid">
+                    {visibleProducts.map((product) => (
+                      <article key={product.id}>
+                        <div className="bd-product-image">
+                          <CatalogProductImage imageUrl={product.image_url} name={product.name} PlaceholderIcon={CatalogIcon} />
+                        </div>
+                        <strong>{product.name}</strong>
+                        <span>{resolveDetailProductPriceLabel(product)}</span>
+                      </article>
+                    ))}
+                  </div>
+                  {activeProducts.length > visibleProducts.length ? (
+                    <p className="bd-products-more">
+                      Mostrando {visibleProducts.length} de {activeProducts.length} itens do catálogo.
+                    </p>
+                  ) : null}
+                </>
+              ) : productsError ? null : productsLoading ? (
+                <div className="bd-empty" role="status"><ShoppingBag /><span><strong>Carregando catálogo…</strong><small>Buscando os produtos e serviços desta empresa.</small></span></div>
               ) : (
                 <div className="bd-empty"><ShoppingBag /><span><strong>Catálogo em atualização</strong><small>Entre em contato para conhecer os produtos e serviços.</small></span></div>
               )}
@@ -538,10 +645,12 @@ export function TerritoryBusinessDetail({
                 <SectionTitle icon={Store} action={<Link to={businessDirectoryUrl}>Ver todas <ArrowRight /></Link>}>Empresas relacionadas</SectionTitle>
                 <div className="bd-related-grid">
                   {related.map((item) => {
+                    const locationLabel = resolveRelatedBusinessLocationLabel(item);
                     const content = (
                       <>
                         <div>{item.imageUrl || item.logoUrl ? <img src={item.imageUrl || item.logoUrl || ""} alt="" /> : <Store />}</div>
-                        <strong>{item.name}</strong><small>{item.category}</small><span>{item.distance || item.locationLabel || territoryName} · <b>★ {item.rating.toFixed(1)}</b></span>
+                        <strong>{item.name}</strong><small>{resolvePublicBusinessCategoryLabel(item.category)}</small>
+                        {locationLabel ? <span>{locationLabel}</span> : null}
                       </>
                     );
                     // Sem URL canônica, o relacionado não vira link para o
@@ -581,8 +690,8 @@ export function TerritoryBusinessDetail({
             </DialogDescription>
             <div className="relative flex min-h-0 items-center justify-center">
               <img
-                src={institutional.photos[photoIndex] ?? institutional.photos[0]}
-                alt={`${business.name}, foto ${photoIndex + 1} de ${institutional.photos.length}`}
+                src={institutional.photos[safePhotoIndex]}
+                alt={`${business.name}, foto ${safePhotoIndex + 1} de ${institutional.photos.length}`}
                 className="block h-auto max-h-[calc(96dvh-13rem)] max-w-full rounded-md object-contain touch-pan-y"
                 onTouchStart={(event) => {
                   const touch = event.changedTouches[0];
@@ -630,7 +739,7 @@ export function TerritoryBusinessDetail({
               aria-live="polite"
               data-testid="business-photo-counter"
             >
-              {photoIndex + 1} / {institutional.photos.length}
+              {safePhotoIndex + 1} / {institutional.photos.length}
             </p>
             {institutional.photos.length > 1 ? (
               <div className="flex max-w-full gap-2 overflow-x-auto pb-1" aria-label="Miniaturas das fotos">
@@ -639,10 +748,10 @@ export function TerritoryBusinessDetail({
                     key={`${index}-${photo}`}
                     type="button"
                     aria-label={`Ver foto ${index + 1}`}
-                    aria-pressed={photoIndex === index}
+                    aria-pressed={safePhotoIndex === index}
                     onClick={() => setPhotoIndex(index)}
                     className="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    style={{ borderColor: photoIndex === index ? "currentColor" : "transparent" }}
+                    style={{ borderColor: safePhotoIndex === index ? "currentColor" : "transparent" }}
                   >
                     <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   </button>

@@ -30,11 +30,18 @@ export class AdContextService {
     const activeLocation = locationContextStore.getActiveLocation();
 
     if (!activeLocation) {
+      const fallbackId = fallbackLocationId || null;
       return {
         active_location_id: null,
         active_location_type: null,
         parent_city_id: null,
-        fallback_location_id: fallbackLocationId || null,
+        fallback_location_id: fallbackId,
+        // O fallback de bairro/distrito precisa da cidade-pai, igual ao
+        // território ativo: sem ela a entrega nunca consultava o tier
+        // cidade e campanha paga da cidade era pulada para a genérica.
+        fallback_parent_city_id: fallbackId
+          ? await this.resolveFallbackParentCityId(fallbackId)
+          : null,
       };
     }
 
@@ -60,7 +67,26 @@ export class AdContextService {
             : null,
       parent_city_id: parentCityId,
       fallback_location_id: fallbackLocationId || null,
+      // Com território ativo o fallback não participa da entrega; não
+      // resolver (nem consultar) a cidade-pai dele.
+      fallback_parent_city_id: null,
     };
+  }
+
+  private async resolveFallbackParentCityId(
+    fallbackLocationId: string,
+  ): Promise<string | null> {
+    // Fail-closed: falha de leitura propaga. Cidade-pai desconhecida não é
+    // cidade-pai ausente — engolir o erro pularia o tier cidade como se a
+    // prioridade tivesse sido provada. `null` só quando a leitura prova
+    // que não há ancestral cidade (fallback já é cidade/estado/país).
+    const { ancestors } = await this.locationService.getAncestors({
+      location_id: fallbackLocationId,
+      include_self: false,
+    });
+
+    const cityAncestor = ancestors.find((ancestor) => ancestor.type === "city");
+    return cityAncestor?.id || null;
   }
 
   private async resolveParentCityId(locality: Location): Promise<string | null> {

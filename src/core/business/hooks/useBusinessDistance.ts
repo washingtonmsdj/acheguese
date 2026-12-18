@@ -1,10 +1,15 @@
 /**
  * useBusinessDistance
- * 
+ *
  * Hook para calcular distâncias entre a posição do usuário e empresas.
  * Adiciona campo `distance` (em metros) a cada empresa.
- * 
+ *
  * SSOT para cálculo de distâncias no módulo de empresas.
+ *
+ * Distância só existe com os dois pares provados: número finito, faixa
+ * WGS84 (lat ±90, lng ±180) e nunca o sentinela (0,0) de quem nunca foi
+ * geocodificado. Coordenada impossível/não-finita é distância desconhecida
+ * (`null`), nunca proximidade afirmada no selo, na ordenação ou no raio.
  */
 
 import { useMemo } from 'react';
@@ -13,31 +18,77 @@ import type { Business } from '@/core/business/types/Business';
 import type { UserPosition } from './useUserPosition';
 
 export interface BusinessWithDistance extends Business {
-  /** Distância em metros da posição do usuário */
+  /** Distância provada em metros da posição do usuário; null = desconhecida */
   distance: number | null;
 }
 
+function isProvenCoordinatePair(
+  latitude: unknown,
+  longitude: unknown,
+): latitude is number {
+  return (
+    typeof latitude === 'number' &&
+    typeof longitude === 'number' &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180 &&
+    !(latitude === 0 && longitude === 0)
+  );
+}
+
+/** Distância exibível/ordenável: só número finito e não-negativo. */
+export function isProvenDistanceMeters(
+  distance: number | null | undefined,
+): distance is number {
+  return typeof distance === 'number' && Number.isFinite(distance) && distance >= 0;
+}
+
 /**
- * Calcula distância entre usuário e empresa
+ * Distância provada entre usuário e empresa, ou `null` quando qualquer
+ * par não é provado (sem coerção, sem clamp, sem meio-par).
  */
-function calculateBusinessDistance(
-  business: Business,
-  userPosition: UserPosition
+export function resolveProvenDistanceMeters(
+  business: Pick<Business, 'address'>,
+  userPosition: UserPosition | null,
 ): number | null {
-  // Tenta obter coordenadas do address
-  const lat = business.address?.latitude;
-  const lng = business.address?.longitude;
-  
-  if (lat == null || lng == null) {
-    return null; // Empresa sem coordenadas
+  if (!userPosition) return null;
+
+  const latitude = business.address?.latitude;
+  const longitude = business.address?.longitude;
+
+  if (
+    !isProvenCoordinatePair(latitude, longitude) ||
+    !isProvenCoordinatePair(userPosition.latitude, userPosition.longitude)
+  ) {
+    return null;
   }
-  
-  return calculateDistance(
+
+  const distance = calculateDistance(
     userPosition.latitude,
     userPosition.longitude,
-    lat,
-    lng
+    latitude,
+    longitude as number,
   );
+  return isProvenDistanceMeters(distance) ? distance : null;
+}
+
+/** Ordena por distância provada; não provada vai ao fim, na ordem original. */
+export function sortBusinessesByProvenDistance(
+  businesses: BusinessWithDistance[],
+): BusinessWithDistance[] {
+  const proven = businesses.filter((business) =>
+    isProvenDistanceMeters(business.distance),
+  );
+  const unproven = businesses.filter(
+    (business) => !isProvenDistanceMeters(business.distance),
+  );
+  const sorted = [...proven].sort(
+    (a, b) => (a.distance as number) - (b.distance as number),
+  );
+  return [...sorted, ...unproven];
 }
 
 /**
@@ -47,21 +98,14 @@ export function useBusinessDistance(
   businesses: Business[],
   userPosition: UserPosition | null
 ): BusinessWithDistance[] {
-  return useMemo(() => {
-    if (!userPosition) {
-      // Sem posição do usuário, retorna empresas sem distância
-      return businesses.map(business => ({
+  return useMemo(
+    () =>
+      businesses.map((business) => ({
         ...business,
-        distance: null,
-      }));
-    }
-    
-    // Calcula distância para cada empresa
-    return businesses.map(business => ({
-      ...business,
-      distance: calculateBusinessDistance(business, userPosition),
-    }));
-  }, [businesses, userPosition]);
+        distance: resolveProvenDistanceMeters(business, userPosition),
+      })),
+    [businesses, userPosition],
+  );
 }
 
 /**
@@ -70,21 +114,7 @@ export function useBusinessDistance(
 export function useSortedByDistance(
   businesses: BusinessWithDistance[]
 ): BusinessWithDistance[] {
-  return useMemo(() => {
-    // Separa empresas com e sem distância
-    const withDistance = businesses.filter(b => b.distance !== null);
-    const withoutDistance = businesses.filter(b => b.distance === null);
-    
-    // Ordena as que têm distância
-    const sorted = [...withDistance].sort((a, b) => {
-      if (a.distance === null) return 1;
-      if (b.distance === null) return -1;
-      return a.distance - b.distance;
-    });
-    
-    // Retorna ordenadas + sem distância no final
-    return [...sorted, ...withoutDistance];
-  }, [businesses]);
+  return useMemo(() => sortBusinessesByProvenDistance(businesses), [businesses]);
 }
 
 /**
@@ -95,9 +125,11 @@ export function useBusinessesWithinRadius(
   radiusMeters: number
 ): BusinessWithDistance[] {
   return useMemo(() => {
-    return businesses.filter(business => {
-      if (business.distance === null) return false;
-      return business.distance <= radiusMeters;
-    });
+    if (!isProvenDistanceMeters(radiusMeters)) return [];
+    return businesses.filter(
+      (business) =>
+        isProvenDistanceMeters(business.distance) &&
+        business.distance <= radiusMeters,
+    );
   }, [businesses, radiusMeters]);
 }

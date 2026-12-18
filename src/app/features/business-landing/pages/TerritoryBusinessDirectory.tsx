@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
+import { formatBusinessResultCountLabel } from "../utils/presentation";
 import {
   AlertCircle,
   ArrowRight,
@@ -28,17 +29,15 @@ import type {
   QuickFilter,
 } from "@/app/features/business-landing/sections/types";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
+import {
+  BUSINESS_SORT_OPTIONS,
+  isBusinessSortOption,
+} from "@/app/features/business-landing/utils/businessSortOptions";
+import { formatDistanceLabel, hasProvenDistance } from "../utils/presentation";
+import { resolveLandingCardRating } from "@/app/features/business-landing/utils/presentation";
 
 import "./TerritoryBusinessDirectory.css";
 import "./TerritoryBusinessView.css";
-
-const BUSINESS_SORT_OPTIONS: readonly { value: BusinessSortOption; label: string }[] = [
-  { value: "relevance", label: "Mais relevantes" },
-  { value: "recommendations", label: "Mais recomendadas" },
-  { value: "rating", label: "Melhor avaliadas" },
-  { value: "distance", label: "Mais próximas" },
-  { value: "recent", label: "Mais recentes" },
-];
 
 const TerritoryMap = lazy(
   () => import("@/app/components/territory-vivo/TerritoryEntryMap"),
@@ -54,9 +53,13 @@ interface TerritoryBusinessDirectoryProps {
   activeFilters: readonly string[];
   searchQuery: string;
   sortBy: BusinessSortOption;
-  savedBusinesses: ReadonlySet<string>;
+  /** Total provado ou "—" (desconhecido); nunca o tamanho da página filtrada. */
+  totalCountLabel?: string;
+  /** Estado de favorito provado por empresa; `null` = leitura desconhecida. */
+  savedStateFor: (businessDataId: string | undefined) => boolean | null;
   isLoading: boolean;
   isError: boolean;
+  hasNextPage?: boolean;
   createHref: string;
   mapHref: string;
   nearbyHref: string;
@@ -79,20 +82,21 @@ function BusinessDirectoryCard({
   business: Business;
   territoryName: string;
   index: number;
-  isSaved: boolean;
+  isSaved: boolean | null;
   onOpen: () => void;
   onToggleSave: (id: string, event: MouseEvent) => void;
 }) {
-  const favoriteId = business.business_data_id ?? business.id;
+  // Favorito só pelo business_data_id canônico: sem ele, não oferece
+  // salvar (alternar pelo id errado gravaria favorito de outra entidade).
+  const favoriteId = business.business_data_id?.trim() || undefined;
+  const cardRating = resolveLandingCardRating(business);
   const status =
     business.isOpen === null
       ? "Horário não informado"
       : business.isOpen
         ? "Aberto agora"
         : "Fechado agora";
-  const hasDistance = Boolean(
-    business.distance && business.distance.trim().toLowerCase() !== "n/a",
-  );
+  const distanceLabel = formatDistanceLabel(business);
   const statusTone =
     business.isOpen === null
       ? "is-unknown"
@@ -115,16 +119,22 @@ function BusinessDirectoryCard({
             {business.is_verified ? <BadgeCheck aria-label="Empresa verificada" /> : null}
           </h3>
           <p className="tbd-card-location">
-            {hasDistance ? business.distance : territoryName}
+            {distanceLabel ?? territoryName}
           </p>
 
           <div className="tbd-card-meta">
             <span className={`tbd-card-status ${statusTone}`}>{status}</span>
-            {business.rating > 0 ? (
+            {cardRating.kind === "rated" ? (
               <span className="tbd-rating">
-                <Star /> {business.rating.toFixed(1).replace(".", ",")}
-                {business.reviews > 0 ? <small>({business.reviews})</small> : null}
+                <Star /> {cardRating.rating.toFixed(1).replace(".", ",")}
+                <small>({cardRating.reviews})</small>
               </span>
+            ) : cardRating.kind === "count-only" ? (
+              <span className="tbd-no-rating">
+                {cardRating.reviews} {cardRating.reviews === 1 ? "avaliação" : "avaliações"}
+              </span>
+            ) : cardRating.kind === "unknown" ? (
+              <span className="tbd-no-rating">Avaliações indisponíveis</span>
             ) : (
               <span className="tbd-no-rating">Sem avaliações</span>
             )}
@@ -132,15 +142,23 @@ function BusinessDirectoryCard({
         </div>
       </button>
 
-      <button
-        className={`tbd-save ${isSaved ? "is-saved" : ""}`}
-        type="button"
-        aria-label={isSaved ? `Remover ${business.name} dos salvos` : `Salvar ${business.name}`}
-        aria-pressed={isSaved}
-        onClick={(event) => onToggleSave(favoriteId, event)}
-      >
-        <Bookmark />
-      </button>
+      {favoriteId ? (
+        <button
+          className={`tbd-save ${isSaved ? "is-saved" : ""}`}
+          type="button"
+          aria-label={
+            isSaved === null
+              ? `Favorito de ${business.name} indisponível no momento; toque para tentar novamente`
+              : isSaved
+                ? `Remover ${business.name} dos salvos`
+                : `Salvar ${business.name}`
+          }
+          aria-pressed={isSaved ?? undefined}
+          onClick={(event) => onToggleSave(favoriteId, event)}
+        >
+          <Bookmark />
+        </button>
+      ) : null}
     </article>
   );
 }
@@ -176,9 +194,11 @@ export function TerritoryBusinessDirectory({
   activeFilters,
   searchQuery,
   sortBy,
-  savedBusinesses,
+  totalCountLabel,
+  savedStateFor,
   isLoading,
   isError,
+  hasNextPage,
   createHref,
   mapHref,
   nearbyHref,
@@ -193,11 +213,9 @@ export function TerritoryBusinessDirectory({
     typeof window !== 'undefined' && window.matchMedia('(min-width: 761px)').matches ? 'grid' : 'list',
   );
   const hasActiveFilters = activeCategory !== "all" || activeFilters.length > 0;
-  const hasNearbyData = businesses.some(
-    (business) =>
-      typeof business.distanceMeters === "number" ||
-      Boolean(business.distance && business.distance.trim().toLowerCase() !== "n/a"),
-  );
+  // Mesma prova do card e da ordenação: sem distância provada não há
+  // seção de proximidade nem opção de distância selecionável.
+  const hasNearbyData = hasProvenDistance(businesses);
 
   return (
     <div className="tbd-page">
@@ -216,7 +234,7 @@ export function TerritoryBusinessDirectory({
             >
               <Grid2X2 />
               <span>Todas</span>
-              <small>{businesses.length}</small>
+              <small>{totalCountLabel ?? "—"}</small>
             </button>
             {categories.map(({ icon: Icon, ...category }) => (
               <button
@@ -228,7 +246,7 @@ export function TerritoryBusinessDirectory({
               >
                 <Icon />
                 <span>{category.label}</span>
-                <small>{category.count ?? "0"}</small>
+                <small>{category.count ?? "—"}</small>
               </button>
             ))}
           </div>
@@ -252,11 +270,20 @@ export function TerritoryBusinessDirectory({
               <select
                 id="tbd-sort-top-select"
                 value={sortBy}
-                onChange={(event) => onSortChange(event.target.value as BusinessSortOption)}
+                onChange={(event) => {
+                    if (isBusinessSortOption(event.target.value)) {
+                      onSortChange(event.target.value);
+                    }
+                  }}
                 aria-label="Ordenar empresas"
               >
                 {BUSINESS_SORT_OPTIONS.map((option) => (
-                  <option value={option.value} key={option.value}>{option.label}</option>
+                  <option
+                    value={option.value}
+                    key={option.value}
+                  >
+                    {option.label}
+                  </option>
                 ))}
               </select>
             </label>
@@ -339,7 +366,14 @@ export function TerritoryBusinessDirectory({
           </div>
 
           <div className="tbd-results-heading">
-            <h2 id="tbd-results-title">{businesses.length} empresas encontradas</h2>
+            <h2 id="tbd-results-title">
+              {isLoading || isError
+                ? "Empresas"
+                : formatBusinessResultCountLabel({
+                    count: businesses.length,
+                    hasNextPage,
+                  })}
+            </h2>
             <Link to={mapHref}><MapPin /> Ver no mapa</Link>
           </div>
 
@@ -374,7 +408,7 @@ export function TerritoryBusinessDirectory({
                   business={business}
                   territoryName={territoryName}
                   index={index}
-                  isSaved={savedBusinesses.has(business.business_data_id ?? business.id)}
+                  isSaved={savedStateFor(business.business_data_id)}
                   onOpen={() => onOpenBusiness(business)}
                   onToggleSave={onToggleSave}
                 />
@@ -417,7 +451,7 @@ export function TerritoryBusinessDirectory({
                 <Link to={nearbyHref} key={category.slug}>
                   <Icon />
                   <strong>{category.label}</strong>
-                  <small>{category.count ?? "0"} próximos</small>
+                  <small>{category.count && category.count !== "—" ? `${category.count} próximos` : "Próximos"}</small>
                 </Link>
               ))}
             </div>

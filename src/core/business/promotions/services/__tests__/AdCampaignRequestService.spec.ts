@@ -41,7 +41,7 @@ describe("AdCampaignRequestService", () => {
       ctaUrl: "/ba/salvador/pituba/empresas/padaria-central",
       imageUrl: "https://cdn.example.com/ad.png",
       placementKey: "sidebar_widget",
-      startsAt: "2026-07-09",
+      startsAt: "2099-07-09",
       budgetTotal: 100,
       territoryRefId: "location-1",
       territoryType: "district",
@@ -55,7 +55,7 @@ describe("AdCampaignRequestService", () => {
         title: "Pao frances em destaque",
         description: "Fresquinho todos os dias para o bairro.",
         placement_key: "sidebar_widget",
-        starts_at: "2026-07-09T00:00:00.000Z",
+        starts_at: "2099-07-09T00:00:00.000Z",
         budget_total: 100,
         territory_ref_id: "location-1",
         territory_type: "district",
@@ -72,12 +72,64 @@ describe("AdCampaignRequestService", () => {
         title: "Ad",
         description: "Curta",
         placementKey: "sidebar_widget",
-        startsAt: "2026-07-09",
+        startsAt: "2099-07-09",
         territoryRefId: "location-1",
         territoryType: "district",
       }),
     ).rejects.toThrow("Titulo");
 
+    expect(supabaseMocks.mockRpc).not.toHaveBeenCalled();
+  });
+
+  const validInput = {
+    ownerBusinessId: "business-1",
+    advertiserName: "Padaria Central",
+    title: "Pao frances em destaque",
+    description: "Fresquinho todos os dias para o bairro.",
+    placementKey: "sidebar_widget" as const,
+    startsAt: "2099-07-09",
+    territoryRefId: "location-1",
+    territoryType: "district" as const,
+  };
+
+  it("rejects an end date before or equal to the start date without calling Supabase", async () => {
+    for (const endsAt of ["2099-07-08", "2099-07-09"]) {
+      await expect(
+        AdCampaignRequestService.requestBusinessCampaign({ ...validInput, endsAt }),
+      ).rejects.toThrow("Data final deve ser posterior a data inicial.");
+    }
+    expect(supabaseMocks.mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("accepts an end date after the start date", async () => {
+    supabaseMocks.mockRpc.mockResolvedValueOnce({ data: "campaign-2", error: null });
+
+    await AdCampaignRequestService.requestBusinessCampaign({
+      ...validInput,
+      endsAt: "2099-07-10",
+    });
+
+    expect(supabaseMocks.mockRpc).toHaveBeenCalledWith("request_ad_campaign", {
+      payload: expect.objectContaining({
+        starts_at: "2099-07-09T00:00:00.000Z",
+        ends_at: "2099-07-10T00:00:00.000Z",
+      }),
+    });
+  });
+
+  it("rejects nonexistent calendar dates instead of rolling them to another day", async () => {
+    await expect(
+      AdCampaignRequestService.requestBusinessCampaign({
+        ...validInput,
+        startsAt: "2026-02-31",
+      }),
+    ).rejects.toThrow("Data inicial invalido.");
+    await expect(
+      AdCampaignRequestService.requestBusinessCampaign({
+        ...validInput,
+        endsAt: "2026-04-31",
+      }),
+    ).rejects.toThrow("Data final invalido.");
     expect(supabaseMocks.mockRpc).not.toHaveBeenCalled();
   });
 
@@ -100,13 +152,13 @@ describe("AdCampaignRequestService", () => {
           source: "self_service",
           placement_key: "sidebar_widget",
           priority: 0,
-          starts_at: "2026-07-09T00:00:00.000Z",
+          starts_at: "2099-07-09T00:00:00.000Z",
           ends_at: null,
           budget_total: 100,
           territory_ref_id: "location-1",
           territory_type: "district",
-          created_at: "2026-07-09T00:00:00.000Z",
-          updated_at: "2026-07-09T00:00:00.000Z",
+          created_at: "2099-07-09T00:00:00.000Z",
+          updated_at: "2099-07-09T00:00:00.000Z",
         },
       ],
       error: null,

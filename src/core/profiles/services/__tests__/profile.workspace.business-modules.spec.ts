@@ -23,8 +23,8 @@ const business = {
   category: "restaurante",
   is_premium: true,
   slug: "cafe-central",
-  geographic_path: "/br/ba/salvador/rio-vermelho",
   status: "active",
+  geographic_path: "/br/ba/salvador/rio-vermelho",
 };
 
 describe("buildBusinessModuleSnapshot", () => {

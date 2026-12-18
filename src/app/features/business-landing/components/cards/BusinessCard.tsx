@@ -7,7 +7,14 @@ import {
 } from "lucide-react";
 import { BusinessLogo } from "@/shared/components/ui/business-logo";
 import { cn } from "@/shared/utils/cn";
-import { formatDistanceLabel, getBusinessTerritoryLabel } from "../../utils/presentation";
+import { resolveBusinessDescription } from "../../utils/businessDescription";
+import {
+  formatDistanceLabel,
+  getBusinessTerritoryLabel,
+  resolveLandingCardRating,
+} from "../../utils/presentation";
+import { resolvePrimaryServiceModeLabel } from "../../utils/primaryServiceMode";
+import { resolvePublicBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import type { BusinessCardProps } from "../../sections/types";
 
 function getTagTone(tag: string): string {
@@ -29,7 +36,12 @@ export function BusinessCard({
 }: BusinessCardProps) {
   const favoriteTargetId = business.business_data_id;
   const distanceLabel = formatDistanceLabel(business);
+  const cardRating = resolveLandingCardRating(business);
   const territoryLabel = getBusinessTerritoryLabel(business.geographic_path);
+  const primaryServiceModeLabel = resolvePrimaryServiceModeLabel(
+    business.modos_atendimento,
+  );
+  const description = resolveBusinessDescription(business.description);
 
   return (
     <article
@@ -53,8 +65,14 @@ export function BusinessCard({
               ? "border-territory-action-on-image/35 bg-territory-action-on-image/10 text-territory-action-on-image"
               : "border-territory-on-image/10 bg-territory-image-overlay/40 text-territory-on-image/55 hover:border-territory-on-image/20 hover:text-territory-on-image",
           )}
-          aria-label={isSaved ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-          aria-pressed={isSaved}
+          aria-label={
+            isSaved === null
+              ? "Favorito indisponível no momento; toque para tentar novamente"
+              : isSaved
+                ? "Remover dos favoritos"
+                : "Adicionar aos favoritos"
+          }
+          aria-pressed={isSaved ?? undefined}
         >
           <Bookmark
             className={cn("h-4.5 w-4.5", isSaved && "fill-current")}
@@ -87,23 +105,29 @@ export function BusinessCard({
               ) : null}
             </div>
             <p className="mt-0.5 truncate text-sm text-territory-on-image/60">
-              {business.category}
-              {business.modos_atendimento?.length ? (
+{resolvePublicBusinessCategoryLabel(business.category, business.subcategoria)}
+              {primaryServiceModeLabel ? (
                 <>
                   {" "}
-                  · {business.modos_atendimento[0]}
+                  · {primaryServiceModeLabel}
                 </>
               ) : null}
             </p>
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            {business.rating > 0 ? (
+            {cardRating.kind === "rated" ? (
               <span className="inline-flex items-center gap-1 text-territory-sun">
                 <Star className="h-4 w-4 fill-current" />
-                <span className="font-medium">{business.rating.toFixed(1)}</span>
-                <span className="text-territory-on-image/45">({business.reviews})</span>
+                <span className="font-medium">{cardRating.rating.toFixed(1)}</span>
+                <span className="text-territory-on-image/45">({cardRating.reviews})</span>
               </span>
+            ) : cardRating.kind === "count-only" ? (
+              <span className="text-territory-on-image/45">
+                {cardRating.reviews} {cardRating.reviews === 1 ? "avaliação" : "avaliações"}
+              </span>
+            ) : cardRating.kind === "unknown" ? (
+              <span className="text-territory-on-image/45">Avaliações indisponíveis</span>
             ) : null}
             {business.isOpen !== null ? (
               <span
@@ -120,9 +144,11 @@ export function BusinessCard({
             ) : null}
           </div>
 
-          <p className="mt-2 line-clamp-2 text-sm leading-6 text-territory-on-image/65">
-            {business.description || "Negócio local com atendimento ativo no território."}
-          </p>
+          {description ? (
+            <p className="mt-2 line-clamp-2 text-sm leading-6 text-territory-on-image/65">
+              {description}
+            </p>
+          ) : null}
 
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-territory-on-image/55">
             {distanceLabel ? (

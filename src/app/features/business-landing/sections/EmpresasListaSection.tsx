@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Search } from "lucide-react";
 import { BusinessCard } from "../components/cards";
+import {
+  formatBusinessResultCountShort,
+  isBusinessResultCountComplete,
+} from "../utils/presentation";
 import type { EmpresasListaSectionProps } from "./types";
 
 const PAGE_SIZE = 6;
@@ -10,8 +14,9 @@ export function EmpresasListaSection({
   businesses,
   isLoading = false,
   isError = false,
+  hasNextPage,
   mapHref,
-  savedBusinesses,
+  savedStateFor,
   onToggleSave,
   onOpenBusiness,
 }: EmpresasListaSectionProps) {
@@ -28,6 +33,14 @@ export function EmpresasListaSection({
   const displayedCount = visibleBusinesses.length;
   const remainingCount = Math.max(0, businesses.length - visibleCount);
   const nextBatchCount = Math.min(PAGE_SIZE, remainingCount);
+  const resultCountState = {
+    count: businesses.length,
+    isLoading,
+    isError,
+    hasNextPage,
+  };
+  const resultCountComplete = isBusinessResultCountComplete(resultCountState);
+  const resultCountShort = formatBusinessResultCountShort(resultCountState);
   const displayProgress = businesses.length > 0
     ? Math.min(100, Math.round((displayedCount / businesses.length) * 100))
     : 0;
@@ -44,7 +57,11 @@ export function EmpresasListaSection({
             id="business-directory-heading"
             className="text-xl font-semibold text-territory-on-image sm:text-2xl"
           >
-            Todas as empresas ({businesses.length})
+            {resultCountShort === null
+              ? "Empresas do território"
+              : resultCountComplete
+                ? `Todas as empresas (${resultCountShort})`
+                : `Empresas encontradas (${resultCountShort})`}
           </h2>
           <p className="mt-1 text-sm text-territory-on-image/50">
             Lista pública com negócios ativos, recomendados e próximos do território.
@@ -63,18 +80,24 @@ export function EmpresasListaSection({
         <div className="mb-4 rounded-[20px] border border-territory-on-image/10 bg-territory-on-image/[0.025] px-4 py-3 sm:px-5">
           <div className="flex items-center justify-between gap-4 text-xs sm:text-sm">
             <span className="font-medium text-territory-on-image/70">
-              Mostrando {displayedCount} de {businesses.length}
+              Mostrando {displayedCount} de {resultCountShort ?? businesses.length}
             </span>
             <span className="text-territory-on-image/45">
               {remainingCount > 0
-                ? `${remainingCount} ${remainingCount === 1 ? "resultado restante" : "resultados restantes"}`
-                : "Todos os resultados exibidos"}
+                ? `${remainingCount} ${remainingCount === 1 ? "resultado restante" : "resultados restantes"}${resultCountComplete ? "" : " entre as carregadas"}`
+                : resultCountComplete
+                  ? "Todos os resultados exibidos"
+                  : "Há mais empresas além das carregadas"}
             </span>
           </div>
           <div
             className="mt-2 h-1.5 overflow-hidden rounded-full bg-territory-on-image/[0.06]"
             role="progressbar"
-            aria-label="Progresso da lista de empresas exibidas"
+            aria-label={
+              resultCountComplete
+                ? "Progresso da lista de empresas exibidas"
+                : "Progresso das empresas carregadas exibidas"
+            }
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={displayProgress}
@@ -123,7 +146,7 @@ export function EmpresasListaSection({
                 business={business}
                 onClick={() => onOpenBusiness(business)}
                 onToggleSave={onToggleSave}
-                isSaved={savedBusinesses.has(business.business_data_id ?? "")}
+                isSaved={savedStateFor(business.business_data_id)}
               />
             ))}
           </div>

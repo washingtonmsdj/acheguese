@@ -50,6 +50,7 @@ import {
   PUBLIC_BUSINESS_ROLES,
   PUBLIC_BUSINESS_STATUS,
 } from "../constants/businessVisibility";
+import { normalizeNearbyRating } from "@/core/nearby/utils/nearbyRating";
 
 interface QueryError {
   message?: string | null;
@@ -90,11 +91,25 @@ interface BusinessQueriesDbClient {
 }
 
 export class BusinessNotFoundError extends Error {
-  constructor() {
-    super("Empresa não encontrada");
+  constructor(message = "Empresa não encontrada") {
+    super(message);
     this.name = "BusinessNotFoundError";
   }
 }
+
+/**
+ * ID malformado (não-UUID) prova que a empresa não existe — não é falha
+ * transitória de leitura. Subclasse de BusinessNotFoundError para as
+ * superfícies públicas (catálogo) caírem em "indisponível" sem retry inútil,
+ * mantendo nome/mensagem próprios para quem precisa distinguir.
+ */
+export class BusinessInvalidIdError extends BusinessNotFoundError {
+  constructor() {
+    super("ID de empresa inválido");
+    this.name = "BusinessInvalidIdError";
+  }
+}
+
 
 interface BusinessCommunityLinkEligibilityRow {
   id: string;
@@ -158,6 +173,7 @@ const BUSINESS_CANONICAL_RELATIONS_SELECT = `
   location:locations!location_id(
     name,
     full_name,
+    type,
     geographic_path,
     canonical_lat,
     canonical_lng
@@ -404,7 +420,7 @@ export async function getBusinessesList(
 export async function getBusinessById(id: string): Promise<Business> {
   // Validação
   if (!isValidBusinessId(id)) {
-    throw new Error("ID de empresa inválido");
+    throw new BusinessInvalidIdError();
   }
 
   try {
@@ -605,41 +621,59 @@ export async function getBusinessesByIds(ids: string[]): Promise<
       .in("business_role", [...PUBLIC_BUSINESS_ROLES]);
 
     if (error) throw error;
+    // Payload nulo/não-array sem erro é leitura sem prova, não vazio provado.
+    if (!Array.isArray(data)) {
+      throw new Error("Resposta invalida ao buscar empresas por IDs");
+    }
 
-    return ((data as unknown[]) || []).map((b: unknown) => {
-      const typed = b as {
-        profile_id?: string;
-        business_name?: string;
-        category?: string;
-        slug?: string;
+    const provenText = (value: unknown): string | undefined =>
+      typeof value === "string" && value.trim() ? value : undefined;
+
+    return (data as unknown[]).flatMap((b: unknown) => {
+      const typed = (b ?? {}) as {
+        profile_id?: unknown;
+        business_name?: unknown;
+        category?: unknown;
+        slug?: unknown;
         metadata?: {
-          neighborhood?: string;
-          city?: string;
-          logo_url?: string;
-        };
-        rating?: number;
-        is_verified?: boolean;
-        is_premium?: boolean;
+          neighborhood?: unknown;
+          city?: unknown;
+          logo_url?: unknown;
+        } | null;
+        rating?: unknown;
+        is_verified?: unknown;
+        is_premium?: unknown;
+        location?: { geographic_path?: unknown } | null;
+        description?: unknown;
         opening_hours?: unknown;
-        location?: { geographic_path?: string | null } | null;
-        description?: string;
       };
 
-      return {
-        id: typed.profile_id || "",
-        name: typed.business_name || "",
-        category: typed.category || "",
-        slug: typed.slug,
-        neighborhood: typed.metadata?.neighborhood,
-        city: typed.metadata?.city,
-        logo: typed.metadata?.logo_url || undefined,
-        rating: typeof typed.rating === "number" ? typed.rating : 0,
-        verified: Boolean(typed.is_verified),
-        is_premium: Boolean(typed.is_premium),
-        geographic_path: typed.location?.geographic_path ?? null,
-        description: typed.description || undefined,
-        horario_funcionamento: parseOpeningHours(typed.opening_hours),
-      };
+      // Sem identidade provada não nasce empresa de id/nome vazios.
+      const id = provenText(typed.profile_id);
+      const name = provenText(typed.business_name);
+      if (!id || !name) return [];
+
+      return [
+        {
+          id,
+          name,
+          category: provenText(typed.category) ?? "",
+          slug: provenText(typed.slug),
+          neighborhood: provenText(typed.metadata?.neighborhood),
+          city: provenText(typed.metadata?.city),
+          logo: provenText(typed.metadata?.logo_url),
+          // SSOT de rating: inválido vira 0 = sem avaliações, nunca cru.
+          rating: normalizeNearbyRating(
+            typeof typed.rating === "number" ? typed.rating : null,
+          ),
+          // Selo/premium só com `true` provado ("false"/1/{} não concedem).
+          verified: typed.is_verified === true,
+          is_premium: typed.is_premium === true,
+          geographic_path: provenText(typed.location?.geographic_path) ?? null,
+          description: provenText(typed.description),
+          horario_funcionamento: parseOpeningHours(typed.opening_hours),
+        },
+      ];
     });
   } catch (error) {
     logger.error("Error getting businesses by IDs", error as Error, { ids });
@@ -701,8 +735,8 @@ export async function searchBusinessesByName(
 /**
  * Projecao publica pura do item tipado do catalogo (sem remapear coluna
  * de banco: destaque/promocao/preco promocional/estoque ja vem traduzidos
- * da fonte unica). Semantica legada preservada: preco ausente vira 0 no
- * contrato Product e preco promocional 0/ausente vira undefined.
+ * da fonte unica). Preco ausente continua null (null != 0) e preco
+ * promocional 0 provado continua 0; ausente vira undefined.
  */
 export function toPublicProduct(
   item: BusinessCatalogItem,
@@ -713,8 +747,8 @@ export function toPublicProduct(
     profile_id: profileId,
     name: item.name,
     description: item.description,
-    price: item.price ?? 0,
-    promotional_price: item.promotionalPrice || undefined,
+    price: item.price,
+    promotional_price: item.promotionalPrice ?? undefined,
     image_url: item.image || undefined,
     category: item.category,
     stock: item.stock ?? undefined,
@@ -733,7 +767,7 @@ export function toPublicProduct(
  */
 export async function getProducts(businessId: string): Promise<Product[]> {
   if (!isValidBusinessId(businessId)) {
-    throw new Error("ID de empresa inválido");
+    throw new BusinessInvalidIdError();
   }
   try {
     const items = await businessCatalogService.listProducts(businessId);
@@ -755,7 +789,7 @@ export async function getProductsPage(
   pageSize: number,
 ): Promise<Product[]> {
   if (!isValidBusinessId(businessId)) {
-    throw new Error("ID de empresa inválido");
+    throw new BusinessInvalidIdError();
   }
   if (!isValidPageParam(page)) {
     throw new Error("Número de página inválido");
@@ -840,8 +874,8 @@ export async function getSimilarBusinesses(
         name: typed.business_name,
         slug: typed.slug,
         category: typed.category,
-        is_premium: typed.is_premium || false,
-        is_verified: typed.is_verified,
+        is_premium: typed.is_premium === true,
+        is_verified: typed.is_verified === true,
       } as Partial<Business>;
     });
   } catch (error) {

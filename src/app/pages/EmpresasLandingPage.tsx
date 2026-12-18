@@ -30,10 +30,14 @@ import {
   QUICK_FILTERS,
   applyBusinessFilterSet,
   buildBusinessHighlights,
+  formatBusinessResultCountShort,
+  formatLandingCount,
   getBusinessUrl,
   getTerritoryName,
+  isLandingCountProven,
   matchesBusinessLandingSearch,
   normalizeRealBusinessEntry,
+  BUSINESS_SORT_OPTIONS,
   sortBusinesses,
 } from "@/app/features/business-landing/utils";
 import {
@@ -254,6 +258,7 @@ export default function EmpresasLandingPage({
     businesses: realBusinesses,
     isLoading: isBusinessesLoading,
     isError: isBusinessesError,
+    hasNextPage,
   } = useBusinessList({
     searchQuery: searchQuery.trim() || undefined,
     category: activeCategory === "all" ? undefined : normalizeBusinessCategoryId(activeCategory),
@@ -275,9 +280,25 @@ export default function EmpresasLandingPage({
         .filter((id): id is string => Boolean(id)),
     [businessesToShow],
   );
-  const { favorites, toggleFavorite } =
+  const { isFavorite, toggleFavorite } =
     useCanonicalBusinessFavorites(favoriteCandidateIds);
-  const savedBusinesses = useMemo(() => new Set(favorites), [favorites]);
+  // Tri-estado do hook: desconhecido (loading/erro/fora da leitura) não vira "não salvo".
+  const savedStateFor = useCallback(
+    (businessDataId: string | undefined) => isFavorite(businessDataId),
+    [isFavorite],
+  );
+
+  // Contagens só são totais com a lista completa e sem filtro de servidor;
+  // página parcial/busca/categoria/erro exibem desconhecido, nunca zero.
+  const countsProven = isLandingCountProven({
+    isLoading: isBusinessesLoading,
+    isError: isBusinessesError,
+    isTerritoryLoading: moduleTerritory.isLoading,
+    // undefined = leitura ainda não provou o fim: desconhecido, não total.
+    hasNextPage: hasNextPage ?? true,
+    searchQuery,
+    activeCategory,
+  });
 
   const categoryCards = useMemo(() => {
     const counts = new Map<string, number>();
@@ -288,9 +309,12 @@ export default function EmpresasLandingPage({
 
     return CATEGORIES.map((category) => ({
       ...category,
-      count: String(counts.get(normalizeBusinessCategoryId(category.slug)) ?? 0),
+      count: formatLandingCount(
+        counts.get(normalizeBusinessCategoryId(category.slug)) ?? 0,
+        countsProven,
+      ),
     }));
-  }, [businessesToShow]);
+  }, [businessesToShow, countsProven]);
 
   const filteredBusinesses = useMemo(() => {
     let result = businessesToShow;
@@ -316,15 +340,22 @@ export default function EmpresasLandingPage({
     [filteredBusinesses],
   );
 
+  const resultCountShort = formatBusinessResultCountShort({
+    count: filteredBusinesses.length,
+    isLoading: isBusinessesLoading,
+    isError: isBusinessesError,
+    hasNextPage,
+  });
+
   const heroStats = useMemo<HeroStat[]>(() => {
     const verifiedCount = businessesToShow.filter((business) => business.is_verified).length;
     const recommendedCount = businessesToShow.reduce((sum, business) => sum + business.neighborRecs, 0);
     return [
-      { label: "negocios", value: String(businessesToShow.length) },
-      { label: "verificados", value: String(verifiedCount) },
-      { label: "recomendacoes", value: String(recommendedCount) },
+      { label: "negocios", value: formatLandingCount(businessesToShow.length, countsProven) },
+      { label: "verificados", value: formatLandingCount(verifiedCount, countsProven) },
+      { label: "recomendacoes", value: formatLandingCount(recommendedCount, countsProven) },
     ];
-  }, [businessesToShow]);
+  }, [businessesToShow, countsProven]);
 
   const buildBusinessUrl = useCallback(
     (business: Business) => getBusinessUrl(business, businessUrls.canonical),
@@ -402,9 +433,11 @@ export default function EmpresasLandingPage({
         activeFilters={activeFilters}
         searchQuery={searchQuery}
         sortBy={sortBy}
-        savedBusinesses={savedBusinesses}
+        totalCountLabel={formatLandingCount(businessesToShow.length, countsProven)}
+        savedStateFor={savedStateFor}
         isLoading={isBusinessesLoading}
         isError={isBusinessesError}
+        hasNextPage={hasNextPage}
         createHref={createBusinessHref}
         mapHref={moduleUrls.map}
         nearbyHref={nearbyHref}
@@ -471,13 +504,16 @@ export default function EmpresasLandingPage({
         activeFilters={activeFilters}
         onToggleFilter={handleToggleFilter}
         resultCount={filteredBusinesses.length}
+        isLoading={isBusinessesLoading}
+        isError={isBusinessesError}
+        hasNextPage={hasNextPage}
         sortBy={sortBy}
         onSortChange={setSortBy}
       />
 
       <EmpresasRecomendacoesSection
         highlights={highlights}
-        savedBusinesses={savedBusinesses}
+        savedStateFor={savedStateFor}
         onToggleSave={handleToggleSave}
         onOpenBusiness={openBusiness}
       />
@@ -486,8 +522,9 @@ export default function EmpresasLandingPage({
         businesses={filteredBusinesses}
         isLoading={isBusinessesLoading}
         isError={isBusinessesError}
+        hasNextPage={hasNextPage}
         mapHref={moduleUrls.map}
-        savedBusinesses={savedBusinesses}
+        savedStateFor={savedStateFor}
         onToggleSave={handleToggleSave}
         onOpenBusiness={openBusiness}
       />
@@ -522,7 +559,7 @@ export default function EmpresasLandingPage({
                   category={{
                     icon: CATEGORIES[0]?.icon ?? Search,
                     label: "Tudo",
-                    count: String(businessesToShow.length),
+                    count: formatLandingCount(businessesToShow.length, countsProven),
                     iconColor: "text-territory-on-image/70",
                     bg: "bg-territory-image-overlay/20",
                     slug: "all",
@@ -563,14 +600,7 @@ export default function EmpresasLandingPage({
               Ordenacao
             </p>
             <div className="grid grid-cols-1 gap-2">
-              {(
-                [
-                  ["relevance", "Mais uteis no bairro"],
-                  ["recommendations", "Mais recomendadas"],
-                  ["rating", "Melhor avaliadas"],
-                  ["recent", "Mais recentes"],
-                ] as const
-              ).map(([value, label]) => (
+              {BUSINESS_SORT_OPTIONS.map(({ value, label }) => (
                 <button
                   key={value}
                   type="button"
@@ -595,7 +625,9 @@ export default function EmpresasLandingPage({
             onClick={() => setMobileFiltersOpen(false)}
             className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-territory-action-on-image px-4 text-sm font-semibold text-territory-image-overlay transition-colors hover:bg-territory-action-on-image/90"
           >
-            Ver {filteredBusinesses.length} resultados
+            {resultCountShort === null
+              ? "Ver resultados"
+              : `Ver ${resultCountShort} ${resultCountShort === "1" ? "resultado" : "resultados"}`}
           </button>
         </SheetContent>
       </Sheet>

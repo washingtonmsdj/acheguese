@@ -41,7 +41,7 @@ function contextFor(name: string, id: string) {
       logo_url: null,
       geographic_path: "/br/ba/salvador",
       location_id: `loc-${id}`,
-      location: { full_name: "Salvador" },
+      location: { full_name: "Salvador", type: "city" },
       email: null,
       whatsapp: null,
       phone: null,

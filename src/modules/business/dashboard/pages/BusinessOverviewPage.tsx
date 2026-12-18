@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -24,6 +24,12 @@ import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { WEEK_DAYS, WEEK_DAY_LABELS } from "@/core/business/constants/weekDays";
 import { getBusinessStatusPresentation } from "@/modules/business/dashboard/presentation/businessStatusPresentation";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
+import {
+  formatOverviewDaySchedule,
+  formatOverviewRating,
+  resolveOverviewAddress,
+} from "@/modules/business/dashboard/presentation/businessOverviewPresentation";
 
 interface BusinessOverviewPageProps {
   messagingAvailable: boolean;
@@ -35,7 +41,12 @@ export default function BusinessOverviewPage({
   const { businessId, business } = useActiveBusinessDashboardContext();
   const navigate = useNavigate();
   const { activeProfile, profiles, switchProfile } = useSessionContext();
-  const [switchingProfile, setSwitchingProfile] = useState(false);
+  // A shell troca de empresa sem remontar a tela: o pendente tem dono
+  // (profile_id) e o desfecho so age se a empresa atual ainda for a dona.
+  const [switchingProfileId, setSwitchingProfileId] = useState<string | null>(null);
+  const switchingProfile = switchingProfileId === business.profile_id;
+  const currentProfileIdRef = useRef(business.profile_id);
+  currentProfileIdRef.current = business.profile_id;
   const isBusinessProfileActive = activeProfile?.id === business.profile_id;
   const canActivateBusinessProfile = profiles.some((profile) => profile.id === business.profile_id);
   const messagesQuery = useQuery({
@@ -67,25 +78,38 @@ export default function BusinessOverviewPage({
   const openBusinessInbox = async () => {
     if (switchingProfile) return;
     if (!isBusinessProfileActive) {
-      setSwitchingProfile(true);
+      const ownerProfileId = business.profile_id;
+      setSwitchingProfileId(ownerProfileId);
       try {
-        await switchProfile(business.profile_id);
+        await switchProfile(ownerProfileId);
       } catch {
-        toast.error("Não foi possível ativar o perfil da empresa.");
-        setSwitchingProfile(false);
+        if (currentProfileIdRef.current === ownerProfileId) {
+          toast.error("Não foi possível ativar o perfil da empresa.");
+        }
         return;
+      } finally {
+        setSwitchingProfileId((current) =>
+          current === ownerProfileId ? null : current,
+        );
       }
-      setSwitchingProfile(false);
+      // Trocou de empresa com a ativacao em voo: nao arrastar o gestor
+      // para a caixa de entrada da empresa anterior.
+      if (currentProfileIdRef.current !== ownerProfileId) return;
     }
     navigate(messagingRoutes.inbox());
   };
-  const media = [...new Set([business.banner_url, business.logo_url].filter((url): url is string => Boolean(url)))];
+  // Capa/logo são referências canônicas storage:// (normalizeMediaAssetReference
+  // na escrita): resolver uma vez e usar a fonte resolvida para imagem, contagem
+  // e sugestão — referência inválida não é capa presente nem img quebrado.
+  const bannerSource = resolveMediaAssetSource(business.banner_url);
+  const logoSource = resolveMediaAssetSource(business.logo_url);
+  const media = [...new Set([bannerSource, logoSource].filter((url): url is string => Boolean(url)))];
   const businessHours = WEEK_DAYS.flatMap((day) => {
-    const schedule = business.horario_funcionamento?.[day];
-    if (!schedule) return [];
-    return [{ day, schedule }];
+    const label = formatOverviewDaySchedule(business.horario_funcionamento?.[day]);
+    if (!label) return [];
+    return [{ day, label }];
   });
-  const hasReviews = business.total_reviews > 0 && business.rating > 0;
+  const overviewAddress = resolveOverviewAddress(business);
   const quickActions = [
     { label: "Editar dados", detail: "Atualize as informações públicas", icon: Pencil, to: businessManagementRoutes.edit(businessId) },
     { label: "Fotos", detail: "Organize a galeria da empresa", icon: ImageIcon, to: businessManagementRoutes.photos(businessId) },
@@ -95,9 +119,9 @@ export default function BusinessOverviewPage({
   ];
   const profileSuggestions = [
     !business.description && "Adicione uma descrição do negócio",
-    !(business.business_address || business.address?.street) && "Informe o endereço da empresa",
-    !business.banner_url && "Adicione uma capa",
-    !business.logo_url && "Adicione um logo",
+    !overviewAddress && "Informe o endereço da empresa",
+    !bannerSource && "Adicione uma capa",
+    !logoSource && "Adicione um logo",
   ].filter((suggestion): suggestion is string => Boolean(suggestion));
 
   return (
@@ -111,7 +135,7 @@ export default function BusinessOverviewPage({
           value={statusPresentation.label}
           tone={statusPresentation.tone}
         />
-        <SummaryCard icon={Star} label="Avaliações" value={hasReviews ? `${business.rating.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} · ${business.total_reviews}` : "Sem avaliações"} />
+        <SummaryCard icon={Star} label="Avaliações" value={formatOverviewRating(business.rating, business.total_reviews)} />
         {messagingAvailable && canActivateBusinessProfile ? (
           <SummaryCard icon={MessageCircle} label="Mensagens" value={messageSummary} />
         ) : (
@@ -152,7 +176,7 @@ export default function BusinessOverviewPage({
           <h2 className="flex items-center gap-2 text-base font-bold text-foreground"><Building2 className="h-5 w-5 text-territory-brand" aria-hidden="true" /> Informações principais</h2>
           <dl className="mt-4 space-y-3 text-sm">
             <InfoRow label="Categoria" value={getBusinessCategoryLabel(business.category)} />
-            <InfoRow label="Endereço" value={business.business_address || "Não informado"} />
+            <InfoRow label="Endereço" value={overviewAddress || "Não informado"} />
             <InfoRow label="Telefone" value={business.phone || "Não informado"} />
           </dl>
           <Link to={businessManagementRoutes.dados(businessId)} className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-territory-brand">Ver dados <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
@@ -203,8 +227,8 @@ export default function BusinessOverviewPage({
           </div>
           {media.length ? (
             <div className="mt-2 grid min-h-28 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
-              {business.banner_url ? <img src={business.banner_url} alt={`Capa de ${business.name}`} className="aspect-[16/9] h-full w-full rounded-xl object-cover" loading="lazy" /> : <div className="flex min-h-28 items-center justify-center rounded-xl bg-muted text-xs text-muted-foreground">Sem capa</div>}
-              {business.logo_url ? <img src={business.logo_url} alt={`Logo de ${business.name}`} className="aspect-square h-full w-full rounded-xl bg-muted object-contain" loading="lazy" /> : <div className="flex min-h-28 items-center justify-center rounded-xl bg-muted text-xs text-muted-foreground">Sem logo</div>}
+              {bannerSource ? <img src={bannerSource} alt={`Capa de ${business.name}`} className="aspect-[16/9] h-full w-full rounded-xl object-cover" loading="lazy" /> : <div className="flex min-h-28 items-center justify-center rounded-xl bg-muted text-xs text-muted-foreground">Sem capa</div>}
+              {logoSource ? <img src={logoSource} alt={`Logo de ${business.name}`} className="aspect-square h-full w-full rounded-xl bg-muted object-contain" loading="lazy" /> : <div className="flex min-h-28 items-center justify-center rounded-xl bg-muted text-xs text-muted-foreground">Sem logo</div>}
             </div>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">Adicione capa e logo para identificar sua empresa.</p>
@@ -214,10 +238,10 @@ export default function BusinessOverviewPage({
           <section className="min-w-0 rounded-2xl border border-territory-border bg-territory-surface p-4 sm:p-5">
             <h2 className="flex items-center gap-2 text-base font-bold text-foreground"><Clock3 className="h-5 w-5 text-territory-brand" aria-hidden="true" /> Horário de funcionamento</h2>
             <dl className="mt-3 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
-              {businessHours.map(({ day, schedule }) => (
+              {businessHours.map(({ day, label }) => (
                 <div key={day} className="flex min-w-0 items-center justify-between gap-3 border-b border-territory-border/60 py-1 last:border-0 sm:col-span-2">
                   <dt className="text-muted-foreground">{WEEK_DAY_LABELS[day]}</dt>
-                  <dd className="shrink-0 font-medium text-foreground">{schedule.closed ? "Fechado" : schedule.open && schedule.close ? `${schedule.open}–${schedule.close}` : "Não informado"}</dd>
+                  <dd className="shrink-0 font-medium text-foreground">{label}</dd>
                 </div>
               ))}
             </dl>

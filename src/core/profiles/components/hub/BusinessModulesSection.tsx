@@ -235,7 +235,11 @@ function BusinessModuleCard({
             >
               Ver página pública
             </Button>
-          ) : null}
+          ) : (
+            <span className="self-center text-xs text-territory-muted">
+              Página pública ainda não disponível.
+            </span>
+          )}
           {hasPremiumLink ? (
             <Button
               size="sm"

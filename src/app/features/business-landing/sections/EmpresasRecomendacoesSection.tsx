@@ -4,7 +4,7 @@ import type { EmpresasRecomendacoesSectionProps } from "./types";
 
 export function EmpresasRecomendacoesSection({
   highlights,
-  savedBusinesses,
+  savedStateFor,
   onToggleSave,
   onOpenBusiness,
 }: EmpresasRecomendacoesSectionProps) {
@@ -27,7 +27,7 @@ export function EmpresasRecomendacoesSection({
               highlight={highlight}
               onClick={() => onOpenBusiness(highlight.business)}
               onToggleSave={onToggleSave}
-              isSaved={savedBusinesses.has(highlight.business.business_data_id ?? "")}
+              isSaved={savedStateFor(highlight.business.business_data_id)}
             />
           ))}
         </div>

@@ -115,7 +115,7 @@ describe("fonte tipada unica produtos (onda 17)", () => {
         id: "p1",
         profile_id: PROFILE_ID,
         name: "Livro",
-        price: 0,
+        price: null,
         promotional_price: 39.9,
         stock: 3,
         active: false,
@@ -183,7 +183,7 @@ describe("fonte tipada unica produtos (onda 17)", () => {
     );
   });
 
-  it("toPublicProduct: promo 0/ausente vira undefined, estoque ausente idem", () => {
+  it("toPublicProduct: promo 0 provada preservada, estoque ausente vira undefined", () => {
     const product = toPublicProduct(
       {
         id: "p2",
@@ -203,7 +203,7 @@ describe("fonte tipada unica produtos (onda 17)", () => {
       },
       PROFILE_ID,
     );
-    expect(product.promotional_price).toBeUndefined();
+    expect(product.promotional_price).toBe(0);
     expect(product.stock).toBeUndefined();
     expect(product.price).toBe(25);
   });

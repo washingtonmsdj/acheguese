@@ -30,11 +30,11 @@ vi.mock("@/core/business", () => ({
   },
 }));
 
-vi.mock("@/modules/business/hooks/useBusinessNavigation", () => ({
+vi.mock("@/core/business/hooks/useBusinessNavigation", () => ({
   useBusinessNavigation: () => ({ navigateToBusiness: vi.fn() }),
 }));
 
-vi.mock("@/modules/business/hooks/useBusinessUrls", () => ({
+vi.mock("@/core/business/hooks/useBusinessUrls", () => ({
   useBusinessUrls: () => ({ list: "/empresas" }),
 }));
 

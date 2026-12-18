@@ -24,22 +24,72 @@ import { cn } from "@/shared/utils/cn";
 import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { buildTelUrl, buildWhatsAppUrl, openContactUrl } from "@/shared/utils/contactLinks";
 import { useBusinessList } from "@/core/business/hooks/useBusinessList";
+import { hasProvenVerifiedSeal } from "@/core/business/dataProvenance";
 import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
+import {
+  provenReviewCount,
+  resolvePublicCardRating,
+} from "@/core/business/utils/publicCardRating";
 import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { useUserPosition } from "@/core/business/hooks/useUserPosition";
-import { useBusinessDistance, useSortedByDistance } from "@/core/business/hooks/useBusinessDistance";
+import { isProvenDistanceMeters, useBusinessDistance, useSortedByDistance } from "@/core/business/hooks/useBusinessDistance";
 import { getCategoryConfig } from "@/core/business/config/categoryFilters";
-import { resolveOpenNow } from "@/core/business/utils/openingHoursHelpers";
+import { isFacilitySelected } from "@/core/business/constants/facilities";
+import { isServiceModeSelected } from "@/core/business/constants/serviceModes";
+import { isOpen24Hours, resolveOpenNow } from "@/core/business/utils/openingHoursHelpers";
 import { formatDistance } from "@/shared/utils/geolocation";
 import { openSafeExternalUrl } from "@/shared/utils/safeRedirect";
 import { useTerritoryLabels, getCategoryDescription } from "@/core/location/hooks/useTerritoryLabels";
 import type { CategoryConfig, FilterOption } from "@/core/business/config/categoryFilters";
 import type { Business } from "@/core/business/types/Business";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
+import { resolveCategoryResultsDisplay } from "./categoryResultsDisplay";
 
 interface CategoryBusinessPageProps {
   resolved?: ResolvedTerritory;
   activeMemberIds?: string[];
+}
+
+// ── Category filter predicate (onda319a) ─────────────────────────────
+// Todo filterKey de categoryFilters tem semantica aqui: antes is24h/kids/
+// pets caiam no default (chip ativo, lista intacta = filtro falso) e
+// wifi/accessibility/online so casavam o id exato, perdendo a empresa que
+// gravou o rotulo do catalogo ("Wi-Fi Gratis", "Acessibilidade",
+// "Atendimento Online"). Facilidade/modo passam pelo SSOT (id ou rotulo);
+// 24h pelo helper de horario. Chave desconhecida e fail-closed (nada casa),
+// nunca "mantem tudo". "nearby" e ordenacao por distancia (estado proprio
+// da pagina), nao predicado por empresa.
+export function matchesCategoryFilter(business: Business, filterKey: string): boolean {
+  switch (filterKey) {
+    case "openNow":
+      return resolveOpenNow(business.horario_funcionamento) === true;
+    case "verified":
+      return hasProvenVerifiedSeal(business);
+    case "premium":
+      return Boolean(business.is_premium);
+    case "delivery":
+      return Boolean(business.tem_delivery);
+    case "acceptsCard":
+      return Boolean(business.aceita_cartao);
+    case "acceptsPix":
+      return Boolean(business.aceita_pix);
+    case "wifi":
+      return isFacilitySelected(business.facilidades ?? [], "wifi");
+    case "accessibility":
+      return isFacilitySelected(business.facilidades ?? [], "acessibilidade");
+    case "kids":
+      return isFacilitySelected(business.facilidades ?? [], "kids");
+    case "pets":
+      return isFacilitySelected(business.facilidades ?? [], "pet_friendly");
+    case "online":
+      return isServiceModeSelected(business.modos_atendimento ?? [], "online");
+    case "is24h":
+      return isOpen24Hours(business.horario_funcionamento);
+    case "nearby":
+      return true;
+    default:
+      return false;
+  }
 }
 
 // ── Skeleton ─────────────────────────────────────────────────────────
@@ -128,39 +178,10 @@ export default function CategoryBusinessPage({
     // Usa lista ordenada por distância se filtro ativo
     let result = nearbyFilterActive && userPosition ? [...sortedByDistance] : [...businessesWithDistance];
 
-    // Apply active filters
+    // Apply active filters (predicado unico; chave sem semantica nao
+    // mantem a lista intacta fingindo filtro aplicado)
     activeFilterKeys.forEach((key) => {
-      switch (key) {
-        case "openNow":
-          result = result.filter((b) => resolveOpenNow(b.horario_funcionamento) === true);
-          break;
-        case "verified":
-          result = result.filter((b) => b.is_verified);
-          break;
-        case "premium":
-          result = result.filter((b) => b.is_premium);
-          break;
-        case "delivery":
-          result = result.filter((b) => b.tem_delivery);
-          break;
-        case "acceptsCard":
-          result = result.filter((b) => b.aceita_cartao);
-          break;
-        case "acceptsPix":
-          result = result.filter((b) => b.aceita_pix);
-          break;
-        case "wifi":
-          result = result.filter((b) => b.facilidades?.includes("wifi"));
-          break;
-        case "accessibility":
-          result = result.filter((b) => b.facilidades?.includes("acessibilidade"));
-          break;
-        case "online":
-          result = result.filter((b) => b.modos_atendimento?.includes("online"));
-          break;
-        default:
-          break;
-      }
+      result = result.filter((b) => matchesCategoryFilter(b, key));
     });
 
     // Sort (se não estiver usando ordenação por distância)
@@ -176,7 +197,13 @@ export default function CategoryBusinessPage({
           result.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
           break;
         case "reviews":
-          result.sort((a, b) => b.total_reviews - a.total_reviews);
+          // Contagem não provada (NaN/negativa/fracionária) vai para o fim,
+          // nunca envenena o comparador nem ganha a ordenação.
+          result.sort(
+            (a, b) =>
+              (provenReviewCount(b.total_reviews) ?? -1) -
+              (provenReviewCount(a.total_reviews) ?? -1),
+          );
           break;
         default:
           break;
@@ -234,6 +261,15 @@ export default function CategoryBusinessPage({
 
   const Icon = config.icon;
   const hasActiveFilters = activeFilterKeys.size > 0 || searchQuery.trim().length > 0;
+  // Contagem/vazio/fim só afirmam total com a leitura completa:
+  // página parcial é "N+ até aqui", erro/desconhecido nunca é zero.
+  const resultsDisplay = resolveCategoryResultsDisplay({
+    isLoading,
+    isError,
+    filteredCount: filteredBusinesses.length,
+    hasNextPage,
+    hasActiveFilters,
+  });
 
   return (
     <div className="min-h-screen bg-territory-canvas text-territory-ink flex flex-col">
@@ -337,7 +373,7 @@ export default function CategoryBusinessPage({
             </button>
 
             {/* Quick filter chips */}
-            {config.filters.map((filter) => {
+            {config.filters.filter((filter) => filter.filterKey !== "nearby").map((filter) => {
               const FilterIcon = filter.icon;
               const isActive = activeFilterKeys.has(filter.filterKey);
               return (
@@ -414,23 +450,13 @@ export default function CategoryBusinessPage({
 
       {/* ── RESULTS COUNT ────────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-2">
-        <p className="text-sm text-territory-muted">
-          {isLoading ? (
-            "Carregando..."
-          ) : (
-            <>
-              <span className="font-semibold text-territory-ink">{filteredBusinesses.length}</span>{" "}
-              {filteredBusinesses.length === 1 ? "resultado" : "resultados"}
-              {hasActiveFilters && " com os filtros aplicados"}
-            </>
-          )}
-        </p>
+        <p className="text-sm text-territory-muted">{resultsDisplay.countLabel}</p>
       </div>
 
       {/* ── GRID ─────────────────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex-1 w-full">
-        {/* Loading */}
-        {isLoading && (
+        {/* Loading (inclui leitura ainda sem dado: desconhecido ≠ vazio) */}
+        {(isLoading || resultsDisplay.isUnknown) && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
           </div>
@@ -446,15 +472,19 @@ export default function CategoryBusinessPage({
           </div>
         )}
 
-        {/* Empty */}
-        {!isLoading && !isError && filteredBusinesses.length === 0 && (
+        {/* Empty: parcial não afirma ausência (há próxima página) */}
+        {resultsDisplay.emptyKind !== "none" && (
           <div className="text-center py-16">
             <Icon className="mx-auto mb-4 h-12 w-12 text-territory-brand" />
-            <h3 className="text-lg font-bold text-territory-ink mb-2">Nenhum resultado</h3>
+            <h3 className="text-lg font-bold text-territory-ink mb-2">
+              {resultsDisplay.emptyKind === "partial" ? "Nenhum resultado até aqui" : "Nenhum resultado"}
+            </h3>
             <p className="text-sm text-territory-muted mb-4">
-              {hasActiveFilters
-                ? "Nenhuma empresa corresponde aos filtros. Tente ajustar."
-                : `Ainda não há ${config.labelPlural.toLowerCase()} cadastrados ${territoryLabels.emptyContext}.`}
+              {resultsDisplay.emptyKind === "partial"
+                ? "Nenhuma empresa carregada corresponde à busca. Carregue mais para continuar procurando."
+                : hasActiveFilters
+                  ? "Nenhuma empresa corresponde aos filtros. Tente ajustar."
+                  : `Ainda não há ${config.labelPlural.toLowerCase()} cadastrados ${territoryLabels.emptyContext}.`}
             </p>
             {hasActiveFilters && (
               <Button onClick={clearAllFilters} variant="outline" size="sm" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised">Limpar filtros</Button>
@@ -477,6 +507,10 @@ export default function CategoryBusinessPage({
               const openStatus = config.showOpenStatus
                 ? resolveOpenNow(business.horario_funcionamento)
                 : null;
+              const ratingDisplay = resolvePublicCardRating(
+                business.rating,
+                business.total_reviews,
+              );
 
               return (
                 <motion.article
@@ -557,7 +591,7 @@ export default function CategoryBusinessPage({
                           <h3 className="font-bold text-territory-ink truncate group-hover:text-territory-brand transition-colors text-sm">
                             {business.name}
                           </h3>
-                          {business.is_verified && (
+                          {hasProvenVerifiedSeal(business) && (
                             <BadgeCheck className="w-4 h-4 text-territory-brand shrink-0" />
                           )}
                         </div>
@@ -575,15 +609,14 @@ export default function CategoryBusinessPage({
                             key={i}
                             className={cn(
                               "w-3.5 h-3.5",
-                              i < Math.floor(business.rating) ? "fill-warning text-warning" : "text-territory-border"
+                              i < ratingDisplay.filledStars ? "fill-warning text-warning" : "text-territory-border"
                             )}
                           />
                         ))}
                       </div>
-                      <span className="text-xs font-semibold text-territory-ink">{business.rating.toFixed(1)}</span>
-                      <span className="text-xs text-territory-muted">({business.total_reviews})</span>
+                      <span className="text-xs font-semibold text-territory-ink">{ratingDisplay.label}</span>
                       {/* Distance badge */}
-                      {business.distance !== null && nearbyFilterActive && (
+                      {isProvenDistanceMeters(business.distance) && nearbyFilterActive && (
                         <Badge variant="secondary" className="border-territory-border bg-territory-raised px-1.5 py-0 ml-auto text-[10px] text-territory-ink">
                           <Navigation className="w-3 h-3 mr-0.5" />
                           {formatDistance(business.distance)}
@@ -666,10 +699,12 @@ export default function CategoryBusinessPage({
           </div>
         )}
 
-        {/* End message */}
-        {!hasNextPage && filteredBusinesses.length > 0 && !isLoading && (
+        {/* End message: com busca/filtro, o fim é dos filtrados */}
+        {resultsDisplay.endLabelKind !== "none" && (
           <p className="text-center py-8 text-territory-muted text-sm">
-            {territoryLabels.allResultsLabel}
+            {resultsDisplay.endLabelKind === "filtered"
+              ? "Você viu todos os resultados com os filtros aplicados"
+              : territoryLabels.allResultsLabel}
           </p>
         )}
       </main>

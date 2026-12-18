@@ -7,6 +7,10 @@ const CAMPAIGNS_TABLE = "ad_campaigns";
 const TARGETS_TABLE = "ad_targets";
 const CAMPAIGN_SELECT = [
   "id",
+  // Contrato de entrega (types + SponsoredAdCard): dono e origem da
+  // campanha. Sem selecionar, owner_business_id/source chegavam
+  // undefined e toda campanha parecia sem empresa e sem origem.
+  "owner_business_id",
   "advertiser_name",
   "title",
   "description",
@@ -16,6 +20,7 @@ const CAMPAIGN_SELECT = [
   "status",
   "review_status",
   "billing_status",
+  "source",
   "placement_key",
   "priority",
   "starts_at",
@@ -26,6 +31,7 @@ const CAMPAIGN_SELECT = [
 
 type AdCampaignRow = {
   id: string;
+  owner_business_id: string | null;
   advertiser_name: string;
   title: string;
   description: string | null;
@@ -35,6 +41,7 @@ type AdCampaignRow = {
   status: AdCampaignWithTargets["status"];
   review_status: AdCampaignWithTargets["review_status"];
   billing_status: AdCampaignWithTargets["billing_status"];
+  source: NonNullable<AdCampaignWithTargets["source"]>;
   placement_key: AdPlacementKey;
   priority: number | null;
   starts_at: string;
@@ -76,6 +83,7 @@ const adsDb = supabase as unknown as AdsDbClient;
 function rowToCampaign(row: AdCampaignRow, targets: AdTarget[]): AdCampaignWithTargets {
   return {
     id: row.id,
+    owner_business_id: row.owner_business_id,
     advertiser_name: row.advertiser_name,
     title: row.title,
     description: row.description,
@@ -85,6 +93,7 @@ function rowToCampaign(row: AdCampaignRow, targets: AdTarget[]): AdCampaignWithT
     status: row.status,
     review_status: row.review_status,
     billing_status: row.billing_status,
+    source: row.source,
     placement_key: row.placement_key,
     priority: row.priority ?? undefined,
     starts_at: row.starts_at,

@@ -32,6 +32,31 @@ function isAbsoluteUrl(value: string): boolean {
   return /^https?:\/\//i.test(value);
 }
 
+/**
+ * Coordenada publicável no SEO somente como par provado: finito, dentro da
+ * faixa WGS84 e nunca o sentinela (0,0) — o valor que sobra quando ninguém
+ * geocodificou o endereço (um ponto no oceano). Meio-par também não publica:
+ * latitude sozinha no meta afirmaria uma localização que não foi provada.
+ * Um eixo zero sozinho é lugar real (equador/meridiano) e passa.
+ */
+function resolveGeoCoordinates(
+  latitude?: number,
+  longitude?: number,
+): { latitude: number; longitude: number } | null {
+  if (
+    typeof latitude !== "number" ||
+    !Number.isFinite(latitude) ||
+    Math.abs(latitude) > 90 ||
+    typeof longitude !== "number" ||
+    !Number.isFinite(longitude) ||
+    Math.abs(longitude) > 180 ||
+    (latitude === 0 && longitude === 0)
+  ) {
+    return null;
+  }
+  return { latitude, longitude };
+}
+
 function slugToLabel(value?: string): string | undefined {
   if (!value) return undefined;
   return value
@@ -115,6 +140,7 @@ export default function BusinessSEO({
   schemaType = "LocalBusiness",
   robots = "index, follow, max-image-preview:large",
 }: BusinessSEOProps) {
+  const geoCoordinates = resolveGeoCoordinates(latitude, longitude);
   const absoluteUrl = isAbsoluteUrl(url) ? url : buildPublicAbsoluteUrl(url);
   const parsedTerritory = parseBusinessTerritoryFromUrl(absoluteUrl);
   const seoState = (state || parsedTerritory.state || "").toUpperCase() || undefined;
@@ -179,16 +205,11 @@ export default function BusinessSEO({
     ...(phone && { telephone: phone }),
     ...(email && { email }),
     ...(website && isAbsoluteUrl(website) && { sameAs: [website] }),
-    ...(typeof latitude === "number" &&
-      typeof longitude === "number" &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude) &&
-      Math.abs(latitude) <= 90 &&
-      Math.abs(longitude) <= 180 && {
+    ...(geoCoordinates && {
         geo: {
           "@type": "GeoCoordinates",
-          latitude,
-          longitude,
+          latitude: geoCoordinates.latitude,
+          longitude: geoCoordinates.longitude,
         },
       }),
     ...(priceRange && { priceRange }),
@@ -253,8 +274,8 @@ export default function BusinessSEO({
       <meta property="og:locale" content="pt_BR" />
       {phone && <meta property="business:contact_data:phone_number" content={phone} />}
       {address && <meta property="business:contact_data:street_address" content={address} />}
-      {typeof latitude === "number" && Number.isFinite(latitude) && Math.abs(latitude) <= 90 && <meta property="place:location:latitude" content={latitude.toString()} />}
-      {typeof longitude === "number" && Number.isFinite(longitude) && Math.abs(longitude) <= 180 && <meta property="place:location:longitude" content={longitude.toString()} />}
+      {geoCoordinates && <meta property="place:location:latitude" content={geoCoordinates.latitude.toString()} />}
+      {geoCoordinates && <meta property="place:location:longitude" content={geoCoordinates.longitude.toString()} />}
 
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:url" content={absoluteUrl} />

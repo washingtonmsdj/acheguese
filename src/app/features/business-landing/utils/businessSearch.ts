@@ -11,10 +11,28 @@ import type { Business } from "../sections/types";
  * não filtra.
  */
 export function matchesBusinessLandingSearch(
-  business: Pick<Business, "name" | "category" | "description">,
+  business: Pick<Business, "name" | "category" | "description"> &
+    Partial<
+      Pick<
+        Business,
+        "subcategoria" | "geographic_path" | "especialidades" | "tags"
+      >
+    >,
   query: string,
 ): boolean {
-  const searchableText = [business.name, business.category, business.description]
+  // Haystack completo: o servidor casa nome/categoria/bairro
+  // (`business.queries`); o refiltro no cliente não pode descartar esse
+  // resultado — território (`geographic_path`, separadores viram espaço),
+  // subcategoria, especialidades e tags também são pesquisáveis.
+  const searchableText = [
+    business.name,
+    business.category,
+    business.subcategoria ?? "",
+    business.description,
+    (business.geographic_path ?? "").replace(/[-_/]+/g, " "),
+    ...(business.especialidades ?? []),
+    ...(business.tags ?? []),
+  ]
     .filter(Boolean)
     .join(" ");
   return matchesNearbySearch(searchableText, query);

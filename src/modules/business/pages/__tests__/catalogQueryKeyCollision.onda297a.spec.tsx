@@ -30,11 +30,11 @@ vi.mock("@/core/business", () => ({
   },
 }));
 
-vi.mock("@/modules/business/hooks/useBusinessNavigation", () => ({
+vi.mock("@/core/business/hooks/useBusinessNavigation", () => ({
   useBusinessNavigation: () => ({ navigateToBusiness: vi.fn() }),
 }));
 
-vi.mock("@/modules/business/hooks/useBusinessUrls", () => ({
+vi.mock("@/core/business/hooks/useBusinessUrls", () => ({
   useBusinessUrls: () => ({ list: "/empresas" }),
 }));
 
@@ -50,6 +50,8 @@ vi.mock(
 );
 
 vi.mock("@/core/business/services/businessCatalogService", () => ({
+  CATALOG_PRICE_MAX: 99999999.99,
+  CATALOG_FIELD_LIMITS: { name: 120, description: 500, category: 80 },
   businessCatalogService: {
     list: mocks.listCatalog,
     save: vi.fn(),

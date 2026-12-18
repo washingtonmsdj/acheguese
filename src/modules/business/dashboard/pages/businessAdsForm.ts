@@ -46,10 +46,14 @@ export function validateAdWindow(
  * do servidor não derruba a listagem (Intl.format lança RangeError
  * em Invalid Date) nem vira data inventada: declara o problema.
  */
-export function formatCampaignDate(value: string | null): string {
-  if (!value) return "Sem data registrada";
+export function formatCampaignDate(
+  value: string | null,
+  labels: { missing?: string; invalid?: string } = {},
+): string {
+  if (!value) return labels.missing ?? "Sem data registrada";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Data inválida registrada";
+  if (Number.isNaN(date.getTime()))
+    return labels.invalid ?? "Data inválida registrada";
   return new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
     month: "2-digit",
