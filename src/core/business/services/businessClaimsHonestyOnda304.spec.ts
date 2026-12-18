@@ -44,7 +44,6 @@ vi.mock("@/core/infrastructure/edge-functions/edgeFunctionBroker", () => ({
 }));
 
 import { getBusinessClaimDetails, getBusinessClaims } from "./business.admin";
-import { resolveClaimsListState } from "@/modules/admin/pages/adminReivindicacoesState";
 
 const claim = (over: Record<string, unknown> = {}) => ({
   id: "c1",
@@ -101,26 +100,5 @@ describe("getBusinessClaimDetails (304A)", () => {
     await expect(getBusinessClaimDetails("b1")).resolves.toMatchObject({
       school_type: "public",
     });
-  });
-});
-
-describe("estado da lista (304A)", () => {
-  it("erro nunca e empty", () => {
-    expect(
-      resolveClaimsListState({ loading: false, loadError: true, count: 0 }),
-    ).toBe("error");
-    expect(
-      resolveClaimsListState({ loading: false, loadError: false, count: 0 }),
-    ).toBe("empty");
-    expect(
-      resolveClaimsListState({ loading: true, loadError: true, count: 0 }),
-    ).toBe("loading");
-    // Stale: lista confirmada nao some em refetch falho/carregando.
-    expect(
-      resolveClaimsListState({ loading: false, loadError: true, count: 3 }),
-    ).toBe("list");
-    expect(
-      resolveClaimsListState({ loading: true, loadError: false, count: 3 }),
-    ).toBe("loading");
   });
 });

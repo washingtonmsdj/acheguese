@@ -806,6 +806,7 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/modules/admin/components/moderation/federatedModerationQueueState.test.ts",
   "src/modules/admin/pages/__tests__/AdminGastronomiaHonestOnda304.spec.tsx",
   "src/modules/admin/pages/__tests__/AdminVagasHonestOnda303.spec.tsx",
+  "src/modules/admin/pages/__tests__/adminReivindicacoesState.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [
