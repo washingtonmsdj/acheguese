@@ -1,0 +1,2013 @@
+{
+ "base": "efaa193e7",
+ "excluidos": [
+  "zz-resume-db-push.yml"
+ ],
+ "jobs": {
+  "active-visual-ssot.yml::active-visual-import-graph": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  },
+  "auth-concept-regression.yml::contract": {
+   "timeout_minutes": 15,
+   "runs_on": "ubuntu-latest"
+  },
+  "auth-concept-regression.yml::responsive-layout": {
+   "timeout_minutes": 20,
+   "runs_on": "ubuntu-latest"
+  },
+  "certify-heavy-pr-auto.yml::certify-heavy-pr": {
+   "timeout_minutes": 180,
+   "runs_on": "windows-latest"
+  },
+  "certify-heavy.yml::certify-heavy": {
+   "timeout_minutes": 180,
+   "runs_on": [
+    "self-hosted",
+    "windows",
+    "x64",
+    "acheguese-heavy-windows",
+    "playwright-chromium",
+    "remote-only"
+   ]
+  },
+  "delivery-migrations-postgres.yml::migrations-postgres": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  },
+  "dependency-lock-preflight.yml::package-lock-consistency": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "milestone-zero-branch-hygiene.yml::cleanup": {
+   "timeout_minutes": 20,
+   "runs_on": "ubuntu-latest"
+  },
+  "money-check-migrations-postgres.yml::migrations-postgres": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  },
+  "required-gate.yml::changes": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  },
+  "required-gate.yml::security": {
+   "timeout_minutes": null,
+   "runs_on": null
+  },
+  "required-gate.yml::ssot": {
+   "timeout_minutes": null,
+   "runs_on": null
+  },
+  "required-gate.yml::heavy": {
+   "timeout_minutes": null,
+   "runs_on": null
+  },
+  "required-gate.yml::required-gate": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  },
+  "security-check.yml::security-validation": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "security-check.yml::lint-and-typecheck": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "security-check.yml::release-build-preflight": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "security-check.yml::maps-architecture-enforcement": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "security-check.yml::test": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "security-check.yml::full-suite-diagnostics": {
+   "timeout_minutes": 30,
+   "runs_on": "ubuntu-latest"
+  },
+  "security-scan.yml::security-scan": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "ssot-enforcement.yml::ssot-enforcement": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "ssot-tests.yml::phase-core-gate": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "ssot-tests.yml::runtime-tests": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "ssot-tests.yml::e2e-tests": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "ssot-tests.yml::authenticated_account_e2e": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "ssot-tests.yml::regression-check": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "ssot-tests.yml::status-check": {
+   "timeout_minutes": null,
+   "runs_on": "ubuntu-latest"
+  },
+  "supabase-admin-privacy-rpc-deploy.yml::deploy-admin-privacy-rpc": {
+   "timeout_minutes": 20,
+   "runs_on": [
+    "self-hosted",
+    "windows",
+    "x64",
+    "acheguese-heavy-windows",
+    "remote-only"
+   ]
+  },
+  "supabase-auth-email-config.yml::configure-auth-email": {
+   "timeout_minutes": 10,
+   "runs_on": [
+    "self-hosted",
+    "windows",
+    "x64",
+    "acheguese-heavy-windows",
+    "remote-only"
+   ]
+  },
+  "supabase-auth-security-audit.yml::audit": {
+   "timeout_minutes": 5,
+   "runs_on": "ubuntu-latest"
+  },
+  "supabase-auth-url-audit.yml::audit-auth-urls": {
+   "timeout_minutes": 10,
+   "runs_on": [
+    "self-hosted",
+    "windows",
+    "x64",
+    "acheguese-heavy-windows",
+    "remote-only"
+   ]
+  },
+  "supabase-auth-url-config.yml::configure-auth-urls": {
+   "timeout_minutes": 10,
+   "runs_on": [
+    "self-hosted",
+    "windows",
+    "x64",
+    "acheguese-heavy-windows",
+    "remote-only"
+   ]
+  },
+  "supabase-ci-auth-fixture-session-deploy.yml::deploy-ci-auth-fixture-session": {
+   "timeout_minutes": 20,
+   "runs_on": "ubuntu-latest"
+  },
+  "supabase-main-db-push.yml::inspect_production_db": {
+   "timeout_minutes": 15,
+   "runs_on": "ubuntu-latest"
+  },
+  "supabase-main-db-push.yml::apply_production_db": {
+   "timeout_minutes": 120,
+   "runs_on": [
+    "self-hosted",
+    "windows",
+    "x64",
+    "acheguese-heavy-windows",
+    "remote-only"
+   ]
+  },
+  "supabase-mobility-rpc-deploy.yml::deploy-mobility-rpc": {
+   "timeout_minutes": 20,
+   "runs_on": "ubuntu-latest"
+  },
+  "supabase-track-public-view-deploy.yml::certify-track-public-view": {
+   "timeout_minutes": 20,
+   "runs_on": "ubuntu-latest"
+  },
+  "supabase-types-sync.yml::sync-types": {
+   "timeout_minutes": 15,
+   "runs_on": [
+    "self-hosted",
+    "windows",
+    "x64",
+    "acheguese-heavy-windows",
+    "remote-only"
+   ]
+  },
+  "visual-regression-onboarding.yml::visual-regression": {
+   "timeout_minutes": 20,
+   "runs_on": "ubuntu-latest"
+  },
+  "workflow-ratchet.yml::workflow-ratchet": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  }
+ },
+ "continue_on_error": {
+  "auth-concept-regression.yml::responsive-layout::Upload Playwright diagnostics on failure": "non-gating-transport",
+  "auth-concept-regression.yml::responsive-layout::Upload account/access screenshots": "non-gating-transport",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Run MVP architecture contract": "enforced-by-marker (Record aggregate certification result, marker ausente falha)",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Run MVP public E2E": "enforced-by-marker (Record aggregate certification result, marker ausente falha)",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Run active MVP regression contract": "enforced-by-marker (Record aggregate certification result, marker ausente falha)",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Run deterministic Auth/session contracts against exact local SHA": "enforced-by-marker (Record aggregate certification result, marker ausente falha)",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Upload public E2E artifacts (non-gating transport)": "non-gating-transport",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Validate territorial regression boundaries": "enforced-by-marker (Record aggregate certification result, marker ausente falha)",
+  "certify-heavy.yml::certify-heavy::Upload certification reports (non-gating transport)": "non-gating-transport",
+  "security-check.yml::full-suite-diagnostics (job)": "diagnostics-job (full-suite, nao-gate por desenho)",
+  "security-scan.yml::security-scan::Run ESLint Security Scan": "enforced-by-outcome (Enforce security scan outcomes, outcome!=success falha)",
+  "security-scan.yml::security-scan::Run Gitleaks": "enforced-by-outcome (Enforce security scan outcomes, outcome!=success falha)",
+  "security-scan.yml::security-scan::Run Semgrep Security Scan": "enforced-by-outcome (Enforce security scan outcomes, outcome!=success falha)",
+  "security-scan.yml::security-scan::Run npm audit (production moderate+ gate)": "enforced-by-outcome (Enforce security scan outcomes, outcome!=success falha)",
+  "security-scan.yml::security-scan::Scan for XSS patterns": "enforced-by-outcome (Enforce security scan outcomes, outcome!=success falha)",
+  "security-scan.yml::security-scan::TypeScript Strict Check": "enforced-by-outcome (Enforce security scan outcomes, outcome!=success falha)",
+  "security-scan.yml::security-scan::Upload security diagnostics (non-gating transport)": "non-gating-transport",
+  "security-scan.yml::security-scan::Validate governed full-tree audit residuals": "enforced-by-outcome (Enforce security scan outcomes, outcome!=success falha)",
+  "ssot-tests.yml::authenticated_account_e2e::Upload authenticated E2E report (non-gating transport)": "non-gating-transport",
+  "ssot-tests.yml::authenticated_account_e2e::Upload authenticated E2E test results (non-gating transport)": "non-gating-transport",
+  "ssot-tests.yml::e2e-tests::Upload Playwright report (non-gating transport)": "non-gating-transport",
+  "ssot-tests.yml::e2e-tests::Upload test results (non-gating transport)": "non-gating-transport",
+  "ssot-tests.yml::runtime-tests::Upload test results (non-gating transport)": "non-gating-transport",
+  "visual-regression-onboarding.yml::visual-regression::Upload Playwright report on failure": "non-gating-transport"
+ },
+ "or_true": {
+  "security-check.yml::security-validation::Check for .env.local in commits": "grep sem match (exit 1 esperado) em substituicao de comando; limite: falha do git ls-files tambem resulta var vazia e passa"
+ },
+ "masked_run": {
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Print public E2E failure diagnostics": "diagnostics-nao-gate (SilentlyContinue so na leitura de diagnostico)",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Run MVP architecture contract": "pre-clean de marker (SilentlyContinue no Remove-Item de .success que pode nao existir; runner efemero, marker nao versionado, marker so escrito apos exit 0 conferido; limite: falha real do Remove com marker preexistente passaria)",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Run active MVP regression contract": "pre-clean de marker (SilentlyContinue no Remove-Item de .success que pode nao existir; runner efemero, marker nao versionado, marker so escrito apos exit 0 conferido; limite: falha real do Remove com marker preexistente passaria)",
+  "certify-heavy-pr-auto.yml::certify-heavy-pr::Run deterministic Auth/session contracts against exact local SHA": "pre-clean de marker (SilentlyContinue no Remove-Item de .success que pode nao existir; runner efemero, marker nao versionado, marker so escrito apos exit 0 conferido; limite: falha real do Remove com marker preexistente passaria)",
+  "security-scan.yml::security-scan::Capture npm audit (full tree high and critical)": "captura-e-valida (set +e captura exit; json consumido pelo validator de residuals, coe+enforcer por outcome; raw_exit_code so summary)",
+  "supabase-main-db-push.yml::apply_production_db::Recapture migration history before mutation": "captura-e-throw (ErrorActionPreference Continue so p/ capturar LASTEXITCODE; Stop restaurado e throw se != 0)",
+  "supabase-main-db-push.yml::apply_production_db::Verify exact post-repair state": "captura-e-throw (ErrorActionPreference Continue so p/ capturar LASTEXITCODE; Stop restaurado e throw se != 0)",
+  "supabase-main-db-push.yml::apply_production_db::Verify migration history fully synchronized": "captura-e-throw (ErrorActionPreference Continue so p/ capturar LASTEXITCODE; Stop restaurado e throw se != 0)"
+ },
+ "workflow_secrets": {
+  "certify-heavy.yml::E2E_USER_EMAIL": "C4d identificador-pareado registry-credenciais-onda16 (classe C4)",
+  "certify-heavy.yml::E2E_USER_PASSWORD": "C4d registry-credenciais-onda16 (classe C4)",
+  "certify-heavy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "certify-heavy.yml::SUPABASE_DB_PASSWORD": "C2b registry-credenciais-onda16 (classe C2)",
+  "certify-heavy.yml::VERCEL_AUTOMATION_BYPASS_SECRET": "C4a registry-credenciais-onda16 (classe C4)",
+  "required-gate.yml::E2E_USER_EMAIL": "C4d identificador-pareado registry-credenciais-onda16 (classe C4)",
+  "required-gate.yml::E2E_USER_PASSWORD": "C4d registry-credenciais-onda16 (classe C4)",
+  "ssot-tests.yml::E2E_USER_EMAIL": "C4d identificador-pareado registry-credenciais-onda16 (classe C4)",
+  "ssot-tests.yml::E2E_USER_PASSWORD": "C4d registry-credenciais-onda16 (classe C4)",
+  "supabase-admin-privacy-rpc-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-auth-email-config.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-auth-security-audit.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-auth-url-audit.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-auth-url-config.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-ci-auth-fixture-session-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-main-db-push.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-main-db-push.yml::SUPABASE_DB_PASSWORD": "C2b registry-credenciais-onda16 (classe C2)",
+  "supabase-mobility-rpc-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-track-public-view-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-types-sync.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-types-sync.yml::SUPABASE_DB_PASSWORD": "C2b registry-credenciais-onda16 (classe C2)"
+ },
+ "enforcers": {
+  "certify-heavy-pr-auto.yml::certify-heavy-pr": {
+   "step": "Record aggregate certification result",
+   "if_always": true
+  },
+  "security-scan.yml::security-scan": {
+   "step": "Enforce security scan outcomes",
+   "if_always": true
+  }
+ },
+ "workflow_permissions": {
+  "active-visual-ssot.yml": {
+   "contents": "read"
+  },
+  "auth-concept-regression.yml": {
+   "contents": "read"
+  },
+  "certify-heavy-pr-auto.yml": {
+   "contents": "read"
+  },
+  "certify-heavy.yml": {
+   "contents": "read"
+  },
+  "delivery-migrations-postgres.yml": {
+   "contents": "read"
+  },
+  "dependency-lock-preflight.yml": {
+   "contents": "read"
+  },
+  "milestone-zero-branch-hygiene.yml": {
+   "contents": "write",
+   "pull-requests": "read"
+  },
+  "money-check-migrations-postgres.yml": {
+   "contents": "read"
+  },
+  "required-gate.yml": {
+   "contents": "read"
+  },
+  "security-check.yml": {
+   "contents": "read"
+  },
+  "security-scan.yml": {
+   "contents": "read"
+  },
+  "ssot-enforcement.yml": {
+   "contents": "read"
+  },
+  "ssot-tests.yml": {
+   "contents": "read"
+  },
+  "supabase-admin-privacy-rpc-deploy.yml": {
+   "contents": "read"
+  },
+  "supabase-auth-email-config.yml": {
+   "contents": "read"
+  },
+  "supabase-auth-security-audit.yml": {
+   "contents": "read"
+  },
+  "supabase-auth-url-audit.yml": {
+   "contents": "read"
+  },
+  "supabase-auth-url-config.yml": {
+   "contents": "read"
+  },
+  "supabase-ci-auth-fixture-session-deploy.yml": {
+   "contents": "read"
+  },
+  "supabase-main-db-push.yml": {
+   "contents": "read"
+  },
+  "supabase-mobility-rpc-deploy.yml": {
+   "contents": "read"
+  },
+  "supabase-track-public-view-deploy.yml": {
+   "contents": "read"
+  },
+  "supabase-types-sync.yml": {
+   "contents": "write",
+   "pull-requests": "write",
+   "actions": "write"
+  },
+  "visual-regression-onboarding.yml": {
+   "contents": "read"
+  },
+  "workflow-ratchet.yml": {
+   "contents": "read"
+  }
+ },
+ "workflow_permissions_notas": {
+  "sem_permissions_7": "auth-concept-regression, dependency-lock-preflight, security-check, security-scan, ssot-enforcement, ssot-tests, visual-regression-onboarding = null no HEAD; patch onda6-ci-permissions-7 (item 8 do lote) declara contents:read nos 7 e passa neste ratchet (null->read e aperto); depois baixar baseline",
+  "milestone-zero-branch-hygiene.yml": "contents:write + pull-requests:read (higiene de branches, workflow_dispatch); checkout implicito registrado em checkout_credentials",
+  "supabase-types-sync.yml": "contents/pull-requests/actions:write (push de branch sync + PR + dispatch de workflows, workflow_dispatch, self-hosted); unico checkout explicit_true",
+  "ssot-tests.yml::authenticated_account_e2e": "job_permissions contents:read + id-token:write (OIDC broker, fora de pull_request); job substitui topo, nao soma",
+  "risky_triggers": "0 pull_request_target/workflow_run/issue_comment nos 23 workflows (excl. zz); aparecer reprova ate desenhar sem checkout de head nao confiavel",
+  "pin": "81 uses em 51 pares workflow::ref, 8 refs distintas de 5 actions, 0 SHA-pin, 0 local; resolver SHA exige janela/GitHub, ratchet congela ate la"
+ },
+ "job_permissions": {
+  "required-gate.yml::ssot": {
+   "contents": "read",
+   "id-token": "write"
+  },
+  "ssot-tests.yml::authenticated_account_e2e": {
+   "contents": "read",
+   "id-token": "write"
+  }
+ },
+ "risky_triggers": {},
+ "action_refs": {
+  "active-visual-ssot.yml::actions/checkout@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "active-visual-ssot.yml::actions/setup-node@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "auth-concept-regression.yml::actions/checkout@v6": {
+   "count": 2,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "auth-concept-regression.yml::actions/setup-node@v6": {
+   "count": 2,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "auth-concept-regression.yml::actions/cache@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "auth-concept-regression.yml::actions/upload-artifact@v7": {
+   "count": 2,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "certify-heavy-pr-auto.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "certify-heavy-pr-auto.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "certify-heavy-pr-auto.yml::actions/cache@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "certify-heavy-pr-auto.yml::actions/upload-artifact@v7": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "certify-heavy.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "certify-heavy.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "certify-heavy.yml::actions/upload-artifact@v7": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "delivery-migrations-postgres.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "dependency-lock-preflight.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "dependency-lock-preflight.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "milestone-zero-branch-hygiene.yml::actions/checkout@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "milestone-zero-branch-hygiene.yml::actions/setup-node@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "milestone-zero-branch-hygiene.yml::actions/upload-artifact@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "money-check-migrations-postgres.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "required-gate.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "required-gate.yml::./.github/workflows/security-check.yml": {
+   "count": 1,
+   "classificacao": "pin-sha-ou-local"
+  },
+  "required-gate.yml::./.github/workflows/ssot-tests.yml": {
+   "count": 1,
+   "classificacao": "pin-sha-ou-local"
+  },
+  "required-gate.yml::./.github/workflows/certify-heavy-pr-auto.yml": {
+   "count": 1,
+   "classificacao": "pin-sha-ou-local"
+  },
+  "security-check.yml::actions/checkout@v6": {
+   "count": 6,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "security-check.yml::actions/setup-node@v6": {
+   "count": 6,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "security-check.yml::actions/upload-artifact@v4": {
+   "count": 2,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "security-scan.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "security-scan.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "security-scan.yml::returntocorp/semgrep-action@v1": {
+   "count": 1,
+   "classificacao": "tag-mutavel terceiro (unico fora de actions/*; pin SHA na janela)"
+  },
+  "security-scan.yml::actions/upload-artifact@v7": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "ssot-enforcement.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "ssot-enforcement.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "ssot-tests.yml::actions/checkout@v6": {
+   "count": 5,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "ssot-tests.yml::actions/setup-node@v6": {
+   "count": 5,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "ssot-tests.yml::actions/upload-artifact@v7": {
+   "count": 5,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "ssot-tests.yml::actions/cache@v4": {
+   "count": 3,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-admin-privacy-rpc-deploy.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-admin-privacy-rpc-deploy.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-auth-email-config.yml::actions/checkout@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-auth-url-config.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-ci-auth-fixture-session-deploy.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-ci-auth-fixture-session-deploy.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-main-db-push.yml::actions/checkout@v6": {
+   "count": 2,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-main-db-push.yml::actions/setup-node@v6": {
+   "count": 2,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-mobility-rpc-deploy.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-mobility-rpc-deploy.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-track-public-view-deploy.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-track-public-view-deploy.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-types-sync.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-types-sync.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "visual-regression-onboarding.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "visual-regression-onboarding.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "visual-regression-onboarding.yml::actions/cache@v4": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "visual-regression-onboarding.yml::actions/upload-artifact@v7": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "workflow-ratchet.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "workflow-ratchet.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  }
+ },
+ "checkout_credentials": {
+  "supabase-types-sync.yml": {
+   "implicit": 0,
+   "explicit_true": 1
+  }
+ },
+ "checkout_credentials_notas": {
+  "supabase-types-sync.yml": "unico true justificado: git fetch/ls-remote/push --delete/--force-with-lease origin no job sync-types (self-hosted, workflow_dispatch, contents/pull-requests/actions write); demais 31 checkouts persist-credentials: false (onda24) - nenhum usa git remoto apos checkout; milestone usa GH_TOKEN via env/API, security-check git ls-files local, security-scan gitleaks git local com fetch-depth 0"
+ },
+ "workflow_concurrency": {
+  "active-visual-ssot.yml": null,
+  "auth-concept-regression.yml": {
+   "group": "auth-concept-regression-${{ github.ref }}",
+   "cancel": true
+  },
+  "certify-heavy-pr-auto.yml": {
+   "group": "heavy-certification-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": true
+  },
+  "certify-heavy.yml": null,
+  "delivery-migrations-postgres.yml": null,
+  "dependency-lock-preflight.yml": {
+   "group": "dependency-lock-preflight-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": true
+  },
+  "milestone-zero-branch-hygiene.yml": {
+   "group": "milestone-zero-branch-hygiene",
+   "cancel": false
+  },
+  "money-check-migrations-postgres.yml": null,
+  "required-gate.yml": {
+   "group": "required-gate-${{ github.event.pull_request.number }}",
+   "cancel": true
+  },
+  "security-check.yml": {
+   "group": "security-check-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": true
+  },
+  "security-scan.yml": {
+   "group": "security-scan-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": true
+  },
+  "ssot-enforcement.yml": {
+   "group": "ssot-enforcement-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": true
+  },
+  "ssot-tests.yml": {
+   "group": "ssot-tests-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": true
+  },
+  "supabase-admin-privacy-rpc-deploy.yml": {
+   "group": "supabase-admin-privacy-rpc-production",
+   "cancel": false
+  },
+  "supabase-auth-email-config.yml": {
+   "group": "supabase-auth-config-production",
+   "cancel": false
+  },
+  "supabase-auth-security-audit.yml": {
+   "group": "supabase-auth-security-audit-${{ github.ref }}",
+   "cancel": false
+  },
+  "supabase-auth-url-audit.yml": {
+   "group": "supabase-auth-url-audit-production",
+   "cancel": true
+  },
+  "supabase-auth-url-config.yml": {
+   "group": "supabase-auth-config-production",
+   "cancel": false
+  },
+  "supabase-ci-auth-fixture-session-deploy.yml": {
+   "group": "supabase-ci-auth-fixture-session-production",
+   "cancel": false
+  },
+  "supabase-main-db-push.yml": {
+   "group": "supabase-main-db-push-production-v5",
+   "cancel": false
+  },
+  "supabase-mobility-rpc-deploy.yml": {
+   "group": "supabase-mobility-rpc-production",
+   "cancel": false
+  },
+  "supabase-track-public-view-deploy.yml": {
+   "group": "supabase-track-public-view-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": "${{ github.event_name == 'pull_request' }}"
+  },
+  "supabase-types-sync.yml": {
+   "group": "supabase-types-sync-main",
+   "cancel": false
+  },
+  "visual-regression-onboarding.yml": {
+   "group": "visual-regression-onboarding-${{ github.ref }}",
+   "cancel": true
+  },
+  "workflow-ratchet.yml": {
+   "group": "workflow-ratchet-${{ github.event.pull_request.number || github.ref }}",
+   "cancel": true
+  }
+ },
+ "job_concurrency": {
+  "certify-heavy.yml::certify-heavy": {
+   "group": "acheguese-authenticated-e2e-fixture",
+   "cancel": false
+  },
+  "ssot-tests.yml::authenticated_account_e2e": {
+   "group": "acheguese-authenticated-e2e-fixture",
+   "cancel": false
+  }
+ },
+ "job_environment": {},
+ "concurrency_notas": {
+  "supabase-auth-config-production": "grupo unico email-config+url-config (onda25): ambos GET->PATCH no mesmo AUTH_CONFIG_URL; grupos separados permitiam read-modify-write concorrente (lost update). cancel false nos dois.",
+  "mutacao-producao-cancel-false": "onda25: admin-privacy/ci-auth-fixture/mobility deploys, auth email/url config e types-sync cancel true->false (cancelar deploy/PATCH/push em voo deixa estado parcial; run pendente mais nova substitui a pendente, a em voo termina). Ja eram false: main-db-push e milestone. track-public-view: expr so-PR cancela (PR=certify sem deploy; push/dispatch deploy nao cancela).",
+  "acheguese-authenticated-e2e-fixture": "grupo de job compartilhado certify-heavy+ssot-tests authenticated_account_e2e, cancel false: serializa fixture autenticada entre workflows; trocar um lado quebra a serializacao (ratchet reprova group mudado).",
+  "environment": "0/35 jobs com environment (onda25): nenhuma protecao reviewers/branch-policy no YAML; adicionar environment: exige criar protecao no GitHub Settings antes (senao nasce sem reviewers) - decisao do dono, ratchet so trava remocao/troca depois de existir.",
+  "sem-concurrency": "active-visual-ssot, delivery-migrations-postgres, money-check-migrations-postgres e certify-heavy (topo; job tem grupo fixture): read-only/certify, sem mutacao; concurrency cancel-true seria otimizacao de fila, nao seguranca - fora desta onda."
+ },
+ "workflow_triggers": {
+  "active-visual-ssot.yml": {
+   "pull_request": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/active-visual-ssot.yml",
+     "package-lock.json",
+     "package.json",
+     "src/**",
+     "tools/architecture/validate-active-visual-import-graph.ts"
+    ]
+   },
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/active-visual-ssot.yml",
+     "package-lock.json",
+     "package.json",
+     "src/**",
+     "tools/architecture/validate-active-visual-import-graph.ts"
+    ]
+   }
+  },
+  "auth-concept-regression.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".env.example",
+     ".env.local.example",
+     ".env.production",
+     ".env.remote.example",
+     ".github/workflows/auth-concept-regression.yml",
+     "package-lock.json",
+     "package.json",
+     "playwright.config.ts",
+     "public/auth/**",
+     "src/app/components/auth/**",
+     "src/app/features/onboarding/hooks/useCadastro.ts",
+     "src/app/features/onboarding/pages/AceiteTermosPage.tsx",
+     "src/app/features/onboarding/pages/Cadastro*.tsx",
+     "src/app/features/onboarding/validation/**",
+     "src/app/pages/EmailChangeConfirmationPage.tsx",
+     "src/app/pages/LoginPage.tsx",
+     "src/app/pages/ResetPasswordPage.tsx",
+     "src/app/routes/AppRoutes.tsx",
+     "src/app/routes/sections/AppLayoutRoutes.tsx",
+     "src/core/auth/**",
+     "src/core/profiles/contexts/multi-profile-runtime-context.tsx",
+     "src/core/profiles/services/SessionProfileReader.ts",
+     "src/core/session/cache/CacheConfig.ts",
+     "src/core/session/cache/CacheManager.ts",
+     "src/core/session/providers/SessionProvider.tsx",
+     "src/core/session/services/SessionService.initialization.spec.ts",
+     "src/core/session/services/SessionService.refresh-race.spec.ts",
+     "src/core/session/services/SessionService.test.ts",
+     "src/core/session/services/SessionService.ts",
+     "src/modules/profile/components/ChangePasswordForm.tsx",
+     "src/modules/profile/pages/ContaSegurancaPage.tsx",
+     "src/shared/components/ui/checkbox.tsx",
+     "src/shared/config/publicAppOrigin.test.ts",
+     "src/shared/config/publicAppOrigin.ts",
+     "supabase/config.toml",
+     "supabase/migrations/20260915135002_add_current_user_password_authority.sql",
+     "tests/architecture/auth-session-authority.test.ts",
+     "tests/architecture/session-provider-async-ownership.test.ts",
+     "tests/architecture/session-ssot-ownership.test.ts",
+     "tests/e2e/auth-*.spec.ts",
+     "tests/regression/auth-concept-flow.test.ts",
+     "tests/regression/auth-confirmation-resend-turnstile.test.ts",
+     "tests/regression/auth-email-change-callback.test.ts",
+     "tests/regression/auth-email-confirmation-callback.test.ts",
+     "tests/regression/auth-google-oauth.test.ts",
+     "tests/regression/auth-mobile-concept.test.ts",
+     "tests/regression/auth-password-recovery-callback.test.ts",
+     "tests/regression/auth-redirect-allowlist.test.ts",
+     "tests/regression/auth-return-context.test.ts",
+     "tests/regression/auth-route-ownership.test.ts",
+     "tests/regression/multi-profile-session-hydration.test.ts",
+     "tests/security/account-email-change-state-disposal.test.ts",
+     "tests/security/account-password-reauthentication.test.ts",
+     "tests/security/auth-google-id-token-contract.test.ts",
+     "tests/security/auth-google-oauth-readiness.test.ts",
+     "tests/security/auth-login-turnstile-contract.test.ts",
+     "tests/security/auth-password-capability-authority.test.ts",
+     "tests/security/auth-password-recovery-captcha.test.ts",
+     "tests/security/auth-password-recovery-session-disposal.test.ts",
+     "tests/security/auth-signup-turnstile-contract.test.ts",
+     "tests/security/mfa-account-settings-fail-closed.test.ts"
+    ]
+   },
+   "pull_request": {
+    "paths": [
+     ".env.example",
+     ".env.local.example",
+     ".env.production",
+     ".env.remote.example",
+     ".github/workflows/auth-concept-regression.yml",
+     "package-lock.json",
+     "package.json",
+     "playwright.config.ts",
+     "public/auth/**",
+     "src/app/components/auth/**",
+     "src/app/features/onboarding/hooks/useCadastro.ts",
+     "src/app/features/onboarding/pages/AceiteTermosPage.tsx",
+     "src/app/features/onboarding/pages/Cadastro*.tsx",
+     "src/app/features/onboarding/validation/**",
+     "src/app/pages/EmailChangeConfirmationPage.tsx",
+     "src/app/pages/LoginPage.tsx",
+     "src/app/pages/ResetPasswordPage.tsx",
+     "src/app/routes/AppRoutes.tsx",
+     "src/app/routes/sections/AppLayoutRoutes.tsx",
+     "src/core/auth/**",
+     "src/core/profiles/contexts/multi-profile-runtime-context.tsx",
+     "src/core/profiles/services/SessionProfileReader.ts",
+     "src/core/session/cache/CacheConfig.ts",
+     "src/core/session/cache/CacheManager.ts",
+     "src/core/session/providers/SessionProvider.tsx",
+     "src/core/session/services/SessionService.initialization.spec.ts",
+     "src/core/session/services/SessionService.refresh-race.spec.ts",
+     "src/core/session/services/SessionService.test.ts",
+     "src/core/session/services/SessionService.ts",
+     "src/modules/profile/components/ChangePasswordForm.tsx",
+     "src/modules/profile/pages/ContaSegurancaPage.tsx",
+     "src/shared/components/ui/checkbox.tsx",
+     "src/shared/config/publicAppOrigin.test.ts",
+     "src/shared/config/publicAppOrigin.ts",
+     "supabase/config.toml",
+     "supabase/migrations/20260915135002_add_current_user_password_authority.sql",
+     "tests/architecture/auth-session-authority.test.ts",
+     "tests/architecture/session-provider-async-ownership.test.ts",
+     "tests/architecture/session-ssot-ownership.test.ts",
+     "tests/e2e/auth-*.spec.ts",
+     "tests/regression/auth-concept-flow.test.ts",
+     "tests/regression/auth-confirmation-resend-turnstile.test.ts",
+     "tests/regression/auth-email-change-callback.test.ts",
+     "tests/regression/auth-email-confirmation-callback.test.ts",
+     "tests/regression/auth-google-oauth.test.ts",
+     "tests/regression/auth-mobile-concept.test.ts",
+     "tests/regression/auth-password-recovery-callback.test.ts",
+     "tests/regression/auth-redirect-allowlist.test.ts",
+     "tests/regression/auth-return-context.test.ts",
+     "tests/regression/auth-route-ownership.test.ts",
+     "tests/regression/multi-profile-session-hydration.test.ts",
+     "tests/security/account-email-change-state-disposal.test.ts",
+     "tests/security/account-password-reauthentication.test.ts",
+     "tests/security/auth-google-id-token-contract.test.ts",
+     "tests/security/auth-google-oauth-readiness.test.ts",
+     "tests/security/auth-login-turnstile-contract.test.ts",
+     "tests/security/auth-password-capability-authority.test.ts",
+     "tests/security/auth-password-recovery-captcha.test.ts",
+     "tests/security/auth-password-recovery-session-disposal.test.ts",
+     "tests/security/auth-signup-turnstile-contract.test.ts",
+     "tests/security/mfa-account-settings-fail-closed.test.ts"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "certify-heavy-pr-auto.yml": {
+   "workflow_call": {},
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths-ignore": [
+     "**/*.md",
+     "docs/**"
+    ]
+   }
+  },
+  "certify-heavy.yml": {
+   "workflow_dispatch": {
+    "inputs": {
+     "account_base_url": {
+      "required": true,
+      "default": "https://acheguese.com.br",
+      "type": "string"
+     },
+     "sha": {
+      "required": true,
+      "default": null,
+      "type": "string"
+     }
+    }
+   }
+  },
+  "delivery-migrations-postgres.yml": {
+   "push": {
+    "paths": [
+     ".github/workflows/delivery-migrations-postgres.yml",
+     "supabase/migrations/2026121213*.sql",
+     "supabase/migrations/2026121214*.sql",
+     "supabase/migrations/2026121215*.sql",
+     "supabase/migrations/2026121216*.sql",
+     "supabase/migrations/2026121217*.sql",
+     "supabase/migrations/2026121218*.sql",
+     "tools/ci/verify-delivery-migrations-postgres.sh",
+     "tools/supabase/audit-delivery-financial-constraints.sql"
+    ]
+   },
+   "pull_request": {
+    "paths": [
+     ".github/workflows/delivery-migrations-postgres.yml",
+     "supabase/migrations/2026121213*.sql",
+     "supabase/migrations/2026121214*.sql",
+     "supabase/migrations/2026121215*.sql",
+     "supabase/migrations/2026121216*.sql",
+     "supabase/migrations/2026121217*.sql",
+     "supabase/migrations/2026121218*.sql",
+     "tools/ci/verify-delivery-migrations-postgres.sh",
+     "tools/supabase/audit-delivery-financial-constraints.sql"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "dependency-lock-preflight.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/dependency-lock-preflight.yml",
+     "package-lock.json",
+     "package.json",
+     "tools/release/validate-package-lock-consistency.mjs",
+     "vercel.json"
+    ]
+   },
+   "pull_request": {
+    "branches": [
+     "develop",
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/dependency-lock-preflight.yml",
+     "package-lock.json",
+     "package.json",
+     "tools/release/validate-package-lock-consistency.mjs",
+     "vercel.json"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "milestone-zero-branch-hygiene.yml": {
+   "workflow_dispatch": {},
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/milestone-zero-branch-hygiene.yml"
+    ]
+   }
+  },
+  "money-check-migrations-postgres.yml": {
+   "push": {
+    "paths": [
+     ".github/workflows/money-check-migrations-postgres.yml",
+     "supabase/migrations/2026121219*.sql",
+     "supabase/migrations/2026121220*.sql",
+     "supabase/migrations/2026121221*.sql",
+     "supabase/migrations/2026121222*.sql",
+     "supabase/migrations/2026121223*.sql",
+     "supabase/migrations/2026121224*.sql",
+     "supabase/migrations/2026121225*.sql",
+     "supabase/migrations/2026121226*.sql",
+     "supabase/migrations/2026121230*.sql",
+     "supabase/migrations/2026121231*.sql",
+     "supabase/migrations/2026121234*.sql",
+     "supabase/migrations/2026121235*.sql",
+     "supabase/migrations/2026121236*.sql",
+     "supabase/migrations/2026121237*.sql",
+     "supabase/migrations/2026121242*.sql",
+     "supabase/migrations/2026121243*.sql",
+     "supabase/migrations/2026121244*.sql",
+     "supabase/migrations/2026121245*.sql",
+     "supabase/migrations/2026121248*.sql",
+     "supabase/migrations/2026121249*.sql",
+     "supabase/migrations/2026121250*.sql",
+     "supabase/migrations/2026121251*.sql",
+     "tools/ci/verify-money-check-migrations-postgres.sh",
+     "tools/supabase/audit-billing-transactions-money-constraints.sql",
+     "tools/supabase/audit-campaigns-classifieds-money-constraints.sql",
+     "tools/supabase/audit-coupons-money-constraints.sql",
+     "tools/supabase/audit-delivery-pizza-money-constraints.sql",
+     "tools/supabase/audit-delivery-requests-education-money-constraints.sql",
+     "tools/supabase/audit-menu-money-constraints.sql",
+     "tools/supabase/audit-mobility-money-constraints.sql",
+     "tools/supabase/audit-money-check-constraints.sql",
+     "tools/supabase/audit-profiles-catalog-analytics-money-constraints.sql",
+     "tools/supabase/audit-promotions-money-constraints.sql",
+     "tools/supabase/audit-user-subscriptions-snapshot-money-constraints.sql"
+    ]
+   },
+   "pull_request": {
+    "paths": [
+     ".github/workflows/money-check-migrations-postgres.yml",
+     "supabase/migrations/2026121219*.sql",
+     "supabase/migrations/2026121220*.sql",
+     "supabase/migrations/2026121221*.sql",
+     "supabase/migrations/2026121222*.sql",
+     "supabase/migrations/2026121223*.sql",
+     "supabase/migrations/2026121224*.sql",
+     "supabase/migrations/2026121225*.sql",
+     "supabase/migrations/2026121226*.sql",
+     "supabase/migrations/2026121230*.sql",
+     "supabase/migrations/2026121231*.sql",
+     "supabase/migrations/2026121234*.sql",
+     "supabase/migrations/2026121235*.sql",
+     "supabase/migrations/2026121236*.sql",
+     "supabase/migrations/2026121237*.sql",
+     "supabase/migrations/2026121242*.sql",
+     "supabase/migrations/2026121243*.sql",
+     "supabase/migrations/2026121244*.sql",
+     "supabase/migrations/2026121245*.sql",
+     "supabase/migrations/2026121248*.sql",
+     "supabase/migrations/2026121249*.sql",
+     "supabase/migrations/2026121250*.sql",
+     "supabase/migrations/2026121251*.sql",
+     "tools/ci/verify-money-check-migrations-postgres.sh",
+     "tools/supabase/audit-billing-transactions-money-constraints.sql",
+     "tools/supabase/audit-campaigns-classifieds-money-constraints.sql",
+     "tools/supabase/audit-coupons-money-constraints.sql",
+     "tools/supabase/audit-delivery-pizza-money-constraints.sql",
+     "tools/supabase/audit-delivery-requests-education-money-constraints.sql",
+     "tools/supabase/audit-menu-money-constraints.sql",
+     "tools/supabase/audit-mobility-money-constraints.sql",
+     "tools/supabase/audit-money-check-constraints.sql",
+     "tools/supabase/audit-profiles-catalog-analytics-money-constraints.sql",
+     "tools/supabase/audit-promotions-money-constraints.sql",
+     "tools/supabase/audit-user-subscriptions-snapshot-money-constraints.sql"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "required-gate.yml": {
+   "pull_request": {
+    "branches": [
+     "develop",
+     "main"
+    ],
+    "types": [
+     "opened",
+     "ready_for_review",
+     "reopened",
+     "synchronize"
+    ]
+   }
+  },
+  "security-check.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".env",
+     ".env.production",
+     ".eslintrc*.json",
+     ".github/workflows/security-check.yml",
+     ".gitignore",
+     "eslint.config.js",
+     "package-lock.json",
+     "package.json",
+     "src/**",
+     "supabase/**",
+     "tests/**",
+     "tools/**",
+     "tools/security/validate-env-production-placeholders.mjs",
+     "tsconfig*.json"
+    ]
+   },
+   "workflow_call": {},
+   "workflow_dispatch": {}
+  },
+  "security-scan.yml": {
+   "pull_request": {
+    "branches": [
+     "develop",
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/security-scan.yml",
+     ".gitleaks.toml",
+     ".gitleaksignore",
+     "docs/09-reference/governance/security/DEPENDENCY_AUDIT_RESIDUALS.json",
+     "package-lock.json",
+     "package.json",
+     "src/**",
+     "supabase/**",
+     "tests/security/dependency-audit-residuals.test.ts",
+     "tools/security/validate-npm-audit-residuals.mjs"
+    ]
+   },
+   "schedule": {
+    "cron": [
+     "0 3 * * 1"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "ssot-enforcement.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".eslintrc*.json",
+     ".github/workflows/ssot-enforcement.yml",
+     "README.md",
+     "SECURITY.md",
+     "docs/**",
+     "eslint.config.js",
+     "package-lock.json",
+     "package.json",
+     "src/**",
+     "supabase/**",
+     "tests/**",
+     "tools/**"
+    ]
+   },
+   "pull_request": {
+    "branches": [
+     "develop",
+     "main"
+    ],
+    "paths": [
+     ".eslintrc*.json",
+     ".github/workflows/ssot-enforcement.yml",
+     "README.md",
+     "SECURITY.md",
+     "docs/**",
+     "eslint.config.js",
+     "package-lock.json",
+     "package.json",
+     "src/**",
+     "supabase/**",
+     "tests/**",
+     "tools/**"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "ssot-tests.yml": {
+   "workflow_dispatch": {},
+   "workflow_call": {
+    "secrets": {
+     "E2E_USER_EMAIL": {
+      "required": false
+     },
+     "E2E_USER_PASSWORD": {
+      "required": false
+     }
+    }
+   },
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths-ignore": [
+     "**/*.md",
+     "docs/**"
+    ]
+   }
+  },
+  "supabase-admin-privacy-rpc-deploy.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-admin-privacy-rpc-deploy.yml",
+     "supabase/config.toml",
+     "supabase/functions/_shared/adminAuth.ts",
+     "supabase/functions/_shared/mfaPolicy.ts",
+     "supabase/functions/_shared/security.ts",
+     "supabase/functions/admin-privacy-rpc/**"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "supabase-auth-email-config.yml": {
+   "workflow_dispatch": {
+    "inputs": {
+     "apply": {
+      "required": true,
+      "default": false,
+      "type": "boolean"
+     },
+     "confirmation": {
+      "required": false,
+      "default": "",
+      "type": "string"
+     }
+    }
+   }
+  },
+  "supabase-auth-security-audit.yml": {
+   "push": {
+    "branches": [
+     "main",
+     "security/auth-runtime-config-audit-20260926"
+    ],
+    "paths": [
+     ".github/workflows/supabase-auth-security-audit.yml",
+     "src/shared/validation/passwordPolicy.ts"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "supabase-auth-url-audit.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-auth-url-audit.yml"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "supabase-auth-url-config.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-auth-url-config.yml"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "supabase-ci-auth-fixture-session-deploy.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-ci-auth-fixture-session-deploy.yml",
+     "supabase/config.toml",
+     "supabase/functions/_shared/security.ts",
+     "supabase/functions/ci-auth-fixture-session/**"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "supabase-main-db-push.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-main-db-push.yml",
+     "supabase/migration-lineage-reconciliation.json",
+     "supabase/migrations/**",
+     "tools/ci/verify-supabase-lineage-reconciliation.mjs",
+     "tools/ci/verify-supabase-migration-lineage.mjs"
+    ]
+   },
+   "workflow_dispatch": {
+    "inputs": {
+     "apply": {
+      "required": true,
+      "default": false,
+      "type": "boolean"
+     },
+     "confirmation": {
+      "required": false,
+      "default": "",
+      "type": "string"
+     },
+     "sha": {
+      "required": true,
+      "default": null,
+      "type": "string"
+     }
+    }
+   }
+  },
+  "supabase-mobility-rpc-deploy.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-mobility-rpc-deploy.yml",
+     "supabase/config.toml",
+     "supabase/functions/_shared/accountOperational.ts",
+     "supabase/functions/_shared/mfaPolicy.ts",
+     "supabase/functions/_shared/security.ts",
+     "supabase/functions/mobility-rpc/**"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "supabase-track-public-view-deploy.yml": {
+   "pull_request": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-track-public-view-deploy.yml",
+     "supabase/config.toml",
+     "supabase/functions/_shared/security.ts",
+     "supabase/functions/_shared/validation.ts",
+     "supabase/functions/track-public-view/**"
+    ]
+   },
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-track-public-view-deploy.yml",
+     "supabase/config.toml",
+     "supabase/functions/_shared/security.ts",
+     "supabase/functions/_shared/validation.ts",
+     "supabase/functions/track-public-view/**"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "supabase-types-sync.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/supabase-types-sync.yml",
+     "supabase/config.toml",
+     "supabase/migrations/**",
+     "tools/supabase/generate-supabase-types.ts"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "visual-regression-onboarding.yml": {
+   "pull_request": {
+    "paths": [
+     ".github/workflows/visual-regression-onboarding.yml",
+     "package-lock.json",
+     "package.json",
+     "playwright.config.ts",
+     "src/**/onboarding/**",
+     "src/app/pages/OnboardingPage.tsx",
+     "tests/e2e/onboarding-visual-regression*.spec.ts",
+     "tests/e2e/onboarding-visual-regression*.spec.ts-snapshots/**",
+     "tests/e2e/support/onboardingVisualState.ts"
+    ]
+   },
+   "workflow_dispatch": {}
+  },
+  "workflow-ratchet.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/**",
+     "tools/ci/workflow-failopen-timeout-baseline.json",
+     "tools/ci/workflow-failopen-timeout-ratchet.mjs"
+    ]
+   },
+   "pull_request": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/**",
+     "tools/ci/workflow-failopen-timeout-baseline.json",
+     "tools/ci/workflow-failopen-timeout-ratchet.mjs"
+    ]
+   },
+   "workflow_dispatch": {}
+  }
+ },
+ "trigger_notas": {
+  "mutacao-push-main-paths": "onda26: 8 workflows de mutacao disparam em push main+paths (admin-privacy/ci-fixture/mobility/track deploys, auth-url-config PATCH, main-db-push, types-sync, milestone) e auth-email-config e dispatch-only; merge tocando os paths dispara mutacao real (observar runs na janela, ondas24-25). Superficie exata congelada: path novo/removido exige re-baseline nomeado.",
+  "dispatch-inputs-apply": "auth-email-config e main-db-push: inputs apply(required,default false)+confirmation(default vazio); certify-heavy: sha+account_base_url required. Ratchet congela required/default/type (descricao fora): apply default true reprova.",
+  "push-sem-branches": "delivery-migrations-postgres e money-check-migrations-postgres: push SEM branches (qualquer branch tocando os paths roda certify postgres; contents:read, sem secrets) e pull_request sem branches; auth-concept-regression e visual-regression-onboarding: pull_request sem branches. Alinhar main-only e patch proprio/decisao, nao carona.",
+  "branch-extra-audit": "supabase-auth-security-audit: push main + security/auth-runtime-config-audit-20260926, paths so o proprio workflow + passwordPolicy.ts (read-only).",
+  "paths-ignore-pesados-e-schedule": "certify-heavy-pr-auto e ssot-tests: push main paths-ignore docs/**+**/*.md = quase todo push dispara heavy. security-scan: unico schedule (0 3 * * 1) + pull_request + dispatch, sem push. active-visual-ssot e certify-heavy-pr-auto: unicos sem workflow_dispatch (21/23 com).",
+  "self-only": "milestone-zero-branch-hygiene, supabase-auth-url-config e supabase-auth-url-audit: push paths so o proprio arquivo (PATCH/limpeza/audit nao disparam por mudanca de config fora do workflow; dispatch cobre)."
+ },
+ "job_step_conditions": {
+  "active-visual-ssot.yml": {
+   "jobs": {
+    "active-visual-import-graph": null
+   },
+   "steps": {
+    "active-visual-import-graph": []
+   }
+  },
+  "auth-concept-regression.yml": {
+   "jobs": {
+    "contract": null,
+    "responsive-layout": null
+   },
+   "steps": {
+    "contract": [],
+    "responsive-layout": [
+     {
+      "label": "Install Chromium",
+      "if": "steps.playwright-cache.outputs.cache-hit != 'true'"
+     },
+     {
+      "label": "Install Playwright system deps (browser cache hit)",
+      "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
+     },
+     {
+      "label": "E2E skip summary (auth concept, baseline)",
+      "if": "always() && (steps.auth_concept_e2e.outcome == 'success' || steps.auth_concept_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "Upload account/access screenshots",
+      "if": "always()"
+     },
+     {
+      "label": "Upload Playwright diagnostics on failure",
+      "if": "failure()"
+     }
+    ]
+   }
+  },
+  "certify-heavy-pr-auto.yml": {
+   "jobs": {
+    "certify-heavy-pr": "github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository"
+   },
+   "steps": {
+    "certify-heavy-pr": [
+     {
+      "label": "Install Playwright Chromium",
+      "if": "steps.playwright-cache.outputs.cache-hit != 'true'"
+     },
+     {
+      "label": "E2E skip summary (heavy PR public, baseline)",
+      "if": "always() && (steps.public_e2e.outcome == 'success' || steps.public_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "Print public E2E failure diagnostics",
+      "if": "always()"
+     },
+     {
+      "label": "Upload public E2E artifacts (non-gating transport)",
+      "if": "always()"
+     },
+     {
+      "label": "Record aggregate certification result",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "certify-heavy.yml": {
+   "jobs": {
+    "certify-heavy": null
+   },
+   "steps": {
+    "certify-heavy": [
+     {
+      "label": "E2E skip summary (heavy MVP, baseline)",
+      "if": "always() && (steps.mvp_e2e.outcome == 'success' || steps.mvp_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated account, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated business, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "Record certification contract",
+      "if": "always()"
+     },
+     {
+      "label": "Upload certification reports (non-gating transport)",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "delivery-migrations-postgres.yml": {
+   "jobs": {
+    "migrations-postgres": null
+   },
+   "steps": {
+    "migrations-postgres": []
+   }
+  },
+  "dependency-lock-preflight.yml": {
+   "jobs": {
+    "package-lock-consistency": null
+   },
+   "steps": {
+    "package-lock-consistency": []
+   }
+  },
+  "milestone-zero-branch-hygiene.yml": {
+   "jobs": {
+    "cleanup": null
+   },
+   "steps": {
+    "cleanup": [
+     {
+      "label": "Upload cleanup evidence",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "money-check-migrations-postgres.yml": {
+   "jobs": {
+    "migrations-postgres": null
+   },
+   "steps": {
+    "migrations-postgres": []
+   }
+  },
+  "required-gate.yml": {
+   "jobs": {
+    "changes": null,
+    "security": "needs.changes.outputs.security == 'true'",
+    "ssot": "needs.changes.outputs.ssot == 'true'",
+    "heavy": "needs.changes.outputs.heavy == 'true'",
+    "required-gate": "always()"
+   },
+   "steps": {
+    "changes": [],
+    "security": [],
+    "ssot": [],
+    "heavy": [],
+    "required-gate": []
+   }
+  },
+  "security-check.yml": {
+   "jobs": {
+    "security-validation": null,
+    "lint-and-typecheck": null,
+    "release-build-preflight": null,
+    "maps-architecture-enforcement": null,
+    "test": null,
+    "full-suite-diagnostics": "github.event_name != 'pull_request'"
+   },
+   "steps": {
+    "security-validation": [],
+    "lint-and-typecheck": [],
+    "release-build-preflight": [],
+    "maps-architecture-enforcement": [],
+    "test": [
+     {
+      "label": "Upload MVP unit test log",
+      "if": "always()"
+     }
+    ],
+    "full-suite-diagnostics": [
+     {
+      "label": "Upload complete-suite diagnostics",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "security-scan.yml": {
+   "jobs": {
+    "security-scan": null
+   },
+   "steps": {
+    "security-scan": [
+     {
+      "label": "Generate truthful security report",
+      "if": "always()"
+     },
+     {
+      "label": "Upload security diagnostics (non-gating transport)",
+      "if": "always()"
+     },
+     {
+      "label": "Enforce security scan outcomes",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "ssot-enforcement.yml": {
+   "jobs": {
+    "ssot-enforcement": null
+   },
+   "steps": {
+    "ssot-enforcement": [
+     {
+      "label": "Summary",
+      "if": "success()"
+     }
+    ]
+   }
+  },
+  "ssot-tests.yml": {
+   "jobs": {
+    "phase-core-gate": null,
+    "runtime-tests": null,
+    "e2e-tests": null,
+    "authenticated_account_e2e": "github.event_name != 'pull_request'",
+    "regression-check": null,
+    "status-check": "always()"
+   },
+   "steps": {
+    "phase-core-gate": [],
+    "runtime-tests": [
+     {
+      "label": "Record artifact quota policy",
+      "if": "always()"
+     },
+     {
+      "label": "Upload test results (non-gating transport)",
+      "if": "always()"
+     }
+    ],
+    "e2e-tests": [
+     {
+      "label": "Install Playwright browser",
+      "if": "steps.playwright-cache.outputs.cache-hit != 'true'"
+     },
+     {
+      "label": "Install Playwright system deps (browser cache hit)",
+      "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
+     },
+     {
+      "label": "E2E skip summary (gate)",
+      "if": "always() && (steps.public_e2e.outcome == 'success' || steps.public_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "Record remote-only test contract",
+      "if": "always()"
+     },
+     {
+      "label": "Upload Playwright report (non-gating transport)",
+      "if": "always()"
+     },
+     {
+      "label": "Upload test results (non-gating transport)",
+      "if": "always()"
+     }
+    ],
+    "authenticated_account_e2e": [
+     {
+      "label": "Check production deployment status",
+      "if": "steps.release_identity.outputs.mode == 'exact'"
+     },
+     {
+      "label": "Install Playwright browser",
+      "if": "steps.playwright-cache.outputs.cache-hit != 'true'"
+     },
+     {
+      "label": "Install Playwright system deps (browser cache hit)",
+      "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
+     },
+     {
+      "label": "E2E skip summary (authenticated account, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated business, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated messaging, baseline)",
+      "if": "always() && (steps.messaging_e2e.outcome == 'success' || steps.messaging_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "Record authenticated fixture contract",
+      "if": "always()"
+     },
+     {
+      "label": "Upload authenticated E2E report (non-gating transport)",
+      "if": "always()"
+     },
+     {
+      "label": "Upload authenticated E2E test results (non-gating transport)",
+      "if": "always()"
+     }
+    ],
+    "regression-check": [],
+    "status-check": []
+   }
+  },
+  "supabase-admin-privacy-rpc-deploy.yml": {
+   "jobs": {
+    "deploy-admin-privacy-rpc": null
+   },
+   "steps": {
+    "deploy-admin-privacy-rpc": [
+     {
+      "label": "Record deployment provenance",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "supabase-auth-email-config.yml": {
+   "jobs": {
+    "configure-auth-email": "inputs.apply == true"
+   },
+   "steps": {
+    "configure-auth-email": [
+     {
+      "label": "Record non-secret summary",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "supabase-auth-security-audit.yml": {
+   "jobs": {
+    "audit": null
+   },
+   "steps": {
+    "audit": []
+   }
+  },
+  "supabase-auth-url-audit.yml": {
+   "jobs": {
+    "audit-auth-urls": null
+   },
+   "steps": {
+    "audit-auth-urls": []
+   }
+  },
+  "supabase-auth-url-config.yml": {
+   "jobs": {
+    "configure-auth-urls": null
+   },
+   "steps": {
+    "configure-auth-urls": []
+   }
+  },
+  "supabase-ci-auth-fixture-session-deploy.yml": {
+   "jobs": {
+    "deploy-ci-auth-fixture-session": null
+   },
+   "steps": {
+    "deploy-ci-auth-fixture-session": [
+     {
+      "label": "Record deployment provenance",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "supabase-main-db-push.yml": {
+   "jobs": {
+    "inspect_production_db": null,
+    "apply_production_db": "github.event_name == 'workflow_dispatch' && inputs.apply == true"
+   },
+   "steps": {
+    "inspect_production_db": [
+     {
+      "label": "Record read-only diagnostic summary",
+      "if": "always()"
+     }
+    ],
+    "apply_production_db": [
+     {
+      "label": "Repair tracking for proven historical aliases and retired no-op slots",
+      "if": "steps.phase.outputs.value == 'before'"
+     },
+     {
+      "label": "Verify exact post-repair state",
+      "if": "steps.phase.outputs.value != 'after-push'"
+     },
+     {
+      "label": "Dry-run exact forward migration set",
+      "if": "steps.phase.outputs.value != 'after-push'"
+     },
+     {
+      "label": "Apply exact forward migration set",
+      "if": "steps.phase.outputs.value != 'after-push'"
+     },
+     {
+      "label": "Record mutation gate summary",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "supabase-mobility-rpc-deploy.yml": {
+   "jobs": {
+    "deploy-mobility-rpc": null
+   },
+   "steps": {
+    "deploy-mobility-rpc": [
+     {
+      "label": "Record deployment provenance",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "supabase-track-public-view-deploy.yml": {
+   "jobs": {
+    "certify-track-public-view": null
+   },
+   "steps": {
+    "certify-track-public-view": [
+     {
+      "label": "Validate Supabase credential presence",
+      "if": "github.event_name != 'pull_request'"
+     },
+     {
+      "label": "Setup Node.js for production deploy",
+      "if": "github.event_name != 'pull_request'"
+     },
+     {
+      "label": "Pin Supabase CLI",
+      "if": "github.event_name != 'pull_request'"
+     },
+     {
+      "label": "Validate target project visibility",
+      "if": "github.event_name != 'pull_request'"
+     },
+     {
+      "label": "Deploy track-public-view from exact checkout",
+      "if": "github.event_name != 'pull_request'"
+     },
+     {
+      "label": "Verify remote broker inventory",
+      "if": "github.event_name != 'pull_request'"
+     },
+     {
+      "label": "Record gate provenance",
+      "if": "always()"
+     }
+    ]
+   }
+  },
+  "supabase-types-sync.yml": {
+   "jobs": {
+    "sync-types": null
+   },
+   "steps": {
+    "sync-types": []
+   }
+  },
+  "visual-regression-onboarding.yml": {
+   "jobs": {
+    "visual-regression": null
+   },
+   "steps": {
+    "visual-regression": [
+     {
+      "label": "Install Playwright browsers",
+      "if": "steps.playwright-cache.outputs.cache-hit != 'true'"
+     },
+     {
+      "label": "Install Playwright system deps (browser cache hit)",
+      "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
+     },
+     {
+      "label": "E2E skip summary (visual ${{ matrix.label }}, baseline)",
+      "if": "always() && (steps.visual_e2e.outcome == 'success' || steps.visual_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "Upload Playwright report on failure",
+      "if": "failure()"
+     }
+    ]
+   }
+  },
+  "workflow-ratchet.yml": {
+   "jobs": {
+    "workflow-ratchet": null
+   },
+   "steps": {
+    "workflow-ratchet": []
+   }
+  }
+ },
+ "condition_notas": {
+  "apply_guards": "supabase-auth-email-config::configure-auth-email e supabase-main-db-push::apply_production_db so rodam com inputs.apply==true (main-db-push tambem exige workflow_dispatch); remover/enfraquecer liga PATCH/apply em push",
+  "fork_guard": "certify-heavy-pr-auto::certify-heavy-pr so push ou PR do proprio repo; remover roda heavy sobre codigo de fork",
+  "deploy_step_guards": "supabase-track-public-view-deploy 6 steps de deploy com event_name != pull_request; remover deploya a partir de PR",
+  "phase_steps": "supabase-main-db-push steps de repair/verify/dry-run/apply presos a steps.phase.outputs.value (before/!=after-push); mudar reordena fases do apply",
+  "always": "27 steps always() (enforcers/cleanup pos-falha) + ssot-tests::status-check job always(); trocar p/ success() pula apos falha e reabre fail-open",
+  "cobertura_event": "security-check::full-suite-diagnostics e ssot-tests::authenticated_account_e2e com event_name != pull_request; mudar altera cobertura/custo de PR",
+  "cache_failure_success": "9 steps cache-hit (install condicional), 2 failure() (artefato de falha), 1 success(); congelados p/ qualquer mudanca ser nomeada"
+ },
+ "job_dependencies": {
+  "required-gate.yml": {
+   "security": {
+    "needs": [
+     "changes"
+    ],
+    "strategy": null
+   },
+   "ssot": {
+    "needs": [
+     "changes"
+    ],
+    "strategy": null
+   },
+   "heavy": {
+    "needs": [
+     "changes"
+    ],
+    "strategy": null
+   },
+   "required-gate": {
+    "needs": [
+     "changes",
+     "heavy",
+     "security",
+     "ssot"
+    ],
+    "strategy": null
+   }
+  },
+  "ssot-tests.yml": {
+   "regression-check": {
+    "needs": [
+     "e2e-tests",
+     "runtime-tests"
+    ],
+    "strategy": null
+   },
+   "status-check": {
+    "needs": [
+     "authenticated_account_e2e",
+     "e2e-tests",
+     "phase-core-gate",
+     "regression-check",
+     "runtime-tests"
+    ],
+    "strategy": null
+   }
+  },
+  "supabase-main-db-push.yml": {
+   "apply_production_db": {
+    "needs": [
+     "inspect_production_db"
+    ],
+    "strategy": null
+   }
+  },
+  "visual-regression-onboarding.yml": {
+   "visual-regression": {
+    "needs": [],
+    "strategy": {
+     "fail_fast": false,
+     "max_parallel": null,
+     "matrix": {
+      "include": [
+       {
+        "label": "mobile",
+        "spec": "tests/e2e/onboarding-visual-regression.spec.ts"
+       },
+       {
+        "label": "tablet",
+        "spec": "tests/e2e/onboarding-visual-regression-tablet.spec.ts"
+       },
+       {
+        "label": "desktop",
+        "spec": "tests/e2e/onboarding-visual-regression-desktop.spec.ts"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "dependency_notas": {
+  "apply_sem_inspect": "supabase-main-db-push::apply_production_db needs inspect_production_db (unica aresta de mutacao); remover roda apply de producao sem o inspect previo",
+  "agregador_status_check": "ssot-tests::status-check (if always) needs phase-core-gate+runtime-tests+e2e-tests+authenticated_account_e2e+regression-check e le needs.<job>.result; remover aresta esvazia o agregador e o resultado some do contexto",
+  "regression_check": "ssot-tests::regression-check needs runtime-tests+e2e-tests sem if: so roda se ambos success; remover roda em paralelo/apos falha, adicionar aresta pula o gate se o alvo for skipped",
+  "matriz_visual": "visual-regression-onboarding::visual-regression unica matriz: fail-fast false + include mobile/tablet/desktop (3 pernas); remover perna encolhe cobertura visual, fail-fast true cancela as restantes na 1a falha, max-parallel ausente",
+  "esparso": "baseline esparso: so 3 workflows/4 jobs com needs ou strategy (35 jobs no total); needs/strategy novo em qualquer outro job reprova pela uniao ate re-baseline nomeado"
+ }
+}

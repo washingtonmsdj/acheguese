@@ -25,6 +25,7 @@ jobs:
       - name: Checkout exact main SHA
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           ref: ${{ github.sha }}
           fetch-depth: 1
 
