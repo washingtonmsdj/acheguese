@@ -78,6 +78,22 @@ export default function PremiumBusinessSiteRoute() {
     return <PageLoader fullScreen message="Carregando dados da empresa..." />;
   }
 
+  if (businessSnapshotQuery.isError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center">
+        <h1 className="text-2xl font-bold mb-2">Não foi possível carregar a empresa</h1>
+        <p className="mb-6">Houve uma falha na consulta. Isso não significa que a empresa não exista.</p>
+        <button
+          type="button"
+          onClick={() => void businessSnapshotQuery.refetch()}
+          className="rounded-lg bg-black px-4 py-2 font-semibold text-white"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
   if (!businessSnapshot) {
     return <Navigate to="/404" replace />;
   }

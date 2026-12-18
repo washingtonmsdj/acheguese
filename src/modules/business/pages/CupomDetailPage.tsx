@@ -16,7 +16,12 @@ export default function CupomDetailPage() {
   const [copiado, setCopiado] = useState(false);
   const [salvo, setSalvo] = useState(false);
 
-  const { data: cupom, isLoading } = useQuery<CouponRecord | null>({
+  const {
+    data: cupom,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<CouponRecord | null>({
     queryKey: ["coupon", id],
     queryFn: () => BusinessService.getCouponById(id!),
     enabled: !!id,
@@ -28,6 +33,19 @@ export default function CupomDetailPage() {
         <Skeleton className="h-10 w-40" />
         <Skeleton className="h-48 rounded-2xl" />
         <Skeleton className="h-24 rounded-xl" />
+      </div>
+    );
+
+  // Erro != nao encontrado: dado ja carregado vence refetch falho.
+  if (isError && !cupom)
+    return (
+      <div role="alert" className="p-4 text-center text-sm">
+        <p className="text-muted-foreground">
+          Não foi possível carregar o cupom.
+        </p>
+        <Button variant="outline" className="mt-3" onClick={() => refetch()}>
+          Tentar novamente
+        </Button>
       </div>
     );
 

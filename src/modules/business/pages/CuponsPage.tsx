@@ -22,10 +22,16 @@ export default function CuponsPage() {
   const navigate = useNavigate();
   const [saved, setSaved] = useState<Set<string>>(new Set());
 
-  const { data: cupons = [], isLoading } = useQuery<CouponRecord[]>({
+  const {
+    data: cuponsData,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<CouponRecord[]>({
     queryKey: ["coupons"],
     queryFn: () => BusinessService.getActiveCoupons(),
   });
+  const cupons = cuponsData ?? [];
 
   const toggleSave = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -70,6 +76,15 @@ export default function CuponsPage() {
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-28 rounded-xl" />
           ))}
+        </div>
+      ) : isError && !cuponsData ? (
+        <div role="alert" className="text-center py-12 text-sm">
+          <p className="text-muted-foreground">
+            Não foi possível carregar os cupons.
+          </p>
+          <Button variant="outline" className="mt-3" onClick={() => refetch()}>
+            Tentar novamente
+          </Button>
         </div>
       ) : cupons.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground text-sm">

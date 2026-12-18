@@ -5,12 +5,38 @@ export function onlyDigits(value: string | null | undefined): string {
 }
 
 export function normalizeBrazilWhatsAppNumber(value: string | null | undefined): string | null {
-  const digits = onlyDigits(value);
+  let digits = onlyDigits(value);
   if (!digits) return null;
 
-  if (digits.startsWith("55")) return digits;
+  // Nao-geografico (0800/0300/0500/0900) nao tem WhatsApp: sem link em
+  // vez de wa.me morto -- mesma guarda do buildTelUrl (onda 29). Antes
+  // o tronco era removido e "0800 123 4567" virava wa.me/558001234567.
+  if (/^0[3589]00\d{7}$/.test(digits)) return null;
+
+  // Prefixo internacional discado (00), forma com operadora
+  // (0 + CSP + DDD + assinante, resíduo declarado da onda 29: o tel ja
+  // normalizava, o WhatsApp gerava wa.me/2171... morto) e tronco
+  // nacional (0) nao fazem parte do numero: 0055..., 0 21 71 99999-0000,
+  // 0 71 99999-0000. Operadora antes do tronco: 13/14 digitos comecando
+  // em 0 so pode ser 0+CSP (tronco tem no maximo 12).
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  else if (/^0\d{12,13}$/.test(digits)) digits = digits.slice(3);
+  else if (digits.startsWith("0")) digits = digits.slice(1);
+
+  // Nacional (DDD + assinante) tem 10/11 digitos e ganha o pais. O
+  // comprimento decide, nao o prefixo: DDD 55 existe (ex.: Santa Maria/RS)
+  // e "(55) 99999-0000" NAO e numero internacional -- tratar como tal
+  // gerava wa.me/55999990000 (pais 55 + assinante sem DDD), link morto
+  // para toda empresa de DDD 55, cujo numero o writer aceita (10/11).
   if (digits.length === 10 || digits.length === 11) return `55${digits}`;
-  return digits;
+
+  // Ja internacional: 55 + nacional (12/13) ou outro pais em formato
+  // E.164 (ate 15 digitos), como gravado por importacao/claim.
+  if (digits.length >= 12 && digits.length <= 15) return digits;
+
+  // Curto demais p/ ser telefone: sem link em vez de wa.me morto --
+  // os callers ja escondem o CTA quando o retorno e null.
+  return null;
 }
 
 export function buildWhatsAppUrl(
@@ -25,8 +51,48 @@ export function buildWhatsAppUrl(
 }
 
 export function buildTelUrl(phone: string | null | undefined): string | null {
-  const digits = onlyDigits(phone);
-  return digits ? `tel:${digits}` : null;
+  const raw = (phone ?? "").trim();
+  const digits = onlyDigits(raw);
+  if (!digits) return null;
+
+  // Codigos curtos de utilidade/emergencia (192, 188, 1331) e numeros
+  // nao-geograficos (0800/0300/0500/0900) discam como estao: prefixar
+  // +55 quebraria a chamada.
+  if (digits.length <= 5 || /^0[3589]00\d{7}$/.test(digits)) {
+    return `tel:${digits}`;
+  }
+
+  // Internacional explicito (+55..., 0055...): E.164 com "+". Sem ele o
+  // discador le "55" como DDD e o resto como assinante invalido -- era
+  // o CTA "Ligar" morto de numero gravado por importacao/claim, mesmo
+  // registro cujo WhatsApp a onda 28 ja normalizava.
+  if (raw.startsWith("+")) {
+    return digits.length <= 15 ? `tel:+${digits}` : null;
+  }
+  if (digits.startsWith("00")) {
+    const international = digits.slice(2);
+    return international.length >= 7 && international.length <= 15
+      ? `tel:+${international}`
+      : null;
+  }
+
+  // Tronco nacional (0 + DDD + assinante) e forma com operadora
+  // (0 + CSP + DDD + assinante) nao fazem parte do numero.
+  let national = digits;
+  if (/^0\d{12,13}$/.test(digits)) national = digits.slice(3);
+  else if (/^0\d{10,11}$/.test(digits)) national = digits.slice(1);
+
+  // Nacional (DDD + assinante) ganha o pais, como no WhatsApp (DDD 55
+  // incluso); 12-15 ja e E.164 sem o "+".
+  if (national.length === 10 || national.length === 11) {
+    return `tel:+55${national}`;
+  }
+  if (national.length >= 12 && national.length <= 15) {
+    return `tel:+${national}`;
+  }
+
+  // Assinante sem DDD disca localmente; longo demais nao e telefone.
+  return national.length < 10 ? `tel:${national}` : null;
 }
 
 export function buildMailtoUrl(

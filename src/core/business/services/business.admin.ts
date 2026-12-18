@@ -479,50 +479,41 @@ function sanitizeCouponRecord(row: CouponRecord): CouponRecord {
  * Cupons ativos
  */
 export async function getActiveCoupons(): Promise<CouponRecord[]> {
-  try {
-    const { data, error } = await supabase
-      .from("coupons")
-      .select("*")
-      .eq("is_active", true)
-      .order("created_at", { ascending: false });
+  // Erro != vazio (onda 29): outage propaga para a pagina mostrar
+  // alerta+retry; [] so quando a leitura confirma zero cupons.
+  const { data, error } = await supabase
+    .from("coupons")
+    .select("*")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false });
 
-    if (error) {
-      logger.error("Error fetching coupons:", error);
-      return [];
-    }
-    // Elegibilidade fail-closed: expirado/esgotado/desconto invalido
-    // nao aparece como disponivel (contrato couponDiscount).
-    return (data ?? [])
-      .map((row) => sanitizeCouponRecord(row as CouponRecord))
-      .filter((row) => resolveCouponEligibility(row).eligible);
-  } catch (error) {
-    logger.error("Error in getActiveCoupons:", error);
-    return [];
-  }
+  if (error) throw error;
+  // Elegibilidade fail-closed: expirado/esgotado/desconto invalido
+  // nao aparece como disponivel (contrato couponDiscount).
+  return (data ?? [])
+    .map((row) => sanitizeCouponRecord(row as CouponRecord))
+    .filter((row) => resolveCouponEligibility(row).eligible);
 }
 
 /**
  * Cupom por ID
  */
 export async function getCouponById(id: string): Promise<CouponRecord | null> {
-  try {
-    const { data, error } = await supabase
-      .from("coupons")
-      .select("*")
-      .eq("id", id)
-      .single();
+  // Erro != nao encontrado (onda 29): null so p/ ausencia confirmada
+  // (PGRST116 do .single()) ou cupom inelegivel; outage propaga.
+  const { data, error } = await supabase
+    .from("coupons")
+    .select("*")
+    .eq("id", id)
+    .single();
 
-    if (error) {
-      logger.error("Error fetching coupon:", error);
-      return null;
-    }
-    if (!data) return null;
-    const record = sanitizeCouponRecord(data as CouponRecord);
-    // Detalhe publico exige o mesmo contrato da lista: inativo,
-    // expirado ou esgotado nao expoe codigo copiavel.
-    return resolveCouponEligibility(record).eligible ? record : null;
-  } catch (error) {
-    logger.error("Error in getCouponById:", error);
-    return null;
+  if (error) {
+    if (error.code === "PGRST116") return null;
+    throw error;
   }
+  if (!data) return null;
+  const record = sanitizeCouponRecord(data as CouponRecord);
+  // Detalhe publico exige o mesmo contrato da lista: inativo,
+  // expirado ou esgotado nao expoe codigo copiavel.
+  return resolveCouponEligibility(record).eligible ? record : null;
 }

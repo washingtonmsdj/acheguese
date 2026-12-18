@@ -1,3 +1,7 @@
+import {
+  PUBLIC_BUSINESS_ROLES,
+  PUBLIC_BUSINESS_STATUS,
+} from "@/core/business/constants/businessVisibility";
 import { applyTerritoryFilter } from "@/core/location";
 import type { TerritoryFilter } from "@/core/location/types";
 import { supabase } from "@/integrations/supabase";
@@ -101,7 +105,12 @@ class MapGastronomyLayerRuntimeService {
         .select(
           "id, profile_id, business_name, slug, latitude, longitude, rating, is_premium, is_verified, category, location_id, status",
         )
-        .eq("status", "active")
+        // Visibilidade SSOT (businessVisibility): presenca na view so
+        // prova status; brand_hub ativo tambem e projetado e nao pode
+        // virar pin. Sem o filtro de papel este era o unico leitor
+        // publico da view fora da regra (onda 27, Empresas B).
+        .eq("status", PUBLIC_BUSINESS_STATUS)
+        .in("business_role", [...PUBLIC_BUSINESS_ROLES])
         .gte("longitude", west)
         .lte("longitude", east)
         .gte("latitude", south)

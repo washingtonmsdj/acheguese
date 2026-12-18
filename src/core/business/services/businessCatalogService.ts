@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase";
+import { isValidCatalogPrice } from "@/core/business/utils/catalogPrice";
 
 export type CatalogKind = "product" | "service";
 export interface BusinessCatalogItem {
@@ -230,10 +231,9 @@ async function save(
   ) {
     throw new Error("Serviço não aceita categoria nem foto; remova esses campos.");
   }
-  if (
-    input.price !== null &&
-    (!Number.isFinite(input.price) || input.price < 0)
-  ) {
+  // Dinheiro fail-closed (onda 27): >2 casas arredondaria em silencio no
+  // DECIMAL(10,2) e acima do teto estouraria com erro cru do banco.
+  if (input.price !== null && !isValidCatalogPrice(input.price)) {
     throw new Error("Informe um preço válido ou deixe o campo vazio.");
   }
   if (input.kind === "product") {

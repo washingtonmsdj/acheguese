@@ -318,6 +318,25 @@ describe("PublicSnapshotRpcService - parser profundo", () => {
     expect(snapshot?.seo.shouldNoIndex).toBe(false);
   });
 
+  it("erro RPC/transporte propaga (erro != empresa ausente); ausencia segue null", async () => {
+    const rpcError = new Error("postgrest 57014");
+    callRPC.mockResolvedValue({ data: null, error: rpcError });
+    await expect(
+      PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
+    ).rejects.toBe(rpcError);
+
+    const transportError = new Error("network down");
+    callRPC.mockRejectedValue(transportError);
+    await expect(
+      PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
+    ).rejects.toBe(transportError);
+
+    callRPC.mockResolvedValue({ data: null, error: null });
+    await expect(
+      PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
+    ).resolves.toBeNull();
+  });
+
   it("payload valido atravessa com valores provados", async () => {
     const payload = businessPayload();
     (payload.institutional as Record<string, unknown>).rating = 4.7;

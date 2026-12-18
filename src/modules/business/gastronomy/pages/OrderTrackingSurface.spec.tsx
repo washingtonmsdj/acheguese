@@ -141,7 +141,7 @@ describe("OrderTrackingSurface", () => {
     expect(screen.getAllByTestId("ride-tracking-map")).toHaveLength(2);
     expect(screen.getAllByText("Carlos Santos")).toHaveLength(2);
     expect(screen.getAllByRole("link", { name: /ligar/i })).toHaveLength(2);
-    expect(screen.getAllByRole("link", { name: /ligar/i }).every((link) => link.getAttribute("href") === "tel:71988887777")).toBe(true);
+    expect(screen.getAllByRole("link", { name: /ligar/i }).every((link) => link.getAttribute("href") === "tel:+5571988887777")).toBe(true);
     expect(screen.queryByRole("button", { name: /atualizar acompanhamento/i })).not.toBeInTheDocument();
     expect(screen.getByText("O acompanhamento do pedido continua disponível.")).toBeInTheDocument();
   });

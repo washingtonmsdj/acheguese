@@ -28,7 +28,11 @@ describe("map runtime bounded reads", () => {
     // o recorte é negócio ativo + perfil de gastronomia ativo, e negócio
     // sem perfil ativo é descartado na montagem da camada.
     expect(gastronomy).not.toContain("has_active_gastronomy_profile");
-    expect(gastronomy).toContain('.eq("status", "active")');
+    // Onda 27: status/papel pelo SSOT businessVisibility, sem literal.
+    expect(gastronomy).toContain('.eq("status", PUBLIC_BUSINESS_STATUS)');
+    expect(gastronomy).toContain(
+      '.in("business_role", [...PUBLIC_BUSINESS_ROLES])',
+    );
     expect(gastronomy).toContain("if (!profile) return [];");
     expect(gastronomy).toContain('.gte("longitude", west)');
     expect(gastronomy).toContain('.lte("longitude", east)');

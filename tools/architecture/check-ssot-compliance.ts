@@ -211,10 +211,16 @@ function stripInlineComment(line: string): string {
 function detectViolations(filePath: string, content: string): Violation[] {
   const violations: Violation[] = [];
   const lines = content.split('\n');
-  const fromPattern = /\.from\(\s*['"]([a-zA-Z0-9_]+)['"]\s*\)/g;
+  // Onda 26 (Empresas B): a forma tipada .from<Row>('tabela') -- e a
+  // aninhada .from<Pick<Row, 'col'>>('tabela') -- escapava inteira
+  // deste checker (o padrao exigia '(' logo apos from). Generico com
+  // um nivel de aninhamento, espacos e backtick contam igual.
+  const fromPattern =
+    /\.from(?:<(?:[^<>]|<[^<>]*>)*>)?\s*\(\s*['"`]([a-zA-Z0-9_]+)['"`]\s*\)/g;
   const supabaseBoundaryPattern =
     /(\(\s*supabase\s+as\s+any\s*\)|\bsupabase\s*\.\s*(from|rpc|channel|functions|auth|storage|removeChannel)\s*\(|from\s+['"]@\/integrations\/supabase(?:\/client)?['"])/;
-  const boundaryQueryPattern = /\.\s*(from|rpc|channel)\s*\(\s*['"`]/;
+  const boundaryQueryPattern =
+    /\.\s*(from|rpc|channel)(?:<(?:[^<>]|<[^<>]*>)*>)?\s*\(\s*['"`]/;
   const normalizedFilePath = normalizePath(filePath);
   const enforceSupabaseBoundary = BOUNDARY_ENFORCED_PATH_PATTERNS.some(
     (pattern) => normalizedFilePath.includes(pattern),

@@ -9,6 +9,10 @@ import { BusinessService } from "@/core/business/services/BusinessService";
 import { AnalyticsService } from "@/core/analytics/AnalyticsService";
 import { BusinessUrlService } from "@/core/business/services/BusinessUrlService";
 import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBusinessCoordinates";
+import {
+  resolvePublicOpenStatus,
+  type BusinessHoursCheckState,
+} from "@/core/business/utils/publicOpenStatus";
 import { BusinessHoursService } from "@/core/business";
 import { openBusinessDirectConversation } from "@/core/messaging";
 import { buildLoginPath } from "@/core/auth/constants/authFlow";
@@ -68,11 +72,15 @@ export default function EmpresaDetailLandingPage(
   const messagingEnabled = isPlatformCapabilityEnabled("messaging");
 
   const [nearbyBusinesses, setNearbyBusinesses] = useState<NearbyBusiness[]>([]);
+  const [nearbyError, setNearbyError] = useState(false);
+  const [nearbyRetry, setNearbyRetry] = useState(0);
   const [operationConfig, setOperationConfig] = useState<BusinessOperationConfig | null>(null);
   const [businessHoursStatus, setBusinessHoursStatus] = useState<BusinessStatus | null>(null);
+  const [hoursCheckState, setHoursCheckState] =
+    useState<BusinessHoursCheckState>("pending");
   const [, setMessageLoading] = useState(false);
 
-  const { data: snapshot, isLoading } = usePublicBusinessSnapshot({
+  const { data: snapshot, isLoading, isError, refetch } = usePublicBusinessSnapshot({
     state,
     city,
     territorySlug,
@@ -97,7 +105,11 @@ export default function EmpresaDetailLandingPage(
     toggleRecommendation,
     loading: recommendationLoading,
   } = useBusinessRecommendation(institutionalBusinessDataId);
-  const { products: rawProducts } = useBusinessProducts(snapshotBusiness?.id);
+  const {
+    products: rawProducts,
+    isError: productsError,
+    refetch: refetchProducts,
+  } = useBusinessProducts(snapshotBusiness?.id);
 
   const normalizedProducts = useMemo<CompanyProduct[]>(
     () =>
@@ -119,11 +131,15 @@ export default function EmpresaDetailLandingPage(
     let cancelled = false;
 
     const loadBusinessHoursState = async () => {
+      // Troca de empresa invalida a checagem anterior: fechamento
+      // temporario de outra empresa nunca vale para esta.
+      setOperationConfig(null);
+      setBusinessHoursStatus(null);
       if (!institutionalBusinessDataId) {
-        setOperationConfig(null);
-        setBusinessHoursStatus(null);
+        setHoursCheckState("unavailable");
         return;
       }
+      setHoursCheckState("pending");
 
       const [operationResult, statusResult] = await Promise.all([
         BusinessHoursService.getOperationConfig(institutionalBusinessDataId),
@@ -133,6 +149,11 @@ export default function EmpresaDetailLandingPage(
 
       setOperationConfig(operationResult.error ? null : operationResult.data);
       setBusinessHoursStatus(statusResult.error ? null : statusResult.data);
+      // Erro nao equivale a "sem fechamento temporario": o resolver
+      // mantem o status desconhecido em vez de afirmar aberto.
+      setHoursCheckState(
+        operationResult.error || statusResult.error ? "error" : "ready",
+      );
     };
 
     void loadBusinessHoursState();
@@ -142,45 +163,23 @@ export default function EmpresaDetailLandingPage(
     };
   }, [institutionalBusinessDataId]);
 
-  const resolvedOpenStatus = useMemo(() => {
-    const base = snapshot?.institutional.openStatus ?? { open: null, todayHours: null };
-
-    const temporaryClosureActive = Boolean(
-      operationConfig?.is_temporarily_closed &&
-      (!operationConfig.temporarily_closed_until ||
-        new Date(operationConfig.temporarily_closed_until).getTime() > Date.now()),
-    );
-
-    if (temporaryClosureActive) {
-      return {
-        open: false as const,
-        todayHours: operationConfig?.temporarily_closed_reason || "Fechado temporariamente",
-      };
-    }
-
-    const openingHours = snapshot?.institutional.openingHours;
-    if (!openingHours || Object.keys(openingHours).length === 0) {
-      return base;
-    }
-
-    if (!businessHoursStatus) {
-      return base;
-    }
-
-    const nextOpeningLabel =
-      !businessHoursStatus.isOpen && businessHoursStatus.nextOpening?.opens_at
-        ? `Próxima abertura às ${businessHoursStatus.nextOpening.opens_at.slice(0, 5)}`
-        : null;
-
-    if (!businessHoursStatus.isOpen && !base.todayHours && !nextOpeningLabel) {
-      return base;
-    }
-
-    return {
-      open: businessHoursStatus.isOpen,
-      todayHours: base.todayHours || nextOpeningLabel,
-    };
-  }, [businessHoursStatus, operationConfig, snapshot]);
+  const resolvedOpenStatus = useMemo(
+    () =>
+      resolvePublicOpenStatus({
+        base: snapshot?.institutional.openStatus ?? {
+          open: null,
+          todayHours: null,
+        },
+        hasOpeningHours: Boolean(
+          snapshot?.institutional.openingHours &&
+            Object.keys(snapshot.institutional.openingHours).length > 0,
+        ),
+        operationConfig,
+        businessHoursStatus,
+        checkState: hoursCheckState,
+      }),
+    [businessHoursStatus, hoursCheckState, operationConfig, snapshot],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -188,8 +187,10 @@ export default function EmpresaDetailLandingPage(
     const loadNearbyBusinesses = async () => {
       if (!snapshotBusiness?.id || !snapshotBusiness.category) {
         setNearbyBusinesses([]);
+        setNearbyError(false);
         return;
       }
+      setNearbyError(false);
 
       try {
         const similar = await BusinessService.getSimilarBusinesses(
@@ -202,7 +203,10 @@ export default function EmpresaDetailLandingPage(
           .filter((item): item is string => Boolean(item));
 
         if (!ids.length) {
-          setNearbyBusinesses([]);
+          if (!cancelled) {
+            setNearbyBusinesses([]);
+            setNearbyError(false);
+          }
           return;
         }
 
@@ -242,10 +246,14 @@ export default function EmpresaDetailLandingPage(
 
         if (!cancelled) {
           setNearbyBusinesses(mapped);
+          setNearbyError(false);
         }
       } catch {
+        // Erro != "sem relacionadas": a secao mostra falha + retry em
+        // vez de sumir como se nao houvesse empresas proximas.
         if (!cancelled) {
           setNearbyBusinesses([]);
+          setNearbyError(true);
         }
       }
     };
@@ -255,7 +263,7 @@ export default function EmpresaDetailLandingPage(
     return () => {
       cancelled = true;
     };
-  }, [snapshotBusiness?.id, snapshotBusiness?.category, snapshotBusiness?.profile_id]);
+  }, [snapshotBusiness?.id, snapshotBusiness?.category, snapshotBusiness?.profile_id, nearbyRetry]);
 
   const handleShare = async () => {
     const shareData = {
@@ -300,6 +308,26 @@ export default function EmpresaDetailLandingPage(
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // Erro != ausente (#18 rebaseado onda28): outage do snapshot nao vira
+  // "Empresa nao encontrada"; dado ja carregado vence refetch falho.
+  if (isError && !snapshot) {
+    return (
+      <div className="min-h-screen bg-territory-canvas flex flex-col items-center justify-center px-4 text-center">
+        <Store className="h-16 w-16 text-territory-muted/30 mb-4" />
+        <h1 className="text-2xl font-bold text-territory-ink mb-2">Não foi possível carregar a empresa</h1>
+        <p className="text-territory-muted mb-6">
+          Houve uma falha na consulta. Isso não significa que a empresa não exista.
+        </p>
+        <Button
+          onClick={() => void refetch()}
+          className="bg-territory-sun hover:bg-territory-sun/90 text-territory-ink font-semibold rounded-lg"
+        >
+          Tentar novamente
+        </Button>
       </div>
     );
   }
@@ -449,7 +477,11 @@ export default function EmpresaDetailLandingPage(
         business={business}
         institutional={institutional}
         products={products}
+        productsError={productsError}
+        onRetryProducts={() => void refetchProducts()}
         nearbyBusinesses={displayNearbyBusinesses}
+        nearbyError={nearbyError}
+        onRetryNearby={() => setNearbyRetry((value) => value + 1)}
         openStatus={openStatus}
         territoryName={territoryName}
         territoryUrl={territoryUrl}

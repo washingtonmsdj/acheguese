@@ -77,8 +77,16 @@ function expectRatchet(
   }
 }
 
+// Onda 26 (lane B): a forma anterior (<[^>]+> sem espaco/backtick) nao
+// casava generico aninhado -- .from<Pick<Row, "col">>("business_data")
+// em AdminGastronomyService:852 escapava e o baseline contava 4 onde ha
+// 5 sites. Generico com um nivel de aninhamento, espacos e backtick
+// contam igual: forma tipada nao e bypass do inventario.
 const fromTable = (table: string) =>
-  new RegExp(`\\.from(?:<[^>]+>)?\\(['"]${table}['"]\\)`, "g");
+  new RegExp(
+    `\\.from(?:<(?:[^<>]|<[^<>]*>)*>)?\\s*\\(\\s*['"\`]${table}['"\`]\\s*\\)`,
+    "g",
+  );
 
 describe("Business public reads SSOT ratchet (onda 16)", () => {
   it("galeria: leitura tipada unica, escrita so no servico de gestao", () => {
@@ -90,7 +98,9 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
       // dono — leitura da capa anterior + compensacao best-effort de
       // setFeatured e promocao pos-remocao, sem arquivo novo tocando a
       // tabela. Atomicidade real segue broker pos-#660 (contrato onda 16).
-      "src/core/business/services/BusinessGalleryService.ts": 10,
+      // Onda 26 (Empresas C): 10 -> 12 no mesmo dono — conferencia +
+      // promocao de capa quando a pre-leitura da remocao vem filtrada.
+      "src/core/business/services/BusinessGalleryService.ts": 12,
       "src/core/business/services/businessGallery.read.ts": 1,
     });
   });
@@ -117,6 +127,10 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
     // fachada/view. Ate la: nenhum bypass novo, nenhum crescimento.
     // Onda 21: remensurado pos-fusao, baseline exato (10 arquivos/24
     // sites: A admin 4/9, C vitrine 4/9 pos-#660, D mobility 2/6).
+    // Onda 26: recontagem honesta com fromTable corrigido (generico
+    // aninhado) -- AdminGastronomyService tinha 5 sites, nao 4; total
+    // real 10 arquivos/25 sites (A admin 4/10). Nao e crescimento: o
+    // site sempre existiu, invisivel ao padrao anterior.
     expectRatchet(
       countByFile(
         fromTable("business_data"),
@@ -124,7 +138,7 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
       ),
       {
         // Governanca/admin: plausivel, mas congelado.
-        "src/core/admin/services/AdminGastronomyService.ts": 4,
+        "src/core/admin/services/AdminGastronomyService.ts": 5,
         "src/core/admin/services/AdminProfileGovernanceLoaders.ts": 1,
         "src/core/admin/services/AdminProfileGovernanceService.ts": 1,
         "src/core/admin/services/AdminService.ts": 3,
@@ -186,8 +200,10 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
     // com PUBLIC_BUSINESS_STATUS. Ficam congelados como estao; nao
     // migrar para a constante de business nem remover sem dono proprio.
     expectRatchet(
-      countByFile(/\.eq\(['"]status['"]\s*,\s*['"]active['"]\)/g, (path) =>
-        path.startsWith("src/core/business/"),
+      // Onda 26: espacos/backtick contam igual (baseline segue 9).
+      countByFile(
+        /\.eq\(\s*['"`]status['"`]\s*,\s*['"`]active['"`]\s*\)/g,
+        (path) => path.startsWith("src/core/business/"),
       ),
       {
         "src/core/business/promotions/repositories/AdRepositorySupabase.ts": 3,
@@ -384,6 +400,21 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
           file.text,
         ),
         `${file.path} aponta tabela protegida de Empresas via propriedade generica *Table* (bypass do ratchet); use a fachada/fonte tipada ou null`,
+      ).toBe(false);
+      // Onda 26 (lane B): o teto *Table* ainda escapava por nome sem
+      // "table" (const ALVO = 'business_data'; .from(ALVO)) e por
+      // backtick. Medido na pilha: nenhuma atribuicao = '<tabela
+      // protegida de Empresas>' existe em src/ runtime (qualquer nome)
+      // -- teto zero generico. Comparacao (==/===/!=/>=) nao casa:
+      // o = nao pode ser precedido de operador nem seguido de =.
+      // Limite honesto: retorno de funcao (() => 'business_data') e
+      // propriedade de objeto ({ alvo: 'business_data' }) seguem fora
+      // do scan textual.
+      expect(
+        /(?<![=!<>+\-*/%&|^])=(?!=)\s*['"`](business_data|business_gallery|business_products|business_services|public_business_search)['"`]/.test(
+          file.text,
+        ),
+        `${file.path} atribui tabela protegida de Empresas a variavel generica (bypass do ratchet); use a fachada/fonte tipada`,
       ).toBe(false);
     }
   });

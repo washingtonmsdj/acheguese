@@ -71,6 +71,8 @@ export interface NearbyBusiness {
 export interface OpenStatus {
   readonly open: boolean | null;
   readonly todayHours: string | null;
+  /** true quando aberto/fechado nao pode ser confirmado (pendente/erro). */
+  readonly unknown?: boolean;
 }
 
 // ============================================

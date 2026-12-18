@@ -55,6 +55,10 @@ import {
 import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import "./BusinessCatalogPage.css";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  formatCatalogPriceInput,
+  parseCatalogPriceInput,
+} from "@/core/business/utils/catalogPrice";
 
 const EMPTY_ITEM: CatalogInput = {
   kind: "product",
@@ -173,7 +177,7 @@ export function BusinessCatalogView({
   const startEditing = (item: BusinessCatalogItem | null) => {
     setEditing(item);
     setDraft(item ?? { ...EMPTY_ITEM });
-    setPrice(item?.price == null ? "" : String(item.price));
+    setPrice(formatCatalogPriceInput(item?.price ?? null));
     setFormError("");
     setOpen(true);
   };
@@ -474,11 +478,11 @@ export function BusinessCatalogView({
             onSubmit={async (event) => {
               event.preventDefault();
               if (pending) return;
-              const parsed = price.trim()
-                ? Number(price.replace(",", "."))
-                : null;
-              if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0)) {
-                setFormError("Informe um preço válido, como 25,50.");
+              const parsed = parseCatalogPriceInput(price);
+              if (parsed === undefined) {
+                setFormError(
+                  "Informe um preço válido, como 25,50 ou 1.234,56.",
+                );
                 return;
               }
               setFormError("");
