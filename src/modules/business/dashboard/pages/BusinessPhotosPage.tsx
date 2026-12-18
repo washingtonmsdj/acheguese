@@ -210,7 +210,7 @@ export default function BusinessPhotosPage() {
           {resolveMediaAssetSource(viewingPhoto?.image_url) ? <img src={resolveMediaAssetSource(viewingPhoto?.image_url)!} alt={viewingPhoto?.caption || `Foto de ${business.name}`} /> : null}
         </DialogContent>
       </Dialog>
-      <AlertDialog open={Boolean(removingPhoto)} onOpenChange={(open) => { if (!open) setRemovingPhoto(null); }}>
+      <AlertDialog open={Boolean(removingPhoto)} onOpenChange={(open) => { if (!open && !busy) setRemovingPhoto(null); }}>
         <AlertDialogContent
           className="business-photo-removal-dialog"
           onCloseAutoFocus={(event) => {
@@ -228,15 +228,25 @@ export default function BusinessPhotosPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Manter foto</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>Manter foto</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={busy}
-              onClick={() => {
-                if (removingPhoto && !busy) gallery.remove.mutate(removingPhoto.id);
+              onClick={async (event) => {
+                // Nao fecha antes do resultado (I-E5), padrao
+                // BusinessCatalogPage/OrderOperationsPanel: falha mantem
+                // o dialogo aberto p/ retry (toast de erro vem do hook).
+                event.preventDefault();
+                if (!removingPhoto || busy) return;
+                try {
+                  await gallery.remove.mutateAsync(removingPhoto.id);
+                  setRemovingPhoto(null);
+                } catch {
+                  // Dialogo permanece aberto p/ tentar de novo.
+                }
               }}
             >
-              Remover foto
+              {gallery.remove.isPending ? "Removendo…" : "Remover foto"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

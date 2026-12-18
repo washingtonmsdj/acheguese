@@ -6,6 +6,7 @@
 import type { IdentityPolicy } from '../domain/IdentityPolicy';
 import type { EntityType, ValidationResult } from '../domain/types';
 import { getReservedForEntityType } from '../utils/reserved-names';
+import { fitIdentifierWithSuffix, truncateIdentifier } from '../domain/identifier-fit';
 
 export class ProfessionalIdentityPolicy implements IdentityPolicy {
   readonly entityType: EntityType = 'professional';
@@ -24,7 +25,7 @@ export class ProfessionalIdentityPolicy implements IdentityPolicy {
   }
 
   normalize(name: string): string {
-    return name
+    const normalized = name
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
@@ -33,6 +34,8 @@ export class ProfessionalIdentityPolicy implements IdentityPolicy {
       .replace(/[\s_]+/g, '-')
       .replace(/-+/g, '-') // Remove hífens duplicados
       .replace(/^-+|-+$/g, '');
+    // Nome longo não inviabiliza a geração: nasce no máximo da policy.
+    return truncateIdentifier(normalized, this.maxLength, '-');
   }
 
   validate(identifier: string): ValidationResult {
@@ -63,7 +66,7 @@ export class ProfessionalIdentityPolicy implements IdentityPolicy {
     let slug = this.normalize(name);
     
     if (this.isReserved(slug)) {
-      slug = `${slug}-profissional`;
+      slug = fitIdentifierWithSuffix(slug, '-profissional', this.maxLength, '-');
     }
 
     if (!existingSlugs.includes(slug)) {
@@ -71,9 +74,9 @@ export class ProfessionalIdentityPolicy implements IdentityPolicy {
     }
 
     let counter = 1;
-    while (existingSlugs.includes(`${slug}-${counter}`)) {
+    while (existingSlugs.includes(fitIdentifierWithSuffix(slug, `-${counter}`, this.maxLength, '-'))) {
       counter++;
     }
-    return `${slug}-${counter}`;
+    return fitIdentifierWithSuffix(slug, `-${counter}`, this.maxLength, '-');
   }
 }

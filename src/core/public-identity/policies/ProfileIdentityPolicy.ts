@@ -6,6 +6,7 @@
 import type { IdentityPolicy } from '../domain/IdentityPolicy';
 import type { EntityType, ValidationResult } from '../domain/types';
 import { getReservedForEntityType } from '../utils/reserved-names';
+import { fitIdentifierWithSuffix, truncateIdentifier } from '../domain/identifier-fit';
 
 export class ProfileIdentityPolicy implements IdentityPolicy {
   readonly entityType: EntityType = 'profile';
@@ -24,7 +25,7 @@ export class ProfileIdentityPolicy implements IdentityPolicy {
   }
 
   normalize(name: string): string {
-    return name
+    const normalized = name
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
@@ -33,6 +34,8 @@ export class ProfileIdentityPolicy implements IdentityPolicy {
       .replace(/[\s-]+/g, '_') // Converte espaços e hífens para underscore
       .replace(/_+/g, '_') // Remove underscores duplicados
       .replace(/^_+|_+$/g, ''); // Remove underscores nas pontas
+    // Nome longo não inviabiliza a geração: nasce no máximo da policy.
+    return truncateIdentifier(normalized, this.maxLength, '_');
   }
 
   validate(identifier: string): ValidationResult {
@@ -80,7 +83,7 @@ export class ProfileIdentityPolicy implements IdentityPolicy {
 
     // Se é reservado, adiciona sufixo numérico
     if (this.isReserved(username)) {
-      username = `${username}1`;
+      username = fitIdentifierWithSuffix(username, '1', this.maxLength, '_');
     }
 
     if (!existingUsernames.includes(username)) {
@@ -88,9 +91,9 @@ export class ProfileIdentityPolicy implements IdentityPolicy {
     }
 
     let counter = 1;
-    while (existingUsernames.includes(`${username}${counter}`)) {
+    while (existingUsernames.includes(fitIdentifierWithSuffix(username, `${counter}`, this.maxLength, '_'))) {
       counter++;
     }
-    return `${username}${counter}`;
+    return fitIdentifierWithSuffix(username, `${counter}`, this.maxLength, '_');
   }
 }

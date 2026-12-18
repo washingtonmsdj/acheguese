@@ -104,6 +104,15 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/business/services/__tests__/OpeningHoursService.spec.ts",
   "src/core/business/utils/openingHoursHelpers.test.ts",
   "src/modules/business/gastronomy/hooks/__tests__/openingStatusTriEstado.spec.ts",
+  "src/core/business/__tests__/BusinessHoursService.leitor-escritor.spec.ts",
+  "src/core/business/__tests__/businessHoursShapeOnda20.spec.ts",
+  "src/core/public-identity/adapters/__tests__/identityAdapters.lookupMax.spec.ts",
+  "src/core/public-identity/policies/__tests__/identityPolicies.fit.spec.ts",
+  "src/core/public-identity/services/__tests__/PublicIdentityService.generateUniqueSlug.spec.ts",
+  "src/modules/business/gastronomy/__tests__/ExceptionsManagerOnda20.spec.tsx",
+  "src/modules/business/gastronomy/__tests__/ExclusoesIrmasOnda21.spec.tsx",
+  "src/modules/business/gastronomy/__tests__/FalsoSucessoOnda22.spec.tsx",
+  "src/modules/business/gastronomy/__tests__/ItemFormSincronizaOnda23.spec.tsx",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

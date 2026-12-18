@@ -27,6 +27,10 @@ import type { IdentityPolicy } from '../domain/IdentityPolicy';
 import { IDENTITY_MESSAGES } from '../domain/messages';
 
 const DEFAULT_GENERATION_MAX_ATTEMPTS = 100;
+// Sugestão é opcional: confirmar poucos candidatos e falhar fechado
+// (sem sugestão) em vez de varrer todos os tomados omitidos pela
+// paginação dos similares.
+const SUGGESTION_MAX_ATTEMPTS = 20;
 
 export class PublicIdentityService {
   private static adapters: Map<EntityType, IdentityAdapter> = new Map();
@@ -103,7 +107,7 @@ export class PublicIdentityService {
           entityType,
           identifier,
         });
-        const suggestion = await this.suggestAlternative(identifier, entityType);
+        const suggestion = await this.suggestAlternative(identifier, entityType, excludeEntityId);
         return {
           status: 'reserved',
           identifier,
@@ -118,7 +122,7 @@ export class PublicIdentityService {
           entityType,
           identifier,
         });
-        const suggestion = await this.suggestAlternative(identifier, entityType);
+        const suggestion = await this.suggestAlternative(identifier, entityType, excludeEntityId);
         return {
           status: 'taken',
           identifier,
@@ -236,17 +240,41 @@ export class PublicIdentityService {
   private static async suggestAlternative(
     identifier: string,
     entityType: EntityType,
-  ): Promise<string> {
+    excludeEntityId?: EntityId,
+  ): Promise<string | undefined> {
     try {
       const policy = this.getPolicy(entityType);
       const adapter = this.getAdapter(entityType);
 
       const existing = await adapter.getExistingSimilar(identifier);
-      return policy.suggest(identifier, existing);
+      // O ocupado/reservado participa sempre: a busca de similares é
+      // limitada/paginada e pode omiti-lo, o que faria a policy
+      // sugerir o próprio identifier indisponível. Pela mesma
+      // paginação, ela também pode omitir o candidato sugerido:
+      // cada sugestão é confirmada com identifierExists (como na
+      // geração) e candidato tomado entra no conjunto conhecido.
+      const knownIdentifiers = new Set([...existing, identifier]);
+      for (let attempt = 0; attempt < SUGGESTION_MAX_ATTEMPTS; attempt += 1) {
+        const suggestion = policy.suggest(identifier, [...knownIdentifiers]);
+        if (suggestion === identifier) {
+          return undefined;
+        }
+        if (!policy.validate(suggestion).valid || policy.isReserved(suggestion)) {
+          knownIdentifiers.add(suggestion);
+          continue;
+        }
+        const exists = await adapter.identifierExists(suggestion, excludeEntityId);
+        if (!exists) {
+          return suggestion;
+        }
+        knownIdentifiers.add(suggestion);
+      }
+      return undefined;
     } catch (error) {
       logger.error('[PublicIdentityService] suggestAlternative error:', error);
-      // Availability remains useful even if suggestion infrastructure fails.
-      return identifier;
+      // Sem sugestão é fail-closed; sugerir o identifier ocupado
+      // (comportamento anterior) induz o consumidor ao slug tomado.
+      return undefined;
     }
   }
 

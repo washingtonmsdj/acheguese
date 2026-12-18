@@ -26,8 +26,8 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
   const {
     neighborhoods,
     isLoading,
-    addNeighborhood,
-    deleteNeighborhood,
+    addNeighborhoodAsync,
+    deleteNeighborhoodAsync,
     isAdding,
     isDeleting,
   } = useDeliveryNeighborhoods(area.id);
@@ -44,25 +44,31 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
     custom_estimated_time: '',
   });
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!formData.neighborhood_name || !formData.city || !formData.state) {
       return;
     }
 
-    addNeighborhood({
-      neighborhood_name: formData.neighborhood_name,
-      city: formData.city,
-      state: formData.state.toUpperCase(),
-      custom_delivery_fee: formData.custom_delivery_fee
-        ? parseFloat(formData.custom_delivery_fee)
-        : undefined,
-      custom_minimum_order: formData.custom_minimum_order
-        ? parseFloat(formData.custom_minimum_order)
-        : undefined,
-      custom_estimated_time: formData.custom_estimated_time
-        ? parseInt(formData.custom_estimated_time)
-        : undefined,
-    });
+    // So limpa/fecha apos sucesso (I-E5); falha preserva o formulario
+    // (toast de erro vem do hook).
+    try {
+      await addNeighborhoodAsync({
+        neighborhood_name: formData.neighborhood_name,
+        city: formData.city,
+        state: formData.state.toUpperCase(),
+        custom_delivery_fee: formData.custom_delivery_fee
+          ? parseFloat(formData.custom_delivery_fee)
+          : undefined,
+        custom_minimum_order: formData.custom_minimum_order
+          ? parseFloat(formData.custom_minimum_order)
+          : undefined,
+        custom_estimated_time: formData.custom_estimated_time
+          ? parseInt(formData.custom_estimated_time)
+          : undefined,
+      });
+    } catch {
+      return;
+    }
 
     // Reset form
     setFormData({
@@ -76,10 +82,14 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
     setIsAddingState(false);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!neighborhoodToDelete) return;
-    deleteNeighborhood(neighborhoodToDelete.id);
-    setNeighborhoodToDelete(null);
+    try {
+      await deleteNeighborhoodAsync(neighborhoodToDelete.id);
+      setNeighborhoodToDelete(null);
+    } catch {
+      // Dialogo permanece aberto p/ retry (ConfirmActionDialog assincrono).
+    }
   };
 
   return (

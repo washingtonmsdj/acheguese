@@ -17,6 +17,7 @@ import {
 import { Progress } from '@/shared/components/ui/progress';
 import { Separator } from '@/shared/components/ui/separator';
 import { getRecordValue } from '@/shared/utils/recordLookup';
+import { ConfirmActionDialog } from '@/shared/components/ConfirmActionDialog';
 import { ReviewCard } from './ReviewCard';
 import { ReviewForm } from './ReviewForm';
 import { useReviewsManager } from '../hooks/useGastronomyReviews';
@@ -32,6 +33,7 @@ export function ReviewsSection({
   businessName,
 }: ReviewsSectionProps) {
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewToDelete, setReviewToDelete] = useState<string | null>(null);
 
   const {
     reviews,
@@ -44,6 +46,7 @@ export function ReviewsSection({
     reportReview,
     voteReview,
     isCreating,
+    isDeleting,
     user,
     activeProfile,
   } = useReviewsManager(businessProfileId);
@@ -57,15 +60,29 @@ export function ReviewsSection({
       return;
     }
 
-    await createReview({
-      reviewed_profile_id: businessProfileId,
-      reviewer_profile_id: activeProfile.id,
-      rating: data.rating,
-      comment: data.comment,
-      photos: data.photos,
-    });
+    try {
+      await createReview({
+        reviewed_profile_id: businessProfileId,
+        reviewer_profile_id: activeProfile.id,
+        rating: data.rating,
+        comment: data.comment,
+        photos: data.photos,
+      });
+    } catch {
+      return; // mantem formulario e valores (toast de erro vem do hook)
+    }
 
     setShowReviewForm(false);
+  };
+
+  const handleConfirmDeleteReview = async () => {
+    if (!reviewToDelete) return;
+    try {
+      await deleteReview(reviewToDelete);
+      setReviewToDelete(null);
+    } catch {
+      // Dialogo permanece aberto p/ retry (ConfirmActionDialog assincrono).
+    }
   };
 
   const handleVote = async (reviewId: string, isHelpful: boolean) => {
@@ -73,11 +90,15 @@ export function ReviewsSection({
       return;
     }
 
-    await voteReview({
-      review_id: reviewId,
-      voter_profile_id: activeProfile.id,
-      is_helpful: isHelpful,
-    });
+    try {
+      await voteReview({
+        review_id: reviewId,
+        voter_profile_id: activeProfile.id,
+        is_helpful: isHelpful,
+      });
+    } catch {
+      // Toast de erro vem do hook; sem rejeicao nao tratada.
+    }
   };
 
   if (isLoadingStats) {
@@ -179,14 +200,15 @@ export function ReviewsSection({
               key={review.id}
               review={review}
               canEdit={review.reviewer_profile_id === activeProfile?.id}
-              onDelete={() => deleteReview(review.id)}
-              onReport={() =>
-                activeProfile &&
-                reportReview({
+              onDelete={() => setReviewToDelete(review.id)}
+              onReport={() => {
+                if (!activeProfile) return;
+                // Toast de erro vem do hook; sem rejeicao nao tratada.
+                void reportReview({
                   review_id: review.id,
                   reason: 'inappropriate',
-                })
-              }
+                }).catch(() => {});
+              }}
               onVote={(isHelpful) => handleVote(review.id, isHelpful)}
               voterProfileId={activeProfile?.id}
             />
@@ -223,6 +245,18 @@ export function ReviewsSection({
           />
         </DialogContent>
       </Dialog>
+
+      <ConfirmActionDialog
+        open={!!reviewToDelete}
+        onOpenChange={(open) => {
+          if (!open) setReviewToDelete(null);
+        }}
+        title="Excluir avaliação"
+        description="A avaliação será removida e deixará de aparecer para clientes."
+        confirmLabel="Excluir avaliação"
+        onConfirm={handleConfirmDeleteReview}
+        disabled={isDeleting}
+      />
     </section>
   );
 }

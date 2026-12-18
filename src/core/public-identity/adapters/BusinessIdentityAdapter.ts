@@ -5,6 +5,7 @@ import { logger } from '@/shared/utils/logger';
 import { BusinessService } from '@/core/business';
 import { BusinessIdentityPolicy } from '../policies/BusinessIdentityPolicy';
 import type { IdentityAdapter } from '../domain/IdentityAdapter';
+import { assertIdentifierWithinMax } from '../domain/identifier-lookup';
 import type {
   EntityType,
   EntityId,
@@ -18,6 +19,7 @@ export class BusinessIdentityAdapter implements IdentityAdapter {
   readonly policy = new BusinessIdentityPolicy();
 
   async identifierExists(slug: string, excludeEntityId?: EntityId): Promise<boolean> {
+    assertIdentifierWithinMax(this.policy, slug);
     try {
       const normalizedSlug = this.policy.normalize(slug);
       return await BusinessService.checkSlugExists(normalizedSlug, excludeEntityId);
@@ -28,6 +30,7 @@ export class BusinessIdentityAdapter implements IdentityAdapter {
   }
 
   async getExistingSimilar(slug: string): Promise<string[]> {
+    assertIdentifierWithinMax(this.policy, slug);
     try {
       const normalizedSlug = this.policy.normalize(slug);
       return await BusinessService.listCanonicalSlugsByPrefix(
