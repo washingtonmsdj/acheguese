@@ -291,7 +291,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
         .select(LOCATION_COLUMNS)
         .in('id', unique.slice(from, from + 500));
 
-      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message, { dbCode: error.code });
       rows.push(...((data ?? []) as Record<string, unknown>[]));
     }
     return rows.map(rowToLocation);
@@ -318,7 +318,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
         .order('id', { ascending: true })
         .range(from, from + pageSize - 1);
 
-      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message, { dbCode: error.code });
 
       const page = (data ?? []) as Record<string, unknown>[];
       rows.push(...page);

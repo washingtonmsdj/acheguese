@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
     id: string;
     type: string;
     parent_id: string | null;
+    status?: string;
   }>,
 }));
 
@@ -24,7 +25,7 @@ vi.mock("@/integrations/supabase", () => ({
     from: (table: string) => {
       let inColumn = "";
       const chain: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "not", "or", "lt", "order", "limit"]) {
+      for (const m of ["select", "eq", "not", "or", "lt", "order", "limit", "range"]) {
         chain[m] = () => chain;
       }
       chain.in = (column: string) => {
@@ -78,7 +79,7 @@ describe("getFeed — erro de locations propaga (erro != vazio)", () => {
   });
 
   it("rejeita quando a expansão de distritos falha (não entrega subconjunto)", async () => {
-    state.locationsData = [{ id: "city-1", type: "city", parent_id: null }];
+    state.locationsData = [{ id: "city-1", type: "city", parent_id: null, status: "active" }];
     state.districtsError = { message: "statement timeout", code: "57014" };
     await expect(
       getFeed({ location_ids: ["city-1"] }),
@@ -94,7 +95,7 @@ describe("getFeed — erro de locations propaga (erro != vazio)", () => {
 
   it("sucesso vazio continua feed vazio (controle)", async () => {
     state.locationsData = [
-      { id: "dist-1", type: "district", parent_id: "city-1" },
+      { id: "dist-1", type: "district", parent_id: "city-1", status: "active" },
     ];
     await expect(getFeed({ location_ids: ["dist-1"] })).resolves.toEqual({
       posts: [],

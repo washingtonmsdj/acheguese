@@ -24,6 +24,12 @@ import {
  * Erro de leitura lanca (erro != feed vazio/parcial), preservando a
  * semantica PostError ja presente na main.
  */
+function toPostError(e: unknown): PostError {
+  const details = (e as { details?: { dbCode?: string } })?.details;
+  const message = e instanceof Error ? e.message : "FETCH_FAILED";
+  return new PostError(message, details?.dbCode || "FETCH_FAILED");
+}
+
 function locationRepository() {
   const repo = createLocationRepository();
   if (!repo.findByIds || !repo.findActiveChildren) {
@@ -36,11 +42,9 @@ function locationRepository() {
   >;
 }
 
-const MAX_FEED_LOCATION_IDS = 100;
-
 async function expandFeedLocationIds(locationIds: string[]): Promise<string[]> {
   const uniqueIds = [...new Set(locationIds)];
-  const requestedIds = uniqueIds.slice(0, MAX_FEED_LOCATION_IDS);
+  const requestedIds = uniqueIds.slice(0, PAGINATION.LARGE_LIMIT);
   if (requestedIds.length === 0) return [];
   if (uniqueIds.length > requestedIds.length) {
     logger.warn("[posts.queries] Feed location ids truncated:", {
@@ -50,7 +54,9 @@ async function expandFeedLocationIds(locationIds: string[]): Promise<string[]> {
   }
 
   const repo = locationRepository();
-  const locations = await repo.findByIds(requestedIds);
+  const locations = await repo.findByIds(requestedIds).catch((e: unknown) => {
+    throw toPostError(e);
+  });
 
   const expanded = new Set<string>();
   const cityIds: string[] = [];
@@ -64,10 +70,11 @@ async function expandFeedLocationIds(locationIds: string[]): Promise<string[]> {
   }
 
   for (const cityId of cityIds) {
-    const districts = await repo.findActiveChildren(
-      cityId,
-      LocationType.DISTRICT,
-    );
+    const districts = await repo
+      .findActiveChildren(cityId, LocationType.DISTRICT)
+      .catch((e: unknown) => {
+        throw toPostError(e);
+      });
     for (const district of districts) expanded.add(district.id);
   }
 
@@ -95,10 +102,11 @@ async function resolveFeedLocationIds(params: {
   }
 
   if (city_filter) {
-    const districts = await locationRepository().findActiveChildren(
-      location_id,
-      LocationType.DISTRICT,
-    );
+    const districts = await locationRepository()
+      .findActiveChildren(location_id, LocationType.DISTRICT)
+      .catch((e: unknown) => {
+        throw toPostError(e);
+      });
     return [location_id, ...districts.map((district) => district.id)];
   }
 
