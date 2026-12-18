@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "tests/architecture": 209,
-  "tests/security": 264
+  "tests/security": 262
  },
  "entries": [
   {
@@ -842,14 +842,6 @@
   },
   {
    "path": "tests/security/account-deletion-authority-foundation-security.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/security/account-deletion-browser-broker-security.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/security/account-deletion-client-boundary-security.test.ts",
    "reason": "diagnostics-only"
   },
   {

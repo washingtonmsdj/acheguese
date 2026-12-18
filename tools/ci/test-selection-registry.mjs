@@ -139,6 +139,9 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/mobility/services/__tests__/rideRatingSummary.spec.ts",
   "src/core/mobility/services/__tests__/statusFailClosed.spec.ts",
   "src/core/mobility/services/__tests__/validatorsVocabularyOnda50.spec.ts",
+  "src/core/routing/components/__tests__/ProtectedRoute.spec.tsx",
+  "tests/security/account-deletion-browser-broker-security.test.ts",
+  "tests/security/account-deletion-client-boundary-security.test.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

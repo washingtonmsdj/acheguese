@@ -23,6 +23,17 @@ const mockedGetDeletionStatus = vi.mocked(
   PrivacySettingsService.getDeletionStatus,
 );
 
+function PrivacyProbe() {
+  const location = useLocation();
+  const state = location.state as { returnTo?: string } | null;
+  return (
+    <div>
+      <span>privacy content</span>
+      <span data-testid="privacy-return-to">{state?.returnTo}</span>
+    </div>
+  );
+}
+
 function LoginProbe() {
   const location = useLocation();
   const state = location.state as { redirectTo?: string } | null;
@@ -87,7 +98,7 @@ function renderProtectedRoute(
             path="/conta/privacidade"
             element={
               <ProtectedRoute>
-                <div>privacy content</div>
+                <PrivacyProbe />
               </ProtectedRoute>
             }
           />
@@ -239,8 +250,25 @@ describe("ProtectedRoute", () => {
     expect(
       await screen.findByText("privacy content", undefined, { timeout: 2500 }),
     ).toBeInTheDocument();
-    expect(mockedGetDeletionStatus).toHaveBeenCalledTimes(2);
+    expect(mockedGetDeletionStatus).toHaveBeenCalledTimes(3);
+    expect(screen.getByTestId("privacy-return-to")).toHaveTextContent("/private");
     expect(screen.queryByText("private content")).not.toBeInTheDocument();
+  });
+
+  it("recovers when the authority answers on the second bounded recheck", async () => {
+    mockAuthenticatedSession();
+    mockedGetDeletionStatus
+      .mockRejectedValueOnce(new Error("transient 1"))
+      .mockRejectedValueOnce(new Error("transient 2"))
+      .mockResolvedValueOnce(null);
+
+    renderProtectedRoute("/private");
+
+    expect(
+      await screen.findByText("private content", undefined, { timeout: 2500 }),
+    ).toBeInTheDocument();
+    expect(mockedGetDeletionStatus).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText("privacy content")).not.toBeInTheDocument();
   });
 
   it("keeps the privacy recovery surface available without querying the gate", () => {
