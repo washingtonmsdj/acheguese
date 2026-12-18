@@ -42,15 +42,19 @@ export function OperationalStatusCard({ businessDataId }: OperationalStatusCardP
         {/* Status de Abertura */}
         <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
           <div className="flex items-center gap-3">
-            {isOpen && !isTemporarilyClosed ? (
+            {isTemporarilyClosed || isOpen === false ? (
+              <XCircle className="w-8 h-8 text-red-600" />
+            ) : isOpen ? (
               <CheckCircle className="w-8 h-8 text-green-600" />
             ) : (
-              <XCircle className="w-8 h-8 text-red-600" />
+              <Clock className="w-8 h-8 text-muted-foreground" />
             )}
             <div>
               <p className="font-semibold text-lg">
                 {isTemporarilyClosed
                   ? 'Fechado Temporariamente'
+                  : isOpen === null
+                  ? 'Horário não informado'
                   : isOpen
                   ? 'Aberto'
                   : 'Fechado'}
@@ -60,7 +64,7 @@ export function OperationalStatusCard({ businessDataId }: OperationalStatusCardP
                   {config.temporarily_closed_reason}
                 </p>
               )}
-              {!isTemporarilyClosed && nextOpening && !isOpen && (
+              {!isTemporarilyClosed && nextOpening && isOpen === false && (
                 <p className="text-sm text-muted-foreground">
                   Próxima abertura: {nextOpening.opens_at}
                 </p>

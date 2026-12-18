@@ -110,8 +110,20 @@ export function TopBusinessCard({
                 {distanceLabel}
               </span>
             ) : null}
-            <span className={business.isOpen ? "text-territory-success" : "text-territory-error"}>
-              {business.isOpen ? "Aberto" : "Fechado"}
+            <span
+              className={
+                business.isOpen === null
+                  ? "text-territory-on-image/40"
+                  : business.isOpen
+                    ? "text-territory-success"
+                    : "text-territory-error"
+              }
+            >
+              {business.isOpen === null
+                ? "Horário não informado"
+                : business.isOpen
+                  ? "Aberto"
+                  : "Fechado"}
             </span>
           </div>
         </div>

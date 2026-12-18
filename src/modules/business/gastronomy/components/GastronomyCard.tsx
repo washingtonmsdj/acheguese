@@ -71,14 +71,22 @@ const TAP_SCALE = 0.98;
 function getSmartOpeningStatus(
   horarioFuncionamento: Parameters<typeof OpeningHoursService.calculateStatus>[0],
 ): {
-  isOpen: boolean;
+  isOpen: boolean | null;
   statusText: string;
   statusColor: string;
   icon: React.ReactNode;
 } {
   const status = OpeningHoursService.calculateStatus(horarioFuncionamento);
 
-  if (status.is_open) {
+  if (status.is_open === null) {
+    // Desconhecido (onda 22): neutro, nunca "Fechado" destrutivo.
+    return {
+      isOpen: null,
+      statusText: status.status_text,
+      statusColor: 'bg-muted text-muted-foreground',
+      icon: <Clock className="h-3 w-3" />,
+    };
+  } else if (status.is_open) {
     // Aberto - mostra quando fecha
     const closingTime = status.next_change?.time;
     return {
@@ -527,7 +535,7 @@ export const GastronomyCard = memo<GastronomyCardProps>(
           <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
             <span className={cn(
               'flex items-center gap-0.5 font-medium shrink-0',
-              openingStatus.isOpen ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400',
+              openingStatus.isOpen === null ? 'text-muted-foreground' : openingStatus.isOpen ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400',
             )}>
               {openingStatus.statusText}
             </span>

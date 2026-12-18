@@ -12,7 +12,7 @@ export interface NeighborhoodBusiness {
   name: string;
   category?: string;
   rating?: number;
-  isOpen?: boolean;
+  isOpen?: boolean | null;
   coords: { lat: number; lng: number };
 }
 
@@ -76,7 +76,12 @@ export function NeighborhoodMap({
               name: business.name,
               latitude: business.coords.lat,
               longitude: business.coords.lng,
-              status: business.isOpen ? 'active' : 'inactive',
+              status:
+                business.isOpen == null
+                  ? 'pending'
+                  : business.isOpen
+                    ? 'active'
+                    : 'inactive',
               category: business.category,
               rating: business.rating,
             },

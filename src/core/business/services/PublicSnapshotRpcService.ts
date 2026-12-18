@@ -34,6 +34,7 @@ import type {
   PublicSnapshotVerticals,
 } from "@/core/business/types/publicSnapshots";
 import type { VerticalKey } from "@/core/verticals";
+import { normalizeBusinessHours } from "@/core/business/utils/openingHoursHelpers";
 
 /**
  * Parser profundo do snapshot publico (RPC JSONB).
@@ -131,21 +132,11 @@ function toPath(value: unknown): string | undefined {
     : undefined;
 }
 
+// Shape de horario e SSOT de openingHoursHelpers (onda 18): o parser
+// anterior aceitava qualquer dia/string e descartava `closed`
+// nao-booleano, o que transformava entrada malformada em aberta.
 function parseOpeningHours(value: unknown): BusinessHours | undefined {
-  if (!isRecord(value)) return undefined;
-  const hours: BusinessHours = {};
-  for (const [day, entry] of Object.entries(value)) {
-    if (!isRecord(entry)) continue;
-    const open = toNonEmptyString(entry.open);
-    const close = toNonEmptyString(entry.close);
-    if (!open || !close) continue;
-    hours[day] = {
-      open,
-      close,
-      ...(typeof entry.closed === "boolean" ? { closed: entry.closed } : {}),
-    };
-  }
-  return Object.keys(hours).length > 0 ? hours : undefined;
+  return normalizeBusinessHours(value);
 }
 
 const VALID_SERVICE_MODES = new Set(SERVICE_MODES.map((mode) => mode.id));

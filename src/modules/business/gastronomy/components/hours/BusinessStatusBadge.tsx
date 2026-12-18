@@ -28,6 +28,15 @@ export function BusinessStatusBadge({ businessId, showNextOpening = true }: Busi
     );
   }
 
+  if (isOpen === null) {
+    return (
+      <Badge variant="outline" className="gap-2">
+        <Clock className="w-3 h-3" />
+        Horário não informado
+      </Badge>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <Badge

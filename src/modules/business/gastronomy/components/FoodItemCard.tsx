@@ -115,10 +115,14 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
           <div className="absolute left-2.5 top-2.5 flex gap-1.5">
             <div
               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${
-                item.business_is_open ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'
+                item.business_is_open === null
+                  ? 'bg-gray-500/90 text-white'
+                  : item.business_is_open
+                    ? 'bg-green-500/90 text-white'
+                    : 'bg-red-500/90 text-white'
               }`}
             >
-              {item.business_is_open ? 'Aberto' : 'Fechado'}
+              {item.business_is_open === null ? 'Horário não informado' : item.business_is_open ? 'Aberto' : 'Fechado'}
             </div>
             {hasPromotion && (
               <div className="rounded-full bg-destructive/90 px-2 py-0.5 text-[10px] font-semibold text-destructive-foreground backdrop-blur-sm">

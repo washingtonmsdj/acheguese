@@ -67,15 +67,21 @@ describe("integridade do carrinho de gastronomia", () => {
 
 
 
-  it("faixa de horario igual nao-zero nao vira 24 horas", () => {
+  it("faixa igual (inclusive 00:00-00:00) nao vira 24 horas; 24h e 00:00-23:59", () => {
 
     const hours = { 1: [["08:00", "08:00"]] } as never;
 
     expect(openStatus(hours, new Date(2026, 11, 14, 12, 0))).toBe("fechado");
 
-    const allDay = { 1: [["00:00", "00:00"]] } as never;
+    // Regra SSOT (onda 15): 00:00-00:00 e dia fechado/invalido, nunca 24h.
+    const closedDay = { 1: [["00:00", "00:00"]] } as never;
+
+    expect(openStatus(closedDay, new Date(2026, 11, 14, 12, 0))).toBe("fechado");
+
+    const allDay = { 1: [["00:00", "23:59"]] } as never;
 
     expect(openStatus(allDay, new Date(2026, 11, 14, 12, 0))).toBe("aberto");
+    expect(openStatus(allDay, new Date(2026, 11, 14, 23, 59))).toBe("aberto");
 
   });
 

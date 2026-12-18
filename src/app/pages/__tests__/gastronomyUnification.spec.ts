@@ -42,7 +42,12 @@ describe("Gastronomia: portal e motor do site numa estrutura só", () => {
     const hours: OpeningHours = { 5: [["18:00", "02:00"]] };
     expect(openStatus(hours, new Date(2026, 11, 12, 1, 0))).toBe("aberto");
     expect(openStatus(hours, new Date(2026, 11, 12, 3, 0))).toBe("fechado");
-    expect(openStatus({ 6: [["00:00", "00:00"]] }, new Date(2026, 11, 12, 3, 0))).toBe("aberto");
+    // Regra SSOT (onda 15): 00:00-00:00 nao e 24h; 24h canonico e 00:00-23:59.
+    expect(openStatus({ 6: [["00:00", "00:00"]] }, new Date(2026, 11, 12, 3, 0))).toBe("fechado");
+    expect(openStatus({ 6: [["00:00", "23:59"]] }, new Date(2026, 11, 12, 3, 0))).toBe("aberto");
+    // Fronteira inclusiva: minuto do fechamento overnight ainda aberto.
+    expect(openStatus(hours, new Date(2026, 11, 12, 2, 0))).toBe("aberto");
+    expect(openStatus(hours, new Date(2026, 11, 12, 2, 1))).toBe("fechado");
   });
 
   it("WhatsApp e telefone aceitam numero com ou sem +55, sem duplicar o pais", () => {

@@ -84,20 +84,21 @@ function BusinessDirectoryCard({
   onToggleSave: (id: string, event: MouseEvent) => void;
 }) {
   const favoriteId = business.business_data_id ?? business.id;
-  const rawStatus = business.statusText?.trim().toLowerCase() ?? "";
-  const status = business.isOpen
-    ? "Aberto agora"
-    : rawStatus.includes("inform") || !rawStatus
+  const status =
+    business.isOpen === null
       ? "Horário não informado"
-      : "Fechado agora";
+      : business.isOpen
+        ? "Aberto agora"
+        : "Fechado agora";
   const hasDistance = Boolean(
     business.distance && business.distance.trim().toLowerCase() !== "n/a",
   );
-  const statusTone = business.isOpen
-    ? "is-open"
-    : status.toLowerCase().includes("inform")
+  const statusTone =
+    business.isOpen === null
       ? "is-unknown"
-      : "is-closed";
+      : business.isOpen
+        ? "is-open"
+        : "is-closed";
 
   return (
     <article className="tbd-card">

@@ -1,5 +1,11 @@
 ﻿import { GASTRONOMY_PUBLIC_ROUTE_SEGMENTS } from "@/core/verticals/gastronomy/routes/gastronomyPublicRoutes";
 import { LAUNCH_COMMUNITY_CENTERS } from "@/core/routing/utils/publicTerritoryFallbacks";
+import {
+  isOpeningRangeActiveAt,
+  normalizeBusinessHours,
+} from "@/core/business/utils/openingHoursHelpers";
+import type { BusinessHours } from "@/core/business/types";
+import { WEEK_DAYS, weekDayToIndex } from "@/core/business/constants/weekDays";
 import type { CuisineType } from "@/core/verticals/gastronomy";
 import { normalizeText } from "./directoryUtils";
 import { DEMO_PLACE_ID, getMenuById, type PlaceMenu } from "./foodMenus";
@@ -121,28 +127,56 @@ export function walkingMinutes(m: number): number | null {
 export type OpeningHours = Partial<Record<0 | 1 | 2 | 3 | 4 | 5 | 6, [string, string][]>>;
 export type OpenStatus = "aberto" | "fechado" | "sem-horario";
 
+/**
+ * Projecao da fonte canonica (shape PT `{segunda:{open,close,closed}}`,
+ * o mesmo gravado pelo broker/JSON sombra e consumido pelo SSOT
+ * openingHoursHelpers) para o shape da vitrine `place.hours`.
+ *
+ * Contrato fail-closed (regra unica onda 15):
+ * - dia `closed: true` e OMITIDO (o shape da vitrine nao tem a flag;
+ *   projetar 00:00-00:00 leria 24h aberto antes da regra unica);
+ * - faixa invalida ou abre == fecha e omitida, nunca vira aberto;
+ * - overnight e 24h canonico 00:00-23:59 passam intactos;
+ * - sem nenhuma faixa valida (ausente/vazio/tudo fechado-invalido) o
+ *   resultado e `undefined` = "sem-horario", nunca "fechado" inventado
+ *   nem aberto. Havendo ao menos uma faixa, dia ausente = fechado nele.
+ *
+ * Produtor: o pacote gerado do territorio (territoryData) ainda nao
+ * emite horario; quando emitir `openingHours` canonico por empresa
+ * (projecao das tabelas SSOT, decisao C14.5.2), FOOD_PLACES ja consome.
+ */
+export function projectPlaceHours(
+  source: BusinessHours | undefined | null,
+): OpeningHours | undefined {
+  const normalized = normalizeBusinessHours(source);
+  if (!normalized) return undefined;
+  const projected: OpeningHours = {};
+  // Dias e indices vem do SSOT constants/weekDays (domingo = 0);
+  // nao duplicar o mapa aqui.
+  for (const day of WEEK_DAYS) {
+    const schedule = normalized[day];
+    if (!schedule || schedule.closed) continue;
+    projected[weekDayToIndex(day) as 0 | 1 | 2 | 3 | 4 | 5 | 6] = [
+      [schedule.open, schedule.close],
+    ];
+  }
+  return Object.keys(projected).length > 0 ? projected : undefined;
+}
+
 export function openStatus(hours: OpeningHours | undefined, now = new Date()): OpenStatus {
   if (!hours) return "sem-horario";
   const day = now.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6;
   const yesterday = ((day + 6) % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6;
   const minutes = now.getHours() * 60 + now.getMinutes();
-  const toMin = (t: string) => {
-    const [h, m] = t.split(":").map(Number);
-    return h * 60 + m;
-  };
-  // Faixa que vira a meia-noite (ex.: sexta 18:00-02:00) continua aberta na
-  // madrugada do dia seguinte; olhar so o dia atual fechava bar/lanche as 01:00.
-  const openToday = (hours[day] ?? []).some(([from, to]) => {
-    const f = toMin(from);
-    const t = toMin(to);
-    if (t === f) return f === 0; // so 00:00-00:00 = 24 horas; faixa igual nao-zero nao abre o dia todo
-    return t > f ? minutes >= f && minutes < t : minutes >= f;
-  });
-  const openFromYesterday = (hours[yesterday] ?? []).some(([from, to]) => {
-    const f = toMin(from);
-    const t = toMin(to);
-    return t < f && minutes < t;
-  });
+  // Adaptador de shape apenas: a regra de fronteira/24h/overnight e a do
+  // SSOT openingHoursHelpers ([abre, fecha] inclusivo no minuto; 24h =
+  // 00:00-23:59; abre == fecha invalido, nunca 24h). Nao reimplementar aqui.
+  const openToday = (hours[day] ?? []).some(([from, to]) =>
+    isOpeningRangeActiveAt(from, to, minutes),
+  );
+  const openFromYesterday = (hours[yesterday] ?? []).some(([from, to]) =>
+    isOpeningRangeActiveAt(from, to, minutes, true),
+  );
   return openToday || openFromYesterday ? "aberto" : "fechado";
 }
 
@@ -227,6 +261,8 @@ export const FOOD_PLACES: FoodPlace[] = BASE_PLACES.map((b, i) => {
     cuisine: foodKind(b.category).cuisine,
     hoodLabel: HOOD_LABELS[b.hood],
     whatsapp: b.phone ? whatsappNumber(b.phone) : null,
+    // Sem produtor ainda no pacote gerado: undefined -> "sem-horario".
+    hours: projectPlaceHours(b.openingHours),
     haystack: normalizeText(`${b.name} ${b.category} ${foodKind(b.category).short} ${b.address} ${HOOD_LABELS[b.hood]}`),
   };
 }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));

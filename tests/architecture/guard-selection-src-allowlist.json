@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "src/app": 22,
+  "src/app": 20,
   "src/core": 263,
   "src/resto": 21,
   "src/modules/business": 84,
@@ -41,15 +41,7 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/app/pages/__tests__/engineMenu.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/app/pages/__tests__/gastronomyPublicFlow.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/app/pages/__tests__/gastronomyUnification.spec.ts",
    "reason": "diagnostics-only"
   },
   {

@@ -95,6 +95,15 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/app/pages/__tests__/gastronomyBridge.spec.ts",
   "src/app/pages/__tests__/gastronomyCart.spec.ts",
   "src/app/pages/__tests__/whatsappVerifiedOptIn.spec.ts",
+  "src/app/features/business-landing/utils/presentation.openStatus.spec.ts",
+  "src/app/pages/__tests__/engineMenu.spec.ts",
+  "src/app/pages/__tests__/gastronomyUnification.spec.ts",
+  "src/app/pages/__tests__/openStatusSsot.spec.ts",
+  "src/app/pages/__tests__/placeHoursProjection.spec.ts",
+  "src/core/business/pages/__tests__/categoryOpenStatusSsot.spec.ts",
+  "src/core/business/services/__tests__/OpeningHoursService.spec.ts",
+  "src/core/business/utils/openingHoursHelpers.test.ts",
+  "src/modules/business/gastronomy/hooks/__tests__/openingStatusTriEstado.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

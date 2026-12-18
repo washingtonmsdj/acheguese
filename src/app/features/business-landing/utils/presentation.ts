@@ -1,4 +1,7 @@
-import { getOpeningStatus } from "@/core/business/utils/openingHoursHelpers";
+import {
+  getOpeningStatus,
+  resolveOpenNow,
+} from "@/core/business/utils/openingHoursHelpers";
 import {
   compareNearbyRating,
   normalizeNearbyRating,
@@ -97,6 +100,7 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
     normalizeCoordinate(location?.canonical_lng) ??
     0;
   const openingStatus = getOpeningStatus(business.horario_funcionamento);
+  const isOpen = resolveOpenNow(business.horario_funcionamento);
   const seal = resolveVerifiedSeal({
     isVerified: business.is_verified,
     metadata: business.metadata,
@@ -121,8 +125,13 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
       facilities: business.facilidades,
     }),
     premium: business.is_premium || false,
-    isOpen: openingStatus.isOpen,
-    statusText: openingStatus.nextChange ?? openingStatus.message,
+    isOpen,
+    // Desconhecido nao carrega texto: superficie deriva de isOpen === null,
+    // sem recuperar estado por substring de statusText.
+    statusText:
+      isOpen === null
+        ? undefined
+        : (openingStatus.nextChange ?? openingStatus.message),
     neighborRecs: business.recommendations_count ?? 0,
     favoritesCount: business.favorites_count ?? 0,
     lastVisit: "",

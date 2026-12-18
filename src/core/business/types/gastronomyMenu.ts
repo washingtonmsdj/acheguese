@@ -167,7 +167,8 @@ export interface PublicGastronomyFoodItem {
   business_geographic_path: string;
   business_latitude?: number;
   business_longitude?: number;
-  business_is_open: boolean;
+  // Tri-estado (onda 22): null = horario nao informado.
+  business_is_open: boolean | null;
   business_delivery_enabled: boolean;
   business_takeout_enabled: boolean;
   business_delivery_time_min?: number;

@@ -29,6 +29,7 @@ import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { useUserPosition } from "@/core/business/hooks/useUserPosition";
 import { useBusinessDistance, useSortedByDistance } from "@/core/business/hooks/useBusinessDistance";
 import { getCategoryConfig } from "@/core/business/config/categoryFilters";
+import { resolveOpenNow } from "@/core/business/utils/openingHoursHelpers";
 import { formatDistance } from "@/shared/utils/geolocation";
 import { openSafeExternalUrl } from "@/shared/utils/safeRedirect";
 import { useTerritoryLabels, getCategoryDescription } from "@/core/location/hooks/useTerritoryLabels";
@@ -39,45 +40,6 @@ import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritory
 interface CategoryBusinessPageProps {
   resolved?: ResolvedTerritory;
   activeMemberIds?: string[];
-}
-
-// ── Open-now helper ──────────────────────────────────────────────────
-function isBusinessOpenNow(hours: Business["horario_funcionamento"]): boolean | null {
-  if (!hours || typeof hours !== "object") return null;
-  const now = new Date();
-  const dayNumber = now.getDay();
-  let dayKey = "domingo";
-  switch (dayNumber) {
-    case 0:
-      dayKey = "domingo";
-      break;
-    case 1:
-      dayKey = "segunda";
-      break;
-    case 2:
-      dayKey = "terca";
-      break;
-    case 3:
-      dayKey = "quarta";
-      break;
-    case 4:
-      dayKey = "quinta";
-      break;
-    case 5:
-      dayKey = "sexta";
-      break;
-    case 6:
-      dayKey = "sabado";
-      break;
-    default:
-      break;
-  }
-  const entry = Object.entries(
-    (hours ?? {}) as Record<string, { open: string; close: string; closed?: boolean }>,
-  ).find(([key]) => key === dayKey)?.[1] ?? null;
-  if (!entry || entry.closed) return false;
-  const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  return currentTime >= entry.open && currentTime <= entry.close;
 }
 
 // ── Skeleton ─────────────────────────────────────────────────────────
@@ -170,7 +132,7 @@ export default function CategoryBusinessPage({
     activeFilterKeys.forEach((key) => {
       switch (key) {
         case "openNow":
-          result = result.filter((b) => isBusinessOpenNow(b.horario_funcionamento) === true);
+          result = result.filter((b) => resolveOpenNow(b.horario_funcionamento) === true);
           break;
         case "verified":
           result = result.filter((b) => b.is_verified);
@@ -513,7 +475,7 @@ export default function CategoryBusinessPage({
           >
             {filteredBusinesses.map((business) => {
               const openStatus = config.showOpenStatus
-                ? isBusinessOpenNow(business.horario_funcionamento)
+                ? resolveOpenNow(business.horario_funcionamento)
                 : null;
 
               return (

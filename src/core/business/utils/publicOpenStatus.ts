@@ -30,7 +30,7 @@ export interface PublicOpenStatusInput {
     readonly temporarily_closed_reason?: string | null;
   } | null;
   readonly businessHoursStatus: {
-    readonly isOpen: boolean;
+    readonly isOpen: boolean | null;
     readonly nextOpening?: { readonly opens_at?: string | null } | null;
   } | null;
   readonly checkState: BusinessHoursCheckState;
