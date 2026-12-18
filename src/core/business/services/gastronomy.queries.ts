@@ -315,6 +315,14 @@ async function fetchBusinessDataRecords(params: {
 }) {
   const { filters = {}, businessIds, pageParam, pageSize } = params;
 
+  // Busca informada mas impesquisavel (ex.: "%%%") falha fechado sem
+  // consultar: sem filtro de texto, todas as empresas voltariam como
+  // se tivessem casado. So espacos = listagem, nao busca.
+  const searchFilters = filters.search?.trim()
+    ? buildSafeOrILikeFilters(['business_name', 'description'], filters.search)
+    : [];
+  if (filters.search?.trim() && searchFilters.length === 0) return [];
+
   let effectiveBusinessIds = businessIds;
   if (!effectiveBusinessIds) {
     const { data: gastronomyProfiles, error: profileError } = await fetchAllRows(
@@ -348,16 +356,11 @@ async function fetchBusinessDataRecords(params: {
       query = applyTerritoryFilter(query, territoryFilter);
     }
 
-    if (filters.search) {
-      // Um .or() por termo: AND entre termos, variante sem acento em
-      // cada um ("hamburguer" casa nome acentuado; frase nao precisa
-      // ser substring contigua).
-      for (const searchFilter of buildSafeOrILikeFilters(
-        ['business_name', 'description'],
-        filters.search,
-      )) {
-        query = query.or(searchFilter);
-      }
+    // Um .or() por termo: AND entre termos, variante sem acento em
+    // cada um ("hamburguer" casa nome acentuado; frase nao precisa
+    // ser substring contigua).
+    for (const searchFilter of searchFilters) {
+      query = query.or(searchFilter);
     }
 
     return query

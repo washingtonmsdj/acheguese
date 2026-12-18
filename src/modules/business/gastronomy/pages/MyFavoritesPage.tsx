@@ -18,9 +18,9 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { PLATFORM_BRAND } from '@/shared/config/brand';
-import { normalizeTerritoryText } from '@/shared/utils/slugify';
 import { FavoriteBusinessCard } from '../components/FavoriteBusinessCard';
 import { useSetFavorite, useUserFavorites } from '../hooks/useFavorites';
+import { matchesFavoriteSearch } from './favoriteSearch';
 
 const emptyStateClass =
   'rounded-2xl border border-dashed border-territory-border bg-territory-surface p-8 text-center shadow-sm sm:p-12';
@@ -146,22 +146,10 @@ export default function MyFavoritesPage() {
     new Set<string>(favorites.flatMap((fav) => fav.tags ?? [])),
   ).sort();
 
-  // Busca insensível a acento/caixa e multi-palavra em qualquer ordem,
-  // com a normalização canônica do território (SSOT em slugify.ts):
-  // "acai praca" acha "Açaí da Praça"; "calabresa pizza" acha
-  // "Pizza de calabresa". Antes era substring contígua com toLowerCase.
-  const searchTerms = normalizeTerritoryText(searchQuery)
-    .split(' ')
-    .filter(Boolean);
-
   const filtered = favorites.filter((fav) => {
-    if (searchTerms.length > 0) {
-      const haystack = normalizeTerritoryText(
-        [fav.business_name, fav.cuisine_type, fav.business_description]
-          .filter(Boolean)
-          .join(' '),
-      );
-      if (!searchTerms.every((term) => haystack.includes(term))) return false;
+    // Busca no SSOT: acento dobrado, multi-termo AND entre campos/tags
+    if (searchQuery.trim() && !matchesFavoriteSearch(fav, searchQuery)) {
+      return false;
     }
     if (selectedTags.length > 0) {
       const hasTags = selectedTags.every((tag) => (fav.tags ?? []).includes(tag));

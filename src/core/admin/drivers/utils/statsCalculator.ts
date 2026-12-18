@@ -5,6 +5,7 @@
  */
 
 import type { DriverRequest, DriverStats, FilterStatus } from "../sections/types";
+import { matchesNearbySearch } from "@/core/nearby/utils/nearbySearch";
 import { isDriverPending, isDriverApproved, isDriverOnline } from "./driverHelpers";
 
 /**
@@ -43,6 +44,9 @@ export function calculateDriverStats(drivers: readonly DriverRequest[]): DriverS
  * Filtra motoristas por status e busca.
  * A lista recebida é sempre o conjunto administrativo completo; filtros são
  * somente de apresentação e não alteram as estatísticas globais.
+ * Busca pelo SSOT `matchesNearbySearch`: sem acento, multi-termo AND entre
+ * nome, placa, modelo, bairro e cidade exibidos; termo impesquisável não
+ * casa nada (nunca lista tudo).
  */
 export function filterDrivers(
   drivers: readonly DriverRequest[],
@@ -59,12 +63,20 @@ export function filterDrivers(
     filtered = filtered.filter((driver) => driver.verification_status === "rejected");
   }
 
-  const query = search.trim().toLowerCase();
-  if (query) {
-    filtered = filtered.filter(
-      (driver) =>
-        driver.name.toLowerCase().includes(query) ||
-        (driver.vehicle_plate ?? "").toLowerCase().includes(query),
+  if (search.trim()) {
+    filtered = filtered.filter((driver) =>
+      matchesNearbySearch(
+        [
+          driver.name,
+          driver.vehicle_plate ?? "",
+          // Placa também sem pontuação: "abc1d23" acha "ABC-1D23".
+          (driver.vehicle_plate ?? "").replace(/[^a-z0-9]/gi, ""),
+          driver.vehicle_model ?? "",
+          driver.neighborhood ?? "",
+          driver.city ?? "",
+        ].join(" "),
+        search,
+      ),
     );
   }
 

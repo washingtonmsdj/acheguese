@@ -9,6 +9,11 @@
  *   — erro de geocoding NÃO vira lista vazia silenciosa: mostra
  *   role=alert com retry; "não encontrado" é role=status.
  * - entity-filter: filtro client-side de entidades no mapa
+ * - both: os dois, sem metade silenciosa
+ *
+ * Fail-closed (onda 331B): erro de geocoding nunca vira lista vazia,
+ * coordenada só WGS84 provada (nunca 0,0/NaN/string) vira opção/flyTo,
+ * tipo desconhecido não busca nada e contagem não provada não é afirmada.
  */
 import { logger } from '@/shared/utils/logger';
 import {
@@ -37,28 +42,90 @@ interface GeoResult {
 
 type SearchStatus = 'idle' | 'loading' | 'results' | 'not-found' | 'error';
 
+const SEARCH_TYPES = new Set(['geocoding', 'entity-filter', 'both']);
+const DEFAULT_DEBOUNCE_MS = 300;
+
+function provenText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function provenCoordinate(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
+function parseGeoResult(raw: unknown): GeoResult | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const result = raw as Record<string, unknown>;
+  const coordinates = result.coordinates as
+    | Record<string, unknown>
+    | null
+    | undefined;
+  const lat = coordinates?.latitude;
+  const lng = coordinates?.longitude;
+  if (!provenCoordinate(lat, lng)) return null;
+
+  const providerAddress = result.providerAddress as
+    | Record<string, unknown>
+    | null
+    | undefined;
+  const systemAddress = result.systemAddress as
+    | Record<string, unknown>
+    | null
+    | undefined;
+  // Sem nome de lugar provado não há território a afirmar ("Local
+  // encontrado" inventado escondia payload quebrado).
+  const label =
+    provenText(providerAddress?.street) ??
+    provenText(systemAddress?.neighborhood) ??
+    provenText(systemAddress?.city) ??
+    provenText(result.displayAddress);
+  if (!label) return null;
+
+  const placeId = provenText(result.providerPlaceId);
+  return {
+    id: placeId ?? `${lat as number},${lng as number}`,
+    label,
+    sublabel: provenText(result.displayAddress) ?? '',
+    lat: lat as number,
+    lng: lng as number,
+  };
+}
+
 /**
- * Propaga erro do provedor: quem chama decide o estado (error ≠ []).
- * Lista vazia aqui significa só "nenhum local encontrado".
+ * Lança em erro/payload não provado: quem chama mostra erro, nunca
+ * "nenhum endereço". Vazio só quando o serviço comprovou vazio.
  */
 async function searchGeocoding(query: string): Promise<GeoResult[]> {
-  const results = await locationGeocodingService.geocode({
+  const results: unknown = await locationGeocodingService.geocode({
     query,
     country: 'BR',
     limit: 5,
   });
-
-  return results.map((result) => ({
-    id: result.providerPlaceId ?? `${result.coordinates.latitude},${result.coordinates.longitude}`,
-    label:
-      result.providerAddress.street ||
-      result.systemAddress.neighborhood ||
-      result.systemAddress.city ||
-      'Local encontrado',
-    sublabel: result.displayAddress,
-    lat: result.coordinates.latitude,
-    lng: result.coordinates.longitude,
-  }));
+  if (!Array.isArray(results)) {
+    throw new Error('Resposta de geocoding malformada');
+  }
+  const seen = new Set<string>();
+  const proven: GeoResult[] = [];
+  for (const raw of results) {
+    const parsed = parseGeoResult(raw);
+    if (!parsed || seen.has(parsed.id)) continue;
+    seen.add(parsed.id);
+    proven.push(parsed);
+  }
+  if (results.length > 0 && proven.length === 0) {
+    throw new Error('Geocoding sem coordenada/território provados');
+  }
+  return proven;
 }
 
 interface MapSearchControlProps extends SearchControlConfig {
@@ -72,16 +139,30 @@ interface MapSearchControlProps extends SearchControlConfig {
   className?: string;
 }
 
-export function MapSearchControl({
-  type,
-  placeholder = 'Buscar...',
-  onSearch,
-  onResultSelect,
-  entityFilter,
-  entities = [],
-  debounceMs = 300,
-  className,
-}: MapSearchControlProps) {
+export function MapSearchControl(props: MapSearchControlProps) {
+  const {
+    type,
+    entityFilter,
+    entities: entitiesProp = [],
+    className,
+  } = props;
+  const placeholder = provenText(props.placeholder) ?? 'Buscar...';
+  const onSearch =
+    typeof props.onSearch === 'function' ? props.onSearch : undefined;
+  const onResultSelect =
+    typeof props.onResultSelect === 'function'
+      ? props.onResultSelect
+      : undefined;
+  const debounceMs =
+    typeof props.debounceMs === 'number' &&
+    Number.isFinite(props.debounceMs) &&
+    props.debounceMs >= 0
+      ? props.debounceMs
+      : DEFAULT_DEBOUNCE_MS;
+  const typeProven = SEARCH_TYPES.has(type);
+  const wantsEntities = type === 'entity-filter' || type === 'both';
+  const wantsGeocoding = type === 'geocoding' || type === 'both';
+
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GeoResult[]>([]);
   const [status, setStatus] = useState<SearchStatus>('idle');
@@ -99,7 +180,7 @@ export function MapSearchControl({
   const listboxId = `${uid}-listbox`;
   const optionId = useCallback((index: number) => `${uid}-option-${index}`, [uid]);
 
-  const isGeocoding = type !== 'entity-filter';
+  const isGeocoding = wantsGeocoding;
   const popupOpen =
     isGeocoding &&
     open &&
@@ -158,6 +239,8 @@ export function MapSearchControl({
 
       if (debounceRef.current) clearTimeout(debounceRef.current);
 
+      if (!typeProven) return;
+
       if (!value.trim()) {
         searchGateRef.current?.invalidate();
         setStatus('idle');
@@ -175,22 +258,17 @@ export function MapSearchControl({
       setStatus('idle');
       setOpen(false);
 
-      if (type === 'entity-filter') {
-        debounceRef.current = setTimeout(() => onSearch?.(value), debounceMs);
-        return;
-      }
-      // both: filtra entidades (onSearch) E busca geocoding.
-      if (type !== 'geocoding') onSearch?.(value);
-
       debounceRef.current = setTimeout(() => {
-        void runSearch(value);
+        if (wantsEntities) onSearch?.(value);
+        if (wantsGeocoding) void runSearch(value);
       }, debounceMs);
     },
-    [type, debounceMs, onSearch, runSearch, closePopup],
+    [typeProven, wantsEntities, wantsGeocoding, debounceMs, onSearch, runSearch],
   );
 
   const handleSelect = useCallback(
     (result: GeoResult) => {
+      if (!provenCoordinate(result.lat, result.lng)) return;
       // Busca em voo não reabre a lista depois da seleção.
       searchGateRef.current?.invalidate();
       setStatus('idle');
@@ -209,8 +287,8 @@ export function MapSearchControl({
     setQuery('');
     setResults([]);
     closePopup();
-    onSearch?.('');
-  }, [onSearch, closePopup]);
+    if (typeProven) onSearch?.('');
+  }, [typeProven, onSearch, closePopup]);
 
   const handleRetry = useCallback(() => {
     if (!query.trim()) return;
@@ -286,11 +364,23 @@ export function MapSearchControl({
     [isGeocoding, results, popupOpen, activeIndex, query, handleSelect, handleClear, closePopup],
   );
 
-  const filteredEntities = useMemo(() => {
-    if (type !== 'entity-filter' || !query.trim()) return entities;
-    if (entityFilter) return entityFilter(entities, query);
-    return entities.filter((e) => matchesMapEntitySearch(e, query));
-  }, [type, entities, query, entityFilter]);
+  // null = contagem não provada (entities/filtro malformados): a UI diz
+  // indisponível em vez de afirmar um número ou derrubar o mapa.
+  const filteredCount = useMemo<number | null>(() => {
+    if (!wantsEntities || !query.trim()) return null;
+    if (!Array.isArray(entitiesProp)) return null;
+    try {
+      const filtered =
+        typeof entityFilter === 'function'
+          ? entityFilter(entitiesProp, query)
+          : entitiesProp.filter(
+              (e) => e && typeof e === 'object' && matchesMapEntitySearch(e, query),
+            );
+      return Array.isArray(filtered) ? filtered.length : null;
+    } catch {
+      return null;
+    }
+  }, [wantsEntities, entitiesProp, query, entityFilter]);
 
   return (
     <div ref={containerRef} className={cn('relative flex flex-col gap-2', className)}>
@@ -310,8 +400,7 @@ export function MapSearchControl({
           className="pl-10 pr-10 bg-white border-gray-200 shadow-lg text-gray-900 placeholder:text-gray-400"
           aria-label={placeholder}
           autoComplete="off"
-          {...(isGeocoding
-            ? {
+          {...{
                 role: 'combobox' as const,
                 'aria-expanded': popupOpen,
                 'aria-controls': listboxId,
@@ -320,8 +409,7 @@ export function MapSearchControl({
                 'aria-busy': loading,
                 'aria-activedescendant':
                   popupOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined,
-              }
-            : {})}
+              }}
         />
         {loading ? (
           <Loader2
@@ -339,6 +427,15 @@ export function MapSearchControl({
           </button>
         ) : null}
       </div>
+
+      {!typeProven && (
+        <div
+          role="alert"
+          className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 shadow-lg"
+        >
+          Busca indisponível.
+        </div>
+      )}
 
       {popupOpen && status === 'results' && (
         <div
@@ -359,6 +456,7 @@ export function MapSearchControl({
                 e.preventDefault();
                 handleSelect(r);
               }}
+              onClick={() => handleSelect(r)}
               onMouseEnter={() => setActiveIndex(index)}
               className={cn(
                 'w-full flex items-start gap-2.5 px-3 py-2.5 transition-colors text-left cursor-pointer',
@@ -400,12 +498,18 @@ export function MapSearchControl({
         </div>
       )}
 
-      {type === 'entity-filter' && query.trim() && (
+      {wantsEntities && query.trim() && (
         <div className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm shadow-lg">
-          <span className="font-semibold text-gray-900">{filteredEntities.length}</span>
-          <span className="text-gray-600 ml-1">
-            {filteredEntities.length === 1 ? 'resultado' : 'resultados'}
-          </span>
+          {filteredCount === null ? (
+            <span className="text-gray-600">Contagem indisponível</span>
+          ) : (
+            <>
+              <span className="font-semibold text-gray-900">{filteredCount}</span>
+              <span className="text-gray-600 ml-1">
+                {filteredCount === 1 ? 'resultado' : 'resultados'}
+              </span>
+            </>
+          )}
         </div>
       )}
     </div>

@@ -48,33 +48,47 @@ export interface TerritoryLabels {
 
 // ── Resolver ─────────────────────────────────────────────────────────
 
-function resolveTerritoryLevel(resolved: ResolvedTerritory | null | undefined): TerritoryLevel {
-  if (!resolved) return 'unknown';
-  if (resolved.kind === 'group') return 'group';
+/**
+ * Território só é afirmado com forma e nome comprovados: nome em
+ * branco/não-string, `location`/`group` ausente, kind desconhecido ou
+ * tipo sem nível contextual (país) caem no genérico — nunca viram
+ * "no bairro   ", "[object Object]" ou o país como território escolhido.
+ */
+function resolveTerritory(
+  resolved: ResolvedTerritory | null | undefined,
+): { level: TerritoryLevel; name: string } {
+  const unknown = { level: 'unknown' as const, name: '' };
+  if (!resolved || typeof resolved !== 'object') return unknown;
+
+  const cleanName = (value: unknown): string =>
+    typeof value === 'string' ? value.trim() : '';
+
+  if (resolved.kind === 'group') {
+    const name = cleanName(resolved.group?.name);
+    return name ? { level: 'group', name } : unknown;
+  }
   if (resolved.kind === 'location') {
+    const name = cleanName(resolved.location?.name);
+    if (!name) return unknown;
     switch (resolved.location.type) {
-      case LocationType.NEIGHBORHOOD: return 'district';
-      case LocationType.DISTRICT: return 'district';
-      case LocationType.CITY: return 'city';
-      case LocationType.STATE: return 'state';
-      default: return 'unknown';
+      case LocationType.NEIGHBORHOOD:
+      case LocationType.DISTRICT:
+        return { level: 'district', name };
+      case LocationType.CITY:
+        return { level: 'city', name };
+      case LocationType.STATE:
+        return { level: 'state', name };
+      default:
+        return unknown;
     }
   }
-  return 'unknown';
-}
-
-function resolveTerritoryName(resolved: ResolvedTerritory | null | undefined): string {
-  if (!resolved) return '';
-  if (resolved.kind === 'group') return resolved.group.name;
-  if (resolved.kind === 'location') return resolved.location.name;
-  return '';
+  return unknown;
 }
 
 // ── Labels Factory ───────────────────────────────────────────────────
 
 export function getTerritoryLabels(resolved: ResolvedTerritory | null | undefined): TerritoryLabels {
-  const level = resolveTerritoryLevel(resolved);
-  const name = resolveTerritoryName(resolved);
+  const { level, name } = resolveTerritory(resolved);
 
   switch (level) {
     case 'district':
@@ -167,6 +181,7 @@ export function getCategoryDescription(
   baseDescription: string,
   resolved: ResolvedTerritory | null | undefined,
 ): string {
+  if (typeof baseDescription !== 'string') return '';
   const labels = getTerritoryLabels(resolved);
   // Substitui variações de "do seu bairro", "da sua região", "perto de você"
   return baseDescription

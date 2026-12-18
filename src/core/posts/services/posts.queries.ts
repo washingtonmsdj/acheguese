@@ -271,6 +271,17 @@ export async function getPostsByType(
   type: string,
   filters?: { search?: string; location_id?: string },
 ): Promise<Post[]> {
+  // Mesmo SSOT acento-insensível/multi-termo dos buckets federados
+  // (onda 318B): o ilike de frase crua não casava "carona" em "carôna"
+  // nem termos fora de ordem. Busca informada mas impesquisável
+  // ("%%%") falha fechado sem consultar — antes o padrão null era
+  // ignorado e todos os posts do tipo voltavam como se tivessem
+  // casado. Sem busca/só espaços: listagem idêntica.
+  const searchFilter = filters?.search?.trim()
+    ? buildSafeOrILikeFilter(["content"], filters.search)
+    : null;
+  if (filters?.search?.trim() && !searchFilter) return [];
+
   try {
     let query = postsQueryDb
       .from<Post>("posts")
@@ -296,12 +307,8 @@ export async function getPostsByType(
       query = query.eq("location_id", filters.location_id);
     }
 
-    // Busca textual no conteúdo
-    if (filters?.search) {
-      const pattern = buildSafeILikePattern(filters.search);
-      if (pattern) {
-        query = query.ilike("content", pattern);
-      }
+    if (searchFilter) {
+      query = query.or(searchFilter);
     }
 
     const { data: posts, error } = await query.limit(100);

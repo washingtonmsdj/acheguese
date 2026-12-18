@@ -189,6 +189,17 @@ export class CommunityQAService {
   static async getQuestionsPage(
     filters: QuestionFilters = {},
   ): Promise<CommunityQuestionPage> {
+    // Busca informada mas impesquisável ("%%%") falha fechado: o SSOT
+    // devolve null e omitir o filtro listaria todas as perguntas como
+    // se tivessem casado. Sem busca (ou só espaços): listagem normal.
+    const searchFilter = buildSafeOrILikeFilter(
+      ["title", "description"],
+      filters.search,
+    );
+    if (filters.search?.trim() && !searchFilter) {
+      return { items: [], nextCursor: null };
+    }
+
     try {
       const boundedLimit = Math.min(Math.max(filters.limit ?? 20, 1), 50);
       let query = supabase
@@ -208,10 +219,6 @@ export class CommunityQAService {
         query = query.eq("location_id", filters.location_id);
       }
 
-      const searchFilter = buildSafeOrILikeFilter(
-        ["title", "description"],
-        filters.search,
-      );
       if (searchFilter) query = query.or(searchFilter);
 
       if (filters.cursor) {

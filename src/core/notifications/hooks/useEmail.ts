@@ -17,7 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   EmailService,
   EmailDeliveryError,
-  type EmailLog,
+  type EmailLogsPage,
 } from '../services/EmailService';
 import { retryCountdownRemaining } from '../utils/pushRetryAfter';
 import {
@@ -30,13 +30,16 @@ const RETRY_CHANNEL = 'email';
 
 export function useEmail(userId?: string) {
   const {
-    data: emailLogs,
+    data: emailLogsPage,
     isLoading: isLoadingLogs,
     error: logsError,
     refetch: refetchLogs,
-  } = useQuery<EmailLog[]>({
+  } = useQuery<EmailLogsPage>({
     queryKey: ['email-logs', userId],
-    queryFn: () => (userId ? EmailService.getEmailLogs(userId) : Promise.resolve([])),
+    queryFn: () =>
+      userId
+        ? EmailService.getEmailLogsPage(userId)
+        : Promise.resolve({ logs: [], hasMore: false }),
     enabled: !!userId,
     staleTime: 1000 * 60 * 5,
   });
@@ -125,7 +128,10 @@ export function useEmail(userId?: string) {
   );
 
   return {
-    emailLogs: emailLogs || [],
+    emailLogs: emailLogsPage?.logs ?? [],
+    // Truncamento da janela (50) nunca silencioso: a página avisa e as
+    // contagens deixam de fingir total do histórico inteiro.
+    hasMoreEmailLogs: emailLogsPage?.hasMore ?? false,
     isLoadingLogs,
     logsError,
     refetchLogs,

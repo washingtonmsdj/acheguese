@@ -161,14 +161,14 @@ const BOOLEAN_ROW_FIELDS = [
   "marketing_enabled",
 ] as const;
 
-// Leitura honesta (289B): RPC sem linha (null) ou malformada é erro, nunca
-// preferência fantasma/default — a página já trata erro com retry e
-// controles indisponíveis. Meio par de quiet hours legado continua
-// legível de propósito: a página o exibe como inválido e permite corrigir;
-// quem barra a gravação é o portão de escrita acima.
+// Fronteira de leitura (289B + 313B): RPC sem linha (null) ou malformada
+// é erro, nunca preferência fantasma/default — booleano como string ou
+// ausente, silêncio pela metade e dias fora do conjunto não são estado
+// salvo; adotá-los pintava toggles falsos e o salvar seguinte gravava
+// por cima. Consumidores já têm erro/retry e preservam a tela.
 function toPreferences(data: unknown): NotificationPreferences {
   const invalid = () =>
-    new Error("Invalid notification preferences response from database");
+    new Error("Invalid notification preferences — Resposta inválida ao carregar preferências de notificação");
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw invalid();
   }
@@ -176,12 +176,10 @@ function toPreferences(data: unknown): NotificationPreferences {
 
   if (
     typeof row.frequency !== "string" ||
-    !isNotificationFrequency(row.frequency)
+    !isNotificationFrequency(row.frequency) ||
+    row.transactional_enabled !== true
   ) {
-    throw new Error("Invalid notification preference frequency from database");
-  }
-  if (row.transactional_enabled !== true) {
-    throw new Error("Transactional notification preference invariant violated");
+    throw invalid();
   }
   for (const field of BOOLEAN_ROW_FIELDS) {
     if (typeof row[field] !== "boolean") throw invalid();
@@ -195,6 +193,23 @@ function toPreferences(data: unknown): NotificationPreferences {
   ) {
     throw invalid();
   }
+
+  const quietStart = row.quiet_hours_start;
+  const quietEnd = row.quiet_hours_end;
+  const quietPairValid =
+    (quietStart === null && quietEnd === null) ||
+    (isQuietHoursTime(quietStart) && isQuietHoursTime(quietEnd));
+  const quietDays = row.quiet_hours_days;
+  const quietDaysValid =
+    quietDays === null ||
+    (Array.isArray(quietDays) &&
+      quietDays.length >= 1 &&
+      quietDays.length <= 7 &&
+      quietDays.every(
+        (day) => Number.isInteger(day) && day >= 1 && day <= 7,
+      ) &&
+      new Set(quietDays).size === quietDays.length);
+  if (!quietPairValid || !quietDaysValid) throw invalid();
 
   return {
     email_enabled: row.email_enabled as boolean,
@@ -282,10 +297,27 @@ class NotificationPreferencesServiceClass {
   private async patch(
     args: PatchPreferencesArgs,
   ): Promise<NotificationPreferences> {
-    assertNotificationPreferencesWrite(args);
+    // Onda 332B: limpar o horário de silêncio (par nulo) com nenhum dia
+    // selecionado é um estado alcançável na página — desmarcar todos os
+    // dias e depois apagar início/fim esconde o seletor de dias, então o
+    // `[]` residual não tem como ser corrigido e derrubava todo salvamento
+    // no portão de escrita. Sem horário ativo os dias não significam nada:
+    // omitir o campo em vez de recusar. Com horário ativo, `[]` continua
+    // inválido no assert abaixo.
+    const clearingQuietHours =
+      args.p_quiet_hours_set === true &&
+      args.p_quiet_hours_start == null &&
+      args.p_quiet_hours_end == null;
+    const normalizedArgs: PatchPreferencesArgs =
+      clearingQuietHours &&
+      Array.isArray(args.p_quiet_hours_days) &&
+      args.p_quiet_hours_days.length === 0
+        ? { ...args, p_quiet_hours_days: undefined }
+        : args;
+    assertNotificationPreferencesWrite(normalizedArgs);
     const { data, error } = await supabase.rpc(
       "patch_current_notification_preferences",
-      args,
+      normalizedArgs,
     );
     if (error) throw error;
     return toPreferences(data);

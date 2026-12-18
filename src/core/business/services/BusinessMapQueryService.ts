@@ -82,13 +82,42 @@ interface BusinessMapRow {
 }
 
 function validateBounds(bounds: BusinessGeoBounds): void {
+  // Território só provado em WGS84: bounds fora da faixa não são
+  // "nenhuma empresa aqui" — são erro, e erro nunca vira vazio.
+  if (!Array.isArray(bounds) || bounds.length !== 4) {
+    throw new Error("BusinessMapQueryService requires proven WGS84 bounds");
+  }
   const [west, south, east, north] = bounds;
-  if (![west, south, east, north].every(Number.isFinite)) {
-    throw new Error("BusinessMapQueryService requires finite bounds");
+  if (
+    ![west, south, east, north].every(
+      (value) => typeof value === "number" && Number.isFinite(value),
+    ) ||
+    west < -180 ||
+    east > 180 ||
+    south < -90 ||
+    north > 90
+  ) {
+    throw new Error("BusinessMapQueryService requires proven WGS84 bounds");
   }
   if (west >= east || south >= north) {
     throw new Error("BusinessMapQueryService received inverted bounds");
   }
+}
+
+function isProvenWgs84Coordinate(
+  latitude: unknown,
+  longitude: unknown,
+): latitude is number {
+  return (
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
 }
 
 function normalizeLimit(value: number | undefined): number {
@@ -108,10 +137,10 @@ class BusinessMapQueryService {
     options: { territoryFilter?: TerritoryFilter; limit?: number } = {},
   ): Promise<BusinessMapBoundsResult> {
     const { territoryFilter } = options;
+    validateBounds(bounds);
     if (territoryFilter?.scope === "none") return { businesses: [], truncated: false };
 
     try {
-      validateBounds(bounds);
       const [west, south, east, north] = bounds;
       const limit = normalizeLimit(options.limit);
 
@@ -137,11 +166,14 @@ class BusinessMapQueryService {
 
       const { data, error } = await query;
       if (error) throw error;
+      if (!Array.isArray(data)) {
+        throw new Error("BusinessMapQueryService received a non-array payload");
+      }
 
-      const rows = data ?? [];
+      const rows = data;
       const truncated = rows.length > limit;
       const businesses = rows.slice(0, limit).flatMap((row) => {
-        if (row.latitude == null || row.longitude == null) return [];
+        if (!isProvenWgs84Coordinate(row.latitude, row.longitude)) return [];
 
         const geographicPath = firstLocation(row.location)?.geographic_path ?? null;
         if (!row.slug || !geographicPath) return [];

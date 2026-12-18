@@ -130,18 +130,18 @@ describe("MessagingInboxScreen cursor pagination (onda 279)", () => {
 
     expect(await screen.findByText("Conversa t-1")).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Carregar mais conversas" }),
+      screen.getByRole("button", { name: /carregar mais conversas/i }),
     );
 
     // Erro ≠ vazio: lista preservada, cursor preservado para o retry.
     expect(
       await screen.findByRole("alert"),
-    ).toHaveTextContent("Não foi possível carregar mais conversas.");
+    ).toHaveTextContent(/Não foi possível carregar conversas anteriores/);
     expect(screen.getByText("Conversa t-2")).toBeInTheDocument();
     expect(screen.queryByText("Conversa t-0")).not.toBeInTheDocument();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Tentar carregar mais conversas" }),
+      screen.getByRole("button", { name: /carregar mais conversas/i }),
     );
     expect(await screen.findByText("Conversa t-0")).toBeInTheDocument();
     expect(screen.getAllByText("Conversa t-1")).toHaveLength(1);

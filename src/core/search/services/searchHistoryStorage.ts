@@ -10,6 +10,7 @@
  */
 import type { SearchHistoryScope } from "@/core/search/contracts";
 import { logger } from "@/shared/utils/logger";
+import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 
 export const SEARCH_HISTORY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SEARCH_HISTORY_MAX_TERMS = 10;
@@ -74,7 +75,14 @@ function readEntries(scope: SearchHistoryScope, now: number): SearchHistoryEntry
     }
     const term = item.term.trim().replace(/\s+/g, " ");
     const age = now - item.savedAt;
-    if (term.length < 2 || age < 0 || age > SEARCH_HISTORY_TTL_MS) {
+    // Termo impesquisável ("%%%", "___") o SSOT reduz a "": nenhum bucket
+    // pode casá-lo, não vira "busca recente" (333B).
+    if (
+      term.length < 2 ||
+      !sanitizeForILike(term) ||
+      age < 0 ||
+      age > SEARCH_HISTORY_TTL_MS
+    ) {
       dropped = true;
       continue;
     }
@@ -114,7 +122,7 @@ export function saveSearchHistory(
 ): void {
   try {
     const term = query.trim().replace(/\s+/g, " ");
-    if (term.length < 2) return;
+    if (term.length < 2 || !sanitizeForILike(term)) return;
     const dedupeKey = historyDedupeKey(term);
     const entries = [
       { term, savedAt: now },

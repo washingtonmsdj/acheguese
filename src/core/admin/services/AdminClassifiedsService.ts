@@ -13,7 +13,7 @@ import { CLASSIFIED_STATUS } from "@/core/classifieds/constants/statuses";
 import { toClassifiedUpdate } from "@/core/classifieds/services/classifieds.write-model";
 import type { UpdateClassifiedInput } from "@/core/classifieds/services/types";
 import { profileService } from "@/core/profiles/services/ProfileService";
-import { buildSafeILikePattern } from "@/shared/utils/sqlSanitization";
+import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 
 export interface AdminClassifiedData {
   [key: string]: unknown;
@@ -501,6 +501,15 @@ class AdminClassifiedsServiceClass {
       const limit = Math.max(1, Math.min(Math.floor(options.limit || 20), 100));
       const offset = (page - 1) * limit;
 
+      const searchFilter = options.search?.trim()
+        ? buildSafeOrILikeFilter(["title", "description"], options.search)
+        : null;
+      // Termo informado mas impesquisável (ex.: "%%%") falha fechado:
+      // listar todos afirmaria um casamento que não houve.
+      if (options.search?.trim() && !searchFilter) {
+        return { data: [], total: 0, page, totalPages: 0 };
+      }
+
       let query = supabase
         .from("classifieds")
         .select(
@@ -523,12 +532,10 @@ class AdminClassifiedsServiceClass {
         query = query.eq("status", options.status);
       }
 
-      // Aplica busca se fornecida
-      if (options.search) {
-        const searchPattern = buildSafeILikePattern(options.search);
-        if (searchPattern) {
-          query = query.ilike("title", searchPattern);
-        }
+      // Busca via SSOT (título+descrição, variante acento-insensível;
+      // multi-termo herdado do SSOT na fusão).
+      if (searchFilter) {
+        query = query.or(searchFilter);
       }
 
       if (options.categoryId) {

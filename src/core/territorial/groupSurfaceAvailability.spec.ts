@@ -77,3 +77,54 @@ describe("aggregateGroupSurfaceAvailability", () => {
     });
   });
 });
+
+describe("aggregateGroupSurfaceAvailability — cobertura nao comprovada (onda 323B)", () => {
+  it("resultado faltante nao vira full", () => {
+    expect(
+      aggregateGroupSurfaceAvailability(
+        "group-1",
+        [ModuleKey.BUSINESS, ModuleKey.SERVICES],
+        [result(ModuleKey.BUSINESS, ["a", "b", "c"], 3)],
+      ),
+    ).toMatchObject({ availability: "partial", active_module_members: 3 });
+  });
+
+  it("resultado de outro grupo nao entra na uniao nem comprova full", () => {
+    const foreign = { ...result(ModuleKey.SERVICES, ["c"], 3), group_id: "group-2" };
+    expect(
+      aggregateGroupSurfaceAvailability(
+        "group-1",
+        [ModuleKey.BUSINESS, ModuleKey.SERVICES],
+        [result(ModuleKey.BUSINESS, ["a", "b"], 3), foreign],
+      ),
+    ).toMatchObject({
+      availability: "partial",
+      active_member_ids: ["a", "b"],
+    });
+  });
+
+  it("totais divergentes ou invalidos nao comprovam full; ids em branco sao descartados", () => {
+    expect(
+      aggregateGroupSurfaceAvailability(
+        "group-1",
+        [ModuleKey.BUSINESS, ModuleKey.SERVICES],
+        [
+          result(ModuleKey.BUSINESS, ["a", "b"], 2),
+          result(ModuleKey.SERVICES, ["a", "b"], 3),
+        ],
+      ).availability,
+    ).toBe("partial");
+
+    const invalidTotal = {
+      ...result(ModuleKey.BUSINESS, ["a", " ", "a"], 2),
+      total_active_members: Number.NaN,
+    };
+    expect(
+      aggregateGroupSurfaceAvailability(
+        "group-1",
+        [ModuleKey.BUSINESS],
+        [invalidTotal],
+      ),
+    ).toMatchObject({ availability: "partial", active_member_ids: ["a"] });
+  });
+});

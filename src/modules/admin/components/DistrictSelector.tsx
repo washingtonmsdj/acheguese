@@ -18,6 +18,7 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { Search, MapPin, Loader2 } from 'lucide-react';
 import { useCities, useDistricts } from '../hooks/useLocationOptions';
+import { matchesNearbySearch } from '@/core/nearby/utils/nearbySearch';
 
 interface DistrictSelectorProps {
   anchorCityId: string;
@@ -44,9 +45,7 @@ export function DistrictSelector({
   const { data: districts = [], isLoading: loadingDistricts } = useDistricts(anchorCityId || undefined);
 
   const filtered = districts.filter((d) => {
-    const matchesSearch =
-      d.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      d.slug.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = matchesNearbySearch(`${d.name} ${d.slug}`, searchTerm);
 
     if (showOnlySelected) {
       return matchesSearch && selectedDistricts.includes(d.id);

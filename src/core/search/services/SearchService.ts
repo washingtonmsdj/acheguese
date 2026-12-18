@@ -60,6 +60,16 @@ function throwIfAborted(signal?: AbortSignal): void {
     : new DOMException("Search aborted", "AbortError");
 }
 
+/** Chave de dedupe do histórico: caixa, acento e espaço não duplicam termo. */
+function historyDedupeKey(term: string): string {
+  return term
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 const SEARCH_SUGGESTIONS_BY_BUCKET = {
   communities: ["comunidade pituba"],
   businesses: ["restaurantes", "salao de beleza", "pet shop", "farmacia"],
@@ -326,11 +336,17 @@ export class SearchService {
 
   static getSearchSuggestions(
     providerBuckets: readonly SearchBucket[] = [],
+    excludeTerms: readonly string[] = [],
   ): string[] {
     const authorizedBuckets = new Set(providerBuckets);
+    // Sugestão não duplica termo já exibido no histórico (mesma chave
+    // de dedupe: caixa, acento e espaço não diferenciam).
+    const excludedKeys = new Set(excludeTerms.map(historyDedupeKey));
     return SEARCH_SUGGESTION_BUCKET_ORDER.flatMap((bucket) =>
       authorizedBuckets.has(bucket)
-        ? [...getSearchSuggestionsForBucket(bucket)]
+        ? getSearchSuggestionsForBucket(bucket).filter(
+            (suggestion) => !excludedKeys.has(historyDedupeKey(suggestion)),
+          )
         : [],
     );
   }

@@ -854,15 +854,14 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
     const allMarkers = React.useMemo(() => {
       const result = [...filteredMarkers];
       if (userLocationMarker?.enabled && userLocation) {
-        result.push(
-          createUserLocationMarker(
-            {
-              latitude: userLocation.latitude,
-              longitude: userLocation.longitude,
-            },
-            userLocationMarker.label,
-          ),
+        const userMarker = createUserLocationMarker(
+          {
+            latitude: userLocation.latitude,
+            longitude: userLocation.longitude,
+          },
+          userLocationMarker.label,
         );
+        if (userMarker) result.push(userMarker);
       }
       return result;
     }, [filteredMarkers, userLocationMarker, userLocation]);
@@ -894,12 +893,13 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
           if (!normalized) return [];
           const [safeLat, safeLng] = normalized;
 
-          // É um cluster
-          return [createClusterRenderMarker(
+          // É um cluster (contagem não provada não vira marcador "0 itens")
+          const clusterMarker = createClusterRenderMarker(
             cluster.id,
             cluster.properties.point_count ?? 0,
             [safeLng, safeLat],
-          )];
+          );
+          return clusterMarker ? [clusterMarker] : [];
         }
 
         return cluster.properties.marker ? [cluster.properties.marker] : [];

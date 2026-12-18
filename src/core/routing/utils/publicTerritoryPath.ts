@@ -1,6 +1,8 @@
 import { APP_MODULE_SLUGS } from "@/shared/config/moduleSlugs";
+import { getStateByCode } from "@/core/location/data/brazilianStates";
 import { TERRITORIAL_ROUTE_STATIC_SEGMENTS } from "@/core/routing/config/territorialRoutePatterns";
 import { isCommunityRouteSuffixSegment } from "@/core/routing/utils/territoryUrls";
+import { isValidSlug } from "@/shared/validation/validators/common.validators";
 
 type ParsedPublicTerritoryPath = {
   state?: string;
@@ -20,26 +22,37 @@ const CITY_LEVEL_STATIC_SEGMENT_SET = new Set<string>([
 export function isCommunityTerritoryStaticSegment(
   segment: string | undefined,
 ): boolean {
-  return Boolean(
-    segment &&
-      (TERRITORIAL_MODULE_SEGMENT_SET.has(segment) ||
-        isCommunityRouteSuffixSegment(segment)),
+  if (!segment) return false;
+  const normalized = segment.toLowerCase();
+  return (
+    TERRITORIAL_MODULE_SEGMENT_SET.has(normalized) ||
+    isCommunityRouteSuffixSegment(normalized)
   );
 }
 
-function isStateSegment(value: string | undefined): boolean {
-  return Boolean(value && /^[a-z]{2}$/i.test(value));
-}
-
+/**
+ * Fail-closed: só território provado sai daqui — UF real (SSOT
+ * brazilianStates) e cidade/território como slugs canônicos (SSOT
+ * isValidSlug, minúsculos). UF inventada (`/xx/...`), cidade ou território
+ * fora do formato de slug nunca viram território afirmado para sidebar,
+ * navegação, shell territorial ou resolução de URL; caixa alta é
+ * canonicalizada para a forma pública minúscula, e módulo em caixa alta
+ * continua módulo, não território.
+ */
 export function parsePublicTerritoryPath(
   pathname: string,
 ): ParsedPublicTerritoryPath {
-  const parts = pathname.split("/").filter(Boolean);
-  if (!isStateSegment(parts[0]) || !parts[1]) return {};
+  if (typeof pathname !== "string") return {};
 
-  const state = parts[0];
-  const city = parts[1];
-  const third = parts[2];
+  const parts = pathname
+    .split("/")
+    .filter(Boolean)
+    .map((part) => part.toLowerCase());
+  const [state, city, third] = parts;
+
+  if (!state || !getStateByCode(state) || !city || !isValidSlug(city)) {
+    return {};
+  }
 
   if (
     !third ||
@@ -48,6 +61,8 @@ export function parsePublicTerritoryPath(
   ) {
     return { state, city, territorySlug: undefined };
   }
+
+  if (!isValidSlug(third)) return {};
 
   return { state, city, territorySlug: third };
 }

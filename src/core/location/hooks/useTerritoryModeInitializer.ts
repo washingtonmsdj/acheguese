@@ -24,7 +24,8 @@ import { useUserTerritory } from './useUserTerritory';
 import { TerritoryModeManager } from '../services/TerritoryModeManager';
 
 export function useTerritoryModeInitializer() {
-  const { hasHome, homeDistrict, homeCity, loading } = useUserTerritory();
+  const { hasHome, homeDistrict, homeCity, loading, error } =
+    useUserTerritory();
   const { territoryMode, setTerritoryMode } = useActiveTerritory();
   const location = useLocation();
   const initializedRef = useRef(false);
@@ -33,6 +34,8 @@ export function useTerritoryModeInitializer() {
   // Inicializa o modo territorial apenas uma vez por sessao autenticada.
   useEffect(() => {
     if (loading) return;
+    // Read failure proves nothing about home: never demote to visitor.
+    if (error && !hasHome) return;
 
     if (!hasHome) {
       if (territoryMode !== null) {
@@ -49,7 +52,7 @@ export function useTerritoryModeInitializer() {
       setTerritoryMode(initialMode);
       initializedRef.current = true;
     }
-  }, [hasHome, territoryMode, setTerritoryMode, loading]);
+  }, [hasHome, territoryMode, setTerritoryMode, loading, error]);
 
   // Modo bairro em outro bairro alterna para modo cidade.
   useEffect(() => {
@@ -72,10 +75,10 @@ export function useTerritoryModeInitializer() {
   }, [location.pathname, territoryMode, homeDistrict, homeCity, hasHome, loading, setTerritoryMode]);
 
   useEffect(() => {
-    if (!hasHome && initializedRef.current) {
+    if (!hasHome && !error && initializedRef.current) {
       logger.debug('[TerritoryModeInit] Logout detectado, resetando inicializacao');
       initializedRef.current = false;
       lastPathnameRef.current = '';
     }
-  }, [hasHome]);
+  }, [hasHome, error]);
 }

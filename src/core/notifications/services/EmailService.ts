@@ -20,6 +20,8 @@ import {
 } from '../utils/pushRetryAfter';
 import { buildPublicAbsoluteUrl } from '@/shared/config/publicAppOrigin';
 import { ACCOUNT_PATHS } from '@/core/routing/config/account';
+import { isValidUUID } from '@/shared/utils/validation';
+import { isSessionOwner } from '../utils/sessionOwner';
 
 export interface EmailTemplate {
   subject: string;
@@ -51,6 +53,15 @@ export interface EmailLog {
 export interface EmailDeliveryReceipt {
   success: true;
   emailId: string;
+}
+
+/** Janela do histórico de e-mails exibida na conta. */
+export const EMAIL_LOGS_PAGE_SIZE = 50;
+
+export interface EmailLogsPage {
+  logs: EmailLog[];
+  /** Há registros anteriores fora da janela — truncamento nunca silencioso. */
+  hasMore: boolean;
 }
 
 /**
@@ -178,6 +189,11 @@ export class EmailService {
    * receipt from the Edge Function. Any non-2xx or malformed 2xx response fails.
    */
   static async sendEmail(params: SendEmailParams): Promise<EmailDeliveryReceipt> {
+    if (!(await isSessionOwner(params.userId))) {
+      logger.error('Email delivery owner mismatch', { userId: params.userId });
+      throw new EmailDeliveryError('Nao foi possivel enviar o email.');
+    }
+
     const { data, error } = await supabase.functions.invoke('send-email', {
       body: {
         to: params.to,
@@ -324,13 +340,16 @@ export class EmailService {
     });
   }
 
-  static async getEmailLogs(userId: string): Promise<EmailLog[]> {
+  static async getEmailLogsPage(userId: string): Promise<EmailLogsPage> {
+    // Sonda uma linha além da janela: sem ela, "50 registros" é
+    // indistinguível de histórico truncado e a UI chamava a janela de
+    // total. A linha extra nunca é exibida, só prova que há anteriores.
     const { data, error } = await supabase
       .from('email_logs')
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(EMAIL_LOGS_PAGE_SIZE + 1);
 
     if (error) {
       logger.error('Error fetching email logs:', error);
@@ -339,12 +358,33 @@ export class EmailService {
 
     // Payload nulo nao e historico vazio: select legitimo devolve [];
     // null sem erro e resposta invalida e sobe como erro (onda 292B).
-    if (!data) {
+    if (!Array.isArray(data)) {
       const invalid = new Error("Resposta inválida ao carregar histórico de e-mails");
       logger.error('Error fetching email logs:', invalid);
       throw invalid;
     }
-    return data as EmailLog[];
+    // Amarra de dono (onda 312B): log de outra conta (ou sem dono/id
+    // válido) não entra no histórico desta conta; é erro, não dado.
+    if (
+      !(data as EmailLog[]).every(
+        (row) =>
+          typeof row?.user_id === 'string' &&
+          row.user_id.toLowerCase() === userId.toLowerCase() &&
+          isValidUUID(row.id),
+      )
+    ) {
+      logger.error('Email log list owner binding mismatch');
+      throw new Error('Resposta inválida ao carregar histórico de e-mails.');
+    }
+    const rows = data as EmailLog[];
+    return {
+      logs: rows.slice(0, EMAIL_LOGS_PAGE_SIZE),
+      hasMore: rows.length > EMAIL_LOGS_PAGE_SIZE,
+    };
+  }
+
+  static async getEmailLogs(userId: string): Promise<EmailLog[]> {
+    return (await this.getEmailLogsPage(userId)).logs;
   }
 
   private static getWelcomeEmailTemplate(name: string): EmailTemplate {

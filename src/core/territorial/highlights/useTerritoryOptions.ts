@@ -4,6 +4,11 @@
  * Carrega dinamicamente os territorios disponiveis para selecao no admin:
  * - Territorial groups ativos
  * - Bairros ativos da cidade ancora
+ *
+ * Fail-closed: cidade âncora não resolvida/provada é ERRO (nunca lista
+ * vazia afirmando "nenhum território"); localidade/grupo malformado ou
+ * duplicado ambíguo reprova a leitura inteira em vez de virar opção.
+ * Vazio só é legítimo com âncora provada e zero localidades.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +16,7 @@ import { TERRITORY_CONFIG } from "@/core/routing/config/territory";
 import { territorialGroupService } from "@/core/territorial";
 import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
 import { findSelectableLocalities } from "@/core/location/helpers/territorialResolver";
-import { LocationStatus } from "@/core/location/types";
+import { LocationStatus, LocationType } from "@/core/location/types";
 import type { HighlightTerritoryType } from "./types";
 
 export interface TerritoryOption {
@@ -20,13 +25,58 @@ export interface TerritoryOption {
   type: HighlightTerritoryType;
 }
 
-async function resolveAnchorCityId(providedAnchorCityId?: string): Promise<string | null> {
-  if (providedAnchorCityId?.trim()) return providedAnchorCityId.trim();
+function nonBlank(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function resolveAnchorCityId(providedAnchorCityId?: string): Promise<string> {
+  const provided = nonBlank(providedAnchorCityId);
+  if (provided) return provided;
 
   const locationRepo = createLocationRepository();
   const anchorCityPath = `/${TERRITORY_CONFIG.launch.country}/${TERRITORY_CONFIG.launch.state}/${TERRITORY_CONFIG.launch.city}`;
-  const anchorCity = await locationRepo.findByPath(anchorCityPath);
-  return anchorCity?.id ?? null;
+  const anchorCity: unknown = await locationRepo.findByPath(anchorCityPath);
+  const id = isRecord(anchorCity) ? nonBlank(anchorCity.id) : null;
+  if (
+    !id ||
+    !isRecord(anchorCity) ||
+    anchorCity.type !== LocationType.CITY ||
+    anchorCity.status !== LocationStatus.ACTIVE
+  ) {
+    throw new Error("Cidade âncora territorial não resolvida");
+  }
+  return id;
+}
+
+function parseDistrictOptions(value: unknown): TerritoryOption[] {
+  if (!Array.isArray(value)) {
+    throw new Error("Territórios inválidos: localidades fora do contrato");
+  }
+  const byId = new Map<string, TerritoryOption>();
+  for (const entry of value) {
+    const id = isRecord(entry) ? nonBlank(entry.id) : null;
+    const label = isRecord(entry) ? nonBlank(entry.name) : null;
+    if (
+      !id ||
+      !label ||
+      !isRecord(entry) ||
+      entry.status !== LocationStatus.ACTIVE ||
+      (entry.type !== LocationType.NEIGHBORHOOD &&
+        entry.type !== LocationType.DISTRICT)
+    ) {
+      throw new Error("Territórios inválidos: localidade não provada");
+    }
+    const existing = byId.get(id);
+    if (existing && existing.label !== label) {
+      throw new Error("Territórios inválidos: localidade duplicada ambígua");
+    }
+    byId.set(id, { ref_id: id, label, type: "location" });
+  }
+  return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 }
 
 export function useTerritoryOptions(anchorCityId?: string) {
@@ -35,22 +85,30 @@ export function useTerritoryOptions(anchorCityId?: string) {
     queryFn: async (): Promise<TerritoryOption[]> => {
       const resolvedAnchorCityId = await resolveAnchorCityId(anchorCityId);
 
-      if (!resolvedAnchorCityId) return [];
-
-      const districts = await findSelectableLocalities(resolvedAnchorCityId);
+      const districtOptions = parseDistrictOptions(
+        await findSelectableLocalities(resolvedAnchorCityId),
+      );
       const groupMap = new Map<string, TerritoryOption>();
 
       await Promise.all(
-        districts.map(async (district) => {
-          const groups = await territorialGroupService.findGroupsContainingLocation(district.id);
+        districtOptions.map(async (district) => {
+          const groups: unknown =
+            await territorialGroupService.findGroupsContainingLocation(district.ref_id);
+          if (!Array.isArray(groups)) {
+            throw new Error("Territórios inválidos: grupos fora do contrato");
+          }
           for (const group of groups) {
-            if (group.status === LocationStatus.ACTIVE && !groupMap.has(group.id)) {
-              groupMap.set(group.id, {
-                ref_id: group.id,
-                label: group.name,
-                type: "group",
-              });
+            if (!isRecord(group) || group.status !== LocationStatus.ACTIVE) continue;
+            const id = nonBlank(group.id);
+            const label = nonBlank(group.name);
+            if (!id || !label) {
+              throw new Error("Territórios inválidos: grupo ativo não provado");
             }
+            const existing = groupMap.get(id);
+            if (existing && existing.label !== label) {
+              throw new Error("Territórios inválidos: grupo duplicado ambíguo");
+            }
+            groupMap.set(id, { ref_id: id, label, type: "group" });
           }
         }),
       );
@@ -58,10 +116,6 @@ export function useTerritoryOptions(anchorCityId?: string) {
       const groupOptions = Array.from(groupMap.values()).sort((a, b) =>
         a.label.localeCompare(b.label, "pt-BR"),
       );
-
-      const districtOptions: TerritoryOption[] = districts
-        .map((district) => ({ ref_id: district.id, label: district.name, type: "location" as const }))
-        .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 
       return [...groupOptions, ...districtOptions];
     },

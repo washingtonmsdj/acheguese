@@ -32,6 +32,7 @@ import {
   buildBusinessHighlights,
   getBusinessUrl,
   getTerritoryName,
+  matchesBusinessLandingSearch,
   normalizeRealBusinessEntry,
   sortBusinesses,
 } from "@/app/features/business-landing/utils";
@@ -295,11 +296,8 @@ export default function EmpresasLandingPage({
     let result = businessesToShow;
 
     if (searchQuery.trim()) {
-      const query = searchQuery.trim().toLowerCase();
       result = result.filter((business) =>
-        [business.name, business.category, business.description]
-          .filter(Boolean)
-          .some((value) => value.toLowerCase().includes(query)),
+        matchesBusinessLandingSearch(business, searchQuery),
       );
     }
 

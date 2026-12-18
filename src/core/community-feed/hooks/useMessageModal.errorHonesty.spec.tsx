@@ -36,6 +36,7 @@ const post = {
   content: "Olá, vizinho",
   type: "discussao",
   images: [],
+  author_profile_id: "profile-2",
 } as unknown as UnifiedPost;
 
 const profile = {
@@ -51,7 +52,7 @@ describe("useMessageModal — erro nunca silencioso (onda 293B)", () => {
     vi.clearAllMocks();
     getProfileById.mockResolvedValue(profile);
     createOrGetConversation.mockResolvedValue("conv-1");
-    fetchMessages.mockResolvedValue(undefined);
+    fetchMessages.mockResolvedValue(true);
     reportConversation.mockResolvedValue(true);
   });
 

@@ -20,6 +20,18 @@ function normalizeNotificationRow(row: NotificationRow): Notification {
   return normalizeNotification(row as unknown as Record<string, unknown>);
 }
 
+const sameUuid = (a: unknown, b: string): boolean =>
+  typeof a === "string" && a.toLowerCase() === b.toLowerCase();
+
+// Contagem ausente/inválida não é zero: zero só quando o servidor confirma.
+// Fingir zero apaga o badge de não lidas (erro = vazio).
+function requireNotificationCount(count: number | null, label: string): number {
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+    throw new Error(`Resposta inválida: contagem de notificações inválida (${label})`);
+  }
+  return count;
+}
+
 export class NotificationService {
   static async getUserNotifications(filters: NotificationFilters = {}): Promise<Notification[]> {
     const user = await SessionService.getCurrentUser();
@@ -81,6 +93,19 @@ export class NotificationService {
       const invalid = new Error("Resposta inválida ao carregar notificações");
       logger.error("Error fetching notifications:", invalid);
       throw invalid;
+    }
+    // Amarra de dono (onda 312B): linha de outra conta, apagada ou sem id
+    // válido não entra na caixa ativa; divergência é erro, não dado.
+    if (
+      !data.every(
+        (row) =>
+          sameUuid(row.user_id, user.id) &&
+          row.deleted_at === null &&
+          isValidUUID(row.id),
+      )
+    ) {
+      logger.error("Notification list owner binding mismatch");
+      throw new Error("Resposta inválida ao carregar notificações.");
     }
     return data.map(normalizeNotificationRow);
   }
@@ -178,7 +203,9 @@ export class NotificationService {
 
   static async getUnreadCount(): Promise<number> {
     const user = await SessionService.getCurrentUser();
-    if (!user) return 0;
+    if (!user) {
+      throw new Error("User not authenticated");
+    }
 
     const { count, error } = await supabase
       .from("notifications")
@@ -193,20 +220,20 @@ export class NotificationService {
     }
     // Erro/ausencia de contagem nao e "nenhuma nao lida": devolver 0
     // apagaria o badge fingindo caixa vazia.
-    if (typeof count !== "number") {
-      throw new Error("Resposta inválida ao contar notificações não lidas");
-    }
-    return count;
+    return requireNotificationCount(count, "unread");
   }
 
   static async getStats(userId: string): Promise<{ total: number; unread: number }> {
     try {
       const user = await SessionService.getCurrentUser();
-      if (!user || user.id !== userId) {
-        // Sessao ausente ou de outra conta nao e "caixa vazia": devolver
-        // 0/0 zeraria o badge fingindo que nao ha notificacoes. Os metodos
-        // irmaos lancam "User not authenticated" — mesma autoridade aqui.
+      if (!user) {
+        // Sessao ausente nao e "caixa vazia": devolver 0/0 zeraria o badge
+        // fingindo que nao ha notificacoes.
         throw new Error("User not authenticated");
+      }
+      // Dono amarrado (sem caixa): stats de outra conta não viram zeros.
+      if (user.id.toLowerCase() !== userId.toLowerCase()) {
+        throw new Error("User not authenticated for requested notification stats");
       }
 
       const [totalResult, unreadResult] = await Promise.all([
@@ -226,23 +253,13 @@ export class NotificationService {
       if (totalResult.error) throw totalResult.error;
       if (unreadResult.error) throw unreadResult.error;
 
-      // Contagem ausente/invalida nao e zero (mesma regra do getUnreadCount):
-      // converter null em 0 apaga o badge sem o servidor ter dito isso.
-      if (
-        typeof totalResult.count !== "number" ||
-        !Number.isFinite(totalResult.count) ||
-        totalResult.count < 0 ||
-        typeof unreadResult.count !== "number" ||
-        !Number.isFinite(unreadResult.count) ||
-        unreadResult.count < 0
-      ) {
-        throw new Error("Resposta inválida ao contar notificações");
+      const total = requireNotificationCount(totalResult.count, "total");
+      const unread = requireNotificationCount(unreadResult.count, "unread");
+      if (unread > total) {
+        throw new Error("Resposta inválida: contagem de notificações inválida (unread > total)");
       }
 
-      return {
-        total: totalResult.count,
-        unread: unreadResult.count,
-      };
+      return { total, unread };
     } catch (error) {
       logger.error("Error getting notification stats:", error);
       throw error;
@@ -257,6 +274,18 @@ export class NotificationService {
       filterValues: { userId },
       onEvent: ({ eventType, row }) => {
         if (eventType !== "INSERT" && eventType !== "UPDATE") return;
+        // Amarra de dono na fronteira (onda 341B): o filtro do canal não é
+        // prova — evento de outra conta, sem dono ou com id inválido é
+        // ignorado, nunca entra na caixa/toast/contador do assinante.
+        if (!isValidUUID(userId) || !row || typeof row !== "object") return;
+        const record = row as Record<string, unknown>;
+        if (
+          !isValidUUID(record.id) ||
+          !isValidUUID(record.user_id) ||
+          record.user_id.toLowerCase() !== userId.toLowerCase()
+        ) {
+          return;
+        }
         callback({
           eventType,
           notification: normalizeNotificationRow(row as NotificationRow),

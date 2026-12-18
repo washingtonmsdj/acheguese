@@ -38,7 +38,12 @@ function deferred<T>() {
 }
 
 const post = (id: string) =>
-  ({ id, content: `post ${id}`, type: "recomendacao" }) as unknown as UnifiedPost;
+  ({
+    id,
+    content: `post ${id}`,
+    type: "recomendacao",
+    author_profile_id: `user-${id.slice(-1)}`,
+  }) as unknown as UnifiedPost;
 const posts = [post("post-a"), post("post-b")];
 const profile = (id: string) => ({
   id,
@@ -50,7 +55,7 @@ const profile = (id: string) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.fetchMessages.mockResolvedValue(undefined);
+  mocks.fetchMessages.mockResolvedValue(true);
   mocks.sendMessage.mockResolvedValue(true);
 });
 

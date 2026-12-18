@@ -74,6 +74,17 @@ export class TerritoryModeManager {
 
     // URL canônica: /uf/cidade/bairro/modulo (parser SSOT distingue
     // módulo de nível cidade de bairro; module-first é legado rejeitado).
+    // Segmento territorial fora da forma canônica (ex.: maiúsculas) não
+    // é URL canônica: builders normalizam entrada, mas navegar para
+    // /Pituba não força modo — quem canonicaliza é o roteador.
+    const rawSegments = pathname.split('/').filter(Boolean);
+    if (
+      rawSegments
+        .slice(0, 3)
+        .some((segment) => segment !== segment.toLowerCase())
+    ) {
+      return false;
+    }
     const url = proveTerritory(parsePublicTerritoryPath(pathname));
     if (!url?.territorySlug) return false;
 

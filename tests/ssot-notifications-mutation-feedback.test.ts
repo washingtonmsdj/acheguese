@@ -23,8 +23,14 @@ describe("notifications mutation feedback SSOT", () => {
   });
 
   it("does not swallow inbox mutation failures", () => {
+    // Estado de mutação amarrado ao dono (325B): o erro existe e só é
+    // publicado para a conta que executou a ação.
+    expect(center).toContain("mutationError: string | null;");
     expect(center).toContain(
-      "const [mutationError, setMutationError] = useState<string | null>(null);",
+      "mutationState.ownerUserId === ownerUserId",
+    );
+    expect(center).toContain(
+      "if (actionOwnerUserId !== activeOwnerRef.current) return;",
     );
     expect(center).toContain("const updatedCount = await markAllAsRead();");
     expect(center).toContain("if (updatedCount === null)");

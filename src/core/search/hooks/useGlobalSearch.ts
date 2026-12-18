@@ -37,18 +37,25 @@ export function useGlobalSearch(
     setHistory(SearchService.getSearchHistory(historyScope));
   }, [historyScope]);
 
+  // Histórico só registra busca executável: com a busca desabilitada
+  // (território resolvendo) ou sem bucket autorizado, nenhum provider
+  // roda — gravar afirmaria uma busca que não houve. Ao habilitar, o
+  // efeito redispara e o termo atual é registrado.
+  const canRecordHistory =
+    (options.enabled ?? true) && providerBuckets.length > 0;
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const normalizedQuery = query.trim();
       setDebouncedQuery(normalizedQuery);
-      if (normalizedQuery.length < 2) return;
+      if (normalizedQuery.length < 2 || !canRecordHistory) return;
 
       SearchService.saveSearchHistory(normalizedQuery, historyScope);
       setHistory(SearchService.getSearchHistory(historyScope));
     }, 300);
 
     return () => window.clearTimeout(timer);
-  }, [historyScope, query]);
+  }, [canRecordHistory, historyScope, query]);
 
   const {
     data: results,
@@ -71,7 +78,10 @@ export function useGlobalSearch(
     staleTime: 5 * 60 * 1000,
   });
 
-  const suggestions = SearchService.getSearchSuggestions(providerBuckets);
+  const suggestions = SearchService.getSearchSuggestions(
+    providerBuckets,
+    history,
+  );
 
   const clearQuery = useCallback(() => {
     setQuery("");

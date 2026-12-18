@@ -41,6 +41,7 @@ import {
   TableRow,
 } from "@/shared/components/ui/table";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { matchesHotspotSearch } from "./AdminMapa.search";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -93,21 +94,6 @@ function providerBadge(status: "official" | "compatibility" | "attention") {
     return <Badge className="bg-orange-500 hover:bg-orange-500">Compatibilidade</Badge>;
   }
   return <Badge variant="destructive">Atencao</Badge>;
-}
-
-function matchesHotspotSearch(hotspot: AdminMapGovernanceHotspot, search: string) {
-  if (!search.trim()) return true;
-  const query = search.trim().toLowerCase();
-  return [
-    hotspot.name,
-    hotspot.scope,
-    hotspot.issueLabel,
-    hotspot.geographicPath,
-    hotspot.anchorCityName,
-    hotspot.coordinatesSource,
-  ]
-    .filter(Boolean)
-    .some((value) => String(value).toLowerCase().includes(query));
 }
 
 export default function AdminMapa() {

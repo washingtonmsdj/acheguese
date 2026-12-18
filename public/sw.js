@@ -1,25 +1,6 @@
-/**
- * Service Worker - Push Notifications + Caching
- *
- * Handles:
- * - Push notifications
- * - Asset caching (allowlist: somente asset publico cacheavel)
- * - Image caching (Stale-While-Revalidate)
- * - Offline fallback
- *
- * Cache runtime e allowlist, nunca denylist de rotas privadas: API,
- * navegacao (HTML), JSON arbitrario e qualquer GET fora da allowlist
- * sao network-only. Resposta com no-store/no-cache/private, status
- * diferente de 200, Set-Cookie ou request com Authorization/Range
- * jamais entra no Cache Storage (que e por origem, sem dono: serviria
- * conteudo de um usuario a outro no mesmo aparelho apos logout).
- *
- * @version 2.1.0
- */
-
-// Bump obrigatorio: o activate apaga caches fora de CACHE_NAMES, purgando
-// os caches runtime antigos que podiam conter HTML/API privado.
-const SW_VERSION = '2.1.0';
+// Service Worker: push + cache allowlist (nunca API/HTML/privado no
+// Cache Storage). Bump de SW_VERSION purga caches antigos no activate.
+const SW_VERSION = '2.1.1';
 const IS_LOCALHOST =
   self.location.hostname === 'localhost' ||
   self.location.hostname === '127.0.0.1' ||
@@ -57,8 +38,6 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAMES.static)
       .then((cache) =>
-        // addAll e atomico: um asset 404 derrubava todo o precache
-        // (inclusive o fallback offline). Cada asset falha sozinho.
         Promise.allSettled(STATIC_ASSETS.map((asset) => cache.add(asset)))
       )
       .then(() => self.skipWaiting())
@@ -99,36 +78,79 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-self.addEventListener('push', (event) => {
-  console.log('[SW] Push received:', event);
+let pushSequence = 0;
 
-  if (!event.data) {
-    console.log('[SW] Push event has no data');
-    return;
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sameOriginAsset(value, fallback) {
+  return typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : fallback;
+}
+
+function resolvePushTag(payload, data) {
+  if (typeof payload.tag === 'string' && payload.tag.trim()) {
+    return { tag: payload.tag, renotify: true };
   }
+  const identity = [data.notificationId, data.conversationId, data.threadId, data.id].find(
+    (value) => typeof value === 'string' && value.trim(),
+  );
+  if (identity) {
+    const scope = typeof data.type === 'string' && data.type.trim() ? data.type : 'notification';
+    return { tag: `${scope}:${identity}`, renotify: true };
+  }
+  pushSequence += 1;
+  return { tag: `push:${Date.now()}:${pushSequence}`, renotify: false };
+}
 
-  try {
-    const data = event.data.json();
-    console.log('[SW] Push data:', data);
+function buildPushNotification(payload) {
+  const data = isPlainObject(payload.data) ? payload.data : {};
+  const { tag, renotify } = resolvePushTag(payload, data);
+  const actions = Array.isArray(payload.actions)
+    ? payload.actions
+        .filter(
+          (action) =>
+            isPlainObject(action) &&
+            typeof action.action === 'string' &&
+            action.action.trim() &&
+            typeof action.title === 'string' &&
+            action.title.trim(),
+        )
+        .map((action) => ({ action: action.action, title: action.title }))
+    : [];
 
-    const title = data.title || 'Nova Notificação';
-    const options = {
-      body: data.body || '',
-      icon: data.icon || '/icon-192x192.png',
-      badge: data.badge || '/badge-72x72.png',
-      image: data.image,
-      data: data.data || {},
-      tag: data.tag || 'default',
-      requireInteraction: data.requireInteraction || false,
-      actions: data.actions || [],
+  return {
+    title:
+      typeof payload.title === 'string' && payload.title.trim()
+        ? payload.title
+        : 'Nova Notificação',
+    options: {
+      body: typeof payload.body === 'string' ? payload.body : '',
+      icon: sameOriginAsset(payload.icon, '/icon-192x192.png'),
+      badge: sameOriginAsset(payload.badge, '/badge-72x72.png'),
+      image: sameOriginAsset(payload.image, undefined),
+      data,
+      tag,
+      renotify,
+      requireInteraction: payload.requireInteraction === true,
+      actions,
       vibrate: [200, 100, 200],
       timestamp: Date.now(),
-    };
+    },
+  };
+}
 
-    event.waitUntil(self.registration.showNotification(title, options));
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    const parsed = event.data ? event.data.json() : null;
+    if (isPlainObject(parsed)) payload = parsed;
   } catch (error) {
     console.error('[SW] Error processing push:', error);
   }
+
+  const { title, options } = buildPushNotification(payload);
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -138,22 +160,27 @@ self.addEventListener('notificationclick', (event) => {
   if (event.action) {
     console.log('[SW] Action clicked:', event.action);
     const actionUrl = getActionUrl(event.action, event.notification.data);
-    if (actionUrl) event.waitUntil(clients.openWindow(actionUrl));
+    if (actionUrl) event.waitUntil(openOrFocusNotificationUrl(actionUrl));
     return;
   }
 
   const urlToOpen = getNotificationUrl(event.notification.data);
 
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        for (const client of clientList) {
-          if (client.url === urlToOpen && 'focus' in client) return client.focus();
-        }
-        if (clients.openWindow) return clients.openWindow(urlToOpen);
-      })
-  );
+  event.waitUntil(openOrFocusNotificationUrl(urlToOpen));
 });
+
+async function openOrFocusNotificationUrl(urlToOpen) {
+  const targetUrl = new URL(urlToOpen, self.location.origin).href;
+  const clientList = await clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  });
+  for (const client of clientList) {
+    if (client.url === targetUrl && 'focus' in client) return client.focus();
+  }
+  if (clients.openWindow) return clients.openWindow(urlToOpen);
+  return undefined;
+}
 
 self.addEventListener('notificationclose', (event) => {
   console.log('[SW] Notification closed:', event);
@@ -163,12 +190,6 @@ self.addEventListener('notificationclose', (event) => {
   }
 });
 
-/**
- * Bloco gerado do SSOT `src/shared/utils/internalPathSafety.ts` — NÃO
- * editar à mão. A região marcada é cópia verbatim do módulo (o SW é
- * standalone e não importa de `src/`); drift é barrado por
- * `tests/architecture/service-worker-notification-url.test.ts`.
- */
 // <sw-shared:internal-path-safety>
 const ENCODED_PATH_SEPARATOR_REGEX = /%(?:25)*(?:2f|5c)/i;
 
@@ -203,48 +224,49 @@ function hasControlCharacters(input) {
 }
 // </sw-shared:internal-path-safety>
 
-/**
- * Espelho de `INPUT_VALIDATION.MAX_URL_LENGTH`
- * (`src/shared/config/security.config.ts`); igualdade barrada pelo
- * mesmo teste de arquitetura, nunca divergir à mão.
- */
 const MAX_NOTIFICATION_URL_LENGTH = 2048;
 
-/**
- * Push é superfície de confiança e nunca abre destino externo — nem
- * https legítimo (externo continua só na inbox, onde o usuário vê o
- * destino). Resolve qualquer `data.url`/ação do payload para um caminho
- * interno seguro da própria origem, ou para o fallback interno:
- * - string de 1..MAX_NOTIFICATION_URL_LENGTH, sem controle e sem
- *   espaço nas bordas (payload não ganha trim-e-aceita);
- * - caminho começando com "/" precisa passar no predicado SSOT
- *   `isSafeInternalPath` (barra `//host`, `/\host`, `/%2f`, `/%5c`,
- *   `/%252f` no pathname);
- * - absoluto só é aceito se https da própria origem, reconstruído só
- *   com pathname+search+hash (descarta userinfo/host) e revalidado;
- * - qualquer outra coisa (`http:`, `javascript:`, `data:`, `mailto:`,
- *   `#hash`, relativo sem barra, outra origem, não-string) é fallback;
- * - por fim o gate de rota pausada sobre o pathname normalizado.
- * Retorna URL absoluta da própria origem: `clients.openWindow` e a
- * comparação de foco do `notificationclick` usam a mesma forma.
- */
+const ENCODED_PATH_SEPARATOR_PATTERN = /%(?:25)*(?:2f|5c)/i;
 
-/**
- * Push payloads can outlive a product release. Messaging and Notifications are
- * horizontal platform capabilities and must remain reachable independently of
- * product verticals. Destinations owned by paused product modules fail closed
- * to the active Notifications inbox instead of reopening those modules.
- *
- * A service worker cannot import the TypeScript lifecycle SSOT
- * (src/app/config/productModuleRegistry.ts via lifecycleRegistry/launchScope),
- * so this pattern mirrors it: business, gastronomy, services and events are
- * active and intentionally absent; every segment below belongs to a paused
- * module (community, classifieds, touristPoints, education, jobs,
- * communication, mobility, coupons, gamification, publicAnalytics,
- * communityAlerts/Issues/LostFound/Communication and billing).
- * /perfil/familia is the paused familySafety surface; the profiles
- * capability itself stays active, so only that subroute fails closed.
- */
+function canonicalizeNotificationPathname(pathname) {
+  if (
+    pathname.startsWith('//') ||
+    pathname.includes('\\') ||
+    ENCODED_PATH_SEPARATOR_PATTERN.test(pathname)
+  ) {
+    return null;
+  }
+
+  const segments = [];
+  for (const rawSegment of pathname.split('/').filter(Boolean)) {
+    let decoded;
+    try {
+      decoded = decodeURIComponent(rawSegment);
+    } catch {
+      return null;
+    }
+    if (/[\u0000-\u001f\u007f/\\]/.test(decoded)) return null;
+
+    const segment = decoded.toLowerCase();
+    if (segment === '.') continue;
+    if (segment === '..') {
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  return `/${segments.join('/')}`;
+}
+
+function isPausedNotificationPathname(pathname) {
+  if (PAUSED_NOTIFICATION_ROUTE_PATTERN.test(pathname)) return true;
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments.length < 3 || !/^[a-z]{2}$/.test(segments[0])) return false;
+  return PAUSED_NOTIFICATION_ROUTE_PATTERN.test(
+    `/${segments.slice(2).join('/')}`,
+  );
+}
+
 const PAUSED_NOTIFICATION_ROUTE_PATTERN =
   /^\/(?:community|comunidade|classificados|classifieds|pontos-turisticos|tourist-points|educacao|education|vagas|jobs|oportunidades|comunicacao|communication|mobility|mobilidade|track|cupons|coupons|ranking|gamificacao|gamification|analytics|alertas|achados-perdidos|achados-e-perdidos|problemas|planos|checkout)(?:\/|$)|^\/settings\/subscription(?:\/|$)|^\/perfil\/familia(?:\/|$)/i;
 
@@ -279,7 +301,10 @@ function getLaunchSafeNotificationUrl(url, fallback = '/notificacoes') {
   }
 
   const pathname = path.split(/[?#]/, 1)[0] ?? path;
-  if (PAUSED_NOTIFICATION_ROUTE_PATTERN.test(pathname)) return fallbackUrl;
+  const canonicalPathname = canonicalizeNotificationPathname(pathname);
+  if (!canonicalPathname || isPausedNotificationPathname(canonicalPathname)) {
+    return fallbackUrl;
+  }
   return new URL(path, self.location.origin).href;
 }
 
@@ -340,28 +365,6 @@ function sendMessageToClients(message) {
     });
 }
 
-self.addEventListener('sync', (event) => {
-  console.log('[SW] Sync event:', event.tag);
-  if (event.tag === 'sync-notifications') {
-    event.waitUntil(syncNotifications());
-  }
-});
-
-async function syncNotifications() {
-  console.log('[SW] Syncing notifications...');
-}
-
-self.addEventListener('periodicsync', (event) => {
-  console.log('[SW] Periodic sync event:', event.tag);
-  if (event.tag === 'check-notifications') {
-    event.waitUntil(checkForNewNotifications());
-  }
-});
-
-async function checkForNewNotifications() {
-  console.log('[SW] Checking for new notifications...');
-}
-
 console.log(`[SW ${SW_VERSION}] Loaded`);
 
 self.addEventListener('fetch', (event) => {
@@ -382,15 +385,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Request autenticada ou parcial nunca e cacheada nem servida do cache:
-  // Authorization amarra a resposta a um usuario e Range gera 206, que o
-  // Cache Storage rejeita (cache.put lancava sem tratamento).
   if (request.headers.has('authorization') || request.headers.has('range')) {
     return;
   }
 
-  // O proprio SW nunca sai do cache: update precisa sempre vir da rede
-  // (vercel.json ja manda no-store para os dois entrypoints).
   if (url.pathname === '/sw.js' || url.pathname === '/service-worker.js') {
     return;
   }
@@ -400,25 +398,14 @@ self.addEventListener('fetch', (event) => {
   } else if (isFont(url)) {
     event.respondWith(cacheFirst(request, CACHE_NAMES.fonts));
   } else if (isHashedStaticAsset(url)) {
-    // /assets/* tem hash no nome e Cache-Control immutable: cache-first.
     event.respondWith(cacheFirst(request, CACHE_NAMES.static));
   } else if (isImage(url)) {
     event.respondWith(staleWhileRevalidate(request, CACHE_NAMES.images));
   } else if (isUnhashedStaticAsset(url) || url.pathname === '/manifest.json') {
-    // JS/CSS sem hash (/theme-init.js, /offline.js) e manifest mudam sem
-    // trocar de URL: stale-while-revalidate, nunca cache-first eterno.
     event.respondWith(staleWhileRevalidate(request, CACHE_NAMES.static));
   }
-  // Todo o resto e network-only, sem respondWith: /api/*, JSON arbitrario
-  // (/release.json), sitemap/robots e qualquer GET fora da allowlist nao
-  // entram no Cache Storage nem sao servidos dele.
 });
 
-/**
- * Unico portao de escrita no Cache Storage. Respeita o que o servidor
- * declarou (vercel.json manda no-store para HTML/SW/release.json) em vez
- * de gravar qualquer resposta ok, como o handler anterior fazia.
- */
 function isCacheableResponse(response) {
   if (!response || response.status !== 200) return false;
   if (response.type === 'opaque' || response.type === 'error') return false;
@@ -432,7 +419,6 @@ async function putCache(cache, request, response) {
   try {
     await cache.put(request, response.clone());
   } catch (error) {
-    // Quota/put rejeitado nunca quebra a resposta entregue a pagina.
     console.error('[SW] Cache put failed:', error);
   }
 }
@@ -453,13 +439,6 @@ async function cacheFirst(request, cacheName) {
   }
 }
 
-/**
- * Navegacao e network-first SEM gravar o HTML: a shell de rota privada
- * (/conta, /admin, /central) nao pode ficar no Cache Storage para ser
- * servida depois do logout. Offline, serve a shell publica precacheada
- * ('/') para o SPA bootar e aplicar os proprios gates, ou a pagina
- * offline se nem ela existir.
- */
 async function networkFirstNavigation(request) {
   try {
     return await fetch(request);

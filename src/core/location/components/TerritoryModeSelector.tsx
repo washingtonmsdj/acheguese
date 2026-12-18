@@ -14,6 +14,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
 import { MapPin, ChevronDown, Search, X, Home, Building2 } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
+import { matchesNearbySearch } from '@/core/nearby/utils/nearbySearch';
 import { useSelectorTerritories } from '../hooks/useSelectorTerritories';
 import { useUserTerritory } from '../hooks/useUserTerritory';
 import { useActiveTerritory } from '../hooks/useActiveTerritory';
@@ -153,10 +154,11 @@ export function TerritoryModeSelector({
   // Busca unificada
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return null;
-    const q = searchQuery.toLowerCase();
     const all: TerritoryButtonData[] = [];
 
-    if (homeDistrict && homeDistrict.name.toLowerCase().includes(q)) {
+    // SSOT acento/multi-termo (Perto de mim/mapa): "sao cristovao" e
+    // "cristovao sao" acham o territorio; frase crua sensivel a acento nao.
+    if (homeDistrict && matchesNearbySearch(homeDistrict.name, searchQuery)) {
       all.push({
         id: homeDistrict.id,
         name: homeDistrict.name,
@@ -165,7 +167,7 @@ export function TerritoryModeSelector({
         icon: 'home',
       });
     }
-    if (homeCity && homeCity.name.toLowerCase().includes(q)) {
+    if (homeCity && matchesNearbySearch(homeCity.name, searchQuery)) {
       all.push({
         id: homeCity.id,
         name: homeCity.name,
@@ -175,7 +177,7 @@ export function TerritoryModeSelector({
       });
     }
     availableTerritories.forEach(t => {
-      if (t.name.toLowerCase().includes(q)) all.push(t);
+      if (matchesNearbySearch(t.name, searchQuery)) all.push(t);
     });
 
     return all;

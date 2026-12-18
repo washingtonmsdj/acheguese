@@ -16,6 +16,7 @@ const hookState = vi.hoisted(() => ({
   error: null as string | null,
   fetchConversations: vi.fn(async () => undefined),
   fetchMessages: vi.fn(async () => undefined),
+  clearActiveThread: vi.fn(() => undefined),
   sendMessage: vi.fn(async () => true),
 }));
 

@@ -738,6 +738,17 @@ export async function getPublicFoodCatalog(params: {
   isOpenNow?: boolean;
   sortBy?: string;
 }): Promise<PublicGastronomyFoodItem[]> {
+  //  Busca informada mas impesquisavel ("%%%") falha fechado: vazio
+  //  sem consultar, nunca o catalogo inteiro como se tivesse casado.
+  //  O filtro dos itens usa o SSOT acento-insensivel (buildSafeOrILikeFilter),
+  //  o mesmo da busca de restaurantes e do gestor de cardapio.
+  const itemsSearchFilters = buildSafeOrILikeFilters(
+    ['name', 'description'],
+    params.searchQuery,
+  );
+  if (params.searchQuery?.trim() && itemsSearchFilters.length === 0) {
+    return [];
+  }
   try {
     //  Buscar negocios gastronomicos por territorio. O termo de busca
     //  NAO entra aqui: ele e do prato (ilike nos itens abaixo), nao do
@@ -831,15 +842,10 @@ export async function getPublicFoodCatalog(params: {
         .in('category_id', chunk)
         .eq('is_available', true);
 
-      if (params.searchQuery) {
-        // Um .or() por termo: AND entre termos, variante sem acento em
-        // cada um (onda300).
-        for (const searchFilter of buildSafeOrILikeFilters(
-          ['name', 'description'],
-          params.searchQuery,
-        )) {
-          itemsQuery = itemsQuery.or(searchFilter);
-        }
+      // Um .or() por termo: AND entre termos, variante sem acento em
+      // cada um (onda300).
+      for (const searchFilter of itemsSearchFilters) {
+        itemsQuery = itemsQuery.or(searchFilter);
       }
 
       return itemsQuery

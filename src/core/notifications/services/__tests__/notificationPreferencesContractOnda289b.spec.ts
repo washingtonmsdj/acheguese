@@ -119,14 +119,13 @@ describe("onda 289B — contrato de preferências no funil único", () => {
     });
   });
 
-  it("get() keeps a legacy half pair readable so the page can repair it", async () => {
+  it("get() rejects a legacy half pair instead of adopting it (onda 313B)", async () => {
     rpcMock.mockResolvedValue({
       data: { ...VALID_ROW, quiet_hours_end: null },
       error: null,
     });
-    await expect(NotificationPreferencesService.get()).resolves.toMatchObject({
-      quiet_hours_start: "22:00:00",
-      quiet_hours_end: null,
-    });
+    await expect(NotificationPreferencesService.get()).rejects.toThrow(
+      /Invalid notification preferences/,
+    );
   });
 });

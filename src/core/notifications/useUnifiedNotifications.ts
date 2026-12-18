@@ -16,7 +16,10 @@ import {
   type NotificationRealtimeChange,
 } from "./services/NotificationService";
 import type { NotificationCursor, NotificationFilters } from "./types";
-import { normalizeNotificationListLimit } from "./utils/notificationListLimit";
+import {
+  normalizeNotificationListLimit,
+  NOTIFICATION_LIST_LIMIT_MAX,
+} from "./utils/notificationListLimit";
 
 interface UseUnifiedNotificationsOptions {
   filters?: NotificationFilters;
@@ -28,24 +31,58 @@ interface UseUnifiedNotificationsOptions {
 
 type RealtimeChannelLike = (() => void) | { unsubscribe?: () => void };
 type NotificationPriorityKey = NonNullable<Notification["priority"]>;
+// Só contadores com fonte no servidor (getStats): recorte por tipo/prioridade
+// nunca foi semeado pela SSOT e só era incrementado/decrementado localmente —
+// número fabricado que não fecha com o total. Sem fonte, não se publica.
 type NotificationStatsState = {
   total: number;
   unread: number;
-  by_type: Record<string, number>;
-  by_priority: Record<NotificationPriorityKey, number>;
 };
 
 function createEmptyNotificationStats(): NotificationStatsState {
   return {
     total: 0,
     unread: 0,
-    by_type: {},
-    by_priority: { low: 0, medium: 0, high: 0, urgent: 0 },
   };
 }
 
 function getNotificationPriority(notification: Notification): NotificationPriorityKey {
   return notification.priority ?? "medium";
+}
+
+/**
+ * Insere evento realtime na ordem canônica da lista (a mesma do serviço:
+ * `created_at` desc, `id` desc) antes de aplicar o limite da página.
+ * INSERT atrasado/replay e UPDATE de notificação fora da página não podem
+ * saltar para o topo nem expulsar uma notificação mais nova no corte.
+ */
+function insertNotificationInOrder(
+  current: Notification[],
+  notification: Notification,
+  limit: number,
+): Notification[] {
+  if (current.some((item) => item.id === notification.id)) return current;
+  const timestamp = (item: Notification) => {
+    const parsed = Date.parse(item.created_at);
+    return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+  };
+  // Janela cheia (primeira página no limite ou páginas anteriores já
+  // carregadas): evento abaixo do item mais antigo carregado pertence a
+  // uma página ainda não buscada — não entra nem expulsa ninguém. Evento
+  // dentro/acima da janela estende a lista sem descartar o já carregado.
+  const oldestLoaded = current[current.length - 1];
+  if (
+    current.length >= limit &&
+    oldestLoaded &&
+    timestamp(notification) < timestamp(oldestLoaded)
+  ) {
+    return current;
+  }
+  return [...current, notification].sort((a, b) => {
+    const byTime = timestamp(b) - timestamp(a);
+    if (byTime !== 0) return byTime;
+    return b.id.localeCompare(a.id);
+  });
 }
 
 function notificationMatchesFilters(
@@ -97,6 +134,21 @@ export function useUnifiedNotifications(
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  // Dono do estado publicado (lista/stats/erro): na troca de conta o
+  // primeiro render da conta nova não pode exibir a caixa da anterior,
+  // nem mantê-la sob o erro se o fetch da nova falhar (onda 317B).
+  const [stateUserId, setStateUserId] = useState<string | undefined>(
+    user?.id,
+  );
+  const stateUserIdRef = useRef(stateUserId);
+  const adoptStateUser = useCallback((stateOwnerUserId: string | undefined) => {
+    stateUserIdRef.current = stateOwnerUserId;
+    setStateUserId(stateOwnerUserId);
+  }, []);
+  // Erro dos contadores é separado do erro da lista: stats indisponível
+  // não apaga a caixa carregada, e lista indisponível não descarta
+  // contadores bons (onda 349B).
+  const [statsError, setStatsError] = useState<string | null>(null);
 
   const channelRef = useRef<RealtimeChannelLike | null>(null);
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -114,12 +166,20 @@ export function useUnifiedNotifications(
     null,
   );
   const markAllInFlightRef = useRef<Promise<number | null> | null>(null);
+  // Sequência de mudanças realtime aplicadas: um fetch cujo snapshot foi
+  // tirado antes de uma delas está obsoleto e não pode publicar por cima.
+  const realtimeChangeSeqRef = useRef(0);
+  const fetchNotificationsRef = useRef<(silent?: boolean) => Promise<void>>(
+    async () => undefined,
+  );
   const filtersSignature = JSON.stringify(filters);
   const stableFilters = useMemo(
     () => JSON.parse(filtersSignature) as NotificationFilters,
     [filtersSignature],
   );
   const listLimit = normalizeNotificationListLimit(stableFilters.limit);
+  const filtersSignatureRef = useRef(filtersSignature);
+  filtersSignatureRef.current = filtersSignature;
   activeUserIdRef.current = user?.id;
 
   const updateNotifications = useCallback(
@@ -161,19 +221,32 @@ export function useUnifiedNotifications(
 
       if (!requestUserId) {
         ++statsRequestRef.current;
+        adoptStateUser(undefined);
         updateNotifications(() => []);
         seenNotificationIdsRef.current.clear();
         setStats(createEmptyNotificationStats());
+        setStatsError(null);
         setLoading(false);
         return;
       }
 
       if (!silent) setLoading(true);
       setError(null);
+      const realtimeSeqAtStart = realtimeChangeSeqRef.current;
 
       try {
-        const [data, statsData] = await Promise.all([
-          notificationService.fetchNotifications(stableFilters),
+        // Lista e contadores são leituras independentes (349B):
+        // cada uma publica o próprio resultado/erro. Sonda de +1 na
+        // lista declara truncamento sem inventar total.
+        const probeLimit = Math.min(
+          listLimit + 1,
+          NOTIFICATION_LIST_LIMIT_MAX,
+        );
+        const [listResult, statsResult] = await Promise.allSettled([
+          notificationService.fetchNotifications({
+            ...stableFilters,
+            limit: probeLimit,
+          }),
           notificationService.getStats(requestUserId),
         ]);
         if (
@@ -182,24 +255,59 @@ export function useUnifiedNotifications(
         ) {
           return;
         }
-        seenNotificationIdsRef.current = new Set(data.map((notification) => notification.id));
-        updateNotifications(() => data);
-        applyPageCursor(data);
-        if (statsRequestRef.current === statsRequestId) {
-          setStats((prev) => ({ ...prev, ...statsData }));
+        if (realtimeChangeSeqRef.current !== realtimeSeqAtStart) {
+          // Evento realtime entrou durante o fetch: snapshot pode ser
+          // anterior a ele. Não publica; revalida.
+          void fetchNotificationsRef.current(true);
+          return;
         }
-      } catch (err) {
-        if (fetchRequestRef.current !== requestId) return;
-        const message =
-          extractErrorMessage(err, "Erro ao carregar notificacoes");
-        setError(message);
-        logger.error("Erro ao buscar notificacoes:", err);
+        const previousStateUserId = stateUserIdRef.current;
+        adoptStateUser(requestUserId);
+        if (listResult.status === "fulfilled") {
+          // A sonda (+1) só prova truncamento: publica no máximo o
+          // limite pedido e o cursor fica no último item visível.
+          const data = listResult.value.slice(0, listLimit);
+          seenNotificationIdsRef.current = new Set(data.map((notification) => notification.id));
+          updateNotifications(() => data);
+          applyPageCursor(data);
+        } else {
+          if (previousStateUserId !== requestUserId) {
+            updateNotifications(() => []);
+            seenNotificationIdsRef.current.clear();
+          }
+          const message = extractErrorMessage(
+            listResult.reason,
+            "Erro ao carregar notificacoes",
+          );
+          setError(message);
+          logger.error("Erro ao buscar notificacoes:", listResult.reason);
+        }
+        if (statsRequestRef.current === statsRequestId) {
+          if (statsResult.status === "fulfilled") {
+            setStats((prev) => ({ ...prev, ...statsResult.value }));
+            setStatsError(null);
+          } else {
+            // Mantém os últimos contadores confirmados; o erro é
+            // declarado à parte, nunca virando zero nem apagando a lista.
+            setStatsError(
+              extractErrorMessage(
+                statsResult.reason,
+                "Erro ao carregar contadores de notificacoes",
+              ),
+            );
+            logger.error(
+              "Erro ao buscar contadores de notificacoes:",
+              statsResult.reason,
+            );
+          }
+        }
       } finally {
         if (fetchRequestRef.current === requestId) setLoading(false);
       }
     },
-    [applyPageCursor, stableFilters, updateNotifications, user?.id],
+    [adoptStateUser, applyPageCursor, listLimit, stableFilters, updateNotifications, user?.id],
   );
+  fetchNotificationsRef.current = fetchNotifications;
 
   const loadMore = useCallback(async (): Promise<boolean> => {
     const requestUserId = user?.id;
@@ -382,19 +490,10 @@ export function useUnifiedNotifications(
       ++statsRequestRef.current;
       setStats((prev) => {
         if (!existing) return prev;
-        const priority = getNotificationPriority(existing);
         return {
           ...prev,
           total: Math.max(0, prev.total - 1),
           unread: Math.max(0, prev.unread - (!existing.read ? 1 : 0)),
-          by_type: {
-            ...prev.by_type,
-            [existing.type]: Math.max(0, (prev.by_type[existing.type] ?? 0) - 1),
-          },
-          by_priority: {
-            ...prev.by_priority,
-            [priority]: Math.max(0, prev.by_priority[priority] - 1),
-          },
         };
       });
       return true;
@@ -420,6 +519,7 @@ export function useUnifiedNotifications(
             return;
           }
           if (eventType === "UPDATE") {
+            ++realtimeChangeSeqRef.current;
             const existing = notificationsRef.current.find(
               (current) => current.id === notification.id,
             );
@@ -430,9 +530,10 @@ export function useUnifiedNotifications(
             updateNotifications((current) => {
               if (!existing) {
                 return matchesFilters
-                  ? [notification, ...current].slice(
-                      0,
-                      Math.max(listLimit, current.length + 1),
+                  ? insertNotificationInOrder(
+                      current,
+                      notification,
+                      listLimit,
                     )
                   : current;
               }
@@ -452,9 +553,21 @@ export function useUnifiedNotifications(
                   statsRequestRef.current === statsRequestId
                 ) {
                   setStats((current) => ({ ...current, ...statsData }));
+                  setStatsError(null);
                 }
               })
               .catch((err: unknown) => {
+                if (
+                  activeUserIdRef.current === user.id &&
+                  statsRequestRef.current === statsRequestId
+                ) {
+                  setStatsError(
+                    extractErrorMessage(
+                      err,
+                      "Erro ao carregar contadores de notificacoes",
+                    ),
+                  );
+                }
                 logger.error("Erro ao atualizar estatisticas de notificacoes:", err);
               });
             return;
@@ -464,6 +577,7 @@ export function useUnifiedNotifications(
           if (newNotification.deleted_at) return;
           if (seenNotificationIdsRef.current.has(newNotification.id)) return;
           seenNotificationIdsRef.current.add(newNotification.id);
+          ++realtimeChangeSeqRef.current;
 
           logger.info("Nova notificacao recebida:", {
             id: newNotification.id,
@@ -472,9 +586,10 @@ export function useUnifiedNotifications(
 
           if (notificationMatchesFilters(newNotification, stableFilters)) {
             updateNotifications((current) =>
-              [newNotification, ...current].slice(
-                0,
-                Math.max(listLimit, current.length + 1),
+              insertNotificationInOrder(
+                current,
+                newNotification,
+                listLimit,
               ),
             );
           }
@@ -484,18 +599,6 @@ export function useUnifiedNotifications(
             ...prev,
             total: prev.total + 1,
             unread: prev.unread + (newNotification.read ? 0 : 1),
-            by_type: {
-              ...prev.by_type,
-              [newNotification.type]:
-                (prev.by_type[newNotification.type] || 0) + 1,
-            },
-            by_priority: (() => {
-              const priority = getNotificationPriority(newNotification);
-              return {
-                ...prev.by_priority,
-                [priority]: prev.by_priority[priority] + 1,
-              };
-            })(),
           }));
 
           if (enableToast) {
@@ -551,26 +654,31 @@ export function useUnifiedNotifications(
     fetchNotifications();
   }, [fetchNotifications]);
 
+  const ownsState = stateUserId === user?.id;
+  const visibleNotifications = ownsState ? notifications : [];
+  const visibleStats = ownsState ? stats : createEmptyNotificationStats();
+
   return {
-    notifications,
-    stats,
-    unreadCount: stats.unread,
-    loading,
-    error,
+    notifications: visibleNotifications,
+    stats: visibleStats,
+    unreadCount: visibleStats.unread,
+    loading: loading || (Boolean(user?.id) && !ownsState),
+    error: ownsState ? error : null,
     hasMore,
     loadingMore,
     loadMoreError,
     loadMore,
+    statsError: ownsState ? statsError : null,
     markAsRead,
     markAllAsRead,
     deleteNotification,
     refresh: () => fetchNotifications(false),
     getUnreadNotifications: () =>
-      notifications.filter((notification) => !notification.read),
+      visibleNotifications.filter((notification) => !notification.read),
     getNotificationsByType: (type: string) =>
-      notifications.filter((notification) => notification.type === type),
+      visibleNotifications.filter((notification) => notification.type === type),
     getHighPriorityNotifications: () =>
-      notifications.filter(
+      visibleNotifications.filter(
         (notification) =>
           getNotificationPriority(notification) === "high" ||
           getNotificationPriority(notification) === "urgent",

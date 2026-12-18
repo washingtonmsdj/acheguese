@@ -58,8 +58,10 @@ describe("SearchBusinessesActionHandler", () => {
     });
 
     const handler = new SearchBusinessesActionHandler();
-    await handler.execute(baseIntent, {
-      locationId: "loc-1",
+    await handler.execute(
+      { ...baseIntent, filters: { ...baseIntent.filters, radiusKm: undefined } },
+      {
+        locationId: "loc-1",
       territoryFilter: { scope: "location", location_id: "loc-1" },
     });
 
@@ -73,8 +75,10 @@ describe("SearchBusinessesActionHandler", () => {
     });
 
     const handler = new SearchBusinessesActionHandler();
-    await handler.execute(baseIntent, {
-      locationId: "loc-bairro-123",
+    await handler.execute(
+      { ...baseIntent, filters: { ...baseIntent.filters, radiusKm: undefined } },
+      {
+        locationId: "loc-bairro-123",
       territoryFilter: { scope: "location", location_id: "loc-bairro-123" },
     });
 
