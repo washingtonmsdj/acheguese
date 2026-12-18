@@ -66,8 +66,11 @@ describe("CommunityQAService — leitura honesta (onda 306B)", () => {
     await expect(CommunityQAService.getAnswersByQuestionId("q1")).rejects.toThrow("boom");
   });
 
-  it("zero respostas em leitura ok continua []", async () => {
-    await expect(CommunityQAService.getAnswersByQuestionId("q1")).resolves.toEqual([]);
+  it("zero respostas em leitura ok continua página vazia sem truncamento", async () => {
+    await expect(CommunityQAService.getAnswersByQuestionId("q1")).resolves.toEqual({
+      items: [],
+      hasMore: false,
+    });
   });
 
   it("erro na subconsulta de curtidas propaga, não inventa liked=false", async () => {

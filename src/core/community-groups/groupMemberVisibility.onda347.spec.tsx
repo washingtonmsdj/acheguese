@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { GrupoCard } from "./GrupoCard";
+import { GrupoCard } from "@/shared/components/grupos/GrupoCard";
 import { GrupoDetailMembersPanel } from "@/core/community-groups/pages/GrupoDetailMembersPanel";
 import { resolveGroupMemberVisibility } from "@/shared/utils/groupMemberVisibility";
 

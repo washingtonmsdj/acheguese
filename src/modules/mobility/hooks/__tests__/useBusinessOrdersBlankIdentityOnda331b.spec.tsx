@@ -70,7 +70,7 @@ describe("useBusinessOrders — identidade em branco (onda 331B)", () => {
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(listOrdersBySource).toHaveBeenCalledWith("business", "biz-1", {
-      limit: 100,
+      limit: 101,
     });
     expect(result.current.isError).toBe(false);
     expect(result.current.orders).toEqual([]);
@@ -94,7 +94,7 @@ describe("useBusinessOrders — identidade em branco (onda 331B)", () => {
     render(<BusinessOrdersScreen />, { wrapper });
     await waitFor(() =>
       expect(listOrdersBySource).toHaveBeenCalledWith("business", "biz-9", {
-        limit: 100,
+        limit: 101,
       }),
     );
   });

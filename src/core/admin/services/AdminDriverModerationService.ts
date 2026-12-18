@@ -1,5 +1,6 @@
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { DriverModerationEventsService } from "@/core/mobility/services/runtime";
+import { logger } from "@/shared/utils/logger";
 
 export interface DriverModerationRow {
   id: string;

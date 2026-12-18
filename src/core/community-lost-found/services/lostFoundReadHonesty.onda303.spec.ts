@@ -125,7 +125,7 @@ describe("AchadoPerdidoDetailPage — estado de erro ≠ 404/vazio (onda 303B)",
   it("falha nos comentários tem estado próprio, distinto de vazio", () => {
     expect(page).toContain("setCommentsError(true)");
     expect(page).toContain(
-      "Não foi possível carregar os comentários. Tente novamente.",
+      "Não foi possível carregar os comentários.",
     );
     expect(page).toContain("Nenhum comentário ainda.");
     expect(page).toContain("!commentsError");

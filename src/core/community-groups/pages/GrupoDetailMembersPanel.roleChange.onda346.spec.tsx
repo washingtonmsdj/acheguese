@@ -46,6 +46,7 @@ describe("GrupoDetailMembersPanel — troca de função single-flight por membro
       <GrupoDetailMembersPanel
         members={MEMBERS}
         canManageRoles
+        canViewMembers
         currentProfileId="profile-moderador"
         onRoleChange={onRoleChange}
       />,
@@ -83,6 +84,7 @@ describe("GrupoDetailMembersPanel — troca de função single-flight por membro
       <GrupoDetailMembersPanel
         members={MEMBERS}
         canManageRoles
+        canViewMembers
         currentProfileId="profile-moderador"
         onRoleChange={onRoleChange}
       />,

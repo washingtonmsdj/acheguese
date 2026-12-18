@@ -9,6 +9,10 @@ vi.mock("@/core/posts/services", () => ({
   postService: { getFeed: (...args: unknown[]) => getFeed(...args) },
 }));
 
+vi.mock("@/core/session", () => ({
+  useSessionContext: () => ({ activeProfile: { id: "profile-1" } }),
+}));
+
 vi.mock("@/core/location/hooks/useModuleTerritoryFilter", () => ({
   useModuleTerritoryFilter: () => ({
     territoryFilter: { scope: "none" },

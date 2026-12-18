@@ -49,7 +49,10 @@ export async function getPostsCreatedInPeriod(
     }
 
     if (count === null) {
-      throw new Error("getPostsCreatedInPeriod: contagem ausente sem erro");
+      throw new PostError(
+        "getPostsCreatedInPeriod: contagem ausente sem erro",
+        "COUNT_ERROR",
+      );
     }
     return count;
   } catch (error) {
@@ -193,7 +196,10 @@ export async function getPostsWithImages(options: {
       throw new PostError(error.message, error.code || "FETCH_FAILED");
     }
     if (!data) {
-      throw new Error("getPostsWithImages: dados ausentes sem erro");
+      throw new PostError(
+        "getPostsWithImages: dados ausentes sem erro",
+        "FETCH_ERROR",
+      );
     }
 
     return mapPostsWithImagesRows((data as PostWithImageRow[] | null) ?? []);

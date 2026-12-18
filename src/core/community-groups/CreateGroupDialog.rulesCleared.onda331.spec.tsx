@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CreateGroupDialog } from "./CreateGroupDialog";
+import { CreateGroupDialog } from "@/shared/components/grupos/CreateGroupDialog";
 import { parseGroupRulesText } from "@/core/community-groups/groupCreateWriteGate";
 import { DEFAULT_GROUP_RULES } from "@/shared/constants/groupTaxonomy";
 

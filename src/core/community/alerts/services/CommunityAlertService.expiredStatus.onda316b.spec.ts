@@ -21,6 +21,10 @@ vi.mock("@/integrations/supabase", () => ({
       builder.in = () => builder;
       builder.order = () => builder;
       builder.limit = () => builder;
+      builder.is = () => builder;
+      builder.not = () => builder;
+      builder.gte = () => builder;
+      builder.lte = () => builder;
       builder.maybeSingle = () =>
         Promise.resolve({ data: state.rows[0] ?? null, error: null });
       builder.then = (

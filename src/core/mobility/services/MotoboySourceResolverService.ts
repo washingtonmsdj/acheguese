@@ -91,12 +91,13 @@ export class MotoboySourceResolverService {
       throw currentPlanError;
     }
     if (!currentPlan) return undefined;
-    if (typeof currentPlan.plan_code !== "string" || !currentPlan.plan_code.trim()) {
+    const planCode = resolveSourcePlanCode(currentPlan);
+    if (!planCode) {
       throw new Error(
         `Assinatura ativa da empresa ${businessDataId} sem plan_code comprovado.`,
       );
     }
-    return currentPlan.plan_code;
+    return planCode;
   }
 
   static async resolveLocationIdFromSource(
@@ -185,7 +186,14 @@ export class MotoboySourceResolverService {
     // (onda43/44); metadata ausente chega normalizada p/ {} pelo
     // owner (antes null), equivalente p/ o extrator de coordenadas.
     const location = await createLocationRepository().findById(locationId);
-    return resolveSourceLocationSummary(location, locationId);
+    const summary = resolveSourceLocationSummary(location, locationId);
+    if (location && !summary) {
+      // Linha presente mas de outra identidade não é ausência (304B).
+      throw new Error(
+        `Localização ${locationId} retornou linha divergente ou sem identidade comprovada.`,
+      );
+    }
+    return summary;
   }
 
   private static async getBusinessDataByBusinessId(

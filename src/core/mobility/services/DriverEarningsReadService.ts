@@ -3,6 +3,7 @@ import {
   type SupabaseBrokerClient,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
 import { parseFareMoney, sumFareAmounts } from "./fareMoney";
+import { provenTimestamp } from "./provenTimestamp";
 
 export interface DriverEarningReadRow {
   created_at: string;
@@ -18,50 +19,10 @@ type DriverEarningsAction = "getDriverEarningsHistory";
 const FUNCTION_NAME = "mobility-rpc";
 const SERVICE_NAME = "DriverEarningsReadService";
 
-/**
- * Timestamp provado: ISO com hora e fuso explícitos e data de calendário
- * real. Data sem hora ("2026-12-10") é meia-noite UTC inventada — no
- * gráfico semanal ela cai no dia anterior em America/Sao_Paulo; string
- * qualquer ("ontem", "  ") e 30/02 não são instantes. Sem prova, a linha
- * inteira é corrupção de leitura, não ganho zero.
- */
-const TIMESTAMP_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
-
-function provenTimestamp(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const match = TIMESTAMP_PATTERN.exec(value);
-  if (!match) return null;
-  const [, year, month, day, hour, minute, second] = match;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return null;
-  // Rejeita rollover de calendário (ex.: 2026-02-30 virando 02/03):
-  // os componentes UTC do instante têm de bater com os declarados
-  // depois de aplicar o offset declarado.
-  const offsetMinutes =
-    match[8] === "Z"
-      ? 0
-      : (match[8].startsWith("-") ? -1 : 1) *
-        (Number(match[8].slice(1, 3)) * 60 + Number(match[8].slice(4, 6)));
-  if (Math.abs(offsetMinutes) > 14 * 60) return null;
-  const shifted = new Date(parsed.getTime() + offsetMinutes * 60_000);
-  if (
-    shifted.getUTCFullYear() !== Number(year) ||
-    shifted.getUTCMonth() + 1 !== Number(month) ||
-    shifted.getUTCDate() !== Number(day) ||
-    shifted.getUTCHours() !== Number(hour) ||
-    shifted.getUTCMinutes() !== Number(minute) ||
-    shifted.getUTCSeconds() !== Number(second)
-  ) {
-    return null;
-  }
-  return value;
-}
-
 function mapEarningRow(value: unknown, index: number): DriverEarningReadRow {
   const invalid = (): Error =>
     new Error(
-      `${SERVICE_NAME}: linha de ganhos ${index} inválida — leitura recusada em vez de ganho omitido`,
+      `${SERVICE_NAME}: linha de ganhos ${index + 1} inválida — leitura recusada em vez de ganho omitido`,
     );
   if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
   const row = value as Record<string, unknown>;

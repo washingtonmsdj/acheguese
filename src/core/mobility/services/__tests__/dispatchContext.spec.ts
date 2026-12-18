@@ -12,35 +12,41 @@ describe("createContext vocabulário fail-closed (onda49)", () => {
       MobilityDispatchConfigService.createContext({
         ride_mode: "motoboy",
         source_type: "gastronomy",
+        is_scheduled: false,
       }),
     ).toMatchObject({ rideMode: "motoboy", sourceType: "gastronomy" });
     expect(
       MobilityDispatchConfigService.createContext({
         ride_mode: "ride",
         source_type: "business",
+        is_scheduled: false,
       }),
     ).toMatchObject({ rideMode: "ride", sourceType: "business" });
     expect(
       MobilityDispatchConfigService.createContext({
         ride_mode: "ride",
         source_type: "service",
+        is_scheduled: false,
       }).sourceType,
     ).toBe("service");
   });
 
-  it("ausente/vazio mantém o default legado explícito", () => {
-    expect(MobilityDispatchConfigService.createContext({})).toMatchObject({
-      rideMode: "ride",
-      sourceType: "passenger",
-      isScheduled: false,
-      isImmediate: true,
-    });
-    expect(
+  it("ausente/vazio não ganha default legado (onda 305B)", () => {
+    expect(() => MobilityDispatchConfigService.createContext({})).toThrow(
+      /ride_mode/,
+    );
+    expect(() =>
       MobilityDispatchConfigService.createContext({
         ride_mode: null,
         source_type: "",
       }),
-    ).toMatchObject({ rideMode: "ride", sourceType: "passenger" });
+    ).toThrow(/ride_mode/);
+    expect(() =>
+      MobilityDispatchConfigService.createContext({
+        ride_mode: "ride",
+        source_type: "passenger",
+      }),
+    ).toThrow(/is_scheduled/);
   });
 
   it("ride_mode desconhecido não nasce tipado nem vira exclusive_offer", () => {
@@ -66,6 +72,7 @@ describe("createContext vocabulário fail-closed (onda49)", () => {
     const context = MobilityDispatchConfigService.createContext({
       ride_mode: "motoboy",
       source_type: "passenger",
+      is_scheduled: false,
     });
     expect(MobilityDispatchConfigService.validateContext(context).valid).toBe(
       true,
@@ -99,6 +106,7 @@ describe("agendamento e estratégia fail-closed (onda51)", () => {
       expect(() =>
         svc.createContext({
           ride_mode: "ride",
+          source_type: "passenger",
           is_scheduled: is_scheduled as never,
           scheduled_for: future,
         }),
@@ -120,6 +128,7 @@ describe("agendamento e estratégia fail-closed (onda51)", () => {
     expect(() =>
       svc.createContext({
         ride_mode: "ride",
+        source_type: "passenger",
         is_scheduled: false,
         scheduled_for: 123 as never,
       }),
@@ -130,6 +139,7 @@ describe("agendamento e estratégia fail-closed (onda51)", () => {
     expect(
       svc.createContext({
         ride_mode: "ride",
+        source_type: "passenger",
         is_scheduled: false,
         scheduled_for: future,
       }),
@@ -137,6 +147,7 @@ describe("agendamento e estratégia fail-closed (onda51)", () => {
     expect(
       svc.createContext({
         ride_mode: "ride",
+        source_type: "passenger",
         is_scheduled: false,
         scheduled_for: future,
       }).scheduledFor,
@@ -145,6 +156,7 @@ describe("agendamento e estratégia fail-closed (onda51)", () => {
       svc.determineStrategy(
         svc.createContext({
           ride_mode: "motoboy",
+          source_type: "business",
           is_scheduled: true,
           scheduled_for: future,
         }),

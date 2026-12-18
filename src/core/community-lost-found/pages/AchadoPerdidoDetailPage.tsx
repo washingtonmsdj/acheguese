@@ -129,45 +129,6 @@ function AchadoPerdidoDetailPageInner() {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    setNotFound(false);
-    setLoadError(false);
-    try {
-      const data = await lostFoundService.getPostById(id);
-
-      if (!data) {
-        setNotFound(true);
-        return;
-      }
-
-      const [profile] = await profileServiceInstance.getProfilesSummary([
-        data.autor_id,
-      ]);
-
-      setPost({
-        id: data.id,
-        tipo: data.tipo,
-        category: data.categoria || "",
-        titulo: data.titulo,
-        description: data.descricao || "",
-        photo_url:
-          resolveMediaAssetSource(data.imagens?.[0], "post_image") ?? "",
-        publicNeighborhood: "",
-        localizacao_aprox: data.local_perdido || "",
-        latitude: null,
-        longitude: null,
-        date_ocorrido: data.data_perdido || "",
-        resolvido: data.resolvido || false,
-        created_at: data.created_at || "",
-        autor_id: data.autor_id,
-        autor: profile
-          ? {
-              name: profile.displayName,
-              avatar_url: profile.avatarUrl || "",
-            }
-          : null,
-      });
-
     const [profile] = await profileServiceInstance
       .getProfilesSummary([data.autor_id])
       .catch(() => []);

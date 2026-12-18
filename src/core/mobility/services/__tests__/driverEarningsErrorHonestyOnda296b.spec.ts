@@ -43,11 +43,11 @@ describe("ganhos do motorista: erro != vazio (onda296b)", () => {
   it("payload sem lista de ganhos lança, nunca vira []/R$0", async () => {
     mockedBroker.mockResolvedValue({} as never);
     await expect(DriverEarningsReadService.list("driver-1")).rejects.toThrow(
-      "no earnings list",
+      "payload de ganhos sem lista provada",
     );
     mockedBroker.mockResolvedValue({ earnings: null } as never);
     await expect(DriverEarningsReadService.total("driver-1")).rejects.toThrow(
-      "no earnings list",
+      "payload de ganhos sem lista provada",
     );
   });
 
@@ -56,13 +56,13 @@ describe("ganhos do motorista: erro != vazio (onda296b)", () => {
       earnings: [earningRow(), earningRow({ created_at: null })],
     } as never);
     await expect(DriverEarningsReadService.total("driver-1")).rejects.toThrow(
-      "malformed earning row",
+      "linha de ganhos 1 inválida",
     );
     mockedBroker.mockResolvedValue({
       earnings: [earningRow({ completed_at: 123 })],
     } as never);
     await expect(DriverEarningsReadService.list("driver-1")).rejects.toThrow(
-      "malformed earning row",
+      "linha de ganhos 1 inválida",
     );
   });
 

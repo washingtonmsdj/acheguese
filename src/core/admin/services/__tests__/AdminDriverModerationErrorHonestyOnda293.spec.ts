@@ -111,8 +111,9 @@ describe("AdminDriverModerationService — honestidade de erro (onda 293a)", () 
     ]);
 
     h.getProfileById.mockResolvedValue(null);
+    // Perfil ausente não prova histórico limpo: rejeita (fail-closed).
     await expect(
       AdminDriverModerationService.getFallbackSuspensionHistory("p2"),
-    ).resolves.toEqual([]);
+    ).rejects.toThrow(/nao encontrado/);
   });
 });

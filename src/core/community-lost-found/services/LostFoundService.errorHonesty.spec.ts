@@ -116,6 +116,7 @@ describe("onda 286B: LostFoundService erro ≠ ausência/vazio", () => {
 
   it("toggleResolved: erro ao reler o post não finge sucesso", async () => {
     state.single = { data: null, error: dbError };
-    await expect(lostFoundService.toggleResolved("lf-1")).resolves.toBe(false);
+    // Onda 305B: erro propaga, nunca false/sucesso fingido.
+    await expect(lostFoundService.toggleResolved("lf-1")).rejects.toEqual(dbError);
   });
 });

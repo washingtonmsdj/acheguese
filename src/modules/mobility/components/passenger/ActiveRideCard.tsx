@@ -38,8 +38,6 @@ export function ActiveRideCard({
 }: ActiveRideCardProps) {
   const navigate = useNavigate();
   const appUrls = useAppUrls();
-  const [showTimeline, setShowTimeline] = useState(false);
-  const [showMap, setShowMap] = useState(false);
   // Tipo fail-closed: ride_mode e o SSOT (motoboy=entrega, ride=viagem) e
   // vence o alias `type` divergente; o alias so classifica quando ride_mode
   // esta ausente. Modo ausente/fora do contrato = desconhecido (null) —

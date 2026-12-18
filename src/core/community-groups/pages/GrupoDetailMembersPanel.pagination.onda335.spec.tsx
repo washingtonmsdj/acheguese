@@ -97,6 +97,7 @@ describe("GrupoDetailMembersPanel — carregar mais membros", () => {
       <GrupoDetailMembersPanel
         members={makeMembers(50)}
         canManageRoles={false}
+        canViewMembers
         onRoleChange={vi.fn()}
         hasMoreMembers
         loadingMoreMembers={false}
@@ -118,6 +119,7 @@ describe("GrupoDetailMembersPanel — carregar mais membros", () => {
       <GrupoDetailMembersPanel
         members={makeMembers(3)}
         canManageRoles={false}
+        canViewMembers
         onRoleChange={vi.fn()}
         hasMoreMembers={false}
         loadingMoreMembers={false}

@@ -112,7 +112,7 @@ export function useGroupMessages(groupId: string | undefined) {
         0,
       );
       const cached = queryClient.getQueryData<GroupMessage[]>(
-        QUERY_KEYS.community.groupMessages(groupId),
+        groupMessagesKey(groupId, viewerKey),
       );
       return mergeRecentGroupMessagesPage(messages as GroupMessage[], cached);
     },
@@ -128,7 +128,7 @@ export function useGroupMessages(groupId: string | undefined) {
 
   const loadOlderMessages = useCallback(async () => {
     if (!groupId || loadingOlderGroupId === groupId) return;
-    const queryKey = QUERY_KEYS.community.groupMessages(groupId);
+    const queryKey = groupMessagesKey(groupId, viewerKey);
     const current = queryClient.getQueryData<GroupMessage[]>(queryKey) ?? [];
     if (current.length < GROUP_MESSAGES_PAGE_SIZE) return;
 
@@ -170,7 +170,7 @@ export function useGroupMessages(groupId: string | undefined) {
         currentGroupId === groupId ? null : currentGroupId,
       );
     }
-  }, [groupId, loadingOlderGroupId, queryClient]);
+  }, [groupId, loadingOlderGroupId, queryClient, viewerKey]);
 
   useEffect(() => {
     if (!groupId) return;

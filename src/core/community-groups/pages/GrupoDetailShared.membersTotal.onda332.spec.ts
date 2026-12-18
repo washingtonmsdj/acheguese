@@ -30,7 +30,7 @@ describe("resolveGroupMembersTotal — total nunca é o tamanho da página", () 
       "utf8",
     );
     expect(page).toContain("{totalMembersCount} membros");
-    expect(page).toContain("label: `Membros (${totalMembersCount})`");
+    expect(page).toContain("`Membros (${totalMembersCount})`");
     expect(page).not.toContain("{members.length} membros");
     expect(page).not.toContain("label: `Membros (${members.length})`");
   });

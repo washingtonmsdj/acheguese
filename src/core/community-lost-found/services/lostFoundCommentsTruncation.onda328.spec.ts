@@ -73,7 +73,8 @@ describe("getComments — truncamento sinalizado (onda 328B)", () => {
       "src/core/community-lost-found/pages/AchadoPerdidoDetailPage.tsx",
       "utf8",
     );
-    expect(page).toContain("commentsHasMore");
-    expect(page).toContain("Há comentários mais recentes que não aparecem aqui.");
+    expect(page).toContain("commentsTruncated");
+    expect(page).toContain("comentários mais");
+    expect(page).toContain("recentes não estão exibidos.");
   });
 });

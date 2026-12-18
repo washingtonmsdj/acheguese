@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   queues: new Map<string, Result[]>(),
   calls: [] as string[],
   getProfileById: vi.fn(),
+  findLocationById: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase", () => ({
@@ -29,6 +30,10 @@ vi.mock("@/integrations/supabase", () => ({
 
 vi.mock("@/core/profiles/services/ProfileService", () => ({
   profileService: { getProfileById: state.getProfileById },
+}));
+
+vi.mock("@/core/location/repositories/createLocationRepository", () => ({
+  createLocationRepository: () => ({ findById: state.findLocationById }),
 }));
 
 vi.mock("@/shared/utils/logger", () => ({
@@ -58,6 +63,7 @@ beforeEach(() => {
   state.queues.clear();
   state.calls.length = 0;
   state.getProfileById.mockReset();
+  state.findLocationById.mockReset();
 });
 
 describe("MotoboySourceResolverService — erro ≠ ausência (onda 304B)", () => {
@@ -118,17 +124,24 @@ describe("MotoboySourceResolverService — erro ≠ ausência (onda 304B)", () =
   });
 
   it("erro de localização propaga, linha de outra localização lança, ausência é null", async () => {
-    queue("locations", fail("localização ilegível"));
+    state.findLocationById.mockRejectedValueOnce(
+      new Error("localização ilegível"),
+    );
     await expect(
       MotoboySourceResolverService.getLocationSummaryById("loc-1"),
     ).rejects.toThrow("localização ilegível");
 
-    queue("locations", ok({ id: "loc-2", name: "Outra", full_name: null, metadata: null }));
+    state.findLocationById.mockResolvedValueOnce({
+      id: "loc-2",
+      name: "Outra",
+      full_name: null,
+      metadata: null,
+    });
     await expect(
       MotoboySourceResolverService.getLocationSummaryById("loc-1"),
     ).rejects.toThrow(/loc-1/);
 
-    queue("locations", ok(null));
+    state.findLocationById.mockResolvedValueOnce(null);
     await expect(
       MotoboySourceResolverService.getLocationSummaryById("loc-1"),
     ).resolves.toBeNull();

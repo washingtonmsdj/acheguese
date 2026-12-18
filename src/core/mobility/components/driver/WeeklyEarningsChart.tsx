@@ -25,10 +25,6 @@ function getEarningTimestamp(earning: DriverEarningReadRow): string {
   return earning.completed_at ?? earning.updated_at;
 }
 
-function getEarningAmount(earning: DriverEarningReadRow): number {
-  return resolveFareAmount(earning.final_price, earning.actual_fare);
-}
-
 export function WeeklyEarningsChart({
   driverProfileId,
 }: WeeklyEarningsChartProps) {

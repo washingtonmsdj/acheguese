@@ -36,7 +36,6 @@
  *   gravadas: id vazio/branco não prova comando nenhum e é recusado
  *   (antes só o tipo string era exigido).
  */
-import { normalizeDriverRating } from "./driverRating";
 export const RIDE_RATING_MIN = 1;
 export const RIDE_RATING_MAX = 5;
 export const RIDE_RATING_COMMENT_MAX_LENGTH = 600;
@@ -105,13 +104,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isProvenId(value: unknown): value is string {
-  return typeof value === "string" && value.trim() !== "";
+  return typeof value === "string" && value.trim() !== "" && value === value.trim();
 }
 
 /** Id da corrida julgado antes da RPC, como nota/comentário (onda 44). */
 export function assertValidRideRatingRideId(value: unknown): string {
   if (!isProvenId(value)) {
-    throw new Error("Corrida da avaliacao invalida.");
+    throw new Error("Identificador da corrida invalido.");
   }
   return value;
 }
@@ -140,17 +139,21 @@ export function resolveRideRatingSummary(
   if (value.profile_id !== requestedProfileId) {
     throw new Error("Resumo de avaliacoes indisponivel.");
   }
-  const averageRating = normalizeDriverRating(value.average_rating);
-  const totalRatings =
-    typeof value.total_ratings === "number" &&
-    Number.isInteger(value.total_ratings) &&
-    value.total_ratings >= 0
-      ? value.total_ratings
-      : 0;
-  // Coerência: sem avaliações a média é 0; com avaliações (nota >= 1)
-  // a média não é 0. Par incoerente é dado sujo -> resumo neutro.
-  if ((totalRatings === 0) !== (averageRating === 0)) {
-    return { profileId: requestedProfileId, averageRating: 0, totalRatings: 0 };
+  // Onda 307B: média/contagem fora do contrato ou incoerentes lançam —
+  // resumo neutro 0/0 afirmava "sem avaliações" sobre dado sujo.
+  const averageRating = value.average_rating;
+  const totalRatings = value.total_ratings;
+  if (
+    typeof averageRating !== "number" ||
+    !Number.isFinite(averageRating) ||
+    averageRating < 0 ||
+    averageRating > RIDE_RATING_MAX ||
+    typeof totalRatings !== "number" ||
+    !Number.isInteger(totalRatings) ||
+    totalRatings < 0 ||
+    (totalRatings === 0) !== (averageRating === 0)
+  ) {
+    throw new Error("Resumo de avaliacoes indisponivel.");
   }
   return { profileId: requestedProfileId, averageRating, totalRatings };
 }

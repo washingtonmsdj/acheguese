@@ -110,7 +110,9 @@ export async function getPostUserInteractions(
       metadata: { postId, userId },
     });
     throw new PostError(
-      "Erro ao buscar interacoes do usuario com o post",
+      error instanceof Error && error.message
+        ? error.message
+        : "Erro ao buscar interacoes do usuario com o post",
       "FETCH_ERROR",
     );
   }

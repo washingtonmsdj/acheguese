@@ -78,7 +78,20 @@ function toNumber(value: unknown): number | null {
     // Number("") === 0 e Number("0x10") === 16 inventariam coordenada a
     // partir de metadata em branco/hex: so decimal explicito vale.
     const trimmed = value.trim();
-    if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return null;
+    // Decimal explícito sem regex aninhada (security/detect-unsafe-regex).
+    const unsigned = trimmed.startsWith("-") ? trimmed.slice(1) : trimmed;
+    const [integerPart, fractionPart, ...extraParts] = unsigned.split(".");
+    const isDigits = (part: string | undefined): boolean =>
+      part !== undefined &&
+      part.length > 0 &&
+      [...part].every((char) => char >= "0" && char <= "9");
+    if (
+      extraParts.length > 0 ||
+      !isDigits(integerPart) ||
+      (fractionPart !== undefined && !isDigits(fractionPart))
+    ) {
+      return null;
+    }
     const parsed = Number(trimmed);
     return Number.isFinite(parsed) ? parsed : null;
   }

@@ -283,7 +283,7 @@ export default function GrupoDetailPage() {
               size="sm"
               variant="ghost"
               onClick={handleLeave}
-              disabled={membershipPending || !joinAction.canJoinDirectly}
+              disabled={membershipPending}
               aria-busy={membershipPending}
               title={joinAction.blockedMessage ?? undefined}
               className="px-2 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive sm:px-3 sm:text-xs"

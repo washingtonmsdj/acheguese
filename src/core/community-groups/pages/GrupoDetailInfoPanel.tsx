@@ -541,12 +541,6 @@ function ModerationReports({
               </div>
             </div>
           ))}
-          {filteredReports.length > 8 ? (
-            <p className="text-xs text-muted-foreground">
-              Mostrando 8 de {filteredReports.length} denúncia(s) deste filtro
-              {hasMore ? " entre as 50 mais recentes" : ""}.
-            </p>
-          ) : null}
           {filteredReports.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {messageReports.length === 0

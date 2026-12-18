@@ -33,7 +33,13 @@ vi.mock("@/core/community-experience/access", () => ({
 }));
 vi.mock("@/core/community-groups/hooks/useGroups", () => ({
   useGroupDetail: () => ({
-    group: { id: "group-1", name: "Vizinhos", is_private: false, posting_policy: "members" },
+    group: {
+      id: "group-1",
+      name: "Vizinhos",
+      is_private: false,
+      posting_policy: "members",
+      join_policy: "open",
+    },
     members: [],
     isMember,
     userRole: isMember ? "member" : null,

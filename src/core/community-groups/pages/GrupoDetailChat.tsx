@@ -59,26 +59,38 @@ interface GrupoDetailChatProps {
 
 export function GrupoDetailChat(props: GrupoDetailChatProps) {
   const { activeProfile } = useSessionContext();
+  const contextKey = `${props.groupId}:${activeProfile?.id ?? "anon"}`;
+  // Ref compartilhado entre remontagens: o envio em voo da instância
+  // anterior consulta o contexto vigente antes de toast/limpar composer.
+  const activeContextRef = useRef(contextKey);
+  activeContextRef.current = contextKey;
   // Estado local (rascunho, resposta, edição, denúncia) pertence a um
   // grupo e a uma conta: trocar de grupo na mesma rota ou de conta
   // remonta o chat em vez de vazar o composer para o contexto novo —
   // sem isso, "salvar edição" no grupo B editava a mensagem do grupo A.
   return (
     <GrupoDetailChatInner
-      key={`${props.groupId}:${activeProfile?.id ?? "anon"}`}
+      key={contextKey}
+      contextKey={contextKey}
+      activeContextRef={activeContextRef}
       {...props}
     />
   );
 }
 
 function GrupoDetailChatInner({
+  contextKey,
+  activeContextRef,
   groupId,
   isMember,
   canPost,
   canModerate,
   canReact,
   canReport,
-}: GrupoDetailChatProps) {
+}: GrupoDetailChatProps & {
+  contextKey: string;
+  activeContextRef: { current: string };
+}) {
   const { user } = useAuth();
   const { activeProfile } = useSessionContext();
   const {
@@ -209,11 +221,11 @@ function GrupoDetailChatInner({
         });
       }
       // Resolveu depois da troca de grupo: não limpa o composer do novo.
-      if (activeGroupIdRef.current !== sendGroupId) return;
+      if (activeContextRef.current !== contextKey) return;
       setText("");
       resetComposerContext();
     } catch {
-      if (activeGroupIdRef.current !== sendGroupId) return;
+      if (activeContextRef.current !== contextKey) return;
       toast.error(
         sendEditingMessageId
           ? "Erro ao atualizar mensagem"

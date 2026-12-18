@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 const reportsMock = vi.hoisted(() => ({ current: [] as unknown[] }));
 
 vi.mock("@/core/community-groups/hooks/useGroupQueries", () => ({
-  useGroupMessageReports: () => ({ data: reportsMock.current }),
+  useGroupMessageReports: () => ({
+    data: {
+      items: reportsMock.current,
+      hasMore: reportsMock.current.length >= 50,
+    },
+  }),
   useUpdateGroupMessageReportStatus: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -68,9 +73,9 @@ describe("GrupoDetailInfoPanel — fila de denúncias honesta (onda 325B)", () =
     );
     renderPanel();
     expect(screen.queryByText("50 no total")).toBeNull();
-    expect(screen.getByText(/50 denúncia\(s\) recente\(s\)/)).toBeTruthy();
+    expect(screen.getByText(/50 mais recentes — há mais/)).toBeTruthy();
     expect(
-      screen.getByText(/apenas as 50 denúncias mais recentes/),
+      screen.getByText(/apenas as 50 denúncias mais/),
     ).toBeTruthy();
   });
 });

@@ -70,7 +70,9 @@ describe("motion SSOT", () => {
     // -1: SearchBar da landing gastronomia deletado (componente morto,
     // sem consumidor) nas ondas 276-310; merge legados+gastro removeu
     // mais consumidores mortos (63 -> 52 medidos no CI).
-    expect(consumers).toBeGreaterThanOrEqual(52);
+    // -5: ride-request/* deletado nas ondas 303-349 (componentes mortos,
+    // sem consumidor; 52 -> 47 medidos).
+    expect(consumers).toBeGreaterThanOrEqual(47);
   });
 
   it("keeps the expressive scale at the exact migrated values", () => {

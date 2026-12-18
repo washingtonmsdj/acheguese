@@ -60,8 +60,8 @@ describe("entrar no grupo pela lista single-flight (onda 349B)", () => {
     let first!: Promise<void>;
     let second!: Promise<void>;
     act(() => {
-      first = result.current.handleJoin("group-1");
-      second = result.current.handleJoin("group-1");
+      first = result.current.handleJoin("group-1", "open");
+      second = result.current.handleJoin("group-1", "open");
     });
 
     expect(joinGroup).toHaveBeenCalledTimes(1);
@@ -89,8 +89,8 @@ describe("entrar no grupo pela lista single-flight (onda 349B)", () => {
     let a!: Promise<void>;
     let b!: Promise<void>;
     act(() => {
-      a = result.current.handleJoin("group-1");
-      b = result.current.handleJoin("group-2");
+      a = result.current.handleJoin("group-1", "open");
+      b = result.current.handleJoin("group-2", "open");
     });
     expect(joinGroup).toHaveBeenCalledTimes(2);
 
@@ -112,7 +112,7 @@ describe("entrar no grupo pela lista single-flight (onda 349B)", () => {
 
     let first!: Promise<void>;
     act(() => {
-      first = result.current.handleJoin("group-1");
+      first = result.current.handleJoin("group-1", "open");
     });
     expect(result.current.joiningGroupIds.has("group-1")).toBe(true);
 
@@ -121,7 +121,7 @@ describe("entrar no grupo pela lista single-flight (onda 349B)", () => {
     expect(result.current.joiningGroupIds.has("group-1")).toBe(false);
 
     await act(async () => {
-      await result.current.handleJoin("group-1");
+      await result.current.handleJoin("group-1", "open");
     });
     expect(joinGroup).toHaveBeenCalledTimes(2);
     expect(toastSuccess).toHaveBeenCalledTimes(1);

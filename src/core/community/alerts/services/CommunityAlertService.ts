@@ -156,7 +156,11 @@ class CommunityAlertServiceClass {
       const { data, error } = await query;
       if (error) throw error;
 
-      return this._toPublicList(data);
+      // TTL vencido projeta 'expirado' em _toPublic: fora do feed de
+      // ativos (mesmo filtro do mapa), nunca afirmado como vigente.
+      return this._toPublicList(data).filter(
+        (alert) => alert.status === "ativo",
+      );
     } catch (error) {
       logger.error(
         "CommunityAlertService.getAlerts",
@@ -449,8 +453,10 @@ class CommunityAlertServiceClass {
       // alerta declarado encerrado como acontecendo agora (onda 27).
       seen_personally: null,
       started_at_approx: null,
-      is_happening_now: null,
-      still_risky: null,
+      // Ativo: desconhecido (null). Encerrado/expirado/removido: provado
+      // que não está acontecendo agora (false), não desconhecido.
+      is_happening_now: status === "ativo" ? null : false,
+      still_risky: status === "ativo" ? null : false,
       expires_at: expiresAt,
       report_count: sanitizePostCount(row.report_count),
       edit_count: sanitizePostCount(row.edit_count),

@@ -88,26 +88,6 @@ export class BoardingPointService {
         });
       }
 
-      return Array.from(aggregate.entries())
-        .map(([id, value]) => {
-          const locationName = value.location.name;
-          const address = value.location.fullName ?? locationName;
-          return {
-            id,
-            name: locationName,
-            description: "Ponto recorrente entre as corridas recentes analisadas",
-            type: classifyLocationType(locationName, value.location.type),
-            address,
-            rides_count: value.ridesCount,
-          } satisfies BoardingPointSummary;
-        })
-        .sort((left, right) => right.rides_count - left.rides_count)
-        .slice(0, normalizeBoardingPointLimit(limit));
-    } catch (error) {
-      // Nunca converter falha em lista vazia: [] afirmaria "nenhum ponto
-      // nesta categoria" e esconderia o estado de erro do painel.
-      logger.error("[BoardingPointService] Unexpected error listing boarding points:", error);
-      throw error;
     }
 
     return Array.from(aggregate.entries())

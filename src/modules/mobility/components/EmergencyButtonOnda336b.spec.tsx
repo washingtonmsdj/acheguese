@@ -6,20 +6,35 @@ const mocks = vi.hoisted(() => ({
   getCurrentLocation: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  toastWarning: vi.fn(),
+  getCachedLocation: vi.fn(() => null),
   session: { activeProfile: { id: "perfil-1" } as { id: string } | null },
 }));
 
-vi.mock("@/core/safety", () => ({
-  useEmergencyAlerts: () => ({ createAlert: mocks.createAlert }),
-}));
+vi.mock("@/core/safety", async () => {
+  const policy = await vi.importActual<
+    typeof import("@/core/safety/config/sosPolicy")
+  >("@/core/safety/config/sosPolicy");
+  return {
+    ...policy,
+    useEmergencyAlerts: () => ({ createAlert: mocks.createAlert }),
+  };
+});
 vi.mock("@/core/session", () => ({
   useSessionContext: () => mocks.session,
 }));
 vi.mock("sonner", () => ({
-  toast: { success: mocks.toastSuccess, error: mocks.toastError },
+  toast: {
+    success: mocks.toastSuccess,
+    error: mocks.toastError,
+    warning: mocks.toastWarning,
+  },
 }));
 vi.mock("@/shared/services/GeolocationService", () => ({
-  GeolocationService: { getCurrentLocation: mocks.getCurrentLocation },
+  GeolocationService: {
+    getCurrentLocation: mocks.getCurrentLocation,
+    getCachedLocation: mocks.getCachedLocation,
+  },
 }));
 vi.mock("@/shared/components/ui/dialog", () => ({
   Dialog: ({ open, children }: any) => (open ? <div>{children}</div> : null),
@@ -55,10 +70,20 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.session.activeProfile = { id: "perfil-1" };
   mocks.getCurrentLocation.mockResolvedValue({
-    coords: { latitude: -12.97, longitude: -38.5, accuracy: 10 },
+    coords: { latitude: -12.97, longitude: -38.5, accuracy: 10, timestamp: Date.now() },
     source: "gps",
   });
-  mocks.createAlert.mockResolvedValue({ success: true, data: { id: "a1" } });
+  mocks.createAlert.mockResolvedValue({ success: true, data: { id: "a1" }, delivery: {
+      contactsAttempted: 1,
+      contactsNotified: 1,
+      contactIds: ["contato-1"],
+      successful: 1,
+      inProgress: 0,
+      reconciliationRequired: 0,
+      cancelled: 0,
+      failed: 0,
+      outcome: "notified",
+    } });
 });
 
 describe("EmergencyButton onda336b", () => {
@@ -77,7 +102,17 @@ describe("EmergencyButton onda336b", () => {
     fireEvent.click(btn);
     fireEvent.click(btn);
     await waitFor(() => expect(mocks.createAlert).toHaveBeenCalledTimes(1));
-    resolveAlert({ success: true });
+    resolveAlert({ success: true, delivery: {
+      contactsAttempted: 1,
+      contactsNotified: 1,
+      contactIds: ["contato-1"],
+      successful: 1,
+      inProgress: 0,
+      reconciliationRequired: 0,
+      cancelled: 0,
+      failed: 0,
+      outcome: "notified",
+    } });
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledTimes(1));
   });
 
@@ -117,21 +152,31 @@ describe("EmergencyButton onda336b", () => {
     );
     // Diálogo da corrida anterior não vaza para a nova.
     expect(screen.queryByText("Emergência")).toBeNull();
-    resolveAlert({ success: true });
+    resolveAlert({ success: true, delivery: {
+      contactsAttempted: 1,
+      contactsNotified: 1,
+      contactIds: ["contato-1"],
+      successful: 1,
+      inProgress: 0,
+      reconciliationRequired: 0,
+      cancelled: 0,
+      failed: 0,
+      outcome: "notified",
+    } });
     await waitFor(() => expect(mocks.createAlert).toHaveBeenCalledTimes(1));
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
   });
 
   it("localização por IP é registrada como aproximada, não como GPS", async () => {
     mocks.getCurrentLocation.mockResolvedValue({
-      coords: { latitude: -12.97, longitude: -38.5, accuracy: 5000 },
+      coords: { latitude: -12.97, longitude: -38.5, accuracy: 5000, timestamp: Date.now() },
       source: "ip",
     });
     render(<EmergencyButton ride={ride()} variant="compact" />);
     await openAndTrigger();
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
     expect(mocks.createAlert.mock.calls[0][0].metadata.locationSource).toBe("ip");
-    expect(mocks.toastSuccess.mock.calls[0][1].description).toMatch(/aproximada/);
+    expect(mocks.toastSuccess.mock.calls[0][1].description).toMatch(/aproximação por IP/);
   });
 
   it("coordenada fora do contrato vira GPS indisponível, nunca fato", async () => {
@@ -143,7 +188,7 @@ describe("EmergencyButton onda336b", () => {
     await openAndTrigger();
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
     expect(mocks.createAlert.mock.calls[0][0].location).toBeNull();
-    expect(mocks.toastSuccess.mock.calls[0][1].description).toMatch(/GPS indisponível/);
+    expect(mocks.toastSuccess.mock.calls[0][1].description).toMatch(/Sem localização disponível/);
   });
 
   it('is_verified:"false" não exibe Verificado; campos em branco somem do share', async () => {

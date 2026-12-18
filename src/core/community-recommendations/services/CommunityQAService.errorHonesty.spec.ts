@@ -109,7 +109,7 @@ describe("CommunityQAService — erro != vazio/não-encontrado (onda 286B)", () 
     await expect(CommunityQAService.markBestAnswer("q1", "a1")).rejects.toEqual(dbError);
 
     state.rpc = { data: null, error: null };
-    await expect(CommunityQAService.markBestAnswer("q1", "a1")).resolves.toBe(true);
+    await expect(CommunityQAService.markBestAnswer("q1", "a1")).resolves.toBeUndefined();
   });
 
   it("toggleAnswerLike: erro e payload inválido relançam em vez de null silencioso", async () => {

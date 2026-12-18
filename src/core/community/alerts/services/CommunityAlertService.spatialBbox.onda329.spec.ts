@@ -28,8 +28,8 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     description: "Risco na via principal do bairro",
     report_count: 0,
     edit_count: 0,
-    created_at: "2026-12-18T00:00:00.000Z",
-    updated_at: "2026-12-18T00:00:00.000Z",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
     removed_at: null,
     ...overrides,
   };

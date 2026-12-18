@@ -259,7 +259,7 @@ export async function getFeed(params: FeedParams = {}): Promise<FeedResult> {
       params.viewer_profile_id === undefined
         ? (await profileService.getActiveProfile())?.id ?? null
         : params.viewer_profile_id;
-    const pageIds = pagePosts.map((post) => post.id);
+    const pageIds = resultPosts.map((post) => post.id);
     const [likedIds, savedIds] =
       viewerProfileId && pageIds.length > 0
         ? await Promise.all([
@@ -267,14 +267,14 @@ export async function getFeed(params: FeedParams = {}): Promise<FeedResult> {
             PostEngagementService.getSavedForPosts(pageIds, viewerProfileId),
           ])
         : [new Set<string>(), new Set<string>()];
-    const resultPosts = pagePosts.map((post) => ({
+    const postsWithViewerState = resultPosts.map((post) => ({
       ...post,
       is_liked: likedIds.has(post.id),
       is_saved: savedIds.has(post.id),
     }));
 
     return {
-      posts: resultPosts as Post[],
+      posts: postsWithViewerState as Post[],
       nextCursor,
       hasMore,
     };

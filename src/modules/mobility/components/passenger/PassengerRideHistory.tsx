@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { isCancelledRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
+import { provenTimestamp } from "@/core/mobility/services/provenTimestamp";
 import type { RideRequest } from "@/core/mobility/types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -107,31 +108,14 @@ function getRidePrice(ride: PassengerRide): number | null {
 }
 
 /**
- * Timestamp provado: ISO completo com hora e fuso e calendário real.
- * Data sem hora viraria meia-noite UTC inventada; 30/02 rolaria p/ março.
+ * Timestamp provado (SSOT provenTimestamp): ISO completo com hora e fuso
+ * e calendário real. Data sem hora viraria meia-noite UTC inventada;
+ * 30/02 rolaria p/ março.
  */
 function parseProvenTimestamp(value: unknown): Date | null {
   if (typeof value !== "string") return null;
-  const match =
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.exec(
-      value.trim(),
-    );
-  if (!match) return null;
-  const [, y, mo, d, h, mi, sec] = match.map(Number);
-  const daysInMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  if (
-    mo < 1 ||
-    mo > 12 ||
-    d < 1 ||
-    d > daysInMonth ||
-    h > 23 ||
-    mi > 59 ||
-    sec > 59
-  ) {
-    return null;
-  }
-  const date = new Date(value.trim());
-  return Number.isNaN(date.getTime()) ? null : date;
+  const proven = provenTimestamp(value.trim());
+  return proven ? new Date(proven) : null;
 }
 
 function getRideEventDate(ride: PassengerRide): Date | null {

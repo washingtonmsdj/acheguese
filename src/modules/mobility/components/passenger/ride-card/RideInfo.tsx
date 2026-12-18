@@ -18,30 +18,83 @@ interface RideInfoProps {
  * Brasil), "0" vira 01/01/2000 e 30/02 rola para março — tudo exibido
  * como horário oficial da corrida. Fora do contrato = ausência.
  */
-const DEPARTURE_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?$/;
+function digitsAt(value: string, start: number, length: number): number | null {
+  let result = 0;
+  for (let i = start; i < start + length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 48 || code > 57) return null;
+    result = result * 10 + (code - 48);
+  }
+  return result;
+}
 
+// Parser por posição (sem regex aninhada — security/detect-unsafe-regex):
+// YYYY-MM-DD[T ]HH:MM[:SS[.f{1,9}]][Z|±HHMM|±HH:MM]
 function parseDeparture(value: string): Date | null {
-  const match = DEPARTURE_PATTERN.exec(value.trim());
-  if (!match) return null;
-
-  const [, year, month, day, hour, minute, second] = match;
-  const y = Number(year);
-  const m = Number(month);
-  const d = Number(day);
+  const raw = value.trim();
+  if (raw.length < 16 || raw.length > 35) return null;
+  if (
+    raw[4] !== "-" ||
+    raw[7] !== "-" ||
+    (raw[10] !== "T" && raw[10] !== " ") ||
+    raw[13] !== ":"
+  ) {
+    return null;
+  }
+  const y = digitsAt(raw, 0, 4);
+  const m = digitsAt(raw, 5, 2);
+  const d = digitsAt(raw, 8, 2);
+  const hour = digitsAt(raw, 11, 2);
+  const minute = digitsAt(raw, 14, 2);
+  if (y === null || m === null || d === null || hour === null || minute === null) {
+    return null;
+  }
+  let cursor = 16;
+  let second: number | null = null;
+  if (raw[cursor] === ":") {
+    second = digitsAt(raw, cursor + 1, 2);
+    if (second === null) return null;
+    cursor += 3;
+    if (raw[cursor] === ".") {
+      let fractionDigits = 0;
+      cursor += 1;
+      while (cursor < raw.length) {
+        const code = raw.charCodeAt(cursor);
+        if (code < 48 || code > 57) break;
+        fractionDigits += 1;
+        cursor += 1;
+      }
+      if (fractionDigits < 1 || fractionDigits > 9) return null;
+    }
+  }
+  if (cursor < raw.length) {
+    if (raw[cursor] === "Z") {
+      if (cursor !== raw.length - 1) return null;
+    } else if (raw[cursor] === "+" || raw[cursor] === "-") {
+      const rest = raw.slice(cursor + 1);
+      const offsetDigits =
+        rest.length === 5 && rest[2] === ":"
+          ? rest.slice(0, 2) + rest.slice(3)
+          : rest;
+      if (offsetDigits.length !== 4 || digitsAt(offsetDigits, 0, 4) === null) {
+        return null;
+      }
+    } else {
+      return null;
+    }
+  }
   const daysInMonth =
     m >= 1 && m <= 12 ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 0;
   if (
     d < 1 ||
     d > daysInMonth ||
-    Number(hour) > 23 ||
-    Number(minute) > 59 ||
-    (second !== undefined && Number(second) > 59)
+    hour > 23 ||
+    minute > 59 ||
+    (second !== null && second > 59)
   ) {
     return null;
   }
-
-  const date = new Date(value.trim());
+  const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

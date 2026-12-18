@@ -32,7 +32,10 @@ const reportsByGroup: Record<string, unknown[]> = {
 
 vi.mock("@/core/community-groups/hooks/useGroupQueries", () => ({
   useGroupMessageReports: (groupId: string | undefined) => ({
-    data: groupId ? (reportsByGroup[groupId] ?? []) : [],
+    data: {
+      items: groupId ? (reportsByGroup[groupId] ?? []) : [],
+      hasMore: false,
+    },
   }),
   useUpdateGroupMessageReportStatus: () => ({ mutateAsync: vi.fn() }),
 }));

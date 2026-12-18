@@ -10,6 +10,7 @@ const state = {
   members: [] as Array<Record<string, unknown>>,
   eqCalls: [] as Array<[string, unknown]>,
   limitCalls: [] as number[],
+  rangeCalls: [] as Array<[number, number]>,
 };
 
 vi.mock("@/integrations/supabase", () => ({
@@ -24,6 +25,10 @@ vi.mock("@/integrations/supabase", () => ({
       builder.order = () => builder;
       builder.limit = (count: number) => {
         state.limitCalls.push(count);
+        return builder;
+      };
+      builder.range = (from: number, to: number) => {
+        state.rangeCalls.push([from, to]);
         return builder;
       };
       builder.maybeSingle = () => Promise.resolve(state.membership);
@@ -52,6 +57,7 @@ describe("getOwnGroupMembership (onda 314B)", () => {
     state.membership = { data: { role: "moderator" }, error: null };
     state.eqCalls = [];
     state.limitCalls = [];
+    state.rangeCalls = [];
     state.members = [];
   });
 
@@ -90,7 +96,8 @@ describe("getOwnGroupMembership (onda 314B)", () => {
       profile: null,
     }));
     const members = await GroupService.getGroupMembers("g1", 80);
-    expect(state.limitCalls).toContain(80);
+    // Paginação por range (onda 335B): janela [0, 79], sem travar em 50.
+    expect(state.rangeCalls).toContainEqual([0, 79]);
     expect(members).toHaveLength(80);
   });
 });

@@ -61,14 +61,14 @@ beforeEach(() => {
 describe("getCommentsByPost is_liked é do viewer, não de qualquer curtidora", () => {
   it("curtida só de outra pessoa não acende is_liked do viewer", async () => {
     rows = [row("c1", [OTHER])];
-    const [comment] = await getCommentsByPost("post-1");
+    const { comments: [comment] } = await getCommentsByPost("post-1");
     expect(comment.is_liked).toBe(false);
     expect(comment.likes_count).toBe(1);
   });
 
   it("curtida do próprio viewer acende is_liked", async () => {
     rows = [row("c1", [OTHER, VIEWER])];
-    const [comment] = await getCommentsByPost("post-1");
+    const { comments: [comment] } = await getCommentsByPost("post-1");
     expect(comment.is_liked).toBe(true);
   });
 
@@ -81,7 +81,7 @@ describe("getCommentsByPost is_liked é do viewer, não de qualquer curtidora", 
   it("sem perfil ativo: is_liked fail-closed e embed filtrado por uuid nulo", async () => {
     activeProfile = null;
     rows = [row("c1", [OTHER])];
-    const [comment] = await getCommentsByPost("post-1");
+    const { comments: [comment] } = await getCommentsByPost("post-1");
     expect(comment.is_liked).toBe(false);
     expect(eqCalls).toContainEqual(["viewer_likes.liker_profile_id", NIL_UUID]);
   });
@@ -89,7 +89,7 @@ describe("getCommentsByPost is_liked é do viewer, não de qualquer curtidora", 
   it("falha ao resolver o perfil não derruba os comentários nem inventa curtida", async () => {
     profileError = new Error("rpc fora do ar");
     rows = [row("c1", [VIEWER])];
-    const [comment] = await getCommentsByPost("post-1");
+    const { comments: [comment] } = await getCommentsByPost("post-1");
     expect(comment.content).toBe("comentario c1");
     expect(comment.is_liked).toBe(false);
   });
