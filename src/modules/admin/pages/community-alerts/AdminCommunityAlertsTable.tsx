@@ -12,10 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table";
-import {
-  ALERT_CATEGORY_LABELS,
-  type AlertCategory,
-} from "@/core/community/alerts";
+import { getAlertCategoryLabel } from "@/core/community/alerts";
 import { getAlertStatusBadge } from "./AdminCommunityAlertBadges";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
 
@@ -73,7 +70,7 @@ export function AdminCommunityAlertsTable({
                 {alertsData?.data?.map((alert) => (
                   <TableRow key={alert.id}>
                     <TableCell className="font-medium">
-                      {ALERT_CATEGORY_LABELS[alert.category as AlertCategory]}
+                      {getAlertCategoryLabel(alert.category)}
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">

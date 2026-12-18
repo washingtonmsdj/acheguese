@@ -3,7 +3,6 @@ import {
   CalendarDays,
   CircleHelp,
   ClipboardList,
-  CloudSun,
   Construction,
   Globe2,
   GraduationCap,
@@ -12,31 +11,26 @@ import {
   MessageCircle,
   Newspaper,
   ShieldAlert,
-  Siren,
-  TrafficCone,
   type LucideIcon,
 } from 'lucide-react';
 
 /**
- * SSOT - Categories Configuration
- * 
- * Single Source of Truth para TODAS as categorias e taxonomias do sistema.
- * 
- * REGRAS CRÍTICAS:
- * 1. Este é o ÚNICO lugar para definir categorias
- * 2. Todos os componentes DEVEM importar daqui
- * 3. NÃO criar arrays de categorias em componentes
- * 4. NÃO hardcodar categorias em código
- * 
- * Arquitetura:
- * - Type-safe com 'as const'
- * - Imutável por padrão
- * - Validado em build time
- * - Auditável e rastreável
- * 
+ * Categories Configuration — taxonomias compartilhadas (legado).
+ *
+ * NÃO é a fonte de todas as categorias do sistema: cada domínio dono da
+ * regra mantém a sua lista. Em particular, categoria de alerta
+ * comunitário vive em core/community/alerts/domain/types
+ * (ALERT_CATEGORY_VALUES; TTL/labels em
+ * core/community/alerts/config/alertConfig) — não recriar enumeração de
+ * alerta aqui: a que existia (security/traffic/...) era morta, divergente
+ * e tinha os mesmos nomes exportados da fonte real (onda 17).
+ *
+ * No tip efaa193e7 os únicos importadores deste arquivo são os
+ * classifieds (CLASSIFIED_CATEGORIES/CLASSIFIED_CATEGORY_LABELS); as
+ * demais seções não têm consumidores — tratá-las como legado a auditar
+ * por domínio, não como fonte presumida.
+ *
  * @module CategoriesConfig
- * @version 1.0.0
- * @ssot-critical
  */
 
 // ============================================
@@ -145,42 +139,6 @@ export const ISSUE_CATEGORY_LABELS: Record<IssueCategory, string> = {
   [ISSUE_CATEGORIES.NOISE]: 'Poluição sonora',
   [ISSUE_CATEGORIES.TRAFFIC]: 'Problema de trânsito',
   [ISSUE_CATEGORIES.OTHER]: 'Outro',
-};
-
-// ============================================
-// ALERT CATEGORIES (Categorias de Alertas)
-// ============================================
-
-export const ALERT_CATEGORIES = {
-  SECURITY: 'security',
-  TRAFFIC: 'traffic',
-  WEATHER: 'weather',
-  HEALTH: 'health',
-  EVENT: 'event',
-  EMERGENCY: 'emergency',
-  OTHER: 'other',
-} as const;
-
-export type AlertCategory = typeof ALERT_CATEGORIES[keyof typeof ALERT_CATEGORIES];
-
-export const ALERT_CATEGORY_LABELS: Record<AlertCategory, string> = {
-  [ALERT_CATEGORIES.SECURITY]: 'Segurança',
-  [ALERT_CATEGORIES.TRAFFIC]: 'Trânsito',
-  [ALERT_CATEGORIES.WEATHER]: 'Clima',
-  [ALERT_CATEGORIES.HEALTH]: 'Saúde',
-  [ALERT_CATEGORIES.EVENT]: 'Evento',
-  [ALERT_CATEGORIES.EMERGENCY]: 'Emergência',
-  [ALERT_CATEGORIES.OTHER]: 'Outro',
-};
-
-export const ALERT_CATEGORY_ICONS: Record<AlertCategory, TaxonomyIcon> = {
-  [ALERT_CATEGORIES.SECURITY]: ShieldAlert,
-  [ALERT_CATEGORIES.TRAFFIC]: TrafficCone,
-  [ALERT_CATEGORIES.WEATHER]: CloudSun,
-  [ALERT_CATEGORIES.HEALTH]: HeartPulse,
-  [ALERT_CATEGORIES.EVENT]: CalendarDays,
-  [ALERT_CATEGORIES.EMERGENCY]: Siren,
-  [ALERT_CATEGORIES.OTHER]: Megaphone,
 };
 
 // ============================================
@@ -325,10 +283,6 @@ export function isValidIssueCategory(category: string): category is IssueCategor
   return Object.values(ISSUE_CATEGORIES).includes(category as IssueCategory);
 }
 
-export function isValidAlertCategory(category: string): category is AlertCategory {
-  return Object.values(ALERT_CATEGORIES).includes(category as AlertCategory);
-}
-
 export function isValidServiceCategory(category: string): category is ServiceCategory {
   return Object.values(SERVICE_CATEGORIES).includes(category as ServiceCategory);
 }
@@ -349,7 +303,7 @@ export const CATEGORIES_CONFIG_METADATA = {
   version: '1.0.0',
   created: '2026-04-23',
   author: 'Kiro AI',
-  purpose: 'Single Source of Truth for all categories and taxonomies',
+  purpose: 'Shared legacy taxonomies; domain-owned lists live with their domain',
   criticality: 'HIGH',
   changeControl: 'Requires review and approval',
 } as const;

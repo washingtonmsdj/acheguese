@@ -192,7 +192,7 @@ export class SafetyService {
       return this.mapToEmergencyAlert(data);
     } catch (error) {
       logger.error('[SafetyService] Error getting emergency alert:', error);
-      return null;
+      throw error;
     }
   }
 
@@ -222,7 +222,7 @@ export class SafetyService {
       return (data || []).map((item) => this.mapToEmergencyAlert(item));
     } catch (error) {
       logger.error('[SafetyService] Error listing emergency alerts:', error);
-      return [];
+      throw error;
     }
   }
 
@@ -322,7 +322,7 @@ export class SafetyService {
       return this.mapToSafetyIncident(data);
     } catch (error) {
       logger.error('[SafetyService] Error getting safety incident:', error);
-      return null;
+      throw error;
     }
   }
 
@@ -352,7 +352,7 @@ export class SafetyService {
       return (data || []).map((item) => this.mapToSafetyIncident(item));
     } catch (error) {
       logger.error('[SafetyService] Error listing safety incidents:', error);
-      return [];
+      throw error;
     }
   }
 

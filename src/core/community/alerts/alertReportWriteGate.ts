@@ -3,12 +3,9 @@
  * (onda 23)
  *
  * Juiz único do que AlertModerationService.reportAlert grava em
- * community_alert_reports. O contrato é o que o próprio sistema já
- * declara, em três lugares que concordam:
- * - o tipo do domínio (AlertReportReason, 7 valores);
- * - o schema do formulário de alertas (VALID_REPORT_REASONS em
- *   alertSchema, os mesmos 7);
- * - os rótulos do config (ALERT_REPORT_REASON_LABELS, os mesmos 7).
+ * community_alert_reports. O conjunto válido é a lista runtime única
+ * do domínio (ALERT_REPORT_REASON_VALUES, onda 18) — a mesma que o
+ * schema do formulário e os rótulos do config consomem.
  * E o alert_id é a coluna UUID da tabela: malformado só morria no
  * erro cru do Postgres (22P02). A elegibilidade (alerta ativo, não
  * ser o próprio autor, residência verificada, anti-flood) é do
@@ -18,21 +15,14 @@
  * do conjunto (que nenhuma fila de moderação casa) e id inválido.
  */
 
-import type { AlertReportReason } from "./domain/types";
+import {
+  ALERT_REPORT_REASON_VALUES,
+  type AlertReportReason,
+} from "./domain/types";
 import { isValidUUID } from "@/shared/utils/validation";
 
-export const ALERT_REPORT_REASONS = [
-  "false_alert",
-  "promotes_crime",
-  "identifies_person",
-  "monitors_operation",
-  "hate_speech",
-  "spam",
-  "other",
-] as const satisfies readonly AlertReportReason[];
-
 const ALERT_REPORT_REASON_SET: ReadonlySet<string> = new Set(
-  ALERT_REPORT_REASONS,
+  ALERT_REPORT_REASON_VALUES,
 );
 
 export function assertValidAlertReportId(raw: unknown): string {

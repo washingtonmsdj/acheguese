@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 20,
-  "src/core": 263,
+  "src/core": 262,
   "src/resto": 21,
   "src/modules/business": 84,
   "src/modules/mobility": 125,
@@ -652,11 +652,6 @@
   },
   {
    "path": "src/core/community/access/__tests__/CommunitySupabaseSecurityAudit.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community/alerts/services/alertReportWriteGate.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },

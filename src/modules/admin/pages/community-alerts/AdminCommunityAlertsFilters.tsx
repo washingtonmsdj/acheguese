@@ -10,6 +10,8 @@ import {
 } from "@/shared/components/ui/select";
 import {
   ALERT_CATEGORY_LABELS,
+  ALERT_STATUS_VALUES,
+  getAlertStatusLabel,
   type AlertCategory,
   type AlertStatus,
 } from "@/core/community/alerts";
@@ -58,10 +60,11 @@ export function AdminCommunityAlertsFilters({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="ativo">Ativo</SelectItem>
-              <SelectItem value="encerrado">Encerrado</SelectItem>
-              <SelectItem value="expirado">Expirado</SelectItem>
-              <SelectItem value="removido">Removido</SelectItem>
+              {ALERT_STATUS_VALUES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {getAlertStatusLabel(status)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 

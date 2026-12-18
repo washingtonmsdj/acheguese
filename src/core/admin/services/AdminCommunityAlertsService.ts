@@ -1,6 +1,11 @@
 import { supabase } from "@/integrations/supabase";
 import type { Json, Tables, TablesInsert } from "@/integrations/supabase";
 import { communityAlertService } from "@/core/community/alerts";
+import type {
+  AlertCategory,
+  AlertReportReason,
+  AlertStatus,
+} from "@/core/community/alerts/domain/types";
 import { logger } from "@/shared/utils/logger";
 import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
@@ -33,26 +38,6 @@ type AdminCommunityAlertsDbClient = {
 
 const db = supabase as unknown as AdminCommunityAlertsDbClient;
 
-type AlertCategory =
-  | "tiroteio_disparos"
-  | "assalto_em_andamento"
-  | "tentativa_de_invasao"
-  | "incendio_explosao"
-  | "acidente_grave"
-  | "alagamento_deslizamento"
-  | "risco_na_via"
-  | "pessoa_vulneravel_em_risco";
-
-type AlertStatus = "ativo" | "encerrado" | "expirado" | "removido";
-
-type AlertReportReason =
-  | "false_alert"
-  | "promotes_crime"
-  | "identifies_person"
-  | "monitors_operation"
-  | "hate_speech"
-  | "spam"
-  | "other";
 
 type CommunityAlertRow = Tables<"community_alerts">;
 type CommunityAlertReportRow = Tables<"community_alert_reports">;
