@@ -21,7 +21,8 @@ import type { Tables } from '@/integrations/supabase';
 import { AdminMotoboyReadService } from '@/core/admin/services/AdminMotoboyReadService';
 import { BusinessService } from '@/core/business/services/BusinessService';
 import { AnalyticsService } from '@/core/analytics/AnalyticsService';
-import { PlanTier, planTierFromPlanCode } from '@/core/billing/types';
+import { PlanTier } from '@/core/billing/types';
+import { planTierFromPlanCode } from '@/core/billing/planTier';
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 

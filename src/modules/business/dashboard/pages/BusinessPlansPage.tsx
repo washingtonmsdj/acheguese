@@ -12,15 +12,9 @@ import {
   PlanTier,
 } from "@/core/billing";
 import { useBillingPlans } from "@/core/billing/hooks/useBillingPlans";
+import { parsePlanTierCode } from "@/core/billing/planTier";
 import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
 import { useDashboardAccess } from "@/core/business/hooks/useDashboardAccess";
-
-function resolveBusinessPlanTier(planCode: string): PlanTier | null {
-  if (planCode === PlanTier.FREE) return PlanTier.FREE;
-  if (planCode === PlanTier.PRO) return PlanTier.PRO;
-  if (planCode === PlanTier.DELIVERY) return PlanTier.DELIVERY;
-  return null;
-}
 
 export default function BusinessPlansPage() {
   const {
@@ -83,7 +77,7 @@ export default function BusinessPlansPage() {
       return;
     }
 
-    const targetTier = resolveBusinessPlanTier(planCode);
+    const targetTier = parsePlanTierCode(planCode);
     if (!targetTier) {
       toast.error("Este plano ainda nao esta disponivel para assinatura Business.");
       return;
@@ -180,7 +174,7 @@ export default function BusinessPlansPage() {
           ) : (
             <div className="grid gap-3 md:grid-cols-3">
               {billingPlans.map((plan) => {
-                const targetTier = resolveBusinessPlanTier(plan.code);
+                const targetTier = parsePlanTierCode(plan.code);
                 const isCurrent = targetTier === planTier;
                 const isSupported = targetTier !== null;
 

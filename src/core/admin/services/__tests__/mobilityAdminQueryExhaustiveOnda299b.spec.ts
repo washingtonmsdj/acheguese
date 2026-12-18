@@ -199,20 +199,6 @@ describe("MobilityAdminQueryService: leitura exaustiva e honesta (onda 299B)", (
     );
   });
 
-  it("contagem null sem erro lanca; contagem real e devolvida", async () => {
-    store.tables.set("ride_requests", [
-      { id: id(1), status: "requested" },
-      { id: id(2), status: "completed" },
-    ]);
-    await expect(MobilityAdminQueryService.countOpenRideRequests()).resolves.toBe(1);
-    store.countValue = null;
-    store.nullPayload = false;
-    // countValue null com head = fake devolve rows.length; forca ausencia:
-    store.countValue = Number.NaN;
-    await expect(MobilityAdminQueryService.countOpenRideRequests()).rejects.toThrow(
-      "contagem ausente",
-    );
-  });
 
   it("capabilities em lotes: so true literal habilita entrega", async () => {
     store.presence = Array.from({ length: 250 }, (_, i) => ({

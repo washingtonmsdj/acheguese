@@ -1,11 +1,11 @@
 {
  "ceilings": {
-  "src/app": 18,
-  "src/core": 232,
-  "src/resto": 19,
+  "src/modules/mobility": 123,
   "src/modules/business": 68,
-  "src/modules/mobility": 124,
-  "src/shared": 37
+  "src/core": 231,
+  "src/shared": 34,
+  "src/app": 18,
+  "src/resto": 19
  },
  "entries": [
   {
@@ -601,10 +601,6 @@
   },
   {
    "path": "src/core/favorites/services/favoritesBusinessContract.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/geospatial/components/distanceBadgeFormat.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -2042,11 +2038,6 @@
    "theme": "mobilidade"
   },
   {
-   "path": "src/modules/mobility/delivery/order/adapters/BusinessServiceOrderOriginAdapter.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
    "path": "src/modules/mobility/delivery/order/sourceMetadata.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -2163,14 +2154,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/shared/utils/__tests__/featureFlags.education.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/utils/__tests__/feedCache.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/shared/utils/__tests__/groupCounts.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -2200,10 +2183,6 @@
   },
   {
    "path": "src/shared/utils/currency.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/utils/dateUtils.test.ts",
    "reason": "diagnostics-only"
   },
   {

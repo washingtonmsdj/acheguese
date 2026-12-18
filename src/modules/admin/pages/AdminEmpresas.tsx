@@ -1,5 +1,5 @@
 import { Shield } from "lucide-react";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import AdminBusinessesPage from "./AdminBusinessesPage";
 
 export default function AdminEmpresas() {

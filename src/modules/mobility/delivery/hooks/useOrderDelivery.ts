@@ -14,9 +14,9 @@ import type {
   OrderRecord,
   ReportDeliveryOccurrenceInput,
   TransitionFinancialStatusInput,
-} from "../order/types";
-import type { DeliveryOccurrence } from "../incidents/types";
-import { OrderDeliverySSOTService } from "../services/OrderDeliverySSOTService";
+} from "@/core/mobility/delivery/order/types";
+import type { DeliveryOccurrence } from "@/core/mobility/delivery/incidents/types";
+import { OrderDeliverySSOTService } from "@/core/mobility/delivery/services/OrderDeliverySSOTService";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 interface UseOrderDeliveryOptions {

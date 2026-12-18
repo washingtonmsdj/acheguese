@@ -31,6 +31,8 @@ describe("active AppLayout route boundary", () => {
     ).toBe(false);
     expect(existsSync("src/app/routes/launchPausedComponent.ts")).toBe(false);
     expect(existsSync("src/app/pages/LaunchPausedPage.tsx")).toBe(false);
+    // Autoridade paralela morta (onda 275/276): lifecycle é o teto; sem registry de flags.
+    expect(existsSync("src/shared/utils/featureFlags.ts")).toBe(false);
 
     for (const forbidden of [
       "DIRECT_PAUSED_ROUTES",

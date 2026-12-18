@@ -14,9 +14,6 @@ const motoboyHook = read("src/modules/mobility/hooks/useMotoboyPage.ts");
 const settingsPanel = read(
   "src/core/mobility/components/driver/DriverSettingsPanel.tsx",
 );
-const realtimeStatus = read(
-  "src/modules/mobility/components/driver/DriverRealtimeStatus.tsx",
-);
 const weeklyEarnings = read(
   "src/core/mobility/components/driver/WeeklyEarningsChart.tsx",
 );
@@ -32,9 +29,6 @@ const driverLocationHook = read(
 const rideTrackingMap = read(
   "src/core/mobility/components/RideTrackingMap.tsx",
 );
-const geolocationButton = read(
-  "src/modules/mobility/components/GeolocationButton.tsx",
-);
 const mobilityChatList = read(
   "src/modules/mobility/components/chat/MobilityChatList.tsx",
 );
@@ -48,14 +42,11 @@ const migratedDriverVisualFiles = [
   "src/modules/mobility/components/ActiveRideWidget.tsx",
   "src/modules/mobility/components/BoardingPointsPanel.tsx",
   "src/modules/mobility/components/DriverOfferCard.tsx",
-  "src/modules/mobility/components/GeolocationButton.tsx",
   "src/modules/mobility/components/NeighborRankingPanel.tsx",
   "src/modules/mobility/components/chat/MobilityChatList.tsx",
   "src/modules/mobility/components/driver/CancelRideDialog.tsx",
   "src/modules/mobility/components/driver/CompleteRideDialog.tsx",
   "src/modules/mobility/components/driver/DriverQuickActions.tsx",
-  "src/modules/mobility/components/driver/DriverRealtimeStatus.tsx",
-  "src/modules/mobility/components/driver/DriverStatsPanel.tsx",
   "src/modules/mobility/components/driver/DriverSubscriptionCard.tsx",
   "src/modules/mobility/components/driver/RatePassengerDialog.tsx",
   "src/modules/mobility/components/passenger/ride-card/DriverInfo.tsx",
@@ -106,10 +97,7 @@ describe("driver dashboard contract", () => {
   });
 
   it("does not invent realtime connection state in notification or ride tracking UI", () => {
-    expect(realtimeStatus).not.toContain("setIsConnected(true)");
-    expect(realtimeStatus).not.toContain("Simular conexão realtime");
-    expect(realtimeStatus).not.toContain('"Conectado"');
-    expect(realtimeStatus).toContain("loading, error");
+    // DriverRealtimeStatus.tsx era órfão, aposentado na onda 285B lote 6.
 
     expect(driverLocationHook).not.toContain("setIsConnected(true)");
     expect(driverLocationHook).toContain("hasLiveUpdate");
@@ -144,13 +132,7 @@ describe("driver dashboard contract", () => {
     );
   });
 
-  it("keeps geolocation UI free of hardcoded dispatch and feedback timing promises", () => {
-    expect(geolocationButton).toMatch(/regras\s+operacionais vigentes/);
-    expect(geolocationButton).toContain("TIMEOUTS.ANIMATION_DELAY_VERY_LONG");
-    expect(geolocationButton).not.toContain("5km");
-    expect(geolocationButton).not.toContain("Match Inteligente");
-    expect(geolocationButton).not.toContain("}, 3000)");
-  });
+  // GeolocationButton.tsx era órfão, aposentado na onda 285B lote 6.
 
   it("never presents a weekly earnings read failure as zero earnings", () => {
     expect(weeklyEarnings).toContain("setError(true)");

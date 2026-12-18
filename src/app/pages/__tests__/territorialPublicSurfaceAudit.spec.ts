@@ -62,20 +62,6 @@ describe("public territorial surface audit", () => {
     );
   });
 
-  it("keeps tourist points surfaces URL-first through module territory resolution", () => {
-    const listingSource = readProjectFile("src/modules/guide/pages/TouristPointsPage.tsx");
-    const detailSource = readProjectFile("src/modules/guide/pages/TouristPointDetailPage.tsx");
-
-    expect(listingSource).toContain("useModuleTerritoryFilter(");
-    expect(listingSource).toContain("routeResolved: resolved");
-    expect(listingSource).toContain("const filter = moduleTerritory.territoryFilter");
-    expect(listingSource).not.toContain("useTerritoryFilter(");
-
-    expect(detailSource).toContain("useModuleTerritoryFilter(");
-    expect(detailSource).toContain("routeResolved: resolved");
-    expect(detailSource).toContain("const territoryFilter = moduleTerritory.territoryFilter");
-    expect(detailSource).not.toContain("useTerritoryFilter(");
-  });
 
   it("keeps the canonical territorial home limited to active MVP surfaces", () => {
     const homeSource = readProjectFile("src/app/pages/TerritoryHomePage.tsx");

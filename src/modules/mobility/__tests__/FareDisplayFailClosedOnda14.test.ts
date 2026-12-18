@@ -34,9 +34,6 @@ describe("fare display fail-closed (onda 14)", () => {
       expect(src).toContain("parseFareMoney(ride.suggested_price)");
       expect(src).not.toContain("ride.final_price ?? ride.suggested_price");
     }
-    const profile = read("src/modules/profile/components/ProfileActiveRideCard.tsx");
-    expect(profile).toContain("parseFareMoney(ride.final_price)");
-    expect(profile).not.toContain("formatBrl(ride.final_price)");
   });
 
   it("layouts do motorista, MotoboyPage e admin validam suggested_price", () => {

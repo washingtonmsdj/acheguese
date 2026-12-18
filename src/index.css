@@ -139,7 +139,6 @@
      * texto por tema, medido >= 4.5:1 (WCAG AA) sobre --background, --card e
      * a tinta da categoria ate 15% nos dois temas (onda 6 de acessibilidade).
      * NUNCA usar --category-<nome> puro como cor de texto.
-     * ou via helpers em src/shared/design-system/contentCategories.ts
      * ========================================================== */
     --category-alert: 0 78% 58%; /* Alertas de segurança / urgência */
     --category-alert-foreground: 0 0% 100%;

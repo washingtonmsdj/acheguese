@@ -208,17 +208,6 @@ describe("consumidores expoem erro + retry (onda 285B)", () => {
   const read = (path: string) =>
     readFileSync(new URL(path, import.meta.url), "utf8");
 
-  it("useDriverOffers seta erro na leitura e expoe retryLoadOffer", () => {
-    const source = read(
-      "../../../../modules/mobility/hooks/useDriverOffers.ts",
-    );
-    expect(source).toContain("retryLoadOffer");
-    expect(source).toContain("isLoadingOffer");
-    const loadCatch = source.slice(
-      source.indexOf("Error loading ride offer"),
-    );
-    expect(loadCatch).toContain("setError(");
-  });
 
   it("dashboard mostra o detalhe retryavel no aceite sem reason provado", () => {
     const source = read("../../hooks/useDriverDashboardBase.ts");

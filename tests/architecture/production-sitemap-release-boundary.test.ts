@@ -152,8 +152,16 @@ describe("production sitemap release boundary", () => {
   it("keeps robots pointing at the same production sitemap origin", () => {
     const robots = read("public/robots.txt");
     const generator = read("tools/release/generate-sitemap.ts");
+    const ssot = read("tools/release/non-indexable-routes.mjs");
+    const validator = read("tools/release/validate-production-sitemap.mjs");
 
+    // SSOT unica: robots gerado dela, validador importa dela; sem lista
+    // divergente nem grupo especifico anulando os Disallow do `*`.
+    expect(ssot).toContain('CANONICAL_ORIGIN = "https://acheguese.com.br"');
     expect(robots).toContain("Sitemap: https://acheguese.com.br/sitemap.xml");
+    expect(robots).not.toContain("User-agent: Googlebot");
+    expect(robots).not.toContain("User-agent: Bingbot");
+    expect(validator).toContain('from "./non-indexable-routes.mjs"');
     expect(generator).toContain(
       'const PRODUCTION_SITEMAP_BASE_URL = "https://acheguese.com.br";',
     );

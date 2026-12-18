@@ -13,7 +13,7 @@ import {
   Utensils,
   type LucideIcon,
 } from "lucide-react";
-import type { CuisineType } from "./cuisine";
+import type { CuisineType } from "@/core/verticals/gastronomy";
 
 export interface GastronomyCuisineFilter {
   id: string;

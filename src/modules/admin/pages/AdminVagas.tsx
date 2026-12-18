@@ -11,7 +11,7 @@
  */
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { AdminVagasService } from "@/core/admin/services/AdminVagasRuntimeService";
+import { AdminVagasService } from "@/core/admin/services/AdminVagasService";
 import { Button } from "@/shared/components/ui/button";
 import {
   Table,

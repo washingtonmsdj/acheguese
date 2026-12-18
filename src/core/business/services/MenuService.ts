@@ -8,7 +8,8 @@ import { sanitizeString } from '@/shared/utils/sanitization';
 import { BusinessSubscriptionService } from '@/core/billing/BusinessSubscriptionService';
 import { EntitlementsService } from '@/core/billing/entitlements';
 import { CatalogService } from '@/core/billing/services/CatalogService';
-import { PlanTier, type PlanEntitlements } from '@/core/billing/types';
+import type { PlanEntitlements } from '@/core/billing/types';
+import { planTierFromPlanCode } from '@/core/billing/planTier';
 import { isMediaAssetReference, resolveMediaAssetSource } from '@/core/media';
 import { PAGINATION } from '@/shared/constants';
 import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
@@ -427,9 +428,7 @@ async function resolveItem(itemId: string): Promise<Pick<MenuItem, 'id' | 'menu_
 async function getEntitlementsForBusiness(businessId: string): Promise<PlanEntitlements> {
   const subscriptionResult = await BusinessSubscriptionService.getByBusinessId(businessId);
 
-  const planTier = Object.values(PlanTier).includes(subscriptionResult.data?.plan_tier as PlanTier)
-    ? (subscriptionResult.data?.plan_tier as PlanTier)
-    : PlanTier.FREE;
+  const planTier = planTierFromPlanCode(subscriptionResult.data?.plan_tier);
   const dynamicEntitlements = await CatalogService.getPublishedPlanEntitlements(planTier).catch(() => null);
 
   if (dynamicEntitlements) {

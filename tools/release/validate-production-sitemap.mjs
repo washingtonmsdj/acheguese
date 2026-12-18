@@ -2,38 +2,16 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const CANONICAL_ORIGIN = "https://acheguese.com.br";
+import {
+  assertRobotsMatchesSsot,
+  CANONICAL_ORIGIN,
+  NON_INDEXABLE_PREFIXES,
+  REQUIRED_PATHS,
+} from "./non-indexable-routes.mjs";
+
 const SITEMAP_MAX_URLS = 50_000;
 const SITEMAP_MAX_BYTES = 50 * 1024 * 1024;
 const SITEMAP_INDEX_MAX_ENTRIES = 50_000;
-const REQUIRED_PATHS = [
-  "/",
-  "/perto-de-mim",
-  "/ba/salvador",
-  "/sobre",
-  "/contato",
-  "/termos",
-  "/privacidade",
-];
-const NON_INDEXABLE_PREFIXES = [
-  "/admin",
-  "/central",
-  "/conta",
-  "/settings",
-  "/notificacoes",
-  "/mensagens",
-  "/chat",
-  "/login",
-  "/cadastro",
-  "/modal-auth",
-  "/onboarding",
-  "/aceitar-termos",
-  "/reset-password",
-  "/checkout",
-  "/planos",
-  "/busca",
-  "/buscar",
-];
 // Gastronomia, servicos e eventos (agenda) sao modulos ativos do portal
 // (decisao do dono 2026-12-13); so segmentos de modulos pausados vazam aqui.
 const DISABLED_ROUTE_SEGMENTS = new Set([
@@ -168,21 +146,44 @@ function readSitemapUrls() {
     }
 
     const urls = [];
+    const validatedFiles = [
+      { relativePath: "sitemap.xml", locCount: indexedUrls.length },
+    ];
     for (const indexedUrl of indexedUrls) {
       const childPath = resolveIndexedSitemap(indexedUrl);
       const childLabel = `sitemap child ${path.basename(childPath)}`;
       const child = readRequiredFile(childPath, childLabel);
-      urls.push(...parseUrlset(child, childLabel));
+      const childUrls = parseUrlset(child, childLabel);
+      urls.push(...childUrls);
+      validatedFiles.push({
+        relativePath: path
+          .relative(targetRoot, childPath)
+          .split(path.sep)
+          .join("/"),
+        locCount: childUrls.length,
+      });
     }
 
-    return { urls, indexedFiles: indexedUrls.length };
+    return { urls, indexedFiles: indexedUrls.length, validatedFiles };
   }
 
-  return { urls: parseUrlset(rootSitemap, "sitemap root"), indexedFiles: 0 };
+  const urls = parseUrlset(rootSitemap, "sitemap root");
+  return {
+    urls,
+    indexedFiles: 0,
+    validatedFiles: [{ relativePath: "sitemap.xml", locCount: urls.length }],
+  };
 }
 
-const { urls, indexedFiles } = readSitemapUrls();
-const robots = readRequiredFile(robotsPath, "robots.txt");
+const { urls, indexedFiles, validatedFiles } = readSitemapUrls();
+if (!fs.existsSync(robotsPath)) {
+  throw new Error(`robots.txt is missing: ${robotsPath}`);
+}
+// Sem trim: assertRobotsMatchesSsot exige byte-igualdade com o gerado.
+const robots = fs.readFileSync(robotsPath, "utf8");
+if (!robots.trim()) {
+  throw new Error(`robots.txt is empty: ${robotsPath}`);
+}
 
 if (urls.length < REQUIRED_PATHS.length) {
   throw new Error(`sitemap contains too few URLs: ${urls.length}`);
@@ -222,64 +223,100 @@ for (const requiredPath of REQUIRED_PATHS) {
   }
 }
 
-if (!/^User-agent:\s*\*/im.test(robots)) {
-  throw new Error("robots.txt is missing the wildcard user-agent");
-}
-if (!/^Allow:\s*\/\s*$/im.test(robots)) {
-  throw new Error("robots.txt is missing Allow: /");
-}
-const sitemapDirective = `Sitemap: ${CANONICAL_ORIGIN}/sitemap.xml`;
-if (
-  !robots
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .includes(sitemapDirective)
-) {
-  throw new Error(`robots.txt is missing canonical directive: ${sitemapDirective}`);
-}
-if (/localhost|127\.0\.0\.1|ordax/i.test(robots)) {
-  throw new Error("robots.txt contains a non-production host or legacy marker");
-}
+assertRobotsMatchesSsot(robots);
 
 // Committed snapshot integrity: the build consumes public/sitemap.xml as a
 // versioned snapshot refreshed outside the build (#305). The manifest must
 // describe exactly the files being validated, from the remote source.
+// Fail-closed (onda 291B): a missing/empty/stale manifest used to skip this
+// whole block and approve the snapshot unverified, and the urlCount check
+// was waived for indexed sitemaps. The expected file set and per-file loc
+// counts are derived from the files actually validated above (SSOT), not
+// from the manifest itself.
 const manifestPath = path.resolve("tools/release/sitemap-snapshot.json");
-if (fs.existsSync(manifestPath)) {
+if (!fs.existsSync(manifestPath)) {
+  throw new Error(
+    "sitemap snapshot manifest is missing: tools/release/sitemap-snapshot.json; " +
+      "run npm run refresh:sitemap-snapshot and commit it with the snapshot",
+  );
+}
+{
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  if (manifest.schemaVersion !== 1) {
+    throw new Error(
+      `sitemap snapshot manifest schemaVersion is ${manifest.schemaVersion}, not 1`,
+    );
+  }
   if (manifest.source !== "remote") {
     throw new Error(
       `sitemap snapshot manifest source is ${manifest.source}, not remote; ` +
         "refusing to publish a fallback snapshot",
     );
   }
-  if (manifest.urlCount !== urls.length && indexedFiles === 0) {
+  if (manifest.urlCount !== urls.length) {
     throw new Error(
       `sitemap snapshot manifest urlCount ${manifest.urlCount} != ${urls.length} URLs; ` +
         "run npm run refresh:sitemap-snapshot and commit both files",
     );
   }
-  for (const file of manifest.files ?? []) {
-    const filename = path.basename(file.path);
-    const localPath = path.resolve(targetRoot, filename);
-    if (!fs.existsSync(localPath)) {
-      throw new Error(`sitemap snapshot file missing in ${target}: ${filename}`);
+  if (!Array.isArray(manifest.files) || manifest.files.length === 0) {
+    throw new Error(
+      "sitemap snapshot manifest files is missing or empty; " +
+        "run npm run refresh:sitemap-snapshot and commit both files",
+    );
+  }
+  const expectedByPath = new Map(
+    validatedFiles.map((file) => [`public/${file.relativePath}`, file]),
+  );
+  const seenPaths = new Set();
+  for (const file of manifest.files) {
+    const expected = expectedByPath.get(file.path);
+    if (!expected) {
+      throw new Error(
+        `sitemap snapshot manifest lists ${file.path}, which is not one of ` +
+          `the validated sitemap files (${[...expectedByPath.keys()].join(", ")})`,
+      );
     }
+    if (seenPaths.has(file.path)) {
+      throw new Error(
+        `sitemap snapshot manifest lists ${file.path} more than once`,
+      );
+    }
+    seenPaths.add(file.path);
+    if (file.urlCount !== expected.locCount) {
+      throw new Error(
+        `sitemap snapshot manifest urlCount for ${file.path} is ` +
+          `${file.urlCount} != ${expected.locCount} <loc> entries; ` +
+          "run npm run refresh:sitemap-snapshot and commit both files",
+      );
+    }
+    const localPath = path.resolve(targetRoot, expected.relativePath);
     const digest = createHash("sha256")
       .update(fs.readFileSync(localPath))
       .digest("hex");
     if (digest !== file.sha256) {
       throw new Error(
-        `sitemap snapshot hash drift for ${filename}; ` +
+        `sitemap snapshot hash drift for ${expected.relativePath}; ` +
+          "run npm run refresh:sitemap-snapshot and commit both files",
+      );
+    }
+  }
+  for (const expectedPath of expectedByPath.keys()) {
+    if (!seenPaths.has(expectedPath)) {
+      throw new Error(
+        `sitemap snapshot manifest does not cover validated file ${expectedPath}; ` +
           "run npm run refresh:sitemap-snapshot and commit both files",
       );
     }
   }
   const generatedAt = Date.parse(manifest.generatedAt);
-  const ageDays = Number.isFinite(generatedAt)
-    ? (Date.now() - generatedAt) / 86_400_000
-    : Number.NaN;
-  if (!Number.isFinite(ageDays) || ageDays > 14) {
+  if (!Number.isFinite(generatedAt) || generatedAt > Date.now()) {
+    throw new Error(
+      `sitemap snapshot manifest generatedAt is invalid or in the future: ${manifest.generatedAt}`,
+    );
+  }
+  const ageDays = (Date.now() - generatedAt) / 86_400_000;
+  if (ageDays > 14) {
     console.warn(
       `::warning title=Sitemap snapshot stale::generatedAt=${manifest.generatedAt}; ` +
         "refresh outside the build with npm run refresh:sitemap-snapshot",

@@ -15,7 +15,7 @@ import { adminBusinessService } from "@/core/admin";
 import { AdminErrorState } from "@/core/admin/components";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";

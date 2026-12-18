@@ -22,10 +22,6 @@ describe("public events capacity and analytics truthfulness", () => {
     "src/modules/community-events/components/EventHero.tsx",
     "utf8",
   );
-  const analytics = readFileSync(
-    "src/modules/community-events/components/EventAnalyticsCard.tsx",
-    "utf8",
-  );
   const dashboardModel = readFileSync(
     "src/modules/community-events/pages/EventsOrganizerDashboard.model.ts",
     "utf8",
@@ -66,11 +62,6 @@ describe("public events capacity and analytics truthfulness", () => {
 
   it("does not present uninstrumented analytics as real metrics", () => {
     expect(hero).not.toContain("event.views_count");
-    expect(analytics).not.toContain("revenueTotal");
-    expect(analytics).not.toContain("event.views_count");
-    expect(analytics).not.toContain("event.favorites_count");
-    expect(analytics).not.toContain("event.shares_count");
-    expect(analytics).toContain("confirmacao real de pagamento");
 
     expect(dashboardModel).not.toContain("totalViews");
     expect(dashboardModel).not.toContain("totalRevenue");

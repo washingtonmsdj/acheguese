@@ -1,5 +1,5 @@
 import { useSessionContext } from "@/core/session";
-import { useRideChat } from "./useRideChat";
+import { useRideChat } from "@/core/mobility/hooks/useRideChat";
 
 export function useMobilidadeChat(rideId?: string) {
   const { activeProfile } = useSessionContext();

@@ -7,10 +7,11 @@ const read = (relativePath: string) =>
   fs.readFileSync(path.join(ROOT, relativePath), "utf8");
 
 describe("classificados: filtro só doações (UI)", () => {
-  it("chip acessível nas duas superfícies de filtro, contando como ativo", () => {
+  it("chip acessível na superfície viva de filtro, contando como ativo", () => {
+    // ClassificadoFilters.tsx era órfão (sem importador) e foi aposentado
+    // na onda 284B lote 5; a superfície viva é a SearchBar.
     for (const file of [
       "src/modules/classifieds/components/filters/SearchBar.tsx",
-      "src/modules/classifieds/components/ClassificadoFilters.tsx",
     ]) {
       const source = read(file);
       expect(source).toContain("Só doações");

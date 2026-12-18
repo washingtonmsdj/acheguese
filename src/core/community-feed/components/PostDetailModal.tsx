@@ -20,7 +20,7 @@ import {
   getCardBackground,
   INLINE_STYLES,
   SPACING,
-} from "@/core/community/components/styles/communityDesignSystem";
+} from "@/core/community-feed/styles/communityDesignSystem";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 
 interface PostDetailModalProps {

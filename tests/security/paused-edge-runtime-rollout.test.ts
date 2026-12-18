@@ -37,13 +37,13 @@ describe("paused Edge runtime rollout", () => {
     expect(stripeMutation).toBeGreaterThan(gate);
   });
 
-  it("keeps Virtual Try-On fail-closed on both UI and Edge runtime", () => {
+  it("keeps Virtual Try-On fail-closed on the Edge runtime", () => {
     const productionEnv = read(".env.production");
     const tryOn = read("supabase/functions/tryon-generate/index.ts");
 
-    expect(productionEnv).toMatch(
-      /^VITE_FEATURE_AI_VIRTUAL_TRYON=false$/m,
-    );
+    // No client feature-flag registry exists anymore: the Edge rollout gate
+    // is the single fail-closed source for Virtual Try-On.
+    expect(productionEnv).not.toMatch(/^VITE_FEATURE_AI_VIRTUAL_TRYON=/m);
     expect(productionEnv).toMatch(/^TRYON_ROLLOUT_ENABLED=false$/m);
     expect(tryOn).toContain('Deno.env.get("TRYON_ROLLOUT_ENABLED")');
     expect(tryOn).toContain("if (!TRYON_ROLLOUT_ENABLED)");

@@ -32,7 +32,7 @@ Capabilities horizontais ativas:
 | Mensagens | `messaging` | `active` |
 | Notificações | `notifications` | `active` |
 
-Business é hoje o único domínio de produto ativo, mas **não é owner de Mensagens nem de Notificações**. Business pode registrar provider de mensagens e emitir eventos de notificação enquanto estiver ativo. Se Business for pausado, suas contribuições desaparecem, porém Inbox, preferências, infraestrutura e lifecycle das capabilities permanecem ativos para outros providers/eventos autorizados.
+Os domínios de produto ativos no corte vigente são `business`, `gastronomy`, `services` e `events` (decisão do dono de 2026-12-13); nenhum deles é **owner de Mensagens nem de Notificações**. Business pode registrar provider de mensagens e emitir eventos de notificação enquanto estiver ativo. Se Business for pausado, suas contribuições desaparecem, porém Inbox, preferências, infraestrutura e lifecycle das capabilities permanecem ativos para outros providers/eventos autorizados.
 
 ## 3. Conteúdo permitido
 

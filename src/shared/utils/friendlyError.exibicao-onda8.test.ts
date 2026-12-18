@@ -8,17 +8,16 @@ import { getFriendlyErrorMessage } from "./friendlyError";
  * nem usa extractErrorMessage (extração crua, uso interno) em hook/
  * componente/página. Exibição passa por getFriendlyErrorMessage.
  * Exceções conscientes:
- * - ErrorBoundary/EventsErrorBoundary: detalhe só em import.meta.env.DEV.
+ * - ErrorBoundary: detalhe só em import.meta.env.DEV.
  * - form.tsx: mensagem de validação RHF/zod já em PT-BR do próprio código.
  * - maps: event.error.message é casamento interno, não exibição.
  * - extractErrorMessage em log/casamento: useCadastro (resolve campo),
- *   useLocation/useVerifications/useAddressInput (logger),
+ *   useVerifications/useAddressInput (logger),
  *   EditarEmpresa/EditarServico (logError), useValidatedForm (primeira
  *   mensagem de validação zod, já PT-BR).
  */
 const DISPLAY_ALLOWLIST = new Set([
   "src/shared/components/errors/ErrorBoundary.tsx",
-  "src/modules/community-events/components/EventsErrorBoundary.tsx",
   "src/shared/components/ui/form.tsx",
   "src/core/maps/components/MiniMap.tsx",
   "src/core/maps/components/v3/MapLibreAdapterRuntime.tsx",
@@ -29,7 +28,6 @@ const DISPLAY_ALLOWLIST = new Set([
 
 const EXTRACT_ALLOWLIST = new Set([
   "src/app/features/onboarding/hooks/useCadastro.ts",
-  "src/core/location/hooks/useLocation.ts",
   "src/core/verification/hooks/useVerifications.ts",
   "src/modules/mobility/hooks/useAddressInput.ts",
   "src/modules/business/pages/EditarEmpresaPage.tsx",

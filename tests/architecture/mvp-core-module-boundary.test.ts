@@ -175,7 +175,7 @@ describe("MVP core module boundary", () => {
 
   it("keeps living Territory docs aligned with the domain/capability lifecycle split", () => {
     expect(domainMapping).toContain(
-      "**Business/Empresas** é o único domínio de produto ativo",
+      "os domínios de produto ativos são **`business`**",
     );
     expect(domainMapping).toContain("platformCapabilityRegistry.ts");
     expect(domainMapping).toContain("lifecycleRegistry.ts");

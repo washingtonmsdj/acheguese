@@ -67,7 +67,7 @@ import type {
 } from "@/core/search";
 import { useGlobalSearch } from "@/core/search/hooks/useGlobalSearch";
 import { useSessionContext } from "@/core/session";
-import { useBusinessNavigation } from "@/modules/business/hooks/useBusinessNavigation";
+import { useBusinessNavigation } from "@/core/business/hooks/useBusinessNavigation";
 import { BusinessLogo } from "@/shared/components/ui/business-logo";
 import { SEO } from "@/shared/components/seo/SEO";
 import {

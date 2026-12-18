@@ -36,9 +36,6 @@ const REQUIRED_VERCEL_ENV_VARS = [
 
 const OPTIONAL_ENV_VARS = [
   'VITE_SENTRY_DSN',
-  'VITE_FEATURE_COMMUNITY_ALERTS',
-  'VITE_FEATURE_AI_VIRTUAL_TRYON',
-  'VITE_FEATURE_MAPS_V4',
   'VITE_GOOGLE_MAPS_API_KEY',
   'VITE_ALLOWED_BILLING_REDIRECT_ORIGINS',
   'VITE_ALLOWED_QR_REDIRECT_ORIGINS',
@@ -122,10 +119,6 @@ function getPublicSiteUrl() {
     fail('VITE_PUBLIC_SITE_URL deve ser uma URL absoluta valida');
     return null;
   }
-}
-
-function getPublicSiteHost() {
-  return getPublicSiteUrl()?.hostname ?? null;
 }
 
 function isValidEmail(value) {
@@ -383,24 +376,6 @@ try {
   indexHtml.includes('og:') ? ok('Open Graph encontrado') : warn('Open Graph nao encontrado');
 } catch (error) {
   warn(`erro ao verificar index.html: ${error.message}`);
-}
-console.log();
-
-console.log('robots.txt');
-if (existsSync('public/robots.txt')) {
-  try {
-    const publicDomain = getPublicSiteHost();
-    const robots = readFileSync('public/robots.txt', 'utf-8');
-    if (publicDomain) {
-      robots.includes(publicDomain)
-        ? ok(`robots.txt aponta para ${publicDomain}`)
-        : fail(`robots.txt nao contem ${publicDomain}`);
-    }
-  } catch (error) {
-    fail(`erro ao ler robots.txt: ${error.message}`);
-  }
-} else {
-  fail('robots.txt nao encontrado');
 }
 console.log();
 

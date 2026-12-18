@@ -27,15 +27,11 @@ describe("mobility canonical onboarding routes", () => {
     const motoristaSource = readProjectFile("src/modules/mobility/pages/MotoristaPage.tsx");
     const motoboySource = readProjectFile("src/modules/mobility/pages/MotoboyPage.tsx");
     const centralHubSource = readProjectFile("src/modules/central/pages/CentralHubPage.tsx");
-    const centralMotoboySource = readProjectFile("src/modules/central/pages/CentralMotoboyPage.tsx");
-    const centralMotoristaSource = readProjectFile("src/modules/central/pages/CentralMotoristaPage.tsx");
 
     expect(motoristaSource).toContain("mobilityUrls.motorista.cadastro");
     expect(motoboySource).toContain("mobilityUrls.motoboy.cadastro");
     expect(centralHubSource).toContain("centralRoutes.motorista.cadastro");
     expect(centralHubSource).toContain("centralRoutes.motoboy.cadastro");
-    expect(centralMotoboySource).toContain("appUrls.profile.mobilidade.motoboy.cadastro");
-    expect(centralMotoristaSource).toContain("appUrls.profile.mobilidade.motorista.cadastro");
   });
 
   it("keeps ride transitions free from client-owned post-transition side effects", () => {

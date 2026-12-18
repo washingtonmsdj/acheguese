@@ -16,8 +16,11 @@ funcionalidades. O lifecycle executável pertence a:
 
 Responsabilidade de negócio com lifecycle próprio.
 
-No primeiro release, somente `business` está `active`. Os demais domínios
-de produto declarados em `PRODUCT_MODULE_REGISTRY` permanecem `paused`.
+No corte vigente, estão `active`: `business`, `gastronomy` (depende de
+`business`), `services` e `events` — decisão do dono de 2026-12-13 (o portal
+é a verdade pública), registrada em `productModuleRegistry.ts`. Os demais
+domínios de produto declarados em `PRODUCT_MODULE_REGISTRY` permanecem
+`paused`.
 
 Código de domínio pausado pode continuar versionado, mas não pode participar do
 runtime ativo por rota, navegação, prefetch, query, provider, layer ou CTA.

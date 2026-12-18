@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const GATE = "tools/security/validate-env-production-placeholders.mjs";
@@ -119,5 +119,79 @@ describe(".env.production placeholder gate", () => {
     expect(badSecond.status).toBe(1);
     expect(badSecond.output).toContain("ENCRYPTION_KEY");
     expect(badSecond.output).not.toContain("fakefakefake123456");
+  });
+
+  // Onda 301B: o gate do CI validava só .env.production; .env disparava o
+  // workflow sem ser lido e os .env.*.example versionados nem disparavam.
+  // Sem argumentos o CLI precisa cobrir todo env rastreado (SSOT no
+  // validador), e arquivo listado ausente reprova.
+  const VERSIONED_ENV_FILES = [
+    ".env",
+    ".env.production",
+    ".env.example",
+    ".env.local.example",
+    ".env.e2e.network.example",
+    ".env.remote.example",
+    "supabase/functions/territory-ai-content/.env.example",
+  ];
+
+  function runGateNoArgs(files: Record<string, string>): {
+    status: number;
+    output: string;
+  } {
+    const dir = mkdtempSync(join(tmpdir(), "env-versioned-gate-"));
+    for (const [relative, content] of Object.entries(files)) {
+      const target = join(dir, relative);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content, "utf8");
+    }
+    try {
+      const output = execFileSync("node", [resolve(GATE)], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      return { status: 0, output };
+    } catch (error) {
+      const e = error as { status?: number; stdout?: string; stderr?: string };
+      return { status: e.status ?? 1, output: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+    }
+  }
+
+  it("sem argumentos valida todos os env versionados", () => {
+    const clean = Object.fromEntries(
+      VERSIONED_ENV_FILES.map((file) => [file, "VITE_AUTH_GOOGLE_ENABLED=true\n"]),
+    );
+    const ok = runGateNoArgs(clean);
+    expect(ok.status).toBe(0);
+    expect(ok.output.match(/PASS:/g)).toHaveLength(VERSIONED_ENV_FILES.length);
+
+    const secretInExample = runGateNoArgs({
+      ...clean,
+      ".env.example": "ENCRYPTION_KEY=fakefakefake123456\n",
+    });
+    expect(secretInExample.status).toBe(1);
+    expect(secretInExample.output).toContain(".env.example");
+    expect(secretInExample.output).not.toContain("fakefakefake123456");
+
+    const { ".env.remote.example": _omit, ...missingOne } = clean;
+    const missing = runGateNoArgs(missingOne);
+    expect(missing.status).toBe(1);
+    expect(missing.output).toContain(".env.remote.example");
+  });
+
+  it("lista do gate cobre todo env rastreado e o CI roda sem argumentos", () => {
+    const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" })
+      .split("\n")
+      .filter((file) => /(^|\/)\.env(\..*)?$/.test(file))
+      .sort();
+    expect(tracked).toEqual([...VERSIONED_ENV_FILES].sort());
+
+    const workflow = readFileSync(".github/workflows/security-check.yml", "utf8");
+    expect(workflow).toContain(
+      "run: node tools/security/validate-env-production-placeholders.mjs\n",
+    );
+    // PR entra via required-gate (workflow_call); push em main tem paths.
+    expect(workflow).toContain("workflow_call:");
+    expect(workflow.match(/- "\.env\*"/g)).toHaveLength(1);
   });
 });

@@ -34,4 +34,4 @@ import { mapsClient } from '@/integrations/maps';
 
 ## Referências
 
-- [GEOGRAPHIC_FOUNDATION.md](../../../docs/GEOGRAPHIC_FOUNDATION.md)
+- [GEOGRAPHIC_FOUNDATION.md](../../../docs/02-domain/GEOGRAPHIC_FOUNDATION.md)

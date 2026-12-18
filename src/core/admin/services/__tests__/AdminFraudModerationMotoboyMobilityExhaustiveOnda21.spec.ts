@@ -41,8 +41,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // contagens), `getAlerts(50)` (limite declarado do contrato —
 // o painel passa 50 explicitamente) e `getRideSummaries`
 // (leitura pelos ids dos alertas exibidos, conjunto limitado
-// pelo proprio chamador); `AdminVagasRuntimeService` e so o
-// re-export de `AdminVagasService`, esgotado na onda 18.
+// pelo proprio chamador); `AdminVagasService` esgotado na onda 18 (shim
+// de re-export aposentado na onda 295B).
 // (SiteSettings/branding removido do client na onda 281: write-only,
 // sem consumidor publico possivel client-only.)
 //
@@ -256,7 +256,6 @@ vi.mock(
 import { AdminFraudService } from "../AdminFraudService";
 import { AdminMotoboyReadService } from "../AdminMotoboyReadService";
 import { AdminVagasService } from "../AdminVagasService";
-import { AdminVagasService as AdminVagasRuntimeService } from "../AdminVagasRuntimeService";
 import { getDriverProfiles } from "@/core/mobility/services/MobilityServiceDriverQueries";
 import { DriverModerationEventsService } from "@/core/mobility/services/DriverModerationEventsService";
 
@@ -525,8 +524,3 @@ describe("AdminFraudService — superficies limpas travadas (onda 21)", () => {
   });
 });
 
-describe("AdminVagasRuntimeService — re-export travado (onda 21)", () => {
-  it("e o proprio AdminVagasService esgotado na onda 18", () => {
-    expect(AdminVagasRuntimeService).toBe(AdminVagasService);
-  });
-});

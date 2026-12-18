@@ -99,7 +99,7 @@ describe("classified mapper coordinates (onda 295B)", () => {
     expect(mapped.latitude).toBe(-13.0);
   });
 
-  it("fiação: useSellerAds sem cópia inline e card aceita 0", () => {
+  it("fiação: useSellerAds sem cópia inline", () => {
     const sellerAds = readFileSync(
       "src/modules/classifieds/hooks/useSellerAds.ts",
       "utf8",
@@ -107,14 +107,5 @@ describe("classified mapper coordinates (onda 295B)", () => {
     expect(sellerAds).toContain("mapToClassificadoList");
     expect(sellerAds).not.toContain('item.is_active ? "active"');
 
-    const card = readFileSync(
-      "src/modules/classifieds/components/ClassificadoCard.tsx",
-      "utf8",
-    );
-    expect(card).toContain("Number.isFinite(classificado.latitude)");
-    expect(card).toContain("Number.isFinite(classificado.longitude)");
-    expect(card).not.toContain(
-      "classificado.latitude && classificado.longitude",
-    );
   });
 });

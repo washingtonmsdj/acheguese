@@ -9,10 +9,9 @@ import type { TouristPoint } from "@/core/guide/tourist-points/types";
  * marcador/card — 99/NaN/negativo exibido como avaliação real.
  * Fronteira normaliza pelo SSOT nearbyRating (inválido = 0).
  */
+// MapLayer/MapServices/MapGastronomyLayerRuntimeService eram órfãos
+// (zero importador) e foram aposentados na onda 285B lote 6.
 const BOUNDARY_FILES = [
-  "src/core/maps/services/MapLayerRuntimeService.ts",
-  "src/core/maps/services/MapServicesLayerRuntimeService.ts",
-  "src/core/maps/services/MapGastronomyLayerRuntimeService.ts",
   "src/core/business/services/BusinessMapQueryService.ts",
   "src/core/landing/services/LandingFeaturedService.ts",
 ];

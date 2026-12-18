@@ -50,7 +50,7 @@ import {
   AlertDialogTitle,
 } from "@/shared/components/ui/alert-dialog";
 import { useToast } from "@/shared/hooks/use-toast";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { logger } from "@/shared/utils/logger";
 import { AdminMotoboyOperationsService } from "@/core/admin/services/AdminMotoboyOperationsService";
 import {

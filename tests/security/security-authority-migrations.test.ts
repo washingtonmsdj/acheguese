@@ -893,7 +893,6 @@ describe("Security Authority Supabase Auth config", () => {
     const passwordMutationSurfaces = [
       "src/app/features/onboarding/hooks/useCadastro.ts",
       "src/app/pages/ResetPasswordPage.tsx",
-      "src/core/auth/hooks/usePasswordChange.ts",
     ];
     const allowedDirectHibpImports = new Set([
       "src/core/auth/services/HibpService.ts",
@@ -907,7 +906,6 @@ describe("Security Authority Supabase Auth config", () => {
     }
 
     const authFiles = [
-      "src/core/auth/hooks/usePasswordChange.ts",
       "src/core/auth/utils/authMessages.ts",
       "src/core/auth/utils/passwordPolicy.ts",
       "src/app/features/onboarding/hooks/useCadastro.ts",

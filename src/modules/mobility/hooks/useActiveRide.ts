@@ -3,7 +3,7 @@ import { useAuth } from "@/core/auth";
 import { MOBILITY_QUERY_KEYS } from "@/core/mobility/constants";
 import { getActiveRide } from "@/core/mobility/services/mobility.queries";
 import { profileService } from "@/core/profiles/services/ProfileService";
-import type { RideRequest } from "../types/types";
+import type { RideRequest } from "@/core/mobility/types/types";
 
 export function useActiveRide() {
   const { user } = useAuth();

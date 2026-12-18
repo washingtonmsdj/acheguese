@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFailedDeliveryMetadata } from "@/modules/mobility/utils/failedDelivery";
+import { buildFailedDeliveryMetadata } from "@/core/mobility/utils/failedDelivery";
 
 describe("buildFailedDeliveryMetadata", () => {
   it("mapeia motivo textual conhecido para enum canônico", () => {

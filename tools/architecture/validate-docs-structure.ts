@@ -5,10 +5,16 @@
  * Policy (docs/DECISIONS.md D-013):
  * - Allow only README.md and SECURITY.md in root.
  * - All other markdown files must live under docs/ or module folders.
+ *
+ * Fail-closed (onda 290B): rodar fora da raiz do repo (cwd errado,
+ * checkout parcial/vazio) aprovava sem validar nada — 0 markdown na
+ * raiz era "valid" mesmo sem README/SECURITY/docs. Os canonicos sao
+ * obrigatorios como arquivos regulares e docs/ como diretorio real;
+ * symlink .md/.mdx na raiz tambem reprova (entry.isFile() e falso
+ * para symlink, entao o bypass era invisivel para a varredura).
  */
 
-import { readdirSync, statSync } from "fs";
-import { join } from "path";
+import { readdirSync, type Dirent } from "fs";
 
 const rootDir = process.cwd();
 
@@ -23,27 +29,59 @@ function hasMarkdownExtension(name: string): boolean {
   return Array.from(MARKDOWN_EXTENSIONS).some((ext) => lower.endsWith(ext));
 }
 
-function main(): void {
-  const entries = readdirSync(rootDir, { withFileTypes: true });
+function isRegularFile(entry: Dirent | undefined): boolean {
+  return Boolean(entry?.isFile() && !entry.isSymbolicLink());
+}
 
-  const violations = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
-    .filter((name) => hasMarkdownExtension(name))
-    .filter((name) => !ALLOWED_ROOT_MARKDOWN.has(name));
+function isRealDirectory(entry: Dirent | undefined): boolean {
+  return Boolean(entry?.isDirectory() && !entry.isSymbolicLink());
+}
+
+function main(): void {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(rootDir, { withFileTypes: true });
+  } catch (error) {
+    console.error(
+      `Root docs structure violation: cannot read repository root ${rootDir}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+    process.exit(1);
+  }
+
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  const violations: string[] = [];
+
+  // Canonicos obrigatorios: sem eles nao e a raiz do repo (ou o
+  // checkout esta parcial) e aprovar seria verde vacuo.
+  for (const name of ALLOWED_ROOT_MARKDOWN) {
+    if (!isRegularFile(byName.get(name))) {
+      violations.push(`${name} (canonico ausente ou nao e arquivo regular)`);
+    }
+  }
+  if (!isRealDirectory(byName.get("docs"))) {
+    violations.push("docs/ (diretorio canonico ausente ou nao e diretorio real)");
+  }
+
+  for (const entry of entries) {
+    if (!hasMarkdownExtension(entry.name)) continue;
+    if (ALLOWED_ROOT_MARKDOWN.has(entry.name)) continue;
+    // Qualquer entrada markdown fora da allowlist reprova: arquivo,
+    // symlink (inclusive quebrado) ou diretorio com nome .md/.mdx.
+    violations.push(entry.name);
+  }
 
   if (violations.length === 0) {
-    console.log("Root docs structure is valid.");
+    console.log(
+      "Root docs structure is valid (README.md + SECURITY.md regulares, docs/ presente).",
+    );
     return;
   }
 
   console.error("Root docs structure violation: markdown files found outside policy.");
   for (const file of violations.sort()) {
-    const fullPath = join(rootDir, file);
-    const isFile = statSync(fullPath).isFile();
-    if (isFile) {
-      console.error(`- ${file}`);
-    }
+    console.error(`- ${file}`);
   }
 
   console.error(

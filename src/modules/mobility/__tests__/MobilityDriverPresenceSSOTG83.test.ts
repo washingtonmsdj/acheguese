@@ -31,9 +31,6 @@ const driverService = readProjectFile(
 const activityStatsService = readProjectFile(
   "src/core/mobility/services/DriverActivityStatsService.ts",
 );
-const presenceCard = readProjectFile(
-  "src/modules/mobility/components/driver/DriverPresenceStats.tsx",
-);
 const serviceIndex = readProjectFile(
   "src/core/mobility/services/index.ts",
 );
@@ -129,9 +126,6 @@ describe("G83 driver presence SSOT", () => {
     expect(activityStatsService).not.toContain("online_today_minutes");
     expect(activityStatsService).not.toContain("total_online_time_minutes");
 
-    expect(presenceCard).toContain("Presença operacional em tempo real");
-    expect(presenceCard).toContain("Em corridas concluídas");
-    expect(presenceCard).not.toContain("Sessao atual");
   });
 
   it("makes admin presence read-only instead of impersonating a driver session", () => {

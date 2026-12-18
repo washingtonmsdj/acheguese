@@ -29,7 +29,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 // - NÃO PROVADA: tabela sem linhagem e sem tipos — dívida declarada com o
 //   conjunto exato de colunas usadas travado (serviços escritos contra
 //   tabelas que nunca foram criadas; criar/reconciliar é decisão à parte,
-//   como o increment_metric da onda 12).
+//   tabelas que nunca foram criadas).
 // - DEFEITOS CONHECIDOS/EXCEÇÕES: problemas de coluna travados um a um,
 //   com motivo — qualquer problema novo (ou sumiço de um travado) quebra.
 
@@ -387,7 +387,6 @@ const DECLARED_DRIFT_VIEWS = ["driver_complete_profile", "public_profile_links"]
 // travado exatamente; criar/reconciliar exige decisão de esquema à parte.
 // alerts: serviço legado de alertas (core/alerts) sem consumidor vivo; o
 // sistema canônico é community_alerts via mutate_community_alert (onda 13).
-// metrics_history: alvo presumido do increment_metric (dívida da onda 12).
 // promotions: contrato do app (AdminPromotionsService/AdminGastronomyService)
 // tratado como tabela real pela lane de pagamentos — ambiente decide.
 const UNPROVEN_TABLES: Record<string, string[]> = {
@@ -411,7 +410,6 @@ const UNPROVEN_TABLES: Record<string, string[]> = {
     "id", "ride_id", "severity", "status",
   ],
   location_history: ["created_at", "profile_id"],
-  metrics_history: ["created_at", "metric_name"],
   promotions: [
     "business_id", "code", "created_at", "expires_at", "id", "is_active",
     "starts_at", "type", "usage_count",
@@ -625,12 +623,6 @@ describe("varredura de .from de src/ x tabelas/colunas (onda 15)", () => {
     const postService = read("src/core/posts/services/PostService.ts");
     expect(postService).not.toContain("getPostsByCategory");
 
-    const metrics = read("src/core/metrics/services/MetricsService.ts");
-    expect(metrics).not.toContain('.from("rides")');
-    expect(metrics).not.toContain('.eq("active", true)');
-    expect(metrics).toContain('.eq("is_active", true)');
-    expect(metrics).toContain("QUERYABLE_OPEN_RIDE_STATUSES");
-
     const mobilityQueries = read("src/core/mobility/services/mobility.queries.ts");
     expect(mobilityQueries).not.toContain("cancellation_rate, is_suspended, is_verified");
 
@@ -638,7 +630,5 @@ describe("varredura de .from de src/ x tabelas/colunas (onda 15)", () => {
     expect(menuQueries).toContain(".in('category_id', categoryIds)");
     expect(menuQueries).toContain(".in('category_id', quotaCategoryIds)");
 
-    const mapGastronomy = read("src/core/maps/services/MapGastronomyLayerRuntimeService.ts");
-    expect(mapGastronomy).not.toContain("has_active_gastronomy_profile");
   });
 });

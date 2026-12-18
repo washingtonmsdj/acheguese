@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 
 type Row = Record<string, unknown>;
 const pages: Row[][] = [];
@@ -78,17 +76,6 @@ describe("LocationsReadService leitura por nível (#305)", () => {
     ]);
   });
 
-  it("prefetch não duplica varredura completa", () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        "src/core/location/hooks/useLocationsOptimized.ts",
-      ),
-      "utf8",
-    );
-    const prefetch = source.slice(source.indexOf("usePrefetchLocations"));
-    expect(prefetch).toContain("getRoots()");
-    expect(prefetch).not.toContain("getAll()");
-    expect(prefetch).not.toContain("getTree()");
-  });
+  // useLocationsOptimized.ts era órfão (zero importador), aposentado
+  // na onda 285B lote 6; LocationsReadService segue travado acima.
 });

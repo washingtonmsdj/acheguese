@@ -224,9 +224,7 @@ describe("tint badges onda 4 — admin/gastronomia/classificados (WCAG AA)", () 
     expect(panel).toContain("dark:bg-amber-950/20");
     expect(panel).toContain("dark:bg-card");
 
-    // Classificados ja passava: trava anti-regressao do par -700/-400.
-    const classificado = readFileSync("src/modules/classifieds/components/ClassificadoCard.tsx", "utf8");
-    expect(classificado).toContain("text-emerald-700 dark:text-emerald-400");
-    expect(classificado).toContain("text-amber-700 dark:text-amber-400");
+    // ClassificadoCard.tsx era órfão (sem importador vivo) e foi aposentado
+    // na onda 284B lote 5; sem superfície viva para travar aqui.
   });
 });

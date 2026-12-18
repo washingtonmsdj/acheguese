@@ -7,7 +7,7 @@ import { ActiveProfileBadge } from "@/core/profiles/components/ActiveProfileBadg
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import { toast } from "sonner";
 import { useSessionContext } from "@/core/session";
-import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
+import { useMobilityUrls } from "@/core/mobility/hooks/useMobilityUrls";
 import { DriverRegistrationForm } from "@/modules/mobility/components/driver/DriverRegistrationForm";
 import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
 import { useDriverCreateMultiProfile } from "@/modules/mobility/hooks/useDriverCreateMultiProfile";

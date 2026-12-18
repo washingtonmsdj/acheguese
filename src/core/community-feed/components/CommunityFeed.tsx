@@ -38,7 +38,7 @@ import { PostCardSkeleton } from "@/core/community-feed/components/PostCardSkele
 import { EmptyState } from "@/shared/components/EmptyState";
 import { MessageCirclePlus } from "lucide-react";
 
-import { SPACING } from "@/core/community/components/styles/communityDesignSystem";
+import { SPACING } from "@/core/community-feed/styles/communityDesignSystem";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { KindIcon, Line, OpenBadge } from "./NordesteFoodUi";
+import { SEO } from "@/shared/components/seo/SEO";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import NotFound from "./NotFound";
 import { SaveButton } from "./NordesteGastronomia";
 import { NordesteShell } from "./NordesteShell";
 import { areaPath, NORDESTE_HOME } from "./nordeste/areas";
@@ -8,6 +11,7 @@ import { normalizeText } from "./nordeste/directoryUtils";
 import {
   canonicalFoodCategory,
   findPlaceBySlug,
+  placePath,
   foodKind,
   formatDateBR,
   getMenu,
@@ -662,7 +666,9 @@ function ToastRegion({ toast, hide, setPaused }: ReturnType<typeof useToast>) {
 
 /** Dados estruturados (schema.org) para buscadores entenderem a página do lugar. */
 function PlaceJsonLd({ place, menu, hasMenuOnline }: { place: FoodPlace; menu: PlaceMenu | null; hasMenuOnline: boolean }) {
-  const url = typeof window !== "undefined" ? window.location.origin + window.location.pathname : undefined;
+  // Mesma URL canônica do <SEO>: placePath + origem pública (SSOT), sem
+  // query/hash da visita nem origin divergente do canonical.
+  const url = buildPublicAbsoluteUrl(placePath(place));
   // Categoria canônica, não a string crua da base: variante de acento/caixa
   // rebaixava padaria/bar para "Restaurant" genérico no dado estruturado.
   const category = canonicalFoodCategory(place.category);
@@ -752,14 +758,6 @@ function RestaurantView({ place }: { place: FoodPlace }) {
     };
   }, [place.id]);
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${place.name} · Gastronomia · ${COMMUNITY_SHORT} | Achegue-se`;
-    return () => {
-      document.title = previous;
-    };
-  }, [place.name]);
-
   /* bottom sheet do carrinho (celular) */
   useEffect(() => {
     const dialog = cartDialog.current;
@@ -833,6 +831,12 @@ function RestaurantView({ place }: { place: FoodPlace }) {
 
   return (
     <>
+      {/* Canonical = placePath (SSOT do slug), sem query/hash da visita. */}
+      <SEO
+        title={`${place.name} · Gastronomia · ${COMMUNITY_SHORT}`}
+        description={`${place.category} em ${place.hoodLabel}, no ${COMMUNITY_SHORT}.${place.address ? ` ${place.address}.` : ""} Veja cardápio, horários e contato.`}
+        url={placePath(place)}
+      />
       <section className="nh-rs-hero" aria-labelledby="nh-rs-title">
         <div className="nh-rs-hero-bg" aria-hidden="true">
           <img src={foodCover(place.category)} alt="" width="640" height="480" decoding="async" />
@@ -949,7 +953,9 @@ function RestaurantView({ place }: { place: FoodPlace }) {
 export default function NordesteRestaurantPage() {
   const { slug } = useParams();
   const place = slug ? findPlaceBySlug(slug) : null;
-  if (!place) return <Navigate to={areaPath("gastronomia")} replace />;
+  // Slug inexistente (incl. reservados favoritos/pedidos, sem tela) é 404
+  // honesto noindex, nunca redirect silencioso p/ /gastronomia (soft-404).
+  if (!place) return <NotFound />;
   return (
     <NordesteShell current="gastronomia" crumb={place.name}>
       <RestaurantView key={place.id} place={place} />

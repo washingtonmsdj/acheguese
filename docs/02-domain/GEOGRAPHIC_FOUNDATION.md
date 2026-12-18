@@ -580,8 +580,8 @@ function MobilityPage() {
 ## 📚 REFERÊNCIAS
 
 ### Documentos Relacionados
-- [ARCHITECTURE.md](./ARCHITECTURE.md) - Arquitetura geral do projeto
-- [CURRENT_RULES.md](./CURRENT_RULES.md) - Regras vigentes
+- [ARCHITECTURE.md](../03-architecture/ARCHITECTURE.md) - Arquitetura geral do projeto
+- [CURRENT_RULES.md](../03-architecture/CURRENT_RULES.md) - Regras vigentes
 - [DATA_MODELING.md](./DATA_MODELING.md) - Modelagem de dados
 
 ### Padrões Seguidos

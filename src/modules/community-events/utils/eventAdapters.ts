@@ -1,6 +1,6 @@
 import type { PublicEvent } from "@/core/community-events";
 import type { Event, EventCategory, EventFAQ, EventGalleryItem, EventScheduleItem } from "../types";
-import { isEventCategory } from "../constants";
+import { isEventCategory } from "@/shared/taxonomy/events";
 import { derivePublicEventPhase } from "@/core/community-events/eventFreshness";
 import { normalizePersistedTextEncoding } from "@/shared/utils/textEncodingRepair";
 

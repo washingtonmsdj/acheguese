@@ -18,7 +18,7 @@ import type {
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { ReviewsService } from "@/core/reviews/services/ReviewsService";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import {
   Avatar,
   AvatarFallback,

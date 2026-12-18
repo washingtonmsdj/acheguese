@@ -4,7 +4,7 @@ import { HelmetProvider } from "react-helmet-async";
 
 import { ErrorBoundary } from "@/shared/components/errors/ErrorBoundary";
 import SessionProfileRuntimeShell from "@/app/components/SessionProfileRuntimeShell";
-import { SEO } from "@/app/components/SEO";
+import { SEO } from "@/shared/components/seo/SEO";
 import { queryClient } from "@/shared/utils/queryClient";
 import { AccessibilityProvider } from "@/shared/components/accessibility/AccessibilityProvider";
 import { SkipToContent } from "@/shared/components/accessibility/SkipToContent";

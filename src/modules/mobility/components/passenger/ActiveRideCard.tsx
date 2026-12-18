@@ -8,7 +8,7 @@ import type { RideRequest } from "@/core/mobility/types";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
-import { RideTrackingMap } from "../RideTrackingMap";
+import { RideTrackingMap } from "@/core/mobility/components/RideTrackingMap";
 import { StatusTimeline } from "../StatusTimeline";
 import { OperationalPinCard } from "./OperationalPinCard";
 import { DriverInfo } from "./ride-card/DriverInfo";

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Search, ToggleRight, Trash2, Users } from "lucide-react";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
 import { adminEventsService } from "@/core/admin";
 import type { AdminEventData } from "@/core/admin";

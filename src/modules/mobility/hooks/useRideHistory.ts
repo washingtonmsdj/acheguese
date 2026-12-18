@@ -7,7 +7,7 @@ import {
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { useAuth } from "@/core/auth";
 import { RIDE_STATUS, MOBILITY_QUERY_KEYS } from "@/core/mobility/constants";
-import type { RideRequest } from "../types/types";
+import type { RideRequest } from "@/core/mobility/types/types";
 
 export interface RideHistoryItem {
   id: string;

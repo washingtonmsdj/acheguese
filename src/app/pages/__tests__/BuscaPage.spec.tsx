@@ -29,7 +29,7 @@ vi.mock("@/core/session", () => ({
   useSessionContext: () => ({ user: null }),
 }));
 
-vi.mock("@/modules/business/hooks/useBusinessNavigation", () => ({
+vi.mock("@/core/business/hooks/useBusinessNavigation", () => ({
   useBusinessNavigation: () => ({
     navigateToBusiness: mocks.navigateToBusiness,
   }),

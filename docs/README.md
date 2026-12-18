@@ -8,10 +8,10 @@ Achegue-se é uma plataforma hiperlocal, territory-first e modular. A unidade te
 
 No corte atual do MVP:
 
-- **domínio de produto ativo:** Business / Empresas;
+- **domínios de produto ativos:** Business / Empresas (`business` → `/comercio`), Gastronomia (`gastronomy` → `/gastronomia`), Serviços (`services` → `/servicos`) e Eventos (`events` → `/agenda`);
 - **capabilities horizontais ativas:** Mapa, Perto de mim, Busca, Mensagens, Notificações, Auth, Perfis/Conta, Território, Localização e Central;
 - Mensagens e Notificações pertencem à plataforma; verticais apenas contribuem com providers/eventos autorizados pelo próprio lifecycle;
-- Community, Gastronomia, Serviços/Profissionais, Classificados, Pontos Turísticos, Educação, Vagas, Eventos, Comunicação territorial, Mobilidade, Cupons, Gamificação, Analytics público, Safety familiar, Billing e demais domínios permanecem `paused`.
+- Community, Classificados, Educação, Vagas, Pontos Turísticos, Comunicação territorial, Mobilidade, Cupons, Gamificação, Analytics público, Safety familiar, Billing e demais domínios permanecem `paused`.
 
 A ativação real é executável e pertence a:
 

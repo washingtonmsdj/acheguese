@@ -11,11 +11,16 @@
 
 ## Escopo do MVP
 
-### Domínio de produto ativo
+### Domínios de produto ativos
 
-- `business` — Empresas.
+- `business` — Empresas (`/comercio`);
+- `gastronomy` — Gastronomia (`/gastronomia`), depende de `business`;
+- `services` — Serviços (`/servicos`);
+- `events` — Eventos/Agenda (`/agenda`).
 
-Business é o único domínio/vertical de produto ativo no primeiro release.
+Corte vigente desde a decisão do dono de 2026-12-13 (o portal é a verdade
+pública), registrado em `productModuleRegistry.ts`. Os demais domínios
+declarados no registry permanecem `paused`.
 
 ### Capabilities horizontais ativas
 
@@ -92,7 +97,7 @@ Exemplos atuais:
 - `notifications` depende de `auth`, não de um módulo vertical;
 - `messaging` depende de `auth` e `profiles`; os providers verticais são filtrados em `messagingProviderScope.ts`;
 - `nearby` depende estruturalmente de `map` + `location`; providers verticais são lifecycle-scoped e seus rollout keys territoriais são injetados pelo app no boundary territorial;
-- Gastronomy pode depender de Business quando for reativada;
+- `gastronomy` está ativa e depende de `business` (`dependsOnProductModules` no registry);
 - Mobility pode depender de Map sem transformar Map em domínio Mobility.
 
 Quando uma capability precisa de dados de um domínio, o owner do domínio expõe
@@ -109,7 +114,7 @@ Search é capability horizontal.
 Regras:
 
 - providers são registrados/avaliados pelo lifecycle;
-- Business é o provider público ativo no MVP;
+- os providers públicos ativos são os buckets cujos domínios estão `active` e têm provider registrado: `businesses` (`business`), `professionals` (`services`) e `events` (`events`);
 - payload stale de domínio pausado deve ser descartado também na apresentação;
 - Search não vira owner dos dados pesquisados.
 
@@ -221,14 +226,14 @@ Consequências obrigatórias:
 - se nenhum provider estiver ativo, a capability deve falhar fechado com estado vazio/indisponível honesto, sem abrir domínio pausado;
 - código preservado de vertical pausada pode permanecer no repositório, mas fora do grafo runtime ativo.
 
-Estado do MVP em 2026-09-24:
+Estado do MVP no corte vigente (decisão do dono de 2026-12-13):
 
-- vertical ativa: `business`;
+- verticais ativas: `business`, `gastronomy`, `services`, `events`;
 - horizontais ativas incluem Map, Nearby, Search, Messaging e Notifications;
 - Messaging: owner horizontal + provider Business Direct Messaging;
 - Map: owner horizontal; layers de domínio são providers lifecycle-scoped e Business é o único provider ativo no MVP;
 - Nearby: owner horizontal, dependências estruturais Map + Location, provider Business de proximidade gated separadamente;
-- Search: owner horizontal; buckets de domínio são autorizados por `searchProviderScope.ts`; Business é o único provider ativo no MVP;
+- Search: owner horizontal; buckets de domínio são autorizados por `searchProviderScope.ts` conforme o lifecycle — `businesses`, `professionals` e `events` no corte vigente;
 - Notifications: owner horizontal; eventos podem vir de verticais, mas payload stale de vertical pausada não pode reabrir o domínio; ações da Inbox passam por `notificationActionScope.ts`.
 
 **Regra para próximas IAs/chats:** nunca inferir que “MVP focado em Empresas” significa desativar funcionalidades horizontais do site. Antes de alterar lifecycle, classificar a peça como vertical, horizontal ou provider.
@@ -276,7 +281,7 @@ No MVP, Business continua sendo o único provider tanto de layer do Mapa quanto 
 O shell público/horizontal também obedece ao lifecycle.
 
 - `AppLayoutSidebar.tsx` só pode manter comportamento especial para superfícies realmente ativas;
-- URLs de Community, Services, Gastronomy, Groups ou outra vertical pausada não recebem shell/layout especial para simular preservação de produto;
+- URLs de Community, Classifieds, Jobs, Education, Groups ou outra vertical pausada não recebem shell/layout especial para simular preservação de produto;
 - `navigation.config.ts` pode manter metadata declarativa filtrada pelo lifecycle, mas não pode importar owners/route services de verticais pausadas para montar o runtime ativo;
 - URL de vertical pausada ou rota antiga sem owner ativo segue para o `NotFound` canônico usando o shell ativo normal;
 - reativar uma vertical deve ocorrer pelo registry/route owner e então pelo shell ativo, não por condicionais antecipadas no layout.

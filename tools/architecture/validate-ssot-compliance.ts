@@ -23,6 +23,9 @@ interface SSotViolation {
 class SSotValidator {
   private violations: SSotViolation[] = [];
   private processedFiles = 0;
+  // Fail-closed (onda 289B): erro de leitura/varredura nao pode virar
+  // verde — arquivo nao lido e arquivo nao validado.
+  private scanErrors: string[] = [];
 
   // Padrões proibidos
   private readonly FORBIDDEN_PATTERNS = {
@@ -66,22 +69,34 @@ class SSotValidator {
     'family' // Contexto familiar usa user_id como owner t?cnico
   ];
 
-  async validateProject(): Promise<void> {
+  async validateProject(): Promise<number> {
     console.log('🔍 Validando conformidade SSOT...\n');
-    
+
     const srcPath = join(process.cwd(), 'src');
     await this.validateDirectory(srcPath);
-    
-    this.printReport();
+
+    return this.printReport();
   }
 
   private async validateDirectory(dirPath: string): Promise<void> {
-    const entries = readdirSync(dirPath);
-    
+    let entries: string[];
+    try {
+      entries = readdirSync(dirPath);
+    } catch (error) {
+      this.scanErrors.push(`Erro ao varrer ${dirPath}: ${String(error)}`);
+      return;
+    }
+
     for (const entry of entries) {
       const fullPath = join(dirPath, entry);
-      const stat = statSync(fullPath);
-      
+      let stat;
+      try {
+        stat = statSync(fullPath);
+      } catch (error) {
+        this.scanErrors.push(`Erro ao inspecionar ${fullPath}: ${String(error)}`);
+        continue;
+      }
+
       if (stat.isDirectory()) {
         // Skip node_modules, .git, etc.
         if (!entry.startsWith('.') && entry !== 'node_modules') {
@@ -115,7 +130,7 @@ class SSotValidator {
       });
       
     } catch (error) {
-      console.warn(`⚠️  Erro ao processar ${filePath}:`, error);
+      this.scanErrors.push(`Erro ao processar ${filePath}: ${String(error)}`);
     }
   }
 
@@ -191,14 +206,25 @@ class SSotValidator {
       .replace(/\\/g, '/');
   }
 
-  private printReport(): void {
+  private printReport(): number {
     console.log('📊 RELATÓRIO DE CONFORMIDADE SSOT\n');
     console.log(`Arquivos analisados: ${this.processedFiles}`);
     console.log(`Violações encontradas: ${this.violations.length}\n`);
 
+    // Fail-closed: varredura vazia ou com erros nunca e conformidade.
+    if (this.processedFiles === 0) {
+      console.error('❌ Nenhum arquivo analisado — varredura vazia nao prova conformidade SSOT.');
+      return 1;
+    }
+    if (this.scanErrors.length > 0) {
+      console.error(`❌ Erros de varredura (${this.scanErrors.length}):`);
+      this.scanErrors.forEach((scanError) => console.error(`   ${scanError}`));
+      return 1;
+    }
+
     if (this.violations.length === 0) {
       console.log('✅ PARABÉNS! Código 100% conforme com SSOT\n');
-      return;
+      return 0;
     }
 
     // Agrupar por tipo
@@ -237,7 +263,7 @@ class SSotValidator {
     console.log('3. Executar novamente após correções');
     
     // Exit code para CI/CD
-    process.exit(this.violations.length > 0 ? 1 : 0);
+    return 1;
   }
 
   private printViolation(violation: SSotViolation): void {
@@ -260,10 +286,17 @@ class SSotValidator {
 }
 
 // Executar validação
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log('🔍 Iniciando validação SSOT...');
   const validator = new SSotValidator();
-  validator.validateProject().catch(console.error);
+  validator
+    .validateProject()
+    .then((exitCode) => process.exit(exitCode))
+    .catch((error) => {
+      // Fail-closed: crash do validador e falha do gate, nunca verde.
+      console.error('❌ Validador SSOT falhou:', error);
+      process.exit(1);
+    });
 }
 
 export { SSotValidator };

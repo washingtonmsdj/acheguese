@@ -23,9 +23,6 @@ const hardeningMigration = read(
 const adminViewGrantMigration = read(
   "supabase/migrations/20260829193636_harden_admin_moderation_view_grants.sql",
 );
-const reportDialogBridge = read(
-  "src/core/moderation/components/ReportReasonDialog.tsx",
-);
 const reportDialogUi = read(
   "src/shared/components/moderation/ReportReasonDialog.tsx",
 );
@@ -75,10 +72,11 @@ describe("Moderation and Trust boundaries", () => {
         resolve(root, "src/shared/components/moderation/ReportReasonDialog.tsx"),
       ),
     ).toBe(true);
-    expect(reportDialogBridge.trim()).toBe(
-      'export { ReportReasonDialog } from "@/shared/components/moderation/ReportReasonDialog";',
-    );
-    expect(reportDialogBridge).not.toMatch(/from ["']react["']/);
+    expect(
+      existsSync(
+        resolve(root, "src/core/moderation/components/ReportReasonDialog.tsx"),
+      ),
+    ).toBe(false);
     expect(reportDialogUi).not.toContain("@/core/");
 
     expect(

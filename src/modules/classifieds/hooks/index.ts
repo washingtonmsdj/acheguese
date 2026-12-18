@@ -5,12 +5,10 @@ export * from "./useClassificadosPage";
 export * from "./useSellerAds";
 export * from "./useVendedores";
 export * from "./useVendedorPerfil";
-export * from "./useNeighborhoodsWithClassifieds";
 export * from "./useClassifiedUrls";
 
 // Geographic Foundation Integration
 export * from "./useClassifiedsLocation";
-export * from "./useClassifiedsRollout";
 
 // Ads - consome modules/ads
 export * from "./useClassifiedsAd";

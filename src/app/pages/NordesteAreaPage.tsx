@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { SEO } from "@/shared/components/seo/SEO";
+import NotFound from "./NotFound";
 import { AgendaSection } from "./NordesteAgenda";
 import { CulturaSection } from "./NordesteCultura";
 import {
@@ -85,21 +86,21 @@ export default function NordesteAreaPage({ area }: { area: string }) {
   const valid = isAreaSlug(area);
   const meta = valid ? getArea(area) : null;
 
-  useEffect(() => {
-    if (!meta) return;
-    const previous = document.title;
-    document.title = `${meta.title} · ${COMMUNITY_SHORT} | Achegue-se`;
-    return () => {
-      document.title = previous;
-    };
-  }, [meta]);
-
-  if (!valid || !meta) return <Navigate to={NORDESTE_HOME} replace />;
+  // Área inexistente é 404 honesto (noindex), nunca redirect silencioso
+  // para uma página indexável (soft-404).
+  if (!valid || !meta) return <NotFound />;
 
   const others = AREAS.filter((a) => a.slug !== meta.slug);
 
   return (
     <NordesteShell current={meta.slug} crumb={meta.label}>
+      {/* Canonical = areaPath sem query: filtros (?q=&bairro=) não viram
+          URLs indexáveis duplicadas da mesma área. */}
+      <SEO
+        title={`${meta.title} · ${COMMUNITY_SHORT}`}
+        description={meta.lead}
+        url={areaPath(meta.slug)}
+      />
       {meta.slug === "gastronomia" ? null : (
       <section className={`nh-area-hero nh-area-hero--${meta.slug}`} aria-labelledby="nh-area-title">
         <div className="nh-container">

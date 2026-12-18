@@ -11,6 +11,11 @@ import { logger } from '@/shared/utils/logger';
 import { formatCurrencyFromCents } from '@/shared/utils/currency';
 import { PlanTier, type PlanEntitlements } from '../types';
 import { getBaselineEntitlements } from '../entitlementBaselines';
+import {
+  catalogItemCodeFromPlanCode,
+  planTierFromPlanCode,
+  publicPlanCodeFromItemCode,
+} from '../planTier';
 
 export interface EligibilityContext {
   user_id: string;
@@ -204,14 +209,6 @@ function normalizeFeatures(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-function normalizePlanCode(planCode: string): string {
-  const normalized = planCode.trim().toLowerCase();
-  if (normalized === 'free' || normalized === 'pro' || normalized === 'delivery') {
-    return `base-${normalized}`;
-  }
-  return normalized;
-}
-
 function emptyCatalog(): EligibleCatalog {
   return {
     version: EMPTY_CATALOG_VERSION,
@@ -220,17 +217,6 @@ function emptyCatalog(): EligibleCatalog {
     vertical_packages: [],
     addons: [],
   };
-}
-
-function publicPlanCode(itemCode: string): string {
-  return itemCode.startsWith('base-') ? itemCode.slice('base-'.length) : itemCode;
-}
-
-function toPlanTier(value: string | null | undefined): PlanTier {
-  const normalized = publicPlanCode(value?.trim().toLowerCase() ?? '');
-  if (normalized === PlanTier.DELIVERY) return PlanTier.DELIVERY;
-  if (normalized === PlanTier.PRO) return PlanTier.PRO;
-  return PlanTier.FREE;
 }
 
 // Centavos do catálogo billing fail-closed: só inteiro finito >= 0 é
@@ -311,11 +297,11 @@ function mapPublishedPlan(item: CatalogItem): PublishedPlan {
     validCatalogPriceCents(pricing?.price_cents) ??
     (item.pricing_model === 'free' ? 0 : null);
   const currency = pricing?.currency ?? 'BRL';
-  const planTier = toPlanTier(item.plan_tier || item.item_code);
+  const planTier = planTierFromPlanCode(item.plan_tier || item.item_code);
 
   return {
     id: item.id,
-    code: publicPlanCode(item.item_code),
+    code: publicPlanCodeFromItemCode(item.item_code),
     name: item.item_name.replace(/^Plano\s+/i, ''),
     description: item.description ?? undefined,
     priceCents,
@@ -401,7 +387,7 @@ export class CatalogService {
   }
 
   static async getPublishedPlanByCode(code: string): Promise<PublishedPlan | null> {
-    const normalized = publicPlanCode(code.trim().toLowerCase());
+    const normalized = publicPlanCodeFromItemCode(code.trim().toLowerCase());
     const item = await this.getPlanByCode(normalized);
     if (!item || item.item_type !== 'base_plan') return null;
     return mapPublishedPlan(item);
@@ -417,7 +403,7 @@ export class CatalogService {
 
   static async getPlanByCode(planCode: string): Promise<CatalogItem | null> {
     try {
-      const itemCode = normalizePlanCode(planCode);
+      const itemCode = catalogItemCodeFromPlanCode(planCode);
       const { data, error } = await catalogDb
         .from<CatalogRow>('catalog_item')
         .select(CATALOG_SELECT)

@@ -1,7 +1,7 @@
 {
  "ceilings": {
-  "tests/architecture": 207,
-  "tests/security": 261
+  "tests/architecture": 204,
+  "tests/security": 258
  },
  "entries": [
   {
@@ -46,10 +46,6 @@
   },
   {
    "path": "tests/architecture/auth-bundle-ownership.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/auth-interest-ctas-visual-ssot.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -525,10 +521,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "tests/architecture/mvp-lifecycle-documentation-ssot.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "tests/architecture/mvp-public-copy.test.ts",
    "reason": "diagnostics-only"
   },
@@ -814,10 +806,6 @@
   },
   {
    "path": "tests/architecture/test-scripts-coherence.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/tourist-map-copy-truthfulness.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -1242,14 +1230,6 @@
   },
   {
    "path": "tests/security/entity-private-data-boundary-security.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/security/env-production-placeholder-gate.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/security/free-release-governance.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -1726,10 +1706,6 @@
   },
   {
    "path": "tests/security/shared-empty-state-links.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/security/shared-link-boundaries.test.ts",
    "reason": "diagnostics-only"
   },
   {

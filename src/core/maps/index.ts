@@ -30,14 +30,12 @@ export type { ClusterPoint, ClusterOptions } from './services/ClusteringService'
 // ============================================
 export {
   MapLibreAdapter,
-  MapLayerToggle,
   useViewportBridge,
 } from './components/v3';
 
 export type {
   MapLibreAdapterHandle,
   MapLibreAdapterProps,
-  MapLayerToggleProps,
 } from './components/v3';
 
 export { MapRadiusControl } from './components/v3/controls/MapRadiusControl';

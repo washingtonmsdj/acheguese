@@ -122,13 +122,6 @@ export const REALTIME_TOPIC_REGISTRY = {
       },
     ],
   },
-  "metrics.operational": {
-    bindings: [
-      { id: "profiles", table: "profiles", event: "*" },
-      { id: "rides", table: "rides", event: "*" },
-      { id: "posts", table: "posts", event: "*" },
-    ],
-  },
   "community.group-messages": {
     bindings: [
       {

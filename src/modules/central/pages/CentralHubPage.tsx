@@ -4,7 +4,7 @@ import { ArrowUpRight, Building2, Shield, Sparkles } from "lucide-react";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
 import { useSessionContext } from "@/core/session";
-import { centralRoutes } from "@/modules/central/routes/centralRoutes";
+import { centralRoutes } from "@/core/routing/config/centralRoutes";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import {

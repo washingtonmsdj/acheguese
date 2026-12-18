@@ -7,7 +7,7 @@ import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied"
 import { AdminPanelGate } from "@/modules/admin/components/AdminPanelGate";
 import { FederatedModerationQueue } from "@/modules/admin/components/moderation/FederatedModerationQueue";
 import { TrustAdminActionsLog } from "@/modules/admin/components/moderation/TrustAdminActionsLog";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 
 export default function AdminModeracao() {
   const { canModerate, isChecking } = useAdminGuard();

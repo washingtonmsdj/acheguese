@@ -11,13 +11,7 @@ import { useAuth } from '@/core/auth/hooks/useAuth';
 import { EntitlementResolver } from '../services/EntitlementResolver';
 import { EntitlementsService } from '../entitlements';
 import { PlanTier } from '../types';
-
-function toPlanTier(value: string | null | undefined): PlanTier {
-  const normalized = value?.replace(/^base-/, '');
-  if (normalized === PlanTier.DELIVERY) return PlanTier.DELIVERY;
-  if (normalized === PlanTier.PRO) return PlanTier.PRO;
-  return PlanTier.FREE;
-}
+import { planTierFromPlanCode } from '../planTier';
 
 export function useBusinessSubscription(
   businessDataId: string | undefined,
@@ -43,7 +37,7 @@ export function useBusinessSubscription(
         business_id: businessDataId,
         subscription_scope: 'business',
       });
-      const planTier = toPlanTier(resolved.planTier);
+      const planTier = planTierFromPlanCode(resolved.planTier);
 
       return {
         planTier,

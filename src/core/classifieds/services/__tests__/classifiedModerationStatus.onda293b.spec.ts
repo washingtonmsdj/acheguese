@@ -99,15 +99,10 @@ describe("onda 293B — moderação não é autoaprovável", () => {
     expect(calls).toContainEqual(["update", { title: "Mesa nova" }]);
   });
 
-  it("UI: painel sem botões e edição sem enviar status de moderação", () => {
+  it("UI: painel sem botões de moderação", () => {
     const panel = readFileSync(
       "src/modules/classifieds/pages/ClassificadoDetailPageSections.tsx", "utf8");
     expect(panel).toContain("moderationLocked");
     expect(panel).toContain("Status definido pela moderação");
-    const edit = readFileSync(
-      "src/modules/classifieds/pages/EditarClassificadoPage.tsx", "utf8");
-    expect(edit).toContain("isClassifiedOwnerStatus(status) ? status : undefined");
-    expect(edit).toContain('value="pending"');
-    expect(edit).not.toContain('|| "active"');
   });
 });

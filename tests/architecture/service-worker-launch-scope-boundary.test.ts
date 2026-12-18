@@ -15,17 +15,30 @@ describe("service worker launch-scope notification boundary", () => {
       /const PAUSED_NOTIFICATION_ROUTE_PATTERN =([\s\S]*?);\n\nfunction getLaunchSafeNotificationUrl/,
     )?.[1] ?? "";
 
-  it("does not suppress deep-links for launch-active communication, events or jobs", () => {
+  // SSOT: productModuleRegistry via lifecycleRegistry/launchScope. Active
+  // product modules are business, gastronomy, services and events; messaging
+  // and notifications are active horizontal capabilities. Jobs is paused
+  // (see jobsLaunchScope), so vagas/oportunidades stay fail-closed below.
+  it("does not suppress deep-links for launch-active messaging, gastronomy, services or events", () => {
     expect(pausedRouteBlock).not.toContain("messages");
     expect(pausedRouteBlock).not.toContain("mensagens");
     expect(pausedRouteBlock).not.toContain("chat");
     expect(pausedRouteBlock).not.toContain("eventos");
-    expect(pausedRouteBlock).not.toContain("vagas");
-    expect(pausedRouteBlock).not.toContain("oportunidades");
+    expect(pausedRouteBlock).not.toContain("events");
+    expect(pausedRouteBlock).not.toContain("gastronomia");
+    expect(pausedRouteBlock).not.toContain("servicos");
+    expect(pausedRouteBlock).not.toContain("services");
+    expect(pausedRouteBlock).not.toContain("empresas");
   });
 
   it("keeps paused MVP surfaces fail-closed in notification deep-links", () => {
     for (const segment of [
+      "comunidade",
+      "classificados",
+      "pontos-turisticos",
+      "vagas",
+      "jobs",
+      "oportunidades",
       "mobility",
       "mobilidade",
       "track",

@@ -51,6 +51,10 @@ describe("bundle budget release boundary", () => {
       "totalJsGzipKiB",
       "totalCssRawKiB",
       "totalAssetsRawKiB",
+      "totalNonAssetsRawKiB",
+      "maxSingleNonAssetRawKiB",
+      "nonAssetJsRawKiB",
+      "nonAssetJsGzipKiB",
       "process.exit(1)",
     ]) {
       expect(validator).toContain(token);

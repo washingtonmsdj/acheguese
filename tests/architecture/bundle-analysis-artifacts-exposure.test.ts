@@ -132,6 +132,75 @@ describe("validate-no-bundle-analysis-artifacts gate", () => {
     expect(result.output).toContain("root-bundle-report.md");
   });
 
+  // Nome nao basta: renomeado para nome da allowlist do dist, o artefato
+  // passava neste gate e no validate-dist-public-artifacts (onda 305B).
+  it("rejects analysis artifacts renamed to allowlisted dist names", () => {
+    const distDir = makeDist({
+      "index.html": "<html></html>",
+      "manifest.json":
+        "<html><head><title>Rollup Visualizer</title></head><body>" +
+        '<script>const data = {"nodeParts":{},"nodeMetas":{}};' +
+        "drawChart.default(chartNode, data, 1, 1);</script></body></html>",
+      "assets/index-abc.js":
+        '{"src/main.tsx":{"file":"assets/index-abc.js","src":"src/main.tsx",' +
+        '"isEntry":true,"imports":["_vendor.js"]}}',
+      "assets/raw-abc.js": '{"version":2,"tree":{},"nodeParts":{},"nodeMetas":{}}',
+      "assets/report-abc.js":
+        '{"generatedAt":"x","sourcesFound":{},"invariants":{},"groups":{}}',
+      "offline.html":
+        "# Root bundle report\n\n## Landing separation invariants\n",
+      "Stats.HTML": "<html>grafo</html>",
+    });
+
+    const result = runGate(distDir);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("manifest.json (stats do visualizer");
+    expect(result.output).toContain("assets/index-abc.js (manifest do Vite");
+    expect(result.output).toContain("assets/raw-abc.js (grafo do visualizer");
+    expect(result.output).toContain("assets/report-abc.js (relatorio root-bundle");
+    expect(result.output).toContain("offline.html (relatorio root-bundle");
+    expect(result.output).toContain("Stats.HTML");
+  });
+
+  it("passes lookalike content that is not an analysis artifact", () => {
+    const distDir = makeDist({
+      "index.html": "<html><head><title>Achegue-se</title></head></html>",
+      "manifest.json":
+        '{"name":"Achegue-se","icons":[{"src":"/icon-192x192.png","sizes":"192x192"}]}',
+      // Objeto JS com chaves nao-citadas e mencao isolada nao sao o grafo
+      // nem o manifest: assinatura exige as chaves citadas em conjunto.
+      "assets/index-abc.js":
+        'const x = { nodeParts: 1, nodeMetas: 2, isEntry: true }; console.log("stats");',
+    });
+
+    expect(runGate(distDir).status).toBe(0);
+  });
+
+  it("rejects artifacts behind a symlinked directory and broken links", () => {
+    const distDir = makeDist({ "index.html": "<html></html>" });
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), "acheg-alvo-"));
+    fs.writeFileSync(path.join(targetDir, "stats.html"), "<html>grafo</html>");
+    fs.symlinkSync(targetDir, path.join(distDir, "link"), "dir");
+    fs.symlinkSync(
+      path.join(distDir, "nao-existe"),
+      path.join(distDir, "quebrado.js"),
+    );
+
+    const result = runGate(distDir);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("link/stats.html");
+    expect(result.output).toContain("quebrado.js");
+    expect(result.output).not.toContain("at Object.");
+  });
+
+  it("rejects an empty dist instead of calling it clean", () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), "acheg-vazio-"));
+
+    const result = runGate(distDir);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("dist vazio");
+  });
+
   it("rejects a missing dist instead of passing silently", () => {
     const result = runGate(path.join(os.tmpdir(), "acheg-dist-inexistente"));
 
