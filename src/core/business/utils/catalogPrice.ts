@@ -23,7 +23,7 @@
 /** Teto do DECIMAL(10,2) de business_products.preco/business_services.price. */
 export const CATALOG_PRICE_MAX = 99_999_999.99;
 
-const MAX_CENTS = 9_999_999_999;
+const MAX_CENTS = Math.round(CATALOG_PRICE_MAX * 100);
 
 /**
  * Valor numerico aceito pelo writer: finito, >= 0, <= 2 casas e dentro
