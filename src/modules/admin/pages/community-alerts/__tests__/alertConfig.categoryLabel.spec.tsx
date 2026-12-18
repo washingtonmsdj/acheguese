@@ -41,8 +41,8 @@ vi.mock("@/core/community/alerts", async () => {
 import {
   ALERT_CATEGORY_LABELS,
   getAlertCategoryLabel,
-} from "./alertConfig";
-import { ALERT_CATEGORY_VALUES, type AlertCategory } from "../domain/types";
+} from "@/core/community/alerts/config/alertConfig";
+import { ALERT_CATEGORY_VALUES, type AlertCategory } from "@/core/community/alerts/domain/types";
 import { AdminCommunityAlertsAnalytics } from "@/modules/admin/pages/community-alerts/AdminCommunityAlertsAnalytics";
 import { AdminCommunityAlertsReviewList } from "@/modules/admin/pages/community-alerts/AdminCommunityAlertsReviewList";
 import { AdminCommunityAlertsTable } from "@/modules/admin/pages/community-alerts/AdminCommunityAlertsTable";

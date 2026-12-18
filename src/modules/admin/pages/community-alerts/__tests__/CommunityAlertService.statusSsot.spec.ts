@@ -39,9 +39,9 @@ vi.mock("@/shared/utils/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
-import { communityAlertService } from "./CommunityAlertService";
-import { ALERT_STATUS_VALUES, type AlertStatus } from "../domain/types";
-import { ALERT_STATUS_LABELS } from "../config/alertConfig";
+import { communityAlertService } from "@/core/community/alerts/services/CommunityAlertService";
+import { ALERT_STATUS_VALUES, type AlertStatus } from "@/core/community/alerts/domain/types";
+import { ALERT_STATUS_LABELS } from "@/core/community/alerts/config/alertConfig";
 import { getAlertStatusBadge } from "@/modules/admin/pages/community-alerts/AdminCommunityAlertBadges";
 
 const NOW = new Date("2026-12-17T12:00:00.000Z");

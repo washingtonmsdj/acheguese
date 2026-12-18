@@ -45,13 +45,13 @@ vi.mock("../components/AlertReportDialog", () => ({
 import {
   ALERT_STATUS_LABELS,
   getAlertStatusLabel,
-} from "./alertConfig";
+} from "@/core/community/alerts/config/alertConfig";
 import {
   ALERT_STATUS_VALUES,
   type AlertStatus,
   type CommunityAlertPublic,
-} from "../domain/types";
-import { AlertCard } from "../components/AlertCard";
+} from "@/core/community/alerts/domain/types";
+import { AlertCard } from "@/core/community/alerts/components/AlertCard";
 import { getAlertStatusBadge } from "@/modules/admin/pages/community-alerts/AdminCommunityAlertBadges";
 
 function makeAlert(

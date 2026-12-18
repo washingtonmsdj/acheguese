@@ -44,8 +44,8 @@ vi.mock("@/core/community/alerts", async () => {
 import {
   ALERT_REPORT_REASON_LABELS,
   getAlertReportReasonLabel,
-} from "./alertConfig";
-import { ALERT_REPORT_REASON_VALUES } from "../domain/types";
+} from "@/core/community/alerts/config/alertConfig";
+import { ALERT_REPORT_REASON_VALUES } from "@/core/community/alerts/domain/types";
 import { AdminCommunityAlertsReviewList } from "@/modules/admin/pages/community-alerts/AdminCommunityAlertsReviewList";
 import type { AlertAdminItem } from "@/modules/admin/pages/community-alerts/AdminCommunityAlerts.types";
 
