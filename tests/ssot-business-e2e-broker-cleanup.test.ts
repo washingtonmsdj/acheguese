@@ -15,6 +15,15 @@ describe("Business authenticated E2E cleanup boundary", () => {
     expect(source).toContain("await deactivateBusinessFixture(client, business.profile_id)");
   });
 
+  it("never re-feeds inactive fixtures to the broker (cleanup loop regression)", () => {
+    // Selection must exclude terminal fixtures at the query and again in
+    // the shared plan (dedupe + cap); a name-only selection re-deactivated
+    // 88 already-inactive fixtures per run until the 180s timeout.
+    expect(source).toContain('.in("status", [...BUSINESS_FIXTURE_CLEANUP_STATUSES])');
+    expect(source).toContain("planBusinessFixtureCleanup(businesses ?? [], BUSINESS_PREFIX)");
+    expect(source).toContain("plan.deferred.length > 0");
+  });
+
   it("keeps Profile entirely behind its broker boundary", () => {
     expect(source).not.toMatch(/\.from\(["']profiles["']\)/);
   });
