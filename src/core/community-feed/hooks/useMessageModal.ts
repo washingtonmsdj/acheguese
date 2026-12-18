@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { profileService } from "@/core/profiles/services/ProfileService"; // SSOT
 import { useCommunityDirectMessages } from "@/core/messaging/hooks/useCommunityDirectMessages";
 import type { UnifiedPost } from "@/shared/types/posts";
@@ -53,11 +54,15 @@ export function useMessageModal(
 
       if (!profileData) {
         logger.error("Profile not found:", recipientProfileId);
+        toast.error("Não foi possível abrir a conversa. Tente novamente.");
         return;
       }
 
       const post = sortedPosts.find((p) => p.id === postId);
-      if (!post) return;
+      if (!post) {
+        toast.error("Não foi possível abrir a conversa. Tente novamente.");
+        return;
+      }
 
       const newConversationId = await createOrGetConversation(
         {
@@ -73,6 +78,7 @@ export function useMessageModal(
 
       if (!newConversationId) {
         logger.error("Error create conversa");
+        toast.error("Não foi possível abrir a conversa. Tente novamente.");
         return;
       }
 
@@ -89,6 +95,7 @@ export function useMessageModal(
       setIsOpen(true);
     } catch (error) {
       logger.error("Error iniciar conversa:", error);
+      toast.error("Não foi possível abrir a conversa. Tente novamente.");
     }
   };
 
@@ -116,7 +123,11 @@ export function useMessageModal(
       conversationId,
       "inappropriate_content",
     );
-    if (reported) handleClose();
+    if (reported) {
+      handleClose();
+    } else {
+      toast.error("Não foi possível enviar a denúncia. Tente novamente.");
+    }
   };
 
   return {

@@ -35,10 +35,12 @@ export function AlertFeedSection({
   const [modalOpen, setModalOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  const { data: alerts = [], isLoading, isError, refetch } = useAlerts({
-    territoryFilter,
-    limit: 10,
-  });
+  const {
+    data: alerts = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useAlerts({ territoryFilter, limit: 10 });
 
   const handleOpenCreateAlert = () => {
     if (!canCreateAlert) {
@@ -94,15 +96,16 @@ export function AlertFeedSection({
               <AlertCardSkeleton />
               <AlertCardSkeleton />
             </>
-          ) : isError ? (
-            <div className="flex items-center gap-2 py-2">
+          ) : isError && alerts.length === 0 ? (
+            <div className="space-y-2 py-2" role="alert">
               <p className="text-xs text-territory-error">
-                Não foi possível carregar os alertas agora.
+                Não foi possível carregar os alertas desta região.
               </p>
               <Button
+                type="button"
                 size="sm"
                 variant="outline"
-                className="h-6 px-2 text-xs"
+                className="h-7 text-xs"
                 onClick={() => void refetch()}
               >
                 Tentar novamente
@@ -113,7 +116,17 @@ export function AlertFeedSection({
               Nenhum alerta ativo nesta região.
             </p>
           ) : (
-            alerts.map((alert) => <AlertCard key={alert.id} alert={alert} />)
+            <>
+              {isError ? (
+                <p className="text-xs text-territory-error" role="alert">
+                  Não foi possível atualizar os alertas; mostrando a última
+                  lista carregada.
+                </p>
+              ) : null}
+              {alerts.map((alert) => (
+                <AlertCard key={alert.id} alert={alert} />
+              ))}
+            </>
           )}
         </div>
       ) : null}

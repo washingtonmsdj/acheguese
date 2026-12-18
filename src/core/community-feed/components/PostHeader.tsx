@@ -102,10 +102,17 @@ export const PostHeader = memo(function PostHeader({
         </div>
       </div>
 
-      {/* Menu de Opções */}
+      {/* Menu de Opções — só com ação real disponível; sem handler o
+          botão abriria um menu vazio (ex.: PostDetailModal não passa
+          onEdit/onDelete/onReport ao header). */}
+      {(isOwnPost ? Boolean(onEdit || onDelete) : Boolean(onReport)) && (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="p-1.5 rounded-full hover:bg-white/5 transition-colors">
+          <button
+            type="button"
+            aria-label="Opções do post"
+            className="p-1.5 rounded-full hover:bg-white/5 transition-colors"
+          >
             <MoreVertical className="w-4 h-4" style={{ color: "#9CA3AF" }} />
           </button>
         </DropdownMenuTrigger>
@@ -131,9 +138,11 @@ export const PostHeader = memo(function PostHeader({
               )}
               {onDelete && (
                 <>
-                  <DropdownMenuSeparator
-                    style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
-                  />
+                  {onEdit && (
+                    <DropdownMenuSeparator
+                      style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
+                    />
+                  )}
                   <DropdownMenuItem
                     onClick={onDelete}
                     className="text-xs gap-2 focus:bg-white/10 cursor-pointer"
@@ -161,6 +170,7 @@ export const PostHeader = memo(function PostHeader({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      )}
     </div>
   );
 });

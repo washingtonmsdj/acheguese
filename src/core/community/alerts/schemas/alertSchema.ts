@@ -27,14 +27,9 @@ export const createAlertSchema = z
 
     location_id: uuidSchema("Localização inválida."),
 
-    location_reference: z
-      .string()
-      .max(120, "Referência muito longa.")
-      .optional()
-      .refine((val) => !val || !containsBlockedTerm(val), "A referência contém conteúdo não permitido."),
-
     description: z
       .string()
+      .trim()
       .min(
         ALERT_RULES.DESCRIPTION_MIN_LENGTH,
         `Descrição deve ter pelo menos ${ALERT_RULES.DESCRIPTION_MIN_LENGTH} caracteres.`
@@ -81,6 +76,7 @@ export type CreateAlertFormData = z.infer<typeof createAlertSchema>;
 export const updateAlertSchema = z.object({
   description: z
     .string()
+    .trim()
     .min(ALERT_RULES.DESCRIPTION_MIN_LENGTH)
     .max(ALERT_RULES.DESCRIPTION_MAX_LENGTH)
     .refine((val) => !containsBlockedTerm(val), "Conteúdo não permitido.")

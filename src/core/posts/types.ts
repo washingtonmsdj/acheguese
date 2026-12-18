@@ -105,7 +105,8 @@ export interface Poll {
   question: string;
   options: PollOption[];
   total_votes: number;
-  expires_at: string;
+  /** NULL = sem prazo de votacao (nunca inventar a partir de created_at). */
+  expires_at: string | null;
   created_at: string;
   updated_at: string;
   allow_multiple_choice: boolean;

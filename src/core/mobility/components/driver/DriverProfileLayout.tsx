@@ -62,11 +62,19 @@ export function DriverProfileLayout({ service }: DriverProfileLayoutProps) {
   const vehicleModelLabel = isMotorista ? "Modelo do veiculo" : "Modelo da moto";
   const ServiceIcon = isMotorista ? Car : Bike;
   const serviceBadgeLabel = isMotorista
-    ? (snapshot?.can_do_rides === false ? "Corridas desabilitadas" : "Corridas habilitadas")
-    : (snapshot?.can_do_delivery ? "Entregas habilitadas" : "Entregas desabilitadas");
+    ? (snapshot?.can_do_rides === true
+        ? "Corridas habilitadas"
+        : snapshot?.can_do_rides === false
+          ? "Corridas desabilitadas"
+          : "Corridas nao confirmadas")
+    : (snapshot?.can_do_delivery === true ? "Entregas habilitadas" : "Entregas desabilitadas");
   const otherServiceBadgeLabel = isMotorista
-    ? (snapshot?.can_do_delivery ? "Entrega tambem habilitada" : "Somente corridas")
-    : (snapshot?.can_do_rides === false ? "Somente entregas" : "Corridas tambem habilitadas");
+    ? (snapshot?.can_do_delivery === true ? "Entrega tambem habilitada" : "Somente corridas")
+    : (snapshot?.can_do_rides === true
+        ? "Corridas tambem habilitadas"
+        : snapshot?.can_do_rides === false
+          ? "Somente entregas"
+          : "Corridas nao confirmadas");
   const vehicleCardTitle = isMotorista ? "Veiculo registrado" : "Moto e configuracao atual";
   const vehicleCardDescription = isMotorista
     ? "Dados usados na operacao de corridas."

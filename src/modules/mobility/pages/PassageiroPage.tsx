@@ -74,6 +74,7 @@ export default function PassageiroPage() {
     error,
     refetch,
     passengerRating = 0,
+    passengerRatingError,
   } = useMobilidade({ realtimeEnabled: true });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isDeliveryCreateOpen, setIsDeliveryCreateOpen] = useState(false);
@@ -291,8 +292,9 @@ export default function PassageiroPage() {
               },
               {
                 icon: Star,
-                value:
-                  stats.avgRating > 0
+                value: passengerRatingError
+                  ? "Indisponível"
+                  : stats.avgRating > 0
                     ? stats.avgRating.toFixed(1)
                     : "Sem avaliações",
                 label: PASSENGER_PAGE_LABELS.STAT_RATING_LABEL,

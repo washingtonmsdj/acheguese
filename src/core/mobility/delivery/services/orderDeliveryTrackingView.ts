@@ -27,6 +27,7 @@ import {
 import { isOrderDeliveryLinkSourceType } from "./orderDeliveryLinkSource";
 import type { OrderDeliveryLinkRide } from "./OrderDeliveryLinkReadService";
 import { parseFareMoney } from "../../services/fareMoney";
+import { isDeliveryProofAssertable } from "../proof-of-delivery/deliveryProofPolicy";
 
 export interface OrderTrackingRealtimeRow {
   source_id?: unknown;
@@ -132,7 +133,9 @@ export function resolveOrderDeliveryTrackingView(
     destination: cleanText(ride.destination),
     // SSOT fareMoney: >2 casas tambem e preco sujo, nao exibicao.
     price: parseFareMoney(ride.final_price) ?? parseFareMoney(ride.suggested_price),
-    hasProofOfDelivery: ride.proof_of_delivery != null,
+    // Prova so afirmavel em delivered/completed com campo provado;
+    // presenca bruta ({} / signed_at / pre-entrega) nao e comprovante.
+    hasProofOfDelivery: isDeliveryProofAssertable(status, ride.proof_of_delivery),
     createdAt: cleanText(ride.created_at),
   };
 }

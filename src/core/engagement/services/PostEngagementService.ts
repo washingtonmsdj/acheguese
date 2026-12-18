@@ -150,7 +150,7 @@ export class PostEngagementService {
         action: "hasLikedPost",
         metadata: { postId },
       });
-      return false;
+      throw error; // Erro != vazio/false (onda 288B): consumidor decide retry/erro.
     }
   }
 
@@ -182,7 +182,7 @@ export class PostEngagementService {
         action: "getLikesForPosts",
         metadata: { postIds: postIds.length },
       });
-      return new Set();
+      throw error;
     }
   }
 
@@ -279,7 +279,7 @@ export class PostEngagementService {
         action: "hasSavedPost",
         metadata: { postId },
       });
-      return false;
+      throw error;
     }
   }
 
@@ -311,7 +311,7 @@ export class PostEngagementService {
         action: "getSavedForPosts",
         metadata: { postIds: postIds.length },
       });
-      return new Set();
+      throw error;
     }
   }
 
@@ -353,7 +353,7 @@ export class PostEngagementService {
         action: "getSavedPosts",
         metadata: { limit, offset },
       });
-      return [];
+      throw error;
     }
   }
 

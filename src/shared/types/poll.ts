@@ -22,10 +22,14 @@ export interface Poll {
   question: string;
   options: PollOption[];
   total_votes: number;
-  expires_at: string; // Campo correto do banco
-  ends_at?: string; // Compatibilidade retroativa
+  expires_at: string | null; // Campo do banco; null = sem prazo
+  ends_at?: string | null; // Compatibilidade retroativa
   user_voted: boolean;
   user_vote_option_id?: string;
+  /** Toggle da criação com efeito real: libera voto em opções distintas. */
+  allow_multiple_choice: boolean;
+  /** Toggle da criação com efeito real: false fecha os comentários. */
+  allow_comments: boolean;
 }
 
 export interface PollVoteRequest {

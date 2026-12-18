@@ -58,6 +58,7 @@ import {
   type PaymentMode,
 } from "../payment-context/types";
 import type { DeliveryProof } from "../proof-of-delivery/types";
+import { sanitizeProofOfDelivery } from "../../services/rideTransitionInput";
 import { LOGISTICS_STATUS, type LogisticsStatus } from "../logistics/types";
 import { SettlementContextService } from "../settlement-context/SettlementContextService";
 import { DeliveryRpcService, type DeliveryRpcAction } from "./DeliveryRpcService";
@@ -65,6 +66,12 @@ import type { OrderFinancialBreakdown } from "../settlement-context/types";
 
 const ORDER_TABLE = "orders";
 const ORDER_ITEMS_TABLE = "order_items";
+// PostgREST corta qualquer leitura sem range no teto do servidor (1000)
+// em silencio: lista/stats afirmavam total menor que o real. Toda leitura
+// de colecao deste SSOT pagina por range ate esgotar (ou ate o limit).
+const READ_PAGE_SIZE = 1_000;
+// .in() com milhares de ids estoura a URL; itens leem em lotes de ids.
+const ORDER_ID_CHUNK_SIZE = 100;
 const ORDER_TIMELINE_TABLE = "order_timeline_events";
 const DELIVERY_OCCURRENCES_TABLE = "delivery_occurrences";
 
@@ -555,12 +562,34 @@ function normalizeRpcRow(
   return row as Record<string, unknown>;
 }
 
-function normalizeProofInput(proof?: DeliveryProof): DeliveryProof | null {
-  if (!proof) return null;
-  return {
-    ...proof,
-    signed_at: proof.signed_at ?? new Date().toISOString(),
-  };
+/**
+ * Escrita da prova (onda280): mesmo contrato estrito do
+ * confirm_delivery — ao menos um campo provado, aparado e no teto.
+ * Prova vazia nao vira `{ signed_at: agora }` inventado no cliente,
+ * campo fora do contrato nao cruza e `signed_at` do cliente e
+ * descartado (carimbo e do servidor; cliente nao forja nem reutiliza
+ * o de outra entrega). Ausencia continua ausencia (markDelivered sem
+ * prova), salvo attach, onde prova e obrigatoria.
+ */
+function normalizeProofInput(
+  proof?: DeliveryProof | null,
+  required = false,
+): DeliveryProof | null {
+  if (proof === undefined || proof === null) {
+    if (required) {
+      throw new Error(
+        "Informe ao menos uma prova de entrega: foto, código ou observação.",
+      );
+    }
+    return null;
+  }
+  if (typeof proof !== "object" || Array.isArray(proof)) {
+    throw new Error(
+      "Informe ao menos uma prova de entrega: foto, código ou observação.",
+    );
+  }
+  const { signed_at: _clientSignedAt, ...rest } = proof;
+  return sanitizeProofOfDelivery(rest);
 }
 
 function normalizeOrderItemsInput(
@@ -619,18 +648,43 @@ export class OrderDeliverySSOTService {
     return (data ?? {}) as Record<string, unknown>;
   }
 
+  // Pagina por range ate esgotar (ou ate `limit`): sem isto o teto do
+  // PostgREST truncava a colecao em silencio e o chamador afirmava o
+  // parcial como total. Erro em qualquer pagina propaga (nunca parcial).
+  private static async fetchAllRows(
+    buildPage: (
+      offset: number,
+      pageSize: number,
+    ) => PromiseLike<{ data: unknown; error: unknown }>,
+    limit?: number,
+  ): Promise<Record<string, unknown>[]> {
+    const rows: Record<string, unknown>[] = [];
+    for (;;) {
+      const remaining =
+        limit === undefined ? READ_PAGE_SIZE : limit - rows.length;
+      if (remaining <= 0) return rows;
+      const pageSize = Math.min(READ_PAGE_SIZE, remaining);
+      const { data, error } = await buildPage(rows.length, pageSize);
+      if (error) throw error;
+      const page = (data ?? []) as Record<string, unknown>[];
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
+  }
+
   private static async getOrderItems(
     orderId: string,
   ): Promise<OrderItemRecord[]> {
-    const { data, error } = await supabase
-      .from(ORDER_ITEMS_TABLE)
-      .select("*")
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: true });
-
-    if (error) throw error;
-
-    return (data ?? []).map((row: Record<string, unknown>) => parseOrderItem(row));
+    const rows = await this.fetchAllRows((offset, pageSize) =>
+      supabase
+        .from(ORDER_ITEMS_TABLE)
+        .select("*")
+        .eq("order_id", orderId)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1),
+    );
+    return rows.map((row) => parseOrderItem(row));
   }
 
   private static async getOrderItemsByOrderIds(
@@ -640,20 +694,28 @@ export class OrderDeliverySSOTService {
     orderIds.forEach((orderId) => itemsByOrderId.set(orderId, []));
     if (!orderIds.length) return itemsByOrderId;
 
-    const { data, error } = await supabase
-      .from(ORDER_ITEMS_TABLE)
-      .select("*")
-      .in("order_id", orderIds)
-      .order("created_at", { ascending: true });
-
-    if (error) throw error;
-
-    (data ?? []).forEach((row: Record<string, unknown>) => {
-      const item = parseOrderItem(row);
-      const list = itemsByOrderId.get(item.order_id) ?? [];
-      list.push(item);
-      itemsByOrderId.set(item.order_id, list);
-    });
+    for (
+      let start = 0;
+      start < orderIds.length;
+      start += ORDER_ID_CHUNK_SIZE
+    ) {
+      const chunk = orderIds.slice(start, start + ORDER_ID_CHUNK_SIZE);
+      const rows = await this.fetchAllRows((offset, pageSize) =>
+        supabase
+          .from(ORDER_ITEMS_TABLE)
+          .select("*")
+          .in("order_id", chunk)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1),
+      );
+      rows.forEach((row) => {
+        const item = parseOrderItem(row);
+        const list = itemsByOrderId.get(item.order_id) ?? [];
+        list.push(item);
+        itemsByOrderId.set(item.order_id, list);
+      });
+    }
 
     return itemsByOrderId;
   }
@@ -774,34 +836,38 @@ export class OrderDeliverySSOTService {
     },
   ): Promise<OrderOperationResult<OrderRecord[]>> {
     try {
-      let query = supabase
-        .from(ORDER_TABLE)
-        .select("*")
-        .eq("source_type", sourceType)
-        .eq("source_id", sourceId)
-        .order("created_at", { ascending: false });
-
-      if (filters?.logistics_status) {
-        query = query.eq("logistics_status", filters.logistics_status);
+      // limit invalido (0/negativo/NaN/fracionario) nao pode virar
+      // "sem limite" em silencio: fail-closed.
+      if (
+        filters?.limit !== undefined &&
+        (!Number.isInteger(filters.limit) || filters.limit <= 0)
+      ) {
+        throw new Error("limit invalido para listagem de pedidos.");
       }
 
-      if (filters?.date_from) {
-        query = query.gte("created_at", filters.date_from);
-      }
+      const rows = await this.fetchAllRows((offset, pageSize) => {
+        let query = supabase
+          .from(ORDER_TABLE)
+          .select("*")
+          .eq("source_type", sourceType)
+          .eq("source_id", sourceId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
 
-      if (filters?.date_to) {
-        query = query.lte("created_at", filters.date_to);
-      }
+        if (filters?.logistics_status) {
+          query = query.eq("logistics_status", filters.logistics_status);
+        }
 
-      if (filters?.limit) {
-        query = query.limit(filters.limit);
-      }
+        if (filters?.date_from) {
+          query = query.gte("created_at", filters.date_from);
+        }
 
-      const { data, error } = await query;
+        if (filters?.date_to) {
+          query = query.lte("created_at", filters.date_to);
+        }
 
-      if (error) throw error;
-
-      const rows = (data ?? []) as Record<string, unknown>[];
+        return query.range(offset, offset + pageSize - 1);
+      }, filters?.limit);
       const orderIds = rows.map((row) => String(row.id));
       const itemsByOrderId = await this.getOrderItemsByOrderIds(orderIds);
       const orders = rows.map((row) =>
@@ -922,7 +988,7 @@ export class OrderDeliverySSOTService {
         {
           orderId: input.order_id,
           actorProfileId,
-          proof: normalizeProofInput(input.proof),
+          proof: normalizeProofInput(input.proof, true),
         },
       );
 
@@ -1173,17 +1239,17 @@ export class OrderDeliverySSOTService {
     orderId: string,
   ): Promise<OrderOperationResult<OrderTimelineEvent[]>> {
     try {
-      const { data, error } = await supabase
-        .from(ORDER_TIMELINE_TABLE)
-        .select("*")
-        .eq("order_id", orderId)
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-
-      const timeline = (data ?? []).map((row: Record<string, unknown>) =>
-        asTimelineEvent(row),
+      const rows = await this.fetchAllRows((offset, pageSize) =>
+        supabase
+          .from(ORDER_TIMELINE_TABLE)
+          .select("*")
+          .eq("order_id", orderId)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1),
       );
+
+      const timeline = rows.map((row) => asTimelineEvent(row));
 
       return { success: true, data: timeline };
     } catch (error) {
@@ -1198,17 +1264,17 @@ export class OrderDeliverySSOTService {
     orderId: string,
   ): Promise<OrderOperationResult<DeliveryOccurrence[]>> {
     try {
-      const { data, error } = await supabase
-        .from(DELIVERY_OCCURRENCES_TABLE)
-        .select("*")
-        .eq("order_id", orderId)
-        .order("occurred_at", { ascending: false });
-
-      if (error) throw error;
-
-      const occurrences = (data ?? []).map((row: Record<string, unknown>) =>
-        asOccurrence(row),
+      const rows = await this.fetchAllRows((offset, pageSize) =>
+        supabase
+          .from(DELIVERY_OCCURRENCES_TABLE)
+          .select("*")
+          .eq("order_id", orderId)
+          .order("occurred_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + pageSize - 1),
       );
+
+      const occurrences = rows.map((row) => asOccurrence(row));
 
       return { success: true, data: occurrences };
     } catch (error) {

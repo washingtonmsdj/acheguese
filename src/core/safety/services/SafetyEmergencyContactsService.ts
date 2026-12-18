@@ -6,13 +6,17 @@ import {
   emailNotificationProvider,
   type EmailDeliveryResult,
 } from "../providers/EmailNotificationProvider";
+import { classifySosDeliveryOutcome } from "../config/sosPolicy";
 import type {
   CreateEmergencyContactInput,
   EmergencyAlert,
   EmergencyContact,
+  EmergencyContactDeliverySummary,
   SafetyResult,
   UpdateEmergencyContactInput,
 } from "../types";
+
+export type { EmergencyContactDeliverySummary };
 
 type EmergencyContactRow = Database["public"]["Tables"]["emergency_contacts"]["Row"];
 
@@ -36,17 +40,6 @@ interface SafetyDbClient {
     functionName: string,
     args: Record<string, unknown>,
   ) => Promise<QueryResult<TRow>>;
-}
-
-export interface EmergencyContactDeliverySummary {
-  contactsAttempted: number;
-  contactsNotified: number;
-  contactIds: string[];
-  successful: number;
-  inProgress: number;
-  reconciliationRequired: number;
-  cancelled: number;
-  failed: number;
 }
 
 const NOTIFIED_STATUSES = new Set<EmailDeliveryResult["status"]>([
@@ -96,8 +89,10 @@ function mapToEmergencyContact(data: EmergencyContactRow): EmergencyContact {
   };
 }
 
-function emptyDeliverySummary(): EmergencyContactDeliverySummary {
-  return {
+function emptyDeliverySummary(
+  error?: string,
+): EmergencyContactDeliverySummary {
+  const summary: EmergencyContactDeliverySummary = {
     contactsAttempted: 0,
     contactsNotified: 0,
     contactIds: [],
@@ -106,7 +101,12 @@ function emptyDeliverySummary(): EmergencyContactDeliverySummary {
     reconciliationRequired: 0,
     cancelled: 0,
     failed: 0,
+    outcome: "no_contacts",
   };
+  // Erro ao ler/notificar não é "zero contatos": desfecho próprio.
+  summary.outcome = classifySosDeliveryOutcome(summary, error);
+  if (error) summary.error = error;
+  return summary;
 }
 
 function summarizeDeliveryResults(
@@ -150,6 +150,7 @@ function summarizeDeliveryResults(
     summary.failed += 1;
   }
 
+  summary.outcome = classifySosDeliveryOutcome(summary);
   return summary;
 }
 
@@ -181,22 +182,26 @@ export class SafetyEmergencyContactsService {
     }
   }
 
+  /**
+   * Erro de leitura PROPAGA: devolver [] aqui fazia falha parecer
+   * "nenhum contato configurado" (erro ≠ vazio), inclusive no SOS.
+   * Quem chama já trata exceção (hooks) ou classifica o desfecho
+   * como unknown_error (notifyEmergencyContacts).
+   */
   static async listEmergencyContacts(profileId: string): Promise<EmergencyContact[]> {
-    try {
-      const { data, error } = await safetyDb
-        .from<EmergencyContactRow>("emergency_contacts")
-        .select("*")
-        .eq("profile_id", profileId)
-        .eq("is_active", true)
-        .order("is_primary", { ascending: false })
-        .order("created_at", { ascending: false });
+    const { data, error } = await safetyDb
+      .from<EmergencyContactRow>("emergency_contacts")
+      .select("*")
+      .eq("profile_id", profileId)
+      .eq("is_active", true)
+      .order("is_primary", { ascending: false })
+      .order("created_at", { ascending: false });
 
-      if (error) throw error;
-      return (data || []).map(mapToEmergencyContact);
-    } catch (error) {
+    if (error) {
       logger.error("[SafetyService] Error listing emergency contacts:", error);
       throw error;
     }
+    return (data || []).map(mapToEmergencyContact);
   }
 
   static async updateEmergencyContact(
@@ -271,7 +276,11 @@ export class SafetyEmergencyContactsService {
       return summary;
     } catch (error) {
       logger.error("[SafetyService] Error notifying emergency contacts:", error);
-      return emptyDeliverySummary();
+      // Falha ao ler contatos/notificar é unknown_error, nunca o
+      // mesmo resumo de "zero contatos configurados".
+      return emptyDeliverySummary(
+        extractErrorMessage(error, "Erro ao notificar contatos de emergência"),
+      );
     }
   }
 }

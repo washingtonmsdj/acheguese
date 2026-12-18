@@ -18,6 +18,7 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   eq(column: string, value: unknown): TableClient<TRow>;
   in(column: string, values: readonly unknown[]): TableClient<TRow>;
   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
+  range(from: number, to: number): TableClient<TRow>;
 };
 
 type MobilityAdminDbClient = {
@@ -25,6 +26,40 @@ type MobilityAdminDbClient = {
 };
 
 const mobilityDb = supabase as unknown as MobilityAdminDbClient;
+
+// Onda 299B (Mobilidade-2, admin mobilidade, sem flip): toda leitura de
+// lista deste read model paginava nada — o teto PostgREST de 1000 linhas
+// truncava em silencio e o parcial era afirmado como total (stats de
+// corridas, media de avaliacoes, diretorio de motoristas, posts/flags de
+// moderacao e o mapa operacional). Payload `null` sem erro tambem virava
+// lista vazia e contagem `null` virava 0. Agora: paginacao exaustiva com
+// ordem estavel (desempate por chave unica), erro em qualquer pagina
+// propaga e payload/contagem nulos sem erro lancam — vazio/0 so com
+// ausencia comprovada.
+const ADMIN_QUERY_PAGE_SIZE = 1000;
+const CAPABILITY_ID_CHUNK_SIZE = 100;
+
+async function fetchAllRows<TRow>(
+  label: string,
+  buildQuery: () => TableClient<TRow>,
+): Promise<TRow[]> {
+  const rows: TRow[] = [];
+  for (let page = 0; ; page += 1) {
+    const from = page * ADMIN_QUERY_PAGE_SIZE;
+    const { data, error } = await buildQuery().range(
+      from,
+      from + ADMIN_QUERY_PAGE_SIZE - 1,
+    );
+    if (error) throw error;
+    if (!data) {
+      throw new Error(
+        `MobilityAdminQueryService.${label}: payload nulo sem erro do servidor`,
+      );
+    }
+    rows.push(...data);
+    if (data.length < ADMIN_QUERY_PAGE_SIZE) return rows;
+  }
+}
 
 type CommunityRidePostRow = {
   id: string;
@@ -85,7 +120,8 @@ export interface RawDriverProfile {
   id: string;
   profile_id: string;
   user_id: string;
-  rating: number;
+  /** null = sem avaliacao comprovada (coluna anulavel); nunca 0 inventado. */
+  rating: number | null;
   total_rides: number;
   is_verified: boolean;
 }
@@ -163,16 +199,51 @@ function mapPostFlag(row: CommunityPostFlagRow): RawPostFlag {
   };
 }
 
-function mapDriverProfile(row: DriverDataWithProfileRow): RawDriverProfile | null {
-  if (!row.profile_id) return null;
+/**
+ * Linha de `driver_data` (join `profiles!inner`) malformada lanca:
+ * descartar em silencio afirmaria "motorista inexistente" e
+ * inventar `user_id: ""`/rating 0/total 0/`is_verified: false`
+ * afirmaria identidade e reputacao que a leitura nao comprovou.
+ * `rating: null` e legitimo (coluna anulavel = sem avaliacao) e
+ * e preservado como null.
+ */
+function mapDriverProfile(row: DriverDataWithProfileRow): RawDriverProfile {
+  const malformed = (detail: string) =>
+    new Error(`MobilityAdminQueryService: perfil de motorista malformado (${detail})`);
+  const isNonEmptyString = (value: unknown): value is string =>
+    typeof value === "string" && value.trim().length > 0;
+
+  if (!isNonEmptyString(row.id)) throw malformed("id ausente");
+  if (!isNonEmptyString(row.profile_id)) throw malformed("profile_id ausente");
+  const userId = normalizeProfilesUserId(row.profiles);
+  if (!isNonEmptyString(userId)) throw malformed("user_id ausente no join profiles");
+  if (
+    row.rating !== null &&
+    (typeof row.rating !== "number" ||
+      !Number.isFinite(row.rating) ||
+      row.rating < 0 ||
+      row.rating > 5)
+  ) {
+    throw malformed("rating fora do dominio 0-5");
+  }
+  if (
+    typeof row.total_rides !== "number" ||
+    !Number.isInteger(row.total_rides) ||
+    row.total_rides < 0
+  ) {
+    throw malformed("total_rides invalido");
+  }
+  if (typeof row.is_verified !== "boolean") {
+    throw malformed("is_verified nao e booleano");
+  }
 
   return {
     id: row.id,
     profile_id: row.profile_id,
-    user_id: normalizeProfilesUserId(row.profiles) ?? "",
-    rating: row.rating ?? 0,
-    total_rides: row.total_rides ?? 0,
-    is_verified: row.is_verified ?? false,
+    user_id: userId,
+    rating: row.rating,
+    total_rides: row.total_rides,
+    is_verified: row.is_verified,
   };
 }
 
@@ -181,20 +252,21 @@ export class MobilityAdminQueryService {
     filter?: "pending" | "approved" | "rejected" | "flagged",
   ): Promise<RawCommunityPost[]> {
     try {
-      let query = mobilityDb
-        .from<CommunityRidePostRow>("community_ride_posts")
-        .select(
-          "id, author_profile_id, content, intent, destination, moderation_status, flag_count, interested_count, created_at, moderated_at, moderation_reason",
-        )
-        .order("created_at", { ascending: false });
+      const data = await fetchAllRows("getCommunityPosts", () => {
+        let query = mobilityDb
+          .from<CommunityRidePostRow>("community_ride_posts")
+          .select(
+            "id, author_profile_id, content, intent, destination, moderation_status, flag_count, interested_count, created_at, moderated_at, moderation_reason",
+          )
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
 
-      if (filter) {
-        query = query.eq("moderation_status", filter);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data ?? []).map(mapCommunityPost);
+        if (filter) {
+          query = query.eq("moderation_status", filter);
+        }
+        return query;
+      });
+      return data.map(mapCommunityPost);
     } catch (error) {
       logger.error("MobilityAdminQueryService.getCommunityPosts", error as Error);
       throw error;
@@ -203,13 +275,15 @@ export class MobilityAdminQueryService {
 
   static async getPostFlags(postId: string): Promise<RawPostFlag[]> {
     try {
-      const { data, error } = await mobilityDb
-        .from<CommunityPostFlagRow>("community_post_flags")
-        .select("id, reason, description, flagged_by, created_at")
-        .eq("post_id", postId);
-
-      if (error) throw error;
-      return (data ?? []).map(mapPostFlag);
+      const data = await fetchAllRows("getPostFlags", () =>
+        mobilityDb
+          .from<CommunityPostFlagRow>("community_post_flags")
+          .select("id, reason, description, flagged_by, created_at")
+          .eq("post_id", postId)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
+      );
+      return data.map(mapPostFlag);
     } catch (error) {
       logger.error("MobilityAdminQueryService.getPostFlags", error as Error, { postId });
       throw error;
@@ -218,10 +292,11 @@ export class MobilityAdminQueryService {
 
   static async getDriversRaw(): Promise<RawDriverProfile[]> {
     try {
-      const { data, error } = await mobilityDb
-        .from<DriverDataWithProfileRow>("driver_data")
-        .select(
-          `
+      const data = await fetchAllRows("getDriversRaw", () =>
+        mobilityDb
+          .from<DriverDataWithProfileRow>("driver_data")
+          .select(
+            `
             id,
             profile_id,
             rating,
@@ -229,12 +304,12 @@ export class MobilityAdminQueryService {
             is_verified,
             profiles!inner(user_id)
           `,
-        )
-        .order("total_rides", { ascending: false });
+          )
+          .order("total_rides", { ascending: false })
+          .order("id", { ascending: true }),
+      );
 
-      if (error) throw error;
-
-      return (data ?? [])
+      return data
         .map(mapDriverProfile)
         .filter((driver): driver is RawDriverProfile => Boolean(driver));
     } catch (error) {
@@ -253,12 +328,13 @@ export class MobilityAdminQueryService {
       type RideStatsRow = Pick<RideRequestRow, "status" | "final_price"> & {
         actual_fare: number | null;
       };
-      const { data, error } = await mobilityDb
-        .from<RideStatsRow>("ride_requests")
-        .select("status, final_price, actual_fare");
-
-      if (error) throw error;
-      return (data ?? []).map((ride) => ({
+      const data = await fetchAllRows("getRideStats", () =>
+        mobilityDb
+          .from<RideStatsRow>("ride_requests")
+          .select("status, final_price, actual_fare")
+          .order("id", { ascending: true }),
+      );
+      return data.map((ride) => ({
         status: ride.status,
         final_price: parseFareMoney(ride.final_price),
         actual_fare: parseFareMoney(ride.actual_fare),
@@ -271,12 +347,13 @@ export class MobilityAdminQueryService {
 
   static async getAllRideRatings(): Promise<{ rating: number }[]> {
     try {
-      const { data, error } = await mobilityDb
-        .from<RideRatingRow>("ride_ratings")
-        .select("rating");
-
-      if (error) throw error;
-      return (data ?? []).map((rating) => ({ rating: rating.rating }));
+      const data = await fetchAllRows("getAllRideRatings", () =>
+        mobilityDb
+          .from<RideRatingRow>("ride_ratings")
+          .select("rating")
+          .order("id", { ascending: true }),
+      );
+      return data.map((rating) => ({ rating: rating.rating }));
     } catch (error) {
       logger.error("MobilityAdminQueryService.getAllRideRatings", error as Error);
       throw error;
@@ -289,23 +366,39 @@ export class MobilityAdminQueryService {
       if (presence.length === 0) return [];
 
       const profileIds = presence.map((row) => row.profile_id);
-      const { data: capabilities, error } = await mobilityDb
-        .from<DriverCapabilityRow>("driver_data")
-        .select("profile_id, can_do_delivery")
-        .in("profile_id", profileIds);
-
-      if (error) throw error;
+      // Lotes de ids (URL do .in) e cada lote paginado ate esgotar:
+      // presenca online acima do teto nao pode perder capability em
+      // silencio nem estourar a URL da consulta.
+      const capabilities: DriverCapabilityRow[] = [];
+      for (
+        let start = 0;
+        start < profileIds.length;
+        start += CAPABILITY_ID_CHUNK_SIZE
+      ) {
+        const chunk = profileIds.slice(start, start + CAPABILITY_ID_CHUNK_SIZE);
+        capabilities.push(
+          ...(await fetchAllRows("getActiveDriversForMap", () =>
+            mobilityDb
+              .from<DriverCapabilityRow>("driver_data")
+              .select("profile_id, can_do_delivery")
+              .in("profile_id", chunk)
+              .order("profile_id", { ascending: true })
+              .order("id", { ascending: true }),
+          )),
+        );
+      }
       const capabilityByProfile = new Map(
-        (capabilities ?? []).map((row) => [row.profile_id, row]),
+        capabilities.map((row) => [row.profile_id, row]),
       );
 
       return presence.map((driver) => ({
         profile_id: driver.profile_id,
         is_online: driver.is_online,
         is_available: driver.is_available,
-        can_do_delivery: Boolean(
-          capabilityByProfile.get(driver.profile_id)?.can_do_delivery,
-        ),
+        // So o booleano literal prova a capability: valor truthy sujo
+        // (ex.: string "false") nao habilita entrega no mapa admin.
+        can_do_delivery:
+          capabilityByProfile.get(driver.profile_id)?.can_do_delivery === true,
         last_location_update: driver.last_location_update,
         current_location:
           driver.current_lat !== null && driver.current_lng !== null
@@ -320,27 +413,28 @@ export class MobilityAdminQueryService {
 
   static async getActiveRidesForMap(): Promise<RawActiveRide[]> {
     try {
-      const { data, error } = await mobilityDb
-        .from<
-          Pick<
-            RideRequestRow,
-            | "id"
-            | "status"
-            | "ride_mode"
-            | "driver_profile_id"
-            | "passenger_profile_id"
-            | "updated_at"
-            | "created_at"
-          >
-        >("ride_requests")
-        .select(
-          "id, status, ride_mode, driver_profile_id, passenger_profile_id, updated_at, created_at",
-        )
-        .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
-        .order("updated_at", { ascending: false });
-
-      if (error) throw error;
-      return (data ?? []).map((ride) => ({
+      const data = await fetchAllRows("getActiveRidesForMap", () =>
+        mobilityDb
+          .from<
+            Pick<
+              RideRequestRow,
+              | "id"
+              | "status"
+              | "ride_mode"
+              | "driver_profile_id"
+              | "passenger_profile_id"
+              | "updated_at"
+              | "created_at"
+            >
+          >("ride_requests")
+          .select(
+            "id, status, ride_mode, driver_profile_id, passenger_profile_id, updated_at, created_at",
+          )
+          .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
+          .order("updated_at", { ascending: false })
+          .order("id", { ascending: true }),
+      );
+      return data.map((ride) => ({
         id: ride.id,
         status: ride.status,
         ride_mode: ride.ride_mode,
@@ -367,7 +461,12 @@ export class MobilityAdminQueryService {
         .in("status", QUERYABLE_OPEN_RIDE_STATUSES);
 
       if (error) throw error;
-      return count ?? 0;
+      if (count === null || count === undefined || !Number.isInteger(count) || count < 0) {
+        throw new Error(
+          "MobilityAdminQueryService.countOpenRideRequests: contagem ausente/invalida sem erro do servidor",
+        );
+      }
+      return count;
     } catch (error) {
       logger.error(
         "MobilityAdminQueryService.countOpenRideRequests",

@@ -14,6 +14,7 @@ interface QuestionsListProps {
   loading: boolean;
   initialLoading: boolean;
   sentinelRef: React.RefObject<HTMLDivElement>;
+  onReportQuestion: (questionId: string) => void;
 }
 
 export function QuestionsList({
@@ -21,6 +22,7 @@ export function QuestionsList({
   loading,
   initialLoading,
   sentinelRef,
+  onReportQuestion,
 }: QuestionsListProps) {
   const navigate = useNavigate();
   const communityUrls = useCommunityUrls();
@@ -58,7 +60,7 @@ export function QuestionsList({
         <QuestionCard
           key={question.id}
           question={question}
-          onReport={() => {}}
+          onReport={() => onReportQuestion(question.id)}
         />
       ))}
 

@@ -100,8 +100,13 @@ export function CreateIssueModal({
             form.reset();
             onIssueCreated?.();
             onClose();
-          } else if (result.error) {
-            toast.error(ISSUE_RPC_ERROR_MESSAGES[result.error] ?? "Erro ao registrar problema.");
+          } else {
+            // Sem success é erro visível sempre — nunca clique morto
+            // (mesmo contrato do CreateAlertModal).
+            toast.error(
+              (result.error && ISSUE_RPC_ERROR_MESSAGES[result.error]) ??
+                "Erro ao registrar problema.",
+            );
           }
         },
         onError: () => {

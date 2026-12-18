@@ -10,6 +10,8 @@ import {
   useCommunityPosts,
   CommunityPost,
 } from "@/modules/mobility/hooks/useCommunityPosts";
+import { communityReportService } from "@/core/moderation/services/CommunityReportService";
+import type { CommunityReportReason } from "@/core/moderation/reportReasons";
 
 type FeedFilter = "all" | "offering" | "requesting";
 
@@ -60,11 +62,29 @@ export function CommunityRideFeed({
     await likePost(postId);
   };
 
-  const handleReport = async (_reason: string, _description?: string) => {
-    if (reportingPost) {
-      toast.info("Denúncia registrada");
-      setReportingPost(null);
+  // Denuncia persiste no servico canonico de moderacao (SSOT
+  // community_reports); sucesso so apos a escrita. Falha propaga para
+  // o modal permanecer aberto, sem afirmar registro inexistente.
+  const handleReport = async (
+    reason: CommunityReportReason,
+    description?: string,
+  ) => {
+    if (!reportingPost) {
+      throw new Error("Nenhuma postagem selecionada para denúncia.");
     }
+    try {
+      await communityReportService.report({
+        targetType: "post",
+        targetId: reportingPost.id,
+        reason,
+        details: description,
+      });
+    } catch (error) {
+      toast.error("Não foi possível enviar a denúncia. Tente novamente.");
+      throw error;
+    }
+    toast.success("Denúncia registrada");
+    setReportingPost(null);
   };
 
   const handleCreateRideFromPost = (

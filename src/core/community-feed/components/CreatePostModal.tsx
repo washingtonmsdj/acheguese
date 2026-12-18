@@ -697,6 +697,7 @@ export function CreatePostModal({
       canCreatePost,
       canCreateAlert,
       canCreateIssue,
+      isEditing: Boolean(editPostId),
       blockedPostMessage,
       blockedAlertMessage,
       blockedIssueMessage,
@@ -708,6 +709,7 @@ export function CreatePostModal({
     canCreateAlert,
     canCreateIssue,
     canCreatePost,
+    editPostId,
     intent,
   ]);
   const canPublish =
@@ -887,8 +889,6 @@ export function CreatePostModal({
       if (editPostId) {
         await postService.updatePost(editPostId, { content: payload.content });
         toast.success("Conteúdo atualizado.");
-      } else if (isOpportunityIntent) {
-        toast.error("Oportunidades estao pausadas neste MVP.");
       } else {
         const commonPostIntent = {
           author_profile_id: profile.id,

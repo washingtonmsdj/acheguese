@@ -155,10 +155,12 @@ export function useComunidadePage(territoryFilter: TerritoryFilter) {
   const communityLocation = useCommunityLocation();
 
   const postId = searchParams.get("post");
-  const { data: postData, isLoading: isLoadingPost } = usePostById(
-    postId,
-    territoryFilter,
-  );
+  const {
+    data: postData,
+    isLoading: isLoadingPost,
+    isError: isPostError,
+    refetch: refetchPost,
+  } = usePostById(postId, territoryFilter);
   const openPostDetail = useCallback(
     (nextPostId: string) => {
       setSearchParams((previous) => {
@@ -332,6 +334,10 @@ export function useComunidadePage(territoryFilter: TerritoryFilter) {
     postId,
     postData,
     isLoadingPost,
+    // Erro != post inexistente (onda 288B): sem isto o detalhe sumia
+    // em falha como se o post nao existisse/fosse invisivel.
+    isPostError,
+    refetchPost,
     modalState,
     immediateFilters,
     likePost,

@@ -32,19 +32,27 @@ export function useDriverOffers(options: UseDriverOffersOptions) {
 
   const [currentOffer, setCurrentOffer] = useState<RideOffer | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
+  const [isLoadingOffer, setIsLoadingOffer] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadOffer = useCallback(async (expectedRideId?: string) => {
     if (!driverProfileId) return;
 
+    setIsLoadingOffer(true);
     try {
       const brokerOffer = await MobilityOfferService.getExclusiveOffer(driverProfileId);
       if (!brokerOffer || (expectedRideId && brokerOffer.rideId !== expectedRideId)) {
+        // Vazio legitimo limpa oferta anterior (nunca exibe oferta morta);
+        // oferta esperada ausente e estado proprio, nao "sem ofertas".
+        setCurrentOffer(null);
         if (expectedRideId) {
           logger.warn('Assigned ride is not available through canonical offer broker', {
             rideId: expectedRideId,
             driverProfileId,
           });
+          setError('Esta oferta nao esta mais disponivel.');
+        } else {
+          setError(null);
         }
         return;
       }
@@ -60,6 +68,7 @@ export function useDriverOffers(options: UseDriverOffersOptions) {
       };
 
       setCurrentOffer(offer);
+      setError(null);
       onNewOffer?.(offer);
 
       logger.info('New ride offer loaded from canonical broker', {
@@ -67,7 +76,15 @@ export function useDriverOffers(options: UseDriverOffersOptions) {
         driverProfileId,
       });
     } catch (err) {
+      // Erro de leitura != sem oferta: expoe erro e mantem retry via
+      // retryLoadOffer; nao limpa nem inventa oferta.
       logger.error('Error loading ride offer from canonical broker', err as Error);
+      setError(
+        extractErrorMessage(err) ||
+          'Nao foi possivel consultar ofertas. Tente novamente.',
+      );
+    } finally {
+      setIsLoadingOffer(false);
     }
   }, [driverProfileId, onNewOffer]);
 
@@ -132,8 +149,10 @@ export function useDriverOffers(options: UseDriverOffersOptions) {
   return {
     currentOffer,
     isAccepting,
+    isLoadingOffer,
     error,
     acceptOffer,
     rejectOffer,
+    retryLoadOffer: () => loadOffer(),
   };
 }

@@ -56,6 +56,9 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
     totalCount,
     hasMore,
     isLoading,
+    isError,
+    refetch,
+    isFetchNextPageError,
     isLoadingMore,
     loadMore,
     searchQuery,
@@ -286,6 +289,26 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
                 ))}
               </div>
             </div>
+
+            {isError ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-100"
+              >
+                <span>
+                  {isFetchNextPageError && groups.length > 0
+                    ? "Não foi possível carregar mais grupos. A lista pode estar incompleta."
+                    : "Não foi possível carregar os grupos. Isso não significa que não há grupos."}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="rounded-full border border-red-300/40 px-3 py-1 text-xs font-semibold hover:bg-red-400/20"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            ) : null}
 
             <GruposList
               groups={visibleGroups.map((group) => ({

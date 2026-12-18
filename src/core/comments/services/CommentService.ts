@@ -7,6 +7,7 @@
 
 export {
   getCommentsByPost,
+  mergeCommentPages,
   getCommentById,
   getCommentsCount,
   getCommentCountByAuthor,
@@ -27,6 +28,9 @@ export {
 
 export type {
   Comment,
+  CommentsPage,
+  CommentsPageParams,
+  CommentWithReplies,
   CreateCommentData,
   UpdateCommentData,
 } from "../types";
@@ -36,6 +40,7 @@ import * as CommentsMutations from "./comments.mutations";
 
 export const CommentService = {
   getCommentsByPost: CommentsQueries.getCommentsByPost,
+  mergeCommentPages: CommentsQueries.mergeCommentPages,
   getCommentById: CommentsQueries.getCommentById,
   getCommentsCount: CommentsQueries.getCommentsCount,
   getCommentCountByAuthor: CommentsQueries.getCommentCountByAuthor,

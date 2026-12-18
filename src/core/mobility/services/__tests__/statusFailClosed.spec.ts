@@ -370,7 +370,10 @@ describe("currentLocation do motorista fail-closed (onda21)", () => {
     // serviço delega pra ele (antes era inline neste arquivo).
     const availabilityPure = readFileSync(
       "src/core/mobility/services/driverAvailability.ts", "utf8");
-    expect(svc).toContain("return normalizeDriverAvailability(data);");
+    // Fiacao vigente (mais estrita): normaliza, exige o perfil pedido e
+    // linha fora do contrato lanca — nunca volta como presenca inventada.
+    expect(svc).toContain("const status = normalizeDriverAvailability(data);");
+    expect(svc).toContain("status.profileId !== driverProfileId");
     // Guard defasado no tip (onda46): a fiacao vigente e mais estrita —
     // so numero de verdade entra na barreira, o resto vira undefined.
     expect(availabilityPure).toContain(
@@ -575,7 +578,10 @@ describe("presença do motorista fail-closed (onda24)", () => {
   it("fiação: DriverAvailabilityService usa as barreiras, sem cast nem Number cru", () => {
     const svc = readFileSync(
       "src/core/mobility/services/DriverAvailabilityService.ts", "utf8");
-    expect(svc).toContain("return normalizeDriverAvailability(data);");
+    // Fiacao vigente (mais estrita): normaliza, exige o perfil pedido e
+    // linha fora do contrato lanca — nunca volta como presenca inventada.
+    expect(svc).toContain("const status = normalizeDriverAvailability(data);");
+    expect(svc).toContain("status.profileId !== driverProfileId");
     expect(svc).toContain("normalizeAvailableDriver(driver)");
     expect(svc).not.toContain("as 'ride' | 'motoboy' | null");
     expect(svc).not.toContain("rating: Number(driver.rating ?? 0)");

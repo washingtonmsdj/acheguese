@@ -126,7 +126,9 @@ export class SafetyRideShareService {
       const currentLocation =
         canExposeDriverOperationalData &&
         data.current_lat != null &&
+        Number.isFinite(data.current_lat) &&
         data.current_lng != null &&
+        Number.isFinite(data.current_lng) &&
         data.location_updated_at
           ? {
               latitude: data.current_lat,
@@ -152,6 +154,10 @@ export class SafetyRideShareService {
         currentLocation,
       };
     } catch (error) {
+      // Error is not "invalid link": null is reserved for an RPC answer with
+      // no row (unknown/expired/revoked token). Transport/RPC failures must
+      // surface as query errors so the page can say the read failed, keep the
+      // last good reading labelled as such, and offer a retry.
       logger.error("[SafetyRideShareService] Error getting shared ride data:", error);
       throw error;
     }

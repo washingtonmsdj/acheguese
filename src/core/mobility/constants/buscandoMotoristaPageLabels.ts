@@ -21,6 +21,13 @@ export const BUSCANDO_MOTORISTA_PAGE_LABELS = {
   PRICE_LABEL: "Valor estimado",
   PRICE_FORMAT: formatBrl,
 
+  // Load states (erro ≠ corrida inexistente ≠ buscando)
+  LOAD_ERROR_TITLE: "Não foi possível carregar a corrida",
+  LOAD_ERROR_SUBTITLE: "Verifique sua conexão e tente novamente.",
+  NOT_FOUND_TITLE: "Corrida não encontrada",
+  NOT_FOUND_SUBTITLE: "Esta solicitação não existe ou não está mais disponível.",
+  BUTTON_RETRY: "Tentar novamente",
+
   // Actions
   BUTTON_CANCEL: "Cancelar solicitação",
   BUTTON_BACK: "Voltar",

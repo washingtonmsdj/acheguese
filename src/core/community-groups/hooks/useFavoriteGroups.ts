@@ -12,7 +12,13 @@ interface CommunityGroupListItem {
 }
 
 /**
- * Hook for search grupos do usuario.
+ * Grupos dos quais o perfil ativo e membro.
+ *
+ * Contrato erro != vazio (onda 285B): falha de leitura do
+ * getGroupsPage propaga para o react-query — quem consome renderiza
+ * `isError` + retry via `refetch`, nunca lista vazia. `data: []` so
+ * significa "membro de nenhum grupo". Sessao incompleta (sem userId)
+ * mantem a query desabilitada em vez de fingir sucesso vazio.
  */
 export function useFavoriteGroups() {
   const { user, activeProfile } = useSessionContext();
@@ -20,7 +26,9 @@ export function useFavoriteGroups() {
   return useQuery({
     queryKey: ["favorite-groups", activeProfile?.id],
     queryFn: async (): Promise<FavoriteGroup[]> => {
-      if (!activeProfile?.userId) return [];
+      if (!activeProfile?.userId) {
+        throw new Error("Perfil ativo incompleto ao listar grupos favoritos");
+      }
 
       const page = await CommunityGroupsService.getGroupsPage({
         limit: 50,
@@ -36,7 +44,7 @@ export function useFavoriteGroups() {
         icon: group.avatar_url || "??",
       }));
     },
-    enabled: !!user && !!activeProfile?.id,
+    enabled: !!user && !!activeProfile?.id && !!activeProfile?.userId,
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });

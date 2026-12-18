@@ -17,7 +17,7 @@ export interface CommunityComment {
   created_at: string;
   likes_count: number;
   is_liked: boolean;
-  replies?: CommunityComment[];
+  replies: CommunityComment[];
 }
 
 function mapComment(raw: CommentWithReplies): CommunityComment {
@@ -62,26 +62,28 @@ function removeFromTree(
     .filter((comment) => comment.id !== commentId)
     .map((comment) => ({
       ...comment,
-      replies: comment.replies
-        ? removeFromTree(comment.replies, commentId)
-        : undefined,
+      replies: removeFromTree(comment.replies, commentId),
     }));
 }
 
 export function useComments(postId: string | null, _userId?: string) {
   const [comments, setComments] = useState<CommunityComment[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
 
   const fetchComments = useCallback(async () => {
     if (!postId) return [];
 
     setLoading(true);
     try {
-      const result = await CommentService.getCommentsByPost(postId);
-      const formattedComments = result.map(mapComment);
+      const page = await CommentService.getCommentsByPost(postId);
+      const formattedComments = page.comments.map(mapComment);
       setComments(formattedComments);
+      setNextCursor(page.nextCursor);
       return formattedComments;
     } catch (error) {
+      // Erro não é vazio: mantém o que já está na tela e avisa.
       logger.error("Error fetching comments:", error);
       toast.error("Erro ao carregar comentarios");
       return [];
@@ -89,6 +91,29 @@ export function useComments(postId: string | null, _userId?: string) {
       setLoading(false);
     }
   }, [postId]);
+
+  const loadMoreComments = useCallback(async () => {
+    if (!postId || !nextCursor || loadingMore) return [];
+
+    setLoadingMore(true);
+    try {
+      const page = await CommentService.getCommentsByPost(postId, {
+        cursor: nextCursor,
+      });
+      const formattedComments = page.comments.map(mapComment);
+      setComments((current) =>
+        CommentService.mergeCommentPages(current, formattedComments),
+      );
+      setNextCursor(page.nextCursor);
+      return formattedComments;
+    } catch (error) {
+      logger.error("Error loading more comments:", error);
+      toast.error("Erro ao carregar mais comentarios");
+      return [];
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [postId, nextCursor, loadingMore]);
 
   const addComment = (comment: CommunityComment, parentId?: string) => {
     setComments((current) =>
@@ -105,7 +130,10 @@ export function useComments(postId: string | null, _userId?: string) {
   return {
     comments,
     loading,
+    loadingMore,
+    hasMore: nextCursor !== null,
     fetchComments,
+    loadMoreComments,
     addComment,
     removeComment,
     setComments,

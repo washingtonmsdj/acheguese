@@ -132,7 +132,8 @@ export function useDriverDashboardBase({
     can_do_rides?: boolean | null;
   } | null;
   const canAcceptDeliveryOffers = capabilityData?.can_do_delivery === true;
-  const canAcceptRideOffers = capabilityData?.can_do_rides !== false;
+  // Fail-closed simetrico a entregas: desconhecido nao habilita (onda 284B).
+  const canAcceptRideOffers = capabilityData?.can_do_rides === true;
 
   const driverProfileQuery = useQuery({
     queryKey: ["driver-dashboard", queryScope, "profile", driverProfileId ?? null],
@@ -444,7 +445,12 @@ export function useDriverDashboardBase({
               toast.error(`Nao elegivel: ${result.error}`);
               break;
             default:
-              toast.error("Erro ao aceitar corrida");
+              // Sem reason provado, mostra o detalhe do servico (retryavel)
+              // em vez de generico que esconde a causa.
+              toast.error(
+                result.error ||
+                  "Erro ao aceitar corrida. Tente novamente.",
+              );
           }
           return;
         }
@@ -453,7 +459,7 @@ export function useDriverDashboardBase({
         toast.success("Corrida aceita!");
       } catch (error) {
         logger.error("Error accepting ride", error as Error);
-        toast.error("Erro ao aceitar corrida");
+        toast.error("Erro ao aceitar corrida. Tente novamente.");
       } finally {
         setActionsLoading(false);
       }

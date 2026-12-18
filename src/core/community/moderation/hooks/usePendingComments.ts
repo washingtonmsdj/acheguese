@@ -24,6 +24,8 @@ export function usePendingComments({
       return {
         comments: page.items,
         nextPage: page.nextPage,
+        total: page.total,
+        truncated: page.truncated,
       };
     },
     getNextPageParam: (lastPage) => lastPage.nextPage,
@@ -31,9 +33,16 @@ export function usePendingComments({
   });
 
   const comments = query.data?.pages.flatMap((page) => page.comments) || [];
+  const pages = query.data?.pages ?? [];
+  // Freshest exact total wins; null stays unknown instead of becoming 0.
+  const total =
+    [...pages].reverse().find((page) => page.total !== null)?.total ?? null;
+  const truncated = pages.some((page) => page.truncated);
 
   return {
     comments,
+    total,
+    truncated,
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,

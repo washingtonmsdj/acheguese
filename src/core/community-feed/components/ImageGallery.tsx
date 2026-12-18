@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { logger } from "@/shared/utils/logger";
+import { toast } from "sonner";
 import { resolveMediaAssetSources } from "@/core/media";
 import { SafeImage } from "@/shared/components/security/SafeImage";
 import { fetchImageDownload } from "./imageDownload";
@@ -83,6 +84,7 @@ export function ImageGallery({
       const download = await fetchImageDownload(currentImage);
       if (!download) {
         logger.error("Download de imagem recusado pela validação:", currentImage);
+        toast.error("Não foi possível baixar a imagem. Tente novamente.");
         return;
       }
       const url = window.URL.createObjectURL(download.blob);
@@ -95,6 +97,7 @@ export function ImageGallery({
       window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (error) {
       logger.error("Error baixar image:", error);
+      toast.error("Não foi possível baixar a imagem. Tente novamente.");
     }
   };
 
@@ -183,6 +186,7 @@ export function ImageGallery({
                 variant="ghost"
                 size="icon"
                 onClick={handleZoomOut}
+                aria-label="Diminuir zoom"
                 disabled={zoom <= 1}
                 className="text-white hover:bg-white/20"
               >
@@ -193,6 +197,7 @@ export function ImageGallery({
                 variant="ghost"
                 size="icon"
                 onClick={handleZoomIn}
+                aria-label="Aumentar zoom"
                 disabled={zoom >= 3}
                 className="text-white hover:bg-white/20"
               >
@@ -203,6 +208,7 @@ export function ImageGallery({
                 variant="ghost"
                 size="icon"
                 onClick={handleDownload}
+                aria-label="Baixar imagem"
                 className="text-white hover:bg-white/20"
               >
                 <Download className="w-5 h-5" />
@@ -212,6 +218,7 @@ export function ImageGallery({
                 variant="ghost"
                 size="icon"
                 onClick={closeLightbox}
+                aria-label="Fechar visualizador"
                 className="text-white hover:bg-white/20"
               >
                 <X className="w-5 h-5" />

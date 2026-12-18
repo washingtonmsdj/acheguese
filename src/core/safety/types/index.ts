@@ -43,6 +43,35 @@ export type EmergencyAlertStatus =
   | 'false_alarm'; // Falso alarme
 
 /**
+ * Fonte de uma posição candidata ao SOS. Somente `gps` fresco pode ser
+ * tratado como posição atual; `cache`/`ip`/`unknown` são, no máximo,
+ * última posição conhecida rotulada (ver config/sosPolicy).
+ */
+export type EmergencyLocationSource = 'gps' | 'cache' | 'ip' | 'unknown';
+
+/** Posição com proveniência: fonte, instante de captura e idade. */
+export interface EmergencyAlertLocation {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  source?: EmergencyLocationSource;
+  /** ISO 8601 do instante em que a posição foi capturada. */
+  capturedAt?: string;
+  /** Idade da posição no momento da avaliação, em ms. */
+  ageMs?: number;
+}
+
+/** Proveniência registrada em metadata do alerta (triagem lê daqui). */
+export interface EmergencyLocationProvenance {
+  source: EmergencyLocationSource | 'unavailable';
+  capturedAt?: string;
+  ageMs?: number;
+  accuracy?: number;
+  /** true somente para GPS fresco enviado como posição atual. */
+  isCurrent: boolean;
+}
+
+/**
  * Alerta de emergência
  */
 export interface EmergencyAlert {
@@ -51,11 +80,7 @@ export interface EmergencyAlert {
   rideId?: string;
   alertType: EmergencyAlertType;
   status: EmergencyAlertStatus;
-  location?: {
-    latitude: number;
-    longitude: number;
-    accuracy?: number;
-  };
+  location?: EmergencyAlertLocation;
   metadata?: {
     driverProfileId?: string;
     driverName?: string;
@@ -63,6 +88,9 @@ export interface EmergencyAlert {
     origin?: string;
     destination?: string;
     timestamp?: string;
+    locationProvenance?: EmergencyLocationProvenance;
+    /** Posição antiga/aproximada, nunca apresentada como atual. */
+    lastKnownLocation?: EmergencyAlertLocation;
     [key: string]: unknown;
   };
   description?: string;
@@ -78,13 +106,53 @@ export interface CreateEmergencyAlertInput {
   profileId: string;
   rideId?: string;
   alertType: EmergencyAlertType;
-  location?: {
-    latitude: number;
-    longitude: number;
-    accuracy?: number;
-  };
+  /**
+   * Posição candidata com proveniência. O service só a envia como
+   * posição atual se for GPS fresco; cache/IP/antiga/sem fonte vira
+   * `metadata.lastKnownLocation` rotulada, nunca posição atual.
+   */
+  location?: EmergencyAlertLocation | null;
   metadata?: Record<string, unknown>;
   description?: string;
+}
+
+/**
+ * Desfecho honesto da notificação dos contatos de emergência.
+ * `no_contacts` (zero configurados) e `unknown_error` (falha ao ler/
+ * notificar) são distintos entre si e de qualquer sucesso.
+ */
+export type EmergencyDeliveryOutcome =
+  | 'notified' // ao menos um contato notificado, sem falhas
+  | 'partial' // algum notificado e algum falhou
+  | 'in_progress' // nenhum confirmado ainda, há envios em andamento
+  | 'no_contacts' // nenhum contato de emergência configurado
+  | 'none_notified' // havia contatos, nenhum foi notificado
+  | 'unknown_error'; // erro impediu saber/notificar (≠ vazio, ≠ sucesso)
+
+export interface EmergencyContactDeliverySummary {
+  contactsAttempted: number;
+  contactsNotified: number;
+  contactIds: string[];
+  successful: number;
+  inProgress: number;
+  reconciliationRequired: number;
+  cancelled: number;
+  failed: number;
+  outcome: EmergencyDeliveryOutcome;
+  /** Mensagem do erro quando outcome é `unknown_error`. */
+  error?: string;
+}
+
+/**
+ * Resultado da criação do alerta: registrar o alerta e notificar os
+ * contatos são fatos separados — `success` fala do registro e
+ * `delivery` fala da notificação, sem fundir os dois num "sucesso".
+ */
+export interface CreateEmergencyAlertResult {
+  success: boolean;
+  data?: EmergencyAlert;
+  error?: string;
+  delivery?: EmergencyContactDeliverySummary;
 }
 
 // ============================================

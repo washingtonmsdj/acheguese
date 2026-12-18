@@ -117,7 +117,7 @@ describe("CommunityOverviewSurface eventos — erro != vazio", () => {
     expect(panel).not.toBeNull();
     const alert = within(panel).getByRole("alert");
     expect(alert).toHaveTextContent(
-      "Não foi possível carregar os eventos. Isso não significa que não há eventos.",
+      "Não foi possível carregar os eventos. Isso não significa que a lista esteja vazia.",
     );
     expect(
       within(panel).queryByText("Nenhum evento público nesta comunidade"),

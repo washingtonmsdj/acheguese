@@ -8,6 +8,7 @@ import { logger } from '@/shared/utils/logger';
 import { useEffect, useRef, useState } from 'react';
 import {
   realtimeService,
+  type RealtimeConnectionStatus,
   type RealtimeTopic,
   type RealtimeSubscription,
 } from '@/core/realtime';
@@ -52,6 +53,11 @@ export function useRideRealtime(options: UseRideRealtimeOptions) {
   const { rideId, userType, userId, onEvent, enabled = true } = options;
 
   const [lastEvent, setLastEvent] = useState<RideRealtimeEvent | null>(null);
+  // Conectado só com evidência SUBSCRIBED do canal (onda288B): existir o
+  // objeto de assinatura não prova conexão — antes `isConnected` afirmava
+  // isso a partir do ref, sem nenhum status do transporte.
+  const [connectionStatus, setConnectionStatus] =
+    useState<RealtimeConnectionStatus>('CONNECTING');
   const subscriptionRef = useRef<RealtimeSubscription | null>(null);
   const onEventRef = useRef<UseRideRealtimeOptions['onEvent']>(onEvent);
 
@@ -61,6 +67,7 @@ export function useRideRealtime(options: UseRideRealtimeOptions) {
 
   useEffect(() => {
     const hasSubscriptionScope = Boolean(rideId || userId);
+    setConnectionStatus('CONNECTING');
     if (!enabled || !hasSubscriptionScope) {
       return;
     }
@@ -76,6 +83,7 @@ export function useRideRealtime(options: UseRideRealtimeOptions) {
 
     const subscription = realtimeService.subscribe(topic, {
       filterValues,
+      onStatusChange: (status) => setConnectionStatus(status),
       onEvent: ({ payload }) => {
         logger.info('Ride realtime event:', payload);
 
@@ -130,12 +138,14 @@ export function useRideRealtime(options: UseRideRealtimeOptions) {
     return () => {
       subscription.unsubscribe();
       subscriptionRef.current = null;
+      setConnectionStatus('CLOSED');
       logger.info('Ride realtime unsubscribed', { userId, userType, rideId });
     };
   }, [enabled, userId, rideId, userType]);
 
   return {
     lastEvent,
-    isConnected: subscriptionRef.current !== null,
+    connectionStatus,
+    isConnected: connectionStatus === 'SUBSCRIBED',
   };
 }

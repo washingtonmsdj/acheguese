@@ -80,12 +80,19 @@ export function TerritorySearch({
   );
 }
 
+export interface TerritoryStateAction {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}
+
 interface TerritoryStateProps {
   icon: ReactNode;
   title: string;
   description: string;
-  primaryAction?: { label: string; href: string };
-  secondaryAction?: { label: string; href: string };
+  primaryAction?: TerritoryStateAction;
+  secondaryAction?: TerritoryStateAction;
+  role?: "status" | "alert";
   className?: string;
   testId?: string;
   compact?: boolean;
@@ -102,13 +109,14 @@ export function TerritoryState({
   testId,
   compact = false,
   tone = "inset",
+  role = "status",
 }: TerritoryStateProps) {
   return (
     <TerritorySurface
       tone={tone}
       className={cn(compact ? "p-4" : "p-5 sm:p-6", className)}
       data-testid={testId}
-      role="status"
+      role={role}
     >
       <div
         className={cn(
@@ -146,7 +154,15 @@ export function TerritoryState({
               compact && "sm:ml-auto",
             )}
           >
-            {primaryAction ? (
+            {primaryAction?.onClick ? (
+              <button
+                type="button"
+                onClick={primaryAction.onClick}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-[hsl(var(--territory-canvas))] hover:bg-territory-brand-strong"
+              >
+                {primaryAction.label}
+              </button>
+            ) : primaryAction?.href ? (
               <Link
                 to={primaryAction.href}
                 className="inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-[hsl(var(--territory-canvas))] hover:bg-territory-brand-strong"
@@ -154,7 +170,15 @@ export function TerritoryState({
                 {primaryAction.label}
               </Link>
             ) : null}
-            {secondaryAction ? (
+            {secondaryAction?.onClick ? (
+              <button
+                type="button"
+                onClick={secondaryAction.onClick}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-territory-border bg-territory-surface px-4 text-sm font-semibold text-territory-ink hover:border-territory-brand/35"
+              >
+                {secondaryAction.label}
+              </button>
+            ) : secondaryAction?.href ? (
               <Link
                 to={secondaryAction.href}
                 className="inline-flex min-h-11 items-center justify-center rounded-xl border border-territory-border bg-territory-surface px-4 text-sm font-semibold text-territory-ink hover:border-territory-brand/35"

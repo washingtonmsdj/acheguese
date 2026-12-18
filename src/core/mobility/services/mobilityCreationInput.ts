@@ -25,6 +25,11 @@
  */
 
 import { isValidUUID } from "@/shared/utils/validation";
+import {
+  MOBILITY_AVAILABLE_SEATS_MAX,
+  MOBILITY_AVAILABLE_SEATS_MIN,
+  isValidAvailableSeats,
+} from "@/core/mobility/core/mobilityLoadCapacity";
 
 export const MOBILITY_CREATION_ORIGIN_MAX_LENGTH = 500;
 export const MOBILITY_CREATION_DESTINATION_MAX_LENGTH = 500;
@@ -34,8 +39,11 @@ export const MOBILITY_CREATION_RECIPIENT_NAME_MAX_LENGTH = 200;
 export const MOBILITY_CREATION_RECIPIENT_PHONE_MAX_LENGTH = 80;
 export const MOBILITY_CREATION_DELIVERY_NOTES_MAX_LENGTH = 1000;
 export const MOBILITY_CREATION_PACKAGE_DESCRIPTION_MAX_LENGTH = 1000;
-export const MOBILITY_CREATION_AVAILABLE_SEATS_MIN = 1;
-export const MOBILITY_CREATION_AVAILABLE_SEATS_MAX = 8;
+// Limites de assentos: SSOT em core/mobilityLoadCapacity (onda277).
+export const MOBILITY_CREATION_AVAILABLE_SEATS_MIN =
+  MOBILITY_AVAILABLE_SEATS_MIN;
+export const MOBILITY_CREATION_AVAILABLE_SEATS_MAX =
+  MOBILITY_AVAILABLE_SEATS_MAX;
 
 export const MOBILITY_DELIVERY_SOURCE_TYPES = [
   "passenger",
@@ -89,12 +97,7 @@ export function resolveCreationAvailableSeats(value: unknown): number {
   if (value === undefined || value === null) {
     return MOBILITY_CREATION_AVAILABLE_SEATS_MIN;
   }
-  if (
-    typeof value !== "number" ||
-    !Number.isInteger(value) ||
-    value < MOBILITY_CREATION_AVAILABLE_SEATS_MIN ||
-    value > MOBILITY_CREATION_AVAILABLE_SEATS_MAX
-  ) {
+  if (!isValidAvailableSeats(value)) {
     throw new Error(
       `Assentos disponíveis devem ser um número inteiro entre ${MOBILITY_CREATION_AVAILABLE_SEATS_MIN} e ${MOBILITY_CREATION_AVAILABLE_SEATS_MAX}.`,
     );

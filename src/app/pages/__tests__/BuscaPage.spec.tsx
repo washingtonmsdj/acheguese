@@ -385,4 +385,44 @@ describe("BuscaPage", () => {
       screen.queryByRole("heading", { name: "Classificados" }),
     ).not.toBeInTheDocument();
   });
+
+  it("erro de busca nao vira vazio: mostra alerta com retry (onda282)", () => {
+    const refetch = vi.fn();
+    mocks.useGlobalSearch.mockImplementation((initialQuery, initialFilters, options) => ({
+      query: initialQuery,
+      setQuery: mocks.setQuery,
+      updateFilters: mocks.updateFilters,
+      results: { documents: [], communities: [], businesses: [], professionals: [], opportunities: [], classifieds: [], events: [], posts: [], coupons: [], total: 0 },
+      isLoading: false,
+      error: new Error("rede"),
+      clearQuery: vi.fn(),
+      suggestions: [],
+      history: [],
+      refetch,
+      clearHistory: vi.fn(),
+      filters: initialFilters,
+      options,
+    }));
+    renderPage("/ba/salvador/pituba/busca?q=pizza");
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível buscar agora.");
+    expect(screen.queryByText(/Nenhum resultado/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("pre-flip: colecao Comunidade some pausada e aparece se o registry ativar (onda282)", () => {
+    renderPage("/ba/salvador/pituba/busca");
+    expect(screen.queryByRole("link", { name: /Comunidade/ })).not.toBeInTheDocument();
+  });
+
+  it("pre-flip: com community ativo no registry a colecao aponta p/ URL canonica (onda282)", () => {
+    mocks.isProductModuleEnabled.mockImplementation(
+      (surface: string) => surface === "business" || surface === "community",
+    );
+    renderPage("/ba/salvador/pituba/busca");
+    expect(screen.getByRole("link", { name: /Comunidade/ })).toHaveAttribute(
+      "href",
+      "/ba/salvador/pituba/comunidade",
+    );
+  });
 });

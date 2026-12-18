@@ -103,7 +103,12 @@ export function GrupoDetailInfoPanel({
   const [reportFilter, setReportFilter] = useState<ReportFilter>("pending");
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const categoryInfo = getGroupCategory(group.category || "geral");
-  const { data: messageReports = [] } = useGroupMessageReports(groupId, canModerate);
+  const {
+    data: messageReports = [],
+    isLoading: reportsLoading,
+    isError: reportsError,
+    refetch: refetchReports,
+  } = useGroupMessageReports(groupId, canModerate);
   const updateReportStatusMutation = useUpdateGroupMessageReportStatus();
   const typedReports = messageReports as GroupMessageReportItem[];
   const pendingReportsCount = typedReports.filter(
@@ -268,6 +273,9 @@ export function GrupoDetailInfoPanel({
             }}
             onSelectReport={setSelectedReportId}
             onUpdateReportStatus={handleUpdateReportStatus}
+            isLoading={reportsLoading}
+            isError={reportsError}
+            onRetry={() => void refetchReports()}
           />
         ) : null}
 
@@ -354,6 +362,9 @@ function ModerationReports({
   onFilterChange,
   onSelectReport,
   onUpdateReportStatus,
+  isLoading,
+  isError,
+  onRetry,
 }: {
   messageReports: GroupMessageReportItem[];
   filteredReports: GroupMessageReportItem[];
@@ -367,7 +378,35 @@ function ModerationReports({
     reportId: string,
     status: "reviewing" | "resolved" | "dismissed",
   ) => void;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
 }) {
+  // Erro/carregando nunca afirmam fila vazia: contagem e "sem denúncias"
+  // só existem depois de uma leitura bem-sucedida.
+  if (isLoading || isError) {
+    return (
+      <div
+        role={isError ? "alert" : "status"}
+        className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-3 text-sm text-warning"
+      >
+        <p>
+          {isError
+            ? "Não foi possível carregar as denúncias. A fila pode ter itens pendentes."
+            : "Carregando denúncias…"}
+        </p>
+        {isError ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-2 rounded-full border border-warning/40 px-3 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Tentar novamente
+          </button>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <>
       <div className="flex items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2">

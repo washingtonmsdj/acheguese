@@ -69,9 +69,19 @@ export function usePostById(
       const pollData = await postService.getPollByPostId(post.id);
       const enrichedPoll: CommunityPostView["poll"] = pollData
         ? {
-            ...pollData,
+            id: pollData.id,
+            question: pollData.question,
+            options: pollData.options.map((option) => ({
+              id: option.id,
+              text: option.text,
+              votes: option.votes,
+            })),
+            total_votes: pollData.total_votes,
+            expires_at: pollData.expires_at,
             user_voted: pollData.user_voted,
             user_vote_option_id: pollData.user_vote_option_id,
+            allow_multiple_choice: pollData.allow_multiple_choice,
+            allow_comments: pollData.allow_comments,
           }
         : undefined;
 

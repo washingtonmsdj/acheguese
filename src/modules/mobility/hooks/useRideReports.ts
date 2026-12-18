@@ -27,6 +27,7 @@ export function useRideReports() {
   const {
     data: myReports = [],
     isLoading,
+    isError,
     refetch,
   } = useQuery({
     queryKey: MOBILITY_QUERY_KEYS.reports(user?.id || ""),
@@ -96,6 +97,7 @@ export function useRideReports() {
   return {
     myReports,
     isLoading,
+    isError,
     isSubmitting,
     createReport,
     getRideReports,

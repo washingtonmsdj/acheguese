@@ -31,6 +31,9 @@ export function useRecomendacaoDetail() {
   const [answers, setAnswers] = useState<CommunityAnswer[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  // Erro de carga != pergunta inexistente / zero respostas (onda 286B).
+  const [loadError, setLoadError] = useState(false);
+  const [answersError, setAnswersError] = useState(false);
 
   const [answerText, setAnswerText] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -55,15 +58,23 @@ export function useRecomendacaoDetail() {
 
   const loadQuestion = useCallback(async () => {
     if (!id) return;
-    const questionData = await CommunityQAService.getQuestionById(id);
-    if (!questionData) {
-      setNotFound(true);
+    setLoading(true);
+    setLoadError(false);
+    setNotFound(false);
+    try {
+      const questionData = await CommunityQAService.getQuestionById(id);
+      if (!questionData) {
+        setNotFound(true);
+        return;
+      }
+      setQuestion(questionData);
+      await loadAnswers();
+    } catch (error) {
+      logger.error("Error loading question:", error);
+      setLoadError(true);
+    } finally {
       setLoading(false);
-      return;
     }
-    setQuestion(questionData);
-    await loadAnswers();
-    setLoading(false);
   }, [id]);
 
   useEffect(() => {
@@ -72,8 +83,17 @@ export function useRecomendacaoDetail() {
 
   const loadAnswers = async () => {
     if (!id) return;
-    const answersData = await CommunityQAService.getAnswersByQuestionId(id, user?.id);
-    setAnswers(answersData);
+    try {
+      const answersData = await CommunityQAService.getAnswersByQuestionId(id, user?.id);
+      setAnswers(answersData);
+      setAnswersError(false);
+    } catch (error) {
+      // Preserva as respostas já exibidas; a UI sinaliza stale/erro em
+      // vez de afirmar "0 respostas". Não relança: quem acabou de
+      // responder não recebe "erro ao responder" por falha de releitura.
+      logger.error("Error loading answers:", error);
+      setAnswersError(true);
+    }
   };
 
   const submitAnswer = async (): Promise<boolean> => {
@@ -121,8 +141,8 @@ export function useRecomendacaoDetail() {
       });
       return;
     }
-    const result = await CommunityQAService.toggleAnswerLike(answerId);
-    if (result) {
+    try {
+      const result = await CommunityQAService.toggleAnswerLike(answerId);
       setAnswers((prev) =>
         prev.map((a) =>
           a.id === answerId
@@ -130,15 +150,24 @@ export function useRecomendacaoDetail() {
             : a,
         ),
       );
+    } catch (error) {
+      logger.error("Error toggling answer like:", error);
+      toast({ title: "Erro ao curtir. Tente novamente.", variant: "destructive" });
     }
   };
 
   const markBestAnswer = async (answerId: string) => {
     if (!user || question?.autor_id !== activeProfile?.id) return;
-    const success = await CommunityQAService.markBestAnswer(id!, answerId);
-    if (success) {
+    try {
+      await CommunityQAService.markBestAnswer(id!, answerId);
       toast({ title: "Melhor resposta marcada!" });
       loadQuestion();
+    } catch (error) {
+      logger.error("Error marking best answer:", error);
+      toast({
+        title: "Erro ao marcar melhor resposta. Tente novamente.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -186,7 +215,8 @@ export function useRecomendacaoDetail() {
   const isAuthor = activeProfile?.id === question?.autor_id;
 
   return {
-    question, answers, loading, notFound, user,
+    question, answers, loading, notFound, loadError, answersError,
+    retryLoad: loadQuestion, retryAnswers: loadAnswers, user,
     answerText, setAnswerText, submitting,
     mentionSearch, mentionResults, mentionError, selectedPro, selectedBiz, showMention, setShowMention,
     isAuthor,

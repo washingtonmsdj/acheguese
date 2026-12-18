@@ -7,6 +7,9 @@
 // Types
 export * from './types';
 
+// SOS honesty policy (posição fresca/fonte+idade, desfecho honesto)
+export * from './config/sosPolicy';
+
 // Services
 export * from './services';
 

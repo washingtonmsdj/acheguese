@@ -105,10 +105,10 @@ describe("Moderation and Trust boundaries", () => {
       .map((path) => relative(root, path).replace(/\\/g, "/"));
 
     expect(accesses).toEqual([
-      "src/core/community/moderation/CommunityReportService.ts",
+      "src/core/moderation/services/CommunityReportService.ts",
     ]);
 
-    const owner = read("src/core/community/moderation/CommunityReportService.ts");
+    const owner = read("src/core/moderation/services/CommunityReportService.ts");
     expect(owner).toMatch(/from\(["']community_reports["']\)\s*\.insert\(/);
     expect(owner).not.toMatch(/from\(["']community_reports["']\)[\s\S]{0,120}\.(update|delete)\(/);
   });

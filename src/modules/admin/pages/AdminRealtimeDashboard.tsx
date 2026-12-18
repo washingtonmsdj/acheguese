@@ -190,7 +190,7 @@ export default function AdminRealtimeDashboard() {
           iconClassName="bg-warning/10 text-warning"
           value={`${metrics.completionRate}%`}
           label="Taxa de conclusão"
-          detail={`Nota ${metrics.avgRating} · resposta ${
+          detail={`Nota ${metrics.avgRating ?? "sem avaliação"} · resposta ${
             metrics.avgResponseTime === null
               ? "sem amostra"
               : `${metrics.avgResponseTime}min`
@@ -281,13 +281,15 @@ export default function AdminRealtimeDashboard() {
                     <Avatar className="h-10 w-10">
                       <AvatarImage src={driver.avatar_url} />
                       <AvatarFallback className="bg-primary/10 text-primary">
-                        {driver.name.charAt(0).toUpperCase()}
+                        {driver.name ? driver.name.charAt(0).toUpperCase() : "?"}
                       </AvatarFallback>
                     </Avatar>
 
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex items-center gap-2">
-                        <p className="truncate text-sm font-medium">{driver.name}</p>
+                        <p className="truncate text-sm font-medium">
+                          {driver.name ?? "Nome não informado"}
+                        </p>
                         <div
                           className={cn(
                             "h-2 w-2 rounded-full",
@@ -299,9 +301,13 @@ export default function AdminRealtimeDashboard() {
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
                           <Star className="h-3 w-3" aria-hidden="true" />
-                          {driver.rating.toFixed(1)}
+                          {driver.rating !== null ? driver.rating.toFixed(1) : "sem avaliação"}
                         </span>
-                        <span>{driver.total_rides} corridas</span>
+                        <span>
+                          {driver.total_rides !== null
+                            ? `${driver.total_rides} corridas`
+                            : "corridas não informadas"}
+                        </span>
                         {driver.vehicle_model ? (
                           <span className="truncate">{driver.vehicle_model}</span>
                         ) : null}

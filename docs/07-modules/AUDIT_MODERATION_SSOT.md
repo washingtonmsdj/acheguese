@@ -25,7 +25,7 @@ uma tabela universal de reports nem um log universal de auditoria.
 | --- | --- |
 | Protocolo/taxonomia de reason options | `src/core/moderation/reportReasons.ts` |
 | Dialog generico de motivo de denuncia | `src/shared/components/moderation/ReportReasonDialog.tsx` |
-| Escrita de reports da Comunidade | `src/core/community/moderation/CommunityReportService.ts` |
+| Escrita de reports da Comunidade | `src/core/moderation/services/CommunityReportService.ts` |
 | Review da fila de conteudo comunitario | `src/core/community/moderation/CommunityContentModerationService.ts` + comando server-owned |
 | Warnings/suspensoes comunitarias | comando server-owned `apply_community_user_moderation_action` |
 | Projecao federada read-only | `src/core/moderation/services/FederatedModerationQueueService.ts` |

@@ -22,12 +22,26 @@ function nullableString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-function mapEarningRow(value: unknown): DriverEarningReadRow | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+function mapEarningRow(value: unknown): DriverEarningReadRow {
+  // Linha malformada é erro, não descarte silencioso (onda296b): descartar
+  // subnotificava o total e afirmava um ganho menor que o real. Dinheiro
+  // sujo continua ausência via parseFareMoney (contrato onda17).
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Driver earnings broker returned a malformed earning row");
+  }
   const row = value as Record<string, unknown>;
   const createdAt = nullableString(row.created_at);
   const updatedAt = nullableString(row.updated_at);
-  if (!createdAt || !updatedAt) return null;
+  if (!createdAt || !updatedAt) {
+    throw new Error("Driver earnings broker returned a malformed earning row");
+  }
+  if (
+    row.completed_at !== null &&
+    row.completed_at !== undefined &&
+    !nullableString(row.completed_at)
+  ) {
+    throw new Error("Driver earnings broker returned a malformed earning row");
+  }
 
   return {
     created_at: createdAt,
@@ -61,10 +75,13 @@ export class DriverEarningsReadService {
       serviceName: SERVICE_NAME,
     });
 
-    if (!Array.isArray(data.earnings)) return [];
-    return data.earnings
-      .map(mapEarningRow)
-      .filter((row): row is DriverEarningReadRow => row !== null);
+    // Payload sem a lista é erro, não "sem ganhos" (onda296b): [] só quando
+    // o broker comprova a lista vazia. Consumidores já têm estado de erro
+    // (WeeklyEarningsChart) ou propagam (getCompletedRidePaymentsByDriver).
+    if (!Array.isArray(data.earnings)) {
+      throw new Error("Driver earnings broker returned no earnings list");
+    }
+    return data.earnings.map(mapEarningRow);
   }
 
   static async total(

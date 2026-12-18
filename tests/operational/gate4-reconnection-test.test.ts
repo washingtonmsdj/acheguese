@@ -2,11 +2,14 @@
  * GATE 4: TESTES DE RECONEXÃO E RECUPERAÇÃO
  * 
  * Valida:
- * - Reconexão automática de WebSocket/Realtime
+ * - Estado de conexão derivado de evidência de canal (fail-closed):
+ *   sem canal SUBSCRIBED registrado, nunca connected
  * - Recuperação de estado após desconexão
  * - Sincronização de dados perdidos
  * - Retry de operações falhadas
- * - Detecção de stale state
+ *
+ * Transporte/reconexão/backoff são do Supabase Realtime (RealtimeService);
+ * o ReconnectionManager apenas agrega o status reportado pelos canais.
  */
 
 import { it, expect, beforeAll, afterAll, vi } from 'vitest';
@@ -86,35 +89,35 @@ describeOperational('GATE 4: Reconexão e Recuperação', {
     await supabase?.auth.signOut();
   });
 
-  it('1. Deve inicializar com estado conectado', async () => {
+  it('1. Deve inicializar sem afirmar conexão (sem canal registrado)', async () => {
     const state = trackingService.getConnectionState();
-    
-    expect(state.status).toBe('connected');
+
+    expect(state.status).toBe('disconnected');
     expect(state.reconnectAttempts).toBe(0);
-    expect(state.isStale).toBe(false);
+    expect(state.lastConnectedAt).toBeUndefined();
   }, 10000);
 
-  it('2. Deve detectar conexão stale', async () => {
-    const reconnectionManager = new ReconnectionManager(supabase, {
-      staleTimeout: 1000, // 1 segundo para teste
-      healthCheckInterval: 500,
-    });
-
+  it('2. Connected exige evidência SUBSCRIBED de todos os canais', async () => {
+    const reconnectionManager = new ReconnectionManager();
     reconnectionManager.start();
+    reconnectionManager.registerChannel('gate4-channel');
 
-    // Aguardar timeout stale
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    expect(reconnectionManager.getConnectionState().status).toBe('reconnecting');
 
+    reconnectionManager.reportChannelStatus('gate4-channel', 'SUBSCRIBED');
+    expect(reconnectionManager.getConnectionState().status).toBe('connected');
+
+    reconnectionManager.reportChannelStatus('gate4-channel', 'CHANNEL_ERROR');
     const state = reconnectionManager.getConnectionState();
-    
-    // Pode estar stale ou tentando reconectar
-    expect(['connected', 'disconnected', 'reconnecting']).toContain(state.status);
+    expect(state.status).toBe('reconnecting');
+    expect(state.reconnectAttempts).toBe(1);
 
     reconnectionManager.stop();
+    expect(reconnectionManager.getConnectionState().status).toBe('disconnected');
   }, 5000);
 
   it('3. Deve adicionar operação pendente em caso de falha', async () => {
-    const reconnectionManager = new ReconnectionManager(supabase);
+    const reconnectionManager = new ReconnectionManager();
 
     reconnectionManager.addPendingOperation({
       id: 'test-op-1',
@@ -196,51 +199,36 @@ describeOperational('GATE 4: Reconexão e Recuperação', {
     expect(subscription.id).toBeDefined();
   }, 10000);
 
-  it('6. Deve calcular backoff exponencial corretamente', () => {
-    const reconnectionManager = new ReconnectionManager(supabase, {
-      initialRetryDelay: 1000,
-      maxRetryDelay: 30000,
-      backoffMultiplier: 2,
-    });
+  it('6. waitForConnected só resolve true com evidência de canal', async () => {
+    const reconnectionManager = new ReconnectionManager();
+    reconnectionManager.start();
 
-    // Simular tentativas de reconexão
-    const delays = [];
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const delay = Math.min(
-        1000 * Math.pow(2, attempt),
-        30000
-      );
-      delays.push(delay);
-    }
+    // Sem canal registrado não há evidência: timeout resolve false.
+    await expect(reconnectionManager.waitForConnected(50)).resolves.toBe(false);
 
-    expect(delays[0]).toBe(1000);   // 1s
-    expect(delays[1]).toBe(2000);   // 2s
-    expect(delays[2]).toBe(4000);   // 4s
-    expect(delays[3]).toBe(8000);   // 8s
-    expect(delays[4]).toBe(16000);  // 16s
+    reconnectionManager.registerChannel('gate4-channel');
+    const waiting = reconnectionManager.waitForConnected(1000);
+    reconnectionManager.reportChannelStatus('gate4-channel', 'SUBSCRIBED');
+    await expect(waiting).resolves.toBe(true);
 
     reconnectionManager.stop();
   });
 
-  it('7. Deve limitar tentativas de reconexão', () => {
-    const reconnectionManager = new ReconnectionManager(supabase, {
-      maxRetries: 3,
-    });
+  it('7. Operação pendente nova substitui a anterior da mesma entidade', () => {
+    const reconnectionManager = new ReconnectionManager();
 
-    // Simular falhas
     for (let i = 0; i < 5; i++) {
       reconnectionManager.addPendingOperation({
         id: `op-${i}`,
         type: 'position_update',
-        payload: {},
+        payload: { entityId: driverProfileId },
         timestamp: new Date().toISOString(),
       });
     }
 
-    const state = reconnectionManager.getConnectionState();
-    
-    // Não deve exceder maxRetries
-    expect(state.reconnectAttempts).toBeLessThanOrEqual(3);
+    const pending = reconnectionManager.getPendingOperations();
+    expect(pending).toHaveLength(1);
+    expect(pending[0].id).toBe('op-4');
 
     reconnectionManager.stop();
   });
@@ -254,7 +242,7 @@ describeOperational('GATE 4: Reconexão e Recuperação', {
     };
 
     // Forçar falha temporária (simulada)
-    const reconnectionManager = new ReconnectionManager(supabase);
+    const reconnectionManager = new ReconnectionManager();
     
     reconnectionManager.addPendingOperation({
       id: 'pending-position-1',

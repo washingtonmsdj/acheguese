@@ -16,14 +16,13 @@ export interface UseConnectionStateReturn {
   isConnected: boolean;
   /** Se está reconectando */
   isReconnecting: boolean;
-  /** Se falhou permanentemente */
-  isFailed: boolean;
-  /** Se conexão está stale */
-  isStale: boolean;
-  /** Número de tentativas de reconexão */
+  /** Número de quedas de canal desde a última conexão comprovada */
   reconnectAttempts: number;
-  /** Força reconexão manual */
-  forceReconnect: () => Promise<void>;
+  /**
+   * Força reconexão manual. Resolve `true` somente com evidência
+   * SUBSCRIBED de todos os canais recriados; `false` caso contrário.
+   */
+  forceReconnect: () => Promise<boolean>;
   /** Sincroniza estado após reconexão */
   syncState: (
     entityId: string,
@@ -64,9 +63,9 @@ export function useConnectionState(): UseConnectionStateReturn {
   }, []);
 
   const forceReconnect = async () => {
-    await trackingService.forceReconnect();
-    const state = trackingService.getConnectionState();
-    setConnectionState(state);
+    const reconnected = await trackingService.forceReconnect();
+    setConnectionState(trackingService.getConnectionState());
+    return reconnected;
   };
 
   const syncState = async (
@@ -80,8 +79,6 @@ export function useConnectionState(): UseConnectionStateReturn {
     connectionState,
     isConnected: connectionState.status === 'connected',
     isReconnecting: connectionState.status === 'reconnecting',
-    isFailed: connectionState.status === 'failed',
-    isStale: connectionState.isStale,
     reconnectAttempts: connectionState.reconnectAttempts,
     forceReconnect,
     syncState,

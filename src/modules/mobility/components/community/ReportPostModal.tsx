@@ -12,9 +12,10 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import { Label } from "@/shared/components/ui/label";
 import { Ban, FileText, Flag, AlertTriangle, ShieldAlert, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
+import type { CommunityReportReason } from "@/core/moderation/reportReasons";
 
 const FLAG_REASONS: Array<{
-  value: string;
+  value: CommunityReportReason;
   label: string;
   icon: LucideIcon;
   description: string;
@@ -26,20 +27,20 @@ const FLAG_REASONS: Array<{
     description: "Conteúdo promocional não solicitado",
   },
   {
-    value: "inappropriate",
-    label: "Conteúdo Inapropriado",
+    value: "harassment",
+    label: "Assédio ou Conteúdo Inapropriado",
     icon: AlertTriangle,
     description: "Linguagem ofensiva ou inadequada",
   },
   {
-    value: "fake",
+    value: "misinformation",
     label: "Informação Falsa",
     icon: XCircle,
     description: "Informações enganosas ou falsas",
   },
   {
-    value: "offensive",
-    label: "Ofensivo",
+    value: "hate",
+    label: "Ódio ou Discriminação",
     icon: ShieldAlert,
     description: "Conteúdo ofensivo ou discriminatório",
   },
@@ -54,7 +55,7 @@ const FLAG_REASONS: Array<{
 interface ReportPostModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onReport: (reason: string, description?: string) => void;
+  onReport: (reason: CommunityReportReason, description?: string) => Promise<void>;
   postContent: string;
 }
 
@@ -64,17 +65,33 @@ export function ReportPostModal({
   onReport,
   postContent,
 }: ReportPostModalProps) {
-  const [selectedReason, setSelectedReason] = useState<string>("");
+  const [selectedReason, setSelectedReason] = useState<CommunityReportReason | "">("");
   const [description, setDescription] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleSubmit = () => {
-    if (!selectedReason) {
+  // Sucesso so apos a persistencia resolver: fechar/resetar antes
+  // afirmava "denuncia registrada" mesmo com a escrita falhando.
+  const handleSubmit = async () => {
+    if (!selectedReason || submitting) {
       return;
     }
-    onReport(selectedReason, description || undefined);
-    setSelectedReason("");
-    setDescription("");
-    onOpenChange(false);
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await onReport(selectedReason, description.trim() || undefined);
+      setSelectedReason("");
+      setDescription("");
+      onOpenChange(false);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Não foi possível enviar a denúncia. Tente novamente.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -158,6 +175,12 @@ export function ReportPostModal({
             </p>
           </div>
 
+          {submitError ? (
+            <p role="alert" className="text-xs text-red-400">
+              {submitError}
+            </p>
+          ) : null}
+
           {/* Warning */}
           <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
             <AlertTriangle className="h-4 w-4 text-amber-400 flex-shrink-0 mt-0.5" />
@@ -171,18 +194,19 @@ export function ReportPostModal({
         <DialogFooter className="gap-2">
           <Button
             variant="outline"
+            disabled={submitting}
             onClick={() => onOpenChange(false)}
             className="border-white/10 text-gray-400 hover:bg-white/5"
           >
             Cancelar
           </Button>
           <Button
-            onClick={handleSubmit}
-            disabled={!selectedReason}
+            onClick={() => void handleSubmit()}
+            disabled={!selectedReason || submitting}
             className="bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Flag className="h-4 w-4 mr-2" />
-            Enviar Denúncia
+            {submitting ? "Enviando..." : "Enviar Denúncia"}
           </Button>
         </DialogFooter>
       </DialogContent>

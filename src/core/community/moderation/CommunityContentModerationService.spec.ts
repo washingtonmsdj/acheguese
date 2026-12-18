@@ -125,6 +125,14 @@ describe("CommunityContentModerationService", () => {
     });
     // nextPage is the next OFFSET (offset + rows returned), not a page index.
     expect(page.nextPage).toBe(1);
+    expect(page.total).toBe(30);
+    expect(page.truncated).toBe(false);
+    // Deterministic order: priority, latest report, then id tiebreaker.
+    expect(query.calls.filter(([name]) => name === "order")).toEqual([
+      ["order", "priority", { ascending: false }],
+      ["order", "latest_report_at", { ascending: false }],
+      ["order", "id", { ascending: true }],
+    ]);
     expect(query.calls).toContainEqual(["eq", "status", "pending"]);
     expect(query.calls).toContainEqual(["gte", "priority", 50]);
     expect(query.calls).toContainEqual(["range", 0, 11]);
@@ -144,15 +152,66 @@ describe("CommunityContentModerationService", () => {
 
     expect(query.calls).toContainEqual(["range", 0, 49]);
     expect(page.nextPage).toBeUndefined();
+    expect(page.total).toBe(1);
+    expect(page.truncated).toBe(false);
   });
 
-  it("fails closed beyond the offset ceiling without querying", async () => {
+  it("keeps paging with unknown total when count is missing and page is full", async () => {
+    stubTable("admin_pending_post_reports", {
+      data: [postRow, { ...postRow, id: "00000000-0000-4000-8000-000000000204" }],
+      error: null,
+      count: null,
+    });
+
+    const page = await communityContentModerationService.listPendingPosts({
+      offset: 0,
+      pageSize: 2,
+    });
+
+    // No invented total, and no silent freeze at the first page.
+    expect(page.total).toBeNull();
+    expect(page.nextPage).toBe(2);
+    expect(page.truncated).toBe(false);
+
+    stubTable("admin_pending_comment_reports", {
+      data: [commentRow],
+      error: null,
+      count: null,
+    });
+    const lastPage =
+      await communityContentModerationService.listPendingComments({
+        offset: 0,
+        pageSize: 12,
+      });
+    expect(lastPage.total).toBeNull();
+    expect(lastPage.nextPage).toBeUndefined();
+  });
+
+  it("flags truncation instead of ending silently at the offset ceiling", async () => {
+    stubTable("admin_pending_post_reports", {
+      data: [postRow],
+      error: null,
+      count: 20_000,
+    });
+
+    const page = await communityContentModerationService.listPendingPosts({
+      offset: 10_000,
+      pageSize: 12,
+    });
+
+    expect(page.total).toBe(20_000);
+    expect(page.nextPage).toBeUndefined();
+    expect(page.truncated).toBe(true);
+  });
+
+  it("reports truncation beyond the offset ceiling without querying", async () => {
     const page = await communityContentModerationService.listPendingPosts({
       offset: 10_001,
       pageSize: 12,
     });
 
-    expect(page).toEqual({ items: [] });
+    // Beyond the ceiling is not an empty queue.
+    expect(page).toEqual({ items: [], total: null, truncated: true });
     expect(from).not.toHaveBeenCalled();
   });
 

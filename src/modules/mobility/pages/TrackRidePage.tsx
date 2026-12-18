@@ -6,7 +6,7 @@
  * ride_requests or ride_shares directly.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   MapPin,
@@ -27,6 +27,10 @@ import {
 import { RIDE_STATE } from "@/core/mobility/core/RideStateMachine";
 import { getRideStatusLabel } from "@/core/mobility/services/mobility.helpers";
 import { useSharedRideData } from "@/core/safety/hooks/useRideShare";
+import {
+  assessSharedRideLocationFreshness,
+  formatSharedRideLocationAge,
+} from "@/core/safety/config/rideSharePolicy";
 import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
 import { incrementRideViewCount } from "@/core/mobility/services/mobility.mutations";
 
@@ -60,11 +64,19 @@ export default function TrackRidePage() {
   const countedRideId = useRef<string | null>(null);
   const {
     data,
+    dataUpdatedAt,
     isLoading,
     isFetching,
     error: queryError,
     refetch,
   } = useSharedRideData(token);
+  // Re-render periodically so a location that stops updating ages visibly
+  // instead of keeping a frozen "live" presentation.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!data?.rideId || countedRideId.current === data.rideId) {
@@ -76,7 +88,13 @@ export default function TrackRidePage() {
   }, [data?.rideId]);
 
   const handleManualRefresh = async () => {
-    await refetch();
+    // refetch() resolves with the query result even on failure; success is
+    // only claimed when a fresh reading actually arrived.
+    const result = await refetch();
+    if (result.error || !result.data) {
+      toast.error("Não foi possível atualizar o rastreamento. Tente novamente.");
+      return;
+    }
     toast.success("Rastreamento atualizado");
   };
 
@@ -102,7 +120,32 @@ export default function TrackRidePage() {
     );
   }
 
-  if (queryError || !data) {
+  if (queryError && !data) {
+    // A failed read is not proof the link is invalid/expired/revoked.
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <MobilityOperationalSeo />
+        <div className="max-w-md w-full text-center space-y-4">
+          <div className="w-20 h-20 rounded-full bg-amber-500/20 border-4 border-amber-500/40 flex items-center justify-center mx-auto">
+            <AlertTriangle className="h-10 w-10 text-amber-400" />
+          </div>
+          <h1 className="text-2xl font-bold text-foreground">
+            Não foi possível carregar
+          </h1>
+          <p className="text-muted-foreground">
+            A leitura do rastreamento falhou. Isso não significa que o link
+            tenha expirado ou sido revogado.
+          </p>
+          <Button onClick={handleManualRefresh} disabled={isFetching}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
+            Tentar novamente
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <MobilityOperationalSeo />
@@ -120,6 +163,14 @@ export default function TrackRidePage() {
   }
 
   const isActiveTracking = isDriverOwnedOpenRideStatus(data.status);
+  const locationFreshness = assessSharedRideLocationFreshness(
+    data.currentLocation?.timestamp,
+    nowMs,
+  );
+  // "Live" is only claimed with a fresh location and a healthy read; a
+  // failed refresh keeps the last reading, labelled as not current.
+  const isLive =
+    isActiveTracking && !queryError && locationFreshness.state === "fresh";
   const hasDriver =
     isActiveTracking && Boolean(data.driverName || data.vehicleModel || data.vehiclePlate);
 
@@ -169,6 +220,18 @@ export default function TrackRidePage() {
             </div>
           </div>
         </div>
+
+        {queryError && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4">
+            <p className="text-sm font-semibold text-amber-300">
+              Não foi possível atualizar agora. Mostrando a última leitura
+              {dataUpdatedAt
+                ? ` de ${new Date(dataUpdatedAt).toLocaleTimeString("pt-BR")}`
+                : ""}
+              ; ela pode não ser a posição atual.
+            </p>
+          </div>
+        )}
 
         {hasDriver && (
           <div className="bg-card border border-border rounded-2xl p-4">
@@ -225,13 +288,14 @@ export default function TrackRidePage() {
               {data.currentLocation.longitude.toFixed(5)}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Atualizada em{" "}
-              {new Date(data.currentLocation.timestamp).toLocaleString("pt-BR")}
+              {locationFreshness.state === "unknown"
+                ? "Horário da localização não confirmado; trate como última posição conhecida, não como posição atual."
+                : `Atualizada ${formatSharedRideLocationAge(locationFreshness.ageMs)} (${new Date(data.currentLocation.timestamp).toLocaleString("pt-BR")})${locationFreshness.state === "stale" ? " — localização desatualizada, não é a posição atual." : ""}`}
             </p>
           </div>
         )}
 
-        {isActiveTracking && (
+        {isLive && (
           <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4">
             <div className="flex items-center gap-3">
               <div className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse" />
@@ -239,6 +303,16 @@ export default function TrackRidePage() {
                 Rastreamento ao vivo / Atualizacoes em tempo real
               </p>
             </div>
+          </div>
+        )}
+
+        {isActiveTracking && !isLive && !queryError && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4">
+            <p className="text-sm font-semibold text-amber-300">
+              {data.currentLocation
+                ? "Sem localização recente do motorista: a posição exibida é a última conhecida, não o rastreamento ao vivo."
+                : "Ainda sem localização recente do motorista; o rastreamento ao vivo não está disponível neste momento."}
+            </p>
           </div>
         )}
 

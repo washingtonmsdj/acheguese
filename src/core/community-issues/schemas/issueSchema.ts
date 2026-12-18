@@ -38,11 +38,13 @@ export const createIssueSchema = z.object({
 
   title: z
     .string()
+    .trim()
     .min(ISSUE_RULES.TITLE_MIN_LENGTH, `Título deve ter pelo menos ${ISSUE_RULES.TITLE_MIN_LENGTH} caracteres.`)
     .max(ISSUE_RULES.TITLE_MAX_LENGTH, `Título deve ter no máximo ${ISSUE_RULES.TITLE_MAX_LENGTH} caracteres.`),
 
   description: z
     .string()
+    .trim()
     .min(
       ISSUE_RULES.DESCRIPTION_MIN_LENGTH,
       `Descrição deve ter pelo menos ${ISSUE_RULES.DESCRIPTION_MIN_LENGTH} caracteres.`
@@ -52,7 +54,7 @@ export const createIssueSchema = z.object({
       `Descrição deve ter no máximo ${ISSUE_RULES.DESCRIPTION_MAX_LENGTH} caracteres.`
     ),
 
-  address_reference: z.string().max(150, "Referência muito longa.").optional(),
+  address_reference: z.string().trim().max(150, "Referência muito longa.").optional(),
 
   priority: z.enum(VALID_PRIORITIES).optional(),
 });
@@ -60,13 +62,14 @@ export const createIssueSchema = z.object({
 export type CreateIssueFormData = z.infer<typeof createIssueSchema>;
 
 export const updateIssueSchema = z.object({
-  title: z.string().min(ISSUE_RULES.TITLE_MIN_LENGTH).max(ISSUE_RULES.TITLE_MAX_LENGTH).optional(),
+  title: z.string().trim().min(ISSUE_RULES.TITLE_MIN_LENGTH).max(ISSUE_RULES.TITLE_MAX_LENGTH).optional(),
   description: z
     .string()
+    .trim()
     .min(ISSUE_RULES.DESCRIPTION_MIN_LENGTH)
     .max(ISSUE_RULES.DESCRIPTION_MAX_LENGTH)
     .optional(),
-  address_reference: z.string().max(150).optional(),
+  address_reference: z.string().trim().max(150).optional(),
 });
 
 export type UpdateIssueFormData = z.infer<typeof updateIssueSchema>;

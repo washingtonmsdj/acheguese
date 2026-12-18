@@ -5,6 +5,8 @@
  * - No direct DB access outside this service
  * - Creation must happen via community-rpc
  * - Hooks should only orchestrate loading/error state
+ * - Reads rethrow on error (erro ≠ vazio/0/não-encontrado); only a
+ *   legitimate empty result or missing territory resolves empty
  */
 
 import { supabase } from "@/integrations/supabase";
@@ -15,6 +17,7 @@ import { CommunityRpcService } from "@/core/community/services/CommunityRpcServi
 import { ALERT_EXPIRY_MINUTES } from "../config/alertConfig";
 import {
   ALERT_CATEGORY_VALUES,
+  ALERT_RPC_ERROR_VALUES,
   ALERT_STATUS_VALUES,
 } from "../domain/types";
 import type {
@@ -46,6 +49,33 @@ type CommunityAlertsRow = Pick<
   | "updated_at"
   | "removed_at"
 >;
+/**
+ * A RPC devolve `{success:true, alert_id}` ou `{error:<codigo>}`.
+ * Qualquer outra forma nao prova persistencia: sucesso sem alert_id
+ * viraria tela de sucesso falsa num alerta de risco real, e codigo
+ * fora do conjunto fechado nao tem mensagem honesta no modal.
+ */
+function parseCreateAlertResult(raw: unknown): AlertRpcResult {
+  if (raw !== null && typeof raw === "object") {
+    const result = raw as Record<string, unknown>;
+    if (
+      result.success === true &&
+      typeof result.alert_id === "string" &&
+      result.alert_id.length > 0
+    ) {
+      return { success: true, alert_id: result.alert_id };
+    }
+    if (
+      typeof result.error === "string" &&
+      (ALERT_RPC_ERROR_VALUES as readonly string[]).includes(result.error)
+    ) {
+      return { error: result.error as AlertRpcResult["error"] };
+    }
+  }
+  logger.error("CommunityAlertService.createAlert malformed RPC result", raw);
+  return { error: "internal_error" };
+}
+
 class CommunityAlertServiceClass {
   private readonly TABLE = "community_alerts";
   private readonly DB_SELECT = `
@@ -86,7 +116,7 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return 0;
+      throw error;
     }
   }
 
@@ -170,7 +200,7 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return null;
+      throw error;
     }
   }
 
@@ -194,7 +224,7 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return [];
+      throw error;
     }
   }
 
@@ -204,9 +234,10 @@ class CommunityAlertServiceClass {
 
   async createAlert(payload: CreateAlertPayload): Promise<AlertRpcResult> {
     try {
-      return await CommunityRpcService.createAlert<AlertRpcResult>(
+      const raw = await CommunityRpcService.createAlert<unknown>(
         payload as unknown as Record<string, unknown>,
       );
+      return parseCreateAlertResult(raw);
     } catch (error) {
       logger.error(
         "CommunityAlertService.createAlert",

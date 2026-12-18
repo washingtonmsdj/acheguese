@@ -35,8 +35,31 @@ function nullableString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-function mapHistoryRow(value: unknown): DriverRideHistoryRow | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+function malformedRow(): never {
+  throw new Error("Driver history broker returned a malformed ride row");
+}
+
+/**
+ * Campo opcional: ausência comprovada (`null`/`undefined`) continua `null`;
+ * valor presente inválido é erro, nunca ausência inventada (onda297b) —
+ * um `ride_mode` sujo, por exemplo, classificava entrega como viagem.
+ */
+function optionalString(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  const parsed = nullableString(value);
+  if (!parsed) malformedRow();
+  return parsed;
+}
+
+function mapHistoryRow(value: unknown): DriverRideHistoryRow {
+  // Linha malformada é erro, não descarte silencioso (onda297b): descartar
+  // afirmava um histórico menor que o real — inclusive linha sem a
+  // redação comprovada (`location_precision`), que não pode ser exibida
+  // nem escondida em silêncio. Dinheiro sujo continua ausência via
+  // parseFareMoney (contrato onda17).
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    malformedRow();
+  }
   const row = value as Record<string, unknown>;
 
   const id = nullableString(row.id);
@@ -46,7 +69,7 @@ function mapHistoryRow(value: unknown): DriverRideHistoryRow | null {
   const origin = nullableString(row.origin);
   const destination = nullableString(row.destination);
   const precision = nullableString(row.location_precision);
-  const rideMode = nullableString(row.ride_mode);
+  const rideMode = optionalString(row.ride_mode);
 
   if (
     !id ||
@@ -57,14 +80,18 @@ function mapHistoryRow(value: unknown): DriverRideHistoryRow | null {
     !destination ||
     precision !== "region_label"
   ) {
-    return null;
+    malformedRow();
   }
 
-  const feedbackRoles = Array.isArray(row.feedback_roles)
-    ? row.feedback_roles.filter(
-        (role): role is string => role === "customer" || role === "merchant",
-      )
-    : [];
+  if (
+    !Array.isArray(row.feedback_roles) ||
+    row.feedback_roles.some(
+      (role) => role !== "customer" && role !== "merchant",
+    )
+  ) {
+    malformedRow();
+  }
+  const feedbackRoles = row.feedback_roles as string[];
   const isDelivery = rideMode === "motoboy";
 
   return {
@@ -73,13 +100,13 @@ function mapHistoryRow(value: unknown): DriverRideHistoryRow | null {
     ride_mode: rideMode,
     created_at: createdAt,
     updated_at: updatedAt,
-    completed_at: nullableString(row.completed_at),
-    delivered_at: nullableString(row.delivered_at),
-    departure_time: nullableString(row.departure_time),
+    completed_at: optionalString(row.completed_at),
+    delivered_at: optionalString(row.delivered_at),
+    departure_time: optionalString(row.departure_time),
     final_price: parseFareMoney(row.final_price),
     actual_fare: parseFareMoney(row.actual_fare),
     suggested_price: parseFareMoney(row.suggested_price),
-    payment_method: nullableString(row.payment_method),
+    payment_method: optionalString(row.payment_method),
     origin,
     destination,
     location_precision: "region_label",
@@ -110,9 +137,13 @@ export class DriverRideHistoryReadService {
       serviceName: SERVICE_NAME,
     });
 
-    if (!Array.isArray(data.rides)) return [];
-    return data.rides
-      .map(mapHistoryRow)
-      .filter((ride): ride is DriverRideHistoryRow => ride !== null);
+    // Payload sem a lista é erro, não "sem histórico" (onda297b): [] só
+    // quando o broker comprova a lista vazia. O consumidor
+    // (getRidesByDriverProfile → useDriverDashboardBase/React Query) já
+    // propaga e tem estado de erro.
+    if (!Array.isArray(data.rides)) {
+      throw new Error("Driver history broker returned no rides list");
+    }
+    return data.rides.map(mapHistoryRow);
   }
 }

@@ -398,7 +398,7 @@
     {
       "action": "reportContent",
       "resource": "public.community_reports",
-      "commandOwner": "src/core/community/moderation/CommunityReportService.ts",
+      "commandOwner": "src/core/moderation/services/CommunityReportService.ts",
       "coverage": "verified",
       "enforcement": ["rls:community_reports_insert_own"],
       "evidence": [

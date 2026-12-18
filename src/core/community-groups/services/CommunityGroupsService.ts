@@ -51,8 +51,18 @@ export type GroupCreateInput = {
 
 interface QueryResult<T> {
   data: T | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
   count?: number | null;
+}
+
+/** Erro do PostgREST/RPC vira Error com a mensagem original (causa preservada). */
+function asError(error: unknown): Error {
+  if (error instanceof Error) return error;
+  const message =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message: unknown }).message)
+      : "Falha ao consultar grupos da comunidade";
+  return Object.assign(new Error(message), { cause: error });
 }
 
 type GroupSelectRow = GroupRow;
@@ -128,15 +138,28 @@ export class CommunityGroupsService {
       const boundedOffset = boundedInteger(offset, 0, 10_000);
       const boundedLimit = boundedInteger(limit, 1, 100);
       const sanitizedSearch = sanitizeForILike(search ?? "") || null;
+      // Tetos da RPC (list_community_groups_page levanta
+      // community_group_filter_too_large): cortar o filtro em silencio
+      // devolveria grupos de outro recorte como se fosse o pedido.
       const uniqueGroupIds = groupIds
-        ? [...new Set(groupIds.filter((groupId) => groupId.trim().length > 0))].slice(0, 500)
+        ? [...new Set(groupIds.filter((groupId) => groupId.trim().length > 0))]
         : null;
+      if (uniqueGroupIds && uniqueGroupIds.length > 500) {
+        throw new Error(
+          `Filtro de grupos acima do teto suportado (500): ${uniqueGroupIds.length}`,
+        );
+      }
       const locationIds =
         territoryFilter?.scope === "location"
           ? [territoryFilter.location_id]
           : territoryFilter?.scope === "group"
-            ? territoryFilter.location_ids.slice(0, 100)
+            ? territoryFilter.location_ids
             : null;
+      if (locationIds && locationIds.length > 100) {
+        throw new Error(
+          `Filtro territorial acima do teto suportado (100): ${locationIds.length}`,
+        );
+      }
 
       if (territoryFilter?.scope === "none") {
         return { items: [], totalCount: 0, hasMore: false, nextOffset: null };
@@ -152,36 +175,49 @@ export class CommunityGroupsService {
         p_sort: sortBy,
       });
 
-      if (error) throw error;
+      if (error) throw asError(error);
 
-      const response = (data ?? {}) as unknown as GroupsPageRpcResponse;
-      const normalized = Array.isArray(response.items)
-        ? response.items.map(normalizeGroup)
-        : [];
-      const totalCount = sanitizePostCount(Number(response.total_count ?? 0));
-      const hasMore = Boolean(response.has_more);
-      const nextOffset =
-        hasMore && typeof response.next_offset === "number"
-          ? response.next_offset
-          : null;
+      // Contrato da RPC: { items, total_count, has_more, next_offset }.
+      // Resposta fora do contrato e falha, nao pagina vazia; has_more
+      // sem next_offset avancando e truncamento, nao fim da lista.
+      const response = data as unknown as GroupsPageRpcResponse | null;
+      if (
+        !response ||
+        typeof response !== "object" ||
+        !Array.isArray(response.items) ||
+        typeof response.total_count !== "number" ||
+        !Number.isFinite(response.total_count) ||
+        response.total_count < 0 ||
+        typeof response.has_more !== "boolean"
+      ) {
+        throw new Error("Resposta inválida ao listar grupos da comunidade");
+      }
+      const totalCount = sanitizePostCount(response.total_count);
+      const hasMore = response.has_more;
+      const nextOffset = hasMore ? response.next_offset : null;
+      if (
+        hasMore &&
+        (typeof nextOffset !== "number" ||
+          !Number.isFinite(nextOffset) ||
+          nextOffset <= boundedOffset)
+      ) {
+        throw new Error("Resposta inválida ao listar grupos da comunidade");
+      }
 
       return {
-        items: normalized,
+        items: response.items.map(normalizeGroup),
         totalCount,
         hasMore,
-        nextOffset,
+        nextOffset: nextOffset ?? null,
       };
     } catch (error) {
+      // Erro != vazio: quem chama (react-query) precisa ver a falha
+      // para mostrar erro/retry, nao "nenhum grupo".
       trackError(error as Error, {
         component: "CommunityGroupsService",
         action: "getGroupsPage",
       });
-      return {
-        items: [],
-        totalCount: 0,
-        hasMore: false,
-        nextOffset: null,
-      };
+      throw asError(error);
     }
   }
 
@@ -205,14 +241,22 @@ export class CommunityGroupsService {
         .eq("id", groupId)
         .single();
 
-      if (error) throw error;
-      return data ? normalizeGroup(data) : null;
+      // null e so "grupo nao existe" (PGRST116: single() sem linha);
+      // erro de leitura/RLS propaga em vez de fingir inexistencia.
+      if (error) {
+        if (error.code === "PGRST116") return null;
+        throw asError(error);
+      }
+      if (!data) {
+        throw new Error("Resposta inválida ao buscar grupo da comunidade");
+      }
+      return normalizeGroup(data);
     } catch (error) {
       trackError(error as Error, {
         component: "CommunityGroupsService",
         action: "getGroupById",
       });
-      return null;
+      throw asError(error);
     }
   }
 

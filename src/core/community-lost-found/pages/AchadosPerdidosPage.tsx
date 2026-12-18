@@ -330,21 +330,58 @@ export default function AchadosPerdidosPage() {
           Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-28 w-full rounded-xl" />
           ))
-        ) : filtered.length === 0 ? (
+        ) : lostFoundQuery.isError && items.length === 0 ? (
+          // Erro ≠ vazio: falha inicial não é "nenhum item" (onda 286B).
           <div className="text-center py-12">
             <Search
               className="h-10 w-10 mx-auto mb-3 text-muted-foreground"
               aria-hidden="true"
             />
             <p className="text-sm text-muted-foreground mb-3">
-              Nenhum item publicado ainda.
+              Não foi possível carregar os itens desta comunidade.
             </p>
             <Button
               variant="outline"
-              onClick={handleOpenCreateLostFound} // ✅ SSOT
+              onClick={() => void lostFoundQuery.refetch()}
             >
-              Publicar item
+              Tentar novamente
             </Button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-12">
+            <Search
+              className="h-10 w-10 mx-auto mb-3 text-muted-foreground"
+              aria-hidden="true"
+            />
+            {search.trim() ? (
+              // Busca é client-side sobre as páginas carregadas: sem
+              // resultado aqui não prova ausência no feed inteiro.
+              <>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Nenhum item carregado corresponde à busca.
+                  {hasMore
+                    ? " Há mais itens para carregar que ainda não foram buscados."
+                    : ""}
+                </p>
+                {hasMore && (
+                  <Button variant="outline" onClick={loadMore}>
+                    Carregar mais itens
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Nenhum item publicado ainda.
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={handleOpenCreateLostFound} // ✅ SSOT
+                >
+                  Publicar item
+                </Button>
+              </>
+            )}
           </div>
         ) : (
           filtered.map((item, i) => (
@@ -418,6 +455,17 @@ export default function AchadosPerdidosPage() {
         {loading && !initialLoading && (
           <div className="flex justify-center py-4">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+        {lostFoundQuery.isFetchNextPageError && items.length > 0 && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
+            <p className="text-sm text-destructive mb-2">
+              Não foi possível carregar mais itens. Exibindo os já
+              carregados.
+            </p>
+            <Button variant="outline" size="sm" onClick={loadMore}>
+              Tentar novamente
+            </Button>
           </div>
         )}
         <div ref={sentinelRef} className="h-1" />

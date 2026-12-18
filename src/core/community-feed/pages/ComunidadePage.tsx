@@ -208,6 +208,8 @@ export default function ComunidadePage({
     postId,
     postData,
     isLoadingPost,
+    isPostError,
+    refetchPost,
     modalState,
     immediateFilters,
     likePost,
@@ -470,6 +472,8 @@ export default function ComunidadePage({
       postId={postId}
       postData={postData}
       isLoadingPost={isLoadingPost}
+      isPostError={isPostError}
+      onRetryPost={() => void refetchPost?.()}
       profileId={profile?.id}
       onCloseModal={handleCloseModal}
       onClosePostDetail={handleClosePostDetail}

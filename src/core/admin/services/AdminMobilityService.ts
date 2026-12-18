@@ -26,7 +26,8 @@ export interface AdminDriverData {
   user_id: string;
   name: string;
   avatar_url?: string;
-  rating: number;
+  /** null = sem avaliacao comprovada; nunca 0 inventado. */
+  rating: number | null;
   total_rides: number;
   is_verified: boolean;
   assigned_ride_count: number;
@@ -112,9 +113,9 @@ class AdminMobilityServiceClass {
           name: profile?.displayName || "Motorista",
           avatar_url:
             profileWithAvatar?.avatar_url ?? profileWithAvatar?.avatarUrl ?? undefined,
-          rating: driver.rating || 0,
-          total_rides: driver.total_rides || 0,
-          is_verified: driver.is_verified || false,
+          rating: driver.rating,
+          total_rides: driver.total_rides,
+          is_verified: driver.is_verified,
           assigned_ride_count: lifecycle.assignedRideCount,
           driver_cancelled_ride_count: lifecycle.driverCancelledRideCount,
           driver_cancellation_rate: lifecycle.driverCancellationRate,
@@ -149,7 +150,9 @@ class AdminMobilityServiceClass {
 
   async getTopDrivers(limit = 10): Promise<AdminDriverData[]> {
     const drivers = await this.getDriversWithStats();
-    return drivers.sort((a, b) => b.rating - a.rating).slice(0, limit);
+    return drivers
+      .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1))
+      .slice(0, limit);
   }
 
   async getAllRideRatings(): Promise<Array<{ rating: number }>> {

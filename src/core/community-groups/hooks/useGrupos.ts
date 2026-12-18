@@ -78,6 +78,10 @@ export function useGrupos(options: UseGruposOptions = {}) {
   const {
     data,
     isLoading,
+    isError,
+    error,
+    refetch,
+    isFetchNextPageError,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -187,6 +191,11 @@ export function useGrupos(options: UseGruposOptions = {}) {
     totalCount,
     hasMore,
     isLoading,
+    // Erro != vazio: a pagina distingue falha (com retry) de lista vazia.
+    isError,
+    error,
+    refetch,
+    isFetchNextPageError,
     isLoadingMore: isFetchingNextPage,
     loadMore,
     searchQuery,

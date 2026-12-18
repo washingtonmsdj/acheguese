@@ -265,9 +265,9 @@ export class SocialGroupInteractionsService {
         .select("id")
         .eq("group_id", groupId)
         .eq("member_profile_id", activeProfile.id)
-        .single();
+        .maybeSingle();
 
-      if (error && error.code !== "PGRST116") throw error;
+      if (error) throw error;
 
       return !!data;
     } catch (error) {
@@ -276,7 +276,10 @@ export class SocialGroupInteractionsService {
         action: "isMemberOfGroup",
         metadata: { groupId },
       });
-      return false;
+      // Onda 291B: falha != nao-membro. false so quando a consulta
+      // responde sem linha; erro (rede/RLS/perfil) relanca para o
+      // consumidor expor erro+retry em vez de afirmar "fora do grupo".
+      throw error;
     }
   }
 
@@ -309,7 +312,8 @@ export class SocialGroupInteractionsService {
         action: "getGroupMembers",
         metadata: { groupId, limit },
       });
-      return [];
+      // Onda 290B: falha != grupo vazio; relanca (ver GroupService).
+      throw error;
     }
   }
 
@@ -651,7 +655,9 @@ export class SocialGroupInteractionsService {
         action: "getGroupMessageReports",
         metadata: { groupId },
       });
-      return [];
+      // Erro ≠ fila vazia: propagar para o react-query (isError) em vez de
+      // afirmar "sem denúncias" com a leitura quebrada.
+      throw error;
     }
   }
 
@@ -691,9 +697,10 @@ export class SocialGroupInteractionsService {
         .from<GroupMessageWithProfileRow>("group_messages_new")
         .select("*, profile:sender_profile_id(id, name, avatar_url)")
         .eq("id", messageId)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
+      // null = nao encontrada/invisivel (resposta valida), nao falha.
       if (!data) return null;
 
       return {
@@ -709,7 +716,9 @@ export class SocialGroupInteractionsService {
         action: "getGroupMessageById",
         metadata: { messageId },
       });
-      return null;
+      // Onda 291B: falha != mensagem inexistente; relanca (ver
+      // isMemberOfGroup) para o realtime reconciliar via refetch.
+      throw error;
     }
   }
 }

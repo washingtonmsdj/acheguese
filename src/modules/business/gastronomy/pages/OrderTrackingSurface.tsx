@@ -35,6 +35,10 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Separator } from "@/shared/components/ui/separator";
 import { RideTrackingMap } from "@/core/mobility/components";
+import {
+  resolveAssertableEtaMinutes,
+  resolveProvenDeliveryProof,
+} from "@/core/mobility/delivery/proof-of-delivery/deliveryProofPolicy";
 import { useOrderTracking } from "../hooks/useOrderTracking";
 import type { OrderTrackingRide, UseOrderTrackingResult } from "../hooks/useOrderTracking";
 import type { OrderWithItems } from "../services/OrderService";
@@ -119,11 +123,13 @@ function resolveTrackingState(
     return "cancelled";
   }
 
+  // Quem conclui e o estado SSOT, nunca a presenca da prova: prova
+  // gravada antes da entrega (ou vazia) nao promove a tela a
+  // "Pedido entregue" fora de delivered/completed (onda280).
   if (
     order.status === "delivered" ||
     order.status === "completed" ||
-    TRACKING_COMPLETED_STATUSES.has(rideStatus ?? "") ||
-    order.proof_of_delivery
+    TRACKING_COMPLETED_STATUSES.has(rideStatus ?? "")
   ) {
     return "completed";
   }
@@ -661,7 +667,9 @@ function CompletionRecipientCard({ order }: { order: OrderWithItems }) {
 }
 
 function CompletionProof({ order }: { order: OrderWithItems }) {
-  const proof = order.proof_of_delivery;
+  // So campo provado vira comprovante; {} / signed_at sozinho /
+  // linha suja declaram indisponibilidade, nao confirmacao.
+  const proof = resolveProvenDeliveryProof(order.proof_of_delivery);
   if (!proof) {
     return (
       <section className="rounded-xl border border-territory-border bg-territory-surface px-3 py-2.5 sm:px-4 sm:py-3">
@@ -1264,30 +1272,25 @@ export default function OrderTrackingSurface({
   const state = resolveTrackingState(order, rideRequest?.status, isActive);
   const sourceMetadata = order.source_metadata ?? {};
   const hero = resolveHeroCopy(state, isDelivery);
-  const estimatedMinutes = order.estimated_delivery_time;
+  // ETA so afirmada em in_delivery e so como minutos validos;
+  // label/nota de source_metadata mutavel (sem produtor no repo)
+  // nao sao previsao, e stale/concluido/cancelado nao exibem ETA.
+  const estimatedMinutes = resolveAssertableEtaMinutes(
+    order.estimated_delivery_time,
+  );
   const deliveryEstimate =
-    state === "in_delivery"
-      ? typeof sourceMetadata.delivery_estimate_label === "string" && sourceMetadata.delivery_estimate_label.trim()
-        ? sourceMetadata.delivery_estimate_label
-        : estimatedMinutes
-          ? `Previsão: ${estimatedMinutes} min`
-          : null
+    state === "in_delivery" && estimatedMinutes !== null
+      ? `Previsão: ${estimatedMinutes} min`
       : null;
   const heroDescription =
     state === "completed"
       ? null
-      : state === "in_delivery" &&
-    typeof sourceMetadata.delivery_estimate_note === "string" &&
-    sourceMetadata.delivery_estimate_note.trim()
-      ? sourceMetadata.delivery_estimate_note
       : state === "stale" && order.updated_at
         ? `Última posição recebida às ${formatTime(order.updated_at) ?? "não informada"}.`
-      : hero.description;
+        : hero.description;
   const staleNote =
     state === "stale"
-      ? typeof sourceMetadata.stale_estimate_note === "string" && sourceMetadata.stale_estimate_note.trim()
-        ? sourceMetadata.stale_estimate_note
-        : "A previsão será atualizada quando o sinal voltar."
+      ? "A previsão será atualizada quando o sinal voltar."
       : null;
   const driverName = rideRequest?.driver?.name ?? null;
   const driverPhone = rideRequest?.driver?.phone ?? null;

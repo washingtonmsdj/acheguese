@@ -101,10 +101,19 @@ describe("safety reads: erro nao vira vazio (onda 26)", () => {
     await expect(service.getSharedRideData("token-1")).resolves.toBeNull();
   });
 
-  it("controle: notifyEmergencyContacts nao quebra com leitura em outage", async () => {
+  it("controle: notifyEmergencyContacts devolve falha classificada em outage, nunca sucesso falso", async () => {
     db.listResult = { data: [], error: outage };
+    // O resumo de entrega e o contrato vigente: outage volta como
+    // unknown_error com o erro nomeado e zero notificados — nao quebra,
+    // mas tambem nao finge que o SOS chegou a alguem.
     await expect(
       service.notifyEmergencyContacts("profile-1", { id: "alert-1" } as never),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({
+      outcome: "unknown_error",
+      error: "connection refused",
+      contactsAttempted: 0,
+      contactsNotified: 0,
+      successful: 0,
+    });
   });
 });

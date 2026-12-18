@@ -301,7 +301,12 @@ export default function BuscandoMotoristaPage() {
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [liveRideStatus, setLiveRideStatus] = useState<string | null>(null);
 
-  const { data: ride } = useQuery({
+  const {
+    data: ride,
+    isError: rideLoadError,
+    isLoading: rideLoading,
+    refetch: refetchRide,
+  } = useQuery({
     queryKey: MOBILITY_QUERY_KEYS.rideBuscando(rideId!),
     queryFn: () => getRideWithAddresses(rideId!),
     enabled: !!rideId,
@@ -320,6 +325,7 @@ export default function BuscandoMotoristaPage() {
     suggested_price?: number | null;
   };
   const rideData = ride as RideWithAddresses | null | undefined;
+  const rideNotFound = !rideLoadError && (!rideId || (!rideLoading && ride === null));
   const snapshotRideStatus = String(rideData?.status ?? "");
   const rideStatus = liveRideStatus ?? snapshotRideStatus;
 
@@ -463,21 +469,53 @@ export default function BuscandoMotoristaPage() {
           </div>
         </div>
 
-        {rideId && (
-          <div className="mb-4">
-            <PassengerSearchStatus
-              rideId={rideId}
-              onStatusChange={handleSearchStatusChange}
-            />
+        {rideLoadError || rideNotFound ? (
+          <div role="alert" className="flex flex-col gap-3 py-4">
+            <p className="text-base font-semibold text-foreground">
+              {rideLoadError
+                ? BUSCANDO_MOTORISTA_PAGE_LABELS.LOAD_ERROR_TITLE
+                : BUSCANDO_MOTORISTA_PAGE_LABELS.NOT_FOUND_TITLE}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {rideLoadError
+                ? BUSCANDO_MOTORISTA_PAGE_LABELS.LOAD_ERROR_SUBTITLE
+                : BUSCANDO_MOTORISTA_PAGE_LABELS.NOT_FOUND_SUBTITLE}
+            </p>
+            {rideLoadError && (
+              <Button
+                className="w-full rounded-2xl h-12 font-semibold"
+                onClick={() => void refetchRide()}
+              >
+                {BUSCANDO_MOTORISTA_PAGE_LABELS.BUTTON_RETRY}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="w-full rounded-2xl h-12 font-semibold"
+              onClick={() => navigate(mobilityRoutes.passageiro.home, { replace: true })}
+            >
+              {BUSCANDO_MOTORISTA_PAGE_LABELS.BUTTON_BACK}
+            </Button>
           </div>
-        )}
+        ) : (
+          <>
+            {rideId && (
+              <div className="mb-4">
+                <PassengerSearchStatus
+                  rideId={rideId}
+                  onStatusChange={handleSearchStatusChange}
+                />
+              </div>
+            )}
 
-        <SearchPanel
-          originText={originText}
-          destinationText={destinationText}
-          suggestedPrice={r?.suggested_price}
-          onCancel={() => setShowCancelDialog(true)}
-        />
+            <SearchPanel
+              originText={originText}
+              destinationText={destinationText}
+              suggestedPrice={r?.suggested_price}
+              onCancel={() => setShowCancelDialog(true)}
+            />
+          </>
+        )}
       </motion.div>
 
       <CancelRideConfirmDialog

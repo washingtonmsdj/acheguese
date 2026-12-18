@@ -14,6 +14,7 @@ import { getActiveRideByDriverProfile } from "../services/mobility.queries";
 import { getDriverOfferCapabilities } from "../services/MobilityServiceDriverQueries";
 import { MobilityRpcService } from "../services/MobilityRpcService";
 import { RideOperationalContextReadService } from "../services/RideOperationalContextReadService";
+import { resolveDriverEligibilityBlocks } from "./driverEligibilityPolicy";
 
 interface AcceptResult {
   success: boolean;
@@ -81,14 +82,35 @@ export class RideDispatchService {
       }
 
       if (ride.driver_profile_id !== driverProfileId) {
-        return {
-          success: false,
-          error: "Ride assigned to another driver",
-          reason: "already_accepted",
-        };
+        // Sem motorista atribuido nao e "aceita por outro": estado
+        // afirmado exige fonte. Atribuida a outro, sim, e already_accepted.
+        return ride.driver_profile_id
+          ? {
+              success: false,
+              error: "Ride assigned to another driver",
+              reason: "already_accepted" as const,
+            }
+          : {
+              success: false,
+              error: "Ride is not assigned to this driver",
+              reason: "invalid_state" as const,
+            };
       }
 
-      const rideMode = (ride.ride_mode || "ride") as "ride" | "motoboy";
+      // ride_mode desconhecido nao cai em nenhum portao de capacidade:
+      // fail-closed em vez de cast. Ausente mantem o padrao historico ride.
+      if (
+        ride.ride_mode != null &&
+        ride.ride_mode !== "ride" &&
+        ride.ride_mode !== "motoboy"
+      ) {
+        return {
+          success: false,
+          error: `Cannot accept ride in mode: ${ride.ride_mode}`,
+          reason: "invalid_state",
+        };
+      }
+      const rideMode = ride.ride_mode === "motoboy" ? "motoboy" : "ride";
       const capabilities = await getDriverOfferCapabilities(driverProfileId);
       if (!capabilities) {
         return {
@@ -99,12 +121,8 @@ export class RideDispatchService {
       }
 
       if (
-        capabilities.is_suspended ||
-        capabilities.is_verified !== true ||
-        capabilities.license_currently_valid !== true ||
-        capabilities.subscription_active !== true ||
-        (rideMode === "motoboy" && capabilities.can_do_delivery !== true) ||
-        (rideMode === "ride" && capabilities.can_do_rides === false)
+        resolveDriverEligibilityBlocks(capabilities, { mode: rideMode })
+          .length > 0
       ) {
         return {
           success: false,

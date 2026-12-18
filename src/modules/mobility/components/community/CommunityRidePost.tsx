@@ -42,7 +42,7 @@ export interface CommunityRidePostData {
 interface CommunityRidePostProps {
   post: CommunityRidePostData;
   currentUserId?: string;
-  onJoin?: (postId: string) => void;
+  onJoin?: (postId: string) => Promise<void> | void;
   onCreateRide?: (postId: string, post: CommunityRidePostData) => void;
   onMessage?: (postId: string, authorProfileId: string) => void;
   onReport?: (postId: string) => void;
@@ -112,6 +112,7 @@ export function CommunityRidePost({
   compact = false,
 }: CommunityRidePostProps) {
   const [joined, setJoined] = useState(post.hasJoined ?? false);
+  const [joining, setJoining] = useState(false);
   const [interested, setInterested] = useState(post.interestedCount ?? 0);
 
   const cfg = intentConfig[post.intent];
@@ -119,7 +120,7 @@ export function CommunityRidePost({
   const RideTypeIcon = post.rideType ? rideTypeConfig[post.rideType]?.icon : null;
   const rideTypeLabel = post.rideType ? rideTypeConfig[post.rideType]?.label : null;
 
-  const handleJoin = () => {
+  const handleJoin = async () => {
     if (!currentUserId) {
       toast.error("Faça login para participar");
       return;
@@ -128,6 +129,22 @@ export function CommunityRidePost({
       toast.info("Você já manifestou interesse nessa carona");
       return;
     }
+    if (joining) return;
+    if (!onJoin) {
+      // Sem persistencia ligada, afirmar sucesso seria falso.
+      toast.error("Não foi possível registrar o interesse agora.");
+      return;
+    }
+    setJoining(true);
+    try {
+      await onJoin(post.id);
+    } catch {
+      toast.error("Não foi possível registrar o interesse. Tente novamente.");
+      return;
+    } finally {
+      setJoining(false);
+    }
+    // Sucesso so apos a persistencia resolver.
     setJoined(true);
     setInterested((p) => p + 1);
     toast.success(
@@ -135,7 +152,6 @@ export function CommunityRidePost({
         ? "Interesse registrado. O motorista entrará em contato."
         : "Oferta registrada. O passageiro será notificado.",
     );
-    onJoin?.(post.id);
   };
 
   const handleCreateRide = () => {
@@ -280,7 +296,7 @@ export function CommunityRidePost({
           <Button
             size="sm"
             onClick={handleJoin}
-            disabled={joined}
+            disabled={joined || joining}
             className={cn(
               "flex-1 text-white font-semibold rounded-xl h-9 text-xs shadow-lg transition-all",
               joined
@@ -293,6 +309,8 @@ export function CommunityRidePost({
                 <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Interesse
                 registrado
               </>
+            ) : joining ? (
+              <>Registrando...</>
             ) : (
               <>
                 <IntentIcon className="h-3.5 w-3.5 mr-1.5" /> {cfg.actionLabel}
