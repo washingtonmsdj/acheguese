@@ -43,6 +43,10 @@ import {
   textHasPizzaCrustHint,
 } from "../niches/pizzaria/utils/pizzaVisualRules";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  isMenuItemSellable,
+  isMenuItemSoldOut,
+} from "@/core/business/services/menuItemAvailability";
 
 interface Props {
   business: GastronomyBusiness;
@@ -92,7 +96,9 @@ export function MenuItemDetailDrawer({
   const { item: hydratedItem } = useMenuItem(hydrateFromServer ? itemId : undefined);
   const addItem = useGastronomyCartStore((state) => state.addItem);
   const addCartItem = useGastronomyCartStore((state) => state.addCartItem);
-  const resolvedItem = hydratedItem ?? item;
+  const resolvedItem = hydratedItem
+    ? { ...hydratedItem, category: hydratedItem.category ?? item?.category }
+    : item;
 
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
@@ -619,10 +625,14 @@ export function MenuItemDetailDrawer({
                 type="button"
                 className="shrink-0"
                 size="lg"
-                disabled={!resolvedItem.is_available || !hasOrderableFulfillment}
+                disabled={!isMenuItemSellable(resolvedItem) || !hasOrderableFulfillment}
                 onClick={handleAddToCart}
               >
-                {hasOrderableFulfillment ? "Adicionar ao carrinho" : "Pedido online indisponivel"}
+                {isMenuItemSoldOut(resolvedItem)
+                  ? "Esgotado"
+                  : hasOrderableFulfillment
+                    ? "Adicionar ao carrinho"
+                    : "Pedido online indisponivel"}
               </Button>
             </div>
           </SheetFooter>

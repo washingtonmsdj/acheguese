@@ -9,20 +9,60 @@ import { useBusinessStatus, useOperationConfig } from '../../hooks';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { Badge } from '@/shared/components/ui/badge';
 import { Clock, CheckCircle, XCircle, Package, Truck, UtensilsCrossed } from 'lucide-react';
+import { Button } from '@/shared/components/ui/button';
 
 interface OperationalStatusCardProps {
   businessDataId: string;
 }
 
 export function OperationalStatusCard({ businessDataId }: OperationalStatusCardProps) {
-  const { isOpen, nextOpening, isLoading: statusLoading } = useBusinessStatus(businessDataId);
-  const { config, isLoading: configLoading } = useOperationConfig(businessDataId);
+  const {
+    isOpen,
+    nextOpening,
+    isLoading: statusLoading,
+    refetch: refetchStatus,
+  } = useBusinessStatus(businessDataId);
+  const {
+    config,
+    isLoading: configLoading,
+    error: configError,
+    refetch: refetchConfig,
+  } = useOperationConfig(businessDataId);
 
   if (statusLoading || configLoading) {
     return (
       <Card>
         <CardContent className="py-8">
           <p className="text-center text-muted-foreground">Carregando...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Erro de leitura não afirma "Fechado" nem "sem modos de operação".
+  if (isOpen === null || (configError && config === undefined)) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="w-5 h-5" />
+            Status Operacional
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-center text-destructive" role="alert">
+            Não foi possível carregar o status operacional.
+          </p>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              void refetchStatus();
+              void refetchConfig();
+            }}
+          >
+            Tentar novamente
+          </Button>
         </CardContent>
       </Card>
     );

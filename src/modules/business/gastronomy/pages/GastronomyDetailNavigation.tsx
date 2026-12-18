@@ -13,8 +13,8 @@ interface ServiceBarProps {
     delivery_enabled: boolean;
     takeout_enabled: boolean;
     dine_in_enabled: boolean;
-    delivery_fee?: number;
-    minimum_order?: number;
+    delivery_fee?: number | null;
+    minimum_order?: number | null;
   };
 }
 
@@ -44,24 +44,33 @@ export function ServiceBar({ profile }: ServiceBarProps) {
     color: string;
     bgColor: string;
   }>;
-  const normalizedServiceModes =
-    serviceModes.length > 0
-      ? serviceModes
-      : [
-          {
-            label: "No local",
-            icon: Store,
-            color: "text-territory-muted",
-            bgColor: "bg-territory-raised",
-          },
-        ];
+  // Sem modo provado, nenhum modo é afirmado: loja sem delivery/retirada/
+  // local não vira "No local" inventado. Idem taxa: ausente (coluna
+  // anulável) não é R$ 0,00; zero provado continua exibido.
+  const deliveryFee =
+    profile.delivery_enabled &&
+    typeof profile.delivery_fee === "number" &&
+    Number.isFinite(profile.delivery_fee) &&
+    profile.delivery_fee >= 0
+      ? profile.delivery_fee
+      : null;
+  const minimumOrder =
+    typeof profile.minimum_order === "number" &&
+    Number.isFinite(profile.minimum_order) &&
+    profile.minimum_order > 0
+      ? profile.minimum_order
+      : null;
+
+  if (serviceModes.length === 0 && deliveryFee === null && minimumOrder === null) {
+    return null;
+  }
 
   return (
     <div className="sticky top-0 z-30 border-b border-territory-border bg-territory-surface/95 text-territory-ink backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between py-3">
           <div className="flex items-center gap-3">
-            {normalizedServiceModes.map((mode) => (
+            {serviceModes.map((mode) => (
               <div
                 key={mode.label}
                 className={cn(
@@ -77,23 +86,23 @@ export function ServiceBar({ profile }: ServiceBarProps) {
           </div>
 
           <div className="flex items-center gap-3 text-sm">
-            {profile.delivery_enabled ? (
+            {deliveryFee !== null ? (
               <div className="flex items-center gap-1.5 text-territory-muted">
                 <span className="text-territory-muted/75">Taxa:</span>
                 <span className="font-medium text-territory-ink">
-                  {formatBrl(profile.delivery_fee ?? 0)}
+                  {formatBrl(deliveryFee)}
                 </span>
               </div>
             ) : null}
-            {profile.minimum_order && profile.minimum_order > 0 ? (
+            {minimumOrder !== null ? (
               <>
-                {profile.delivery_enabled ? (
+                {deliveryFee !== null ? (
                   <Separator orientation="vertical" className="h-4 bg-territory-border" />
                 ) : null}
                 <div className="flex items-center gap-1.5 text-territory-muted">
                   <span className="text-territory-muted/75">Mín:</span>
                   <span className="font-medium text-territory-ink">
-                    {formatBrl(profile.minimum_order)}
+                    {formatBrl(minimumOrder)}
                   </span>
                 </div>
               </>

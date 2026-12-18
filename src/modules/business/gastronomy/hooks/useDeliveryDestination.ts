@@ -83,23 +83,31 @@ export function useDeliveryDestination(options: UseDeliveryDestinationOptions) {
   const canUseGeolocation = canUseBrowserGeolocation();
 
   // Residência principal do usuário
-  const { data: primaryResidence = null } = useQuery<UserResidenceWithRelations | null>({
+  // Erro de leitura nao e "sem residencia salva": propaga para a UI
+  // mostrar falha + retry em vez de esconder a opcao de endereco salvo.
+  const {
+    data: primaryResidence = null,
+    isError: isSavedResidenceError,
+    isLoading: isSavedResidenceLoading,
+    refetch: refetchSavedResidenceQuery,
+  } = useQuery<UserResidenceWithRelations | null>({
     queryKey: ['gastronomy', 'primary-residence', userId],
     queryFn: async () => {
       if (!userId) {
         return null;
       }
 
-      try {
-        const residences = await residenceService.getUserResidencesWithRelations(userId);
-        return residences.find((residence) => residence.is_primary) ?? residences[0] ?? null;
-      } catch {
-        return null;
-      }
+      const residences = await residenceService.getUserResidencesWithRelations(userId);
+      return residences.find((residence) => residence.is_primary) ?? residences[0] ?? null;
     },
     enabled: !!userId,
     staleTime: 5 * 60 * 1000,
+    retry: false,
   });
+
+  const refetchSavedResidence = useCallback(async () => {
+    await refetchSavedResidenceQuery();
+  }, [refetchSavedResidenceQuery]);
 
   // Dados derivados
   const savedResidenceCoords = useMemo(
@@ -388,6 +396,16 @@ export function useDeliveryDestination(options: UseDeliveryDestinationOptions) {
   }, [destinationAddressQuery, resolved]);
 
   const handleUseSavedResidence = useCallback(async () => {
+    if (isSavedResidenceError) {
+      setDestinationErrorMessage(
+        'Não foi possível verificar seu endereço salvo. Tente novamente.',
+      );
+      return;
+    }
+    if (isSavedResidenceLoading) {
+      setDestinationErrorMessage('Carregando seu endereço salvo…');
+      return;
+    }
     if (!primaryResidence) {
       setDestinationErrorMessage('Nenhum endereço residencial salvo para esta conta.');
       return;
@@ -486,6 +504,8 @@ export function useDeliveryDestination(options: UseDeliveryDestinationOptions) {
     navigate,
     navigateOnSavedResidenceApply,
     primaryResidence,
+    isSavedResidenceError,
+    isSavedResidenceLoading,
   ]);
 
   const handleClearDestination = useCallback(() => {
@@ -511,6 +531,9 @@ export function useDeliveryDestination(options: UseDeliveryDestinationOptions) {
     savedResidenceCoords,
     savedResidenceLabel,
     hasSavedResidence: Boolean(primaryResidence),
+    isSavedResidenceError,
+    isSavedResidenceLoading,
+    refetchSavedResidence,
 
     // Setters
     setShowDestinationEditor,

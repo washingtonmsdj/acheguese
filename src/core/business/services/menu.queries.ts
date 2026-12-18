@@ -5,8 +5,14 @@
  */
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
-import { OpeningHoursService } from '@/core/business/services/OpeningHoursService';
-import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import { isOpenNow } from '@/core/business/utils/openingHoursHelpers';
+import { buildSafeOrILikeFilters } from '@/shared/utils/sqlSanitization';
+import {
+  chunkIds,
+  fetchAllRows,
+  fetchAllRowsInChunks,
+  type ExhaustiveReadResult,
+} from '@/shared/utils/exhaustiveRead';
 import {
   isValidId,
   sanitizeSearchQuery,
@@ -23,6 +29,7 @@ import {
 } from './menuPromotionApplicable';
 import { resolveMediaAssetSource } from '@/core/media';
 import { menuItemProvenanceVerdict } from '../dataProvenance';
+import { isMenuItemSoldOut } from './menuItemAvailability';
 import type { GastronomyBusinessFilters } from '../types';
 import type {
   Menu,
@@ -50,6 +57,8 @@ interface QueryBuilder<TRow> {
   in(column: string, values: readonly unknown[]): QueryBuilder<TRow>;
   order(column: string, options?: { ascending?: boolean }): QueryBuilder<TRow>;
   limit(count: number): QueryBuilder<TRow>;
+  range(from: number, to: number): QueryBuilder<TRow>;
+  or(filters: string): QueryBuilder<TRow>;
   not(column: string, operator: string, value: unknown): QueryBuilder<TRow>;
   lte(column: string, value: unknown): QueryBuilder<TRow>;
   gte(column: string, value: unknown): QueryBuilder<TRow>;
@@ -72,6 +81,21 @@ interface MenuQueriesDbClient {
 }
 
 const menuQueriesDb = supabase as unknown as MenuQueriesDbClient;
+
+// Listas completas paginam ate esgotar (SSOT exhaustiveRead): sem
+// .range() o PostgREST corta em 1000 linhas em silencio. Ordem total
+// display_order+id (desempate unico) para paginas nao repetirem nem
+// pularem linhas; leitura em lotes de ids concatena fora de ordem,
+// entao o conjunto final e reordenado aqui.
+type DisplayOrderedRow = { id?: unknown; display_order?: unknown };
+
+function byDisplayOrderThenId<T extends DisplayOrderedRow>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => {
+    const orderA = typeof a.display_order === 'number' ? a.display_order : 0;
+    const orderB = typeof b.display_order === 'number' ? b.display_order : 0;
+    return orderA - orderB || String(a.id ?? '').localeCompare(String(b.id ?? ''));
+  });
+}
 
 type MenuItemRow = MenuItem & { menu_id?: string };
 
@@ -135,10 +159,7 @@ function mapToPublicFoodItem(params: {
     business_geographic_path: business.geographic_path || '',
     business_latitude: businessLatitude,
     business_longitude: businessLongitude,
-    business_is_open:
-      OpeningHoursService.calculateStatus(
-        business.horario_funcionamento,
-      ).is_open,
+    business_is_open: isOpenNow(business.horario_funcionamento),
     business_delivery_enabled: business.gastronomy_profile.delivery_enabled,
     business_takeout_enabled: business.gastronomy_profile.takeout_enabled,
     business_delivery_time_min: business.gastronomy_profile.delivery_time_min,
@@ -190,34 +211,40 @@ export async function getMenu(menuId: string): Promise<Menu | null> {
 }
 
 /**
- *  Buscar menus de um negocio
+ *  Buscar menus de um negocio.
+ *
+ *  Erro de leitura lanca (erro != cardapio vazio): [] so significa
+ *  "negocio sem menu ativo" confirmado. Consumidores React Query
+ *  exibem estado de erro com retry; quem compoe esta leitura
+ *  (destaques, catalogo publico, uso) propaga a falha.
  */
 export async function getMenusByBusiness(businessId: string): Promise<Menu[]> {
-  try {
-    if (!isValidId(businessId)) {
-      logger.warn('[MenuQueries] Invalid business ID provided:', businessId);
-      return [];
-    }
+  if (!isValidId(businessId)) {
+    logger.warn('[MenuQueries] Invalid business ID provided:', businessId);
+    return [];
+  }
 
-    const resolvedBusinessId = await resolveGastronomyBusinessId(businessId);
+  const resolvedBusinessId = await resolveGastronomyBusinessId(businessId);
 
-    const { data, error } = await supabase
+  const { data, error } = await fetchAllRows<Menu>((from, to) =>
+    supabase
       .from('menus')
       .select('*')
       .eq('business_id', resolvedBusinessId)
       .eq('is_active', true)
-      .order('display_order', { ascending: true });
+      .order('display_order', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 
-    if (error) {
-      logger.error('[MenuQueries] Error fetching menus:', error);
-      return [];
-    }
-
-    return (data || []) as Menu[];
-  } catch (error) {
-    logger.error('[MenuQueries] Unexpected error:', error);
-    return [];
+  if (error) {
+    logger.error('[MenuQueries] Error fetching menus:', error);
+    throw new Error(
+      `Nao foi possivel carregar os cardapios: ${error.message ?? 'erro de leitura'}`,
+    );
   }
+
+  return (data || []) as Menu[];
 }
 
 /**
@@ -230,12 +257,17 @@ export async function getMenuWithCategories(menuId: string): Promise<MenuWithCat
     if (!menu) return null;
 
     //  2. Buscar categorias
-    const { data: categories, error: catError } = await supabase
-      .from('menu_categories')
-      .select('*')
-      .eq('menu_id', menuId)
-      .eq('is_available', true)
-      .order('display_order', { ascending: true });
+    const { data: categories, error: catError } = await fetchAllRows<MenuCategory>(
+      (from, to) =>
+        supabase
+          .from('menu_categories')
+          .select('*')
+          .eq('menu_id', menuId)
+          .eq('is_available', true)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+    );
 
     if (catError) {
       logger.error('[MenuQueries] Error fetching categories:', catError);
@@ -248,7 +280,9 @@ export async function getMenuWithCategories(menuId: string): Promise<MenuWithCat
         const items = await getMenuItemsByCategory(category.id);
         return {
           ...category,
-          items,
+          // Categoria provada acompanha o item: carrinho/checkout
+          // decidem pedibilidade pela mesma SSOT do snapshot.
+          items: items.map((item) => ({ ...item, category })),
         };
       }),
     );
@@ -276,12 +310,16 @@ export async function getMenuCategories(menuId: string): Promise<MenuCategory[]>
       return [];
     }
 
-    const { data, error } = await supabase
-      .from('menu_categories')
-      .select('*')
-      .eq('menu_id', menuId)
-      .eq('is_available', true)
-      .order('display_order', { ascending: true });
+    const { data, error } = await fetchAllRows<MenuCategory>((from, to) =>
+      supabase
+        .from('menu_categories')
+        .select('*')
+        .eq('menu_id', menuId)
+        .eq('is_available', true)
+        .order('display_order', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
 
     if (error) {
       logger.error('[MenuQueries] Error fetching categories:', error);
@@ -339,36 +377,36 @@ export async function getMenuItemsByCategory(
       return [];
     }
 
-    let query = supabase
-      .from('menu_items')
-      .select('*')
-      .eq('category_id', categoryId)
-      .eq('is_available', true);
+    // Builder remontado a cada pagina (fetchAllRows): filtros iguais,
+    // ordem total display_order+id.
+    const { data, error } = await fetchAllRows<MenuItem>((from, to) => {
+      let query = supabase
+        .from('menu_items')
+        .select('*')
+        .eq('category_id', categoryId)
+        .eq('is_available', true);
 
-    //  Aplicar filtros
-    if (filters?.is_featured !== undefined) {
-      query = query.eq('is_featured', filters.is_featured);
-    }
+      if (filters?.is_featured !== undefined) {
+        query = query.eq('is_featured', filters.is_featured);
+      }
+      if (filters?.is_vegetarian !== undefined) {
+        query = query.eq('is_vegetarian', filters.is_vegetarian);
+      }
+      if (filters?.is_vegan !== undefined) {
+        query = query.eq('is_vegan', filters.is_vegan);
+      }
+      if (filters?.is_gluten_free !== undefined) {
+        query = query.eq('is_gluten_free', filters.is_gluten_free);
+      }
+      if (filters?.is_lactose_free !== undefined) {
+        query = query.eq('is_lactose_free', filters.is_lactose_free);
+      }
 
-    if (filters?.is_vegetarian !== undefined) {
-      query = query.eq('is_vegetarian', filters.is_vegetarian);
-    }
-
-    if (filters?.is_vegan !== undefined) {
-      query = query.eq('is_vegan', filters.is_vegan);
-    }
-
-    if (filters?.is_gluten_free !== undefined) {
-      query = query.eq('is_gluten_free', filters.is_gluten_free);
-    }
-
-    if (filters?.is_lactose_free !== undefined) {
-      query = query.eq('is_lactose_free', filters.is_lactose_free);
-    }
-
-    query = query.order('display_order', { ascending: true });
-
-    const { data, error } = await query;
+      return query
+        .order('display_order', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to);
+    });
 
     if (error) {
       logger.error('[MenuQueries] Error fetching items:', error);
@@ -453,28 +491,50 @@ export async function getFeaturedMenuItems(businessId: string): Promise<MenuItem
     // menu_items nao tem menu_id: o vinculo e via categoria
     // (menu_items.category_id -> menu_categories.menu_id), mesmo padrao de
     // getPublicMenusWithItems.
-    const { data: categories } = await menuQueriesDb
-      .from<{ id: string }>('menu_categories')
-      .select('id')
-      .in('menu_id', menuIds);
+    const { data: categories, error: categoriesError } =
+      await fetchAllRowsInChunks<{ id: string }, string>(menuIds, (chunk, from, to) =>
+        menuQueriesDb
+          .from<{ id: string }>('menu_categories')
+          .select('id')
+          .in('menu_id', chunk)
+          .eq('is_available', true)
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
+
+    if (categoriesError) {
+      // Erro ignorado virava "sem destaques" falso.
+      throw new Error(
+        categoriesError.message ?? 'Falha ao carregar categorias dos destaques',
+      );
+    }
 
     const categoryIds = (categories || []).map((category) => category.id);
     if (!categoryIds.length) return [];
 
-    //  Buscar itens em destaque
-    const { data, error } = await menuQueriesDb
-      .from<MenuItemRow>('menu_items')
-      .select('*')
-      .in('category_id', categoryIds)
-      .eq('is_available', true)
-      .eq('is_featured', true)
-      .order('display_order', { ascending: true })
-      .limit(10);
-
-    if (error) {
-      logger.error('[MenuQueries] Error fetching featured items:', error);
-      return [];
+    // Top-10 declarado: cada lote de categorias traz seu top-10 na
+    // ordem total e o corte final e refeito sobre a uniao.
+    const featuredPages = await Promise.all(
+      chunkIds(categoryIds).map((chunk) =>
+        menuQueriesDb
+          .from<MenuItemRow>('menu_items')
+          .select('*')
+          .in('category_id', chunk)
+          .eq('is_available', true)
+          .eq('is_featured', true)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(10),
+      ),
+    );
+    const featuredError = featuredPages.find((page) => page.error)?.error;
+    if (featuredError) {
+      logger.error('[MenuQueries] Error fetching featured items:', featuredError);
+      throw new Error(featuredError.message ?? 'Falha ao carregar itens em destaque');
     }
+    const data = byDisplayOrderThenId(
+      featuredPages.flatMap((page) => page.data || []),
+    ).slice(0, 10);
 
     //  Carregar relacoes
     const itemsWithRelations = await Promise.all(
@@ -495,7 +555,7 @@ export async function getFeaturedMenuItems(businessId: string): Promise<MenuItem
     return itemsWithRelations;
   } catch (error) {
     logger.error('[MenuQueries] Unexpected error:', error);
-    return [];
+    throw error;
   }
 }
 
@@ -512,12 +572,16 @@ export async function getMenuItemVariants(itemId: string): Promise<MenuItemVaria
       return [];
     }
 
-    const { data, error } = await supabase
-      .from('menu_item_variants')
-      .select('*')
-      .eq('item_id', itemId)
-      .eq('is_available', true)
-      .order('display_order', { ascending: true });
+    const { data, error } = await fetchAllRows<MenuItemVariant>((from, to) =>
+      supabase
+        .from('menu_item_variants')
+        .select('*')
+        .eq('item_id', itemId)
+        .eq('is_available', true)
+        .order('display_order', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
 
     if (error) {
       logger.error('[MenuQueries] Error fetching variants:', error);
@@ -540,12 +604,16 @@ export async function getMenuItemAddons(itemId: string): Promise<MenuItemAddon[]
       return [];
     }
 
-    const { data, error } = await supabase
-      .from('menu_item_addons')
-      .select('*')
-      .eq('item_id', itemId)
-      .eq('is_available', true)
-      .order('display_order', { ascending: true });
+    const { data, error } = await fetchAllRows<MenuItemAddon>((from, to) =>
+      supabase
+        .from('menu_item_addons')
+        .select('*')
+        .eq('item_id', itemId)
+        .eq('is_available', true)
+        .order('display_order', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
 
     if (error) {
       logger.error('[MenuQueries] Error fetching addons:', error);
@@ -580,16 +648,23 @@ export async function getActiveMenuPromotions(businessId: string): Promise<MenuP
     // applicable_items e so cache de compatibilidade e nao decide
     // o conjunto publico. Exige a migration da fase 1 aplicada
     // antes do deploy deste leitor (coluna/tabela novas).
-    const { data, error } = await supabase
-      .from('menu_promotions')
-      .select(
-        'id, business_id, title, description, discount_type, discount_value, rules, applicable_scope, valid_from, valid_until, is_active, created_at, updated_at, menu_promotion_items(menu_item_id)',
-      )
-      .eq('business_id', resolvedBusinessId)
-      .eq('is_active', true)
-      .lte('valid_from', now)
-      .gte('valid_until', now)
-      .order('created_at', { ascending: false });
+    const { data, error } = await fetchAllRows<MenuPromotionRowWithItems>(
+      (from, to) =>
+        supabase
+          .from('menu_promotions')
+          .select(
+            'id, business_id, title, description, discount_type, discount_value, rules, applicable_scope, valid_from, valid_until, is_active, created_at, updated_at, menu_promotion_items(menu_item_id)',
+          )
+          .eq('business_id', resolvedBusinessId)
+          .eq('is_active', true)
+          .lte('valid_from', now)
+          .gte('valid_until', now)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<
+          ExhaustiveReadResult<MenuPromotionRowWithItems>
+        >,
+    );
 
     if (error) {
       logger.error('[MenuQueries] Error fetching promotions:', error);
@@ -647,7 +722,7 @@ export async function getPublicMenuCatalog(businessId: string): Promise<{
     };
   } catch (error) {
     logger.error('[MenuQueries] Error fetching public catalog:', error);
-    return { business: null, menu: null };
+    throw error;
   }
 }
 
@@ -658,18 +733,23 @@ export async function getPublicFoodCatalog(params: {
   territoryFilter: import('@/core/location/types').TerritoryFilter;
   searchQuery?: string;
   cuisineType?: string;
+  priceRange?: GastronomyBusinessFilters['price_range'];
   deliveryEnabled?: boolean;
   isOpenNow?: boolean;
   sortBy?: string;
 }): Promise<PublicGastronomyFoodItem[]> {
   try {
-    //  Buscar negocios gastronomicos por territorio
+    //  Buscar negocios gastronomicos por territorio. O termo de busca
+    //  NAO entra aqui: ele e do prato (ilike nos itens abaixo), nao do
+    //  nome/descricao da loja — senao "acai" nao acha o acai da
+    //  "Casa Verde" (intersecao loja E prato). Busca por nome de loja
+    //  e papel da listagem de restaurantes.
     const filters: GastronomyBusinessFilters = {
       territoryFilter: params.territoryFilter,
       cuisine_type: params.cuisineType,
+      price_range: params.priceRange,
       delivery_enabled: params.deliveryEnabled,
       is_open_now: params.isOpenNow,
-      search: params.searchQuery,
     };
 
     const businesses = await getGastronomyBusinesses(filters);
@@ -689,16 +769,23 @@ export async function getPublicFoodCatalog(params: {
       operationalBusinesses.map((business) => [business.business_data_id, business]),
     );
 
-    const { data: menus, error: menusError } = await supabase
-      .from('menus')
-      .select('*')
-      .in('business_id', businessIds)
-      .eq('is_active', true)
-      .order('display_order', { ascending: true });
+    const { data: menusRaw, error: menusError } = await fetchAllRowsInChunks<
+      Menu,
+      string
+    >(businessIds, (chunk, from, to) =>
+      supabase
+        .from('menus')
+        .select('*')
+        .in('business_id', chunk)
+        .eq('is_active', true)
+        .order('display_order', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+    const menus = menusRaw ? byDisplayOrderThenId(menusRaw) : menusRaw;
 
     if (menusError) {
-      logger.error('[MenuQueries] Error fetching public menus:', menusError);
-      return [];
+      throw new Error(menusError.message || 'Error fetching public menus');
     }
 
     if (!menus?.length) {
@@ -708,16 +795,23 @@ export async function getPublicFoodCatalog(params: {
     const menuIds = menus.map((menu) => menu.id);
     const menuMap = new Map(menus.map((menu) => [menu.id, menu]));
 
-    const { data: categories, error: categoriesError } = await supabase
-      .from('menu_categories')
-      .select('*')
-      .in('menu_id', menuIds)
-      .eq('is_available', true)
-      .order('display_order', { ascending: true });
+    const { data: categoriesRaw, error: categoriesError } =
+      await fetchAllRowsInChunks<MenuCategory, string>(menuIds, (chunk, from, to) =>
+        supabase
+          .from('menu_categories')
+          .select('*')
+          .in('menu_id', chunk)
+          .eq('is_available', true)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
+    const categories = categoriesRaw
+      ? byDisplayOrderThenId(categoriesRaw)
+      : categoriesRaw;
 
     if (categoriesError) {
-      logger.error('[MenuQueries] Error fetching public categories:', categoriesError);
-      return [];
+      throw new Error(categoriesError.message || 'Error fetching public categories');
     }
 
     if (!categories?.length) {
@@ -727,29 +821,40 @@ export async function getPublicFoodCatalog(params: {
     const categoryIds = categories.map((category) => category.id);
     const categoryMap = new Map(categories.map((category) => [category.id, category]));
 
-    let itemsQuery = supabase
-      .from('menu_items')
-      .select('*')
-      .in('category_id', categoryIds)
-      .eq('is_available', true);
+    const { data: itemsRaw, error: itemsError } = await fetchAllRowsInChunks<
+      MenuItem,
+      string
+    >(categoryIds, (chunk, from, to) => {
+      let itemsQuery = supabase
+        .from('menu_items')
+        .select('*')
+        .in('category_id', chunk)
+        .eq('is_available', true);
 
-    if (params.searchQuery) {
-      const sanitizedSearch = sanitizeForILike(params.searchQuery);
-      if (sanitizedSearch) {
-        itemsQuery = itemsQuery.or(
-          `name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
-        );
+      if (params.searchQuery) {
+        // Um .or() por termo: AND entre termos, variante sem acento em
+        // cada um (onda300).
+        for (const searchFilter of buildSafeOrILikeFilters(
+          ['name', 'description'],
+          params.searchQuery,
+        )) {
+          itemsQuery = itemsQuery.or(searchFilter);
+        }
       }
-    }
 
-    const { data: items, error: itemsError } = await itemsQuery;
+      return itemsQuery
+        .order('display_order', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to);
+    });
+    const items = itemsRaw ? byDisplayOrderThenId(itemsRaw) : itemsRaw;
 
     if (itemsError) {
-      logger.error('[MenuQueries] Error fetching public food items:', itemsError);
-      return [];
+      throw new Error(itemsError.message || 'Error fetching public food items');
     }
 
     const publicItems = (items as MenuItem[] || [])
+      .filter((item) => !isMenuItemSoldOut(item))
       .map((item) => {
         const category = categoryMap.get(item.category_id);
         if (!category) return null;
@@ -772,31 +877,34 @@ export async function getPublicFoodCatalog(params: {
     //  Aplicar ordenacao
     switch (params.sortBy) {
       case 'price_asc':
-        publicItems.sort((left, right) => left.price - right.price);
+        publicItems.sort((left, right) => left.price - right.price || left.id.localeCompare(right.id));
         break;
       case 'price_desc':
-        publicItems.sort((left, right) => right.price - left.price);
+        publicItems.sort((left, right) => right.price - left.price || left.id.localeCompare(right.id));
         break;
       case 'rating':
-        publicItems.sort((left, right) => right.business_rating - left.business_rating);
+        publicItems.sort((left, right) => right.business_rating - left.business_rating || left.id.localeCompare(right.id));
         break;
       case 'delivery_time':
         publicItems.sort(
           (left, right) =>
             (left.business_delivery_time_min ?? 999) -
-            (right.business_delivery_time_min ?? 999),
+              (right.business_delivery_time_min ?? 999) ||
+            left.id.localeCompare(right.id),
         );
         break;
       case 'most_ordered':
       default:
-        publicItems.sort((left, right) => right.orders_count - left.orders_count);
+        publicItems.sort((left, right) => right.orders_count - left.orders_count || left.id.localeCompare(right.id));
         break;
     }
 
     return publicItems;
   } catch (error) {
+    // Erro != vazio: catalogo vazio e ausencia real, falha propaga
+    // para a tela mostrar erro com retry.
     logger.error('[MenuQueries] Unexpected error fetching public food catalog:', error);
-    return [];
+    throw error;
   }
 }
 
@@ -830,20 +938,57 @@ export async function getPublicFoodItems(params: {
 
       if (!menuIds.length) return [];
 
-      const { data: categories } = await menuQueriesDb
-        .from<{ id: string }>('menu_categories')
-        .select('id')
-        .in('menu_id', menuIds);
+      const { data: categories, error: categoriesError } =
+        await fetchAllRowsInChunks<{ id: string }, string>(
+          menuIds,
+          (chunk, from, to) =>
+            menuQueriesDb
+              .from<{ id: string }>('menu_categories')
+              .select('id')
+              .in('menu_id', chunk)
+          .eq('is_available', true)
+              .order('id', { ascending: true })
+              .range(from, to),
+        );
+      if (categoriesError) {
+        throw new Error(
+          categoriesError.message ?? 'Falha ao carregar categorias do catalogo',
+        );
+      }
+
+      // Erro de leitura nao e vitrine vazia: propaga (catch relanca).
+      if (categoriesError) {
+        throw new Error(
+          `[MenuQueries] Error fetching public categories: ${categoriesError.message ?? 'unknown error'}`,
+        );
+      }
 
       const categoryIds = (categories || []).map((category) => category.id);
       if (!categoryIds.length) return [];
 
-      const { data } = await menuQueriesDb
-        .from<MenuItemRow>('menu_items')
-        .select('*')
-        .in('category_id', categoryIds)
-        .eq('is_available', true)
-        .order('display_order', { ascending: true });
+      const { data: itemsRaw, error: itemsError } = await fetchAllRowsInChunks<
+        MenuItemRow,
+        string
+      >(categoryIds, (chunk, from, to) =>
+        menuQueriesDb
+          .from<MenuItemRow>('menu_items')
+          .select('*')
+          .in('category_id', chunk)
+          .eq('is_available', true)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
+      if (itemsError) {
+        throw new Error(itemsError.message ?? 'Falha ao carregar itens do catalogo');
+      }
+      const data = itemsRaw ? byDisplayOrderThenId(itemsRaw) : itemsRaw;
+
+      if (itemsError) {
+        throw new Error(
+          `[MenuQueries] Error fetching public items: ${itemsError.message ?? 'unknown error'}`,
+        );
+      }
 
       if (data) {
         items = await Promise.all(
@@ -862,36 +1007,56 @@ export async function getPublicFoodItems(params: {
       }
     }
 
-    //  Mapear para formato publico usando batch queries
-    const categoryIds = items.map((item) => item.category_id);
-    const menuIds = [
-      ...new Set(items.map((item) => ((item as unknown as { menu_id?: string }).menu_id || '')).filter(Boolean)),
-    ];
+    if (!items.length) return [];
 
-    const [categoriesData, menusData] = await Promise.all([
-      supabase
-        .from('menu_categories')
-        .select('*')
-        .in('id', categoryIds),
-      supabase
-        .from('menus')
-        .select('*')
-        .in('id', menuIds),
-    ]);
-
-    const categoryMap = new Map(
-      (categoriesData.data || []).map((c) => [c.id, c as MenuCategory]),
+    // menu_items nao tem menu_id: menu do item e o da categoria
+    // (onda295); leitura exaustiva em lotes (onda293).
+    const categoryIds = [...new Set(items.map((item) => item.category_id))];
+    const categoriesData = await fetchAllRowsInChunks<MenuCategory, string>(
+      categoryIds,
+      (chunk, from, to) =>
+        supabase
+          .from('menu_categories')
+          .select('*')
+          .in('id', chunk)
+          .order('id', { ascending: true })
+          .range(from, to),
     );
+    if (categoriesData.error) {
+      throw new Error(
+        `[MenuQueries] Error fetching public categories: ${categoriesData.error.message}`,
+      );
+    }
+    const categories = (categoriesData.data || []) as MenuCategory[];
+    const categoryMap = new Map(categories.map((c) => [c.id, c]));
+    const menuIds = [...new Set(categories.map((c) => c.menu_id).filter(Boolean))];
+    const menusData = await fetchAllRowsInChunks<Menu, string>(
+      menuIds,
+      (chunk, from, to) =>
+        supabase
+          .from('menus')
+          .select('*')
+          .in('id', chunk)
+          .order('id', { ascending: true })
+          .range(from, to),
+    );
+    if (menusData.error) {
+      throw new Error(
+        `[MenuQueries] Error fetching public menus: ${menusData.error.message}`,
+      );
+    }
+
     const menuMap = new Map(
       (menusData.data || []).map((m) => [m.id, m as Menu]),
     );
 
     const result: PublicGastronomyFoodItem[] = items
+      .filter((item) => !isMenuItemSoldOut(item))
       .map((item) => {
         const category = categoryMap.get(item.category_id);
         if (!category) return null;
 
-        const menu = menuMap.get((item as unknown as { menu_id?: string }).menu_id || '');
+        const menu = menuMap.get(category.menu_id);
         if (!menu) return null;
 
         return mapToPublicFoodItem({
@@ -905,8 +1070,11 @@ export async function getPublicFoodItems(params: {
 
     return result;
   } catch (error) {
+    // Erro != vazio: nao disfarcar falha de leitura como vitrine sem
+    // pratos. Quem chama decide o estado de erro; [] e so para negocio
+    // inexistente ou cardapio realmente vazio.
     logger.error('[MenuQueries] Error fetching public items:', error);
-    return [];
+    throw error;
   }
 }
 
@@ -941,58 +1109,79 @@ export async function getMenuUsageStats(businessId: string): Promise<{
     const now = new Date().toISOString();
 
     // Itens contam pelas categorias dos menus (menu_items nao tem menu_id).
-    const { data: quotaCategories } = await menuQueriesDb
-      .from<{ id: string }>('menu_categories')
-      .select('id')
-      .in('menu_id', menuIds);
+    // Categorias truncadas no teto subcontavam o uso: leitura exaustiva
+    // e contagem exata somada por lote de ids (URL nao estoura).
+    const { data: quotaCategories, error: quotaCategoriesError } =
+      await fetchAllRowsInChunks<{ id: string }, string>(
+        menuIds,
+        (chunk, from, to) =>
+          menuQueriesDb
+            .from<{ id: string }>('menu_categories')
+            .select('id')
+            .in('menu_id', chunk)
+            .order('id', { ascending: true })
+            .range(from, to),
+      );
+    if (quotaCategoriesError) {
+      throw new Error(
+        quotaCategoriesError.message ?? 'Falha ao contar uso do cardapio',
+      );
+    }
     const quotaCategoryIds = (quotaCategories || []).map((category) => category.id);
 
-    const [
-      menuItemsCountResult,
-      imagesCountResult,
-      promotionsCountResult,
-    ] = await Promise.all([
-      menuQueriesDb
-        .from<{ id: string }>('menu_items')
-        .select('*', { count: 'exact', head: true })
-        .in('category_id', quotaCategoryIds)
-        .eq('is_available', true),
-      menuQueriesDb
-        .from<{ id: string }>('menu_items')
-        .select('*', { count: 'exact', head: true })
-        .in('category_id', quotaCategoryIds)
-        .eq('is_available', true)
-        .not('image_url', 'is', null),
-      menuQueriesDb
-        .from<{ id: string }>('menu_promotions')
-        .select('*', { count: 'exact', head: true })
-        .eq('business_id', resolvedBusinessId)
-        .eq('is_active', true)
-        .lte('valid_from', now)
-        .gte('valid_until', now),
-    ]);
+    const countItems = async (withImageOnly: boolean): Promise<number> => {
+      let total = 0;
+      for (const chunk of chunkIds(quotaCategoryIds)) {
+        let countQuery = menuQueriesDb
+          .from<{ id: string }>('menu_items')
+          .select('*', { count: 'exact', head: true })
+          .in('category_id', chunk)
+          .eq('is_available', true);
+        if (withImageOnly) {
+          countQuery = countQuery.not('image_url', 'is', null);
+        }
+        const { count, error } = await countQuery;
+        if (error || count === null || count === undefined) {
+          // Contagem ilegivel nao e uso zero.
+          throw new Error(error?.message ?? 'Falha ao contar itens do cardapio');
+        }
+        total += count;
+      }
+      return total;
+    };
 
-    if (menuItemsCountResult.error) {
-      logger.error('[MenuQueries] Error counting menu items:', menuItemsCountResult.error);
-    }
-    if (imagesCountResult.error) {
-      logger.error('[MenuQueries] Error counting menu images:', imagesCountResult.error);
-    }
-    if (promotionsCountResult.error) {
-      logger.error('[MenuQueries] Error counting active promotions:', promotionsCountResult.error);
+    const [currentMenuItems, currentImages, promotionsCountResult] =
+      await Promise.all([
+        countItems(false),
+        countItems(true),
+        menuQueriesDb
+          .from<{ id: string }>('menu_promotions')
+          .select('*', { count: 'exact', head: true })
+          .eq('business_id', resolvedBusinessId)
+          .eq('is_active', true)
+          .lte('valid_from', now)
+          .gte('valid_until', now),
+      ]);
+
+    if (
+      promotionsCountResult.error ||
+      promotionsCountResult.count === null ||
+      promotionsCountResult.count === undefined
+    ) {
+      throw new Error(
+        promotionsCountResult.error?.message ??
+          'Falha ao contar promocoes do cardapio',
+      );
     }
 
     return {
-      currentMenuItems: menuItemsCountResult.count ?? 0,
-      currentImages: imagesCountResult.count ?? 0,
-      currentPromotions: promotionsCountResult.count ?? 0,
+      currentMenuItems,
+      currentImages,
+      currentPromotions: promotionsCountResult.count,
     };
   } catch (error) {
+    // Uso desconhecido nao e uso zero: dashboard mostra erro + retry.
     logger.error('[MenuQueries] Unexpected error getting menu usage stats:', error);
-    return {
-      currentMenuItems: 0,
-      currentImages: 0,
-      currentPromotions: 0,
-    };
+    throw error;
   }
 }

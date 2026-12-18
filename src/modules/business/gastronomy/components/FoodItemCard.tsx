@@ -47,6 +47,33 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
       ? Math.round((1 - item.price / item.original_price) * 100)
       : null;
   const hasPromotion = promotionPercent !== null && promotionPercent >= 1;
+  // Nota 0 e ausencia de avaliacoes (media de notas 1-5 nunca e 0):
+  // exibir estrela "0.0" punia loja nova como se fosse mal avaliada.
+  // Valor invalido/fora da faixa nao vira "sem avaliacoes" nem nota
+  // inventada: omite o selo (erro != vazio).
+  const businessRating =
+    Number.isFinite(item.business_rating) &&
+    item.business_rating > 0 &&
+    item.business_rating <= 5
+      ? item.business_rating
+      : null;
+  const hasNoReviews = item.business_rating === 0;
+  const deliveryTimeLabel =
+    typeof item.business_delivery_time_min === 'number' &&
+    Number.isFinite(item.business_delivery_time_min) &&
+    item.business_delivery_time_min > 0
+      ? typeof item.business_delivery_time_max === 'number' &&
+        Number.isFinite(item.business_delivery_time_max) &&
+        item.business_delivery_time_max > item.business_delivery_time_min
+        ? item.business_delivery_time_min + '-' + item.business_delivery_time_max + ' min'
+        : item.business_delivery_time_min + ' min'
+      : null;
+  const deliveryFee =
+    typeof item.business_delivery_fee === 'number' &&
+    Number.isFinite(item.business_delivery_fee) &&
+    item.business_delivery_fee >= 0
+      ? item.business_delivery_fee
+      : null;
 
   if (variant === 'compact') {
     return (
@@ -84,10 +111,14 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
                 <span className="text-sm font-bold text-primary">{formatBrl(item.price)}</span>
               </div>
 
-              <div className="flex items-center gap-1">
-                <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                <span className="text-xs font-medium">{item.business_rating.toFixed(1)}</span>
-              </div>
+              {businessRating !== null ? (
+                <div className="flex items-center gap-1">
+                  <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                  <span className="text-xs font-medium">{businessRating.toFixed(1)}</span>
+                </div>
+              ) : hasNoReviews ? (
+                <span className="text-xs text-muted-foreground">Sem avaliações</span>
+              ) : null}
             </div>
           </div>
         </div>
@@ -158,19 +189,27 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
             )}
           </div>
 
-          {item.business_delivery_enabled && (
+          {item.business_delivery_enabled && (deliveryTimeLabel || deliveryFee !== null) && (
             <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-3 pb-2 pt-5">
               <div className="flex items-center gap-3 text-[10px] text-white">
-                {item.business_delivery_time_min && (
-                  <span className="flex items-center gap-0.5">
-                    <Clock className="h-3 w-3" />
-                    {item.business_delivery_time_min}-{item.business_delivery_time_max} min
-                  </span>
-                )}
-                {item.business_delivery_fee !== undefined && (
+                {typeof item.business_delivery_time_min === 'number' &&
+                  Number.isFinite(item.business_delivery_time_min) &&
+                  item.business_delivery_time_min > 0 && (
+                    <span className="flex items-center gap-0.5">
+                      <Clock className="h-3 w-3" />
+                      {typeof item.business_delivery_time_max === 'number' &&
+                      Number.isFinite(item.business_delivery_time_max) &&
+                      item.business_delivery_time_max > item.business_delivery_time_min
+                        ? `${item.business_delivery_time_min}-${item.business_delivery_time_max} min`
+                        : `${item.business_delivery_time_min} min`}
+                    </span>
+                  )}
+                {typeof item.business_delivery_fee === 'number' &&
+                  Number.isFinite(item.business_delivery_fee) &&
+                  item.business_delivery_fee >= 0 && (
                   <span className="flex items-center gap-0.5">
                     <Truck className="h-3 w-3" />
-                    {item.business_delivery_fee === 0 ? 'Grátis' : formatBrl(item.business_delivery_fee)}
+                    {deliveryFee === 0 ? 'Grátis' : formatBrl(deliveryFee)}
                   </span>
                 )}
               </div>
@@ -198,10 +237,14 @@ export function FoodItemCard({ item, variant = 'card', distanceMeters }: Props) 
           <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground sm:text-xs">
             <span className="min-w-0 truncate font-medium text-foreground/80">{item.business_name}</span>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <span className="flex items-center gap-0.5">
-                <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                {item.business_rating.toFixed(1)}
-              </span>
+              {businessRating !== null ? (
+                <span className="flex items-center gap-0.5">
+                  <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                  {businessRating.toFixed(1)}
+                </span>
+              ) : hasNoReviews ? (
+                <span>Sem avaliações</span>
+              ) : null}
               <span className="flex max-w-[84px] items-center gap-0.5 truncate sm:max-w-[120px]">
                 <MapPin className="h-3 w-3" />
                 {distanceLabel ?? item.business_neighborhood}

@@ -43,6 +43,7 @@ import { useOrderTracking } from "../hooks/useOrderTracking";
 import type { OrderTrackingRide, UseOrderTrackingResult } from "../hooks/useOrderTracking";
 import type { OrderWithItems } from "../services/OrderService";
 import { OrderPublicReviewPanel } from "../components/orders/OrderPublicReviewPanel";
+import { OrderItemExtras } from "../components/orders/OrderItemExtras";
 import foodImage from "@/assets/gastronomy/cat-restaurantes.jpg";
 import { formatBrl } from "../utils/currency";
 import type { DriverLocationData } from "@/core/mobility/hooks/useDriverLocation";
@@ -76,7 +77,9 @@ const PAYMENT_STATUS_LABELS: Record<string, string> = {
   pending_confirmation: "Aguardando confirmação",
   paid: "Confirmado",
   confirmed_by_store: "Confirmado pela loja",
-  not_applicable: "Pago diretamente à loja",
+  // not_applicable = pagamento direto com a loja (dinheiro/cartao na
+  // entrega ou retirada): nao prova pagamento feito, so o canal.
+  not_applicable: "Pagamento direto à loja",
   refunded: "Reembolsado",
   partially_refunded: "Reembolso parcial",
 };
@@ -168,6 +171,7 @@ function resolveKitchenLabel(order: OrderWithItems): string {
 function resolveHeroCopy(
   state: TrackingState,
   isDelivery: boolean,
+  orderStatus: OrderWithItems["status"],
 ): { title: string; description: string } {
   if (state === "in_delivery") {
     return {
@@ -195,6 +199,35 @@ function resolveHeroCopy(
       title: "Pedido cancelado",
       description: "Acompanhe os detalhes abaixo ou fale com a loja se precisar de ajuda.",
     };
+  }
+
+  // Estado "preparing" agrupa pending/confirmed/preparing/ready: o hero
+  // so afirma o que o status do pedido prova (pending ainda nao foi
+  // confirmado pela loja; confirmed ainda nao entrou em preparo).
+  if (orderStatus === "pending") {
+    return {
+      title: "Aguardando confirmação da loja",
+      description: "Seu pedido foi enviado e aguarda a confirmação da loja.",
+    };
+  }
+
+  if (orderStatus === "confirmed") {
+    return {
+      title: "Pedido confirmado pela loja",
+      description: "A loja confirmou o pedido e vai iniciar o preparo.",
+    };
+  }
+
+  if (orderStatus === "ready") {
+    return isDelivery
+      ? {
+          title: "Pedido pronto para sair",
+          description: "A loja concluiu o preparo e o pedido aguarda a saída para entrega.",
+        }
+      : {
+          title: "Pedido pronto para retirada",
+          description: "A loja concluiu o preparo do seu pedido.",
+        };
   }
 
   return {
@@ -364,16 +397,23 @@ function resolvePreparationPaymentStatus(
 
 function PaymentStateIndicator({ status, labelOverride }: { status: string; labelOverride?: string }) {
   const isPending = status === "pending_payment" || status === "pending_confirmation";
+  // Check verde so com pagamento provado; not_applicable (direto a loja),
+  // reembolso ou status desconhecido nao sao sucesso de pagamento.
+  const isConfirmed = status === "paid" || status === "confirmed_by_store";
   const label = labelOverride ?? PAYMENT_STATUS_LABELS[status] ?? status;
   return (
     <span className={cn(
       "inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-right text-[0.625rem] font-semibold",
-      isPending ? "text-territory-warning" : "text-territory-success",
+      isPending
+        ? "text-territory-warning"
+        : isConfirmed
+          ? "text-territory-success"
+          : "text-territory-muted",
     )}>
-      {isPending ? (
-        <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      ) : (
+      {isConfirmed ? (
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      ) : (
+        <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       )}
       <span>{label}</span>
     </span>
@@ -588,6 +628,10 @@ function ItemsSummary({ order }: { order: OrderWithItems }) {
                 <p className="font-semibold text-territory-ink">
                   {item.quantity} × {item.name}
                 </p>
+                <OrderItemExtras
+                  item={item}
+                  className="mt-0.5 space-y-0.5 text-xs text-territory-muted"
+                />
                 {item.notes ? (
                   <p className="mt-0.5 break-words text-xs text-territory-muted">{item.notes}</p>
                 ) : null}
@@ -779,18 +823,16 @@ function DesktopStatusHero({
   staleNote: string | null;
   completedAtLabel: string | null;
 }) {
+  // "preparing" usa o hero (que distingue pending/confirmed/preparing/
+  // ready pelo status real); texto fixo afirmaria preparo sem prova.
   const title =
-    state === "preparing"
-      ? "Seu pedido está em preparo"
-      : state === "in_delivery" || state === "stale"
-        ? "Seu pedido está a caminho"
-        : hero.title;
+    state === "in_delivery" || state === "stale"
+      ? "Seu pedido está a caminho"
+      : hero.title;
   const description =
-    state === "preparing"
-      ? "A loja já está preparando o seu pedido."
-      : state === "in_delivery" || state === "stale"
-        ? "O entregador já está a caminho da sua entrega."
-        : heroDescription;
+    state === "in_delivery" || state === "stale"
+      ? "O entregador já está a caminho da sua entrega."
+      : heroDescription;
 
   return (
     <section
@@ -1030,8 +1072,12 @@ function DesktopItemsPanel({ order, expanded }: { order: OrderWithItems; expande
           {order.items?.map((item, index) => (
             <div key={item.id ?? `${item.name}-${index}`} className="flex items-start justify-between gap-3">
               <span className="min-w-0 text-territory-muted">
-                {item.name}
+                {item.quantity} × {item.name}
                 {item.item_description ? <span className="block">{item.item_description}</span> : null}
+                <OrderItemExtras
+                  item={item}
+                  className="mt-0.5 space-y-0.5 text-xs text-territory-muted"
+                />
               </span>
               <span className="shrink-0 font-semibold text-territory-ink">{formatBrl(item.total)}</span>
             </div>
@@ -1268,11 +1314,12 @@ export default function OrderTrackingSurface({
   const liveTracking = useOrderTracking(order.id, {
     enabled: !trackingOverride,
   });
-  const { rideRequest, hasTracking, isActive } = trackingOverride ?? liveTracking;
+  const { rideRequest, hasTracking, isActive, error: trackingError, refetch: refetchTracking } =
+    trackingOverride ?? liveTracking;
   const isDelivery = order.order_type === "delivery";
   const state = resolveTrackingState(order, rideRequest?.status, isActive);
   const sourceMetadata = order.source_metadata ?? {};
-  const hero = resolveHeroCopy(state, isDelivery);
+  const hero = resolveHeroCopy(state, isDelivery, order.status);
   // ETA so afirmada em in_delivery e so como minutos validos;
   // label/nota de source_metadata mutavel (sem produtor no repo)
   // nao sao previsao, e stale/concluido/cancelado nao exibem ETA.
@@ -1307,15 +1354,34 @@ export default function OrderTrackingSurface({
     typeof rideRequest?.origin_lng === "number" &&
     typeof rideRequest?.destination_lat === "number" &&
     typeof rideRequest?.destination_lng === "number";
+  // Erro != vazio (onda 290A): sem snapshot por falha de leitura nao
+  // e "entrega manual" — o rotulo afirma so o que foi provado.
   const trackingLabel = useMemo(
     () =>
       rideRequest?.status
         ? TRACKING_STATUS_LABELS[rideRequest.status] ?? rideRequest.status
         : hasTracking
           ? "Acompanhamento vinculado"
-          : "Entrega manual pela loja",
-    [hasTracking, rideRequest?.status],
+          : trackingError
+            ? "Acompanhamento indisponível no momento"
+            : "Entrega manual pela loja",
+    [hasTracking, rideRequest?.status, trackingError],
   );
+  const trackingErrorBanner = trackingError && !rideRequest ? (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-2 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-territory-ink"
+    >
+      <span>Não foi possível carregar o acompanhamento da entrega.</span>
+      <button
+        type="button"
+        onClick={() => void refetchTracking()}
+        className="font-semibold text-territory-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+      >
+        Tentar novamente
+      </button>
+    </div>
+  ) : null;
   const completedAtLabel = formatCompletedDateTime(order.delivered_at ?? order.completed_at);
   const primaryActionLabel = state === "completed" ? "Ver cardápio da loja" : "Falar com a loja";
   const primaryActionIcon = state === "completed" ? (
@@ -1362,6 +1428,7 @@ export default function OrderTrackingSurface({
             <span aria-hidden="true">|</span>
             <span>Pedido #{order.order_number}</span>
           </div>
+          {trackingErrorBanner}
           <DesktopTrackingLayout
             order={order}
             state={state}
@@ -1386,6 +1453,7 @@ export default function OrderTrackingSurface({
         </main>
 
         <main className="mx-auto w-full max-w-[28rem] space-y-2 overflow-hidden px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-1 sm:max-w-xl sm:px-6 sm:py-8 md:hidden">
+          {trackingErrorBanner}
           <section className="flex items-center gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <img
@@ -1475,11 +1543,7 @@ export default function OrderTrackingSurface({
             <PreparationStagesCard
               order={order}
               isDelivery={isDelivery}
-              deliveryStageLabel={
-                hasTracking
-                  ? trackingLabel
-                  : "Entrega manual pela loja"
-              }
+              deliveryStageLabel={trackingLabel}
             />
           ) : state === "in_delivery" || state === "stale" ? (
             <DeliveryStagesCard

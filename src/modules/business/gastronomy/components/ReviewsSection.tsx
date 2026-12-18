@@ -41,21 +41,24 @@ export function ReviewsSection({
     canReview,
     isLoadingReviews,
     isLoadingStats,
-    isErrorReviews,
-    isErrorStats,
+    isReviewsError,
+    isStatsError,
     refetchReviews,
     refetchStats,
-    hasMoreReviews,
-    isFetchingMoreReviews,
-    fetchMoreReviews,
     createReview,
     deleteReview,
     reportReview,
     voteReview,
+    hasMoreReviews,
+    loadMoreReviews,
+    isLoadingMoreReviews,
+    isLoadMoreReviewsError,
     isCreating,
     isDeleting,
     user,
     activeProfile,
+    isCanReviewError,
+    refetchCanReview,
   } = useReviewsManager(businessProfileId);
 
   const handleCreateReview = async (data: {
@@ -117,6 +120,34 @@ export function ReviewsSection({
     );
   }
 
+  // Erro de leitura nao e vazio: sem stats nao ha total para afirmar
+  // ("seja o primeiro" seria falso). Oferece retry das duas leituras.
+  if (isStatsError) {
+    return (
+      <section className="space-y-6">
+        <h2 className="text-xl font-semibold">Avaliações</h2>
+        <div className="rounded-xl border border-dashed p-12 text-center">
+          <h3 className="font-semibold">
+            Não foi possível carregar as avaliações
+          </h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Algo falhou ao buscar as avaliações de {businessName}. Tente
+            novamente.
+          </p>
+          <Button
+            onClick={() => {
+              void refetchStats();
+              void refetchReviews();
+            }}
+            className="mt-4"
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   const distribution = stats?.distribution || {};
   const total = stats?.total || 0;
   const average = stats?.average || 0;
@@ -128,7 +159,7 @@ export function ReviewsSection({
         <div>
           <h2 className="text-xl font-semibold">Avaliações</h2>
           <p className="text-sm text-muted-foreground">
-            {isErrorStats
+            {isStatsError
               ? 'Não foi possível carregar as avaliações'
               : total === 0
                 ? 'Seja o primeiro a avaliar'
@@ -136,15 +167,30 @@ export function ReviewsSection({
           </p>
         </div>
 
-        {canReview && (
+        {canReview ? (
           <Button onClick={() => setShowReviewForm(true)}>
             <MessageSquarePlus className="mr-2 h-4 w-4" />
             Avaliar
           </Button>
-        )}
+        ) : isCanReviewError ? (
+          // Falha ao verificar elegibilidade nao e inelegibilidade:
+          // sem este aviso o botao simplesmente sumia sem explicacao.
+          <div className="flex items-center gap-2">
+            <p className="text-sm text-muted-foreground">
+              Não foi possível verificar se você pode avaliar
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refetchCanReview()}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        ) : null}
       </div>
 
-      {isErrorStats && (
+      {isStatsError && (
         <div className="rounded-xl border border-dashed p-6 text-center" role="alert">
           <p className="text-sm text-muted-foreground">
             Não foi possível carregar o resumo das avaliações.
@@ -156,7 +202,7 @@ export function ReviewsSection({
       )}
 
       {/* Estatísticas */}
-      {!isErrorStats && total > 0 && (
+      {!isStatsError && total > 0 && (
         <div className="rounded-xl border bg-card p-6">
           <div className="grid gap-6 md:grid-cols-2">
             {/* Média geral */}
@@ -213,19 +259,25 @@ export function ReviewsSection({
             <div key={index} className="h-40 animate-pulse rounded-xl bg-muted" />
           ))}
         </div>
-      ) : isErrorReviews ? (
-        <div className="rounded-xl border border-dashed p-12 text-center" role="alert">
-          <MessageSquarePlus className="mx-auto h-12 w-12 text-muted-foreground" />
-          <h3 className="mt-4 font-semibold">Não foi possível carregar as avaliações</h3>
+      ) : isReviewsError ? (
+        <div className="rounded-xl border border-dashed p-12 text-center">
+          <h3 className="font-semibold">
+            Não foi possível carregar as avaliações
+          </h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            Isso não significa que {businessName} não tenha avaliações. Tente novamente.
+            Algo falhou ao buscar a lista de avaliações. Tente novamente.
           </p>
-          <Button variant="outline" className="mt-4" onClick={() => void refetchReviews()}>
+          <Button onClick={() => void refetchReviews()} className="mt-4">
             Tentar novamente
           </Button>
         </div>
       ) : reviews.length > 0 ? (
         <div className="space-y-4">
+          {total > reviews.length && (
+            <p className="text-sm text-muted-foreground">
+              Mostrando {reviews.length} de {total} avaliações
+            </p>
+          )}
           {reviews.map((review) => (
             <ReviewCardWithVote
               key={review.id}
@@ -244,19 +296,21 @@ export function ReviewsSection({
               voterProfileId={activeProfile?.id}
             />
           ))}
-          {!isErrorStats && total > reviews.length && (
+          {isLoadMoreReviewsError && (
             <p className="text-center text-sm text-muted-foreground">
-              Mostrando {reviews.length} de {total} avaliações
+              Não foi possível carregar mais avaliações. Tente novamente.
             </p>
           )}
-          {(hasMoreReviews && (isErrorStats || total > reviews.length)) && (
+          {hasMoreReviews && (
             <div className="text-center">
               <Button
                 variant="outline"
-                disabled={isFetchingMoreReviews}
-                onClick={() => void fetchMoreReviews()}
+                disabled={isLoadingMoreReviews}
+                onClick={() => void loadMoreReviews()}
               >
-                {isFetchingMoreReviews ? 'Carregando…' : 'Carregar mais avaliações'}
+                {isLoadingMoreReviews
+                  ? 'Carregando avaliações...'
+                  : 'Carregar mais avaliações'}
               </Button>
             </div>
           )}
@@ -324,7 +378,12 @@ function ReviewCardWithVote({
   onVote: (isHelpful: boolean) => void;
   voterProfileId?: string;
 }) {
-  const { data: userVote } = useUserReviewVote({
+  const {
+    data: userVote,
+    isError: isVoteStateError,
+    isLoading: isVoteStateLoading,
+    refetch: refetchVoteState,
+  } = useUserReviewVote({
     reviewId: review.id,
     voterProfileId: voterProfileId || '',
     enabled: !!voterProfileId,
@@ -335,6 +394,9 @@ function ReviewCardWithVote({
       review={review}
       canEdit={canEdit}
       userVote={userVote}
+      isVoteStateError={!!voterProfileId && isVoteStateError}
+      isVoteStateLoading={!!voterProfileId && isVoteStateLoading}
+      onRetryVoteState={() => void refetchVoteState()}
       onDelete={onDelete}
       onReport={onReport}
       onVote={onVote}

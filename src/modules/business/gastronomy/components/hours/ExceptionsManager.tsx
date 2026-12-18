@@ -27,7 +27,7 @@ interface ExceptionsManagerProps {
 }
 
 export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
-  const { exceptions, isLoading, setException, deleteException, isSettingException, isDeletingException } = useBusinessExceptions(businessId);
+  const { exceptions, isLoading, refetch, setException, deleteException, isSettingException, isDeletingException } = useBusinessExceptions(businessId);
 
   const [isAdding, setIsAdding] = useState(false);
   const [exceptionToDelete, setExceptionToDelete] = useState<string | null>(null);
@@ -103,6 +103,23 @@ export function ExceptionsManager({ businessId }: ExceptionsManagerProps) {
       <Card>
         <CardContent className="py-8">
           <p className="text-center text-muted-foreground">Carregando exceções...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Erro de leitura não é "nenhuma exceção": lista vazia afirmada esconderia
+  // feriados/fechamentos já cadastrados.
+  if (!exceptions) {
+    return (
+      <Card>
+        <CardContent className="py-8 space-y-4">
+          <p className="text-center text-destructive" role="alert">
+            Não foi possível carregar as exceções de horário.
+          </p>
+          <Button variant="outline" className="w-full" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
         </CardContent>
       </Card>
     );

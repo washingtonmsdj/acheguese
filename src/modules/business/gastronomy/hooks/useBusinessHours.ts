@@ -13,7 +13,7 @@ export function useBusinessHours(businessId: string) {
   const queryClient = useQueryClient();
 
   // Query: Listar horários
-  const { data: hours, isLoading, error } = useQuery({
+  const { data: hours, isLoading, error, refetch } = useQuery({
     queryKey: ['business-hours', businessId],
     queryFn: async () => {
       const result = await BusinessHoursService.listHours(businessId);
@@ -76,6 +76,7 @@ export function useBusinessHours(businessId: string) {
     hours,
     isLoading,
     error,
+    refetch,
     setDayHours: setDayHoursMutation.mutate,
     setBulkHours: setBulkHoursMutation.mutate,
     isSettingHours: setDayHoursMutation.isPending || setBulkHoursMutation.isPending,

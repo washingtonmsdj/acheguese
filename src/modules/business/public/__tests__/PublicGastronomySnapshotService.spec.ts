@@ -6,6 +6,23 @@ vi.mock("@/core/business/services/PublicSnapshotRpcService", () => ({
   },
 }));
 
+vi.mock("@/core/business/BusinessHoursService", () => ({
+  BusinessHoursService: {
+    listHours: vi.fn(async () => ({
+      data: [
+        {
+          business_id: "business-data-1",
+          day_of_week: 1,
+          opens_at: "11:00:00",
+          closes_at: "22:00:00",
+          is_closed: false,
+        },
+      ],
+      error: null,
+    })),
+  },
+}));
+
 import { PublicSnapshotRpcService } from "@/core/business/services/PublicSnapshotRpcService";
 import { PublicGastronomySnapshotService } from "../services/PublicGastronomySnapshotService";
 import type { PublicGastronomySnapshot } from "@/core/business/types/publicSnapshots";
@@ -97,6 +114,10 @@ describe("PublicGastronomySnapshotService", () => {
     expect(snapshot?.seo.canonicalBusinessUrl).toBe(snapshot?.seo.canonicalGastronomyUrl);
     expect(snapshot?.gastronomy.commerce.businessDataId).toBe("business-data-1");
     expect(snapshot?.identity.profileId).toBe("profile-1");
+    // Horario vem da tabela business_hours (SSOT), nao da sombra da RPC.
+    expect(snapshot?.gastronomy.business.horario_funcionamento).toEqual({
+      segunda: { open: "11:00", close: "22:00", closed: false },
+    });
     expect(vi.mocked(PublicSnapshotRpcService.getGastronomySnapshotBySlug)).toHaveBeenCalledTimes(1);
   });
 

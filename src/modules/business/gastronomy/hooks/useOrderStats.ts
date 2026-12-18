@@ -12,7 +12,7 @@ export function useOrderStats(
   dateFrom?: string,
   dateTo?: string
 ) {
-  const { data: stats, isLoading, error } = useQuery({
+  const { data: stats, isLoading, error, refetch } = useQuery({
     queryKey: ['order-stats', businessId, dateFrom, dateTo],
     queryFn: async () => {
       const result = await OrderService.getOrderStats(businessId, dateFrom, dateTo);
@@ -27,6 +27,7 @@ export function useOrderStats(
     stats,
     isLoading,
     error,
+    refetch,
     totalOrders: stats?.total_orders ?? 0,
     pendingOrders: stats?.pending_orders ?? 0,
     completedOrders: stats?.completed_orders ?? 0,

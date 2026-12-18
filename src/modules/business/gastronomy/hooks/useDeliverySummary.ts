@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DeliveryAreaService } from '@/core/business/services/GastronomyDeliveryAreaService';
 
 export function useDeliverySummary(businessId: string) {
-  const { data: summary, isLoading, error } = useQuery({
+  const { data: summary, isLoading, error, isError, refetch } = useQuery({
     queryKey: ['delivery-summary', businessId],
     queryFn: async () => {
       const result = await DeliveryAreaService.getSummary(businessId);
@@ -22,6 +22,8 @@ export function useDeliverySummary(businessId: string) {
     summary,
     isLoading,
     error,
+    isError,
+    refetch,
     totalAreas: summary?.total_areas ?? 0,
     totalNeighborhoods: summary?.total_neighborhoods ?? 0,
     activeAreas: summary?.active_areas ?? 0,

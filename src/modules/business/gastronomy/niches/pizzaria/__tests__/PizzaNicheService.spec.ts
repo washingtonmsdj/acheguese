@@ -23,6 +23,15 @@ const item: MenuItemWithRelations = {
   metadata: {},
   created_at: "2026-04-25T00:00:00.000Z",
   updated_at: "2026-04-25T00:00:00.000Z",
+  category: {
+    id: "cat-pizza",
+    menu_id: "menu-1",
+    name: "Pizzas",
+    display_order: 1,
+    is_available: true,
+    created_at: "2026-04-25T00:00:00.000Z",
+    updated_at: "2026-04-25T00:00:00.000Z",
+  },
   addons: [
     {
       id: "addon-extra-cheese",

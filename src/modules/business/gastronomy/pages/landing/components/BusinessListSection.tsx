@@ -3,7 +3,7 @@
  */
 
 import { motion } from 'framer-motion';
-import { ChevronRight, Loader2, Store } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Loader2, Store } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import { MOTION_DURATION_S, MOTION_EXPRESSIVE_DURATION_S } from '@/shared/constants/motion';
@@ -34,6 +34,9 @@ interface BusinessListSectionProps {
   totalCount: number;
   subtitle: string;
   isLoading: boolean;
+  /** Erro de leitura != lista vazia: estado proprio com retry. */
+  isError?: boolean;
+  onRetry?: () => void;
   canLoadMore: boolean;
   isFetchingMore: boolean;
   hasActiveFilters: boolean;
@@ -43,6 +46,12 @@ interface BusinessListSectionProps {
   onClearFilters: () => void;
   onRemoveSearchQuery: () => void;
   onRemoveCuisineFilter: () => void;
+  /** Ha pagina seguinte: totalCount e so o carregado, nao o total. */
+  hasMore?: boolean;
+  priceRange?: string;
+  isOpenNow?: boolean;
+  onRemovePriceFilter?: () => void;
+  onRemoveOpenNowFilter?: () => void;
 }
 
 export function BusinessListSection(props: BusinessListSectionProps) {
@@ -53,6 +62,8 @@ export function BusinessListSection(props: BusinessListSectionProps) {
     totalCount,
     subtitle,
     isLoading,
+    isError = false,
+    onRetry,
     canLoadMore,
     isFetchingMore,
     hasActiveFilters,
@@ -62,6 +73,11 @@ export function BusinessListSection(props: BusinessListSectionProps) {
     onClearFilters,
     onRemoveSearchQuery,
     onRemoveCuisineFilter,
+    hasMore = false,
+    priceRange,
+    isOpenNow = false,
+    onRemovePriceFilter,
+    onRemoveOpenNowFilter,
   } = props;
 
   return (
@@ -79,9 +95,11 @@ export function BusinessListSection(props: BusinessListSectionProps) {
           </div>
           <div>
             <h2 className="text-lg font-bold text-foreground md:text-xl">Todos os restaurantes</h2>
-            <p className="text-xs text-muted-foreground">
-              {`${totalCount} ${totalCount === 1 ? 'restaurante' : 'restaurantes'}`}
-            </p>
+            {!(isError && businesses.length === 0) && (
+              <p className="text-xs text-muted-foreground">
+                {`${totalCount}${hasMore ? '+' : ''} ${totalCount === 1 && !hasMore ? 'restaurante' : 'restaurantes'}`}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
         </div>
@@ -115,10 +133,62 @@ export function BusinessListSection(props: BusinessListSectionProps) {
               </button>
             </Badge>
           )}
+          {priceRange && (
+            <Badge variant="secondary" className="gap-1 pr-1">
+              Preço: {priceRange}
+              {onRemovePriceFilter && (
+                <button
+                  type="button"
+                  onClick={onRemovePriceFilter}
+                  className="ml-1 hover:text-destructive"
+                  aria-label="Remover filtro de preco"
+                >
+                  ×
+                </button>
+              )}
+            </Badge>
+          )}
+          {isOpenNow && (
+            <Badge variant="secondary" className="gap-1 pr-1">
+              Aberto agora
+              {onRemoveOpenNowFilter && (
+                <button
+                  type="button"
+                  onClick={onRemoveOpenNowFilter}
+                  className="ml-1 hover:text-destructive"
+                  aria-label="Remover filtro aberto agora"
+                >
+                  ×
+                </button>
+              )}
+            </Badge>
+          )}
         </div>
       )}
 
-      {isLoading && businesses.length === 0 ? (
+      {isError && businesses.length === 0 ? (
+        <motion.div
+          variants={fadeIn}
+          role="alert"
+          className="rounded-2xl border border-destructive/30 bg-destructive/5 py-16 text-center"
+        >
+          <div className="mb-4 inline-block rounded-full bg-destructive/10 p-4">
+            <AlertTriangle className="h-10 w-10 text-destructive" />
+          </div>
+          <h3 className="mb-2 text-xl font-bold text-foreground">
+            Não foi possível carregar os restaurantes
+          </h3>
+          <p className="mx-auto mb-6 max-w-md text-muted-foreground">
+            A busca falhou agora; isso nao significa que nao ha restaurantes
+            neste territorio.
+          </p>
+          {onRetry && (
+            <Button onClick={onRetry} variant="outline" className="rounded-full">
+              Tentar novamente
+            </Button>
+          )}
+        </motion.div>
+      ) : isLoading && businesses.length === 0 ? (
         <motion.div
           variants={fadeIn}
           className="rounded-2xl border border-border/30 bg-card/50 py-16 text-center"
@@ -151,6 +221,19 @@ export function BusinessListSection(props: BusinessListSectionProps) {
         </motion.div>
       ) : (
         <>
+          {isError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3"
+            >
+              <p className="text-sm text-foreground">
+                Falha ao atualizar a lista — exibindo o que já foi carregado.
+              </p>
+              <Button onClick={onRetry} variant="outline" size="sm" className="rounded-full">
+                Tentar novamente
+              </Button>
+            </div>
+          )}
           <motion.div
             variants={containerVariants}
             className={

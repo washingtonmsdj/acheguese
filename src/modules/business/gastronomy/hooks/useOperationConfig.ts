@@ -13,7 +13,7 @@ export function useOperationConfig(businessId: string) {
   const queryClient = useQueryClient();
 
   // Query: Buscar configuração
-  const { data: config, isLoading, error } = useQuery({
+  const { data: config, isLoading, error, refetch } = useQuery({
     queryKey: ['operation-config', businessId],
     queryFn: async () => {
       const result = await BusinessHoursService.getOperationConfig(businessId);
@@ -47,6 +47,7 @@ export function useOperationConfig(businessId: string) {
     config,
     isLoading,
     error,
+    refetch,
     updateConfig: updateMutation.mutate,
     isUpdating: updateMutation.isPending,
   };

@@ -13,7 +13,7 @@ export function useMenuCategories(menuId: string) {
   const queryClient = useQueryClient();
 
   // Query: Listar categorias
-  const { data: categories, isLoading, error } = useQuery({
+  const { data: categories, isLoading, error, refetch } = useQuery({
     queryKey: ['menu-categories', menuId],
     queryFn: async () => {
       const result = await MenuService.listCategories(menuId);
@@ -29,6 +29,7 @@ export function useMenuCategories(menuId: string) {
       name: string;
       description?: string;
       display_order?: number;
+      is_active?: boolean;
     }) => {
       const result = await MenuService.createCategory({
         menu_id: menuId,
@@ -107,6 +108,7 @@ export function useMenuCategories(menuId: string) {
     categories,
     isLoading,
     error,
+    refetch,
     createCategory: createMutation.mutate,
     createCategoryAsync: createMutation.mutateAsync,
     updateCategory: updateMutation.mutate,

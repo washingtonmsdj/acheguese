@@ -17,7 +17,7 @@ interface BusinessStatusBadgeProps {
 }
 
 export function BusinessStatusBadge({ businessId, showNextOpening = true }: BusinessStatusBadgeProps) {
-  const { isOpen, nextOpening, isLoading } = useBusinessStatus(businessId);
+  const { isOpen, nextOpening, isLoading, refetch } = useBusinessStatus(businessId);
 
   if (isLoading) {
     return (
@@ -30,10 +30,19 @@ export function BusinessStatusBadge({ businessId, showNextOpening = true }: Busi
 
   if (isOpen === null) {
     return (
-      <Badge variant="outline" className="gap-2">
-        <Clock className="w-3 h-3" />
-        Horário não informado
-      </Badge>
+      <div className="flex flex-col gap-2">
+        <Badge variant="outline" className="gap-2">
+          <Clock className="w-3 h-3" />
+          Status indisponível
+        </Badge>
+        <button
+          type="button"
+          className="text-xs text-muted-foreground underline text-left"
+          onClick={() => void refetch()}
+        >
+          Tentar novamente
+        </button>
+      </div>
     );
   }
 

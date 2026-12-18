@@ -18,6 +18,7 @@ import {
   isValidMoney,
 } from '@/core/mobility/delivery/order/sourceMetadata';
 import { LOGISTICS_STATUS, type LogisticsStatus } from '@/core/mobility/delivery/logistics/types';
+import { OrderLogisticsStateMachine } from '@/core/mobility/delivery/logistics/OrderLogisticsStateMachine';
 import { FINANCIAL_STATUS } from '@/core/mobility/delivery/payment-context/types';
 import { ORDER_SOURCE_TYPE, type ParsedOrderItemAddonSnapshot, type OrderItemRecord, type OrderRecord } from '@/core/mobility/delivery/order/types';
 import type { OrderTimelineEvent } from '@/core/mobility/delivery/audit-timeline/types';
@@ -83,7 +84,6 @@ export interface Order {
   payment_status: string;
   change_for: number | null;
   notes: string | null;
-  internal_notes: string | null;
   estimated_preparation_time: number | null;
   estimated_delivery_time: number | null;
   scheduled_for: string | null;
@@ -194,6 +194,17 @@ function orderStatusToLogistics(status: OrderStatus): LogisticsStatus {
     default:
       return LOGISTICS_STATUS.PENDING;
   }
+}
+
+// Status exibido -> status logisticos que o produzem (inverso de
+// logisticsToOrderStatus). 'cancelled' cobre canceled E failed: filtrar
+// so por canceled fazia o pedido failed -- exibido e contado como
+// cancelado em toda superficie -- sumir da lista de cancelados.
+function orderStatusToLogisticsList(status: OrderStatus): LogisticsStatus[] {
+  if (status === 'cancelled') {
+    return [LOGISTICS_STATUS.CANCELED, LOGISTICS_STATUS.FAILED];
+  }
+  return [orderStatusToLogistics(status)];
 }
 
 function orderDisplayNumber(orderId: string): string {
@@ -366,7 +377,6 @@ function mapOrder(order: OrderRecord): OrderWithItems {
     payment_status: order.financial_status,
     change_for: null,
     notes: order.notes,
-    internal_notes: null,
     estimated_preparation_time: null,
     estimated_delivery_time: null,
     scheduled_for: null,
@@ -437,24 +447,48 @@ export const OrderService = {
     },
   ): Promise<ServiceResult<Order[]>> {
     try {
-      const result = await OrderDeliverySSOTService.listOrdersBySource(
-        ORDER_SOURCE_TYPE.GASTRONOMY,
-        businessId,
-        {
-          logistics_status: filters?.status
-            ? orderStatusToLogistics(filters.status)
-            : undefined,
-          date_from: filters?.date_from,
-          date_to: filters?.date_to,
-          limit: filters?.limit,
-        },
+      const logisticsStatuses = filters?.status
+        ? orderStatusToLogisticsList(filters.status)
+        : [undefined];
+      const results = await Promise.all(
+        logisticsStatuses.map((logisticsStatus) =>
+          OrderDeliverySSOTService.listOrdersBySource(
+            ORDER_SOURCE_TYPE.GASTRONOMY,
+            businessId,
+            {
+              logistics_status: logisticsStatus,
+              date_from: filters?.date_from,
+              date_to: filters?.date_to,
+              limit: filters?.limit,
+            },
+          ),
+        ),
       );
 
-      if (!result.success) {
-        return { data: null, error: result.error ?? 'Erro ao listar pedidos.' };
+      // Erro em qualquer leitura = erro, nunca lista parcial de sucesso.
+      const failedResult = results.find((result) => !result.success);
+      if (failedResult) {
+        return { data: null, error: failedResult.error ?? 'Erro ao listar pedidos.' };
       }
 
-      const orders = (result.data ?? [])
+      const seenOrderIds = new Set<string>();
+      const mergedRecords = results
+        .flatMap((result) => result.data ?? [])
+        .filter((record) => {
+          if (seenOrderIds.has(record.id)) return false;
+          seenOrderIds.add(record.id);
+          return true;
+        })
+        .sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+        );
+      const limitedRecords =
+        filters?.limit !== undefined
+          ? mergedRecords.slice(0, filters.limit)
+          : mergedRecords;
+
+      const orders = limitedRecords
         .map(mapOrder)
         .filter((order) => !filters?.order_type || order.order_type === filters.order_type);
 
@@ -474,12 +508,22 @@ export const OrderService = {
         return { data: null, error: result.error ?? 'Pedido não encontrado.' };
       }
 
-      const order = mapOrder(result.data);
-      const [orderWithFinancials] = await enrichDeliveryFinancials([order]);
       const timeline = await OrderDeliverySSOTService.listTimeline(orderId);
-      order.status_history = timeline.success
-        ? (timeline.data ?? []).map(mapTimelineEvent)
-        : [];
+      if (!timeline.success) {
+        // Erro de leitura da timeline nao e historico vazio: sem prova,
+        // o detalhe nao pode afirmar que o pedido nao tem eventos.
+        return {
+          data: null,
+          error: timeline.error ?? 'Erro ao carregar o histórico do pedido.',
+        };
+      }
+
+      const order = mapOrder(result.data);
+      order.status_history = (timeline.data ?? []).map(mapTimelineEvent);
+      // enrichDeliveryFinancials devolve copia (spread): o historico tem
+      // de entrar antes, senao e atribuido ao objeto descartado e o
+      // retorno sai sempre com status_history vazio.
+      const [orderWithFinancials] = await enrichDeliveryFinancials([order]);
 
       return { data: orderWithFinancials, error: null };
     } catch (error) {
@@ -515,6 +559,40 @@ export const OrderService = {
       const target = orderStatusToLogistics(status);
       if (current.data.logistics_status === target) {
         return { data: mapOrder(current.data), error: null };
+      }
+
+      // Fail-closed (onda 308A): o facade nao pula nem retrocede etapas.
+      // Quem decide a transicao e a maquina SSOT de logistica — a mesma
+      // que o painel operacional segue um passo por vez. Sem esta guarda,
+      // qualquer chamada fora do painel (hook, outra superficie) marcava
+      // pending como entregue, voltava preparing para confirmed, mandava
+      // retirada "sair para entrega" ou cancelava pedido ja coletado.
+      // Unica excecao: ready -> delivered em retirada/local ("marcar
+      // retirado" do painel, via markDelivered); em entrega, o pedido
+      // precisa passar por out_for_delivery antes.
+      const currentOrder = mapOrder(current.data);
+      const isPickupCompletion =
+        current.data.logistics_status === LOGISTICS_STATUS.READY_FOR_PICKUP &&
+        target === LOGISTICS_STATUS.DELIVERED &&
+        currentOrder.order_type !== 'delivery';
+      const isDeliveryDispatch =
+        target === LOGISTICS_STATUS.PICKED_UP &&
+        currentOrder.order_type === 'delivery';
+      const allowedByMachine = OrderLogisticsStateMachine.canTransition(
+        current.data.logistics_status,
+        target,
+      );
+      if (
+        !isPickupCompletion &&
+        (!allowedByMachine ||
+          (target === LOGISTICS_STATUS.PICKED_UP && !isDeliveryDispatch))
+      ) {
+        return {
+          data: null,
+          error:
+            `Transição de status inválida: ${currentOrder.status} -> ${status}. ` +
+            'Atualize o pedido um passo por vez, na ordem da operação.',
+        };
       }
 
       const result = status === 'cancelled'
@@ -565,53 +643,51 @@ export const OrderService = {
       return { data: null, error: 'Perfil ativo obrigatório para cancelar pedido.' };
     }
 
-    const result = await OrderDeliverySSOTService.cancelOrder({
-      order_id: orderId,
-      reason,
-      actor_profile_id: actorProfileId,
-      reason_code: options?.reasonCode,
-    });
-
-    if (!result.success || !result.data) {
-      return { data: null, error: result.error ?? 'Erro ao cancelar pedido.' };
+    const normalizedReason = reason.trim();
+    if (normalizedReason.length < 5) {
+      return { data: null, error: 'Informe um motivo de cancelamento válido.' };
     }
 
-    return { data: mapOrder(result.data), error: null };
-  },
-
-  async updateInternalNotes(
-    orderId: string,
-    notes: string,
-    actorProfileId?: string,
-  ): Promise<ServiceResult<Order>> {
     try {
-      if (!actorProfileId) {
-        return { data: null, error: 'Perfil ativo obrigatório para atualizar notas internas.' };
+      // O caminho direto (painel/hook) nao pode furar a maquina SSOT:
+      // pedido coletado/entregue/falho nao cancela, e falha de leitura
+      // do estado atual nunca vira cancelamento (erro != permissao).
+      const current = await OrderDeliverySSOTService.getOrderById(orderId);
+      if (!current.success || !current.data) {
+        return { data: null, error: current.error ?? 'Pedido não encontrado.' };
       }
 
-      const normalizedNotes = notes.trim();
-      if (!normalizedNotes) {
-        return { data: null, error: 'Informe uma nota válida para atualizar o pedido.' };
+      if (current.data.logistics_status === LOGISTICS_STATUS.CANCELED) {
+        return { data: mapOrder(current.data), error: null };
       }
 
-      const result = await OrderDeliverySSOTService.updateOrderNotes({
+      if (
+        !OrderLogisticsStateMachine.canTransition(
+          current.data.logistics_status,
+          LOGISTICS_STATUS.CANCELED,
+        )
+      ) {
+        return {
+          data: null,
+          error: `Pedido em "${logisticsToOrderStatus(current.data.logistics_status)}" não pode ser cancelado.`,
+        };
+      }
+
+      const result = await OrderDeliverySSOTService.cancelOrder({
         order_id: orderId,
-        notes: normalizedNotes,
+        reason: normalizedReason,
         actor_profile_id: actorProfileId,
-        metadata: {
-          source: 'gastronomy_order_operations',
-          action: 'update_internal_notes',
-        },
+        reason_code: options?.reasonCode,
       });
 
       if (!result.success || !result.data) {
-        return { data: null, error: result.error ?? 'Erro ao atualizar notas internas.' };
+        return { data: null, error: result.error ?? 'Erro ao cancelar pedido.' };
       }
 
       return { data: mapOrder(result.data), error: null };
     } catch (error) {
       const message = toErrorMessage(error);
-      logger.error('[OrderService] updateInternalNotes error', error as Error, { orderId });
+      logger.error('[OrderService] cancelOrder error', error as Error, { orderId });
       return { data: null, error: message };
     }
   },
@@ -632,6 +708,15 @@ export const OrderService = {
       }
 
       const currentOrder = current.data;
+      // Fail-closed pagamento (onda 286A): pedido cancelado nunca vira
+      // "pago" por confirmacao manual — nem como sucesso idempotente se
+      // ja constar pago. Estorno/reembolso e fluxo servidor proprio.
+      if (currentOrder.status === 'cancelled') {
+        return {
+          data: null,
+          error: 'Pedido cancelado não permite confirmação de pagamento.',
+        };
+      }
       if (!['pix', 'payment_link'].includes(currentOrder.payment_method ?? '')) {
         return {
           data: null,
@@ -704,17 +789,28 @@ export const OrderService = {
     const completed = orders.filter((order) =>
       order.status === 'delivered' || order.status === 'completed',
     );
+    const cancelled = orders.filter((order) => order.status === 'cancelled');
+    // Pendentes = fila operacional nao-terminal (pending..out_for_delivery);
+    // contar so 'pending' escondia pedidos em preparo/entrega da loja.
+    const pending = orders.filter(
+      (order) =>
+        order.status !== 'delivered' &&
+        order.status !== 'completed' &&
+        order.status !== 'cancelled',
+    );
     const totalRevenue = completed.reduce((sum, order) => sum + order.total, 0);
 
     return {
       data: {
         total_orders: orders.length,
-        pending_orders: orders.filter((order) => order.status === 'pending').length,
+        pending_orders: pending.length,
         completed_orders: completed.length,
-        cancelled_orders: orders.filter((order) => order.status === 'cancelled').length,
+        cancelled_orders: cancelled.length,
         total_revenue: totalRevenue,
-        average_order_value: orders.length > 0
-          ? orders.reduce((sum, order) => sum + order.total, 0) / orders.length
+        // Ticket medio = receita / concluidos (mesma base da receita);
+        // cancelado/pendente nunca infla dinheiro exibido.
+        average_order_value: completed.length > 0
+          ? totalRevenue / completed.length
           : 0,
       },
       error: null,

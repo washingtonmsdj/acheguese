@@ -30,13 +30,17 @@ function base(overrides: Record<string, unknown> = {}) {
     canReview: false,
     isLoadingReviews: false,
     isLoadingStats: false,
-    isErrorReviews: false,
-    isErrorStats: false,
+    isReviewsError: false,
+    isStatsError: false,
     refetchReviews: vi.fn(),
     refetchStats: vi.fn(),
     hasMoreReviews: false,
-    isFetchingMoreReviews: false,
-    fetchMoreReviews: vi.fn(),
+    isLoadingMoreReviews: false,
+    isLoadMoreReviewsError: false,
+    isCanReviewError: false,
+    refetchCanReview: vi.fn(),
+    isDeleting: false,
+    loadMoreReviews: vi.fn(),
     createReview: vi.fn(),
     deleteReview: vi.fn(),
     reportReview: vi.fn(),
@@ -54,7 +58,7 @@ function review(id: string) {
 
 describe("ReviewsSection erro != vazio onda285a", () => {
   it("erro da lista não afirma que não há avaliações", () => {
-    manager.mockReturnValue(base({ isErrorReviews: true }));
+    manager.mockReturnValue(base({ isReviewsError: true }));
     render(<ReviewsSection businessProfileId="biz-1" businessName="Loja" />);
     expect(screen.getByText("Não foi possível carregar as avaliações")).toBeTruthy();
     expect(screen.queryByText("Nenhuma avaliação ainda")).toBeNull();
@@ -62,12 +66,12 @@ describe("ReviewsSection erro != vazio onda285a", () => {
 
   it("erro de stats não vira 'seja o primeiro a avaliar'", () => {
     manager.mockReturnValue(
-      base({ isErrorStats: true, stats: undefined, reviews: [review("r1")] }),
+      base({ isStatsError: true, stats: undefined, reviews: [review("r1")] }),
     );
     render(<ReviewsSection businessProfileId="biz-1" businessName="Loja" />);
     expect(screen.queryByText("Seja o primeiro a avaliar")).toBeNull();
     expect(
-      screen.getByText("Não foi possível carregar o resumo das avaliações."),
+      screen.getByText("Não foi possível carregar as avaliações"),
     ).toBeTruthy();
   });
 

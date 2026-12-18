@@ -4,7 +4,8 @@
 
 import { useOrderStats } from '../../hooks';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
-import { Package, Clock, CheckCircle, XCircle, TrendingUp, DollarSign } from 'lucide-react';
+import { AlertTriangle, Package, Clock, CheckCircle, XCircle, TrendingUp, DollarSign, RefreshCw } from 'lucide-react';
+import { Button } from '@/shared/components/ui/button';
 import { formatBrl } from '../../utils/currency';
 
 interface OrderStatsWidgetProps {
@@ -15,7 +16,10 @@ interface OrderStatsWidgetProps {
 
 export function OrderStatsWidget({ businessId, dateFrom, dateTo }: OrderStatsWidgetProps) {
   const {
+    stats,
     isLoading,
+    error,
+    refetch,
     totalOrders,
     pendingOrders,
     completedOrders,
@@ -23,6 +27,30 @@ export function OrderStatsWidget({ businessId, dateFrom, dateTo }: OrderStatsWid
     totalRevenue,
     averageOrderValue,
   } = useOrderStats(businessId, dateFrom, dateTo);
+
+  // Erro de leitura nao e operacao zerada: sem estatistica provada, nao
+  // exibir 0 pedidos / R$ 0 como se fossem numeros reais.
+  if (error && !stats) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Estatisticas de pedidos</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-2 text-sm text-destructive">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Não foi possível carregar as estatísticas agora. Os números não estão zerados — estão indisponíveis.</span>
+            </p>
+            <Button variant="outline" onClick={() => refetch()} className="min-h-11 shrink-0">
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Tentar novamente
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -40,6 +68,11 @@ export function OrderStatsWidget({ businessId, dateFrom, dateTo }: OrderStatsWid
         <CardTitle>Estatisticas de pedidos</CardTitle>
       </CardHeader>
       <CardContent>
+        {error && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            Não foi possível atualizar as estatísticas; os números abaixo podem estar desatualizados.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <div className="space-y-1 rounded-xl border bg-muted/30 p-3">
             <p className="text-sm text-muted-foreground flex items-center gap-1">

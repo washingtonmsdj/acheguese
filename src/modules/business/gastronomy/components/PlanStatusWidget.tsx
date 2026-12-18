@@ -13,17 +13,18 @@ interface PlanStatusWidgetProps {
   businessId: string;
   /** business_data.id usado pelo contrato de Billing. */
   businessDataId: string;
-  currentMenuItems?: number;
-  currentImages?: number;
+  /** Uso conhecido; null/ausente = ainda não carregado ou leitura falhou (≠ 0). */
+  currentMenuItems?: number | null;
+  currentImages?: number | null;
 }
 
 export function PlanStatusWidget({
   businessId,
   businessDataId,
-  currentMenuItems = 0,
-  currentImages = 0,
+  currentMenuItems = null,
+  currentImages = null,
 }: PlanStatusWidgetProps) {
-  const { entitlements, isLoading } = useEntitlements({
+  const { entitlements, isLoading, isError, refetch } = useEntitlements({
     business_id: businessDataId,
     subscription_scope: 'business',
   });
@@ -38,15 +39,36 @@ export function PlanStatusWidget({
   }
 
   if (!entitlements) {
-    return null;
+    // Erro de leitura ≠ sem plano: sumir em silêncio escondia os limites do
+    // gestor sem nenhuma forma de tentar de novo.
+    if (!isError) return null;
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Recursos habilitados</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
+            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+            <span>Não foi possível carregar os limites do seu plano.</span>
+          </p>
+          <Button type="button" variant="outline" className="h-11" onClick={refetch}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
   }
 
-  const menuItemsProgress = entitlements.maxMenuItems
-    ? (currentMenuItems / entitlements.maxMenuItems) * 100
-    : 0;
-  const imagesProgress = entitlements.maxImages
-    ? (currentImages / entitlements.maxImages) * 100
-    : 0;
+  // Uso desconhecido não vira 0: sem número, sem barra e sem alerta de limite.
+  const menuItemsProgress =
+    currentMenuItems !== null && entitlements.maxMenuItems
+      ? (currentMenuItems / entitlements.maxMenuItems) * 100
+      : null;
+  const imagesProgress =
+    currentImages !== null && entitlements.maxImages
+      ? (currentImages / entitlements.maxImages) * 100
+      : null;
   const isDelivery = entitlements.planTier === 'delivery';
   const isPro = entitlements.planTier === 'pro';
   const isFree = entitlements.planTier === 'free';
@@ -97,16 +119,27 @@ export function PlanStatusWidget({
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {isError && (
+          <div className="space-y-2">
+            <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
+              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+              <span>Não foi possível atualizar os limites; os valores abaixo podem estar desatualizados.</span>
+            </p>
+            <Button type="button" variant="outline" className="h-11" onClick={refetch}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
         {entitlements.maxMenuItems !== null && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Itens do Cardapio</span>
               <span className="font-medium">
-                {currentMenuItems} / {entitlements.maxMenuItems}
+                {currentMenuItems ?? '—'} / {entitlements.maxMenuItems}
               </span>
             </div>
-            <Progress value={menuItemsProgress} className="h-2" />
-            {menuItemsProgress >= 90 && (
+            {menuItemsProgress !== null && <Progress value={menuItemsProgress} className="h-2" />}
+            {menuItemsProgress !== null && menuItemsProgress >= 90 && (
               <p className="flex items-start gap-1.5 text-xs text-amber-600">
                 <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                 <span>
@@ -124,11 +157,11 @@ export function PlanStatusWidget({
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Imagens</span>
               <span className="font-medium">
-                {currentImages} / {entitlements.maxImages}
+                {currentImages ?? '—'} / {entitlements.maxImages}
               </span>
             </div>
-            <Progress value={imagesProgress} className="h-2" />
-            {imagesProgress >= 90 && (
+            {imagesProgress !== null && <Progress value={imagesProgress} className="h-2" />}
+            {imagesProgress !== null && imagesProgress >= 90 && (
               <p className="flex items-start gap-1.5 text-xs text-amber-600">
                 <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                 <span>Voce esta proximo do limite de imagens.</span>

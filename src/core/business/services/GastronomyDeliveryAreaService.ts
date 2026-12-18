@@ -14,6 +14,10 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
 
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
+import {
+  fetchAllRows,
+  type ExhaustiveReadResult,
+} from '@/shared/utils/exhaustiveRead';
 
 // Types
 
@@ -88,18 +92,27 @@ export const DeliveryAreaService = {
    */
   async listAreas(businessId: string): Promise<ServiceResult<DeliveryArea[]>> {
     try {
-      const { data, error } = await supabase
-        .from('delivery_areas')
-        .select('*')
-        .eq('business_id', businessId)
-        .order('display_order', { ascending: true });
+      // Conjunto inteiro prometido ao gestor: pagina ate esgotar (consulta
+      // unica cortava no teto do PostgREST em silencio) com ordem total
+      // display_order + id para paginas nao repetirem/pularem linhas.
+      const { data, error } = await fetchAllRows<DeliveryArea>((from, to) =>
+        supabase
+          .from('delivery_areas')
+          .select('*')
+          .eq('business_id', businessId)
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<
+          ExhaustiveReadResult<DeliveryArea>
+        >,
+      );
 
       if (error) {
         logger.error('[DeliveryAreaService] listAreas error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: error.message ?? 'Erro ao listar areas de entrega.' };
       }
 
-      return { data: data as DeliveryArea[], error: null };
+      return { data: data ?? [], error: null };
     } catch (err) {
       const msg = extractErrorMessage(err);
       return { data: null, error: msg };
@@ -237,6 +250,12 @@ export const DeliveryAreaService = {
     areaIds: string[]
   ): Promise<ServiceResult<boolean>> {
     try {
+      // Vazio/duplicado nao e reordenacao: sem isto, sucesso era declarado
+      // sem ordenar nada (ou gravando a mesma area duas vezes, ordem final
+      // diferente da pedida).
+      if (areaIds.length === 0 || new Set(areaIds).size !== areaIds.length) {
+        return { data: null, error: 'Lista de areas para reordenar invalida.' };
+      }
       //  Atualiza display_order de cada area
       const updates = areaIds.map((id, index) =>
         supabase
@@ -271,18 +290,24 @@ export const DeliveryAreaService = {
    */
   async listNeighborhoods(areaId: string): Promise<ServiceResult<DeliveryNeighborhood[]>> {
     try {
-      const { data, error } = await supabase
-        .from('delivery_neighborhoods')
-        .select('*')
-        .eq('delivery_area_id', areaId)
-        .order('neighborhood_name', { ascending: true });
+      // Idem listAreas: bairros alem do teto do PostgREST sumiam da tela
+      // do gestor como se nao existissem (risco de recadastro duplicado).
+      const { data, error } = await fetchAllRows<DeliveryNeighborhood>((from, to) =>
+        supabase
+          .from('delivery_neighborhoods')
+          .select('*')
+          .eq('delivery_area_id', areaId)
+          .order('neighborhood_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
 
       if (error) {
         logger.error('[DeliveryAreaService] listNeighborhoods error', error);
-        return { data: null, error: error.message };
+        return { data: null, error: error.message ?? 'Erro ao listar bairros.' };
       }
 
-      return { data: data as DeliveryNeighborhood[], error: null };
+      return { data: data ?? [], error: null };
     } catch (err) {
       const msg = extractErrorMessage(err);
       return { data: null, error: msg };
@@ -393,6 +418,9 @@ export const DeliveryAreaService = {
     }>
   ): Promise<ServiceResult<boolean>> {
     try {
+      if (neighborhoods.length === 0) {
+        return { data: null, error: 'Nenhum bairro informado para adicionar.' };
+      }
       const records = neighborhoods.map((n) => ({
         delivery_area_id: areaId,
         neighborhood_name: n.neighborhood_name,
@@ -400,13 +428,23 @@ export const DeliveryAreaService = {
         state: n.state,
       }));
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('delivery_neighborhoods')
-        .insert(records);
+        .insert(records)
+        .select('id');
 
       if (error) {
         logger.error('[DeliveryAreaService] addNeighborhoodsBulk error', error);
         return { data: null, error: error.message };
+      }
+      // Sucesso so com todas as linhas confirmadas (mesma verificacao de
+      // delete/reorder): insert sem retorno nao prova gravacao.
+      if (!Array.isArray(data) || data.length !== records.length) {
+        logger.error('[DeliveryAreaService] addNeighborhoodsBulk sem confirmacao', {
+          esperado: records.length,
+          gravado: Array.isArray(data) ? data.length : null,
+        });
+        return { data: null, error: 'Nao foi possivel confirmar a gravacao dos bairros.' };
       }
 
       return { data: true, error: null };
@@ -448,8 +486,13 @@ export const DeliveryAreaService = {
         return { data: null, error: error.message };
       }
 
-      //  RPC retorna array, pega primeiro resultado
+      //  RPC retorna array, pega primeiro resultado. Sem linha nao e
+      //  elegibilidade conhecida: erro, nunca sucesso com data undefined.
       const result = Array.isArray(data) ? data[0] : data;
+      if (!result || typeof result !== 'object') {
+        logger.error('[DeliveryAreaService] checkEligibility sem resultado');
+        return { data: null, error: 'Nao foi possivel validar a area de entrega.' };
+      }
 
       return { data: result as DeliveryEligibility, error: null };
     } catch (err) {
@@ -472,8 +515,14 @@ export const DeliveryAreaService = {
         return { data: null, error: error.message };
       }
 
-      //  RPC retorna array, pega primeiro resultado
+      //  RPC retorna array, pega primeiro resultado. Sem linha nao e
+      //  resumo zerado: erro, nunca sucesso com data undefined (o hook
+      //  exibiria 0 areas como se nada estivesse cadastrado).
       const result = Array.isArray(data) ? data[0] : data;
+      if (!result || typeof result !== 'object') {
+        logger.error('[DeliveryAreaService] getSummary sem resultado');
+        return { data: null, error: 'Nao foi possivel carregar o resumo das areas de entrega.' };
+      }
 
       return { data: result as DeliveryAreaSummary, error: null };
     } catch (err) {

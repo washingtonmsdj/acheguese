@@ -29,6 +29,24 @@ export default function GastronomyCheckoutPage() {
     );
   }
 
+  // Erro != checkout invalido (onda 306A): falha ao reler a loja tem retry.
+  if (!business && detailQuery.isError) {
+    return (
+      <div className="container mx-auto px-4 py-8" role="alert">
+        <p className="text-sm text-muted-foreground">
+          Não conseguimos carregar a loja para finalizar o pedido. Tente
+          novamente em alguns instantes.
+        </p>
+        <Button
+          className="mt-4"
+          onClick={() => void detailQuery.refetch()}
+        >
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
   if (!business) {
     return (
       <div className="container mx-auto px-4 py-8">

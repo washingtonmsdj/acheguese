@@ -27,8 +27,8 @@ interface HeroSectionProps {
   };
   profile: {
     delivery_enabled: boolean;
-    delivery_time_min?: number;
-    delivery_time_max?: number;
+    delivery_time_min?: number | null;
+    delivery_time_max?: number | null;
   };
   openingStatus: {
     isOpen: boolean | null;
@@ -39,6 +39,9 @@ interface HeroSectionProps {
   neighborhoodName: string;
   cuisineLabel: string;
   isFavorited: boolean;
+  isFavoriteStateError?: boolean;
+  isFavoriteStateLoading?: boolean;
+  onRetryFavoriteState?: () => void;
   onToggleFavorite: () => void;
   onShare: () => void;
   onBack: () => void;
@@ -52,12 +55,49 @@ export function GastronomyDetailHeroSection({
   neighborhoodName,
   cuisineLabel,
   isFavorited,
+  isFavoriteStateError = false,
+  isFavoriteStateLoading = false,
+  onRetryFavoriteState,
   onToggleFavorite,
   onShare,
   onBack,
   isLoading,
 }: HeroSectionProps) {
-  const averageRating = business.rating.toFixed(1);
+  // Sinais só com prova: sem avaliação não existe nota "0.0" (regra do
+  // GastronomyCard) e tempo de entrega ausente não vira faixa inventada
+  // (as colunas são anuláveis; null limpa o valor).
+  const ratingLabel =
+    Number.isFinite(business.rating) && business.rating > 0
+      ? business.rating.toFixed(1)
+      : null;
+  const reviewsLabel =
+    Number.isFinite(business.total_reviews) && business.total_reviews > 0
+      ? `(${business.total_reviews})`
+      : null;
+  const deliveryMin =
+    typeof profile.delivery_time_min === 'number' &&
+    Number.isFinite(profile.delivery_time_min) &&
+    profile.delivery_time_min > 0
+      ? profile.delivery_time_min
+      : null;
+  const deliveryMax =
+    typeof profile.delivery_time_max === 'number' &&
+    Number.isFinite(profile.delivery_time_max) &&
+    profile.delivery_time_max > 0
+      ? profile.delivery_time_max
+      : null;
+  const deliveryTimeLabel =
+    deliveryMin !== null && deliveryMax !== null
+      ? deliveryMax >= deliveryMin
+        ? deliveryMax === deliveryMin
+          ? `${deliveryMin} min`
+          : `${deliveryMin}-${deliveryMax} min`
+        : null
+      : deliveryMin !== null
+        ? `${deliveryMin} min`
+        : deliveryMax !== null
+          ? `até ${deliveryMax} min`
+          : null;
 
   return (
     <div className="relative h-[32vh] min-h-[240px] max-h-[360px] w-full overflow-hidden bg-territory-raised">
@@ -100,7 +140,16 @@ export function GastronomyDetailHeroSection({
                 : 'bg-black/40 text-white hover:bg-black/60'
             )}
             onClick={onToggleFavorite}
-            aria-label={isFavorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+            disabled={isFavoriteStateError || isFavoriteStateLoading}
+            aria-label={
+              isFavoriteStateError
+                ? 'Não foi possível verificar favorito'
+                : isFavoriteStateLoading
+                  ? 'Verificando favorito'
+                  : isFavorited
+                    ? 'Remover dos favoritos'
+                    : 'Adicionar aos favoritos'
+            }
           >
             <Heart className={cn('h-5 w-5', isFavorited && 'fill-current')} aria-hidden="true" />
           </Button>
@@ -116,6 +165,21 @@ export function GastronomyDetailHeroSection({
           </Button>
         </div>
       </div>
+
+      {isFavoriteStateError ? (
+        <div className="absolute right-4 top-[4.5rem] z-20 flex items-center gap-2 rounded-full bg-black/60 py-1.5 pl-3 pr-1.5 text-xs text-white backdrop-blur-sm sm:right-6">
+          <span>Não foi possível verificar seu favorito</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 rounded-full bg-white/15 px-2.5 text-xs text-white hover:bg-white/25"
+            onClick={onRetryFavoriteState}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
 
       <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl">
@@ -165,12 +229,16 @@ export function GastronomyDetailHeroSection({
           ) : null}
 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/90 sm:text-sm">
-            <div className="flex items-center gap-1.5">
-              <Star className="h-4 w-4 fill-territory-sun text-territory-sun" aria-hidden="true" />
-              <span className="font-semibold">{averageRating}</span>
-              <span className="text-white/60">({business.total_reviews})</span>
-            </div>
-            <Separator orientation="vertical" className="hidden h-4 bg-white/30 sm:block" />
+            {ratingLabel ? (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <Star className="h-4 w-4 fill-territory-sun text-territory-sun" aria-hidden="true" />
+                  <span className="font-semibold">{ratingLabel}</span>
+                  {reviewsLabel ? <span className="text-white/60">{reviewsLabel}</span> : null}
+                </div>
+                <Separator orientation="vertical" className="hidden h-4 bg-white/30 sm:block" />
+              </>
+            ) : null}
             <div className="flex items-center gap-1.5">
               <MapPin className="h-4 w-4 text-white/70" aria-hidden="true" />
               <span>{neighborhoodName}</span>
@@ -180,14 +248,12 @@ export function GastronomyDetailHeroSection({
               <UtensilsCrossed className="h-4 w-4 text-white/70" aria-hidden="true" />
               <span>{cuisineLabel}</span>
             </div>
-            {profile.delivery_enabled ? (
+            {profile.delivery_enabled && deliveryTimeLabel ? (
               <>
                 <Separator orientation="vertical" className="hidden h-4 bg-white/30 sm:block" />
                 <div className="flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-white/70" aria-hidden="true" />
-                  <span>
-                    {profile.delivery_time_min ?? 20}-{profile.delivery_time_max ?? 40} min
-                  </span>
+                  <span>{deliveryTimeLabel}</span>
                 </div>
               </>
             ) : null}

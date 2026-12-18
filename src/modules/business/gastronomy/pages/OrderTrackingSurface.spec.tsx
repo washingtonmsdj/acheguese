@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -58,7 +58,6 @@ const baseOrder = {
   payment_status: "paid",
   change_for: null,
   notes: null,
-  internal_notes: null,
   estimated_preparation_time: 30,
   estimated_delivery_time: 20,
   scheduled_for: null,
@@ -115,6 +114,22 @@ describe("OrderTrackingSurface", () => {
     expect(screen.getAllByText("Na cozinha")).toHaveLength(2);
     expect(screen.getAllByText("Entrega manual pela loja")).toHaveLength(2);
     expect(screen.queryByTestId("ride-tracking-map")).not.toBeInTheDocument();
+  });
+
+  it("erro de tracking nao vira entrega manual: alerta com retry (onda 290A)", () => {
+    const refetch = vi.fn();
+    mockTracking({ error: new Error("network"), refetch });
+    renderSurface();
+
+    expect(
+      screen.getAllByText("Não foi possível carregar o acompanhamento da entrega."),
+    ).toHaveLength(2);
+    expect(screen.queryByText("Entrega manual pela loja")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText("Acompanhamento indisponível no momento").length,
+    ).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Tentar novamente" })[0]);
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it("exibe mapa e contato quando a entrega está ativa", () => {

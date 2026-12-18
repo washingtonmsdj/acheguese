@@ -185,7 +185,13 @@ async function syncApplicableItems(
 }
 
 export const MenuPromotionService = {
-  /** Lista do dono/admin do negocio: inclui inativas e fora da janela. */
+  /**
+   * Lista do dono/admin do negocio: inclui inativas e fora da janela.
+   * Nunca parcial silenciosa: promocao divergente, resposta sem linhas
+   * validas ou teto estourado viram erro (mesma postura do
+   * fetchPromotion) — o gestor nao pode concluir que uma promocao nao
+   * existe so porque ela sumiu da lista.
+   */
   async listByBusiness(
     businessId: string,
   ): Promise<ServiceResult<MenuPromotion[]>> {
@@ -195,20 +201,39 @@ export const MenuPromotionService = {
         .select(PROMOTION_SELECT)
         .eq("business_id", businessId)
         .order("valid_from", { ascending: false })
-        .limit(MENU_PROMOTION_MAX_LIST);
+        .order("id", { ascending: true })
+        // Sentinela MAX+1: sem ela, cortar no teto e indistinguivel
+        // de lista completa com exatamente MAX promocoes.
+        .limit(MENU_PROMOTION_MAX_LIST + 1);
       if (error) {
         logger.error("[MenuPromotionService] listByBusiness error", error);
         return { data: null, error: error.message ?? "Erro ao listar promocoes." };
       }
-      const rows = Array.isArray(data) ? data : [];
-      const mapped = rows
+      if (!Array.isArray(data)) {
+        logger.error("[MenuPromotionService] listByBusiness sem linhas", {
+          businessId,
+        });
+        return { data: null, error: "Erro ao listar promocoes." };
+      }
+      if (data.length > MENU_PROMOTION_MAX_LIST) {
+        return {
+          data: null,
+          error: `Limite de ${MENU_PROMOTION_MAX_LIST} promocoes por listagem excedido; exclua promocoes antigas para voltar a listar.`,
+        };
+      }
+      const mapped = data
         .map(mapMenuPromotionRow)
         .filter((promotion): promotion is MenuPromotion => promotion !== null);
-      if (mapped.length !== rows.length) {
+      if (mapped.length !== data.length) {
         logger.error(
-          "[MenuPromotionService] promocoes divergentes fora da lista",
-          { businessId, divergentes: rows.length - mapped.length },
+          "[MenuPromotionService] promocoes divergentes na lista",
+          { businessId, divergentes: data.length - mapped.length },
         );
+        return {
+          data: null,
+          error:
+            "Promocoes com escopo/itens divergentes; audite applicable_items antes de editar.",
+        };
       }
       return { data: mapped, error: null };
     } catch (err) {

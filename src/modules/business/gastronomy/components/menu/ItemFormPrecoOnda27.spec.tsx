@@ -63,7 +63,7 @@ describe("ItemForm — preço não informado não vira R$ 0 (onda 27)", () => {
     await user.type(screen.getByLabelText("Nome"), "Suco de laranja");
     await user.click(screen.getByRole("button", { name: /^Criar$/i }));
 
-    expect(await screen.findByText(/Informe o preço/i)).toBeTruthy();
+    expect(await screen.findByText(/Preço é obrigatório/i)).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -74,7 +74,7 @@ describe("ItemForm — preço não informado não vira R$ 0 (onda 27)", () => {
     await user.clear(screen.getByLabelText(/Preço \(R\$\)/i));
     await user.click(screen.getByRole("button", { name: /^Atualizar$/i }));
 
-    expect(await screen.findByText(/Informe o preço/i)).toBeTruthy();
+    expect(await screen.findByText(/Preço é obrigatório/i)).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

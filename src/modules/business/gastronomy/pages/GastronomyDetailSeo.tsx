@@ -2,6 +2,7 @@ import { Helmet } from "react-helmet-async";
 
 import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { isMenuItemSellable } from "@/core/business/services/menuItemAvailability";
 import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 
 import type { PublicGastronomySnapshot } from "@/core/business/types/publicSnapshots";
@@ -84,14 +85,14 @@ export function GastronomyDetailSeo({
       .filter(
         (category) =>
           category.is_available &&
-          category.items.some((item) => item.is_available),
+          category.items.some((item) => isMenuItemSellable(item)),
       )
       .map((category) => ({
         "@type": "MenuSection",
         name: category.name,
         description: category.description,
         hasMenuItem: category.items
-          .filter((item) => item.is_available)
+          .filter((item) => isMenuItemSellable(item))
           .map((item) => ({
             "@type": "MenuItem",
             name: item.name,

@@ -24,6 +24,15 @@ function makeMenuItem(
     metadata: {},
     created_at: "2026-04-08T00:00:00.000Z",
     updated_at: "2026-04-08T00:00:00.000Z",
+    category: {
+      id: "category-1",
+      menu_id: "menu-1",
+      name: "Pizzas",
+      display_order: 1,
+      is_available: true,
+      created_at: "2026-04-08T00:00:00.000Z",
+      updated_at: "2026-04-08T00:00:00.000Z",
+    },
     variants: [
       {
         id: "variant-large",

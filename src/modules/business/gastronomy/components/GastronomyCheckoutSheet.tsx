@@ -29,6 +29,7 @@ import {
   isStructuredDeliveryDestinationReady,
   normalizeFulfillmentMode,
   requiresDeliveryDestination as requiresDeliveryAddressForFulfillment,
+  resolveCheckoutOpeningGate,
   resolveCheckoutPaymentOptions,
   type GastronomyFulfillmentMode,
 } from "../checkout/checkoutRules";
@@ -40,7 +41,10 @@ import {
   CheckoutPaymentSelector,
   CheckoutTotalsSummary,
 } from "../checkout/CheckoutSections";
+import { DeliveryAreaService } from "@/core/business/services/GastronomyDeliveryAreaService";
 import type { OrderRecord } from "@/core/mobility/delivery/order/types";
+import { resolveEligibilityDeliveryFee } from "../checkout/eligibilityDeliveryFee";
+import { formatBrl } from "../utils/currency";
 import type { GastronomyBusiness } from "../types/gastronomy";
 import { GastronomyDeliveryDestinationPanel } from "./GastronomyDeliveryDestinationPanel";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
@@ -119,10 +123,23 @@ export function GastronomyCheckoutSheet({
       normalizeFulfillmentMode(business, current),
     );
   }, [business]);
-  const checkoutCart = useMemo(
-    () => applyFulfillmentToCart(cart, business, fulfillmentMode),
-    [business, cart, fulfillmentMode],
+  // Onda 292A: taxa autoritativa da area (elegibilidade), como a
+  // superficie em pagina ja aplica. Sem ela a folha cobrava a taxa
+  // generica do perfil mesmo com taxa de bairro diferente.
+  const [deliveryFeeOverride, setDeliveryFeeOverride] = useState<number | null>(
+    null,
   );
+  const checkoutCart = useMemo(() => {
+    const baseCart = applyFulfillmentToCart(cart, business, fulfillmentMode);
+    if (fulfillmentMode !== "delivery" || deliveryFeeOverride === null) {
+      return baseCart;
+    }
+    return {
+      ...baseCart,
+      delivery_fee: deliveryFeeOverride,
+      total: baseCart.subtotal + deliveryFeeOverride,
+    };
+  }, [business, cart, deliveryFeeOverride, fulfillmentMode]);
   const requiresDeliveryDestination =
     requiresDeliveryAddressForFulfillment(fulfillmentMode);
   const hasDeliveryDestination = Boolean(effectiveDeliveryDestination);
@@ -171,6 +188,12 @@ export function GastronomyCheckoutSheet({
     streetNumber,
   ]);
 
+  // Destino ou modo novos invalidam a taxa da area ja resolvida: ela
+  // pertencia ao bairro anterior, nao ao atual.
+  useEffect(() => {
+    setDeliveryFeeOverride(null);
+  }, [effectiveDeliveryDestination, fulfillmentMode]);
+
   const platformCourierUnavailable = isPlatformCourierUnavailableForCheckout(
     business,
     fulfillmentMode,
@@ -179,7 +202,9 @@ export function GastronomyCheckoutSheet({
     () => resolveCheckoutPaymentOptions(business, fulfillmentMode),
     [business, fulfillmentMode],
   );
+  const openingGate = resolveCheckoutOpeningGate(business);
   const isCheckoutDisabled = isCheckoutSubmitDisabled({
+    openingState: openingGate.state,
     hasCart,
     minimumOrderReached,
     isSubmitting,
@@ -190,11 +215,12 @@ export function GastronomyCheckoutSheet({
     hasDeliveryDestination,
     structuredDeliveryReady,
     cashChangeValid: isCashChangeForValid({ paymentMethod, cashChangeFor, total: checkoutCart.total }),
+    hasPaymentOption: paymentOptions.length > 0,
   });
 
   useEffect(() => {
     if (!paymentOptions.some((option) => option.value === paymentMethod)) {
-      setPaymentMethod(paymentOptions[0]?.value ?? "pix");
+      setPaymentMethod(paymentOptions[0]?.value ?? "");
     }
   }, [paymentMethod, paymentOptions]);
 
@@ -212,10 +238,76 @@ export function GastronomyCheckoutSheet({
   ]);
 
   const handleSubmit = async () => {
+    // Recheca na confirmacao: a loja pode fechar com a folha aberta.
+    const gateNow = resolveCheckoutOpeningGate(business);
+    if (!gateNow.canOrder) {
+      toast.error(gateNow.message ?? "Loja fechada agora.", {
+        position: "top-center",
+      });
+      return;
+    }
     try {
+      let submitCart = checkoutCart;
+
+      // Onda 292A: conferir a area antes de cobrar. Erro/inelegivel
+      // nao vira pedido; taxa da area diferente da exibida atualiza o
+      // total na tela e exige nova confirmacao (sem surpresa no valor).
+      if (
+        requiresDeliveryDestination &&
+        deliveryAddress?.neighborhood &&
+        deliveryAddress.city &&
+        deliveryAddress.state
+      ) {
+        const eligibilityResult = await DeliveryAreaService.checkEligibility(
+          business.business_data_id,
+          deliveryAddress.neighborhood,
+          deliveryAddress.city,
+          deliveryAddress.state,
+          checkoutCart.total,
+        );
+
+        if (eligibilityResult.error || !eligibilityResult.data) {
+          toast.error(
+            eligibilityResult.error ||
+              "Não foi possível validar a área de entrega agora.",
+          );
+          return;
+        }
+
+        if (!eligibilityResult.data.is_eligible) {
+          toast.error(
+            eligibilityResult.data.message ||
+              "Este endereço está fora da área de entrega deste estabelecimento.",
+          );
+          return;
+        }
+
+        const resolution = resolveEligibilityDeliveryFee(
+          checkoutCart,
+          eligibilityResult.data.delivery_fee,
+        );
+        if (!resolution) {
+          toast.error(
+            "Não foi possível confirmar a taxa de entrega da sua área. Tente novamente.",
+          );
+          return;
+        }
+
+        if (resolution.feeChanged) {
+          setDeliveryFeeOverride(resolution.cart.delivery_fee);
+          toast.error(
+            `A taxa de entrega da sua área é ${formatBrl(resolution.cart.delivery_fee)}. ` +
+              "Revise o total do pedido e confirme novamente.",
+          );
+          return;
+        }
+
+        submitCart = resolution.cart;
+      }
+
       const order = await checkout({
         business,
-        cart: checkoutCart,
+        cart: submitCart,
         fulfillment_mode: fulfillmentMode,
         payment_method: paymentMethod,
         notes: buildCheckoutOrderNotes({
@@ -343,6 +435,11 @@ export function GastronomyCheckoutSheet({
           />
         </div>
 
+        {openingGate.message ? (
+          <p role="alert" className="mt-6 text-sm font-medium text-destructive">
+            {openingGate.message}
+          </p>
+        ) : null}
         <SheetFooter className="mt-6">
           <Button
             type="button"

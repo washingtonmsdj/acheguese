@@ -372,6 +372,15 @@ export function CheckoutPaymentSelector({
           entrega ou retirada.
         </p>
       )}
+      {paymentOptions.length === 0 && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        >
+          Este estabelecimento não configurou formas de pagamento aceitas.
+          O pedido não pode ser concluído até a loja corrigir isso.
+        </p>
+      )}
       <div className="mt-3 grid gap-2">
         {paymentOptions.map((option) => {
           const Icon = checkoutPaymentIcons[option.value];

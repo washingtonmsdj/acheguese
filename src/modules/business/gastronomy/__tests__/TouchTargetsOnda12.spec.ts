@@ -39,7 +39,7 @@ const SWITCH_FILES: Record<string, number> = {
   [`${BASE}/components/menu/ItemCard.tsx`]: 1,
   [`${BASE}/components/menu/ItemFormFields.tsx`]: 1,
   [`${BASE}/components/menu/ItemFormMetadataFields.tsx`]: 6,
-  [`${BASE}/niches/pizzaria/components/PizzaAdminPanel.tsx`]: 8,
+  [`${BASE}/niches/pizzaria/components/PizzaAdminPanel.tsx`]: 11,
   [`${BASE}/pages/GastronomySetupPage.tsx`]: 3,
 };
 
@@ -47,7 +47,7 @@ const switchTags = (source: string) =>
   [...source.matchAll(/<Switch\b[\s\S]*?\/>/g)].map((m) => m[0]);
 
 describe("travas de fonte — Switch da gestão com área de toque de 44px (onda 12)", () => {
-  it("os 29 Switches da gestão têm a área de toque expandida (24px visuais + 10px + 10px)", () => {
+  it("os 32 Switches da gestão têm a área de toque expandida (24px visuais + 10px + 10px)", () => {
     let total = 0;
     for (const [file, expected] of Object.entries(SWITCH_FILES)) {
       const tags = switchTags(read(file));
@@ -57,7 +57,7 @@ describe("travas de fonte — Switch da gestão com área de toque de 44px (onda
       }
       total += tags.length;
     }
-    expect(total).toBe(29);
+    expect(total).toBe(32);
   });
 
   it("o visual do Switch do design system não mudou (trilho segue h-6 w-11, thumb h-5 w-5)", () => {

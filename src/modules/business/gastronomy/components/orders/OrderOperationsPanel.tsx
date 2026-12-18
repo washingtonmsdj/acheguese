@@ -175,6 +175,7 @@ export function OrderOperationsPanel({
     optimisticOrder.payment_status === "not_applicable";
   const canConfirmPayment =
     canOperate &&
+    optimisticOrder.status !== "cancelled" &&
     (optimisticOrder.payment_method === "pix" ||
       optimisticOrder.payment_method === "payment_link") &&
     canConfirmPaymentByStatus;

@@ -67,7 +67,6 @@ describe('OrderDetailsPage', () => {
         delivery_area_id: null,
         change_for: null,
         notes: null,
-        internal_notes: null,
         estimated_preparation_time: null,
         estimated_delivery_time: null,
         scheduled_for: null,
@@ -101,8 +100,6 @@ describe('OrderDetailsPage', () => {
       isRealtimeConnected: true,
       error: null,
       refetch: vi.fn(),
-      updateNotes: vi.fn(),
-      isUpdatingNotes: false,
     } as never);
   });
 

@@ -36,7 +36,7 @@ describe("gastronomy onboarding hardening", () => {
     expect(pizzaAdminService).toContain("resolveGastronomyBusinessId");
   });
 
-  it("continues setup navigation after non-fatal bootstrap warnings", () => {
+  it("keeps setup open after partial bootstrap so the manager can save again", () => {
     const setupHook = read(
       "src/modules/business/gastronomy/hooks/useGastronomySetup.ts",
     );
@@ -48,7 +48,10 @@ describe("gastronomy onboarding hardening", () => {
       "toast.warning(getFriendlyErrorMessage(result.error));",
     );
     expect(setupHook).toContain(
-      "return Boolean(result.data) || !result.error;",
+      "toast.warning(getFriendlyErrorMessage(result.error));",
+    );
+    expect(setupHook).toContain(
+      "return Boolean(result.data) && !result.error;",
     );
     expect(setupPage).toContain("const saved = await save({");
     expect(setupPage).toContain("if (saved) {");

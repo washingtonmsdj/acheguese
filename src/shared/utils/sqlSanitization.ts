@@ -77,6 +77,34 @@ export function buildSafeOrILikeFilter(
 }
 
 /**
+ * Um filtro .or() por termo da busca (AND entre termos, OR entre
+ * colunas/variantes): "pizza calabresa" acha "Pizza de calabresa" sem
+ * exigir substring contígua, e cada termo carrega a variante
+ * insensível a acento de buildSafeOrILikeFilter. Termos repetidos
+ * (caixa ignorada) e além do teto são descartados; busca só com
+ * separadores devolve [] (nenhum filtro inventado).
+ */
+export function buildSafeOrILikeFilters(
+  columns: readonly string[],
+  input: string | null | undefined,
+): string[] {
+  if (!input || columns.length === 0) return [];
+
+  const seen = new Set<string>();
+  const filters: string[] = [];
+  for (const rawTerm of input.split(/\s+/)) {
+    const term = sanitizeForILike(rawTerm);
+    const key = term.toLocaleLowerCase();
+    if (!term || seen.has(key)) continue;
+    seen.add(key);
+    const filter = buildSafeOrILikeFilter(columns, term);
+    if (filter) filters.push(filter);
+    if (filters.length >= 6) break;
+  }
+  return filters;
+}
+
+/**
  * Sanitiza array de strings para uso em queries
  * 
  * @param inputs - Array de strings a serem sanitizadas

@@ -67,7 +67,9 @@ describe("motion SSOT", () => {
     }
     expect(offenders).toEqual([]);
     // 3 motion-table + 40 literais na escala + 21 expressiva; so sobe.
-    expect(consumers).toBeGreaterThanOrEqual(64);
+    // -1: SearchBar da landing gastronomia deletado (componente morto,
+    // sem consumidor) nas ondas 276-310.
+    expect(consumers).toBeGreaterThanOrEqual(63);
   });
 
   it("keeps the expressive scale at the exact migrated values", () => {

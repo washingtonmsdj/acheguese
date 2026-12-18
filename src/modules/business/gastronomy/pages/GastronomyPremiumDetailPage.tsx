@@ -27,6 +27,7 @@ import { Input } from '@/shared/components/ui/input';
 import { Separator } from '@/shared/components/ui/separator';
 import { Textarea } from '@/shared/components/ui/textarea';
 import { PLATFORM_BRAND } from '@/shared/config/brand';
+import { GastronomyDetailLoadError } from './GastronomyDetailStates';
 import { GastronomyShareDialog, MenuItemDetailDrawer, StickyOrderBar } from '../components';
 import {
   useActivePromotions,
@@ -37,11 +38,18 @@ import {
   useMenusByBusiness,
 } from '../hooks';
 import { getCuisineLabel } from '../constants';
-import type { MenuItemWithRelations } from '../types';
+import { isMenuItemOrderable, orderableMenuCategories, type MenuItemWithRelations } from '../types';
 import { formatBrl } from '../utils/currency';
+import { deliveryTimeLabel, ratingLabel } from '../utils/storeSignals';
 import { getRecordValue, setRecordValue } from '@/shared/utils/recordLookup';
 import { isLaunchSurfaceEnabled } from '@/app/config/launchScope';
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
+import {
+  isMenuItemSellable,
+  isMenuItemSoldOut,
+} from '@/core/business/services/menuItemAvailability';
+import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from '@/shared/utils/friendlyError';
 
 type SortMode = 'mais-pedidos' | 'menor-preco' | 'maior-preco';
 
@@ -63,13 +71,22 @@ export default function GastronomyPremiumDetailPage() {
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
   const [orderNotes, setOrderNotes] = useState('');
 
-  const { data: business, isLoading: isLoadingBusiness } = useGastronomyDetail({
+  const {
+    data: business,
+    isLoading: isLoadingBusiness,
+    isError: hasBusinessError,
+    refetch: refetchBusiness,
+  } = useGastronomyDetail({
     state,
     city,
     district,
     slug,
   });
-  const { data: businessMenus } = useMenusByBusiness(business?.business_data_id);
+  const {
+    data: businessMenus,
+    isError: menusError,
+    refetch: refetchMenus,
+  } = useMenusByBusiness(business?.business_data_id);
   const { data: promotions = [] } = useActivePromotions(
     business?.business_data_id,
     showCoupons,
@@ -91,10 +108,13 @@ export default function GastronomyPremiumDetailPage() {
     minimumOrderRemaining,
   } = useGastronomyCart(business);
 
-  const sortedCategories = useMemo(() => {
-    if (!menu) return [];
-    return [...menu.categories].sort((a, b) => a.display_order - b.display_order);
-  }, [menu]);
+  const sortedCategories = useMemo(
+    () =>
+      orderableMenuCategories(menu).sort(
+        (a, b) => a.display_order - b.display_order,
+      ),
+    [menu],
+  );
 
   useEffect(() => {
     if (!sortedCategories.length) {
@@ -174,19 +194,36 @@ export default function GastronomyPremiumDetailPage() {
   };
 
   const handleQuickAdd = (item: MenuItemWithRelations) => {
-    if (!business || !profile || !item.is_available) return;
+    if (!business || !profile || !isMenuItemSellable(item) || !isMenuItemOrderable(item, activeCategoryData)) return;
 
-    addItem({
-      business_id: business.business_data_id,
-      delivery_fee: profile.delivery_fee ?? 0,
-      item_input: {
-        item,
-        quantity: quantityFor(item.id),
-      },
-    });
+    try {
+      addItem({
+        business_id: business.business_data_id,
+        delivery_fee: profile.delivery_fee ?? 0,
+        item_input: {
+          item,
+          category: activeCategoryData,
+          quantity: quantityFor(item.id),
+        },
+      });
+    } catch (error) {
+      toast.error(
+        getFriendlyErrorMessage(error, 'Não foi possível adicionar o item ao carrinho.'),
+      );
+    }
   };
 
   if (!business && !isLoadingBusiness) {
+    // Erro != nao encontrada (onda 306A): falha de leitura tem retry proprio.
+    if (hasBusinessError) {
+      return (
+        <GastronomyDetailLoadError
+          homeUrl={gastronomyHomeUrl}
+          onRetry={() => void refetchBusiness()}
+        />
+      );
+    }
+
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
         <h1 className="text-2xl font-semibold">Loja premium não encontrada</h1>
@@ -230,7 +267,11 @@ export default function GastronomyPremiumDetailPage() {
 
   const cuisineLabel = getCuisineLabel(profile.cuisine_type);
   const neighborhoodName = business.location?.name || 'Região não informada';
-  const averageRating = business.rating.toFixed(1);
+  const averageRating = ratingLabel(business.rating);
+  const deliveryTime = deliveryTimeLabel(
+    profile.delivery_time_min,
+    profile.delivery_time_max,
+  );
   const cartItems = cart?.items ?? [];
   const subtotal = cart?.subtotal ?? 0;
   const deliveryFee = cart?.delivery_fee ?? 0;
@@ -328,18 +369,22 @@ export default function GastronomyPremiumDetailPage() {
                   suas conversões.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2 text-sm text-zinc-300">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    {averageRating}
-                  </span>
+                  {averageRating ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {averageRating}
+                    </span>
+                  ) : null}
                   <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1">
                     <MapPin className="h-3.5 w-3.5" />
                     {neighborhoodName}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1">
-                    <Truck className="h-3.5 w-3.5" />
-                    {profile.delivery_time_min ?? 20}-{profile.delivery_time_max ?? 40} min
-                  </span>
+                  {deliveryTime ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1">
+                      <Truck className="h-3.5 w-3.5" />
+                      {deliveryTime}
+                    </span>
+                  ) : null}
                   <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1">
                     {cuisineLabel}
                   </span>
@@ -367,6 +412,16 @@ export default function GastronomyPremiumDetailPage() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h2 className="text-lg font-semibold">Área de cardápio</h2>
                 {(isLoadingBusiness || isLoadingMenu) && <Badge variant="outline">Carregando</Badge>}
+                {menusError && (
+                  <span className="flex items-center gap-2" role="alert">
+                    <span className="text-sm text-muted-foreground">
+                      Não foi possível carregar o cardápio agora.
+                    </span>
+                    <Button variant="outline" size="sm" onClick={() => void refetchMenus()}>
+                      Tentar novamente
+                    </Button>
+                  </span>
+                )}
               </div>
 
               <div className="mt-4 flex flex-col gap-3 md:flex-row">
@@ -374,7 +429,8 @@ export default function GastronomyPremiumDetailPage() {
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     placeholder="Buscar pratos, bebidas e combos"
-                    className="pl-9"
+                    aria-label="Buscar no cardápio"
+                    className="h-11 pl-9"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
@@ -473,7 +529,7 @@ export default function GastronomyPremiumDetailPage() {
                 <article
                   key={item.id}
                   className={`overflow-hidden rounded-2xl border bg-card transition ${
-                    item.is_available ? 'hover:shadow-lg' : 'opacity-60'
+                    isMenuItemSellable(item) ? 'hover:shadow-lg' : 'opacity-60'
                   }`}
                 >
                   <div
@@ -502,6 +558,11 @@ export default function GastronomyPremiumDetailPage() {
                       )}
                       {!item.is_featured && (
                         <Badge variant="secondary">Premium</Badge>
+                      )}
+                      {isMenuItemSoldOut(item) && (
+                        <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">
+                          Esgotado
+                        </Badge>
                       )}
                     </div>
                   </div>
@@ -550,7 +611,7 @@ export default function GastronomyPremiumDetailPage() {
                           size="icon"
                           className="h-8 w-8 rounded-none"
                           onClick={() => updateQuantity(item.id, quantityFor(item.id) - 1)}
-                          disabled={!item.is_available}
+                          disabled={!isMenuItemSellable(item)}
                           aria-label={`Diminuir quantidade de ${item.name}`}
                         >
                           <Minus className="h-3.5 w-3.5" />
@@ -561,7 +622,7 @@ export default function GastronomyPremiumDetailPage() {
                           size="icon"
                           className="h-8 w-8 rounded-none"
                           onClick={() => updateQuantity(item.id, quantityFor(item.id) + 1)}
-                          disabled={!item.is_available}
+                          disabled={!isMenuItemSellable(item)}
                           aria-label={`Aumentar quantidade de ${item.name}`}
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -572,9 +633,9 @@ export default function GastronomyPremiumDetailPage() {
                     <Button
                       className="w-full bg-[hsl(var(--warning))] text-[hsl(var(--warning-foreground))] hover:brightness-95"
                       onClick={() => handleQuickAdd(item)}
-                      disabled={!item.is_available}
+                      disabled={!isMenuItemSellable(item)}
                     >
-                      Adicionar
+                      {isMenuItemSoldOut(item) ? 'Esgotado' : 'Adicionar'}
                     </Button>
                   </div>
                 </article>

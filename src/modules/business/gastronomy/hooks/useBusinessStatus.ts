@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BusinessHoursService } from '@/core/business';
 
 export function useBusinessStatus(businessId: string) {
-  const { data: status, isLoading, error } = useQuery({
+  const { data: status, isLoading, error, refetch } = useQuery({
     queryKey: ['business-status', businessId],
     queryFn: async () => {
       const result = await BusinessHoursService.getStatus(businessId);
@@ -25,5 +25,6 @@ export function useBusinessStatus(businessId: string) {
     nextOpening: status?.nextOpening ?? null,
     isLoading,
     error,
+    refetch,
   };
 }

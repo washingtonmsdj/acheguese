@@ -64,8 +64,8 @@ export function CategoryForm({
     },
   });
 
-  // Form montado sempre (open controlado pelo pai): ao abrir, sincroniza
-  // com a categoria alvo p/ nao editar/salvar estado velho de outra abertura.
+  // O formulario fica montado com a pagina: sem reset na abertura, editar
+  // outra categoria mostrava valores vazios/antigos e salvava por cima.
   useEffect(() => {
     if (open) {
       form.reset({
@@ -78,9 +78,12 @@ export function CategoryForm({
   }, [open, category?.id]);
 
   const handleSubmit = async (values: CategoryFormValues) => {
-    // So limpa apos sucesso (I-E5), como o ItemForm; falha preserva valores.
+    // So fecha/limpa apos sucesso confirmado; em erro mantem o digitado.
     const shouldReset = await onSubmit(values);
-    if (shouldReset !== false) form.reset();
+    if (shouldReset !== false) {
+      form.reset();
+      onClose();
+    }
   };
 
   return (
