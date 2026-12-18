@@ -40,10 +40,10 @@ function cleanCents(value: number): number | null {
   return Number.isFinite(value) ? Math.round(value) : null;
 }
 
-/** Preco de tela: base negativa/nao-finita e dado sujo, nao item gratis. null = a confirmar. */
+/** Preco de tela: base <=0/nao-finita e dado sujo, nao item gratis (mesma regra da ponte do motor, O13). null = a confirmar. Opcao pode custar 0 (sem acrescimo); item gratis explicito exige marcador proprio. */
 export function safePriceCents(value: number): number | null {
   const cents = cleanCents(value);
-  return cents !== null && cents >= 0 ? cents : null;
+  return cents !== null && cents > 0 ? cents : null;
 }
 
 /** Taxa de tela: negativa/nao-finita vira "a combinar" (null), nunca desconto nem NaN. */
@@ -68,6 +68,14 @@ export function safeMinOrderCents(value: number | undefined): number | null {
 export function itemUnitCents(item: MenuItem, picks: Picks): number | null {
   const baseCents = safePriceCents(item.priceCents);
   if (baseCents === null) return null;
+  // Mesma regra da sacola (validatePicks/resolveLine): grupo que nao existe
+  // mais ou opcao repetida nao pode ser ignorado nem cobrar duas vezes na
+  // folha. Min/max ficam de fora: a folha mostra o total antes de escolher.
+  const groups = item.groups ?? [];
+  for (const [groupId, ids] of Object.entries(picks)) {
+    if (!Array.isArray(ids) || new Set(ids).size !== ids.length) return null;
+    if (ids.length > 0 && !groups.some((g) => g.id === groupId)) return null;
+  }
   let extra = 0;
   for (const g of item.groups ?? []) {
     for (const id of picks[g.id] ?? []) {
@@ -152,7 +160,7 @@ export function resolveLine(menu: PlaceMenu, line: CartLine): ResolvedLine | nul
   if (!item) return null;
   const qty = cleanQty(line.qty);
   if (qty <= 0) return null;
-  // Preco vem do cardapio/motor: base negativa ou nao-finita e dado sujo,
+  // Preco vem do cardapio/motor: base <=0 ou nao-finita e dado sujo,
   // nao item gratis. Ajuste de variante pode ser negativo (mais barata),
   // mas o unitario nunca fica abaixo de zero.
   const baseCents = safePriceCents(item.priceCents);

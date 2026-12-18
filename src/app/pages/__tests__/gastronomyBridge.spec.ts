@@ -84,6 +84,48 @@ describe("ponte portal ↔ motor de Gastronomia", () => {
     expect(engineToPlaceMenu(bundle, []).sections).toEqual([]);
   });
 
+  it("seção só com itens indisponíveis não sobrevive vazia (O12.2-1)", () => {
+    const bundle = placeMenuToEngine("b", MENU);
+    for (const item of bundle.menu.categories[0].items) item.is_available = false;
+    expect(engineToPlaceMenu(bundle, []).sections).toEqual([]);
+  });
+
+  it("portalGroups com priceCents corrompido cai para reconstrução (O12.2-2)", () => {
+    for (const bad of [-1, 1.5, "400", Number.NaN]) {
+      const bundle = placeMenuToEngine("b", MENU);
+      const meta = bundle.menu.categories[0].items[0].metadata as {
+        portalGroups: { options: { priceCents: unknown }[] }[];
+      };
+      meta.portalGroups[0].options[1].priceCents = bad;
+      const groups = engineToPlaceMenu(bundle, []).sections[0].items[0].groups ?? [];
+      // Reconstruído de variantes/adicionais, nunca o valor corrompido.
+      expect(groups.map((g) => g.title)).toEqual(["Opção", "Adicionais"]);
+      expect(groups[0].options.map((o) => o.priceCents)).toEqual([0, 400]);
+    }
+  });
+
+  it("opção indisponível no motor sai do portalGroups; obrigatório vazio derruba o item (O12.2-2)", () => {
+    const bundle = placeMenuToEngine("b", MENU);
+    bundle.menu.categories[0].items[0].addons![0].is_available = false;
+    const item = engineToPlaceMenu(bundle, []).sections[0].items[0];
+    expect(item.groups?.map((g) => g.id)).toEqual(["tam"]);
+
+    const bundle2 = placeMenuToEngine("b", MENU);
+    for (const v of bundle2.menu.categories[0].items[0].variants!) v.is_available = false;
+    expect(engineToPlaceMenu(bundle2, []).sections[0].items.map((i) => i.id)).toEqual(["p2"]);
+  });
+
+  it("preço zero ou negativo não vira item vendável (O12.2-3)", () => {
+    for (const bad of [0, -5]) {
+      const bundle = placeMenuToEngine("b", MENU);
+      bundle.menu.categories[0].items[0].base_price = bad;
+      expect(engineToPlaceMenu(bundle, []).sections[0].items.map((i) => i.id)).toEqual(["p2"]);
+    }
+    const bundle = placeMenuToEngine("b", MENU);
+    for (const item of bundle.menu.categories[0].items) item.base_price = 0;
+    expect(engineToPlaceMenu(bundle, []).sections).toEqual([]);
+  });
+
   it("modos de atendimento têm correspondência no motor", () => {
     expect(FULFILLMENT_TO_ENGINE).toEqual({ entrega: "delivery", retirada: "takeout" });
   });

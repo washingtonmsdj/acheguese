@@ -19,6 +19,12 @@ import {
   isValidMenuPrice,
   isValidPriceAdjustment,
 } from './menuMoney';
+import {
+  validateMenuAddonNumbers,
+  validateMenuItemMetadataNumbers,
+  validateMenuItemNumbers,
+  validateMenuVariationNumbers,
+} from './menuItemNumbers';
 
 function mapMenuVariation(row: LooseRow): MenuItemVariation {
   return {
@@ -848,6 +854,13 @@ export const MenuService = {
     provenance?: DataProvenance;
   }): Promise<ServiceResult<MenuItem>> {
     try {
+      // Portao numerico SSOT antes de qualquer ida ao banco (onda 16):
+      // preco/preparo/metadata invalidos nem consultam plano/categoria.
+      const numbersError =
+        validateMenuItemNumbers(input, { priceRequired: true }) ??
+        validateMenuItemMetadataNumbers(input);
+      if (numbersError) return { data: null, error: numbersError };
+
       const context = await getPlanContextByMenuId(input.menu_id);
       const contextCheck = requirePlanContext(context);
       if (contextCheck.error) return { data: null, error: contextCheck.error };
@@ -949,6 +962,11 @@ export const MenuService = {
     input: Partial<Omit<MenuItem, 'id' | 'menu_id' | 'created_at' | 'updated_at'>>
   ): Promise<ServiceResult<MenuItem>> {
     try {
+      const numbersError =
+        validateMenuItemNumbers(input, { priceRequired: false }) ??
+        validateMenuItemMetadataNumbers(input);
+      if (numbersError) return { data: null, error: numbersError };
+
       const item = await resolveItem(itemId);
       if (!item) {
         return { data: null, error: 'Item não encontrado.' };
@@ -1126,6 +1144,9 @@ export const MenuService = {
     price_adjustment: number;
   }): Promise<ServiceResult<MenuItemVariation>> {
     try {
+      const numbersError = validateMenuVariationNumbers(input);
+      if (numbersError) return { data: null, error: numbersError };
+
       const context = await getPlanContextByItemId(input.item_id);
       const contextCheck = requirePlanContext(context);
       if (contextCheck.error) return { data: null, error: contextCheck.error };
@@ -1222,6 +1243,9 @@ export const MenuService = {
     max_quantity?: number;
   }): Promise<ServiceResult<MenuItemAddon>> {
     try {
+      const numbersError = validateMenuAddonNumbers(input);
+      if (numbersError) return { data: null, error: numbersError };
+
       const context = await getPlanContextByItemId(input.item_id);
       const contextCheck = requirePlanContext(context);
       if (contextCheck.error) return { data: null, error: contextCheck.error };

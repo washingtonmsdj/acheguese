@@ -28,7 +28,7 @@ export type FoodPlace = TerritoryBusiness & {
  * Ãcone de linha, nome curto e culinária do motor (`CuisineType`) de cada tipo de comida.
  * Ã‰ a ponte única entre as categorias do portal e a taxonomia de Gastronomia do site.
  */
-export const FOOD_KINDS: Record<string, { icon: string; short: string; cuisine: CuisineType }> = {
+export const FOOD_KINDS = {
   Pizzaria: { icon: "M4 20 12 3l8 17zM9.5 14h.01M14 13h.01M12 9h.01M6 16c4 1.5 8 1.5 12 0", short: "Pizza", cuisine: "pizzaria" },
   "Restaurante e marmita": { icon: "M7 3v8a2 2 0 0 0 2 2v8M11 3v8M15 3c2 0 3 2 3 5s-1 5-3 5v8", short: "Restaurante", cuisine: "regional" },
   "Lanchonete e hambúrguer": { icon: "M4 10a8 5 0 0 1 16 0zM3 14h18M5 18h14a1 1 0 0 0 1-1v-1H4v1a1 1 0 0 0 1 1z", short: "Lanches", cuisine: "lanchonete" },
@@ -40,16 +40,49 @@ export const FOOD_KINDS: Record<string, { icon: string; short: string; cuisine: 
   "Doceria e confeitaria": { icon: "M6 11h12l-1.5 9h-9zM6 11a6 6 0 0 1 12 0M12 5V3", short: "Doces", cuisine: "doceria" },
   "Comida japonesa": { icon: "M4 15a8 3 0 0 0 16 0v-3a8 3 0 0 0-16 0zM4 12a8 3 0 0 0 16 0M17 3 9 11M21 4l-9 8", short: "Japonesa", cuisine: "japonesa" },
   Outros: { icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", short: "Outros", cuisine: "outros" },
-};
+} as const satisfies Record<string, { icon: string; short: string; cuisine: CuisineType }>;
 
-const FOOD_KIND_BY_NORMALIZED = new Map(
-  Object.entries(FOOD_KINDS).map(([key, kind]) => [normalizeText(key), kind]),
+/** Valor de um tipo do portal; `cuisine` fica na união exata dos tipos acima. */
+export type FoodKind = (typeof FOOD_KINDS)[keyof typeof FOOD_KINDS];
+/** Culinárias que o portal realmente usa (subconjunto de `CuisineType`). */
+export type FoodKindCuisine = FoodKind["cuisine"];
+/** Categoria canônica do portal (chave de `FOOD_KINDS`). */
+export type FoodCategory = keyof typeof FOOD_KINDS;
+
+const FOOD_KIND_BY_NORMALIZED = new Map<string, readonly [FoodCategory, FoodKind]>(
+  (Object.entries(FOOD_KINDS) as [FoodCategory, FoodKind][]).map(([key, kind]) => [
+    normalizeText(key),
+    [key, kind] as const,
+  ]),
 );
 
-export function foodKind(category: string) {
+/**
+ * Categoria canônica de um lugar: variante de acento/caixa/espaço da base
+ * ("cafe e padaria") é a mesma categoria que ícone, nome, capa e `cuisine`
+ * já resolviam via `foodKind`. Fora da taxonomia fechada, é "Outros" —
+ * categoria nova entra em `FOOD_KINDS` (e ganha capa), não vira chip solto
+ * com o rótulo "Outros" duplicado.
+ */
+export function canonicalFoodCategory(category: string): FoodCategory {
+  return FOOD_KIND_BY_NORMALIZED.get(normalizeText(category))?.[0] ?? "Outros";
+}
+
+/**
+ * Categoria canônica se o valor é um tipo conhecido, senão `null`.
+ * Para o parâmetro `?tipo=` da URL: tipo desconhecido não é dado de lugar,
+ * então não é reinterpretado como "Outros" — nenhum chip acende e o filtro
+ * não casa nada, em vez de mostrar outro conjunto como se fosse o pedido.
+ */
+export function knownFoodCategory(category: string): FoodCategory | null {
+  return FOOD_KIND_BY_NORMALIZED.get(normalizeText(category))?.[0] ?? null;
+}
+
+export function foodKind(category: string): FoodKind {
   // Categoria da base pode vir com acento/caixa diferentes da chave do mapa:
   // sem normalizar, Lanches/Cafe/Acai/Acaraje caiam todos em "Outros".
-  return FOOD_KINDS[category] ?? FOOD_KIND_BY_NORMALIZED.get(normalizeText(category)) ?? FOOD_KINDS.Outros;
+  // Quem deriva algo da categoria (capa, ícone, nome) passa por aqui:
+  // indexar um mapa irmão pela string crua recria a divergência.
+  return FOOD_KINDS[canonicalFoodCategory(category)];
 }
 
 /* â”€â”€ localização â”€â”€ */
@@ -152,18 +185,45 @@ export function slugify(text: string): string {
 }
 
 const BASE_PLACES = BUSINESSES.filter((b) => b.group === "comer");
-const SLUG_COUNT = new Map<string, number>();
-BASE_PLACES.forEach((b) => SLUG_COUNT.set(slugify(b.name), (SLUG_COUNT.get(slugify(b.name)) ?? 0) + 1));
 
 /** Segmentos que o motor usa em /gastronomia/<segmento> (favoritos, pedidos): nunca viram slug de lugar. */
 const RESERVED_SLUGS: ReadonlySet<string> = new Set(Object.values(GASTRONOMY_PUBLIC_ROUTE_SEGMENTS));
 
-export const FOOD_PLACES: FoodPlace[] = BASE_PLACES.map((b) => {
-  const base = slugify(b.name) || `lugar-${b.id}`;
-  const clash = (SLUG_COUNT.get(slugify(b.name)) ?? 0) > 1 || RESERVED_SLUGS.has(base);
+/**
+ * Slug de cada lugar, na mesma ordem da entrada — identidade da URL do
+ * detalhe (`findPlaceBySlug`), então unicidade é garantia, não sorte da
+ * base atual. Nome repetido ou segmento reservado ganha sufixo `-<id>`,
+ * mas esse sufixo pode colidir com o slug natural de outro lugar
+ * ("Pizza" id 5 duplicado e "Pizza 5" nascem os dois "pizza-5"): sem o
+ * desempate final, dois lugares dividem a URL e o detalhe — cardápio e
+ * WhatsApp — resolve sempre para o primeiro. Quem já tinha slug único
+ * mantém o mesmo (link estável); só a colisão ganha sufixo novo.
+ */
+export function assignFoodSlugs(
+  places: readonly { id: number; name: string }[],
+): string[] {
+  const counts = new Map<string, number>();
+  places.forEach((b) =>
+    counts.set(slugify(b.name), (counts.get(slugify(b.name)) ?? 0) + 1),
+  );
+  const used = new Set<string>(RESERVED_SLUGS);
+  return places.map((b) => {
+    const base = slugify(b.name) || `lugar-${b.id}`;
+    const clash = (counts.get(slugify(b.name)) ?? 0) > 1 || RESERVED_SLUGS.has(base);
+    const candidate = clash ? `${base}-${b.id}` : base;
+    let slug = candidate;
+    for (let n = 2; used.has(slug); n += 1) slug = `${candidate}-${n}`;
+    used.add(slug);
+    return slug;
+  });
+}
+
+const BASE_SLUGS = assignFoodSlugs(BASE_PLACES);
+
+export const FOOD_PLACES: FoodPlace[] = BASE_PLACES.map((b, i) => {
   return {
     ...b,
-    slug: clash ? `${base}-${b.id}` : base,
+    slug: BASE_SLUGS[i],
     cuisine: foodKind(b.category).cuisine,
     hoodLabel: HOOD_LABELS[b.hood],
     whatsapp: b.phone ? whatsappNumber(b.phone) : null,
@@ -192,7 +252,13 @@ const DEMO_PLACE: FoodPlace | null = import.meta.env.DEV
   : null;
 
 export function findPlaceBySlug(slug: string): FoodPlace | null {
-  return FOOD_PLACES.find((p) => p.slug === slug) ?? (DEMO_PLACE && DEMO_PLACE.slug === slug ? DEMO_PLACE : null);
+  // Slug é identidade da URL, não string crua: link compartilhado em caixa
+  // alta (ou com acento/espaço) é o mesmo lugar, não um 404. `slugify` é a
+  // forma canônica que `assignFoodSlugs` atribui; desconhecido segue null
+  // e segmento reservado nunca vira lugar.
+  const canonical = slugify(slug);
+  if (!canonical) return null;
+  return FOOD_PLACES.find((p) => p.slug === canonical) ?? (DEMO_PLACE && DEMO_PLACE.slug === canonical ? DEMO_PLACE : null);
 }
 
 export function findPlaceById(id: number): FoodPlace | null {
@@ -219,19 +285,52 @@ export function formatDateBR(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
-/** Tipos presentes no catálogo, do mais comum para o menos comum. */
-export const FOOD_CATEGORIES: { category: string; count: number }[] = (() => {
-  const counts = new Map<string, number>();
-  FOOD_PLACES.forEach((p) => counts.set(p.category, (counts.get(p.category) ?? 0) + 1));
+/**
+ * Tipos presentes, do mais comum para o menos comum, contados pela
+ * categoria canônica: contar pela string crua dividia o mesmo tipo em
+ * chips duplicados (mesmo ícone/rótulo) quando a base trazia variante.
+ */
+export function foodCategoriesOf(
+  places: readonly Pick<FoodPlace, "category">[],
+): { category: FoodCategory; count: number }[] {
+  const counts = new Map<FoodCategory, number>();
+  places.forEach((p) => {
+    const category = canonicalFoodCategory(p.category);
+    counts.set(category, (counts.get(category) ?? 0) + 1);
+  });
   return [...counts.entries()]
     .map(([category, count]) => ({ category, count }))
     .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category, "pt-BR"));
-})();
+}
+
+export const FOOD_CATEGORIES = foodCategoriesOf(FOOD_PLACES);
 
 export const FOOD_HOODS: HoodSlug[] = (() => {
   const set = new Set(FOOD_PLACES.map((p) => p.hood));
   return (Object.keys(HOOD_LABELS) as HoodSlug[]).filter((h) => set.has(h));
 })();
+
+const FOOD_HOOD_BY_NORMALIZED = new Map<string, HoodSlug>();
+for (const [slug, label] of Object.entries(HOOD_LABELS) as [HoodSlug, string][]) {
+  // Slug e rótulo são a mesma identidade: "nordeste-de-amaralina",
+  // "NORDESTE DE AMARALINA" e "Nordeste de Amaralina" são o mesmo bairro.
+  const key = (value: string) =>
+    normalizeText(value).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  FOOD_HOOD_BY_NORMALIZED.set(key(slug), slug);
+  FOOD_HOOD_BY_NORMALIZED.set(key(label), slug);
+}
+
+/**
+ * Bairro canônico se o valor é um bairro conhecido (slug ou rótulo, em
+ * qualquer caixa/acento), senão `null`. Para o parâmetro `?bairro=` da URL,
+ * no mesmo contrato de `knownFoodCategory`: bairro desconhecido não é
+ * reinterpretado como "todos" — nenhum chip acende e o filtro não casa
+ * nada, em vez de mostrar outro conjunto como se fosse o pedido.
+ */
+export function knownFoodHood(hood: string): HoodSlug | null {
+  const key = normalizeText(hood).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  return FOOD_HOOD_BY_NORMALIZED.get(key) ?? null;
+}
 
 export type FoodSort = "az" | "bairro" | "perto";
 
@@ -242,9 +341,18 @@ export function filterFood(
   },
 ): FoodPlace[] {
   const terms = normalizeText(q).split(/\s+/).filter(Boolean);
+  // Tipo do filtro também resolve pela identidade canônica: comparar a
+  // string crua escondia o lugar cuja categoria vinha como variante, e um
+  // `?tipo=` sem acento voltava vazio. Desconhecido não casa nada (ver
+  // `knownFoodCategory`), nunca vira "Outros" calado.
+  const kindCategory = kind ? knownFoodCategory(kind) : null;
+  // Bairro do filtro também resolve pela identidade: comparar o slug cru
+  // voltava vazio para `?bairro=` em caixa alta ou pelo rótulo. Desconhecido
+  // não casa nada (ver `knownFoodHood`), nunca vira "todos" calado.
+  const hoodSlug = hood ? knownFoodHood(hood) : null;
   const out = places.filter((p) => {
-    if (kind && p.category !== kind) return false;
-    if (hood && p.hood !== hood) return false;
+    if (kind && canonicalFoodCategory(p.category) !== kindCategory) return false;
+    if (hood && p.hood !== hoodSlug) return false;
     if (onlyWhats && !p.whatsapp) return false;
     if (onlyInsta && !p.instagram) return false;
     if (onlyOpen && openStatus(p.hours) !== "aberto") return false;

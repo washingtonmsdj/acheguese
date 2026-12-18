@@ -15,6 +15,8 @@ import {
   formatDateBR,
   formatDistance,
   hasMenu,
+  knownFoodCategory,
+  knownFoodHood,
   openStatus,
   placeDistance,
   placePath,
@@ -121,8 +123,14 @@ export function GastronomyPage() {
   const [view, setView] = useState<"grid" | "list">("grid");
 
   const q = params.get("q") ?? "";
-  const kind = params.get("tipo") ?? "";
-  const hood = params.get("bairro") ?? "";
+  // `?tipo=` variante (sem acento/caixa) acende o chip canônico; tipo
+  // desconhecido fica cru, sem chip aceso e sem casar nada no filtro.
+  const rawKind = params.get("tipo") ?? "";
+  const kind = knownFoodCategory(rawKind) ?? rawKind;
+  // `?bairro=` variante (caixa alta/rótulo) acende o chip canônico; bairro
+  // desconhecido fica cru, sem chip aceso e sem casar nada no filtro.
+  const rawHood = params.get("bairro") ?? "";
+  const hood = knownFoodHood(rawHood) ?? rawHood;
   const onlyWhats = params.get("whats") === "1";
   const onlyInsta = params.get("insta") === "1";
   const onlyOpen = params.get("aberto") === "1" && HAS_HOURS;

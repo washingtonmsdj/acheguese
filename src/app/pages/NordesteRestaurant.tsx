@@ -6,6 +6,7 @@ import { NordesteShell } from "./NordesteShell";
 import { areaPath, NORDESTE_HOME } from "./nordeste/areas";
 import { normalizeText } from "./nordeste/directoryUtils";
 import {
+  canonicalFoodCategory,
   findPlaceBySlug,
   foodKind,
   formatDateBR,
@@ -33,6 +34,7 @@ import {
   safeMinOrderCents,
   safePriceCents,
   groupHint,
+  sendOrderMessage,
   useCart,
   validatePicks,
   type Customer,
@@ -296,17 +298,17 @@ function CartPanel({ place, menu, cart, checkout, idle }: { place: FoodPlace; me
       setDone("preview");
       return;
     }
-    if (place.whatsapp) {
-      window.open(whatsappHref(place.whatsapp, place.name, text), "_blank", "noopener,noreferrer");
-      setDone("whatsapp");
-    } else {
-      try {
-        await navigator.clipboard.writeText(text);
-        setDone("copied");
-      } catch {
-        setDone("preview");
-      }
-    }
+    /* Sem sucesso falso: popup bloqueado (window.open => null) cai para
+       copiar/prévia via sendOrderMessage, nunca marca "whatsapp". O open
+       roda síncrono dentro do gesto do clique (nenhum await antes dele). */
+    setDone(
+      await sendOrderMessage({
+        href: place.whatsapp ? whatsappHref(place.whatsapp, place.name, text) : null,
+        text,
+        open: (href) => window.open(href, "_blank", "noopener,noreferrer"),
+        copy: (value) => navigator.clipboard.writeText(value),
+      }),
+    );
   };
 
   const modes: { id: OrderMode; label: string; ok: boolean; note: string }[] = [
@@ -650,12 +652,15 @@ function ToastRegion({ toast, hide, setPaused }: ReturnType<typeof useToast>) {
 /** Dados estruturados (schema.org) para buscadores entenderem a página do lugar. */
 function PlaceJsonLd({ place, hasMenuOnline }: { place: FoodPlace; hasMenuOnline: boolean }) {
   const url = typeof window !== "undefined" ? window.location.origin + window.location.pathname : undefined;
+  // Categoria canônica, não a string crua da base: variante de acento/caixa
+  // rebaixava padaria/bar para "Restaurant" genérico no dado estruturado.
+  const category = canonicalFoodCategory(place.category);
   const data = {
     "@context": "https://schema.org",
-    "@type": place.category === "Café e padaria" ? "Bakery" : place.category === "Bar e petiscos" ? "BarOrPub" : "Restaurant",
+    "@type": category === "Café e padaria" ? "Bakery" : category === "Bar e petiscos" ? "BarOrPub" : "Restaurant",
     name: place.name,
     url,
-    servesCuisine: place.category,
+    servesCuisine: category,
     address: {
       "@type": "PostalAddress",
       streetAddress: place.address || undefined,

@@ -245,11 +245,19 @@ describe("piso de taxa e preco na tela (onda 209)", () => {
     const item = MENU.sections[0].items[0];
     expect(safePriceCents(-1)).toBeNull();
     expect(safePriceCents(Number.NaN)).toBeNull();
-    expect(safePriceCents(0)).toBe(0);
+    // Preco 0 nao e vendavel no portal, igual a ponte do motor (O13/O15):
+    // vira "Preco a confirmar", nao item gratis no pedido.
+    expect(safePriceCents(0)).toBeNull();
+    expect(itemUnitCents({ ...MENU.sections[0].items[0], priceCents: 0 }, {})).toBeNull();
     expect(itemUnitCents(item, {})).toBe(2000);
     expect(itemUnitCents(item, { extras: ["ovo"] })).toBe(2300);
     expect(itemUnitCents({ ...item, priceCents: -500 }, {})).toBeNull();
     expect(itemUnitCents(item, { extras: ["sumiu"] })).toBeNull();
+    // Folha segue a sacola: repetida nao cobra duas vezes, grupo removido
+    // nao e ignorado em silencio (onda 14).
+    expect(itemUnitCents(item, { extras: ["ovo", "ovo"] })).toBeNull();
+    expect(itemUnitCents(item, { antigo: ["x"] })).toBeNull();
+    expect(itemUnitCents(item, { antigo: [] })).toBe(2000);
     const desconto = { ...item, groups: [{ id: "extras", title: "Extras", min: 0, max: 2, options: [{ id: "ovo", name: "Ovo", priceCents: -3000 }] }] };
     expect(itemUnitCents(desconto, { extras: ["ovo"] })).toBe(0);
     const sujo = { ...item, groups: [{ id: "extras", title: "Extras", min: 0, max: 2, options: [{ id: "ovo", name: "Ovo", priceCents: Number.NaN }] }] };
