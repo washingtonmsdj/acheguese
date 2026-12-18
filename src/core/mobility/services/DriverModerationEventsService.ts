@@ -31,6 +31,19 @@ export interface CreateDriverModerationEventInput {
   metadata?: Record<string, unknown>;
 }
 
+// Id em branco nao e "sem historico" nem decisao sem motorista:
+// rejeita antes de consultar/gravar (onda 295A). Id valido e
+// normalizado (trim) para a consulta/RPC e para a barreira.
+function requireDriverProfileId(driverProfileId: string): string {
+  const normalized = driverProfileId.trim();
+  if (!normalized) {
+    throw new Error(
+      "DriverModerationEventsService: driverProfileId obrigatorio",
+    );
+  }
+  return normalized;
+}
+
 async function hydrateAdminNames(
   events: DriverModerationEvent[],
 ): Promise<DriverModerationEvent[]> {
@@ -81,12 +94,17 @@ function moderationErrorMessage(error: RpcError): string {
 
 export class DriverModerationEventsService {
   static async createEvent(input: CreateDriverModerationEventInput): Promise<void> {
+    const driverProfileId = requireDriverProfileId(input.driverProfileId);
+    // Motivo normalizado; em branco vira null para a RPC decidir
+    // (driver_moderation_reason_required), nao um motivo vazio gravado.
+    const trimmedReason = input.reason?.trim();
+    const reason = trimmedReason ? trimmedReason : null;
     const { error } = await driverModerationRpc.rpc(
       "append_driver_moderation_event",
       {
-        p_driver_profile_id: input.driverProfileId,
+        p_driver_profile_id: driverProfileId,
         p_action: input.action,
-        p_reason: input.reason ?? null,
+        p_reason: reason,
         p_metadata: (input.metadata ?? {}) as Json,
       },
     );
@@ -145,6 +163,7 @@ export class DriverModerationEventsService {
   }
 
   static async listByDriverProfile(driverProfileId: string): Promise<DriverModerationEvent[]> {
+    const normalizedDriverProfileId = requireDriverProfileId(driverProfileId);
     // Pagina ate esgotar (mesmo contrato de
     // listLatestDecisionsByDriverProfiles): consulta unica e
     // cortada pelo PostgREST em 1000 linhas e o historico de
@@ -157,7 +176,7 @@ export class DriverModerationEventsService {
       const { data, error } = await supabase
         .from("driver_moderation_events")
         .select("id, driver_profile_id, admin_profile_id, action, reason, metadata, created_at")
-        .eq("driver_profile_id", driverProfileId)
+        .eq("driver_profile_id", normalizedDriverProfileId)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .range(from, from + MODERATION_EVENTS_PAGE_SIZE - 1);
@@ -176,7 +195,7 @@ export class DriverModerationEventsService {
       // antigo.
       const rawPage = data ?? [];
       events.push(
-        ...resolveDriverModerationEvents(rawPage, [driverProfileId]),
+        ...resolveDriverModerationEvents(rawPage, [normalizedDriverProfileId]),
       );
       if (rawPage.length < MODERATION_EVENTS_PAGE_SIZE) break;
     }
