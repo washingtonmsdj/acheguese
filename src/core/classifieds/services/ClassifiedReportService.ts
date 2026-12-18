@@ -253,11 +253,14 @@ class ClassifiedReportServiceClass {
    * (trust_events), entao a denuncia era beco sem saida. Leitura
    * pela policy select_own_or_moderation; erro lanca, nao vira [].
    */
+  private reportsTable() {
+    return supabase.from("classified_reports");
+  }
+
   async listReports(
     status?: ClassifiedReport["status"],
   ): Promise<ClassifiedReport[]> {
-    let query = supabase
-      .from("classified_reports")
+    let query = this.reportsTable()
       .select(
         "id, classified_id, reporter_id, reason, description, status, created_at, updated_at, reviewed_by, reviewed_at, admin_notes",
       )
@@ -274,8 +277,7 @@ class ClassifiedReportServiceClass {
   }
 
   async getPendingReportsCount(): Promise<number> {
-    const { count, error } = await supabase
-      .from("classified_reports")
+    const { count, error } = await this.reportsTable()
       .select("id", { count: "exact", head: true })
       .eq("status", REPORT_STATUS.PENDING);
 
