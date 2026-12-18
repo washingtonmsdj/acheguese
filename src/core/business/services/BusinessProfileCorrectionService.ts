@@ -132,9 +132,9 @@ function correctionErrorMessage(message: string): string {
 
 // Limites da tela de sugestao; o service e o SSOT da validacao para
 // qualquer chamador nao gravar lixo na fila com sucesso falso.
-const MAX_PROPOSED_VALUE_LENGTH = 1200;
-const MAX_SOURCE_URL_LENGTH = 1200;
-const MAX_EXPLANATION_LENGTH = 1000;
+export const MAX_PROPOSED_VALUE_LENGTH = 1200;
+export const MAX_SOURCE_URL_LENGTH = 1200;
+export const MAX_EXPLANATION_LENGTH = 1000;
 
 function normalizeCorrectionSourceUrl(
   value: string | undefined,
