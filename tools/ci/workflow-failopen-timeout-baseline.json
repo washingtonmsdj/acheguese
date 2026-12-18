@@ -47,6 +47,26 @@
    "timeout_minutes": 10,
    "runs_on": "ubuntu-latest"
   },
+  "required-gate.yml::changes": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  },
+  "required-gate.yml::security": {
+   "timeout_minutes": null,
+   "runs_on": null
+  },
+  "required-gate.yml::ssot": {
+   "timeout_minutes": null,
+   "runs_on": null
+  },
+  "required-gate.yml::heavy": {
+   "timeout_minutes": null,
+   "runs_on": null
+  },
+  "required-gate.yml::required-gate": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
+  },
   "security-check.yml::security-validation": {
    "timeout_minutes": null,
    "runs_on": "ubuntu-latest"
@@ -186,6 +206,10 @@
   "visual-regression-onboarding.yml::visual-regression": {
    "timeout_minutes": 20,
    "runs_on": "ubuntu-latest"
+  },
+  "workflow-ratchet.yml::workflow-ratchet": {
+   "timeout_minutes": 10,
+   "runs_on": "ubuntu-latest"
   }
  },
  "continue_on_error": {
@@ -233,6 +257,8 @@
   "certify-heavy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
   "certify-heavy.yml::SUPABASE_DB_PASSWORD": "C2b registry-credenciais-onda16 (classe C2)",
   "certify-heavy.yml::VERCEL_AUTOMATION_BYPASS_SECRET": "C4a registry-credenciais-onda16 (classe C4)",
+  "required-gate.yml::E2E_USER_EMAIL": "C4d identificador-pareado registry-credenciais-onda16 (classe C4)",
+  "required-gate.yml::E2E_USER_PASSWORD": "C4d registry-credenciais-onda16 (classe C4)",
   "ssot-tests.yml::E2E_USER_EMAIL": "C4d identificador-pareado registry-credenciais-onda16 (classe C4)",
   "ssot-tests.yml::E2E_USER_PASSWORD": "C4d registry-credenciais-onda16 (classe C4)",
   "supabase-admin-privacy-rpc-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
@@ -262,7 +288,9 @@
   "active-visual-ssot.yml": {
    "contents": "read"
   },
-  "auth-concept-regression.yml": null,
+  "auth-concept-regression.yml": {
+   "contents": "read"
+  },
   "certify-heavy-pr-auto.yml": {
    "contents": "read"
   },
@@ -272,7 +300,9 @@
   "delivery-migrations-postgres.yml": {
    "contents": "read"
   },
-  "dependency-lock-preflight.yml": null,
+  "dependency-lock-preflight.yml": {
+   "contents": "read"
+  },
   "milestone-zero-branch-hygiene.yml": {
    "contents": "write",
    "pull-requests": "read"
@@ -280,10 +310,21 @@
   "money-check-migrations-postgres.yml": {
    "contents": "read"
   },
-  "security-check.yml": null,
-  "security-scan.yml": null,
-  "ssot-enforcement.yml": null,
-  "ssot-tests.yml": null,
+  "required-gate.yml": {
+   "contents": "read"
+  },
+  "security-check.yml": {
+   "contents": "read"
+  },
+  "security-scan.yml": {
+   "contents": "read"
+  },
+  "ssot-enforcement.yml": {
+   "contents": "read"
+  },
+  "ssot-tests.yml": {
+   "contents": "read"
+  },
   "supabase-admin-privacy-rpc-deploy.yml": {
    "contents": "read"
   },
@@ -316,7 +357,12 @@
    "pull-requests": "write",
    "actions": "write"
   },
-  "visual-regression-onboarding.yml": null
+  "visual-regression-onboarding.yml": {
+   "contents": "read"
+  },
+  "workflow-ratchet.yml": {
+   "contents": "read"
+  }
  },
  "workflow_permissions_notas": {
   "sem_permissions_7": "auth-concept-regression, dependency-lock-preflight, security-check, security-scan, ssot-enforcement, ssot-tests, visual-regression-onboarding = null no HEAD; patch onda6-ci-permissions-7 (item 8 do lote) declara contents:read nos 7 e passa neste ratchet (null->read e aperto); depois baixar baseline",
@@ -327,6 +373,10 @@
   "pin": "81 uses em 51 pares workflow::ref, 8 refs distintas de 5 actions, 0 SHA-pin, 0 local; resolver SHA exige janela/GitHub, ratchet congela ate la"
  },
  "job_permissions": {
+  "required-gate.yml::ssot": {
+   "contents": "read",
+   "id-token": "write"
+  },
   "ssot-tests.yml::authenticated_account_e2e": {
    "contents": "read",
    "id-token": "write"
@@ -413,6 +463,22 @@
   "money-check-migrations-postgres.yml::actions/checkout@v6": {
    "count": 1,
    "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "required-gate.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "required-gate.yml::./.github/workflows/security-check.yml": {
+   "count": 1,
+   "classificacao": "pin-sha-ou-local"
+  },
+  "required-gate.yml::./.github/workflows/ssot-tests.yml": {
+   "count": 1,
+   "classificacao": "pin-sha-ou-local"
+  },
+  "required-gate.yml::./.github/workflows/certify-heavy-pr-auto.yml": {
+   "count": 1,
+   "classificacao": "pin-sha-ou-local"
   },
   "security-check.yml::actions/checkout@v6": {
    "count": 6,
@@ -537,6 +603,14 @@
   "visual-regression-onboarding.yml::actions/upload-artifact@v7": {
    "count": 1,
    "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "workflow-ratchet.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "workflow-ratchet.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
   }
  },
  "checkout_credentials": {
@@ -569,6 +643,10 @@
    "cancel": false
   },
   "money-check-migrations-postgres.yml": null,
+  "required-gate.yml": {
+   "group": "required-gate-${{ github.event.pull_request.number }}",
+   "cancel": true
+  },
   "security-check.yml": {
    "group": "security-check-${{ github.event.pull_request.number || github.ref }}",
    "cancel": true
@@ -627,6 +705,10 @@
   },
   "visual-regression-onboarding.yml": {
    "group": "visual-regression-onboarding-${{ github.ref }}",
+   "cancel": true
+  },
+  "workflow-ratchet.yml": {
+   "group": "workflow-ratchet-${{ github.event.pull_request.number || github.ref }}",
    "cancel": true
   }
  },
@@ -812,21 +894,7 @@
    "workflow_dispatch": {}
   },
   "certify-heavy-pr-auto.yml": {
-   "pull_request": {
-    "branches": [
-     "main"
-    ],
-    "types": [
-     "opened",
-     "reopened",
-     "synchronize"
-    ],
-    "paths-ignore": [
-     "**/*.md",
-     ".github/workflows/**",
-     "docs/**"
-    ]
-   },
+   "workflow_call": {},
    "push": {
     "branches": [
      "main"
@@ -1002,6 +1070,20 @@
    },
    "workflow_dispatch": {}
   },
+  "required-gate.yml": {
+   "pull_request": {
+    "branches": [
+     "develop",
+     "main"
+    ],
+    "types": [
+     "opened",
+     "ready_for_review",
+     "reopened",
+     "synchronize"
+    ]
+   }
+  },
   "security-check.yml": {
    "push": {
     "branches": [
@@ -1024,28 +1106,7 @@
      "tsconfig*.json"
     ]
    },
-   "pull_request": {
-    "branches": [
-     "develop",
-     "main"
-    ],
-    "paths": [
-     ".env",
-     ".env.production",
-     ".eslintrc*.json",
-     ".github/workflows/security-check.yml",
-     ".gitignore",
-     "eslint.config.js",
-     "package-lock.json",
-     "package.json",
-     "src/**",
-     "supabase/**",
-     "tests/**",
-     "tools/**",
-     "tools/security/validate-env-production-placeholders.mjs",
-     "tsconfig*.json"
-    ]
-   },
+   "workflow_call": {},
    "workflow_dispatch": {}
   },
   "security-scan.yml": {
@@ -1118,6 +1179,16 @@
   },
   "ssot-tests.yml": {
    "workflow_dispatch": {},
+   "workflow_call": {
+    "secrets": {
+     "E2E_USER_EMAIL": {
+      "required": false
+     },
+     "E2E_USER_PASSWORD": {
+      "required": false
+     }
+    }
+   },
    "push": {
     "branches": [
      "main"
@@ -1125,27 +1196,6 @@
     "paths-ignore": [
      "**/*.md",
      "docs/**"
-    ]
-   },
-   "pull_request": {
-    "branches": [
-     "develop",
-     "main"
-    ],
-    "paths": [
-     ".github/workflows/ssot-tests.yml",
-     "README.md",
-     "SECURITY.md",
-     "docs/**",
-     "package-lock.json",
-     "package.json",
-     "playwright.config.ts",
-     "src/app/**",
-     "src/core/**",
-     "src/modules/**",
-     "supabase/migrations/**",
-     "tests/**",
-     "tools/seeds/seed-e2e-users.ts"
     ]
    }
   },
@@ -1335,6 +1385,29 @@
     ]
    },
    "workflow_dispatch": {}
+  },
+  "workflow-ratchet.yml": {
+   "push": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/**",
+     "tools/ci/workflow-failopen-timeout-baseline.json",
+     "tools/ci/workflow-failopen-timeout-ratchet.mjs"
+    ]
+   },
+   "pull_request": {
+    "branches": [
+     "main"
+    ],
+    "paths": [
+     ".github/workflows/**",
+     "tools/ci/workflow-failopen-timeout-baseline.json",
+     "tools/ci/workflow-failopen-timeout-ratchet.mjs"
+    ]
+   },
+   "workflow_dispatch": {}
   }
  },
  "trigger_notas": {
@@ -1371,6 +1444,10 @@
       "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
      },
      {
+      "label": "E2E skip summary (auth concept, baseline)",
+      "if": "always() && (steps.auth_concept_e2e.outcome == 'success' || steps.auth_concept_e2e.outcome == 'failure')"
+     },
+     {
       "label": "Upload account/access screenshots",
       "if": "always()"
      },
@@ -1390,6 +1467,10 @@
      {
       "label": "Install Playwright Chromium",
       "if": "steps.playwright-cache.outputs.cache-hit != 'true'"
+     },
+     {
+      "label": "E2E skip summary (heavy PR public, baseline)",
+      "if": "always() && (steps.public_e2e.outcome == 'success' || steps.public_e2e.outcome == 'failure')"
      },
      {
       "label": "Print public E2E failure diagnostics",
@@ -1412,6 +1493,18 @@
    },
    "steps": {
     "certify-heavy": [
+     {
+      "label": "E2E skip summary (heavy MVP, baseline)",
+      "if": "always() && (steps.mvp_e2e.outcome == 'success' || steps.mvp_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated account, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated business, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
      {
       "label": "Record certification contract",
       "if": "always()"
@@ -1458,6 +1551,22 @@
    },
    "steps": {
     "migrations-postgres": []
+   }
+  },
+  "required-gate.yml": {
+   "jobs": {
+    "changes": null,
+    "security": "needs.changes.outputs.security == 'true'",
+    "ssot": "needs.changes.outputs.ssot == 'true'",
+    "heavy": "needs.changes.outputs.heavy == 'true'",
+    "required-gate": "always()"
+   },
+   "steps": {
+    "changes": [],
+    "security": [],
+    "ssot": [],
+    "heavy": [],
+    "required-gate": []
    }
   },
   "security-check.yml": {
@@ -1553,6 +1662,10 @@
       "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
      },
      {
+      "label": "E2E skip summary (gate)",
+      "if": "always() && (steps.public_e2e.outcome == 'success' || steps.public_e2e.outcome == 'failure')"
+     },
+     {
       "label": "Record remote-only test contract",
       "if": "always()"
      },
@@ -1577,6 +1690,18 @@
      {
       "label": "Install Playwright system deps (browser cache hit)",
       "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
+     },
+     {
+      "label": "E2E skip summary (authenticated account, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated business, baseline)",
+      "if": "always() && (steps.authenticated_e2e.outcome == 'success' || steps.authenticated_e2e.outcome == 'failure')"
+     },
+     {
+      "label": "E2E skip summary (authenticated messaging, baseline)",
+      "if": "always() && (steps.messaging_e2e.outcome == 'success' || steps.messaging_e2e.outcome == 'failure')"
      },
      {
       "label": "Record authenticated fixture contract",
@@ -1767,10 +1892,22 @@
       "if": "steps.playwright-cache.outputs.cache-hit == 'true'"
      },
      {
+      "label": "E2E skip summary (visual ${{ matrix.label }}, baseline)",
+      "if": "always() && (steps.visual_e2e.outcome == 'success' || steps.visual_e2e.outcome == 'failure')"
+     },
+     {
       "label": "Upload Playwright report on failure",
       "if": "failure()"
      }
     ]
+   }
+  },
+  "workflow-ratchet.yml": {
+   "jobs": {
+    "workflow-ratchet": null
+   },
+   "steps": {
+    "workflow-ratchet": []
    }
   }
  },
@@ -1784,6 +1921,35 @@
   "cache_failure_success": "9 steps cache-hit (install condicional), 2 failure() (artefato de falha), 1 success(); congelados p/ qualquer mudanca ser nomeada"
  },
  "job_dependencies": {
+  "required-gate.yml": {
+   "security": {
+    "needs": [
+     "changes"
+    ],
+    "strategy": null
+   },
+   "ssot": {
+    "needs": [
+     "changes"
+    ],
+    "strategy": null
+   },
+   "heavy": {
+    "needs": [
+     "changes"
+    ],
+    "strategy": null
+   },
+   "required-gate": {
+    "needs": [
+     "changes",
+     "heavy",
+     "security",
+     "ssot"
+    ],
+    "strategy": null
+   }
+  },
   "ssot-tests.yml": {
    "regression-check": {
     "needs": [

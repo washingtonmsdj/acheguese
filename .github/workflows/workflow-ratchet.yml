@@ -1,0 +1,50 @@
+name: Workflow Ratchet
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - "tools/ci/workflow-failopen-timeout-ratchet.mjs"
+      - "tools/ci/workflow-failopen-timeout-baseline.json"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - "tools/ci/workflow-failopen-timeout-ratchet.mjs"
+      - "tools/ci/workflow-failopen-timeout-baseline.json"
+  workflow_dispatch:
+
+concurrency:
+  group: workflow-ratchet-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-ratchet:
+    name: Workflow Fail-Open Ratchet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Check workflow ratchet baseline
+        run: node tools/ci/workflow-failopen-timeout-ratchet.mjs --check
