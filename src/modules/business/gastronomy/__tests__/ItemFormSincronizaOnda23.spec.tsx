@@ -89,7 +89,8 @@ describe("ItemForm — sincroniza ao abrir (SSOT CategoryForm onda 22)", () => {
     rerenderForm({ open: false, item: null });
     rerenderForm({ open: true, item: null });
     expect(screen.getByLabelText("Nome")).toHaveProperty("value", "");
-    expect(screen.getByLabelText(/Preço \(R\$\)/)).toHaveProperty("value", "0");
+    // preço não informado != zero (Fase 2 PR15): criar abre vazio
+    expect(screen.getByLabelText(/Preço \(R\$\)/)).toHaveProperty("value", "");
   });
 
   it("salvar após abrir para editar envia os valores do item, não os velhos", async () => {
