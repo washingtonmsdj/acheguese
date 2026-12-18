@@ -52,7 +52,7 @@ export function CandidaturaInternaDialog({
       curriculoUrl,
       consentimento,
     });
-    if (!result.ok) {
+    if (result.ok === false) {
       setErro(result.erro);
       return;
     }

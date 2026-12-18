@@ -9,7 +9,6 @@
  * - Full-text search em português
  * - Filtros territoriais integrados
  */
-
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AdminVagasService } from "@/core/admin/services/AdminVagasRuntimeService";
@@ -50,7 +49,6 @@ import { AdminVagasAnalytics } from "./AdminVagasAnalytics";
 import { AdminVagasFilters } from "./AdminVagasFilters";
 import { AdminVagasStatsCards } from "./AdminVagasStatsCards";
 import { AdminVagasStatusBadge } from "./AdminVagasStatusBadge";
-
 export default function AdminVagas() {
   const queryClient = useQueryClient();
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
@@ -63,13 +61,11 @@ export default function AdminVagas() {
   const [statusFilter, setStatusFilter] =
     useState<StatusFilter>(ALL_STATUS_FILTER);
   const [page, setPage] = useState(1);
-
   // Buscar estatísticas
   const { data: stats, isError: isErrorStats, refetch: refetchStats } = useQuery({
     queryKey: ["admin-vagas-stats"],
     queryFn: () => AdminVagasService.getStats(),
   });
-
   // Buscar vagas
   const { data: vagasData, isLoading, isError: isErrorVagas, refetch: refetchVagas } = useQuery({
     queryKey: ["admin-vagas", page, search, contratoFilter, modalidadeFilter, statusFilter],
@@ -87,14 +83,12 @@ export default function AdminVagas() {
         status: statusFilter === ALL_STATUS_FILTER ? undefined : statusFilter,
       }),
   });
-
   // Buscar vagas expirando
   const { data: expiringVagas, isLoading: isLoadingExpiring, isError: isErrorExpiring, refetch: refetchExpiring } = useQuery({
     queryKey: ["admin-vagas-expiring"],
     queryFn: () => AdminVagasService.getVagasExpirando(7),
     enabled: activeTab === "expiring",
   });
-
   // Mutations
   const ativarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.ativarVaga(id),
@@ -113,7 +107,6 @@ export default function AdminVagas() {
       toast.error("Erro ao ativar vaga");
     },
   });
-
   const pausarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.pausarVaga(id),
     onSuccess: (ok: boolean) => {
@@ -131,7 +124,6 @@ export default function AdminVagas() {
       toast.error("Erro ao pausar vaga");
     },
   });
-
   const encerrarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.encerrarVaga(id),
     onSuccess: (ok: boolean) => {
@@ -149,7 +141,6 @@ export default function AdminVagas() {
       toast.error("Erro ao encerrar vaga");
     },
   });
-
   const renovarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.renovarVaga(id, 30),
     onSuccess: (ok: boolean) => {
@@ -168,7 +159,6 @@ export default function AdminVagas() {
       toast.error("Erro ao renovar vaga");
     },
   });
-
   const rejeitarMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.rejeitarVaga(id),
     onSuccess: (ok: boolean) => {
@@ -186,7 +176,6 @@ export default function AdminVagas() {
       toast.error("Erro ao rejeitar vaga");
     },
   });
-
   const toggleDestaqueMutation = useMutation({
     mutationFn: ({ id, destaque }: { id: string; destaque: boolean }) =>
       AdminVagasService.toggleDestaque(id, destaque),
@@ -205,7 +194,6 @@ export default function AdminVagas() {
       toast.error("Erro ao atualizar destaque");
     },
   });
-
   const deleteMutation = useMutation({
     mutationFn: (id: string) => AdminVagasService.deleteVaga(id),
     onSuccess: (ok: boolean) => {
@@ -223,7 +211,6 @@ export default function AdminVagas() {
       toast.error("Erro ao deletar vaga");
     },
   });
-
   const handleDeleteVaga = async (vagaId: string) => {
     const confirmed = await confirm({
       title: "Deletar vaga",
@@ -234,7 +221,6 @@ export default function AdminVagas() {
     if (!confirmed) return;
     deleteMutation.mutate(vagaId);
   };
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -247,7 +233,6 @@ export default function AdminVagas() {
           Gerencie vagas de emprego e moderação
         </p>
       </div>
-
       {isErrorStats ? (
         <Card>
           <CardContent className="flex items-center justify-between gap-4 py-6">
@@ -262,7 +247,6 @@ export default function AdminVagas() {
       ) : (
         <AdminVagasStatsCards stats={stats} />
       )}
-
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
@@ -279,7 +263,6 @@ export default function AdminVagas() {
             Analytics
           </TabsTrigger>
         </TabsList>
-
         {/* Todas as Vagas Tab */}
         <TabsContent value="all" className="space-y-4">
           <AdminVagasFilters
@@ -292,7 +275,6 @@ export default function AdminVagas() {
             onContratoFilterChange={setContratoFilter}
             onModalidadeFilterChange={setModalidadeFilter}
           />
-
           {/* Tabela de Vagas */}
           <Card>
             <CardContent className="pt-6">
@@ -440,13 +422,11 @@ export default function AdminVagas() {
                       ))}
                     </TableBody>
                   </Table>
-
                   {vagasData?.data?.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground">
                       Nenhuma vaga encontrada com os filtros atuais
                     </div>
                   )}
-
                   {/* Paginação */}
                   {vagasData && vagasData.totalPages > 1 && (
                     <div className="flex items-center justify-between mt-4">
@@ -478,7 +458,6 @@ export default function AdminVagas() {
             </CardContent>
           </Card>
         </TabsContent>
-
         {/* Expirando Tab */}
         <TabsContent value="expiring">
           <Card>
@@ -551,7 +530,6 @@ export default function AdminVagas() {
             </CardContent>
           </Card>
         </TabsContent>
-
         {/* Analytics Tab */}
         <TabsContent value="analytics">
           {isErrorStats ? (

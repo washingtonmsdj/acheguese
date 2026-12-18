@@ -254,16 +254,9 @@ function ApplicationButton({
     }
     try {
       await onApply();
-      if (vaga.applicationChannel === "internal") setAppliedInternal(true);
       toast({
-        title:
-          vaga.applicationChannel === "internal"
-            ? "Candidatura enviada"
-            : "Canal de candidatura aberto",
-        description:
-          vaga.applicationChannel === "internal"
-            ? "Sua candidatura foi registrada. Acompanhe o status nesta página."
-            : "Conclua a candidatura no canal indicado pela empresa.",
+        title: "Canal de candidatura aberto",
+        description: "Conclua a candidatura no canal indicado pela empresa.",
       });
     } catch (error) {
       toast({
