@@ -43,6 +43,11 @@ import {
   TableRow,
 } from "@/shared/components/ui/table";
 import { useToast } from "@/shared/hooks/use-toast";
+import {
+  isMobilityBaselineUsable,
+  saveChangedMobilityControls,
+  type LoadedMobilityControls,
+} from "./adminOperacoesMobilitySave";
 import { logger } from "@/shared/utils/logger";
 
 const RUNTIME_CHECK_TABLES: OperationalTable[] = [
@@ -112,10 +117,18 @@ export default function AdminOperacoes() {
   const [moduleEnabled, setModuleEnabled] = useState(false);
   const [motoboyEnabled, setMotoboyEnabled] = useState(false);
   const [source, setSource] = useState<RolloutSource | null>(null);
+  // Baseline carregado: salvar grava so o que mudou (D25).
+  const [loadedControls, setLoadedControls] =
+    useState<LoadedMobilityControls | null>(null);
   const [tableResults, setTableResults] = useState<OperationalTableResult[]>([]);
   const [tableCheckRunning, setTableCheckRunning] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [diagnosticsError, setDiagnosticsError] = useState<string | null>(null);
+
+  const controlsUsable = isMobilityBaselineUsable(
+    loadedControls,
+    activeLocationId,
+  );
 
   const requiredTables = useMemo(
     () => tableResults.filter((item) => item.required),
@@ -137,16 +150,35 @@ export default function AdminOperacoes() {
       setModuleEnabled(false);
       setMotoboyEnabled(false);
       setSource(null);
+      setLoadedControls(null);
       return;
     }
 
-    const [rollout, motoboy] = await Promise.all([
-      mobilityRolloutService.getMobilityRolloutForLocation(activeLocationId),
-      mobilityRolloutService.isMotoboyEnabled(activeLocationId),
-    ]);
+    // Toggle exibe a INTENCAO configurada; o efetivo exige tambem
+    // mobilidade ativa (status exibido ao lado, D24).
+    let rollout;
+    let motoboy: boolean;
+    try {
+      [rollout, motoboy] = await Promise.all([
+        mobilityRolloutService.getMobilityRolloutForLocation(activeLocationId),
+        mobilityRolloutService.isMotoboyConfiguredEnabled(activeLocationId),
+      ]);
+    } catch (error) {
+      // Falha de leitura invalida o baseline: toggles exibidos nao sao
+      // estado conhecido e salvar fica bloqueado ate recarregar (Onda 13).
+      setLoadedControls(null);
+      setSource(null);
+      throw error;
+    }
 
-    setModuleEnabled(rollout?.status === RolloutStatus.ACTIVE);
-    setMotoboyEnabled(motoboy);
+    const loaded: LoadedMobilityControls = {
+      locationId: activeLocationId,
+      moduleEnabled: rollout?.status === RolloutStatus.ACTIVE,
+      motoboyEnabled: motoboy,
+    };
+    setModuleEnabled(loaded.moduleEnabled);
+    setMotoboyEnabled(loaded.motoboyEnabled);
+    setLoadedControls(loaded);
     setSource(rollout?.source ?? null);
   }, [activeLocationId]);
 
@@ -215,21 +247,71 @@ export default function AdminOperacoes() {
       return;
     }
 
+    if (!isMobilityBaselineUsable(loadedControls, activeLocationId)) {
+      toast({
+        title: "Estado não carregado",
+        description: "Atualize a página antes de salvar os controles.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSaving(true);
     try {
-      await mobilityRolloutService.setMobilityEnabled(
-        activeLocationId,
-        moduleEnabled,
-      );
-      await mobilityRolloutService.setMotoboyEnabled(
-        activeLocationId,
-        motoboyEnabled,
-      );
-      await loadMobilityState();
+      const result = await saveChangedMobilityControls({
+        locationId: activeLocationId,
+        loaded: loadedControls,
+        next: { moduleEnabled, motoboyEnabled },
+        setMobilityEnabled: (locationId, enabled) =>
+          mobilityRolloutService.setMobilityEnabled(locationId, enabled),
+        setMotoboyEnabled: (locationId, enabled) =>
+          mobilityRolloutService.setMotoboyEnabled(locationId, enabled),
+      });
+
+      // Recarrega sempre: baseline e toggles refletem o que persistiu,
+      // inclusive num meio-salvar. Falha na recarga nao apaga o que
+      // persistiu: baseline fica invalidado (loadMobilityState) e o
+      // aviso abaixo nomeia a recarga, nao a persistencia.
+      let reloadFailed = false;
+      try {
+        await loadMobilityState();
+      } catch (error) {
+        reloadFailed = true;
+        logger.error(
+          "AdminOperacoes: erro ao recarregar apos salvar controles",
+          error as Error,
+        );
+      }
+
+      if (result.failed) {
+        logger.error(
+          "AdminOperacoes: erro ao salvar controles de mobilidade",
+          result.error as Error,
+        );
+        toast({
+          title: "Falha ao salvar",
+          description: `${
+            result.persisted.length
+              ? `Persistiu: ${result.persisted.join(", ")}. Não persistiu: ${result.failed}.`
+              : `Nenhum controle persistiu (${result.failed}).`
+          }${reloadFailed ? " Recarga falhou: atualize antes de salvar de novo." : ""}`,
+          variant: "destructive",
+        });
+        return;
+      }
 
       toast({
-        title: "Operação salva",
-        description: "Controles de mobilidade atualizados com sucesso.",
+        title: reloadFailed
+          ? "Salvo, mas recarga falhou"
+          : result.persisted.length
+            ? "Operação salva"
+            : "Sem alterações",
+        description: reloadFailed
+          ? `${result.persisted.length ? `Persistiu: ${result.persisted.join(", ")}. ` : ""}Atualize a página antes de salvar de novo.`
+          : result.persisted.length
+            ? `Persistiu: ${result.persisted.join(", ")}.`
+            : "Nenhum controle mudou; nada foi gravado.",
+        variant: reloadFailed ? "destructive" : undefined,
       });
     } catch (error) {
       logger.error(
@@ -293,7 +375,13 @@ export default function AdminOperacoes() {
         />
         <AdminStatsCard
           title="Modo motoboy"
-          value={motoboyEnabled ? "Ativo" : "Desligado"}
+          value={
+            motoboyEnabled
+              ? moduleEnabled
+                ? "Ativo"
+                : "Pré-configurado"
+              : "Desligado"
+          }
           subtitle={activeLocation?.name ?? "Nenhuma localização ativa"}
           icon={Settings2}
           iconColor="text-info"
@@ -343,22 +431,26 @@ export default function AdminOperacoes() {
                 description={`Fonte atual do rollout: ${describeRolloutSource(source)}.`}
                 checked={moduleEnabled}
                 onCheckedChange={setModuleEnabled}
-                disabled={!activeLocationId || isSaving}
+                disabled={!controlsUsable || isSaving}
               />
 
               <ControlRow
                 id="motoboy-mode-enabled"
                 title="Modo motoboy habilitado"
-                description="Quando desligado, novas solicitações de entrega por motoboy ficam bloqueadas."
+                description={
+                  motoboyEnabled && !moduleEnabled
+                    ? "Pré-configurado, mobilidade inativa: não opera até a mobilidade ser ativada."
+                    : "Quando desligado, novas solicitações de entrega por motoboy ficam bloqueadas."
+                }
                 checked={motoboyEnabled}
                 onCheckedChange={setMotoboyEnabled}
-                disabled={!activeLocationId || isSaving}
+                disabled={!controlsUsable || isSaving}
               />
 
               <div className="flex justify-end">
                 <Button
                   onClick={() => void saveMobilityControls()}
-                  disabled={!activeLocationId || isSaving}
+                  disabled={!controlsUsable || isSaving}
                 >
                   {isSaving ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />

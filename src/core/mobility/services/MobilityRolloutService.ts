@@ -8,12 +8,10 @@ import { RolloutService } from '@/core/rollout/services/RolloutService';
 import { createRolloutRepository } from '@/core/rollout/repositories/createRolloutRepository';
 import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
 import { mobilityLocationService } from './MobilityLocationService';
-import { ModuleKey, RolloutStatus } from '@/core/rollout/types';
+import { ModuleKey } from '@/core/rollout/types';
 import type { EffectiveRollout } from '@/core/rollout/types';
-import { getRecordValue } from '@/shared/utils/recordLookup';
+import { motoboyFlagService } from './MotoboyFlagService';
 
-const MOTOBOY_ENABLED_CONFIG_KEY = 'motoboy_enabled';
-const DEFAULT_MOTOBOY_ENABLED = true;
 
 function isObjectRecord(
   value: Record<string, unknown> | null
@@ -137,73 +135,48 @@ export class MobilityRolloutService {
   }
 
   /**
-   * Verifica se o modo motoboy esta habilitado para a localizacao.
+   * Intencao configurada do motoboy, sem olhar o status. NAO autoriza
+   * operacao. Sem locationId, cai para a localizacao ativa (runtime);
+   * a regra da flag vive no nucleo unico MotoboyFlagService (SSOT D36).
    */
-  async isMotoboyEnabled(locationId?: string | null): Promise<boolean> {
+  async isMotoboyConfiguredEnabled(
+    locationId?: string | null
+  ): Promise<boolean> {
     const targetLocationId = locationId ?? mobilityLocationService.getActiveLocationId();
-
     if (!targetLocationId) {
       return false;
     }
+    return motoboyFlagService.isConfiguredEnabled(targetLocationId);
+  }
 
-    const config = await this.getMobilityConfigForLocation(targetLocationId);
-    if (!config) {
-      return DEFAULT_MOTOBOY_ENABLED;
-    }
-
-    const rawValue = getRecordValue(config, MOTOBOY_ENABLED_CONFIG_KEY);
-    if (typeof rawValue !== 'boolean') {
-      return DEFAULT_MOTOBOY_ENABLED;
-    }
-
-    return rawValue;
+  /** Intencao + status numa leitura so; PROPAGA erro de leitura. */
+  async getMotoboyAdminState(locationId: string): Promise<{
+    configuredEnabled: boolean;
+    mobilityActive: boolean;
+  }> {
+    return motoboyFlagService.getAdminState(locationId);
   }
 
   /**
-   * Define o toggle de motoboy no config oficial do rollout mobility.
+   * Motoboy EFETIVO: mobilidade ativa E motoboy_enabled=true.
+   * Sem locationId, cai para a localizacao ativa. Fail-closed.
    */
+  async isMotoboyEnabled(locationId?: string | null): Promise<boolean> {
+    const targetLocationId = locationId ?? mobilityLocationService.getActiveLocationId();
+    if (!targetLocationId) {
+      return false;
+    }
+    return motoboyFlagService.isEnabled(targetLocationId);
+  }
+
+  /** Define o toggle de motoboy no config oficial do rollout mobility. */
   async setMotoboyEnabled(locationId: string, enabled: boolean): Promise<void> {
-    const effective = await this.rolloutService.getEffectiveRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-    });
-
-    const currentConfig = isObjectRecord(effective.effective_rollout.config)
-      ? effective.effective_rollout.config
-      : {};
-
-    const nextConfig = {
-      ...currentConfig,
-      [MOTOBOY_ENABLED_CONFIG_KEY]: enabled,
-    };
-
-    await this.rolloutService.setModuleRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-      status: effective.effective_rollout.status,
-      config: nextConfig,
-    });
+    return motoboyFlagService.setEnabled(locationId, enabled);
   }
 
-  /**
-   * Liga/desliga o modulo de mobilidade para uma localizacao.
-   */
+  /** Liga/desliga o modulo de mobilidade para uma localizacao. */
   async setMobilityEnabled(locationId: string, enabled: boolean): Promise<void> {
-    const effective = await this.rolloutService.getEffectiveRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-    });
-
-    const currentConfig = isObjectRecord(effective.effective_rollout.config)
-      ? effective.effective_rollout.config
-      : {};
-
-    await this.rolloutService.setModuleRollout({
-      module_key: ModuleKey.MOBILITY,
-      location_id: locationId,
-      status: enabled ? RolloutStatus.ACTIVE : RolloutStatus.INACTIVE,
-      config: currentConfig,
-    });
+    return motoboyFlagService.setMobilityEnabled(locationId, enabled);
   }
 }
 

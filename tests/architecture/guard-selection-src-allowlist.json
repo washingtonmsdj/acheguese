@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 20,
-  "src/core": 261,
+  "src/core": 260,
   "src/resto": 21,
   "src/modules/business": 84,
   "src/modules/mobility": 125,
@@ -964,10 +964,6 @@
    "path": "src/core/pricing/__tests__/PricingMoneyFailClosedOnda19.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
-  },
-  {
-   "path": "src/core/pricing/__tests__/PricingService.runtime.test.ts",
-   "reason": "runtime-env"
   },
   {
    "path": "src/core/professional/__tests__/ProfessionalLeadSSOT.test.ts",
