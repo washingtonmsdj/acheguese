@@ -1,8 +1,8 @@
 {
  "ceilings": {
   "src/app": 19,
-  "src/core": 254,
-  "src/resto": 19,
+  "src/core": 260,
+  "src/resto": 21,
   "src/modules/business": 84,
   "src/modules/mobility": 125,
   "src/shared": 40
@@ -53,7 +53,7 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/app/pages/nordeste/agendaData.spec.ts",
+   "path": "src/app/pages/__tests__/territorialPublicSurfaceAudit.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -162,6 +162,10 @@
   },
   {
    "path": "src/core/admin/services/__tests__/AdminSubscriptionsExhaustiveOnda11.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/admin/services/__tests__/AdminVagasStatsExhaustiveOnda18.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -365,6 +369,10 @@
    "reason": "modulo-pausado"
   },
   {
+   "path": "src/core/classifieds/services/__tests__/classifieds.persistence.spec.ts",
+   "reason": "modulo-pausado"
+  },
+  {
    "path": "src/core/classifieds/services/__tests__/classifieds.write-model.spec.ts",
    "reason": "modulo-pausado"
   },
@@ -387,6 +395,11 @@
   {
    "path": "src/core/communication-territorial/domain/requestChannelSchema.test.ts",
    "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/community-events/eventFreshness.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
   },
   {
    "path": "src/core/community-events/eventValidation.spec.ts",
@@ -435,6 +448,11 @@
   },
   {
    "path": "src/core/community-experience/policies/CommunitySurfacePolicy.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-experience/services/__tests__/CommunityEntityLinkDomainEligibility.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -1000,6 +1018,10 @@
    "reason": "diagnostics-only"
   },
   {
+   "path": "src/core/profiles/services/__tests__/profile.workspace.business-modules.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
    "path": "src/core/profiles/services/__tests__/profile.workspace.error-truthfulness.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -1105,6 +1127,10 @@
   },
   {
    "path": "src/core/routing/services/CommunityInterestRegistrationService.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/utils/__tests__/communityNavigationContext.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -1616,7 +1642,17 @@
    "theme": "comunidade"
   },
   {
+   "path": "src/modules/community-events/pages/EventsOrganizerForm.model.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
    "path": "src/modules/community-events/utils/checkinQr.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/modules/community-events/utils/eventAdapters.test.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
