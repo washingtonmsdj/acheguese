@@ -1,3 +1,7 @@
+import {
+  PUBLIC_BUSINESS_ROLES,
+  PUBLIC_BUSINESS_STATUS,
+} from "@/core/business/constants/businessVisibility";
 import { applyTerritoryFilter } from "@/core/location";
 import type { TerritoryFilter } from "@/core/location/types";
 import { supabase } from "@/integrations/supabase";
@@ -119,7 +123,11 @@ class MapLayerRuntimeService {
             gastronomy_profiles!inner(cuisine_type, delivery_enabled, status)
           `,
         )
-        .eq("status", "active")
+        // Visibilidade SSOT (businessVisibility): pin publico de
+        // gastronomia nao inclui brand_hub (hub sem URL/pin); o status
+        // de gastronomy_profiles e enum de outro dominio e fica literal.
+        .eq("status", PUBLIC_BUSINESS_STATUS)
+        .in("business_role", [...PUBLIC_BUSINESS_ROLES])
         .eq("gastronomy_profiles.status", "active")
         .limit(limit * 3);
 

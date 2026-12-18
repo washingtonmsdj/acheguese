@@ -851,7 +851,13 @@ export class PublicSnapshotRpcService {
         rpcParams,
       );
 
-      if (error || !data) return null;
+      // Erro != ausente: falha RPC/PostgREST propaga (mesmo contrato do
+      // snapshot gastronomia); null fica só para ausência confirmada.
+      if (error) {
+        logger.warn("[PublicSnapshotRpcService] business snapshot RPC failed", error);
+        throw error;
+      }
+      if (!data) return null;
 
       const snapshot = parseBusinessSnapshot(data);
       if (!snapshot) {
@@ -862,7 +868,9 @@ export class PublicSnapshotRpcService {
       return attachAuthenticatedBusinessContact(snapshot);
     } catch (error) {
       logger.warn("[PublicSnapshotRpcService] business snapshot RPC failed", error);
-      return null;
+      throw error instanceof Error
+        ? error
+        : new Error("Não foi possível carregar a empresa pública.");
     }
   }
 

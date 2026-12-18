@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { WEEK_DAY_LABELS, type WeekDay } from '@/core/business/constants';
 import { cn } from '@/shared/utils/cn';
 import type { HoursCardProps } from '../../sections/types';
+import { getPublicOpenStatusLabel } from '@/core/business/utils/publicOpenStatus';
 
 export function HoursCard({
   hours,
@@ -10,12 +11,7 @@ export function HoursCard({
   showAllHours,
   onToggleShowAll,
 }: HoursCardProps) {
-  const openStatusLabel =
-    openStatus.open === true
-      ? 'Aberto agora'
-      : openStatus.open === false
-        ? 'Fechado agora'
-        : 'Horário não informado';
+  const openStatusLabel = getPublicOpenStatusLabel(openStatus);
   const openStatusContainerClass =
     openStatus.open === true
       ? 'border-territory-success/20 bg-territory-success/10'

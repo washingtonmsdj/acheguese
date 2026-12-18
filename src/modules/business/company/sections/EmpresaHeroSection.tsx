@@ -15,6 +15,7 @@ import { BusinessCoverageBadge } from '@/modules/business/components/coverage';
 import { getPaymentMethodLabel } from '@/core/business/constants';
 import { cn } from '@/shared/utils/cn';
 import type { EmpresaHeroSectionProps } from './types';
+import { getPublicOpenStatusLabel } from '@/core/business/utils/publicOpenStatus';
 
 export function EmpresaHeroSection({
   business,
@@ -24,12 +25,7 @@ export function EmpresaHeroSection({
   onClaim,
 }: EmpresaHeroSectionProps) {
   const shellGutterClass = 'w-full px-4 sm:px-6 xl:px-[clamp(32px,2.4vw,52px)] 2xl:px-[clamp(40px,2.8vw,72px)]';
-  const openStatusLabel =
-    openStatus.open === true
-      ? 'Aberto agora'
-      : openStatus.open === false
-        ? 'Fechado'
-        : 'Horário não informado';
+  const openStatusLabel = getPublicOpenStatusLabel(openStatus, 'Fechado');
   const openStatusCardClass =
     openStatus.open === true
       ? 'border-territory-success/20 bg-territory-success/10 text-territory-success'

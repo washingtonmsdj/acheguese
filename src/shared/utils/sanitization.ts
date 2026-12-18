@@ -45,12 +45,32 @@ export function sanitizeUrl(
 
   const sanitized = sanitizeString(input);
 
-  // Deve começar com http:// ou https://
-  if (!sanitized.match(/^https?:\/\//)) {
-    return undefined;
+  // http(s) explicito (qualquer caixa) passa como esta; o leitor
+  // (buildWebsiteUrl/resolveSafeHttpUrl) forca HTTPS na exibicao.
+  if (/^https?:\/\//i.test(sanitized)) {
+    return sanitized;
   }
 
-  return sanitized;
+  // Dominio puro, forma que dono/importacao gravam ("www.loja.com.br",
+  // "facebook.com/loja"): o leitor ja aceita e prefixa https, mas o
+  // writer descartava em silencio -- site da empresa sumia ao salvar
+  // sem o esquema (onda 31, Empresas B). Exige ponto no host p/ nao
+  // transformar handle/texto solto ("minhapagina") em URL inventada;
+  // protocolo relativo e outros esquemas seguem recusados.
+  // Validacao manual do host (sem regex aninhada: gate de seguranca).
+  const hostEnd = sanitized.search(/[/?#]/);
+  const host = (hostEnd === -1 ? sanitized : sanitized.slice(0, hostEnd))
+    .replace(/\.$/, "");
+  const labels = host.split(".");
+  const bareDomain =
+    !/\s/.test(sanitized) &&
+    labels.length >= 2 &&
+    labels.every((label) => /^[a-z0-9-]+$/i.test(label));
+  if (bareDomain) {
+    return `https://${sanitized}`;
+  }
+
+  return undefined;
 }
 
 /**

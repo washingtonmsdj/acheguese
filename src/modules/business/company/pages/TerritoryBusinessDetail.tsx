@@ -34,6 +34,8 @@ import {
 } from "lucide-react";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBusinessCoordinates";
+import { getPublicOpenStatusLabel } from "@/core/business/utils/publicOpenStatus";
+import { resolveDetailSectionState } from "@/core/business/utils/detailSectionState";
 import { LazyMiniMap } from "@/core/maps/components/LazyMiniMap";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
 import { SafeLink } from "@/shared/components/security/SafeLink";
@@ -60,7 +62,11 @@ interface TerritoryBusinessDetailProps {
   business: BusinessExtended;
   institutional: PublicSnapshotInstitutional;
   products: readonly Product[];
+  productsError?: boolean;
+  onRetryProducts?: () => void;
   nearbyBusinesses: readonly NearbyBusiness[];
+  nearbyError?: boolean;
+  onRetryNearby?: () => void;
   openStatus: OpenStatus;
   territoryName: string;
   territoryUrl: string;
@@ -123,7 +129,11 @@ export function TerritoryBusinessDetail({
   business,
   institutional,
   products,
+  productsError = false,
+  onRetryProducts,
   nearbyBusinesses,
+  nearbyError = false,
+  onRetryNearby,
   openStatus,
   territoryName,
   territoryUrl,
@@ -179,11 +189,13 @@ export function TerritoryBusinessDetail({
     .slice(0, 6);
   const todayHours = openStatus.todayHours || "Horário sob consulta";
   const displayedOpenStatus = openStatus.todayHours ? openStatus.open : null;
-  const openStatusLabel = displayedOpenStatus === true
-    ? "Aberto agora"
-    : displayedOpenStatus === false
-      ? "Fechado agora"
-      : "Horário não informado";
+  const openStatusLabel = openStatus.unknown
+    ? getPublicOpenStatusLabel(openStatus)
+    : displayedOpenStatus === true
+      ? "Aberto agora"
+      : displayedOpenStatus === false
+        ? "Fechado agora"
+        : "Horário não informado";
   const headerLocation = [business.business_city, business.business_state]
     .filter(Boolean)
     .join(", ") || territoryName.trim() || "Localização não informada";
@@ -352,7 +364,7 @@ export function TerritoryBusinessDetail({
               </article>
 
               <article className="bd-card bd-facts-card" id="informacoes">
-                <div className="bd-fact"><Clock3 /><span><strong>{displayedOpenStatus === true ? "Aberto agora" : displayedOpenStatus === false ? "Fechado agora" : "Funcionamento"}</strong><small>{todayHours}</small></span></div>
+                <div className="bd-fact"><Clock3 /><span><strong>{openStatus.unknown ? "Status não confirmado" : displayedOpenStatus === true ? "Aberto agora" : displayedOpenStatus === false ? "Fechado agora" : "Funcionamento"}</strong><small>{todayHours}</small></span></div>
                 <div className="bd-fact"><BadgeDollarSign /><span><strong>Faixa de preço</strong><small>{business.price_band_label || "Consulte a empresa"}</small></span></div>
                 <div className="bd-fact"><Accessibility /><span><strong>Acessibilidade</strong><small>{business.facilidades?.some((item) => item.toLowerCase().includes("acess")) ? "Entrada acessível" : "Consulte a empresa"}</small></span></div>
                 <div className="bd-fact"><CreditCard /><span><strong>Formas de pagamento</strong><small>{paymentMethods.slice(0, 4).map(humanizeLabel).join(", ") || "Consulte a empresa"}</small></span></div>
@@ -362,7 +374,9 @@ export function TerritoryBusinessDetail({
 
             <section className="bd-card bd-products" id="produtos">
               <SectionTitle icon={CatalogIcon}>Produtos e serviços</SectionTitle>
-              {visibleProducts.length ? (
+              {resolveDetailSectionState({ itemCount: visibleProducts.length, hasError: productsError }) === "error" ? (
+                <div className="bd-empty" role="alert"><ShoppingBag /><span><strong>Não foi possível carregar o catálogo</strong><small>Isso não significa que a empresa não tenha produtos e serviços.</small></span>{onRetryProducts ? <button type="button" onClick={onRetryProducts}>Tentar novamente</button> : null}</div>
+              ) : visibleProducts.length ? (
                 <div className="bd-product-grid">
                   {visibleProducts.map((product) => (
                     <article key={product.id}>
@@ -504,7 +518,12 @@ export function TerritoryBusinessDetail({
               </section>
             ) : null}
 
-            {related.length > 0 ? (
+            {resolveDetailSectionState({ itemCount: related.length, hasError: nearbyError }) === "error" ? (
+              <section className="bd-card bd-related-card">
+                <SectionTitle icon={Store}>Empresas relacionadas</SectionTitle>
+                <div className="bd-empty" role="alert"><Store /><span><strong>Não foi possível carregar empresas relacionadas</strong><small>Isso não significa que não haja empresas próximas.</small></span>{onRetryNearby ? <button type="button" onClick={onRetryNearby}>Tentar novamente</button> : null}</div>
+              </section>
+            ) : related.length > 0 ? (
               <section className="bd-card bd-related-card">
                 <SectionTitle icon={Store} action={<Link to={businessDirectoryUrl}>Ver todas <ArrowRight /></Link>}>Empresas relacionadas</SectionTitle>
                 <div className="bd-related-grid">

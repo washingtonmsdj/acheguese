@@ -86,6 +86,7 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/modules/business/hooks/useBusinessServices.spec.ts",
   "src/core/public-identity/policies/BusinessIdentityPolicy.spec.ts",
   "src/modules/business/hooks/__tests__/useCanonicalBusinessFavorite.unknown.spec.tsx",
+  "src/shared/utils/__tests__/sanitization.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [
