@@ -136,6 +136,7 @@ export function useMenuItems(
     hasNextPage: query.data?.meta?.hasMore ?? false,
     isLoading: query.isLoading,
     error: query.error,
+    refetch: query.refetch,
     createItem: createMutation.mutate,
     createItemAsync: createMutation.mutateAsync,
     updateItem: updateMutation.mutate,

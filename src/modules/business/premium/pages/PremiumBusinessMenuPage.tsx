@@ -12,7 +12,7 @@ import {
   MenuItemDetailDrawer,
   StickyOrderBar,
 } from "@/modules/business/gastronomy/components";
-import type { MenuItemWithRelations } from "@/modules/business/gastronomy/types";
+import { orderableMenuCategories, type MenuItemWithRelations } from "@/modules/business/gastronomy/types";
 import { usePremiumBusinessSiteContext } from "@/modules/business/premium/context/PremiumBusinessSiteContext";
 import { toProductSlug } from "@/modules/business/premium/utils/productSlug";
 import { useGastronomyCart } from "@/modules/business/gastronomy/hooks";
@@ -71,7 +71,7 @@ export default function PremiumBusinessMenuPage() {
   const promotions = showCoupons ? gastronomySnapshot?.gastronomy.promotions ?? [] : [];
   const categories = useMemo(
     () =>
-      [...(menu?.categories ?? [])].sort(
+      orderableMenuCategories(menu).sort(
         (left, right) => left.display_order - right.display_order,
       ),
     [menu],

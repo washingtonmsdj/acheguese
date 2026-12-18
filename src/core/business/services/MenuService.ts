@@ -25,6 +25,7 @@ import {
   validateMenuItemNumbers,
   validateMenuVariationNumbers,
 } from './menuItemNumbers';
+import { isMenuItemSoldOut } from './menuItemAvailability';
 
 function mapMenuVariation(row: LooseRow): MenuItemVariation {
   return {
@@ -363,8 +364,11 @@ async function listCategoryIds(menuId: string): Promise<string[]> {
       .range(from, to),
   );
 
+  // Erro de leitura nao e "sem categorias": quem chama decide quota e
+  // listagem a partir disto, entao [] aqui liberava criacao alem do plano
+  // e exibia cardapio vazio falso. Lanca; os chamadores ja tratam em catch.
   if (error || !Array.isArray(data)) {
-    return [];
+    throw new Error(error?.message || 'Não foi possível ler as categorias do cardápio.');
   }
 
   return data.map((row) => row.id);
@@ -456,11 +460,15 @@ async function getPlanContextByItemId(itemId: string): Promise<PlanContext | nul
 }
 
 async function countMenuCategories(menuId: string): Promise<number> {
-  const { count } = await db
+  const { count, error } = await db
     .from('menu_categories')
     .select('*', { count: 'exact', head: true })
     .eq('menu_id', menuId);
-  return count || 0;
+  // Quota desconhecida nao e zero: sem contagem provada, nao cria.
+  if (error || typeof count !== 'number') {
+    throw new Error(error?.message || 'Não foi possível contar as categorias do cardápio.');
+  }
+  return count;
 }
 
 async function countMenuItemsInChunks(
@@ -476,9 +484,12 @@ async function countMenuItemsInChunks(
       .in('category_id', chunk);
     if (onlyWithImage) query = query.not('image_url', 'is', null);
     const { count, error } = await query;
-    // Erro em lote nao vira soma parcial de quota: devolve 0 como antes.
-    if (error) return 0;
-    total += count || 0;
+    // Erro em lote nao vira soma parcial nem zero de quota: sem contagem
+    // provada de itens/imagens, a criacao bloqueia em vez de furar o plano.
+    if (error || typeof count !== 'number') {
+      throw new Error(error?.message || 'Não foi possível contar os itens do cardápio.');
+    }
+    total += count;
   }
   return total;
 }
@@ -544,6 +555,7 @@ export const MenuService = {
     name: string;
     description?: string;
     display_order?: number;
+    is_active?: boolean;
   }): Promise<ServiceResult<MenuCategory>> {
     try {
       const context = await getPlanContextByMenuId(input.menu_id);
@@ -571,7 +583,7 @@ export const MenuService = {
           name: sanitizeString(input.name),
           description: input.description ? sanitizeString(input.description) : null,
           display_order: input.display_order ?? 0,
-          is_available: true,
+          is_available: input.is_active ?? true,
         })
         .select()
         .single();
@@ -658,9 +670,47 @@ export const MenuService = {
 
   async reorderCategories(updates: Array<{ id: string; display_order: number }>): Promise<ServiceResult<boolean>> {
     try {
-      if (updates.length === 0) return { data: true, error: null };
+      // Sucesso nunca falso: vazio/duplicado/ordem invalida e erro
+      // antes de qualquer escrita (a UI gera ids unicos, ordem 0..n-1).
+      if (updates.length === 0) {
+        return { data: null, error: 'Nenhuma categoria para reordenar.' };
+      }
+      const ids = new Set<string>();
+      const orders = new Set<number>();
+      for (const update of updates) {
+        if (
+          !update.id ||
+          ids.has(update.id) ||
+          orders.has(update.display_order) ||
+          !Number.isInteger(update.display_order) ||
+          update.display_order < 0
+        ) {
+          return { data: null, error: 'Reordenacao de categorias invalida.' };
+        }
+        ids.add(update.id);
+        orders.add(update.display_order);
+      }
 
-      const context = await getPlanContextByCategoryId(updates[0].id);
+      // Confere TODAS antes de escrever: categoria inexistente/sem
+      // permissao ou de outro cardapio nao pode gerar escrita parcial
+      // nem reordenar cardapio alheio conferindo so a primeira.
+      const { data: rows, error: rowsError } = await db
+        .from<{ id: string; menu_id: string }>('menu_categories')
+        .select('id, menu_id')
+        .in('id', updates.map((update) => update.id));
+      if (rowsError) {
+        logger.error('[MenuService] reorderCategories lookup error', rowsError);
+        return { data: null, error: rowsError.message ?? 'Erro ao conferir categorias.' };
+      }
+      if (!Array.isArray(rows) || rows.length !== updates.length) {
+        return { data: null, error: 'Categoria nao encontrada ou sem permissao para reordenar.' };
+      }
+      const menuIds = new Set(rows.map((row) => row.menu_id));
+      if (menuIds.size !== 1) {
+        return { data: null, error: 'Categorias de cardapios diferentes nao podem ser reordenadas juntas.' };
+      }
+
+      const context = await getPlanContextByMenuId(rows[0].menu_id);
       const contextCheck = requirePlanContext(context);
       if (contextCheck.error) return { data: null, error: contextCheck.error };
 
@@ -939,7 +989,12 @@ export const MenuService = {
             nutritionalInfo,
             provenance: input.provenance,
           }),
-          is_available: input.is_available ?? true,
+          // SSOT onda 277: estoque 0 = esgotado, nao vendavel.
+          is_available: isMenuItemSoldOut({
+            stock_quantity: input.stock_quantity ?? null,
+          })
+            ? false
+            : (input.is_available ?? true),
           is_featured: false,
           display_order: 0,
         })
@@ -1027,6 +1082,23 @@ export const MenuService = {
       if (input.category_id !== undefined) updates.category_id = input.category_id;
       if (input.display_order !== undefined) updates.display_order = input.display_order;
       if (input.is_available !== undefined) updates.is_available = input.is_available;
+      // SSOT onda 277: estoque efetivo 0 = esgotado, nao vendavel.
+      // Zerar o estoque pausa a venda; tentar ligar a disponibilidade
+      // sem repor o estoque e recusado (nunca vende esgotado).
+      const effectiveStock =
+        input.stock_quantity !== undefined
+          ? input.stock_quantity
+          : currentItem.stock_quantity;
+      if (isMenuItemSoldOut({ stock_quantity: effectiveStock })) {
+        if (input.is_available === true && input.stock_quantity === undefined) {
+          return {
+            data: null,
+            error:
+              'Item esgotado: reponha o estoque antes de disponibilizar para venda.',
+          };
+        }
+        updates.is_available = false;
+      }
       if (input.is_featured !== undefined) updates.is_featured = input.is_featured;
       if (input.preparation_time_min !== undefined) updates.preparation_time = input.preparation_time_min;
       if (nutritionalInfo.calories !== undefined) updates.calories = nutritionalInfo.calories;

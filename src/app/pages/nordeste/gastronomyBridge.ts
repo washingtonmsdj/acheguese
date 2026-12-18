@@ -22,9 +22,16 @@ import type {
   MenuWithCategories,
 } from "@/core/business/types/gastronomyMenu";
 import type { GastronomyProfile } from "@/core/business/types/gastronomy";
-import type { MenuItem, MenuOptionGroup, PlaceMenu } from "./foodMenus";
+import type { MenuItem, MenuOptionGroup, PlaceAttributes, PlaceMenu } from "./foodMenus";
 import { brlAmountToCents, centsToBrlAmount } from "@/shared/utils/currency";
+import { isMenuItemSellable } from "@/core/business/services/menuItemAvailability";
 
+/**
+ * Operação + atributos declarados do perfil. Os atributos são `Partial` no
+ * bundle: o sentido portal→motor sem declaração omite os campos (ausência ≠
+ * `false`/`"$"` fabricados); o perfil real do motor traz todos e a vitrine
+ * recebe `PlaceMenu.attributes` completo.
+ */
 export type EngineOperation = Pick<
   GastronomyProfile,
   | "delivery_enabled"
@@ -33,7 +40,8 @@ export type EngineOperation = Pick<
   | "minimum_order"
   | "delivery_time_min"
   | "delivery_time_max"
->;
+> &
+  Partial<PlaceAttributes>;
 
 export type EngineMenuBundle = {
   menu: MenuWithCategories;
@@ -175,6 +183,8 @@ export function placeMenuToEngine(businessId: string, menu: PlaceMenu): EngineMe
       })),
     },
     operation: {
+      // Sem atributos declarados, nenhum campo entra: não fabricar false/"$".
+      ...(menu.attributes ?? {}),
       delivery_enabled: menu.delivery !== null,
       takeout_enabled: menu.pickup,
       delivery_fee: menu.delivery?.feeCents != null ? toReais(menu.delivery.feeCents) : undefined,
@@ -228,9 +238,54 @@ function groupsFromEngine(item: MenuItemWithRelations): MenuOptionGroup[] | null
   return groups;
 }
 
+const PRICE_RANGES: ReadonlySet<string> = new Set(["$", "$$", "$$$", "$$$$"]);
+const ATTRIBUTE_BOOLEANS = [
+  "dine_in_enabled",
+  "accepts_reservations",
+  "has_parking",
+  "has_wifi",
+  "has_accessibility",
+  "has_kids_area",
+  "has_live_music",
+] as const;
+
 /**
- * Cardápio do motor → vitrine do portal. Itens e categorias indisponíveis não aparecem.
- * `payments` vem do perfil/checkout (o motor guarda isso fora do cardápio).
+ * Atributos completos do perfil → vitrine, cópia 1:1. Recorte incompleto ou
+ * fora do contrato (ex.: bundle portal→motor sem declaração) devolve
+ * `undefined`: a vitrine não inventa o que falta nem exibe meia declaração.
+ */
+function attributesFromOperation(operation: EngineOperation): PlaceAttributes | undefined {
+  const { cuisine_type, cuisine_subtypes, price_range, seating_capacity } = operation;
+  if (typeof cuisine_type !== "string" || !cuisine_type.trim()) return undefined;
+  if (!Array.isArray(cuisine_subtypes) || !cuisine_subtypes.every((s) => typeof s === "string")) {
+    return undefined;
+  }
+  if (typeof price_range !== "string" || !PRICE_RANGES.has(price_range)) return undefined;
+  if (!ATTRIBUTE_BOOLEANS.every((field) => typeof operation[field] === "boolean")) {
+    return undefined;
+  }
+  const attributes: PlaceAttributes = {
+    cuisine_type,
+    cuisine_subtypes: [...cuisine_subtypes],
+    price_range,
+    dine_in_enabled: operation.dine_in_enabled as boolean,
+    accepts_reservations: operation.accepts_reservations as boolean,
+    has_parking: operation.has_parking as boolean,
+    has_wifi: operation.has_wifi as boolean,
+    has_accessibility: operation.has_accessibility as boolean,
+    has_kids_area: operation.has_kids_area as boolean,
+    has_live_music: operation.has_live_music as boolean,
+  };
+  if (typeof seating_capacity === "number" && Number.isFinite(seating_capacity)) {
+    attributes.seating_capacity = seating_capacity;
+  }
+  return attributes;
+}
+
+/**
+ * Cardápio do motor → vitrine do portal. Itens e categorias indisponíveis não aparecem,
+ * nem categoria que ficou sem itens disponíveis. `payments` vem do perfil/checkout
+ * (o motor guarda isso fora do cardápio); atributos declarados atravessam 1:1.
  */
 export function engineToPlaceMenu(
   bundle: EngineMenuBundle,
@@ -239,10 +294,12 @@ export function engineToPlaceMenu(
 ): PlaceMenu {
   const { menu, operation } = bundle;
   const estimate = formatEstimate(operation.delivery_time_min, operation.delivery_time_max);
+  const attributes = attributesFromOperation(operation);
 
   return {
     updatedAt,
     payments,
+    ...(attributes ? { attributes } : {}),
     pickup: operation.takeout_enabled,
     delivery: operation.delivery_enabled
       ? {
@@ -258,9 +315,9 @@ export function engineToPlaceMenu(
         id: c.id,
         title: c.name,
         items: [...c.items]
-          // Preço ≤ 0 não é vendável (fail-closed, matriz 6.1): some da
-          // vitrine em vez de virar item a R$ 0 no pedido.
-          .filter((i) => i.is_available && toCents(i.base_price) > 0)
+          // Preço ≤ 0 não é vendável (fail-closed, matriz 6.1) e estoque
+          // declarado esgotado também sai da vitrine (onda277).
+          .filter((i) => isMenuItemSellable(i) && toCents(i.base_price) > 0)
           .sort((a, b) => a.display_order - b.display_order)
           .flatMap<MenuItem>((i) => {
             const meta = i.metadata as { tag?: string | null } | null;

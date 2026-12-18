@@ -2,6 +2,12 @@ import { supabase } from "@/integrations/supabase";
 import { BusinessOwnershipService } from "@/core/business/services/BusinessOwnershipService";
 import { resolveGastronomyBusinessId } from "../../services/resolveGastronomyBusinessId";
 import { fetchAllRows } from "@/shared/utils/exhaustiveRead";
+import {
+  validatePizzaDoughNumbers,
+  validatePizzaEdgeNumbers,
+  validatePizzaFlavorNumbers,
+  validatePizzaSizeNumbers,
+} from "./pizzaAdminNumbers";
 import type {
   PizzaCatalog,
   PizzaDough,
@@ -105,6 +111,12 @@ export interface PizzaMenuItemConfig {
 async function requireOwnership(businessId: string, userId: string): Promise<void> {
   const resolvedBusinessId = await resolveGastronomyBusinessId(businessId);
   await BusinessOwnershipService.requireOwnership(resolvedBusinessId, userId);
+}
+
+// Juiz numérico antes de qualquer ida ao banco (onda 287A): preço
+// inválido/NaN não vira item grátis nem veneno gravado; ver pizzaAdminNumbers.
+function requireValidNumbers(error: string | null): void {
+  if (error) throw new Error(error);
 }
 
 async function upsertTable<T>(
@@ -243,16 +255,31 @@ export class PizzaAdminService {
     await requireOwnership(businessId, userId);
     const resolvedBusinessId = await resolveGastronomyBusinessId(businessId);
 
+    // Input parcial: campo omitido preserva o valor gravado; o padrao de
+    // cadastro novo so vale quando ainda nao existe config. Sem isso,
+    // salvar so a regra de preco reativava config desativada (is_active)
+    // e religava combinacoes desligadas, com toast de sucesso.
+    const { data: existing, error: readError } = await supabase
+      .from("pizza_niche_configs")
+      .select("*")
+      .eq("business_id", resolvedBusinessId)
+      .maybeSingle();
+    if (readError) throw readError;
+    const current = existing as PizzaNicheConfig | null;
+
     const { data, error } = await supabase
       .from("pizza_niche_configs")
       .upsert(
         {
           business_id: resolvedBusinessId,
-          default_price_rule: input.default_price_rule ?? "highest_price",
-          allow_half_half: input.allow_half_half ?? true,
-          allow_three_flavors: input.allow_three_flavors ?? true,
-          allow_four_flavors: input.allow_four_flavors ?? true,
-          is_active: input.is_active ?? true,
+          default_price_rule:
+            input.default_price_rule ?? current?.default_price_rule ?? "highest_price",
+          allow_half_half: input.allow_half_half ?? current?.allow_half_half ?? true,
+          allow_three_flavors:
+            input.allow_three_flavors ?? current?.allow_three_flavors ?? true,
+          allow_four_flavors:
+            input.allow_four_flavors ?? current?.allow_four_flavors ?? true,
+          is_active: input.is_active ?? current?.is_active ?? true,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "business_id" },
@@ -261,6 +288,7 @@ export class PizzaAdminService {
       .single();
 
     if (error) throw error;
+    if (!data) throw new Error("Configuracao da pizzaria nao foi confirmada ao salvar.");
     return data as PizzaNicheConfig;
   }
 
@@ -269,6 +297,7 @@ export class PizzaAdminService {
     input: UpsertPizzaSizeInput,
     userId: string,
   ): Promise<PizzaSize> {
+    requireValidNumbers(validatePizzaSizeNumbers(input));
     await requireOwnership(businessId, userId);
     return upsertTable<PizzaSize>("pizza_sizes", businessId, input as unknown as Record<string, unknown>);
   }
@@ -278,6 +307,7 @@ export class PizzaAdminService {
     input: UpsertPizzaFlavorInput,
     userId: string,
   ): Promise<PizzaFlavor> {
+    requireValidNumbers(validatePizzaFlavorNumbers(input));
     await requireOwnership(businessId, userId);
     return upsertTable<PizzaFlavor>("pizza_flavors", businessId, input as unknown as Record<string, unknown>);
   }
@@ -287,6 +317,7 @@ export class PizzaAdminService {
     input: UpsertPizzaEdgeInput,
     userId: string,
   ): Promise<PizzaEdge> {
+    requireValidNumbers(validatePizzaEdgeNumbers(input));
     await requireOwnership(businessId, userId);
     return upsertTable<PizzaEdge>("pizza_edges", businessId, input as unknown as Record<string, unknown>);
   }
@@ -296,6 +327,7 @@ export class PizzaAdminService {
     input: UpsertPizzaDoughInput,
     userId: string,
   ): Promise<PizzaDough> {
+    requireValidNumbers(validatePizzaDoughNumbers(input));
     await requireOwnership(businessId, userId);
     return upsertTable<PizzaDough>("pizza_doughs", businessId, input as unknown as Record<string, unknown>);
   }

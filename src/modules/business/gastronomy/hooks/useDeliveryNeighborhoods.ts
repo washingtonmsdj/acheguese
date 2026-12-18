@@ -13,7 +13,7 @@ export function useDeliveryNeighborhoods(areaId: string) {
   const queryClient = useQueryClient();
 
   // Query: Listar bairros
-  const { data: neighborhoods, isLoading, error } = useQuery({
+  const { data: neighborhoods, isLoading, error, refetch } = useQuery({
     queryKey: ['delivery-neighborhoods', areaId],
     queryFn: async () => {
       const result = await DeliveryAreaService.listNeighborhoods(areaId);
@@ -110,6 +110,7 @@ export function useDeliveryNeighborhoods(areaId: string) {
     neighborhoods,
     isLoading,
     error,
+    refetch,
     addNeighborhood: addNeighborhoodMutation.mutate,
     addNeighborhoodAsync: addNeighborhoodMutation.mutateAsync,
     updateNeighborhood: updateNeighborhoodMutation.mutate,

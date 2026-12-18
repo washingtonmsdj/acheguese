@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { PlaceMenu } from "@/app/pages/nordeste/foodMenus";
+import { placeAttributeLabels, type PlaceAttributes, type PlaceMenu } from "@/app/pages/nordeste/foodMenus";
 import {
   engineToPlaceMenu,
   FULFILLMENT_TO_ENGINE,
@@ -32,6 +32,20 @@ const MENU: PlaceMenu = {
       ],
     },
   ],
+};
+
+const ATTRIBUTES: PlaceAttributes = {
+  cuisine_type: "baiana",
+  cuisine_subtypes: ["acarajé", "moqueca"],
+  price_range: "$$",
+  dine_in_enabled: true,
+  accepts_reservations: true,
+  has_parking: false,
+  has_wifi: true,
+  has_accessibility: true,
+  has_kids_area: false,
+  has_live_music: true,
+  seating_capacity: 40,
 };
 
 describe("ponte portal ↔ motor de Gastronomia", () => {
@@ -124,6 +138,38 @@ describe("ponte portal ↔ motor de Gastronomia", () => {
     const bundle = placeMenuToEngine("b", MENU);
     for (const item of bundle.menu.categories[0].items) item.base_price = 0;
     expect(engineToPlaceMenu(bundle, []).sections).toEqual([]);
+  });
+
+  it("atributos declarados atravessam 1:1 nos dois sentidos", () => {
+    const withAttributes: PlaceMenu = { ...MENU, attributes: ATTRIBUTES };
+    const bundle = placeMenuToEngine("biz-1", withAttributes);
+    expect(bundle.operation).toMatchObject(ATTRIBUTES);
+    expect(engineToPlaceMenu(bundle, MENU.payments)).toEqual(withAttributes);
+  });
+
+  it("sem atributos não fabrica false nem faixa de preço", () => {
+    const bundle = placeMenuToEngine("biz-1", MENU);
+    for (const field of Object.keys(ATTRIBUTES)) {
+      expect(bundle.operation).not.toHaveProperty(field);
+    }
+    expect(engineToPlaceMenu(bundle, MENU.payments)).not.toHaveProperty("attributes");
+    // Recorte parcial/fora do contrato também não vira meia declaração.
+    const partial = placeMenuToEngine("biz-1", MENU);
+    partial.operation.cuisine_type = "baiana";
+    expect(engineToPlaceMenu(partial, [])).not.toHaveProperty("attributes");
+  });
+
+  it("vitrine só rotula o positivo declarado", () => {
+    expect(placeAttributeLabels(ATTRIBUTES)).toEqual([
+      "Atendimento no local",
+      "Aceita reservas",
+      "Wi-Fi",
+      "Acessibilidade",
+      "Música ao vivo",
+      "40 lugares",
+    ]);
+    const none = { ...ATTRIBUTES, dine_in_enabled: false, accepts_reservations: false, has_wifi: false, has_accessibility: false, has_live_music: false, seating_capacity: 0 };
+    expect(placeAttributeLabels(none)).toEqual([]);
   });
 
   it("modos de atendimento têm correspondência no motor", () => {

@@ -52,6 +52,59 @@ function getDayByIndex(dayIndex: number): WeekDay {
   return indexToWeekDay(normalizedIndex) ?? 'domingo';
 }
 
+/** Linha da tabela `business_hours` (SSOT de horario da empresa). */
+export interface BusinessHoursRow {
+  day_of_week: number; // 0=domingo, 6=sabado
+  opens_at: string; // TIME do Postgres: "HH:MM:SS"
+  closes_at: string;
+  is_closed: boolean | null;
+}
+
+// Parse manual (sem regex com quantificador aninhado): o gate
+// lint:security reprova security/detect-unsafe-regex sem disable.
+function normalizeTime(value: string): string | null {
+  const parts = value.trim().split(":");
+  if (parts.length !== 2 && parts.length !== 3) return null;
+  const isTwoDigits = (part: string) =>
+    part.length === 2 &&
+    part.charCodeAt(0) >= 48 &&
+    part.charCodeAt(0) <= 57 &&
+    part.charCodeAt(1) >= 48 &&
+    part.charCodeAt(1) <= 57;
+  if (!parts.every(isTwoDigits)) return null;
+  const [hours, minutes] = parts;
+  if (Number(hours) > 23 || Number(minutes) > 59) return null;
+  return `${hours}:${minutes}`;
+}
+
+/**
+ * Ponte tabela -> contrato canonico: converte as linhas de
+ * `business_hours` no mapa `horario_funcionamento` que todo o portal
+ * consome. Linha invalida e descartada como ausencia declarada, nunca
+ * vira horario fingido; sem nenhuma linha valida devolve `undefined`
+ * (horario nao informado, nao "fechado").
+ */
+export function businessHoursRowsToSchedule(
+  rows: readonly BusinessHoursRow[],
+): BusinessHours | undefined {
+  const schedule: BusinessHours = {};
+  for (const row of rows) {
+    if (!Number.isInteger(row.day_of_week) || row.day_of_week < 0 || row.day_of_week > 6) {
+      continue;
+    }
+    const day = getDayByIndex(row.day_of_week);
+    if (row.is_closed) {
+      schedule[day] = { open: "00:00", close: "00:00", closed: true };
+      continue;
+    }
+    const open = normalizeTime(row.opens_at ?? "");
+    const close = normalizeTime(row.closes_at ?? "");
+    if (!open || !close) continue;
+    schedule[day] = { open, close, closed: false };
+  }
+  return Object.keys(schedule).length > 0 ? schedule : undefined;
+}
+
 function timeToMinutes(value: unknown): number | null {
   if (typeof value !== 'string' || !CANONICAL_TIME.test(value)) {
     return null;
@@ -70,10 +123,10 @@ function timeToMinutes(value: unknown): number | null {
  * normalizada para 00:00–00:00, nunca exibida como abertura).
  */
 function toScheduleMap(
-  openingHours: BusinessHours | undefined,
+  openingHours: BusinessHours | null | undefined,
 ): Map<WeekDay, DaySchedule> {
   const schedules = new Map<WeekDay, DaySchedule>();
-  if (!openingHours || typeof openingHours !== 'object') {
+  if (!openingHours || typeof openingHours !== 'object' || Array.isArray(openingHours)) {
     return schedules;
   }
   for (const [day, schedule] of Object.entries(openingHours)) {
@@ -151,7 +204,7 @@ function getCurrentMinutes(now: Date): number {
 }
 
 function getActiveSchedule(
-  openingHours: BusinessHours | undefined,
+  openingHours: BusinessHours | null | undefined,
   now = new Date(),
 ): DaySchedule | null {
   if (!openingHours) return null;
@@ -220,10 +273,116 @@ export function resolveOpenNow(
  * quem exibe estado usa resolveOpenNow p/ não afirmar "Fechado".
  */
 export function isOpenNow(
-  openingHours: BusinessHours | undefined,
+  openingHours: BusinessHours | null | undefined,
   now = new Date(),
 ): boolean {
   return resolveOpenNow(openingHours, now) === true;
+}
+
+/**
+ * Estado honesto de abertura (SSOT Gestor -> portal):
+ * - `open`: expediente vigente agora (inclui virada de meia-noite);
+ * - `closed`: horario informado e nenhum expediente vigente;
+ * - `unknown`: sem horario valido informado — nao e "fechado".
+ */
+export type BusinessOpenState = 'open' | 'closed' | 'unknown';
+
+export interface OpeningStatusDetail {
+  state: BusinessOpenState;
+  isOpen: boolean;
+  message: string;
+  nextChange?: {
+    time: string;
+    action: 'opens' | 'closes';
+    /** Dias a partir de hoje (0 = hoje, 1 = amanha). */
+    dayOffset: number;
+  };
+}
+
+function hasKnownSchedule(openingHours: BusinessHours | null | undefined): boolean {
+  for (const schedule of toScheduleMap(openingHours).values()) {
+    if (schedule.closed === true) return true;
+    if (
+      timeToMinutes(schedule.open) !== null &&
+      timeToMinutes(schedule.close) !== null &&
+      schedule.open !== schedule.close
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function findNextOpening(
+  openingHours: BusinessHours | null | undefined,
+  now: Date,
+): OpeningStatusDetail['nextChange'] {
+  const scheduleMap = toScheduleMap(openingHours);
+  const currentMinutes = getCurrentMinutes(now);
+  // offset 7 cobre "so abre neste dia da semana" depois do expediente.
+  for (let offset = 0; offset <= 7; offset++) {
+    const dayName = getDayByIndex(now.getDay() + offset);
+    const schedule = scheduleMap.get(dayName);
+    if (!schedule || schedule.closed) continue;
+    const opensAt = timeToMinutes(schedule.open);
+    if (opensAt === null || timeToMinutes(schedule.close) === null) continue;
+    if (schedule.open === schedule.close) continue;
+    if (offset === 0 && currentMinutes >= opensAt) continue;
+    return { time: schedule.open, action: 'opens', dayOffset: offset };
+  }
+  return undefined;
+}
+
+function nextOpeningMessage(
+  now: Date,
+  next: NonNullable<OpeningStatusDetail['nextChange']>,
+): string {
+  if (next.dayOffset === 0) return `Abre às ${next.time}`;
+  if (next.dayOffset === 1) return `Abre amanhã às ${next.time}`;
+  const dayName = getDayByIndex(now.getDay() + next.dayOffset);
+  return `Abre ${dayName} às ${next.time}`;
+}
+
+/** Status estruturado unico consumido por card, detalhe, filtro e checkout. */
+export function getOpeningStatusDetail(
+  openingHours: BusinessHours | null | undefined,
+  now = new Date(),
+): OpeningStatusDetail {
+  if (!hasKnownSchedule(openingHours)) {
+    return { state: 'unknown', isOpen: false, message: 'Horário não informado' };
+  }
+  const active = getActiveSchedule(openingHours, now);
+  if (active) {
+    return {
+      state: 'open',
+      isOpen: true,
+      message: 'Aberto agora',
+      nextChange: { time: active.close, action: 'closes', dayOffset: 0 },
+    };
+  }
+  const next = findNextOpening(openingHours, now);
+  return {
+    state: 'closed',
+    isOpen: false,
+    message: next ? nextOpeningMessage(now, next) : 'Fechado',
+    nextChange: next,
+  };
+}
+
+export function resolveBusinessOpenState(
+  openingHours: BusinessHours | null | undefined,
+  now = new Date(),
+): BusinessOpenState {
+  return getOpeningStatusDetail(openingHours, now).state;
+}
+
+/** Filtro "aberto agora" honesto: so expediente vigente passa. */
+export function filterOpenNow<T>(
+  items: readonly T[],
+  getHours: (item: T) => BusinessHours | null | undefined,
+  now = new Date(),
+): T[] {
+  return items.filter((item) => isOpenNow(getHours(item), now));
 }
 
 /**
@@ -339,45 +498,12 @@ export function isClosedToday(openingHours: BusinessHours | undefined): boolean 
  * Obtém próximo horário de abertura sem anunciar novamente um horário de hoje
  * que já ficou no passado.
  */
-export function getNextOpeningTime(openingHours: BusinessHours | undefined): string | null {
-  if (!openingHours) {
-    return null;
-  }
-
-  const now = new Date();
-  const currentDayIndex = now.getDay();
-  const currentMinutes = getCurrentMinutes(now);
-  const scheduleMap = toScheduleMap(openingHours);
-
-  for (let offset = 0; offset < 7; offset++) {
-    const dayIndex = (currentDayIndex + offset) % 7;
-    const dayName = getDayByIndex(dayIndex);
-    const daySchedule = scheduleMap.get(dayName);
-
-    if (
-      !daySchedule ||
-      daySchedule.closed ||
-      !isValidOpeningRange(daySchedule.open, daySchedule.close)
-    ) {
-      continue;
-    }
-
-    if (offset === 0) {
-      const opensAt = timeToMinutes(daySchedule.open);
-      if (opensAt === null || currentMinutes >= opensAt) {
-        continue;
-      }
-      return `Abre às ${daySchedule.open}`;
-    }
-
-    if (offset === 1) {
-      return `Abre amanhã às ${daySchedule.open}`;
-    }
-
-    return `Abre ${dayName} às ${daySchedule.open}`;
-  }
-
-  return null;
+export function getNextOpeningTime(
+  openingHours: BusinessHours | null | undefined,
+  now = new Date(),
+): string | null {
+  const next = findNextOpening(openingHours, now);
+  return next ? nextOpeningMessage(now, next) : null;
 }
 
 /**

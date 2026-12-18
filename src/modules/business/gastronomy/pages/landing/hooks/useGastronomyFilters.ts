@@ -17,7 +17,14 @@ export function useGastronomyFilters() {
   const [filters, setFilters] = useState<GastronomyBusinessFilters>({});
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
-  const searchQuery = (searchParams.get('q') ?? '').trim();
+  // Valor bruto do input (SSOT da URL): o campo controlado le daqui,
+  // senao o trim come o espaco entre palavras ao digitar e a busca
+  // multi-termo ("pizza hut") vira um termo so ("pizzahut").
+  const searchInputValue = searchParams.get('q') ?? '';
+  // Termo efetivo das queries/chips: normalizado (trim + espacos
+  // repetidos colapsados) para casar o ilike e nao refazer a busca
+  // a cada espaco digitado. So espacos = sem busca.
+  const searchQuery = searchInputValue.trim().replace(/\s+/g, ' ');
 
   const setSearchQuery = useCallback(
     (value: string) => {
@@ -76,6 +83,7 @@ export function useGastronomyFilters() {
   return {
     filters,
     searchQuery,
+    searchInputValue,
     showAdvancedFilters,
     hasActiveFilters,
     hasCuisineFilter,

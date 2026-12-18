@@ -22,9 +22,14 @@ import { useOrderDetails } from '../hooks';
 import type { OrderWithItems } from '../services/OrderService';
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge';
 import { OrderTrackingCard } from '../components/orders/OrderTrackingCard';
+import { OrderItemExtras } from '../components/orders/OrderItemExtras';
 import { OrderOperationsPanel } from '../components/orders/OrderOperationsPanel';
 import { OrderTrustFeedbackPanel } from '../components/orders/OrderTrustFeedbackPanel';
 import { OrderPublicReviewPanel } from '../components/orders/OrderPublicReviewPanel';
+import {
+  resolveOrderPaymentOperationalHint,
+  resolveOrderPaymentStatusLabel,
+} from '../components/orders/orderPaymentPresentation';
 import OrderTrackingSurface from './OrderTrackingSurface';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
@@ -52,14 +57,6 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   payment_link: 'Link de pagamento',
 };
 
-const PAYMENT_STATUS_LABELS: Record<string, string> = {
-  pending_payment: 'Pendente',
-  paid: 'Pago',
-  not_applicable: 'Não aplicável',
-  refunded: 'Reembolsado',
-  partially_refunded: 'Parcialmente reembolsado',
-};
-
 const ORDER_STATUS_LABELS: Record<string, string> = {
   pending: 'Pendente',
   confirmed: 'Confirmado',
@@ -75,29 +72,13 @@ function formatDateTime(value: string) {
   return format(parseISO(value), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
 }
 
-function resolvePaymentOperationalHint(paymentMethod: string | null): string {
-  if (paymentMethod === 'payment_link') {
-    return 'Envie o link ao cliente e confirme manualmente o recebimento antes de liberar entrega.';
-  }
-  if (paymentMethod === 'pix') {
-    return 'Confirme o recebimento do PIX antes de liberar o pedido para expedição.';
-  }
-  if (paymentMethod === 'cash') {
-    return 'Validar troco quando informado nas observações do pedido.';
-  }
-  if (paymentMethod === 'card_on_delivery') {
-    return 'Garantir disponibilidade de maquineta no momento da entrega ou retirada.';
-  }
-  return 'Pagamento realizado diretamente com o estabelecimento.';
-}
-
 function resolveTimelineTitle(event: OrderWithItems['status_history'][number]): string {
   if (event.to_financial_status || event.from_financial_status) {
     const fromFinancial = event.from_financial_status
-      ? PAYMENT_STATUS_LABELS[event.from_financial_status] ?? event.from_financial_status
+      ? resolveOrderPaymentStatusLabel(event.from_financial_status)
       : 'Não definido';
     const toFinancial = event.to_financial_status
-      ? PAYMENT_STATUS_LABELS[event.to_financial_status] ?? event.to_financial_status
+      ? resolveOrderPaymentStatusLabel(event.to_financial_status)
       : 'Não definido';
     return `Pagamento: ${fromFinancial} -> ${toFinancial}`;
   }
@@ -155,8 +136,8 @@ function OrderDetailsDataPage() {
             Não foi possível carregar o pedido
           </p>
           <p className="text-sm text-muted-foreground">
-            Isso não significa que o pedido não exista. Tente carregar
-            novamente.
+            Isso não significa que o pedido não exista. Verifique sua
+            conexão e tente novamente.
           </p>
           <Button type="button" onClick={() => void refetch()}>
             Tentar novamente
@@ -326,13 +307,13 @@ function OrderDetailsDataPage() {
                   </Badge>
                 )}
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {resolvePaymentOperationalHint(order.payment_method)}
+                  {resolveOrderPaymentOperationalHint(order.payment_method, order.payment_status)}
                 </p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Status financeiro</p>
                 <p className="font-medium">
-                  {PAYMENT_STATUS_LABELS[order.payment_status] ?? order.payment_status}
+                  {resolveOrderPaymentStatusLabel(order.payment_status, order.status)}
                 </p>
               </div>
               <Separator />
@@ -517,6 +498,7 @@ function OrderDetailsDataPage() {
                       <span className="font-medium text-muted-foreground">{item.quantity}x</span>
                       <div>
                         <p className="font-medium">{item.name}</p>
+                        <OrderItemExtras item={item} />
                         {item.notes && (
                           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.notes}</p>
                         )}

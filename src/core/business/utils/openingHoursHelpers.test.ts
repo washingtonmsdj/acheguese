@@ -303,3 +303,26 @@ describe("openingHoursHelpers", () => {
     ).toBe(true);
   });
 });
+
+describe("openingHoursHelpers estado honesto / filtro", () => {
+  it("filterOpenNow so mantem expediente vigente (desconhecido fora)", async () => {
+    const { filterOpenNow, resolveBusinessOpenState } = await import(
+      "@/core/business/utils/openingHoursHelpers"
+    );
+    const now = new Date(2026, 8, 25, 19, 0); // sexta 19:00
+    const items = [
+      { id: "aberta", hours: { sexta: { open: "18:00", close: "23:00" } } },
+      { id: "fechada", hours: { sexta: { open: "08:00", close: "12:00" } } },
+      { id: "sem-horario", hours: undefined },
+      {
+        id: "fechada-hoje",
+        hours: { sexta: { open: "00:00", close: "00:00", closed: true } },
+      },
+    ];
+    expect(filterOpenNow(items, (i) => i.hours, now).map((i) => i.id)).toEqual([
+      "aberta",
+    ]);
+    expect(resolveBusinessOpenState(undefined, now)).toBe("unknown");
+    expect(resolveBusinessOpenState(items[1].hours, now)).toBe("closed");
+  });
+});

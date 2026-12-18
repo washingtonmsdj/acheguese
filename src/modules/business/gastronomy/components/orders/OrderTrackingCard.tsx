@@ -38,8 +38,16 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export function OrderTrackingCard({ order, className }: OrderTrackingCardProps) {
-  const { rideRequest, hasTracking, isActive, isLoading, refetch } =
+  const { rideRequest, hasTracking, isActive, isLoading, error, refetch } =
     useOrderTracking(order.id);
+
+  // Erro != vazio (onda 294A): a 290A fez a leitura propagar falha em vez
+  // de devolver null, mas este card ignorava `error`/`isLoading` e afirmava
+  // "Entrega manual pela loja" / "sem rastreamento vinculado" numa falha
+  // de rede/RLS -- e tambem durante o carregamento, antes de qualquer
+  // prova. Ausencia de vinculo so e afirmada com leitura concluida sem
+  // erro e sem entrega vinculada.
+  const provenNoTracking = !isLoading && !error && !hasTracking;
 
   const canTrackDriver = Boolean(
     rideRequest?.driver_profile_id &&
@@ -54,7 +62,11 @@ export function OrderTrackingCard({ order, className }: OrderTrackingCardProps) 
   );
   const statusLabel = rideRequest
     ? STATUS_LABELS[rideRequest.status] || rideRequest.status
-    : "Entrega sem rastreamento vinculado";
+    : error
+      ? "Nao foi possivel carregar o rastreamento"
+      : isLoading
+        ? "Carregando rastreamento..."
+        : "Entrega sem rastreamento vinculado";
 
   return (
     <Card className={className}>
@@ -156,7 +168,47 @@ export function OrderTrackingCard({ order, className }: OrderTrackingCardProps) 
           </div>
         )}
 
-        {!hasTracking && (
+        {error && !rideRequest && (
+          <div
+            className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed bg-muted/50 p-8 text-center"
+            role="alert"
+          >
+            <Navigation className="h-8 w-8 text-muted-foreground" />
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                Nao foi possivel carregar o rastreamento da entrega
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Isso nao significa que a entrega seja manual. Tente novamente
+                para confirmar se ha rastreamento vinculado a este pedido.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        {error && rideRequest && (
+          <p className="text-xs text-amber-700" role="alert">
+            A ultima atualizacao do rastreamento falhou; o estado exibido pode
+            estar desatualizado.
+          </p>
+        )}
+
+        {isLoading && !rideRequest && !error && (
+          <div
+            className="flex items-center justify-center p-8 rounded-lg border border-dashed bg-muted/50"
+            role="status"
+            aria-live="polite"
+          >
+            <p className="text-sm text-muted-foreground">
+              Carregando rastreamento da entrega...
+            </p>
+          </div>
+        )}
+
+        {provenNoTracking && (
           <div
             className="flex items-center justify-center p-8 rounded-lg border border-dashed bg-muted/50"
             role="status"

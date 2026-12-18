@@ -89,8 +89,16 @@ export default function GastronomySetupPage({
   const businessDataId =
     propBusinessDataId ?? dashboardContext?.businessDataId;
   const navigate = useNavigate();
-  const { profile, businessCategory, isLoading, isNew, isSubmitting, save } =
-    useGastronomySetup(businessDataId || "");
+  const {
+    profile,
+    businessCategory,
+    isLoading,
+    isNew,
+    isSubmitting,
+    fetchError,
+    refetchProfile,
+    save,
+  } = useGastronomySetup(businessDataId || "");
 
   const suggestedCuisine = businessCategory
     ? getCuisineSuggestionFromCategory(businessCategory)
@@ -126,6 +134,10 @@ export default function GastronomySetupPage({
       !Array.isArray(profile.metadata)
         ? (profile.metadata as Record<string, unknown>)
         : {};
+    // Ausente = nao configurado (trio padrao); presente vazio/invalido =
+    // loja desmarcou tudo: reabrir o setup nao pode remarcar sozinho.
+    const paymentMethodsConfigured =
+      metadata.accepted_payment_methods !== undefined;
     const acceptedPaymentMethods = Array.isArray(
       metadata.accepted_payment_methods,
     )
@@ -147,13 +159,13 @@ export default function GastronomySetupPage({
       has_kids_area: profile.has_kids_area,
       has_live_music: profile.has_live_music,
       accepts_payment_pix:
-        acceptedPaymentMethods.length === 0 ||
+        !paymentMethodsConfigured ||
         acceptedPaymentMethods.includes("pix"),
       accepts_payment_cash:
-        acceptedPaymentMethods.length === 0 ||
+        !paymentMethodsConfigured ||
         acceptedPaymentMethods.includes("cash"),
       accepts_payment_card_on_delivery:
-        acceptedPaymentMethods.length === 0 ||
+        !paymentMethodsConfigured ||
         acceptedPaymentMethods.includes("card_on_delivery"),
       accepts_payment_link: acceptedPaymentMethods.includes("payment_link"),
     });
@@ -217,6 +229,31 @@ export default function GastronomySetupPage({
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-4">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  // Erro de leitura nao e "sem perfil": nao mostrar o formulario de
+  // ativacao (que criaria por cima de um perfil existente) sem antes
+  // confirmar o estado real.
+  if (fetchError) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-8 space-y-4">
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+        >
+          Nao foi possivel carregar o perfil gastronomico desta empresa.
+          Para nao gravar por cima de uma configuracao existente, o
+          formulario foi bloqueado. Tente novamente.
+        </div>
+        <Button
+          type="button"
+          onClick={() => void refetchProfile()}
+          className="w-full sm:w-auto"
+        >
+          Tentar novamente
+        </Button>
       </div>
     );
   }

@@ -8,7 +8,6 @@ export type {
   UpdateGastronomyProfileInput,
   GastronomyBusiness,
   GastronomyBusinessFilters,
-  OpeningStatus,
   DeliveryInfo,
   ActivityType,
   GastronomyActivity,

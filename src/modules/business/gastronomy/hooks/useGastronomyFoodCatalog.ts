@@ -2,11 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { TerritoryFilter } from "@/core/location/types";
 import { GastronomyFacade } from "../services";
+import type { PriceRange } from "../types";
 
 export interface GastronomyFoodCatalogFilters {
   territoryFilter: TerritoryFilter;
   searchQuery?: string;
   cuisineType?: string;
+  priceRange?: PriceRange;
   deliveryEnabled?: boolean;
   isOpenNow?: boolean;
   sortBy?: string;

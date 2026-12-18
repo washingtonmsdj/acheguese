@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 const read = (relative: string) => fs.readFileSync(path.join(ROOT, relative), "utf8");
 
-// menu.queries.ts fica fora deste recorte: a leitura dele na pilha
-// completa pressupoe as fases G1b/G2 (juncao/applicable_scope) e entra
-// na fatia das fases, depois do apply pelo inspetor #660.
+// menu.queries.ts entrou no recorte na onda 293A (catalogo/cardapio
+// exaustivo com ordem total).
+const MENU_QUERIES = "src/core/business/services/menu.queries.ts";
 const MENU_SERVICE = "src/core/business/services/MenuService.ts";
 const GASTRONOMY_QUERIES = "src/core/business/services/gastronomy.queries.ts";
 const PROFILE_QUERIES = "src/core/profiles/services/profile.queries.ts";
@@ -25,7 +25,7 @@ describe("gastronomy exhaustive pagination", () => {
     expect(helper).toContain("fetchAllRowsInChunks");
   });
 
-  it.each([MENU_SERVICE, GASTRONOMY_QUERIES, PROFILE_QUERIES, FAVORITES_QUERIES, PIZZA_ADMIN])(
+  it.each([MENU_SERVICE, MENU_QUERIES, GASTRONOMY_QUERIES, PROFILE_QUERIES, FAVORITES_QUERIES, PIZZA_ADMIN])(
     "%s usa o helper compartilhado",
     (file) => {
       expect(read(file)).toContain("@/shared/utils/exhaustiveRead");

@@ -1,8 +1,13 @@
 /**
  * Gastronomy queries - core read model.
  *
- * Core contract for shared Gastronomy reads. Module runtime code keeps its
- * own public listing queries until the core/module boundary is consolidated.
+ * Ponte client do portal com a empresa (SSOT unico): atributos e
+ * endereco vem de `business_data` (+ join `addresses`), horario vem da
+ * tabela `business_hours` — as colunas JSON de `business_data` sao
+ * sombra derivada (escritas pelo broker, nao por toda edicao de
+ * horario) e nao sao lidas aqui. Erro de leitura lanca (erro != vazio): ausencia
+ * real devolve `null`/`[]`, falha devolve excecao para a tela mostrar
+ * erro com retry, nunca "nenhum restaurante".
  */
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
@@ -11,18 +16,25 @@ import {
   PUBLIC_BUSINESS_ROLES,
   PUBLIC_BUSINESS_STATUS,
 } from '../constants/businessVisibility';
+import type { BusinessHours } from '../types/Business';
+import { BusinessHoursService } from '../BusinessHoursService';
 import type { Business } from '../types';
 import { applyTerritoryFilter } from '@/core/location/utils';
 import type { TerritoryFilter } from '@/core/location/types';
 import { resolveLocationDescendants } from '@/core/location/utils/resolveLocationDescendants';
 import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
 import { profileService } from '@/core/profiles/services/ProfileService';
-import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import { buildSafeOrILikeFilters } from '@/shared/utils/sqlSanitization';
 import { fetchAllRows, fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
 import {
   isValidId,
   isValidTerritoryParams,
 } from '@/shared/validation';
+import {
+  businessHoursRowsToSchedule,
+  isOpenNow,
+  type BusinessHoursRow,
+} from '../utils/openingHoursHelpers';
 import type {
   GastronomyBusiness,
   GastronomyBusinessFilters,
@@ -79,9 +91,58 @@ export const PUBLIC_GASTRONOMY_PROFILE_COLUMNS =
   'has_parking, has_wifi, has_accessibility, has_kids_area, has_live_music, ' +
   'seating_capacity, status, metadata, created_at, updated_at';
 
+const BUSINESS_WITH_ADDRESS_SELECT = `
+  *,
+  address:addresses!address_id(*),
+  location:locations!location_id(*)
+`;
+
 // ============================================================
 // HELPERS INTERNOS
 // ============================================================
+
+/** Erro de leitura nunca vira vazio: lanca para o React Query marcar erro. */
+function throwQueryError(context: string, error: QueryError): never {
+  logger.error(`[GastronomyQueries] ${context}:`, error);
+  throw new Error(error.message || context);
+}
+
+type BusinessHoursTableRow = BusinessHoursRow & { business_id: string };
+
+/**
+ * Horario SSOT da empresa: linhas de `business_hours` por business_data.id,
+ * convertidas ao contrato canonico `horario_funcionamento`. Empresa sem
+ * linha fica fora do mapa (horario nao informado), nao "fechada".
+ */
+async function fetchBusinessHoursMap(
+  businessDataIds: string[],
+): Promise<Map<string, BusinessHours>> {
+  const ids = [...new Set(businessDataIds)].filter(Boolean);
+  const map = new Map<string, BusinessHours>();
+  if (!ids.length) {
+    return map;
+  }
+
+  const { data, error } =
+    await BusinessHoursService.listHoursForBusinesses(ids);
+  if (error) {
+    throwQueryError('Error fetching business_hours', { message: error });
+  }
+
+  const rowsByBusiness = new Map<string, BusinessHoursTableRow[]>();
+  for (const row of data || []) {
+    const rows = rowsByBusiness.get(row.business_id) ?? [];
+    rows.push(row);
+    rowsByBusiness.set(row.business_id, rows);
+  }
+  for (const [businessId, rows] of rowsByBusiness) {
+    const schedule = businessHoursRowsToSchedule(rows);
+    if (schedule) {
+      map.set(businessId, schedule);
+    }
+  }
+  return map;
+}
 
 async function fetchActiveGastronomyProfileByBusinessDataId(
   businessDataId: string,
@@ -94,8 +155,7 @@ async function fetchActiveGastronomyProfileByBusinessDataId(
     .maybeSingle();
 
   if (error) {
-    logger.error('[GastronomyQueries] Error fetching profile by business_data.id:', error);
-    return null;
+    throwQueryError('Error fetching profile by business_data.id', error);
   }
 
   return data;
@@ -117,8 +177,7 @@ async function fetchActiveGastronomyProfilesByBusinessIds(
         .range(from, to),
   );
   if (error) {
-    logger.error('[GastronomyQueries] Error fetching gastronomy profiles:', error);
-    return [];
+    throwQueryError('Error fetching gastronomy profiles', error);
   }
   return data || [];
 }
@@ -133,12 +192,9 @@ async function resolveHierarchicalTerritoryFilter(
     return territoryFilter;
   }
 
-  try {
-    return await resolveLocationDescendants(territoryFilter);
-  } catch (error) {
-    logger.error('[GastronomyQueries] Error resolving territory descendants:', error);
-    return territoryFilter;
-  }
+  // Falha ao resolver o territorio nao pode virar filtro errado em
+  // silencio (lista de outro territorio ou vazia): erro propaga.
+  return resolveLocationDescendants(territoryFilter);
 }
 
 /**
@@ -212,6 +268,7 @@ async function mapRecordToGastronomyBusiness(
   params: {
     profilesMap?: Map<string, HydratedProfile>;
     gastronomyProfilesMap?: Map<string, GastronomyProfile>;
+    businessHoursMap?: Map<string, BusinessHours>;
   } = {},
 ): Promise<GastronomyBusiness | null> {
   const profile =
@@ -234,8 +291,14 @@ async function mapRecordToGastronomyBusiness(
     },
   } as BusinessDataWithProfiles);
 
+  const businessHoursMap =
+    params.businessHoursMap ?? (await fetchBusinessHoursMap([record.id]));
+
   return {
     ...business,
+    // Horario SSOT e a tabela business_hours; a sombra JSON de
+    // business_data nao atravessa para o portal.
+    horario_funcionamento: businessHoursMap.get(record.id),
     business_data_id: record.id,
     gastronomy_profile: profile,
   };
@@ -262,8 +325,7 @@ async function fetchBusinessDataRecords(params: {
     );
 
     if (profileError) {
-      logger.error('[GastronomyQueries] Error fetching gastronomy profiles:', profileError);
-      return [];
+      throwQueryError('Error fetching gastronomy profiles', profileError);
     }
 
     effectiveBusinessIds = (gastronomyProfiles || []).map((profile) => profile.business_id);
@@ -277,11 +339,7 @@ async function fetchBusinessDataRecords(params: {
   const buildQuery = (chunk: string[]) => {
     let query = gastronomyQueriesDb
       .from<BusinessRow>('business_data')
-      .select(`
-      *,
-      address:addresses!address_id(*),
-      location:locations!location_id(*)
-    `)
+      .select(BUSINESS_WITH_ADDRESS_SELECT)
       .eq('status', PUBLIC_BUSINESS_STATUS)
       .in('id', chunk)
       .in('business_role', [...PUBLIC_BUSINESS_ROLES]);
@@ -291,11 +349,14 @@ async function fetchBusinessDataRecords(params: {
     }
 
     if (filters.search) {
-      const sanitizedSearch = sanitizeForILike(filters.search);
-      if (sanitizedSearch) {
-        query = query.or(
-          `business_name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
-        );
+      // Um .or() por termo: AND entre termos, variante sem acento em
+      // cada um ("hamburguer" casa nome acentuado; frase nao precisa
+      // ser substring contigua).
+      for (const searchFilter of buildSafeOrILikeFilters(
+        ['business_name', 'description'],
+        filters.search,
+      )) {
+        query = query.or(searchFilter);
       }
     }
 
@@ -306,14 +367,15 @@ async function fetchBusinessDataRecords(params: {
   };
 
   const isPaged = typeof pageParam === 'number' && typeof pageSize === 'number';
-  if (isPaged && effectiveBusinessIds.length <= 100) {
+  // "Aberto agora" filtra pelo horario do Gestor antes de paginar; o
+  // caminho paginado no banco cortaria a pagina antes do filtro.
+  if (isPaged && !filters.is_open_now && effectiveBusinessIds.length <= 100) {
     const { data, error } = await buildQuery(effectiveBusinessIds).range(
       pageParam * pageSize,
       (pageParam + 1) * pageSize - 1,
     );
     if (error) {
-      logger.error('[GastronomyQueries] Error fetching business_data:', error);
-      return [];
+      throwQueryError('Error fetching business_data', error);
     }
     return (data || []) as BusinessRow[];
   }
@@ -327,11 +389,11 @@ async function fetchBusinessDataRecords(params: {
   );
 
   if (error) {
-    logger.error('[GastronomyQueries] Error fetching business_data:', error);
-    return [];
+    throwQueryError('Error fetching business_data', error);
   }
 
-  const sorted = [...(data || [])].sort((a, b) => {
+  const openNowRecords = (data || []) as BusinessRow[];
+  const sorted = [...openNowRecords].sort((a, b) => {
     const premiumA = (a as { is_premium?: boolean }).is_premium ? 1 : 0;
     const premiumB = (b as { is_premium?: boolean }).is_premium ? 1 : 0;
     const ratingA = typeof a.rating === 'number' ? a.rating : 0;
@@ -347,96 +409,135 @@ async function fetchBusinessDataRecords(params: {
 // ============================================================
 
 /**
- * Buscar perfil gastronomico por business_id
+ * Hidrata registros com perfil gastronomico, perfil publico e horario
+ * SSOT em lote. Registro sem perfil gastronomico ativo sai da lista
+ * (ausencia real); erro de leitura ja lancou nas buscas em lote.
+ */
+async function hydrateRecords(
+  records: BusinessRow[],
+): Promise<GastronomyBusiness[]> {
+  if (!records.length) {
+    return [];
+  }
+
+  const businessIds = records.map((record) => record.id);
+  const [profiles, businessHoursMap] = await Promise.all([
+    fetchActiveGastronomyProfilesByBusinessIds(businessIds),
+    fetchBusinessHoursMap(businessIds),
+  ]);
+  const gastronomyProfilesMap = new Map(
+    profiles.map((profile) => [profile.business_id, profile]),
+  );
+  const profileIds = records.map((record) => record.profile_id).filter(Boolean);
+  const profilesMap = await loadProfilesMap(profileIds);
+
+  const businesses = await Promise.all(
+    records.map((record) =>
+      mapRecordToGastronomyBusiness(record, {
+        profilesMap,
+        gastronomyProfilesMap,
+        businessHoursMap,
+      }),
+    ),
+  );
+  return businesses.filter(
+    (business): business is GastronomyBusiness => business !== null,
+  );
+}
+
+/**
+ * Aberto-agora coerente: mesmo SSOT de horario (business_hours) e mesma
+ * regra do card/detalhe (`isOpenNow`, ciente de virada de meia-noite).
+ * Horario nao informado nao e "aberto".
+ */
+function applyOpenNowFilter(
+  businesses: GastronomyBusiness[],
+  filters: GastronomyBusinessFilters,
+): GastronomyBusiness[] {
+  if (!filters.is_open_now) {
+    return businesses;
+  }
+  return businesses.filter((business) =>
+    isOpenNow(business.horario_funcionamento),
+  );
+}
+
+/**
+ * Buscar perfil gastronomico por business_id.
+ * `null` = sem perfil ativo; erro de leitura lanca.
  */
 export async function getGastronomyProfile(businessId: string): Promise<GastronomyProfile | null> {
-  try {
-    if (!isValidId(businessId)) {
-      logger.warn('[GastronomyQueries] Invalid business ID provided:', businessId);
-      return null;
-    }
-
-    const directProfile = await fetchActiveGastronomyProfileByBusinessDataId(businessId);
-    if (directProfile) {
-      return directProfile;
-    }
-
-    const resolvedBusinessDataId = await BusinessService.getBusinessDataIdByProfileId(businessId);
-    if (!resolvedBusinessDataId || resolvedBusinessDataId === businessId) {
-      return null;
-    }
-
-    return fetchActiveGastronomyProfileByBusinessDataId(resolvedBusinessDataId);
-  } catch (error) {
-    logger.error('[GastronomyQueries] Unexpected error fetching profile:', error);
+  if (!isValidId(businessId)) {
+    logger.warn('[GastronomyQueries] Invalid business ID provided:', businessId);
     return null;
   }
+
+  const directProfile = await fetchActiveGastronomyProfileByBusinessDataId(businessId);
+  if (directProfile) {
+    return directProfile;
+  }
+
+  const resolvedBusinessDataId = await BusinessService.getBusinessDataIdByProfileId(businessId);
+  if (!resolvedBusinessDataId || resolvedBusinessDataId === businessId) {
+    return null;
+  }
+
+  return fetchActiveGastronomyProfileByBusinessDataId(resolvedBusinessDataId);
 }
 
 /**
- * Buscar negocio gastronomico por slug ou ID
+ * Buscar negocio gastronomico por slug ou ID.
+ * `null` = nao encontrado/sem perfil; erro de leitura lanca.
  */
 export async function getGastronomyBusiness(identifier: string): Promise<GastronomyBusiness | null> {
-  try {
-    const normalizedIdentifier = identifier.trim();
+  const normalizedIdentifier = identifier.trim();
 
-    if (!normalizedIdentifier) {
-      logger.warn('[GastronomyQueries] Invalid identifier provided:', identifier);
-      return null;
-    }
-
-    // Primeiro tentar por slug
-    const { data: bySlug, error: slugError } = await gastronomyQueriesDb
-      .from<BusinessRow>('business_data')
-      .select(`
-        *,
-        address:addresses!address_id(*),
-        location:locations!location_id(*)
-      `)
-      .eq('status', PUBLIC_BUSINESS_STATUS)
-      .in('business_role', [...PUBLIC_BUSINESS_ROLES])
-      .eq('slug', normalizedIdentifier)
-      .maybeSingle();
-
-    if (slugError) {
-      logger.error('[GastronomyQueries] Error resolving business by slug:', slugError);
-    }
-
-    if (bySlug) {
-      return mapRecordToGastronomyBusiness(bySlug);
-    }
-
-    // Se nao for ID valido, retornar null
-    if (!isValidId(normalizedIdentifier)) {
-      return null;
-    }
-
-    // Tentar por ID
-    const { data: byId, error: idError } = await gastronomyQueriesDb
-      .from<BusinessRow>('business_data')
-      .select(`
-        *,
-        address:addresses!address_id(*),
-        location:locations!location_id(*)
-      `)
-      .eq('status', PUBLIC_BUSINESS_STATUS)
-      .in('business_role', [...PUBLIC_BUSINESS_ROLES])
-      .eq('id', normalizedIdentifier)
-      .maybeSingle();
-
-    if (idError || !byId) {
-      return null;
-    }
-
-    return mapRecordToGastronomyBusiness(byId);
-  } catch (error) {
-    logger.error('[GastronomyQueries] Unexpected error:', error);
+  if (!normalizedIdentifier) {
+    logger.warn('[GastronomyQueries] Invalid identifier provided:', identifier);
     return null;
   }
+
+  const { data: bySlug, error: slugError } = await gastronomyQueriesDb
+    .from<BusinessRow>('business_data')
+    .select(BUSINESS_WITH_ADDRESS_SELECT)
+    .eq('status', PUBLIC_BUSINESS_STATUS)
+    .in('business_role', [...PUBLIC_BUSINESS_ROLES])
+    .eq('slug', normalizedIdentifier)
+    .maybeSingle();
+
+  if (slugError) {
+    throwQueryError('Error resolving business by slug', slugError);
+  }
+
+  if (bySlug) {
+    return mapRecordToGastronomyBusiness(bySlug);
+  }
+
+  if (!isValidId(normalizedIdentifier)) {
+    return null;
+  }
+
+  const { data: byId, error: idError } = await gastronomyQueriesDb
+    .from<BusinessRow>('business_data')
+    .select(BUSINESS_WITH_ADDRESS_SELECT)
+    .eq('status', PUBLIC_BUSINESS_STATUS)
+    .in('business_role', [...PUBLIC_BUSINESS_ROLES])
+    .eq('id', normalizedIdentifier)
+    .maybeSingle();
+
+  if (idError) {
+    throwQueryError('Error resolving business by id', idError);
+  }
+  if (!byId) {
+    return null;
+  }
+
+  return mapRecordToGastronomyBusiness(byId);
 }
 
 /**
- * Buscar negocio gastronomico por slug territorial
+ * Buscar negocio gastronomico por slug territorial.
+ * `null` = territorio/negocio nao encontrado; erro de leitura lanca.
  */
 export async function getGastronomyBusinessByTerritorySlug(
   params: TerritorySlugParams,
@@ -460,33 +561,30 @@ export async function getGastronomyBusinessByTerritorySlug(
     return null;
   }
 
-  try {
-    const { data, error } = await gastronomyQueriesDb
-      .from<BusinessRow>('business_data')
-      .select(`
-        *,
-        address:addresses!address_id(*),
-        location:locations!location_id(*)
-      `)
-      .eq('status', PUBLIC_BUSINESS_STATUS)
-      .in('business_role', [...PUBLIC_BUSINESS_ROLES])
-      .eq('slug', slug)
-      .eq('location_id', locationData.id)
-      .maybeSingle();
 
-    if (error || !data) {
-      return null;
-    }
+  const { data, error } = await gastronomyQueriesDb
+    .from<BusinessRow>('business_data')
+    .select(BUSINESS_WITH_ADDRESS_SELECT)
+    .eq('status', PUBLIC_BUSINESS_STATUS)
+    .in('business_role', [...PUBLIC_BUSINESS_ROLES])
+    .eq('slug', slug)
+    .eq('location_id', locationData.id)
+    .maybeSingle();
 
-    return mapRecordToGastronomyBusiness(data);
-  } catch (error) {
-    logger.error('[GastronomyQueries] Error:', error);
+  if (error) {
+    throwQueryError('Error fetching business by territory slug', error);
+  }
+  if (!data) {
     return null;
   }
+
+  return mapRecordToGastronomyBusiness(data);
 }
 
 /**
- * Listar negocios gastronomicos (paginado)
+ * Listar negocios gastronomicos (paginado).
+ * Com `is_open_now`, o filtro e aplicado sobre o conjunto inteiro
+ * antes de cortar a pagina — pagina curta nunca finge fim da lista.
  */
 export async function getGastronomyBusinessesList(params: {
   pageParam: number;
@@ -495,50 +593,33 @@ export async function getGastronomyBusinessesList(params: {
 }): Promise<PaginatedGastronomyBusinesses> {
   const { pageParam, pageSize, filters } = params;
 
-  try {
-    const records = await fetchBusinessDataRecords({
+  if (filters.is_open_now) {
+    const records = await fetchBusinessDataRecords({ filters });
+    const openBusinesses = applyOpenNowFilter(
+      await hydrateRecords(records),
       filters,
-      pageParam,
-      pageSize,
-    });
-
-    if (!records.length) {
-      return { businesses: [], nextPage: null, totalCount: 0 };
-    }
-
-    // Carregar todos os perfis gastronomicos de uma vez
-    const businessIds = records.map((r) => r.id);
-    const profiles = await fetchActiveGastronomyProfilesByBusinessIds(businessIds);
-
-    const profilesMap = new Map(
-      (profiles || []).map((profile) => [profile.business_id, profile]),
     );
-
-    // Carregar todos os perfis de negocio
-    const profileIds = records.map((r) => r.profile_id).filter(Boolean) as string[];
-    const hydratedProfilesMap = await loadProfilesMap(profileIds);
-
-    // Mapear para GastronomyBusiness
-    const businesses = await Promise.all(
-      records.map((record) =>
-        mapRecordToGastronomyBusiness(record, {
-          profilesMap: hydratedProfilesMap,
-          gastronomyProfilesMap: profilesMap,
-        }),
-      ),
-    );
-
-    const validBusinesses = businesses.filter((b): b is GastronomyBusiness => b !== null);
-
+    const start = pageParam * pageSize;
+    const businesses = openBusinesses.slice(start, start + pageSize);
     return {
-      businesses: validBusinesses,
-      nextPage: validBusinesses.length === pageSize ? pageParam + 1 : null,
-      totalCount: validBusinesses.length,
+      businesses,
+      nextPage: start + pageSize < openBusinesses.length ? pageParam + 1 : null,
+      totalCount: openBusinesses.length,
     };
-  } catch (error) {
-    logger.error('[GastronomyQueries] Error fetching list:', error);
-    return { businesses: [], nextPage: null, totalCount: 0 };
   }
+
+  const records = await fetchBusinessDataRecords({
+    filters,
+    pageParam,
+    pageSize,
+  });
+  const businesses = await hydrateRecords(records);
+
+  return {
+    businesses,
+    nextPage: records.length === pageSize ? pageParam + 1 : null,
+    totalCount: businesses.length,
+  };
 }
 
 /**
@@ -547,83 +628,21 @@ export async function getGastronomyBusinessesList(params: {
 export async function getGastronomyBusinesses(
   filters: GastronomyBusinessFilters = {},
 ): Promise<GastronomyBusiness[]> {
-  try {
-    const records = await fetchBusinessDataRecords({ filters });
-
-    if (!records.length) {
-      return [];
-    }
-
-    const businessIds = records.map((r) => r.id);
-    const profiles = await fetchActiveGastronomyProfilesByBusinessIds(businessIds);
-
-    const profilesMap = new Map(
-      (profiles || []).map((profile) => [profile.business_id, profile]),
-    );
-
-    const profileIds = records.map((r) => r.profile_id).filter(Boolean) as string[];
-    const hydratedProfilesMap = await loadProfilesMap(profileIds);
-
-    const businesses = await Promise.all(
-      records.map((record) =>
-        mapRecordToGastronomyBusiness(record, {
-          profilesMap: hydratedProfilesMap,
-          gastronomyProfilesMap: profilesMap,
-        }),
-      ),
-    );
-
-    return businesses.filter((b): b is GastronomyBusiness => b !== null);
-  } catch (error) {
-    logger.error('[GastronomyQueries] Error:', error);
-    return [];
-  }
+  const records = await fetchBusinessDataRecords({ filters });
+  return applyOpenNowFilter(await hydrateRecords(records), filters);
 }
 
 /**
  * Buscar negocios por IDs
  */
 export async function getGastronomyBusinessesByIds(businessIds: string[]): Promise<GastronomyBusiness[]> {
-  if (!businessIds.length) {
+  const validIds = businessIds.filter(isValidId);
+  if (!validIds.length) {
     return [];
   }
 
-  try {
-    const validIds = businessIds.filter(isValidId);
-    if (!validIds.length) {
-      return [];
-    }
-
-    const records = await fetchBusinessDataRecords({ businessIds: validIds });
-
-    if (!records.length) {
-      return [];
-    }
-
-    const resultBusinessIds = records.map((r) => r.id);
-    const profiles = await fetchActiveGastronomyProfilesByBusinessIds(resultBusinessIds);
-
-    const profilesMap = new Map(
-      (profiles || []).map((profile) => [profile.business_id, profile]),
-    );
-
-    const profileIds = records.map((r) => r.profile_id).filter(Boolean) as string[];
-    const hydratedProfilesMap = await loadProfilesMap(profileIds);
-
-    const businesses = await Promise.all(
-      records.map((record) =>
-        mapRecordToGastronomyBusiness(record, {
-          profilesMap: hydratedProfilesMap,
-          gastronomyProfilesMap: profilesMap,
-        }),
-      ),
-    );
-
-    return businesses.filter((b): b is GastronomyBusiness => b !== null);
-  } catch (error) {
-    logger.error('[GastronomyQueries] Error:', error);
-    return [];
-  }
+  const records = await fetchBusinessDataRecords({ businessIds: validIds });
+  return hydrateRecords(records);
 }
 
 /**

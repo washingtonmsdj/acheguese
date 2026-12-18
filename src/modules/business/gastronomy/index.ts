@@ -10,7 +10,6 @@ export type {
   GastronomyBusiness,
   GastronomyStatus,
   PriceRange,
-  OpeningStatus,
   DeliveryInfo,
   CreateGastronomyProfileInput,
   UpdateGastronomyProfileInput,

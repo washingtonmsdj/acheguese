@@ -14,6 +14,12 @@ import { Textarea } from '@/shared/components/ui/textarea';
 import { Switch } from '@/shared/components/ui/switch';
 import { MapPin, Save, X } from 'lucide-react';
 import type { DeliveryArea } from '@/core/business/services/GastronomyDeliveryAreaService';
+import {
+  buildDeliveryAreaFormFields,
+  judgeDeliveryAreaForm,
+  type DeliveryAreaFormErrors,
+  type DeliveryAreaFormFields,
+} from './deliveryAreaFormValues';
 
 interface DeliveryAreaFormProps {
   area?: DeliveryArea | null;
@@ -35,63 +41,38 @@ export function DeliveryAreaForm({
   onCancel,
   isSaving = false,
 }: DeliveryAreaFormProps) {
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    delivery_fee: '',
-    minimum_order_value: '',
-    estimated_time_min: '30',
-    is_active: true,
-  });
+  const [formData, setFormData] = useState<DeliveryAreaFormFields>(() =>
+    buildDeliveryAreaFormFields(area),
+  );
+  const [errors, setErrors] = useState<DeliveryAreaFormErrors>({});
 
   // Preenche form se estiver editando
   useEffect(() => {
     if (area) {
-      setFormData({
-        name: area.name,
-        description: area.description || '',
-        delivery_fee: String(area.delivery_fee),
-        minimum_order_value: area.minimum_order_value?.toString() || '',
-        estimated_time_min: String(area.estimated_time_min),
-        is_active: area.is_active,
-      });
+      setFormData(buildDeliveryAreaFormFields(area));
+      setErrors({});
     }
   }, [area]);
 
-  // Taxa não informada nunca vira entrega grátis: campo vazio/inválido
-  // bloqueia o salvamento; zero explícito é entrega grátis intencional.
-  const deliveryFee =
-    formData.delivery_fee.trim() === ''
-      ? NaN
-      : parseFloat(formData.delivery_fee);
-  const isDeliveryFeeValid =
-    Number.isFinite(deliveryFee) && deliveryFee >= 0;
-
-  // Tempo apagado nunca ressuscita 30: campo vazio/inválido bloqueia
-  // o salvamento; o valor digitado é o valor salvo.
-  const estimatedTime =
-    formData.estimated_time_min.trim() === ''
-      ? NaN
-      : parseInt(formData.estimated_time_min, 10);
-  const isEstimatedTimeValid =
-    Number.isFinite(estimatedTime) && estimatedTime >= 1;
+  const updateField = <K extends keyof DeliveryAreaFormFields>(
+    field: K,
+    value: DeliveryAreaFormFields[K],
+  ) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isDeliveryFeeValid || !isEstimatedTimeValid) return;
-
-    // Limpar opcional manda null explícito: undefined é omitido no
-    // update e a coluna velha sobreviveria com toast de sucesso.
-    onSave({
-      name: formData.name,
-      description: formData.description.trim() || null,
-      delivery_fee: deliveryFee,
-      minimum_order_value: formData.minimum_order_value.trim()
-        ? parseFloat(formData.minimum_order_value)
-        : null,
-      estimated_time_min: estimatedTime,
-      is_active: formData.is_active,
-    });
+    // Ausencia nao vira zero/30: invalido bloqueia e mostra o erro,
+    // sem chamar onSave (nada de entrega gratis ou tempo inventados).
+    const judgement = judgeDeliveryAreaForm(formData);
+    if (judgement.ok === false) {
+      setErrors(judgement.errors);
+      return;
+    }
+    setErrors({});
+    onSave(judgement.data);
   };
 
   return (
@@ -117,11 +98,13 @@ export function DeliveryAreaForm({
               id="name"
               placeholder="Ex: Centro, Zona Sul, Bairro X"
               value={formData.name}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, name: e.target.value }))
-              }
-              required
+              onChange={(e) => updateField('name', e.target.value)}
+              aria-required="true"
+              aria-invalid={!!errors.name}
             />
+            {errors.name && (
+              <p role="alert" className="text-sm text-destructive">{errors.name}</p>
+            )}
           </div>
 
           {/* Descrição */}
@@ -131,9 +114,7 @@ export function DeliveryAreaForm({
               id="description"
               placeholder="Descreva a área de entrega..."
               value={formData.description}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, description: e.target.value }))
-              }
+              onChange={(e) => updateField('description', e.target.value)}
               rows={2}
             />
           </div>
@@ -146,18 +127,16 @@ export function DeliveryAreaForm({
             <Input className="h-11"
               id="delivery-fee"
               type="number"
-              min="0"
-              step="0.01"
+              inputMode="decimal"
               placeholder="0.00"
               value={formData.delivery_fee}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  delivery_fee: e.target.value,
-                }))
-              }
-              required
+              onChange={(e) => updateField('delivery_fee', e.target.value)}
+              aria-required="true"
+              aria-invalid={!!errors.delivery_fee}
             />
+            {errors.delivery_fee && (
+              <p role="alert" className="text-sm text-destructive">{errors.delivery_fee}</p>
+            )}
             <p className="text-sm text-muted-foreground">
               Taxa padrão para todos os bairros desta área
             </p>
@@ -169,17 +148,17 @@ export function DeliveryAreaForm({
             <Input className="h-11"
               id="minimum-order"
               type="number"
-              min="0"
-              step="0.01"
+              inputMode="decimal"
               placeholder="Ex: 20.00"
               value={formData.minimum_order_value}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  minimum_order_value: e.target.value,
-                }))
-              }
+              onChange={(e) => updateField('minimum_order_value', e.target.value)}
+              aria-invalid={!!errors.minimum_order_value}
             />
+            {errors.minimum_order_value && (
+              <p role="alert" className="text-sm text-destructive">
+                {errors.minimum_order_value}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               Valor mínimo do pedido para esta área
             </p>
@@ -193,18 +172,18 @@ export function DeliveryAreaForm({
             <Input className="h-11"
               id="estimated-time"
               type="number"
-              min="1"
-              step="5"
+              inputMode="numeric"
               placeholder="30"
               value={formData.estimated_time_min}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  estimated_time_min: e.target.value,
-                }))
-              }
-              required
+              onChange={(e) => updateField('estimated_time_min', e.target.value)}
+              aria-required="true"
+              aria-invalid={!!errors.estimated_time_min}
             />
+            {errors.estimated_time_min && (
+              <p role="alert" className="text-sm text-destructive">
+                {errors.estimated_time_min}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               Tempo médio de entrega para esta área
             </p>
@@ -222,9 +201,7 @@ export function DeliveryAreaForm({
               className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
               id="is-active"
               checked={formData.is_active}
-              onCheckedChange={(checked) =>
-                setFormData((prev) => ({ ...prev, is_active: checked }))
-              }
+              onCheckedChange={(checked) => updateField('is_active', checked)}
             />
           </div>
 
@@ -232,7 +209,7 @@ export function DeliveryAreaForm({
           <div className="flex gap-3">
             <Button
               type="submit"
-              disabled={isSaving || !formData.name || !isDeliveryFeeValid || !isEstimatedTimeValid}
+              disabled={isSaving || !formData.name.trim()}
               className="flex-1"
             >
               <Save className="w-4 h-4 mr-2" />

@@ -52,6 +52,7 @@ export function useIsFavorited(params: {
       params.enabled !== false &&
       !!params.userId &&
       isValidUUID(params.businessId),
+    retry: false,
     staleTime: 60 * 1000,
   });
 }
@@ -154,16 +155,32 @@ export function useFavoritesManager(businessId?: string) {
       return;
     }
 
-    await setFavorite.mutateAsync({
-      userId,
-      businessId,
-      favorited: !(favoriteState.data ?? false),
-    });
+    // Estado desconhecido (carregando ou erro de leitura) não é
+    // "não favoritado": alternar às cegas gravaria o inverso do palpite.
+    if (favoriteState.data === undefined) {
+      toast.error(
+        'Não foi possível verificar seu favorito. Tente novamente.',
+      );
+      return;
+    }
+
+    try {
+      await setFavorite.mutateAsync({
+        userId,
+        businessId,
+        favorited: !favoriteState.data,
+      });
+    } catch {
+      // onError da mutation já avisa; sem rejeição não tratada no clique.
+    }
   };
 
   return {
     favorites: favorites.data ?? [],
     isFavorited: favoriteState.data ?? false,
+    isFavoriteStateError: favoriteState.isError,
+    isFavoriteStateLoading: favoriteState.isLoading,
+    refetchFavoriteState: favoriteState.refetch,
     favoritesCount: favoritesCount.data ?? 0,
     isLoadingFavorites: favorites.isLoading,
     isCheckingFavorited: favoriteState.isLoading,

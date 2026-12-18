@@ -34,7 +34,8 @@ export interface UseEntitlementsResult {
   isLoading: boolean;
   isError: boolean;
   error: Error | null;
-  
+  refetch: () => void;
+
   // Helpers
   can: (entitlement: keyof PlanEntitlements) => boolean;
   hasShortLink: boolean;
@@ -60,6 +61,7 @@ export function useEntitlements(
     isLoading,
     isError,
     error,
+    refetch,
   } = useQuery({
     queryKey,
     queryFn: async () => {
@@ -108,7 +110,10 @@ export function useEntitlements(
     isLoading,
     isError,
     error: error as Error | null,
-    
+    refetch: () => {
+      void refetch();
+    },
+
     // Helpers
     can,
     hasShortLink: can('canUseShortLink'),

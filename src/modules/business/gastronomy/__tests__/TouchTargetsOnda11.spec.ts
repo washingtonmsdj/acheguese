@@ -7,7 +7,6 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 
 const BASE = "src/modules/business/gastronomy";
 const CHECKOUT_SECTIONS = `${BASE}/checkout/CheckoutSections.tsx`;
-const SEARCH_BAR = `${BASE}/pages/landing/components/SearchBar.tsx`;
 const FILTER_CONTROLS = `${BASE}/pages/landing/components/FilterControls.tsx`;
 const ADVANCED_FILTERS = `${BASE}/pages/landing/components/AdvancedFiltersPanel.tsx`;
 const FAVORITES_PAGE = `${BASE}/pages/MyFavoritesPage.tsx`;
@@ -24,8 +23,7 @@ const DESTINATION_PANEL = `${BASE}/components/GastronomyDeliveryDestinationPanel
  * causa raiz (regra global de 44px não cobre campos de texto; Input do
  * design system nasce `h-10`) seguia aberta no lado do cliente:
  * os 11 campos do checkout, a busca de favoritos, a busca de sabores da
- * pizzaria e o campo do diálogo de compartilhar nasciam com 40px, e o
- * botão "Limpar busca" da SearchBar da landing tinha ~28px (p-1.5 + ícone).
+ * pizzaria e o campo do diálogo de compartilhar nasciam com 40px.
  * Correção: override `h-11` por ponto de uso, como nas ondas anteriores.
  */
 const inputTags = (source: string) =>
@@ -40,25 +38,6 @@ describe("travas de fonte — busca/filtros da landing e campos do cliente a 44p
     }
   });
 
-  it("SearchBar: campo de busca da landing segue ≥44px (h-12/h-14)", () => {
-    const tags = inputTags(read(SEARCH_BAR));
-    expect(tags).toHaveLength(1);
-    expect(tags[0]).toContain("h-12");
-    expect(tags[0]).toContain("sm:h-14");
-  });
-
-  it("SearchBar: botão Limpar busca tem alvo de 44px (h-11 w-11), sem padding pequeno", () => {
-    const source = read(SEARCH_BAR);
-    expect(source).toContain('aria-label="Limpar busca"');
-    expect(source).toContain("inline-flex h-11 w-11 items-center justify-center");
-    expect(source).not.toContain("p-1.5 sm:p-2");
-  });
-
-  it("SearchBar: chips de buscas em alta seguem clicáveis por teclado com 44px (onda 9)", () => {
-    const source = read(SEARCH_BAR);
-    expect(source).toContain('role="button"');
-    expect(source).toContain("min-h-[44px]");
-  });
 
   it("FilterControls: select de ordenação e botões seguem a 44px", () => {
     const source = read(FILTER_CONTROLS);

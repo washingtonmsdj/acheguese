@@ -579,7 +579,7 @@ describe("gastronomy operational SSOT flow", () => {
     expect(formModelSource).toContain(
       "stock_alert_threshold: item?.stock_alert_threshold ?? undefined",
     );
-    expect(cardSource).toContain("const isSoldOut = item.stock_quantity === 0");
+    expect(cardSource).toContain("const isSoldOut = isMenuItemSoldOut(item)");
     expect(cardSource).toContain("Marcar esgotado");
     expect(cardSource).toContain("onMarkSoldOut");
     expect(pageSource).toContain("handleMarkItemSoldOut");
@@ -595,7 +595,8 @@ describe("gastronomy operational SSOT flow", () => {
     expect(serviceSource).toContain(
       "stockAlertThreshold: input.stock_alert_threshold ?? null",
     );
-    expect(serviceSource).toContain("is_available: input.is_available ?? true");
+    expect(serviceSource).toContain("isMenuItemSoldOut({");
+    expect(serviceSource).toContain(": (input.is_available ?? true)");
     expect(serviceSource).not.toContain(
       "preparation_time_min: input.preparation_time_min || null",
     );

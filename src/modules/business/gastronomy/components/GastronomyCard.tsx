@@ -26,9 +26,9 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
 import { GastronomyUrlService } from '@/core/verticals/gastronomy/services/GastronomyUrlService';
-import { OpeningHoursService } from '@/core/business/services/OpeningHoursService';
+import { getOpeningStatus } from '@/core/business/utils/openingHoursHelpers';
+import type { BusinessHours } from '@/core/business/types/Business';
 import { getCuisineLabel } from '../constants';
-import { formatBrl } from '../utils/currency';
 import { resolveGastronomyProximity } from '../utils/proximity';
 import type { GastronomyBusiness } from '../types';
 
@@ -69,50 +69,51 @@ const TAP_SCALE = 0.98;
  * Gera texto de status operacional inteligente
  */
 function getSmartOpeningStatus(
-  horarioFuncionamento: Parameters<typeof OpeningHoursService.calculateStatus>[0],
+  horarioFuncionamento: BusinessHours | undefined,
 ): {
   isOpen: boolean | null;
   statusText: string;
   statusColor: string;
   icon: React.ReactNode;
 } {
-  const status = OpeningHoursService.calculateStatus(horarioFuncionamento);
+  // Mesmo SSOT do filtro aberto-agora e do detalhe; horario nao
+  // informado nao vira "Fechado" fingido.
+  const status = getOpeningStatus(horarioFuncionamento);
 
-  if (status.is_open === null) {
-    // Desconhecido (onda 22): neutro, nunca "Fechado" destrutivo.
+  if (status.isOpen === null) {
+    // Desconhecido: neutro, nunca "Fechado" destrutivo.
     return {
       isOpen: null,
-      statusText: status.status_text,
+      statusText: status.message,
       statusColor: 'bg-muted text-muted-foreground',
       icon: <Clock className="h-3 w-3" />,
     };
-  } else if (status.is_open) {
-    // Aberto - mostra quando fecha
-    const closingTime = status.next_change?.time;
+  }
+  if (status.isOpen) {
     return {
       isOpen: true,
-      statusText: closingTime ? `Fecha às ${closingTime}` : 'Aberto agora',
+      statusText: status.nextChange ?? 'Aberto agora',
       statusColor: 'bg-success text-success-foreground',
       icon: <Clock className="h-3 w-3" />,
     };
-  } else {
-    // Fechado - mostra quando abre
-    const openingTime = status.next_change?.time;
-    return {
-      isOpen: false,
-      statusText: openingTime ? `Abre às ${openingTime}` : 'Fechado',
-      statusColor: 'bg-destructive text-destructive-foreground',
-      icon: <Clock className="h-3 w-3" />,
-    };
   }
+
+  return {
+    isOpen: false,
+    statusText: status.nextChange ?? status.message,
+    statusColor: 'bg-destructive text-destructive-foreground',
+    icon: <Clock className="h-3 w-3" />,
+  };
 }
 
 /**
  * Formata tempo de entrega
  */
 function formatDeliveryTime(min?: number, max?: number): string {
-  if (!min) return '';
-  if (!max || min === max) return `${min} min`;
+  if (typeof min !== 'number' || !Number.isFinite(min) || min <= 0) return '';
+  if (typeof max !== 'number' || !Number.isFinite(max) || max <= min) {
+    return `${min} min`;
+  }
   return `${min}-${max} min`;
 }
 
@@ -164,12 +165,17 @@ export const GastronomyCard = memo<GastronomyCardProps>(
       [gp.cuisine_type],
     );
 
+    // Tempo de entrega so e sinal real de quem faz delivery: perfil
+    // somente-retirada com tempo residual nao promete entrega na vitrine
+    // (mesma regra do FoodItemCard).
     const deliveryTime = useMemo(
-      () => formatDeliveryTime(gp.delivery_time_min, gp.delivery_time_max),
-      [gp.delivery_time_min, gp.delivery_time_max],
+      () =>
+        gp.delivery_enabled
+          ? formatDeliveryTime(gp.delivery_time_min, gp.delivery_time_max)
+          : '',
+      [gp.delivery_enabled, gp.delivery_time_min, gp.delivery_time_max],
     );
 
-    const hasDeliveryInfo = gp.delivery_enabled && (deliveryTime || gp.delivery_fee !== undefined);
     const isFreeDelivery = gp.delivery_enabled && gp.delivery_fee === 0;
     const neighborhoodName = business.location?.name || '';
 

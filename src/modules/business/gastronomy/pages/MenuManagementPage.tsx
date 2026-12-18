@@ -36,12 +36,13 @@ const MENU_ITEMS_PAGE_SIZE = PAGINATION.MEDIUM_LIMIT;
 export default function MenuManagementPage() {
   const { businessId, businessDataId } = useBusinessDashboardContext();
   const navigate = useNavigate();
-  const { entitlements, isLoading: loadingSubscription } =
+  const { entitlements, isLoading: loadingSubscription, error: subscriptionError } =
     useBusinessSubscription(businessDataId);
   const { user } = useSessionContext();
   const showBilling = isLaunchSurfaceEnabled('billing');
 
-  const { menuId, isLoading: loadingMenuId } = useGastronomyMenuId(businessDataId);
+  const { menuId, isLoading: loadingMenuId, isError: menuIdError, refetch: refetchMenuId } =
+    useGastronomyMenuId(businessDataId);
   const { data: gastronomyProfile } = useGastronomyProfile(businessDataId);
 
   const [categoryFormOpen, setCategoryFormOpen] = useState(false);
@@ -59,6 +60,8 @@ export default function MenuManagementPage() {
   const {
     categories,
     isLoading: loadingCategories,
+    error: categoriesError,
+    refetch: refetchCategories,
     createCategoryAsync,
     updateCategoryAsync,
     deleteCategoryAsync,
@@ -71,6 +74,8 @@ export default function MenuManagementPage() {
   const {
     items,
     isLoading: loadingItems,
+    error: itemsError,
+    refetch: refetchItems,
     createItem,
     createItemAsync,
     updateItem,
@@ -89,7 +94,7 @@ export default function MenuManagementPage() {
     status: filterStatus,
   });
 
-  const { totalCount: totalItemsCount } = useMenuItems(menuId ?? '', undefined, {
+  const { totalCount: totalItemsCount, error: totalItemsError } = useMenuItems(menuId ?? '', undefined, {
     page: 1,
     pageSize: 1,
   });
@@ -130,8 +135,12 @@ export default function MenuManagementPage() {
     setCategoryFormOpen(true);
   };
 
-  const handleCategorySubmit = async (values: { name: string; description?: string; display_order?: number }) => {
-    // So fecha o formulario apos sucesso (I-E5), como ja fazia o item.
+  const handleCategorySubmit = async (values: {
+    name: string;
+    description?: string;
+    display_order?: number;
+    is_active?: boolean;
+  }) => {
     try {
       if (selectedCategory) {
         await updateCategoryAsync({ categoryId: selectedCategory.id, ...values });
@@ -188,11 +197,15 @@ export default function MenuManagementPage() {
       category_id: canUseCategories ? values.category_id : undefined,
     };
 
-    if (selectedItem) {
-      await updateItemAsync({ itemId: selectedItem.id, ...normalizedValues });
-    } else {
-      if (!canAddMoreItems) return;
-      await createItemAsync(normalizedValues);
+    try {
+      if (selectedItem) {
+        await updateItemAsync({ itemId: selectedItem.id, ...normalizedValues });
+      } else {
+        if (!canAddMoreItems) return false;
+        await createItemAsync(normalizedValues);
+      }
+    } catch {
+      return false;
     }
     setItemFormOpen(false);
     setSelectedItem(null);
@@ -226,6 +239,29 @@ export default function MenuManagementPage() {
     return (
       <div className="container max-w-6xl py-8">
         <p>Carregando...</p>
+      </div>
+    );
+  }
+
+  if (menuIdError) {
+    return (
+      <div className="container max-w-6xl py-8 space-y-8">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-11"
+          onClick={() => navigate(businessManagementRoutes.gastronomia(businessId!))}
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Voltar ao Dashboard
+        </Button>
+        <div className="text-center py-12" role="alert">
+          <p className="text-lg font-medium mb-2">Não foi possível carregar o cardápio</p>
+          <p className="text-sm text-muted-foreground mb-4">
+            Houve um erro de leitura. Isso não significa que o cardápio esteja vazio.
+          </p>
+          <Button className="h-11" onClick={refetchMenuId}>Tentar novamente</Button>
+        </div>
       </div>
     );
   }
@@ -274,6 +310,12 @@ export default function MenuManagementPage() {
           feature="Recursos avançados de cardápio"
           offerKey="catalog"
         />
+      )}
+
+      {subscriptionError && (
+        <div className="text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-lg p-3" role="alert">
+          Não foi possível confirmar o plano desta empresa; limites exibidos podem não refletir o plano atual.
+        </div>
       )}
 
       <Tabs defaultValue="items" className="space-y-6">
@@ -378,10 +420,29 @@ export default function MenuManagementPage() {
             </CardContent>
           </Card>
 
-          {loadingItems ? (
+          {itemsError || totalItemsError ? (
+            <Card>
+              <CardContent className="py-12 text-center" role="alert">
+                <p className="font-medium mb-2">Não foi possível carregar os itens</p>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Houve um erro de leitura. Isso não significa que não haja itens cadastrados.
+                </p>
+                <Button className="h-11" onClick={() => void refetchItems()}>Tentar novamente</Button>
+              </CardContent>
+            </Card>
+          ) : loadingItems ? (
             <Card>
               <CardContent className="py-12 text-center">
                 <p className="text-muted-foreground">Carregando itens...</p>
+              </CardContent>
+            </Card>
+          ) : itemsError || totalItemsError ? (
+            <Card>
+              <CardContent className="py-12 text-center" role="alert">
+                <p className="text-muted-foreground mb-4">
+                  Não foi possível carregar os itens do cardápio.
+                </p>
+                <Button onClick={() => void refetchItems()}>Tentar novamente</Button>
               </CardContent>
             </Card>
           ) : filteredItems.length === 0 ? (
@@ -460,10 +521,29 @@ export default function MenuManagementPage() {
 
         {canUseCategories && (
           <TabsContent value="categories">
-            {loadingCategories ? (
+            {categoriesError ? (
+              <Card>
+                <CardContent className="py-12 text-center" role="alert">
+                  <p className="font-medium mb-2">Não foi possível carregar as categorias</p>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Houve um erro de leitura. Isso não significa que não haja categorias cadastradas.
+                  </p>
+                  <Button className="h-11" onClick={() => void refetchCategories()}>Tentar novamente</Button>
+                </CardContent>
+              </Card>
+            ) : loadingCategories ? (
               <Card>
                 <CardContent className="py-12 text-center">
                   <p className="text-muted-foreground">Carregando categorias...</p>
+                </CardContent>
+              </Card>
+            ) : categoriesError ? (
+              <Card>
+                <CardContent className="py-12 text-center" role="alert">
+                  <p className="text-muted-foreground mb-4">
+                    Não foi possível carregar as categorias do cardápio.
+                  </p>
+                  <Button onClick={() => void refetchCategories()}>Tentar novamente</Button>
                 </CardContent>
               </Card>
             ) : (

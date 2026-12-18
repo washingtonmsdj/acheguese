@@ -207,6 +207,8 @@ export async function getReviewsForProfile(
 ): Promise<ReviewWithProfiles[]> {
   const boundedLimit = normalizeLimit(limit);
   const boundedOffset = normalizeOffset(offset);
+  // Range (nao limit + fatia no cliente): sem isto, qualquer pagina alem
+  // do teto de leitura voltava vazia mesmo existindo avaliacoes.
   const { data, error } = await supabase
     .from("reviews")
     .select(REVIEW_WITH_PROFILES_COLUMNS)

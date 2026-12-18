@@ -5,7 +5,7 @@
  * SSOT: Usa useBusinessHours hook
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBusinessHours } from '../../hooks';
 import { DAY_NAMES } from '@/core/business';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card';
@@ -45,39 +45,44 @@ function updateDayHoursField(
   return day;
 }
 
-export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
-  const { hours, isLoading, setBulkHours, isSettingHours } = useBusinessHours(businessId);
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-  // Estado local para edição
-  const [editedHours, setEditedHours] = useState<DayHours[]>(() => {
-    // Inicializa com horários existentes ou padrão
-    return Array.from({ length: 7 }, (_, i) => {
-      const existing = hours?.find((h) => h.day_of_week === i);
-      return {
-        day_of_week: i,
-        opens_at: existing?.opens_at || '08:00',
-        closes_at: existing?.closes_at || '18:00',
-        is_closed: existing?.is_closed || false,
-      };
-    });
+function toEditedHours(
+  hours: Array<{ day_of_week: number; opens_at: string; closes_at: string; is_closed: boolean }>,
+): DayHours[] {
+  // Sem nenhum horário salvo: modelo inicial visível para o gestor ajustar
+  // e salvar explicitamente. Com horários parciais, dia ausente é fechado
+  // (mesma semântica do RPC is_business_open_now), nunca aberto inventado.
+  const unconfigured = hours.length === 0;
+  return Array.from({ length: 7 }, (_, i) => {
+    const existing = hours.find((h) => h.day_of_week === i);
+    return {
+      day_of_week: i,
+      opens_at: existing?.opens_at?.slice(0, 5) || '08:00',
+      closes_at: existing?.closes_at?.slice(0, 5) || '18:00',
+      is_closed: existing ? existing.is_closed : !unconfigured,
+    };
   });
+}
 
-  // Atualiza estado quando dados carregam
-  if (hours && editedHours.every((h) => !hours.find((existing) => existing.day_of_week === h.day_of_week))) {
-    setEditedHours(
-      Array.from({ length: 7 }, (_, i) => {
-        const existing = hours.find((h) => h.day_of_week === i);
-        return {
-          day_of_week: i,
-          opens_at: existing?.opens_at || '08:00',
-          closes_at: existing?.closes_at || '18:00',
-          is_closed: existing?.is_closed || false,
-        };
-      })
-    );
-  }
+export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
+  const { hours, isLoading, error, refetch, setBulkHours, isSettingHours } =
+    useBusinessHours(businessId);
+
+  const [editedHours, setEditedHours] = useState<DayHours[]>(() => toEditedHours([]));
+  const [validationError, setValidationError] = useState<string | null>(null);
+  // Hidrata uma vez por empresa: refetch/invalidação não apaga edição em curso.
+  const hydratedForRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (hours && hydratedForRef.current !== businessId) {
+      hydratedForRef.current = businessId;
+      setEditedHours(toEditedHours(hours));
+    }
+  }, [hours, businessId]);
 
   const handleDayChange = (dayIndex: number, field: keyof DayHours, value: string | boolean) => {
+    setValidationError(null);
     setEditedHours((prev) =>
       prev.map((day) =>
         day.day_of_week === dayIndex ? updateDayHoursField(day, field, value) : day
@@ -86,6 +91,22 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
   };
 
   const handleSave = () => {
+    // Sem leitura confirmada (ou com erro) salvar gravaria o padrão por cima do real.
+    if (error || hours === undefined) return;
+    const invalidDay = editedHours.find(
+      (day) =>
+        !day.is_closed &&
+        (!TIME_PATTERN.test(day.opens_at) ||
+          !TIME_PATTERN.test(day.closes_at) ||
+          day.opens_at === day.closes_at),
+    );
+    if (invalidDay) {
+      setValidationError(
+        `${DAY_NAMES[invalidDay.day_of_week]}: informe abertura e fechamento válidos e diferentes.`,
+      );
+      return;
+    }
+    setValidationError(null);
     setBulkHours(editedHours);
   };
 
@@ -112,6 +133,24 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
     );
   }
 
+  // Erro de leitura ≠ semana vazia: não exibir o padrão como se fosse o real
+  // nem oferecer salvar (sobrescreveria os horários cadastrados).
+  if (error && hours === undefined) {
+    return (
+      <Card>
+        <CardContent className="py-8 space-y-4 text-center">
+          <p role="alert" className="text-destructive">
+            Não foi possível carregar os horários. Eles não são exibidos para não
+            serem sobrescritos por engano.
+          </p>
+          <Button variant="outline" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -124,6 +163,14 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        {error && (
+          <div role="alert" className="flex items-center justify-between gap-4 text-sm text-destructive">
+            <span>Não foi possível atualizar os horários; salvar está bloqueado até recarregar.</span>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
         {editedHours.map((day) => (
           <div key={day.day_of_week} className="space-y-3 pb-4 border-b last:border-0">
             <div className="flex items-center justify-between">
@@ -187,9 +234,15 @@ export function BusinessHoursForm({ businessId }: BusinessHoursFormProps) {
           </div>
         ))}
 
+        {validationError && (
+          <p className="text-sm text-destructive" role="alert">
+            {validationError}
+          </p>
+        )}
+
         <Button
           onClick={handleSave}
-          disabled={isSettingHours}
+          disabled={isSettingHours || Boolean(error) || hours === undefined}
           className="w-full"
         >
           <Save className="w-4 h-4 mr-2" />

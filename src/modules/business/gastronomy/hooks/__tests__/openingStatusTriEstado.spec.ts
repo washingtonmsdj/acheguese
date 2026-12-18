@@ -37,6 +37,7 @@ describe("tri-estado horario gastronomia (onda 22)", () => {
       getOpeningStatus({ terca: { open: "09:00", close: "18:00" } }).isOpen,
     ).toBe(false);
     expect(OpeningHoursService.calculateStatus(null)).toEqual({
+      state: "unknown",
       is_open: null,
       status_text: "Horário não informado",
     });
@@ -73,7 +74,7 @@ describe("tri-estado horario gastronomia (onda 22)", () => {
       "src/modules/business/gastronomy/components/GastronomyCard.tsx",
     );
     expect(card).toContain("isOpen: boolean | null");
-    expect(card).toContain("status.is_open === null");
+    expect(card).toContain("status.isOpen === null");
 
     const menuType = read("src/core/business/types/gastronomyMenu.ts");
     expect(menuType).toContain("business_is_open: boolean | null");
@@ -91,7 +92,7 @@ describe("tri-estado horario gastronomia (onda 22)", () => {
       "src/modules/business/gastronomy/components/hours/BusinessStatusBadge.tsx",
     );
     expect(badge).toContain("isOpen === null");
-    expect(badge).toContain("Horário não informado");
+    expect(badge).toContain("Status indisponível");
 
     const hero = read(
       "src/app/features/business-landing/sections/EmpresasHeroSection.tsx",

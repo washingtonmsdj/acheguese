@@ -3,7 +3,7 @@
   "src/app": 18,
   "src/core": 232,
   "src/resto": 19,
-  "src/modules/business": 82,
+  "src/modules/business": 68,
   "src/modules/mobility": 124,
   "src/shared": 37
  },
@@ -1214,11 +1214,6 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/__tests__/ClickableCardsOnda9.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/__tests__/CurrentStateOnda19.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
@@ -1239,16 +1234,6 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/__tests__/FormLabelsOnda17.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/GastronomyCartService.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/__tests__/GastronomyCheckoutConsistencyAudit.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
@@ -1260,11 +1245,6 @@
   },
   {
    "path": "src/modules/business/gastronomy/__tests__/GastronomyMicrocopyEncodingAudit.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/GastronomyOnboardingAudit.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1349,22 +1329,7 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/__tests__/SwitchNamesOnda21.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda10.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda11.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda12.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1399,27 +1364,12 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/checkout/checkoutRules.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/components/GastronomyCheckoutSheet.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
   {
    "path": "src/modules/business/gastronomy/components/menu/ItemForm.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/components/orders/OrderOperationsPanel.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/niches/pizzaria/__tests__/PizzaNicheService.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1439,22 +1389,7 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/pages/OrderTrackingSurface.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/services/GastronomyCheckoutService.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/services/OrderService.confirmOrderPayment.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/services/OrderService.updateInternalNotes.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1477,10 +1412,6 @@
   },
   {
    "path": "src/modules/business/public/__tests__/PublicBusinessSnapshotService.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/modules/business/public/__tests__/PublicGastronomySnapshotService.spec.ts",
    "reason": "diagnostics-only"
   },
   {

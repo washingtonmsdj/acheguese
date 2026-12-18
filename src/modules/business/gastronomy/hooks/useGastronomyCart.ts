@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
+import { useSessionContext } from "@/core/session";
+
 import type { GastronomyBusiness } from "../types/gastronomy";
 import type { Cart } from "../types/menu";
 import { GastronomyCartService } from "../cart/GastronomyCartService";
@@ -21,16 +23,27 @@ function buildEmptyBusinessCart(business: GastronomyBusiness): Cart {
 }
 
 export function useGastronomyCart(business?: GastronomyBusiness | null) {
+  const { activeProfile, isLoading, error } = useSessionContext();
   // useShallow evita re-renders quando o objeto retornado tem os mesmos valores
-  const { cart, addItem, removeItem, clearCart, syncBusinessContext } = useGastronomyCartStore(
+  const { cart, addItem, removeItem, clearCart, syncBusinessContext, bindOwner } = useGastronomyCartStore(
     useShallow((state) => ({
       cart: state.cart,
       addItem: state.addItem,
       removeItem: state.removeItem,
       clearCart: state.clearCart,
       syncBusinessContext: state.syncBusinessContext,
+      bindOwner: state.bindOwner,
     })),
   );
+
+  // Dono do carrinho persistido: troca de perfil/logout descarta o
+  // carrinho do dono anterior. Sessao carregando ou com erro nao e
+  // logout provado - nao descarta nada nesse estado.
+  const activeProfileId = activeProfile?.id ?? null;
+  useEffect(() => {
+    if (isLoading || error) return;
+    bindOwner(activeProfileId);
+  }, [activeProfileId, bindOwner, error, isLoading]);
 
   const businessId = business?.business_data_id;
   const fulfillmentMode = business

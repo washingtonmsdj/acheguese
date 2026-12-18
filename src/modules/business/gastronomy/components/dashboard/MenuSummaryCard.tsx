@@ -11,6 +11,7 @@ import { Button } from '@/shared/components/ui/button';
 import { UtensilsCrossed, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { businessManagementRoutes } from '@/core/business/utils/businessManagementRoutes';
+import { isMenuItemSellable } from '@/core/business/services/menuItemAvailability';
 
 interface MenuSummaryCardProps {
   /** Profile ID usado para navegacao administrativa. */
@@ -20,9 +21,10 @@ interface MenuSummaryCardProps {
 }
 
 export function MenuSummaryCard({ businessId, businessDataId }: MenuSummaryCardProps) {
-  const { menuId, isLoading: menuIdLoading } = useGastronomyMenuId(businessDataId);
-  const { categories, isLoading: categoriesLoading } = useMenuCategories(menuId ?? '');
-  const { items, isLoading: itemsLoading } = useMenuItems(menuId ?? '');
+  const { menuId, isLoading: menuIdLoading, isError: menuIdError, refetch: refetchMenuId } =
+    useGastronomyMenuId(businessDataId);
+  const { categories, isLoading: categoriesLoading, error: categoriesError } = useMenuCategories(menuId ?? '');
+  const { items, isLoading: itemsLoading, error: itemsError } = useMenuItems(menuId ?? '');
 
   if (menuIdLoading || categoriesLoading || itemsLoading) {
     return (
@@ -34,9 +36,23 @@ export function MenuSummaryCard({ businessId, businessDataId }: MenuSummaryCardP
     );
   }
 
+  if (menuIdError || categoriesError || itemsError) {
+    return (
+      <Card>
+        <CardContent className="py-8 text-center" role="alert">
+          <p className="font-medium mb-2">Não foi possível carregar o resumo do cardápio</p>
+          <p className="text-sm text-muted-foreground mb-4">
+            Houve um erro de leitura; os números não são zero.
+          </p>
+          <Button className="h-11" onClick={refetchMenuId}>Tentar novamente</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const totalCategories = categories?.length ?? 0;
   const totalItems = items?.length ?? 0;
-  const availableItems = items?.filter((i) => i.is_available).length ?? 0;
+  const availableItems = items?.filter((i) => isMenuItemSellable(i)).length ?? 0;
   const unavailableItems = totalItems - availableItems;
 
   return (

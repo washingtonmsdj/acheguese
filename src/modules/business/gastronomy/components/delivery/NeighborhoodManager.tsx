@@ -1,7 +1,7 @@
 /**
  * NeighborhoodManager — Gestão de bairros de uma área
  *
- * Permite adicionar, editar e remover bairros.
+ * Permite adicionar e remover bairros.
  * SSOT: Usa useDeliveryNeighborhoods hook
  */
 
@@ -13,9 +13,14 @@ import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { Badge } from '@/shared/components/ui/badge';
 import { ConfirmActionDialog } from '@/shared/components/ConfirmActionDialog';
-import { MapPin, Plus, Trash2, X, Edit2 } from 'lucide-react';
+import { MapPin, Plus, Trash2, X } from 'lucide-react';
 import type { DeliveryArea, DeliveryNeighborhood } from '@/core/business/services/GastronomyDeliveryAreaService';
 import { formatBrl } from '../../utils/currency';
+import {
+  judgeNeighborhoodForm,
+  type NeighborhoodFormErrors,
+  type NeighborhoodFormFields,
+} from './neighborhoodFormValues';
 
 interface NeighborhoodManagerProps {
   area: DeliveryArea;
@@ -26,6 +31,8 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
   const {
     neighborhoods,
     isLoading,
+    error,
+    refetch,
     addNeighborhoodAsync,
     deleteNeighborhoodAsync,
     isAdding,
@@ -33,9 +40,8 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
   } = useDeliveryNeighborhoods(area.id);
 
   const [isAddingState, setIsAddingState] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [neighborhoodToDelete, setNeighborhoodToDelete] = useState<DeliveryNeighborhood | null>(null);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<NeighborhoodFormFields>({
     neighborhood_name: '',
     city: '',
     state: '',
@@ -43,34 +49,29 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
     custom_minimum_order: '',
     custom_estimated_time: '',
   });
+  const [formErrors, setFormErrors] = useState<NeighborhoodFormErrors>({});
+
+  const updateField = <K extends keyof NeighborhoodFormFields>(
+    field: K,
+    value: NeighborhoodFormFields[K],
+  ) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
   const handleAdd = async () => {
-    if (!formData.neighborhood_name || !formData.city || !formData.state) {
+    const judgement = judgeNeighborhoodForm(formData);
+    if (judgement.ok === false) {
+      setFormErrors(judgement.errors);
       return;
     }
-
-    // So limpa/fecha apos sucesso (I-E5); falha preserva o formulario
-    // (toast de erro vem do hook).
+    setFormErrors({});
+    // So limpa/fecha apos sucesso (I-E5); falha preserva o formulario.
     try {
-      await addNeighborhoodAsync({
-        neighborhood_name: formData.neighborhood_name,
-        city: formData.city,
-        state: formData.state.toUpperCase(),
-        custom_delivery_fee: formData.custom_delivery_fee
-          ? parseFloat(formData.custom_delivery_fee)
-          : undefined,
-        custom_minimum_order: formData.custom_minimum_order
-          ? parseFloat(formData.custom_minimum_order)
-          : undefined,
-        custom_estimated_time: formData.custom_estimated_time
-          ? parseInt(formData.custom_estimated_time)
-          : undefined,
-      });
+      await addNeighborhoodAsync(judgement.data);
     } catch {
       return;
     }
-
-    // Reset form
     setFormData({
       neighborhood_name: '',
       city: '',
@@ -143,6 +144,15 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
           <p className="text-center text-muted-foreground py-8">
             Carregando bairros...
           </p>
+        ) : error ? (
+          <div className="text-center py-8 space-y-3" role="alert">
+            <p className="text-muted-foreground">
+              Não foi possível carregar os bairros desta área.
+            </p>
+            <Button variant="outline" onClick={() => void refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
         ) : neighborhoods && neighborhoods.length > 0 ? (
           <div className="space-y-2">
             <p className="text-sm font-medium">
@@ -159,21 +169,21 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                     <p className="text-sm text-muted-foreground">
                       {n.city} - {n.state}
                     </p>
-                    {(n.custom_delivery_fee ||
-                      n.custom_minimum_order ||
-                      n.custom_estimated_time) && (
+                    {(n.custom_delivery_fee != null ||
+                      n.custom_minimum_order != null ||
+                      n.custom_estimated_time != null) && (
                       <div className="flex gap-2 mt-2">
-                        {n.custom_delivery_fee && (
+                        {n.custom_delivery_fee != null && (
                           <Badge variant="secondary" className="text-xs">
                             Taxa: {formatBrl(n.custom_delivery_fee)}
                           </Badge>
                         )}
-                        {n.custom_minimum_order && (
+                        {n.custom_minimum_order != null && (
                           <Badge variant="secondary" className="text-xs">
                             Mín: {formatBrl(n.custom_minimum_order)}
                           </Badge>
                         )}
-                        {n.custom_estimated_time && (
+                        {n.custom_estimated_time != null && (
                           <Badge variant="secondary" className="text-xs">
                             {n.custom_estimated_time} min
                           </Badge>
@@ -224,12 +234,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                   id="neighborhood-name"
                   placeholder="Ex: Centro"
                   value={formData.neighborhood_name}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      neighborhood_name: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => updateField('neighborhood_name', e.target.value)}
                 />
               </div>
 
@@ -241,9 +246,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                   id="city"
                   placeholder="Ex: São Paulo"
                   value={formData.city}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, city: e.target.value }))
-                  }
+                  onChange={(e) => updateField('city', e.target.value)}
                 />
               </div>
 
@@ -257,10 +260,7 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                   maxLength={2}
                   value={formData.state}
                   onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      state: e.target.value.toUpperCase(),
-                    }))
+                    updateField('state', e.target.value.toUpperCase())
                   }
                 />
               </div>
@@ -280,17 +280,11 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                 <Label htmlFor="custom-fee">Taxa (R$)</Label>
                 <Input className="h-11"
                   id="custom-fee"
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   placeholder={area.delivery_fee.toFixed(2)}
                   value={formData.custom_delivery_fee}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      custom_delivery_fee: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => updateField('custom_delivery_fee', e.target.value)}
                 />
               </div>
 
@@ -298,17 +292,11 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                 <Label htmlFor="custom-minimum">Mínimo (R$)</Label>
                 <Input className="h-11"
                   id="custom-minimum"
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   placeholder={area.minimum_order_value?.toFixed(2) || '0.00'}
                   value={formData.custom_minimum_order}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      custom_minimum_order: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => updateField('custom_minimum_order', e.target.value)}
                 />
               </div>
 
@@ -316,29 +304,30 @@ export function NeighborhoodManager({ area, onClose }: NeighborhoodManagerProps)
                 <Label htmlFor="custom-time">Tempo (min)</Label>
                 <Input className="h-11"
                   id="custom-time"
-                  type="number"
-                  min="1"
-                  step="5"
+                  type="text"
+                  inputMode="numeric"
                   placeholder={area.estimated_time_min.toString()}
                   value={formData.custom_estimated_time}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      custom_estimated_time: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => updateField('custom_estimated_time', e.target.value)}
                 />
               </div>
             </div>
 
+            {Object.values(formErrors).some(Boolean) && (
+              <div role="alert" className="space-y-1">
+                {Object.values(formErrors)
+                  .filter(Boolean)
+                  .map((message) => (
+                    <p key={message} className="text-sm text-destructive">
+                      {message}
+                    </p>
+                  ))}
+              </div>
+            )}
+
             <Button
               onClick={handleAdd}
-              disabled={
-                isAdding ||
-                !formData.neighborhood_name ||
-                !formData.city ||
-                !formData.state
-              }
+              disabled={isAdding}
               className="w-full"
             >
               {isAdding ? 'Adicionando...' : 'Adicionar Bairro'}

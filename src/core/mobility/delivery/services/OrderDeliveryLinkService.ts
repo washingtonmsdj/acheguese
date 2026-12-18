@@ -70,6 +70,12 @@ export class OrderDeliveryLinkService {
    * Busca o snapshot de tracking da entrega vinculado a um order.
    * Nome canonico travado por deliveryTrackingConsumers.spec.ts: o
    * snapshot de tracking so sai da fronteira por este metodo.
+   *
+   * Erro != vazio (onda 290A): falha de leitura PROPAGA — null so
+   * significa "sem entrega vinculada". Antes o catch devolvia null e
+   * os hooks (useOrderTracking/useBusinessOrderDeliveryTracking)
+   * nunca viam error/isError: a superficie afirmava "Entrega manual
+   * pela loja" numa falha de rede/RLS.
    */
   static async getTrackingSnapshotByOrderId(
     orderId: string,
@@ -80,7 +86,7 @@ export class OrderDeliveryLinkService {
       logger.error('[OrderDeliveryLinkService] Erro ao buscar ride_request', error as Error, {
         order_id: orderId,
       });
-      return null;
+      throw error;
     }
   }
 
@@ -94,7 +100,7 @@ export class OrderDeliveryLinkService {
       logger.error('[OrderDeliveryLinkService] Erro ao buscar order', error as Error, {
         ride_request_id: rideRequestId,
       });
-      return null;
+      throw error;
     }
   }
 

@@ -17,10 +17,11 @@ export interface UseGastronomyMenuIdResult {
   menuId: string | null;
   isLoading: boolean;
   isError: boolean;
+  refetch: () => void;
 }
 
 export function useGastronomyMenuId(businessId: string | undefined): UseGastronomyMenuIdResult {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['gastronomy-menu-id', businessId],
     queryFn: async () => {
       const menus = await GastronomyFacade.queries.getMenusByBusiness(businessId!);
@@ -35,5 +36,6 @@ export function useGastronomyMenuId(businessId: string | undefined): UseGastrono
     menuId: data ?? null,
     isLoading,
     isError,
+    refetch: () => void refetch(),
   };
 }

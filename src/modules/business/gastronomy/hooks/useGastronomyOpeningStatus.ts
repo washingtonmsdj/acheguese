@@ -1,12 +1,16 @@
 /**
  * useGastronomyOpeningStatus — Status de abertura em tempo real
  *
- * Reutiliza OpeningHoursService do SSOT de business.
- * Atualiza a cada minuto para refletir mudanças de horário.
+ * Mesmo SSOT do filtro aberto-agora e do card
+ * (`openingHoursHelpers` sobre `horario_funcionamento` da empresa).
+ * Horario nao informado devolve `null` — a tela nao afirma fechado
+ * sem dado. Atualiza a cada minuto.
  */
 
 import { useState, useEffect } from 'react';
-import { OpeningHoursService } from '@/core/business/services/OpeningHoursService';
+import {
+  getOpeningStatus,
+} from '@/core/business/utils/openingHoursHelpers';
 import type { GastronomyBusiness } from '../types';
 
 export interface GastronomyOpeningStatus {
@@ -20,32 +24,31 @@ export interface GastronomyOpeningStatus {
 export function computeGastronomyOpeningStatus(
   business: GastronomyBusiness,
 ): GastronomyOpeningStatus {
-  const result = OpeningHoursService.calculateStatus(
-    business.horario_funcionamento,
-  );
+  const result = getOpeningStatus(business.horario_funcionamento);
 
-  if (result.is_open === null) {
+  if (result.isOpen === null) {
     return {
       isOpen: null,
-      statusText: result.status_text,
+      statusText: result.message,
       dotColor: 'gray',
       closingTime: null,
     };
   }
 
-  if (result.is_open) {
+  if (result.isOpen) {
+    const closingTime = result.nextChange?.replace('Fecha às ', '') ?? null;
     return {
       isOpen: true,
       statusText: 'Aberto agora',
       dotColor: 'green',
-      closingTime: result.next_change?.time ?? null,
+      closingTime,
     };
   }
 
-  if (result.next_change?.action === 'opens') {
+  if (result.nextChange) {
     return {
       isOpen: false,
-      statusText: result.status_text,
+      statusText: result.nextChange,
       dotColor: 'yellow',
       closingTime: null,
     };
@@ -53,7 +56,7 @@ export function computeGastronomyOpeningStatus(
 
   return {
     isOpen: false,
-    statusText: result.status_text,
+    statusText: result.message,
     dotColor: 'red',
     closingTime: null,
   };

@@ -7,11 +7,13 @@ import type { OrderRecord } from "@/core/mobility/delivery/order/types";
 import { logger } from "@/shared/utils/logger";
 import { useGastronomyCartStore } from "../cart/useGastronomyCartStore";
 import {
-  normalizeFulfillmentMode,
+  assertCheckoutFulfillmentMode,
   requiresDeliveryDestination,
   resolveDeliveryFulfillmentMode,
   type GastronomyFulfillmentMode,
 } from "../checkout/checkoutRules";
+import { isCartExpired } from "../cart/cartPersistence";
+import { runSingleFlightCheckout } from "../checkout/checkoutSingleFlight";
 import { GastronomyCheckoutService } from "../services/GastronomyCheckoutService";
 import type { GastronomyBusiness } from "../types/gastronomy";
 import type { Cart } from "../types/menu";
@@ -107,13 +109,32 @@ export function useGastronomyCheckout() {
         throw new Error("O carrinho precisa ter pelo menos um item.");
       }
 
+      // Defesa em profundidade: mesmo que a tela nao tenha vinculado o
+      // dono, carrinho de outro perfil ou vencido (TTL) nunca vira pedido.
+      const persistedCart = useGastronomyCartStore.getState();
+      if (
+        persistedCart.cart_owner_profile_id !== null &&
+        persistedCart.cart_owner_profile_id !== activeProfile.id
+      ) {
+        clearCart();
+        throw new Error(
+          "Este carrinho pertencia a outro perfil e foi descartado. Monte o pedido novamente.",
+        );
+      }
+      if (persistedCart.cart && isCartExpired(persistedCart.cart_saved_at)) {
+        clearCart();
+        throw new Error(
+          "Este carrinho expirou e foi descartado. Monte o pedido novamente para confirmar precos e disponibilidade atuais.",
+        );
+      }
+
       let deliveryLocationInfo: {
         neighborhood: string;
         city: string;
         state: string;
       } | null = null;
 
-      const fulfillmentMode = normalizeFulfillmentMode(
+      const fulfillmentMode = assertCheckoutFulfillmentMode(
         input.business,
         input.fulfillment_mode ?? input.cart.fulfillment_mode,
       );
@@ -196,8 +217,28 @@ export function useGastronomyCheckout() {
     },
   });
 
+  const checkout = (input: GastronomyCheckoutInput) =>
+    runSingleFlightCheckout(
+      JSON.stringify({
+        profile_id: activeProfile?.id ?? null,
+        business_id: input.business.business_data_id,
+        fulfillment_mode: input.fulfillment_mode ?? input.cart.fulfillment_mode ?? null,
+        payment_method: input.payment_method ?? null,
+        notes: input.notes ?? null,
+        delivery_address_id: input.deliveryAddress?.id ?? null,
+        total: input.cart.total,
+        items: input.cart.items.map((item) => [
+          item.line_id ?? null,
+          item.item_id,
+          item.quantity,
+          item.subtotal,
+        ]),
+      }),
+      () => mutation.mutateAsync(input),
+    );
+
   return {
-    checkout: mutation.mutateAsync,
+    checkout,
     createdOrder: mutation.data ?? null,
     isSubmitting: mutation.isPending,
     errorMessage:

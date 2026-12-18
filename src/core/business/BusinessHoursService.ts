@@ -193,6 +193,40 @@ export const BusinessHoursService = {
   },
 
   /**
+   * Lista horários de varias empresas em lote (portal/listas).
+   * Leitura exaustiva por lote de ids: sem truncamento silencioso.
+   */
+  async listHoursForBusinesses(
+    businessIds: string[],
+  ): Promise<ServiceResult<BusinessHours[]>> {
+    const ids = [...new Set(businessIds)].filter(Boolean);
+    if (ids.length === 0) {
+      return { data: [], error: null };
+    }
+    try {
+      const { data, error } = await fetchAllRowsInChunks<BusinessHours, string>(
+        ids,
+        (chunk, from, to) =>
+          businessHoursDb
+            .from<BusinessHours>('business_hours')
+            .select('*')
+            .in('business_id', chunk)
+            .order('business_id', { ascending: true })
+            .order('day_of_week', { ascending: true })
+            .range(from, to),
+      );
+      if (error) {
+        logger.error('[BusinessHoursService] listHoursForBusinesses error', error);
+        return { data: null, error: error.message ?? 'Error fetching business_hours' };
+      }
+      return { data: data ?? [], error: null };
+    } catch (err) {
+      const msg = extractErrorMessage(err);
+      return { data: null, error: msg };
+    }
+  },
+
+  /**
    * Define ou atualiza horário de um dia específico
    */
   async setDayHours(input: {
@@ -222,6 +256,9 @@ export const BusinessHoursService = {
       if (error) {
         logger.error('[BusinessHoursService] setDayHours error', error);
         return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
+      }
+      if (!data) {
+        return { data: null, error: 'Horário não confirmado ao salvar.' };
       }
 
       return { data, error: null };
@@ -365,6 +402,9 @@ export const BusinessHoursService = {
       if (error) {
         logger.error('[BusinessHoursService] setException error', error);
         return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
+      }
+      if (!data) {
+        return { data: null, error: 'Exceção não confirmada ao salvar.' };
       }
 
       return { data, error: null };
@@ -532,6 +572,15 @@ export const BusinessHoursService = {
       if (input[key] !== undefined) payload[key] = input[key];
     }
     try {
+      // Input é parcial (hook expõe Partial): campo omitido preserva o valor
+      // salvo; default só vale para config nova. Preencher default em update
+      // parcial apagava delivery/fechamento temporário/preparo em silêncio.
+      // Erro ao ler a config atual bloqueia: erro ≠ sem config.
+      const current = await this.getOperationConfig(input.business_id);
+      if (current.error) {
+        return { data: null, error: current.error };
+      }
+
       const { data, error } = await businessHoursDb
         .from<BusinessOperationConfig>('business_operation_config')
         .upsert(payload, {
@@ -543,6 +592,9 @@ export const BusinessHoursService = {
       if (error) {
         logger.error('[BusinessHoursService] setOperationConfig error', error);
         return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
+      }
+      if (!data) {
+        return { data: null, error: 'Configuração não confirmada ao salvar.' };
       }
 
       return { data, error: null };

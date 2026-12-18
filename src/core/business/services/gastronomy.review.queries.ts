@@ -70,11 +70,14 @@ export class ReviewQueryService {
     offset?: number;
   }): Promise<Review[]> {
     try {
-      const limit = Math.min(Math.max(Math.trunc(params.limit ?? 20), 1), 100);
-      const offset = Math.max(Math.trunc(params.offset ?? 0), 0);
-      // Paginação real no SSOT (range no banco): buscar só a página pedida.
-      // Antes fetchLimit era capado em 100 e o slice devolvia vazio falso
-      // para offset >= 100 (e página curta para offset+limit > 100).
+      const limit = Number.isFinite(params.limit)
+        ? Math.min(Math.max(Math.trunc(params.limit as number), 1), 100)
+        : 20;
+      const offset = Number.isFinite(params.offset)
+        ? Math.max(Math.trunc(params.offset as number), 0)
+        : 0;
+      // Paginacao de verdade no SSOT: buscar limit+offset com teto de 100
+      // e fatiar fazia offset >= 100 retornar [] com avaliacoes existindo.
       const reviews = await ReviewsService.getReviewsForProfile(
         params.businessProfileId,
         "business",
@@ -121,8 +124,11 @@ export class ReviewQueryService {
         params.reviewerProfileId,
       );
     } catch (error) {
+      // Erro != nao elegivel: retornar false aqui fazia o botao Avaliar
+      // sumir em silencio numa falha de leitura. Propaga como os demais
+      // metodos; false fica reservado a inelegibilidade real.
       logger.error("Error in canUserReviewBusiness", error);
-      return false;
+      throw error;
     }
   }
 
@@ -233,8 +239,11 @@ export class ReviewQueryService {
         params.voterProfileId,
       );
     } catch (error) {
+      // Erro != sem voto: retornar null aqui afirmava "nao votou" numa
+      // falha de leitura e liberava votar as cegas. Propaga como os
+      // demais metodos; null fica reservado a quem nao votou.
       logger.error("Error in getUserReviewVote", error);
-      return null;
+      throw error;
     }
   }
 
