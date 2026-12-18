@@ -228,7 +228,19 @@ export function CreateDeliveryModal({
         return;
       }
 
-      const locationData = await MotoboySourceResolverService.getLocationSummaryById(locationId);
+      // Erro de leitura territorial lanca no servico (erro != location
+      // ausente); aqui degrada explicitamente p/ os fallbacks abaixo
+      // (activeLocation/geocode) em vez de zerar o pickup no catch
+      // externo -- o locationId ja e conhecido neste ponto.
+      let locationData: Awaited<
+        ReturnType<typeof MotoboySourceResolverService.getLocationSummaryById>
+      > = null;
+      try {
+        locationData =
+          await MotoboySourceResolverService.getLocationSummaryById(locationId);
+      } catch (error) {
+        logger.warn("CreateDeliveryModal.resolvePickupPoint.locationSummary", error);
+      }
       let lat: number | null = null;
       let lng: number | null = null;
 

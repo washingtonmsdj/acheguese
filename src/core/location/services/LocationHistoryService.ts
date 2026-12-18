@@ -36,6 +36,7 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   order(column: string, options?: { ascending?: boolean }): TableClient<TRow>;
   select(columns?: string): TableClient<TRow>;
   single(): Promise<SingleQueryPayload<TRow>>;
+  maybeSingle(): Promise<SingleQueryPayload<TRow>>;
 };
 
 type LocationHistoryDbClient = {
@@ -61,6 +62,19 @@ type LocationHistoryInsert = {
 };
 
 const locationHistoryDb = supabase as unknown as LocationHistoryDbClient;
+
+/** Projeção explícita do contrato LocationHistory — nunca `select("*")` em dado pessoal GPS. */
+const LOCATION_HISTORY_COLUMNS =
+  "id,profile_id,latitude,longitude,accuracy,timestamp,created_at";
+
+/** Teto de página do PostgREST: limit acima disso truncaria silenciosamente. */
+export const LOCATION_HISTORY_MAX_LIMIT = 1000;
+const LOCATION_HISTORY_DEFAULT_LIMIT = 100;
+
+function normalizeHistoryLimit(limit: number): number {
+  if (!Number.isFinite(limit)) return LOCATION_HISTORY_DEFAULT_LIMIT;
+  return Math.min(LOCATION_HISTORY_MAX_LIMIT, Math.max(1, Math.floor(limit)));
+}
 
 function mapLocationHistoryRow(row: LocationHistoryRow): LocationHistory {
   return {
@@ -104,20 +118,18 @@ class LocationServiceClass {
   async saveLocation(
     locationData: Omit<LocationHistory, "id" | "created_at">,
   ): Promise<LocationHistory | null> {
-    try {
-      const payload: LocationHistoryInsert = { ...locationData };
-      const { data, error } = await this.db
-        .from<LocationHistoryRow>("location_history")
-        .insert([payload])
-        .select()
-        .single();
+    const payload: LocationHistoryInsert = { ...locationData };
+    const { data, error } = await this.db
+      .from<LocationHistoryRow>("location_history")
+      .insert([payload])
+      .select(LOCATION_HISTORY_COLUMNS)
+      .single();
 
-      if (error) throw error;
-      return data ? mapLocationHistoryRow(data) : null;
-    } catch (error) {
+    if (error) {
       logger.error("Error saving location:", error);
-      return null;
+      throw error;
     }
+    return data ? mapLocationHistoryRow(data) : null;
   }
 
   /**
@@ -127,62 +139,73 @@ class LocationServiceClass {
     profileId: string,
     limit: number = 100,
   ): Promise<LocationHistory[]> {
-    try {
-      const { data, error } = await this.db
-        .from<LocationHistoryRow>("location_history")
-        .select("*")
-        .eq("profile_id", profileId)
-        .order("created_at", { ascending: false })
-        .limit(limit);
+    const { data, error } = await this.db
+      .from<LocationHistoryRow>("location_history")
+      .select(LOCATION_HISTORY_COLUMNS)
+      .eq("profile_id", profileId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(normalizeHistoryLimit(limit));
 
-      if (error) throw error;
-      return (data || []).map(mapLocationHistoryRow);
-    } catch (error) {
+    if (error) {
       logger.error("Error fetching location history:", error);
-      return [];
+      throw error;
     }
+    return (data || []).map(mapLocationHistoryRow);
   }
 
   /**
    * Busca última localização conhecida
    */
   async getLastLocation(profileId: string): Promise<LocationHistory | null> {
-    try {
-      const { data, error } = await this.db
-        .from<LocationHistoryRow>("location_history")
-        .select("*")
-        .eq("profile_id", profileId)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .single();
+    const { data, error } = await this.db
+      .from<LocationHistoryRow>("location_history")
+      .select(LOCATION_HISTORY_COLUMNS)
+      .eq("profile_id", profileId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-      if (error) throw error;
-      return data ? mapLocationHistoryRow(data) : null;
-    } catch (error) {
+    if (error) {
       logger.error("Error fetching last location:", error);
-      return null;
+      throw error;
     }
+    return data ? mapLocationHistoryRow(data) : null;
   }
 
   /**
-   * Remove histórico antigo (limpeza)
+   * Remove o histórico antigo DO PRÓPRIO perfil (limpeza).
+   *
+   * O filtro de perfil é obrigatório: sem ele o delete dependia só da RLS
+   * de `location_history` (dado pessoal GPS) e, com policy permissiva,
+   * apagaria o histórico de todos. Limpeza global/administrativa não é
+   * operação de cliente — se um dia existir, é job server-side com
+   * service_role, nunca este método. Erro lança (erro ≠ `false`): o
+   * `onError` de `useCleanOldLocationHistory` era código morto e o toast
+   * de sucesso disparava mesmo em falha.
    */
-  async cleanOldHistory(daysOld: number = 30): Promise<boolean> {
-    try {
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - daysOld);
-
-      const { error } = await this.db
-        .from<LocationHistoryRow>("location_history")
-        .delete()
-        .lt("created_at", cutoffDate.toISOString());
-
-      if (error) throw error;
-      return true;
-    } catch (error) {
-      logger.error("Error cleaning old location history:", error);
-      return false;
+  async cleanOldHistory(profileId: string, daysOld: number = 30): Promise<true> {
+    if (!profileId?.trim()) {
+      throw new Error("cleanOldHistory exige profileId: delete sem escopo é proibido");
     }
+    if (!Number.isFinite(daysOld) || daysOld < 0) {
+      throw new Error("cleanOldHistory exige daysOld finito e >= 0");
+    }
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - Math.floor(daysOld));
+
+    const { error } = await this.db
+      .from<LocationHistoryRow>("location_history")
+      .delete()
+      .eq("profile_id", profileId)
+      .lt("created_at", cutoffDate.toISOString());
+
+    if (error) {
+      logger.error("Error cleaning old location history:", error);
+      throw error;
+    }
+    return true;
   }
 
   /**

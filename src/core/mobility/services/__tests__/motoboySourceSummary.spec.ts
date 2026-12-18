@@ -166,9 +166,14 @@ describe("resumo da fonte motoboy fail-closed (onda43)", () => {
       "src/core/mobility/services/MotoboySourceResolverService.ts",
       "utf8",
     );
+    // Leitura territorial delegada ao owner core/location (SSOT,
+    // Mapa B onda21): sem acesso direto a `locations`, resumo ainda
+    // sai pela barreira.
     expect(service).toContain(
-      "return resolveSourceLocationSummary(data, locationId);",
+      "return resolveSourceLocationSummary(location, locationId);",
     );
+    expect(service).toContain("createLocationRepository().findById(locationId)");
+    expect(service).not.toContain('.from("locations")');
     expect(service).toContain(
       "return resolveSourceBusinessDataSummary(data, { id: businessId });",
     );

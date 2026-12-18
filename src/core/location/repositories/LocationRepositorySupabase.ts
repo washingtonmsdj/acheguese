@@ -279,18 +279,99 @@ export class LocationRepositorySupabase implements ILocationRepository {
     return rows.map(rowToLocation);
   }
 
-  /** Localizações por IDs, projeção enxuta (#305). */
+  /** Localizações por IDs, projeção enxuta (#305), em lotes de 500. */
   async findByIds(ids: string[]): Promise<Location[]> {
     const unique = [...new Set(ids)].filter(Boolean);
     if (unique.length === 0) return [];
 
-    const { data, error } = await supabase
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; from < unique.length; from += 500) {
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select(LOCATION_COLUMNS)
+        .in('id', unique.slice(from, from + 500));
+
+      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+      rows.push(...((data ?? []) as Record<string, unknown>[]));
+    }
+    return rows.map(rowToLocation);
+  }
+
+  /**
+   * Filhos ativos diretos (pai+tipo), projeção enxuta e paginação completa.
+   * Ordem name+id determinística entre páginas. Erro lança (erro != vazio):
+   * é a leitura que a landing estadual delega em vez de varrer `locations`.
+   */
+  async findActiveChildren(parentId: string, type: LocationType): Promise<Location[]> {
+    const pageSize = 1000;
+    let from = 0;
+    const rows: Record<string, unknown>[] = [];
+
+    while (true) {
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select(LOCATION_COLUMNS)
+        .eq('parent_id', parentId)
+        .eq('type', type)
+        .eq('status', 'active')
+        .order('name', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+
+      const page = (data ?? []) as Record<string, unknown>[];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      from += page.length;
+    }
+
+    return rows.map(rowToLocation);
+  }
+
+  /** Contagem de ativos de um tipo. Erro lança — nunca vira 0. */
+  async countActiveByType(type: LocationType): Promise<number> {
+    const { count, error } = await supabase
       .from(TABLE)
-      .select(LOCATION_COLUMNS)
-      .in('id', unique);
+      .select('id', { count: 'exact', head: true })
+      .eq('type', type)
+      .eq('status', 'active');
 
     if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+    if (typeof count !== 'number') {
+      throw new LocationError(
+        LocationErrorCode.DATABASE_ERROR,
+        `countActiveByType(${type}) returned no count.`,
+      );
+    }
+    return count;
+  }
 
-    return ((data ?? []) as Record<string, unknown>[]).map(rowToLocation);
+  /** Filhos ativos de um tipo por pai. Erro em qualquer pai lança. */
+  async countActiveChildrenByParent(
+    parentIds: string[],
+    type: LocationType,
+  ): Promise<Map<string, number>> {
+    const unique = [...new Set(parentIds)].filter(Boolean);
+    const entries = await Promise.all(
+      unique.map(async (parentId) => {
+        const { count, error } = await supabase
+          .from(TABLE)
+          .select('id', { count: 'exact', head: true })
+          .eq('parent_id', parentId)
+          .eq('type', type)
+          .eq('status', 'active');
+
+        if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
+        if (typeof count !== 'number') {
+          throw new LocationError(
+            LocationErrorCode.DATABASE_ERROR,
+            `countActiveChildrenByParent(${parentId}, ${type}) returned no count.`,
+          );
+        }
+        return [parentId, count] as const;
+      }),
+    );
+    return new Map(entries);
   }
 }

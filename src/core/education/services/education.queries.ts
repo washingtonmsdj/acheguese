@@ -8,6 +8,7 @@
  */
 
 import { supabase } from '@/integrations/supabase';
+import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
 import { logger } from '@/shared/utils/logger';
 import { getRecordValue } from '@/shared/utils/recordLookup';
 import type {
@@ -866,19 +867,13 @@ export async function getEducationProfileByTerritory(
 ): Promise<EducationPublicProfile | null> {
   const { state, city, district, slug } = params;
 
-  // Resolve location_id pelo caminho geografico canonico
+  // Resolve location_id pelo caminho geografico canonico delegando ao
+  // owner core/location (SSOT): projecao enxuta do repositorio, erro de
+  // leitura lanca (erro != territorio inexistente) e o chamador
+  // (useEducationDetail/useQuery) expoe estado de erro com retry.
   const geographicPath = `/br/${state}/${city}/${district}`;
 
-  const { data: locationData, error: locationError } = await supabase
-    .from('locations')
-    .select('id')
-    .eq('geographic_path', geographicPath)
-    .maybeSingle();
-
-  if (locationError) {
-    logger.error('[EducationQueries] Error fetching location by territory:', locationError);
-    return null;
-  }
+  const locationData = await createLocationRepository().findByPath(geographicPath);
 
   if (!locationData) {
     logger.warn('[EducationQueries] Location not found for path:', geographicPath);

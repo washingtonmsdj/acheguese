@@ -17,8 +17,12 @@ function builder() {
     calls.push(["range", ...args]);
     return Promise.resolve({ data: pages.shift() ?? [], error: null });
   };
-  chain.then = (resolve: (value: unknown) => unknown) =>
-    Promise.resolve({ data: pages.shift() ?? [], error: null }).then(resolve);
+  chain.then = (resolve: (value: unknown) => unknown) => {
+    const page = pages.shift() ?? [];
+    // Head counts enfileiram { data, error, count } direto; listas viram data.
+    const payload = Array.isArray(page) ? { data: page, error: null } : page;
+    return Promise.resolve(payload).then(resolve);
+  };
   return chain;
 }
 
@@ -125,5 +129,53 @@ describe("LocationRepositorySupabase leitura do seletor (#305)", () => {
     const repo = new LocationRepositorySupabase();
     await repo.findAll();
     expect(calls.some((c) => c[1] === "*")).toBe(false);
+  });
+
+  it("findActiveChildren filtra pai+tipo+ativo, ordem name+id e pagina alem de 1000", async () => {
+    pages.push(
+      Array.from({ length: 1000 }, (_, i) => row(`c${i}`)),
+      [row("extra")],
+    );
+    const repo = new LocationRepositorySupabase();
+    const result = await repo.findActiveChildren("state-1", LocationType.CITY);
+    expect(result).toHaveLength(1001);
+    expect(calls).toContainEqual(["eq", "parent_id", "state-1"]);
+    expect(calls).toContainEqual(["eq", "type", LocationType.CITY]);
+    expect(calls).toContainEqual(["eq", "status", "active"]);
+    expect(calls.filter((c) => c[0] === "order")).toEqual([
+      ["order", "name", { ascending: true }],
+      ["order", "id", { ascending: true }],
+      ["order", "name", { ascending: true }],
+      ["order", "id", { ascending: true }],
+    ]);
+    expect(calls.filter((c) => c[0] === "range")).toEqual([
+      ["range", 0, 999],
+      ["range", 1000, 1999],
+    ]);
+    expect(calls.some((c) => c[1] === "*")).toBe(false);
+  });
+
+  it("countActiveByType usa head count com projecao id e devolve o total", async () => {
+    pages.push({ data: null, error: null, count: 5570 } as never);
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.countActiveByType(LocationType.CITY)).resolves.toBe(5570);
+    expect(calls).toContainEqual(["select", "id", { count: "exact", head: true }]);
+    expect(calls).toContainEqual(["eq", "type", LocationType.CITY]);
+    expect(calls).toContainEqual(["eq", "status", "active"]);
+  });
+
+  it("countActiveChildrenByParent conta por pai e deduplica", async () => {
+    pages.push(
+      { data: null, error: null, count: 417 } as never,
+      { data: null, error: null, count: 645 } as never,
+    );
+    const repo = new LocationRepositorySupabase();
+    const counts = await repo.countActiveChildrenByParent(
+      ["ba", "sp", "ba"],
+      LocationType.CITY,
+    );
+    expect(counts.get("ba")).toBe(417);
+    expect(counts.get("sp")).toBe(645);
+    expect(calls.filter((c) => c[0] === "from")).toHaveLength(2);
   });
 });

@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import type { SourceType } from "../constants";
 import { profileService } from "@/core/profiles/services/ProfileService";
+import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
 import {
   resolveSourceBusinessDataSummary,
   resolveSourceBusinessId,
@@ -139,18 +140,16 @@ export class MotoboySourceResolverService {
   static async getLocationSummaryById(
     locationId: string,
   ): Promise<SourceLocationSummary | null> {
-    const { data, error } = await supabase
-      .from("locations")
-      .select("id, name, full_name, metadata")
-      .eq("id", locationId)
-      .maybeSingle();
-
-    if (error) {
-      logger.warn("MotoboySourceResolverService.getLocationSummaryById", error);
-      return null;
-    }
-
-    return resolveSourceLocationSummary(data, locationId);
+    // Leitura de `locations` pertence ao owner core/location (SSOT,
+    // projecao enxuta LOCATION_COLUMNS): delegar em vez de ler a
+    // tabela direto. Ausente = null; erro de leitura lanca
+    // (LocationError) em vez de virar null indistinguivel de
+    // "location nao existe" -- quem chama decide degradar. O resumo
+    // continua saindo pela barreira fail-closed de identidade/campos
+    // (onda43/44); metadata ausente chega normalizada p/ {} pelo
+    // owner (antes null), equivalente p/ o extrator de coordenadas.
+    const location = await createLocationRepository().findById(locationId);
+    return resolveSourceLocationSummary(location, locationId);
   }
 
   private static async getBusinessDataByBusinessId(

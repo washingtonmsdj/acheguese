@@ -20,6 +20,8 @@ import { getErrorDetails } from "@/shared/utils/friendlyError";
  */
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
+import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
+import { LocationType } from '@/core/location/types';
 import { PublicViewTrackingService } from '@/core/analytics/services/PublicViewTrackingService';
 import {
   ProfileSavedEntityService,
@@ -628,54 +630,81 @@ export class VagasService {
 
   /**
    * Buscar bairros com vagas ativas (para filtros territoriais)
+   *
+   * Leitura territorial delegada ao owner core/location (SSOT): os
+   * bairros sao resolvidos via findByIds (projecao enxuta do
+   * repositorio, lotes de 500, erro lanca) em vez de ler `locations`
+   * direto. A varredura de `vagas` pagina completa (1000 em 1000,
+   * ordem por id) — sem isso, cidade com mais de 1000 vagas truncava
+   * no PostgREST e as contagens por bairro saiam subcontadas em
+   * silencio. Os locationIds do territorio vao em lotes de 200 para
+   * o filtro `in` nao estourar a URL. Erro de leitura lanca (erro !=
+   * sem bairros): o chamador (useBairrosComVagas/useQuery) expoe
+   * estado de erro com retry em vez de sucesso vazio.
    */
   static async getBairrosComVagas(
     locationId: string,
     locationIds?: string[],
   ): Promise<{ id: string; nome: string; count: number }[]> {
-    try {
-      const resolvedLocationIds = locationIds?.length ? locationIds : [locationId];
-      const { data, error } = await this.applyLocationIds(
-        vagasDb.from<{ location_id: string | null }>('vagas').select('location_id'),
-        resolvedLocationIds,
-      );
+    const resolvedLocationIds = Array.from(
+      new Set((locationIds?.length ? locationIds : [locationId]).filter(Boolean)),
+    );
+    if (resolvedLocationIds.length === 0) return [];
 
-      if (error) {
-        logger.error('[VagasService] Erro ao buscar bairros:', error);
-        return [];
+    const counts = new Map<string, number>();
+    const pageSize = 1000;
+    for (let start = 0; start < resolvedLocationIds.length; start += 200) {
+      const chunk = resolvedLocationIds.slice(start, start + 200);
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await this.applyLocationIds(
+          vagasDb
+            .from<{ id: string; location_id: string | null }>('vagas')
+            .select('id, location_id'),
+          chunk,
+        )
+          .order('id', { ascending: true })
+          .range(from, from + pageSize - 1);
+
+        if (error) {
+          logger.error('[VagasService] Erro ao buscar bairros:', error);
+          throw new Error(
+            `Falha ao buscar bairros com vagas: ${error.message ?? error.code ?? 'erro desconhecido'}`,
+          );
+        }
+
+        const page = data ?? [];
+        page.forEach((row: { location_id: string | null }) => {
+          if (!row.location_id) return;
+          counts.set(row.location_id, (counts.get(row.location_id) ?? 0) + 1);
+        });
+        if (page.length < pageSize) break;
       }
-
-      const counts = new Map<string, number>();
-      (data ?? []).forEach((row: { location_id: string | null }) => {
-        if (!row.location_id) return;
-        counts.set(row.location_id, (counts.get(row.location_id) ?? 0) + 1);
-      });
-
-      const countedIds = Array.from(counts.keys());
-      if (countedIds.length === 0) return [];
-
-      const { data: locations, error: locationsError } = await supabase
-        .from('locations')
-        .select('id, name, type')
-        .in('id', countedIds)
-        .eq('type', 'district');
-
-      if (locationsError) {
-        logger.error('[VagasService] Erro ao resolver bairros:', locationsError);
-        return [];
-      }
-
-      return ((locations ?? []) as Array<{ id: string; name: string }>)
-        .map((location) => ({
-          id: location.id,
-          nome: location.name,
-          count: counts.get(location.id) ?? 0,
-        }))
-        .sort((a, b) => b.count - a.count);
-    } catch (error) {
-      logger.error('[VagasService] Erro:', error);
-      return [];
     }
+
+    const countedIds = Array.from(counts.keys());
+    if (countedIds.length === 0) return [];
+
+    const repo = createLocationRepository();
+    if (!repo.findByIds) {
+      throw new Error(
+        'Repositorio de locations sem findByIds: nao resolver bairros fora do owner core/location.',
+      );
+    }
+    const locations = await repo.findByIds(countedIds);
+
+    return locations
+      .filter((location) => location.type === LocationType.DISTRICT)
+      .map((location) => ({
+        id: location.id,
+        nome: location.name,
+        count: counts.get(location.id) ?? 0,
+      }))
+      .sort(
+        (a, b) =>
+          b.count - a.count ||
+          a.nome.localeCompare(b.nome, 'pt-BR') ||
+          a.id.localeCompare(b.id),
+      );
   }
 
   /**

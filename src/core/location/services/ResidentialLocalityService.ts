@@ -29,18 +29,34 @@ function toResidentialLocality(row: Record<string, unknown>): ResidentialLocalit
   };
 }
 
+const RESIDENTIAL_LOCALITY_COLUMNS =
+  "id,city_location_id,slug,name,status,source,aliases,metadata";
+const PAGE_SIZE = 1000;
+
 export class ResidentialLocalityService {
   async listActiveByCity(cityLocationId: string): Promise<ResidentialLocality[]> {
     if (!cityLocationId) return [];
 
-    const { data, error } = await supabase
-      .from("residential_localities" as never)
-      .select("*")
-      .eq("city_location_id", cityLocationId)
-      .eq("status", RESIDENTIAL_LOCALITY_STATUS.ACTIVE)
-      .order("name", { ascending: true });
+    // Paginação completa: sem range, o PostgREST trunca em 1000 linhas
+    // silenciosamente. Ordem name+id é determinística entre páginas.
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("residential_localities" as never)
+        .select(RESIDENTIAL_LOCALITY_COLUMNS)
+        .eq("city_location_id", cityLocationId)
+        .eq("status", RESIDENTIAL_LOCALITY_STATUS.ACTIVE)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
 
-    if (error) {
+      if (!error) {
+        const page = (data ?? []) as unknown as Record<string, unknown>[];
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) break;
+        continue;
+      }
+
       const message = String(error.message ?? "");
       const relationMissing =
         error.code === "PGRST205" ||
@@ -48,7 +64,7 @@ export class ResidentialLocalityService {
         message.includes("Could not find the table 'public.residential_localities'") ||
         message.toLowerCase().includes("relation \"public.residential_localities\" does not exist");
 
-      if (relationMissing) {
+      if (relationMissing && from === 0) {
         logger.warn(
           "[ResidentialLocalityService] residential_localities table not available yet; returning empty list",
         );
@@ -58,9 +74,7 @@ export class ResidentialLocalityService {
       throw new Error(`Failed to load residential localities: ${message}`);
     }
 
-    return ((data ?? []) as unknown as Record<string, unknown>[]).map(
-      toResidentialLocality,
-    );
+    return rows.map(toResidentialLocality);
   }
 }
 

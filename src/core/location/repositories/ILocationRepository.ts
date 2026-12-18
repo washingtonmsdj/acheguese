@@ -83,4 +83,26 @@ export interface ILocationRepository {
    * (ex.: cidades de /br/ba/), filtradas no servidor (#305).
    */
   findActiveByTypesAndPathPrefix?(types: LocationType[], pathPrefix: string): Promise<Location[]>;
+
+  /**
+   * Filhos ativos diretos de um pai e tipo, projeção enxuta e paginação
+   * completa (sem truncar em 1000). Erro de leitura lança — nunca vira [].
+   * Consumidores (ex.: landing) delegam aqui em vez de ler `locations` direto.
+   */
+  findActiveChildren?(parentId: string, type: LocationType): Promise<Location[]>;
+
+  /**
+   * Contagem de ativos de um tipo (head count, projeção `id`).
+   * Erro de leitura lança — nunca vira 0.
+   */
+  countActiveByType?(type: LocationType): Promise<number>;
+
+  /**
+   * Contagem de filhos ativos de um tipo por pai (head counts).
+   * Erro em qualquer pai lança — nunca vira 0 parcial.
+   */
+  countActiveChildrenByParent?(
+    parentIds: string[],
+    type: LocationType,
+  ): Promise<Map<string, number>>;
 }
