@@ -1,5 +1,7 @@
 import { roundBrlAmount } from "@/shared/utils/currency";
 
+import { normalizeCoordinatePair } from "../../services/coordinatePair";
+
 type DeliveryOrderSourceType = "manual" | "business" | "gastronomy" | "service";
 
 export interface DeliveryPricingSnapshot {
@@ -128,8 +130,18 @@ export function buildDeliveryPricingSnapshot(
     courier_cost: courierCost,
     margin,
     currency: "BRL",
-    ...(input.finalizedAt ? { finalized_at: input.finalizedAt } : {}),
+    ...(provenTimestamp(input.finalizedAt)
+      ? { finalized_at: provenTimestamp(input.finalizedAt) as string }
+      : {}),
   };
+}
+
+// Carimbo so e fato se for texto de data legivel; "lixo"/"ontem" nao
+// provam quando o snapshot financeiro foi finalizado (onda316b).
+function provenTimestamp(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed && Number.isFinite(Date.parse(trimmed)) ? trimmed : null;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -187,24 +199,76 @@ export function parseDeliveryPricingSnapshot(
     courier_cost: courierCost,
     margin,
     currency: "BRL",
-    ...(typeof row.finalized_at === "string"
-      ? { finalized_at: row.finalized_at }
+    ...(provenTimestamp(row.finalized_at)
+      ? { finalized_at: provenTimestamp(row.finalized_at) as string }
       : {}),
   };
 }
 
+const SOURCE_METADATA_TEXT_FIELDS = [
+  "business_name",
+  "cuisine_type",
+  "customer_name",
+  "customer_phone",
+  "customer_email",
+  "delivery_address_id",
+  "delivery_address",
+  "delivery_street",
+  "delivery_number",
+  "delivery_postal_code",
+  "delivery_zipcode",
+  "delivery_complement",
+  "delivery_reference",
+  "delivery_neighborhood",
+  "delivery_city",
+  "delivery_state",
+] as const;
+
+/**
+ * Leitura do source_metadata (JSONB sem constraint) fail-closed por
+ * campo declarado (onda316b): antes so dinheiro/pricing eram julgados e
+ * o resto ia por spread com o tipo afirmando o que nao foi provado —
+ * `delivery_enabled: "false"` (truthy) lia como habilitado, lat textual
+ * ou fora do globo virava destino do motoboy, nome/endereco objeto ou
+ * numero virava exibicao. Campo declarado fora do tipo ou em branco
+ * vira ausencia (null); coordenada so passa como par provado do SSOT
+ * coordinatePair. Chaves nao declaradas seguem repassadas sem tipo.
+ */
 export function asDeliveryOrderSourceMetadata(
   sourceType: DeliveryOrderSourceType,
   metadata: Record<string, unknown> | undefined | null,
 ): DeliveryOrderSourceMetadata {
-  if (!DELIVERY_SOURCE_TYPES.has(sourceType) || !metadata) return {};
-  const parsed = { ...(metadata as DeliveryOrderSourceMetadata) };
+  if (!DELIVERY_SOURCE_TYPES.has(sourceType) || !asRecord(metadata)) {
+    return {};
+  }
+  const raw = metadata as Record<string, unknown>;
+  const parsed = { ...(raw as DeliveryOrderSourceMetadata) };
+  for (const field of SOURCE_METADATA_TEXT_FIELDS) {
+    if (!(field in raw)) continue;
+    const value = raw[field];
+    parsed[field] =
+      typeof value === "string" && value.trim() ? value : null;
+  }
+  if ("delivery_enabled" in raw) {
+    parsed.delivery_enabled =
+      typeof raw.delivery_enabled === "boolean"
+        ? raw.delivery_enabled
+        : null;
+  }
+  if ("delivery_lat" in raw || "delivery_lng" in raw) {
+    const pair = normalizeCoordinatePair(
+      typeof raw.delivery_lat === "number" ? raw.delivery_lat : null,
+      typeof raw.delivery_lng === "number" ? raw.delivery_lng : null,
+    );
+    parsed.delivery_lat = pair.lat;
+    parsed.delivery_lng = pair.lng;
+  }
   for (const field of [
     "delivery_items_subtotal",
     "delivery_fee_customer",
     "delivery_order_total",
   ] as const) {
-    const value = metadata[field];
+    const value = raw[field];
     parsed[field] =
       value === null || value === undefined
         ? null
@@ -213,9 +277,8 @@ export function asDeliveryOrderSourceMetadata(
           : null;
   }
   parsed.delivery_pricing =
-    metadata.delivery_pricing === null ||
-    metadata.delivery_pricing === undefined
+    raw.delivery_pricing === null || raw.delivery_pricing === undefined
       ? null
-      : parseDeliveryPricingSnapshot(metadata.delivery_pricing);
+      : parseDeliveryPricingSnapshot(raw.delivery_pricing);
   return parsed;
 }

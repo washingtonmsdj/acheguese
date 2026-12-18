@@ -47,7 +47,7 @@ describe("useRecomendacaoDetail — erro honesto (onda 286B)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     svc.getQuestionById.mockResolvedValue(question);
-    svc.getAnswersByQuestionId.mockResolvedValue([answer]);
+    svc.getAnswersByQuestionId.mockResolvedValue({ items: [answer], hasMore: false });
   });
 
   it("falha ao carregar a pergunta: loadError, nunca notFound; retry recupera", async () => {

@@ -1,6 +1,6 @@
 /**
  * MOBILITY DISPATCH CONFIG SERVICE
- * 
+ *
  * SSOT para configurações de dispatch
  * Centraliza todas as regras de negócio e configurações
  */
@@ -59,7 +59,7 @@ const DISPATCH_GLOBAL_CONFIG: DispatchGlobalConfig = {
     requiresVerification: true,      // Motorista verificado obrigatório
     requiresSubscription: true,      // Autoridade operacional exige assinatura ativa (modelo freemium)
   },
-  
+
   // Open Board (Entrega/motoboy)
   openBoard: {
     enabled: true,
@@ -69,7 +69,7 @@ const DISPATCH_GLOBAL_CONFIG: DispatchGlobalConfig = {
     requiresVerification: true,      // Motorista verificado obrigatório
     requiresSubscription: true,      // Autoridade operacional exige assinatura ativa
   },
-  
+
   // Reservation Board (Corridas agendadas)
   reservationBoard: {
     enabled: true,
@@ -78,7 +78,7 @@ const DISPATCH_GLOBAL_CONFIG: DispatchGlobalConfig = {
     requiresVerification: true,      // Motorista verificado obrigatório
     requiresSubscription: true,      // Autoridade operacional exige assinatura ativa
   },
-  
+
   // Scoring (para ordenação de motoristas)
   scoring: {
     distanceWeight: 0.40,            // 40% - proximidade
@@ -93,27 +93,24 @@ const DISPATCH_GLOBAL_CONFIG: DispatchGlobalConfig = {
 // MOBILITY DISPATCH CONFIG SERVICE
 // ============================================
 
+
+function isValidDateString(v: unknown): v is string {
+  return typeof v === 'string' && v.trim() !== '' && !Number.isNaN(new Date(v).getTime());
+}
+
 export class MobilityDispatchConfigService {
   /**
    * Determina estratégia de dispatch baseada no contexto
    */
   static determineStrategy(context: DispatchContext): DispatchStrategy {
-    // Fail-closed (onda51): contexto fora do contrato não ganha
-    // estratégia inventada. O fallback antigo devolvia
-    // exclusive_offer (passageiro) p/ modo desconhecido ou contexto
-    // contraditório montado à mão; agora lança e o aceite para no
-    // catch do caller, antes de acceptOffer. Só os campos que
-    // decidem a estratégia são julgados aqui.
-    if (
-      typeof context.isScheduled !== 'boolean' ||
-      typeof context.isImmediate !== 'boolean' ||
-      context.isScheduled === context.isImmediate
-    ) {
-      throw new Error(
-        `Invalid dispatch context: isScheduled=${String(context.isScheduled)} isImmediate=${String(context.isImmediate)}`,
-      );
+    // Fail-closed: contexto sujo/incoerente nunca vira corrida de passageiro.
+    if (!isRideMode(context.rideMode) || !isSourceType(context.sourceType)
+      || typeof context.isScheduled !== 'boolean'
+      || typeof context.isImmediate !== 'boolean'
+      || context.isScheduled === context.isImmediate) {
+      logger.error('DispatchConfig: Invalid context', { context });
+      throw new Error('Invalid dispatch context');
     }
-
     // 1. Corridas agendadas → Reservation Board
     if (context.isScheduled) {
       if (!isValidScheduledFor(context.scheduledFor)) {
@@ -138,11 +135,16 @@ export class MobilityDispatchConfigService {
     }
 
     // 3. Corrida de passageiro imediata → Exclusive Offer
-    // (isImmediate já provado true e rideMode já provado do SSOT)
-    logger.info('DispatchConfig: Strategy = exclusive_offer (passenger)', { context });
-    return 'exclusive_offer';
+    if (context.rideMode === RIDE_MODE.RIDE && context.isImmediate) {
+      logger.info('DispatchConfig: Strategy = exclusive_offer (passenger)', { context });
+      return 'exclusive_offer';
+    }
+
+    // Sem fallback: modo conhecido + imediato ja coberto acima.
+    logger.error('DispatchConfig: Unclassifiable context', { context });
+    throw new Error('Invalid dispatch context');
   }
-  
+
   /**
    * Retorna configuração para estratégia específica
    */
@@ -159,7 +161,7 @@ export class MobilityDispatchConfigService {
           allowsConcurrentOffers: false, // Apenas 1 motorista por vez
           showFullDetails: false,        // Protege origem/destino até aceite
         };
-      
+
       case 'open_board':
         return {
           strategy: 'open_board',
@@ -171,7 +173,7 @@ export class MobilityDispatchConfigService {
           allowsConcurrentOffers: true,  // Múltiplos motoristas veem
           showFullDetails: true,         // Mostra tudo antes do aceite
         };
-      
+
       case 'reservation_board':
         return {
           strategy: 'reservation_board',
@@ -183,13 +185,13 @@ export class MobilityDispatchConfigService {
           allowsConcurrentOffers: true,  // Múltiplos motoristas podem ver
           showFullDetails: true,         // Mostra tudo (agendamento permite)
         };
-      
+
       default:
         logger.error('DispatchConfig: Unknown strategy', { strategy });
         throw new Error(`Unknown dispatch strategy: ${strategy}`);
     }
   }
-  
+
   /**
    * Retorna configuração completa baseada no contexto
    */
@@ -197,7 +199,7 @@ export class MobilityDispatchConfigService {
     const strategy = this.determineStrategy(context);
     return this.getConfig(strategy);
   }
-  
+
   /**
    * Valida se estratégia está habilitada
    */
@@ -210,88 +212,87 @@ export class MobilityDispatchConfigService {
       case 'reservation_board':
         return DISPATCH_GLOBAL_CONFIG.reservationBoard.enabled;
       default:
-        return false;
+        logger.error('DispatchConfig: Unknown strategy', { strategy });
+        throw new Error(`Unknown dispatch strategy: ${strategy}`);
     }
   }
-  
+
   /**
    * Retorna configuração global completa
    */
   static getGlobalConfig(): DispatchGlobalConfig {
-    return { ...DISPATCH_GLOBAL_CONFIG };
+    // Copia profunda: mutar o retorno nao pode reescrever a SSOT.
+    return {
+      exclusiveOffer: { ...DISPATCH_GLOBAL_CONFIG.exclusiveOffer },
+      openBoard: { ...DISPATCH_GLOBAL_CONFIG.openBoard },
+      reservationBoard: { ...DISPATCH_GLOBAL_CONFIG.reservationBoard },
+      scoring: { ...DISPATCH_GLOBAL_CONFIG.scoring },
+    };
   }
-  
+
   /**
    * Retorna pesos de scoring
    */
   static getScoringWeights() {
     return { ...DISPATCH_GLOBAL_CONFIG.scoring };
   }
-  
+
   /**
    * Valida contexto de dispatch
    */
   static validateContext(context: DispatchContext): { valid: boolean; errors: string[] } {
     const errors: string[] = [];
-    
+
     // Validar ride_mode
     if (!isRideMode(context.rideMode)) {
       errors.push(`Invalid ride_mode: ${context.rideMode}`);
     }
-    
+
     // Validar source_type
     if (!isSourceType(context.sourceType)) {
       errors.push(`Invalid source_type: ${context.sourceType}`);
     }
-    
-    // Validar tipos do agendamento (onda51): truthy não-booleano
-    // (ex.: "false") não é agendamento provado.
-    if (typeof context.isScheduled !== 'boolean') {
-      errors.push(`Invalid is_scheduled: ${String(context.isScheduled)}`);
-    }
-    if (typeof context.isImmediate !== 'boolean') {
-      errors.push(`Invalid is_immediate: ${String(context.isImmediate)}`);
-    }
 
-    // Validar agendamento
+    if (typeof context.isScheduled !== 'boolean'
+      || typeof context.isImmediate !== 'boolean') {
+      errors.push('is_scheduled/is_immediate must be boolean');
+    }
+    // Validar agendamento (data invalida: comparacoes com NaN sao falsas,
+    // entao sem este gate ela passava como valida)
     if (context.isScheduled === true) {
-      if (!context.scheduledFor) {
-        errors.push('scheduled_for is required for scheduled rides');
-      } else if (!isValidScheduledFor(context.scheduledFor)) {
-        // Sem este ramo, data inválida virava NaN e as comparações
-        // de janela abaixo aprovavam por omissão (onda51).
-        errors.push(`Invalid scheduled_for: ${context.scheduledFor}`);
+      if (!isValidDateString(context.scheduledFor)) {
+        errors.push('scheduled_for must be a valid date for scheduled rides');
       } else {
         const scheduledDate = new Date(context.scheduledFor);
         const now = new Date();
         const minDate = new Date(now.getTime() + DISPATCH_GLOBAL_CONFIG.reservationBoard.minAdvanceHours * 60 * 60 * 1000);
         const maxDate = new Date(now.getTime() + DISPATCH_GLOBAL_CONFIG.reservationBoard.maxAdvanceDays * 24 * 60 * 60 * 1000);
-        
+
         if (scheduledDate < minDate) {
           errors.push(`Scheduled time must be at least ${DISPATCH_GLOBAL_CONFIG.reservationBoard.minAdvanceHours}h in advance`);
         }
-        
+
         if (scheduledDate > maxDate) {
           errors.push(`Scheduled time cannot be more than ${DISPATCH_GLOBAL_CONFIG.reservationBoard.maxAdvanceDays} days in advance`);
         }
       }
     }
-    
+
     // Validar imediato vs agendado
-    if (context.isImmediate && context.isScheduled) {
+    if (context.isImmediate === true && context.isScheduled === true) {
       errors.push('Ride cannot be both immediate and scheduled');
     }
-    
-    if (!context.isImmediate && !context.isScheduled) {
+
+    if (context.isImmediate === false && context.isScheduled === false) {
       errors.push('Ride must be either immediate or scheduled');
     }
-    
+
     return {
       valid: errors.length === 0,
       errors,
     };
   }
-  
+
   /**
    * Cria contexto de dispatch a partir de dados da corrida
    */
@@ -301,59 +302,31 @@ export class MobilityDispatchConfigService {
     is_scheduled?: boolean | null;
     scheduled_for?: string | null;
   }): DispatchContext {
-    // Fail-closed no nascimento (onda49): valor presente fora do
-    // vocabulário SSOT não nasce tipado via cast — quem consome sem
-    // validateContext (acceptRide) recebia modo inventado e caía no
-    // fallback exclusive_offer. Ausente/vazio mantém o default
-    // legado (ride/passenger); desconhecido lança e o aceite para
-    // antes de acceptOffer, no catch do caller.
-    if (rideData.ride_mode && !isRideMode(rideData.ride_mode)) {
-      throw new Error(`Invalid ride_mode: ${rideData.ride_mode}`);
+    // Sem default: modo/origem ausentes ou sujos nao sao corrida de
+    // passageiro — quem chama (aceite do motorista) falha fechado.
+    if (!isRideMode(rideData.ride_mode)) {
+      throw new Error(`Invalid ride_mode: ${String(rideData.ride_mode)}`);
     }
-    if (rideData.source_type && !isSourceType(rideData.source_type)) {
-      throw new Error(`Invalid source_type: ${rideData.source_type}`);
+    if (!isSourceType(rideData.source_type)) {
+      throw new Error(`Invalid source_type: ${String(rideData.source_type)}`);
     }
-
-    const rideMode: RideMode = isRideMode(rideData.ride_mode)
-      ? rideData.ride_mode
-      : RIDE_MODE.RIDE;
-    const sourceType: SourceType = isSourceType(rideData.source_type)
-      ? rideData.source_type
-      : SOURCE_TYPE.PASSENGER;
-
-    // Juiz do agendamento no nascimento (onda51), mesmo padrão:
-    // is_scheduled presente não-booleano ("false" é truthy!) não
-    // nasce agendado; scheduled_for presente inválido não nasce
-    // data; agendado sem data não nasce reservation_board.
-    // is_scheduled é a autoridade: imediato não carrega
-    // scheduledFor residual. Ausente/null mantém imediato legado.
-    // A janela de antecedência não é julgada aqui (política do
-    // validateContext; a query já deriva is_scheduled dela).
-    if (
-      rideData.is_scheduled != null &&
-      typeof rideData.is_scheduled !== 'boolean'
-    ) {
-      throw new Error(
-        `Invalid is_scheduled: ${String(rideData.is_scheduled)}`,
-      );
+    if (typeof rideData.is_scheduled !== 'boolean') {
+      throw new Error(`Invalid is_scheduled: ${String(rideData.is_scheduled)}`);
     }
-    if (
-      rideData.scheduled_for != null &&
-      rideData.scheduled_for !== '' &&
-      !isValidScheduledFor(rideData.scheduled_for)
-    ) {
-      throw new Error(
-        `Invalid scheduled_for: ${String(rideData.scheduled_for)}`,
-      );
+    const isScheduled = rideData.is_scheduled;
+    let scheduledFor: string | undefined;
+    if (rideData.scheduled_for != null) {
+      if (!isValidDateString(rideData.scheduled_for)) {
+        throw new Error(`Invalid scheduled_for: ${String(rideData.scheduled_for)}`);
+      }
+      scheduledFor = rideData.scheduled_for;
     }
-    const isScheduled = rideData.is_scheduled ?? false;
-    if (isScheduled && !isValidScheduledFor(rideData.scheduled_for)) {
-      throw new Error('scheduled_for is required for scheduled rides');
+    if (isScheduled && scheduledFor === undefined) {
+      throw new Error('Invalid scheduled_for: required for scheduled rides');
     }
-
     return {
-      rideMode,
-      sourceType,
+      rideMode: rideData.ride_mode,
+      sourceType: rideData.source_type,
       isScheduled,
       isImmediate: !isScheduled,
       scheduledFor:
@@ -362,7 +335,7 @@ export class MobilityDispatchConfigService {
           : undefined,
     };
   }
-  
+
   /**
    * Retorna limite de ofertas para motorista
    */
@@ -375,10 +348,11 @@ export class MobilityDispatchConfigService {
       case 'reservation_board':
         return 999; // Sem limite para agendadas
       default:
-        return 1;
+        logger.error('DispatchConfig: Unknown strategy', { strategy });
+        throw new Error(`Unknown dispatch strategy: ${strategy}`);
     }
   }
-  
+
   /**
    * Retorna se deve mostrar detalhes completos antes do aceite
    */
@@ -386,7 +360,7 @@ export class MobilityDispatchConfigService {
     const config = this.getConfig(strategy);
     return config.showFullDetails;
   }
-  
+
   /**
    * Retorna se permite ofertas concorrentes
    */

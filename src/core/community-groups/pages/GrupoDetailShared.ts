@@ -1,3 +1,23 @@
+import { sanitizePostCount } from "@/shared/utils/postCounts";
+
+/**
+ * Total de membros exibido no detalhe do grupo.
+ *
+ * A lista carregada tem teto (50 em GroupService.getGroupMembers), então
+ * o tamanho dela nunca é o total: o contador do grupo manda, e a página
+ * carregada é só piso quando o contador está defasado. Contador ilegível
+ * (NaN/negativo/ausente) cai no piso provado, nunca em NaN exibido.
+ */
+export function resolveGroupMembersTotal(
+  membersCount: unknown,
+  loadedMembersCount: number,
+): number {
+  return Math.max(
+    sanitizePostCount(membersCount),
+    sanitizePostCount(loadedMembersCount),
+  );
+}
+
 export const getInitials = (name?: string | null) => {
   if (!name) return "U";
   return name

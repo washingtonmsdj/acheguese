@@ -170,7 +170,7 @@ describe("resumo da fonte motoboy fail-closed (onda43)", () => {
     // Mapa B onda21): sem acesso direto a `locations`, resumo ainda
     // sai pela barreira.
     expect(service).toContain(
-      "return resolveSourceLocationSummary(location, locationId);",
+      "const summary = resolveSourceLocationSummary(location, locationId);",
     );
     expect(service).toContain("createLocationRepository().findById(locationId)");
     expect(service).not.toContain('.from("locations")');

@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useSessionContext } from "@/core/session";
 import { communityContentModerationService } from "../CommunityContentModerationService";
 import type { ModerationFilters } from "../types";
 
@@ -11,9 +12,16 @@ export function usePendingPosts({
   filters = {},
   pageSize = 10,
 }: UsePendingPostsOptions = {}) {
+  const { user } = useSessionContext();
+  // Fila de moderação é estado da conta moderadora: sem amarrar a chave ao
+  // usuário, o cache servia posts denunciados da conta anterior à próxima
+  // conta na mesma sessão SPA (inclusive durante a checagem do guard).
+  const userId = user?.id?.trim() ? user.id : null;
+
   const query = useInfiniteQuery({
-    queryKey: ["pending-posts", filters, pageSize],
+    queryKey: ["pending-posts", userId, filters, pageSize],
     queryFn: async ({ pageParam = 0 }) => {
+      if (!userId) throw new Error("Sessão necessária para moderar.");
       const offset = Number(pageParam) || 0;
       const page = await communityContentModerationService.listPendingPosts({
         filters,
@@ -30,6 +38,7 @@ export function usePendingPosts({
     },
     getNextPageParam: (lastPage) => lastPage.nextPage,
     initialPageParam: 0,
+    enabled: !!userId,
   });
 
   const posts = query.data?.pages.flatMap((page) => page.posts) || [];

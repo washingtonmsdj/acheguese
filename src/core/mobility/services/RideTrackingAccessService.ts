@@ -41,14 +41,32 @@ type RideTrackingRpcClient = {
 
 const trackingRpc = supabase as unknown as RideTrackingRpcClient;
 
-function optionalFiniteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+function optionalBoundedNumber(
+  value: unknown,
+  min: number,
+  max: number,
+): number | undefined {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max
+    ? value
+    : undefined;
 }
 
 function parsePosition(value: unknown): TrackingPosition | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 
   const raw = value as RideTrackingLocationPayload;
+  // Fail-closed: posicao sem precisao provada ou com timestamp ilegivel
+  // nao e posicao rastreavel. accuracy ausente/invalida virava 0
+  // (precisao perfeita inventada) e qualquer string passava como
+  // timestamp, quebrando a avaliacao de frescor a jusante.
+  const accuracy = optionalBoundedNumber(
+    raw.accuracy,
+    0,
+    Number.POSITIVE_INFINITY,
+  );
   if (
     typeof raw.latitude !== "number" ||
     !Number.isFinite(raw.latitude) ||
@@ -56,7 +74,9 @@ function parsePosition(value: unknown): TrackingPosition | null {
     typeof raw.longitude !== "number" ||
     !Number.isFinite(raw.longitude) ||
     Math.abs(raw.longitude) > 180 ||
-    typeof raw.timestamp !== "string"
+    accuracy === undefined ||
+    typeof raw.timestamp !== "string" ||
+    !Number.isFinite(Date.parse(raw.timestamp))
   ) {
     return null;
   }
@@ -64,11 +84,18 @@ function parsePosition(value: unknown): TrackingPosition | null {
   return {
     latitude: raw.latitude,
     longitude: raw.longitude,
-    accuracy: optionalFiniteNumber(raw.accuracy) ?? 0,
-    heading: optionalFiniteNumber(raw.heading),
-    speed: optionalFiniteNumber(raw.speed),
+    accuracy,
+    // Campos opcionais sujos sao descartados, nao exibidos como fato.
+    heading: optionalBoundedNumber(raw.heading, 0, 360),
+    speed: optionalBoundedNumber(raw.speed, 0, Number.POSITIVE_INFINITY),
     timestamp: raw.timestamp,
   };
+}
+
+function cleanId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 /**
@@ -97,17 +124,18 @@ export class RideTrackingAccessService {
         throw new Error("Invalid ride tracking access response");
       }
 
+      // Fail-closed na fronteira: acesso negado nunca carrega posicao
+      // nem identidade do motoboy/motorista, mesmo se o payload do
+      // servidor vier inconsistente. Quem chama nao precisa lembrar
+      // de descartar — o servico nao entrega o que foi negado.
+      const allowed = data.tracking_allowed === true;
       return {
         success: true,
         data: {
-          trackingAllowed: data.tracking_allowed,
-          driverProfileId:
-            typeof data.driver_profile_id === "string"
-              ? data.driver_profile_id
-              : null,
-          rideStatus:
-            typeof data.ride_status === "string" ? data.ride_status : "unknown",
-          position: parsePosition(data.location),
+          trackingAllowed: allowed,
+          driverProfileId: allowed ? cleanId(data.driver_profile_id) : null,
+          rideStatus: cleanId(data.ride_status) ?? "unknown",
+          position: allowed ? parsePosition(data.location) : null,
         },
       };
     } catch (error) {

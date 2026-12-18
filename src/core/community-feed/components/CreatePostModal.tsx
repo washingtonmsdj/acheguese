@@ -53,7 +53,11 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { communityFeedQueryKeys } from "@/core/feed";
 import { cn } from "@/shared/utils/cn";
-import { POST_LIMITS } from "@/shared/constants/socialContent";
+import { POLL_LIMITS, POST_LIMITS } from "@/shared/constants/socialContent";
+import {
+  normalizePollOptions,
+  validatePollDraft,
+} from "@/core/community-feed/utils/pollValidation";
 import type { PostType } from "@/core/posts/types.ts";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import { ActiveProfileBadge } from "@/core/profiles/components/ActiveProfileBadge";
@@ -64,11 +68,17 @@ import {
   clearPostDraft,
   hasMeaningfulDraft,
   loadPostDraft,
+  resolveDraftAutosaveAction,
   savePostDraft,
   type PostDraftPayload,
   type PostDraftSnapshot,
 } from "@/core/community-feed/drafts/postDraft";
 import { emitNewPost } from "@/core/community-feed/state/newPostHighlight";
+import {
+  buildPrefixedPostContent,
+  isPostContentWithinLimit,
+  resolveDescriptionMaxLength,
+} from "@/core/community-feed/utils/createPostContentLimit";
 import { Check, Loader2 } from "lucide-react";
 import {
   AlertDialog,
@@ -87,6 +97,10 @@ import {
   resolveCreatePostPublicationPermissionError,
   type CreatePostIntentId,
 } from "./CreatePostModal.permissions";
+import {
+  isValidEditedPostContent,
+  resolveEditedPostContent,
+} from "./CreatePostModal.editMode";
 
 interface CreatePostModalProps {
   open: boolean;
@@ -442,6 +456,7 @@ export function CreatePostModal({
     React.useState<PostDraftSnapshot | null>(null);
   const autosaveTimerRef = React.useRef<number | null>(null);
   const suppressAutosaveRef = React.useRef(true);
+  const hadMeaningfulDraftRef = React.useRef(false);
   const [intentPickerExpanded, setIntentPickerExpanded] = React.useState(false);
   const intentPickerId = React.useId();
   const [intent, setIntent] = React.useState<IntentId>(
@@ -530,6 +545,7 @@ export function CreatePostModal({
   React.useEffect(() => {
     if (!open) return;
     suppressAutosaveRef.current = true;
+    hadMeaningfulDraftRef.current = false;
     form.setType(
       (initialType ?? defaultType ?? selectedIntent.structuralType) as PostType,
     );
@@ -617,7 +633,26 @@ export function CreatePostModal({
     if (!open || editPostId) return;
     if (!profile?.id) return;
     if (suppressAutosaveRef.current) return;
-    if (!hasMeaningfulDraft(currentDraftPayload)) return;
+
+    const meaningful = hasMeaningfulDraft(currentDraftPayload);
+    const action = resolveDraftAutosaveAction({
+      meaningful,
+      hadMeaningful: hadMeaningfulDraftRef.current,
+    });
+    hadMeaningfulDraftRef.current = meaningful;
+    if (action === "none") return;
+    if (action === "clear") {
+      // Apagou tudo: o snapshot antigo não pode ressuscitar na próxima
+      // abertura como "Continuar rascunho" (onda 319B).
+      if (autosaveTimerRef.current)
+        window.clearTimeout(autosaveTimerRef.current);
+      clearPostDraft(profile.id);
+      setPendingDraftForRestore(null);
+      setHasStoredDraft(false);
+      setLastSavedAt(null);
+      setSaveStatus("idle");
+      return;
+    }
 
     const profileId = profile.id;
     if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
@@ -661,36 +696,62 @@ export function CreatePostModal({
       return "Configure sua localização no perfil antes de publicar.";
     return null;
   }, [territoryFilter.scope, resolvedLocationId]);
-  const isProblemIntent = intent === "reportar_problema";
-  const isPollIntent = intent === "enquete";
+  // Edição grava só o texto (updatePostSchema é strict: id + content).
+  // Tipo/alcance/campos estruturados não são editáveis aqui — sem oferecer
+  // controles que seriam descartados em silêncio ao salvar (onda 321B).
+  const isEditingPost = Boolean(editPostId);
+  const isProblemIntent = !isEditingPost && intent === "reportar_problema";
+  const isPollIntent = !isEditingPost && intent === "enquete";
   const isEventIntent =
-    intent === "evento" || intent === "mutirao" || intent === "encontro";
-  const isOpportunityIntent = intent === "oportunidade";
+    !isEditingPost &&
+    (intent === "evento" || intent === "mutirao" || intent === "encontro");
+  const isOpportunityIntent = !isEditingPost && intent === "oportunidade";
   const selectedLinkedProfessional = ownedProfessionalProfiles.find(
     (item) => item.id === opportunityLinkedProfessionalId,
   );
-  const pollOptionCount = pollOptions.filter(
-    (opt) => opt.trim().length > 0,
-  ).length;
-  const baseValid = isPollIntent
-    ? pollQuestion.trim().length >= 8 && pollOptionCount >= 2
+  const pollValidationError = isPollIntent
+    ? validatePollDraft(pollQuestion, pollOptions)
+    : null;
+  // Prefixos do conteúdo persistido (mesmos do buildStructuredPayload):
+  // o teto da descrição desconta o prefixo para o composer nunca aprovar
+  // conteúdo acima de POST_LIMITS.MAX_CONTENT_LENGTH (onda 344B).
+  const problemContentPrefix = `Problema: ${problemCategory.trim()}\n\n`;
+  const eventContentPrefix = `${selectedIntent.label}: `;
+  const opportunityContentPrefix = `Oportunidade: ${opportunityWorkType.trim()}\n\n`;
+  const baseValid = isEditingPost
+    ? isValidEditedPostContent(genericDescription)
+    : isPollIntent
+    ? pollValidationError === null
     : isProblemIntent
       ? problemLocation.trim().length >= 3 &&
         problemCategory.trim().length >= 3 &&
-        problemDescription.trim().length >= 20
+        problemDescription.trim().length >= 20 &&
+        isPostContentWithinLimit(
+          buildPrefixedPostContent(problemContentPrefix, problemDescription),
+        )
       : isEventIntent
         ? !!eventDate &&
           !!eventTime &&
           eventPlace.trim().length >= 3 &&
-          eventDescription.trim().length >= 10
+          eventDescription.trim().length >= 10 &&
+          isPostContentWithinLimit(
+            buildPrefixedPostContent(eventContentPrefix, eventDescription),
+          )
         : isOpportunityIntent
           ? opportunityWorkType.trim().length >= 3 &&
             opportunityCategory.trim().length >= 2 &&
             opportunityContact.trim().length >= 3 &&
             opportunityDuration.trim().length >= 2 &&
-            opportunityDescription.trim().length >= 10
-          : genericDescription.trim().length >= 10 &&
-            genericDescription.trim().length <= 2000;
+            opportunityDescription.trim().length >= 10 &&
+            isPostContentWithinLimit(
+              buildPrefixedPostContent(
+                opportunityContentPrefix,
+                opportunityDescription,
+              ),
+            )
+          : genericDescription.trim().length >=
+              POST_LIMITS.MIN_CONTENT_LENGTH &&
+            isPostContentWithinLimit(genericDescription);
   const publicationPermissionError = React.useMemo(() => {
     return resolveCreatePostPublicationPermissionError({
       intent,
@@ -714,7 +775,9 @@ export function CreatePostModal({
   ]);
   const canPublish =
     !!profile?.id &&
-    !locationError &&
+    // Editar o texto não grava localização: território sem bairro
+    // específico não pode bloquear a edição de um post já publicado.
+    (isEditingPost || !locationError) &&
     !publishing &&
     baseValid &&
     !publicationPermissionError;
@@ -756,7 +819,10 @@ export function CreatePostModal({
     }
     if (isProblemIntent) {
       return {
-        content: `Problema: ${problemCategory.trim()}\n\n${problemDescription.trim()}`,
+        content: buildPrefixedPostContent(
+          problemContentPrefix,
+          problemDescription,
+        ),
         tags: [
           "format:issue",
           `intent:${intent}`,
@@ -778,7 +844,10 @@ export function CreatePostModal({
     }
     if (isEventIntent) {
       return {
-        content: `${selectedIntent.label}: ${eventDescription.trim()}`,
+        content: buildPrefixedPostContent(
+          eventContentPrefix,
+          eventDescription,
+        ),
         tags: [
           "format:event",
           `intent:${intent}`,
@@ -799,7 +868,10 @@ export function CreatePostModal({
     }
     if (isOpportunityIntent) {
       return {
-        content: `Oportunidade: ${opportunityWorkType.trim()}\n\n${opportunityDescription.trim()}`,
+        content: buildPrefixedPostContent(
+          opportunityContentPrefix,
+          opportunityDescription,
+        ),
         tags: [
           "format:opportunity",
           `intent:${intent}`,
@@ -877,9 +949,12 @@ export function CreatePostModal({
 
   const handlePublish = async () => {
     if (!profile?.id) return toast.error("Faça login para publicar.");
-    if (locationError || !resolvedLocationId)
+    if (!editPostId && (locationError || !resolvedLocationId))
       return toast.error(locationError ?? "Localização inválida.");
-    if (!baseValid) return toast.error("Preencha os campos obrigatórios.");
+    if (!baseValid)
+      return toast.error(
+        pollValidationError ?? "Preencha os campos obrigatórios.",
+      );
     if (publicationPermissionError)
       return toast.info(publicationPermissionError);
     setPublishing(true);
@@ -887,7 +962,9 @@ export function CreatePostModal({
       const payload = buildStructuredPayload();
       let createdPostId: string | null = null;
       if (editPostId) {
-        await postService.updatePost(editPostId, { content: payload.content });
+        await postService.updatePost(editPostId, {
+          content: resolveEditedPostContent(genericDescription),
+        });
         toast.success("Conteúdo atualizado.");
       } else {
         const commonPostIntent = {
@@ -907,9 +984,7 @@ export function CreatePostModal({
                 content_payload: payload.structural,
                 poll: {
                   question: pollQuestion.trim(),
-                  options: pollOptions
-                    .filter((option) => option.trim())
-                    .map((option) => option.trim()),
+                  options: normalizePollOptions(pollOptions),
                   duration_days: Number(pollDurationDays),
                   allow_multiple_choice: pollAllowMultiple,
                   allow_comments: pollAllowComments,
@@ -999,6 +1074,7 @@ export function CreatePostModal({
   const handleDiscardDraft = () => {
     if (!profile?.id) return;
     suppressAutosaveRef.current = true;
+    hadMeaningfulDraftRef.current = false;
     clearPostDraft(profile.id);
     resetComposerFields();
     setLastSavedAt(null);
@@ -1013,6 +1089,7 @@ export function CreatePostModal({
   const handleContinueDraft = () => {
     if (!pendingDraftForRestore) return;
     suppressAutosaveRef.current = true;
+    hadMeaningfulDraftRef.current = true;
     applyDraftSnapshot(pendingDraftForRestore);
     setPendingDraftForRestore(null);
     setSaveStatus("saved");
@@ -1074,8 +1151,9 @@ export function CreatePostModal({
               : "Criar conteúdo territorial"}
           </DialogTitle>
           <DialogDescription className="pr-8 text-xs">
-            Escolha o formato, escreva com clareza e confirme onde o conteúdo
-            será exibido.
+            {editPostId
+              ? "Edite o texto da publicação. Tipo, alcance e mídia não mudam nesta edição."
+              : "Escolha o formato, escreva com clareza e confirme onde o conteúdo será exibido."}
           </DialogDescription>
           {!editPostId && saveStatusView ? (
             <p
@@ -1119,7 +1197,7 @@ export function CreatePostModal({
               </div>
             </div>
           ) : null}
-          {locationError && (
+          {!editPostId && locationError && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>{locationError}</AlertDescription>
@@ -1146,6 +1224,7 @@ export function CreatePostModal({
                 </div>
               )}
           </div>
+          {!editPostId ? (
           <section className="space-y-2">
             <button
               type="button"
@@ -1233,6 +1312,7 @@ export function CreatePostModal({
               </div>
             ) : null}
           </section>
+          ) : null}
           {isPollIntent ? (
             <section className="space-y-3 rounded-lg border border-border bg-card p-3">
               <p className="text-sm font-semibold">Enquete</p>
@@ -1262,7 +1342,7 @@ export function CreatePostModal({
                     placeholder={`Opção ${idx + 1}`}
                   />
                 ))}
-                {pollOptions.length < 6 && (
+                {pollOptions.length < POLL_LIMITS.MAX_OPTIONS && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -1273,6 +1353,13 @@ export function CreatePostModal({
                   </Button>
                 )}
               </div>
+              {pollValidationError &&
+                (pollQuestion.trim() ||
+                  pollOptions.some((option) => option.trim())) && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {pollValidationError}
+                  </p>
+                )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-muted-foreground">
@@ -1404,7 +1491,12 @@ export function CreatePostModal({
                   onChange={(e) => setProblemDescription(e.target.value)}
                   placeholder="Descreva o problema, impacto e contexto."
                   className="min-h-[120px]"
+                  maxLength={resolveDescriptionMaxLength(problemContentPrefix)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  {problemDescription.length}/
+                  {resolveDescriptionMaxLength(problemContentPrefix)}
+                </p>
               </div>
             </section>
           ) : isEventIntent ? (
@@ -1461,7 +1553,12 @@ export function CreatePostModal({
                   onChange={(e) => setEventDescription(e.target.value)}
                   placeholder="Explique objetivo, público e orientações."
                   className="min-h-[120px]"
+                  maxLength={resolveDescriptionMaxLength(eventContentPrefix)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  {eventDescription.length}/
+                  {resolveDescriptionMaxLength(eventContentPrefix)}
+                </p>
               </div>
             </section>
           ) : isOpportunityIntent ? (
@@ -1602,7 +1699,14 @@ export function CreatePostModal({
                   onChange={(e) => setOpportunityDescription(e.target.value)}
                   placeholder="Contexto da oportunidade e requisitos."
                   className="min-h-[100px]"
+                  maxLength={resolveDescriptionMaxLength(
+                    opportunityContentPrefix,
+                  )}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  {opportunityDescription.length}/
+                  {resolveDescriptionMaxLength(opportunityContentPrefix)}
+                </p>
               </div>
             </section>
           ) : (
@@ -1613,10 +1717,10 @@ export function CreatePostModal({
                 onChange={(e) => setGenericDescription(e.target.value)}
                 placeholder="Descreva o que deseja publicar no território."
                 className="min-h-[140px]"
-                maxLength={2000}
+                maxLength={POST_LIMITS.MAX_CONTENT_LENGTH}
               />
               <p className="text-[11px] text-muted-foreground">
-                {genericDescription.length}/2000
+                {genericDescription.length}/{POST_LIMITS.MAX_CONTENT_LENGTH}
               </p>
             </section>
           )}
@@ -1660,6 +1764,7 @@ export function CreatePostModal({
               )}
             </section>
           ) : null}
+          {!editPostId ? (
           <section className="space-y-2">
             <p className="text-xs text-muted-foreground">
               Distribuicao territorial
@@ -1685,6 +1790,7 @@ export function CreatePostModal({
               ))}
             </div>
           </section>
+          ) : null}
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:py-3">
           <p className="sr-only text-xs text-muted-foreground sm:not-sr-only">

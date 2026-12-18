@@ -25,6 +25,9 @@ describe("G106 admin driver directory authority", () => {
   const infoCard = readProjectFile(
     "src/core/admin/drivers/components/cards/DriverInfoCard.tsx",
   );
+  const readModel = readProjectFile(
+    "src/core/admin/drivers/utils/driverReadModel.ts",
+  );
   const moderation = readProjectFile(
     "src/core/admin/services/AdminDriverModerationService.ts",
   );
@@ -56,9 +59,15 @@ describe("G106 admin driver directory authority", () => {
     expect(hook).not.toContain("profileContext");
     expect(hook).not.toContain("cnh_image_url");
     expect(hook).not.toContain("avg_rating");
-    expect(hook).toContain("fallbackVerified: Boolean(driverRow.is_verified)");
-    expect(hook).toContain("rating: driverRow.rating ?? 0");
-    expect(hook).toContain("license_number: driverRow.license_number ?? null");
+    // Onda 308B: composição fail-closed no read model, sem defaults
+    // inventados (Boolean("false"), rating ?? 0) no hook.
+    expect(hook).toContain("mapAdminDriverRows(driversData, moderationMap)");
+    expect(readModel).toContain(
+      'fallbackVerified: requiredBoolean(row.is_verified, "is_verified")',
+    );
+    expect(readModel).toContain(
+      'license_number: nullableString(row.license_number, "license_number")',
+    );
     expect(hook).toContain("setDrivers(driverReadModels)");
 
     expect(types).not.toContain("ProfileContext");

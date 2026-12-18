@@ -34,18 +34,72 @@ export interface MobilityCreationReceipt {
   reason?: string;
 }
 
+const INVALID_RECEIPT_MESSAGE =
+  "Recibo de criação da mobilidade inválido: a criação não foi comprovada.";
+
+function optionalReceiptText(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(INVALID_RECEIPT_MESSAGE);
+  }
+  return value.trim();
+}
+
+/**
+ * O recibo do broker é a única prova de que a corrida/entrega nasceu
+ * (onda312b). Antes ele era repassado como veio: os consumidores só
+ * conferiam `success === true` e `ride_id` truthy, então `ride_id`
+ * em branco, número ou objeto virava "Corrida solicitada!" sobre um
+ * id que não existe, e recibo de OUTRA cotação (resposta trocada/
+ * velha) provava esta criação. Sucesso só com ride_id textual não
+ * vazio e, quando o recibo traz quote_id, ele tem de ser a cotação
+ * pedida; status/reason fora do tipo invalidam o recibo inteiro.
+ * Falha provada (`success: false`) continua falha, com o motivo.
+ */
+function proveCreationReceipt(
+  raw: unknown,
+  expectedQuoteId: string,
+): MobilityCreationReceipt {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Error(INVALID_RECEIPT_MESSAGE);
+  }
+  const receipt = raw as Record<string, unknown>;
+  if (typeof receipt.success !== "boolean") {
+    throw new Error(INVALID_RECEIPT_MESSAGE);
+  }
+  const quoteId = optionalReceiptText(receipt.quote_id);
+  if (quoteId !== undefined && quoteId !== expectedQuoteId) {
+    throw new Error(INVALID_RECEIPT_MESSAGE);
+  }
+  const rideId = optionalReceiptText(receipt.ride_id);
+  if (receipt.success && rideId === undefined) {
+    throw new Error(INVALID_RECEIPT_MESSAGE);
+  }
+  const status = optionalReceiptText(receipt.status);
+  const reason = optionalReceiptText(receipt.reason);
+  return {
+    success: receipt.success,
+    ...(rideId !== undefined ? { ride_id: rideId } : {}),
+    ...(status !== undefined ? { status } : {}),
+    ...(quoteId !== undefined ? { quote_id: quoteId } : {}),
+    ...(reason !== undefined ? { reason } : {}),
+  };
+}
+
 export class MobilityCreationService {
   private static async invoke(
     action: MobilityCreateAction,
     params: Record<string, unknown>,
+    expectedQuoteId: string,
   ): Promise<MobilityCreationReceipt> {
-    return invokeSupabaseBroker<MobilityCreationReceipt, MobilityCreateAction>({
+    const raw = await invokeSupabaseBroker<unknown, MobilityCreateAction>({
       action,
       functionName: FUNCTION_NAME,
       noDataMessage: "Mobility creation broker returned no receipt",
       params,
       serviceName: SERVICE_NAME,
     });
+    return proveCreationReceipt(raw, expectedQuoteId);
   }
 
   static async createRide(input: CreateRideInput): Promise<MobilityCreationReceipt> {
@@ -78,7 +132,7 @@ export class MobilityCreationService {
         MOBILITY_CREATION_PAYMENT_METHOD_MAX_LENGTH,
       ),
       departureTime: sanitizeCreationDepartureTime(input.departureTime),
-    });
+    }, quoteId);
   }
 
   static async createDelivery(
@@ -137,6 +191,6 @@ export class MobilityCreationService {
         MOBILITY_CREATION_PAYMENT_METHOD_MAX_LENGTH,
       ),
       departureTime: sanitizeCreationDepartureTime(input.departureTime),
-    });
+    }, quoteId);
   }
 }

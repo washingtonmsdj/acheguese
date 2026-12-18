@@ -321,7 +321,7 @@ describe("preço/rating/tracking fail-closed (mobilidade corridas/entregas)", ()
     expect(rating).toContain("resolveRideRatingSummary(data, profileId)");
     expect(rating).not.toContain("Number(summary.total_ratings)");
     const judge = readFileSync("src/core/mobility/services/rideRating.ts", "utf8");
-    expect(judge).toContain("normalizeDriverRating(value.average_rating)");
+    expect(judge).toContain("averageRating > RIDE_RATING_MAX");
     const tracking = readFileSync("src/core/mobility/services/RideTrackingAccessService.ts", "utf8");
     expect(tracking).toContain("Math.abs(raw.latitude) > 90");
     expect(tracking).toContain("Math.abs(raw.longitude) > 180");
@@ -883,7 +883,7 @@ describe("rotulo de pagamento do passageiro fail-closed (onda29)", () => {
   it("fiação: historico do passageiro so renderiza rotulo provado", () => {
     const history = readFileSync(
       "src/modules/mobility/components/passenger/PassengerRideHistory.tsx", "utf8");
-    expect(history).toContain("const paymentMethodLabel = ride.payment_method");
+    expect(history).toContain("const paymentMethod = provenText(ride.payment_method)");
     expect(history).toContain("{paymentMethodLabel ? (");
     expect(history).not.toContain("{getPaymentMethodLabel(ride.payment_method)}");
   });

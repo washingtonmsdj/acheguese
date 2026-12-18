@@ -50,7 +50,7 @@ describe("getGroupMessageReports — erro ≠ vazio", () => {
   it("sucesso vazio continua vazio", async () => {
     await expect(
       SocialGroupInteractionsService.getGroupMessageReports("g1"),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ items: [], hasMore: false });
   });
 
   it("sucesso com denúncias retorna as denúncias", async () => {
@@ -69,9 +69,10 @@ describe("getGroupMessageReports — erro ≠ vazio", () => {
       ],
       error: null,
     };
-    const reports =
+    const { items: reports, hasMore } =
       await SocialGroupInteractionsService.getGroupMessageReports("g1");
     expect(reports).toHaveLength(1);
     expect(reports[0].id).toBe("r1");
+    expect(hasMore).toBe(false);
   });
 });

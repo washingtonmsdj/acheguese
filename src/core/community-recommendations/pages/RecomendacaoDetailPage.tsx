@@ -27,6 +27,7 @@ export default function RecomendacaoDetailPage() {
     // Data
     question,
     answers,
+    answersHasMore,
     loading,
     notFound,
     loadError,
@@ -43,6 +44,8 @@ export default function RecomendacaoDetailPage() {
     mentionSearch,
     mentionResults,
     mentionError,
+    mentionSearching,
+    mentionSearchError,
     selectedPro,
     selectedBiz,
     showMention,
@@ -104,10 +107,18 @@ export default function RecomendacaoDetailPage() {
   if (loadError) {
     return (
       <div className="p-4 text-center" role="alert">
-        <p>Não foi possível carregar a pergunta. Verifique sua conexão.</p>
-        <Button variant="outline" onClick={retryLoad} className="mt-4">
-          Tentar novamente
-        </Button>
+        <p>Não foi possível carregar esta pergunta.</p>
+        <div className="mt-4 flex justify-center gap-2">
+          <Button variant="outline" onClick={retryLoad}>
+            Tentar novamente
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => navigate(appUrls.community.recommendations)}
+          >
+            Voltar
+          </Button>
+        </div>
       </div>
     );
   }
@@ -157,7 +168,7 @@ export default function RecomendacaoDetailPage() {
               ? "Não foi possível atualizar as respostas; exibindo as já carregadas."
               : "Não foi possível carregar as respostas."}
           </p>
-          <Button variant="outline" onClick={retryAnswers} className="mt-2">
+          <Button variant="outline" onClick={() => void retryAnswers()} className="mt-2">
             Tentar novamente
           </Button>
         </div>
@@ -165,6 +176,7 @@ export default function RecomendacaoDetailPage() {
       {!(answersError && answers.length === 0) && (
       <AnswersList
         answers={answers}
+        hasMore={answersHasMore}
         isAuthor={isAuthor}
         onToggleLike={toggleLike}
         onMarkBest={markBestAnswer}
@@ -188,6 +200,9 @@ export default function RecomendacaoDetailPage() {
         mentionSearch={mentionSearch}
         mentionResults={mentionResults}
         mentionError={mentionError}
+        mentionSearching={mentionSearching}
+        mentionSearchError={mentionSearchError}
+        onRetryMentionSearch={() => void searchMentions(mentionSearch)}
         selectedPro={selectedPro}
         selectedBiz={selectedBiz}
         onAnswerTextChange={setAnswerText}

@@ -30,7 +30,6 @@ const LEGACY_ADAPTER_BRIDGE = "src/core/maps/components/v3/LazyMapLibreAdapter.t
 const MIGRATED_CONSUMERS = [
   "src/core/maps/components/MiniMap.tsx",
   "src/core/maps/components/LocationPickerSheet.tsx",
-  "src/core/community-lost-found/components/LostFoundMiniMap.tsx",
   "src/core/mobility/components/RideTrackingMap.tsx",
   "src/modules/mobility/pages/BuscandoMotoristaPage.tsx",
 ] as const;

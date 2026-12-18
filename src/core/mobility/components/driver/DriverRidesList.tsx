@@ -26,6 +26,7 @@ import { resolveFareAmountOrNull } from "@/core/mobility/services/fareMoney";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import type { MobilityRide } from "@/core/mobility/types/ride";
 import { getDriverRideActionAvailability } from "@/core/mobility/core/DriverRideActionPolicy";
+import { isPreAcceptRideStatus } from "@/core/mobility/core/RideLifecycleStatus";
 import { normalizeTrustRiskLevel } from "@/core/mobility/services/trustDecision";
 import type { TrustRiskLevel } from "@/core/trust";
 import { useSessionContext } from "@/core/session";
@@ -350,7 +351,24 @@ export function DriverRidesList({
               </div>
             )}
 
-            {type === "available" && onAccept && (
+            {type === "available" && isSuspended && (
+              <div
+                role="alert"
+                className="flex items-center justify-center gap-2 py-2 rounded-xl bg-destructive/10 border border-destructive/20"
+              >
+                <Ban className="h-3.5 w-3.5 text-destructive" />
+                <span className="text-xs text-destructive font-semibold">
+                  Conta suspensa — aceite indisponível
+                </span>
+              </div>
+            )}
+
+            {type === "available" &&
+              !isSuspended &&
+              isPreAcceptRideStatus(ride.status) &&
+              typeof ride.id === "string" &&
+              ride.id.trim() !== "" &&
+              onAccept && (
               <Button
                 onClick={() => handleAction(onAccept, ride.id)}
                 disabled={isActionLoading}

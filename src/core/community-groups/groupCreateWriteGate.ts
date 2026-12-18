@@ -172,6 +172,22 @@ export function sanitizeGroupMediaPolicy(raw: unknown): string {
  * já normalizava; lista vazia/ausente grava null, como o serviço já
  * fazia com `rules?.join("\n") || null`.
  */
+/**
+ * Texto do formulário (uma regra por linha) → lista do payload.
+ * Texto limpo/só espaços é escolha do usuário: lista vazia (o portão
+ * grava null), nunca as regras padrão — o padrão é só o pré-preenchimento
+ * inicial editável, não um fallback de submit.
+ */
+export function parseGroupRulesText(
+  raw: string | null | undefined,
+): string[] {
+  if (!raw) return [];
+  return raw
+    .split("\n")
+    .map((rule) => rule.trim())
+    .filter(Boolean);
+}
+
 export function sanitizeGroupRules(raw: unknown): string | null {
   if (raw === null || raw === undefined) return null;
   if (!Array.isArray(raw)) {

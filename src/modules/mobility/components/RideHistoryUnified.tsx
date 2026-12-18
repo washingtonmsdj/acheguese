@@ -430,12 +430,16 @@ export function RideHistoryUnified({
             const isCancelled = isCancelledRideStatus(ride.status);
             const isMotoboy = ride.ride_mode === RIDE_MODE.MOTOBOY;
             const needsRating = isCompleted && onRate && !ride.driver_rating;
-            const driverProfileId =
-              typeof ride.driver_profile_id === "string" ? ride.driver_profile_id : null;
-            const feedbackTargets: TrustFeedbackTarget[] = driverProfileId
+            // O UUID so prova que houve motorista/motoboy; o alvo enviado
+            // e o papel semantico (contrato vigente, onda 317B) — o UUID
+            // como id caia no fallback "counterparty" do servico.
+            const hasDriver =
+              typeof ride.driver_profile_id === "string" &&
+              ride.driver_profile_id.trim() !== "";
+            const feedbackTargets: TrustFeedbackTarget[] = hasDriver
               ? [
                   {
-                    id: driverProfileId,
+                    id: isMotoboy ? "courier" : "driver",
                     label: isMotoboy ? "Motoboy da entrega" : "Motorista da corrida",
                     subjectRole: isMotoboy
                       ? TRUST_ACTOR_ROLES.COURIER

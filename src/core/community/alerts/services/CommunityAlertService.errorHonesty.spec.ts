@@ -17,7 +17,7 @@ let nextResult: QueryResult = { data: [], error: null, count: 0 };
 
 function makeBuilder() {
   const builder: Record<string, unknown> = {};
-  for (const method of ["select", "eq", "in", "order", "limit", "not"]) {
+  for (const method of ["select", "eq", "in", "order", "limit", "not", "is", "gte", "lte"]) {
     builder[method] = () => builder;
   }
   builder.maybeSingle = () => Promise.resolve(nextResult);

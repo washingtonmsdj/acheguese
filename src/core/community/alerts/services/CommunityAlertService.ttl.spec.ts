@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase", () => ({
   supabase: {
     from: () => {
       const chain: Record<string, unknown> = {};
-      for (const m of ["select", "order", "eq", "in", "not"]) {
+      for (const m of ["select", "order", "eq", "in", "not", "is", "gte", "lte"]) {
         chain[m] = () => chain;
       }
       chain.limit = () =>
@@ -107,8 +107,9 @@ describe("CommunityAlertService — TTL por categoria (SSOT alertConfig)", () =>
     state.rows = [row({ created_at: minutesAgo(180) })];
     const [alert] = await communityAlertService.getAlertsByProfile("p1");
     expect(alert.status).toBe("expirado");
-    expect(alert.is_happening_now).toBeNull();
-    expect(alert.still_risky).toBeNull();
+    // Onda 316B: expirado é provado não-acontecendo/sem risco vigente.
+    expect(alert.is_happening_now).toBe(false);
+    expect(alert.still_risky).toBe(false);
   });
 
   it("encerrado/removido não são re-rotulados pela expiração", async () => {

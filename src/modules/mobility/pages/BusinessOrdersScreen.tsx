@@ -29,8 +29,12 @@ interface BusinessOrdersOutletContext {
 
 export default function BusinessOrdersScreen() {
   const { business } = useOutletContext<BusinessOrdersOutletContext>();
-  const ordersSourceId = business.business_data_id ?? business.id;
-  const { orders, isLoading, isError } = useBusinessOrders(ordersSourceId);
+  // `??` nao cai para o fallback com ""/"   ": id em branco nao e
+  // identidade, entao vale o primeiro id nao-vazio (trim) dos dois.
+  const ordersSourceId =
+    business.business_data_id?.trim() || business.id?.trim() || "";
+  const { orders, isTruncated, isLoading, isError } =
+    useBusinessOrders(ordersSourceId);
 
   return (
     <>
@@ -48,6 +52,7 @@ export default function BusinessOrdersScreen() {
 
         <BusinessOrdersPanel
           orders={orders}
+          isTruncated={isTruncated}
           isLoading={isLoading}
           isError={isError}
         />

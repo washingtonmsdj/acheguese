@@ -56,14 +56,59 @@ export function DriverDeliveriesLayout() {
   const navigate = useNavigate();
   const shell = useMotoristaPage();
 
+  const listsProven =
+    Array.isArray(shell.activeDeliveries) &&
+    Array.isArray(shell.availableRides);
   const activeDeliveries = useMemo(
-    () => (shell.activeDeliveries || []).filter(isDeliveryRide),
+    () =>
+      Array.isArray(shell.activeDeliveries)
+        ? shell.activeDeliveries.filter(isDeliveryRide)
+        : [],
     [shell.activeDeliveries],
   );
   const availableDeliveries = useMemo(
-    () => (shell.availableRides || []).filter(isDeliveryRide),
+    () =>
+      Array.isArray(shell.availableRides)
+        ? shell.availableRides.filter(isDeliveryRide)
+        : [],
     [shell.availableRides],
   );
+  const driverProfileId =
+    typeof shell.currentDriverId === "string"
+      ? shell.currentDriverId.trim()
+      : "";
+
+  // Erro/carregando/sem perfil nunca vira "0 disponiveis / nenhuma entrega /
+  // offline / nao habilitado": sem perfil as consultas do shell ficam
+  // desabilitadas e as listas chegam vazias sem prova (onda317b). Vazio e
+  // zero so aparecem com perfil + listas lidas sem erro.
+  if (shell.loading) {
+    return (
+      <Card className="border-border">
+        <CardContent className="p-4 text-sm text-muted-foreground">
+          Carregando entregas…
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (shell.error || !driverProfileId || !listsProven) {
+    return (
+      <Card className="border-border">
+        <CardHeader>
+          <CardTitle>Entregas indisponíveis</CardTitle>
+          <CardDescription>
+            Não foi possível confirmar suas entregas agora. Tente novamente.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" onClick={() => void shell.refetch()}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-4">

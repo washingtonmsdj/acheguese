@@ -179,18 +179,47 @@ export async function getRideDeliveryGuardContext(
   }
 }
 
+const RIDE_LIST_PAGE_SIZE = 500;
+
+/**
+ * Le uma lista de corridas ate esgotar (onda303b): consulta unica e
+ * cortada pelo PostgREST em 1000 linhas e o parcial era afirmado
+ * como total. Erro em qualquer pagina propaga (nunca parcial como
+ * total); payload nulo sem erro lanca (erro nao e vazio). O chamador
+ * declara filtros e a ordem total estavel (created_at + id).
+ */
+async function fetchAllRideRequestRows(
+  buildQuery: () => TableClient<RideRequestReadRow>,
+): Promise<RideRequestReadRow[]> {
+  const rows: RideRequestReadRow[] = [];
+  for (let from = 0; ; from += RIDE_LIST_PAGE_SIZE) {
+    const { data, error } = await buildQuery().range(
+      from,
+      from + RIDE_LIST_PAGE_SIZE - 1,
+    );
+    if (error) throw error;
+    if (!Array.isArray(data)) {
+      throw new Error("MobilityQueries: payload nulo sem erro");
+    }
+    rows.push(...data);
+    if (data.length < RIDE_LIST_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 /** Buscar corridas por passageiro. O passageiro e dono da solicitacao. */
 export async function getRidesByPassenger(
   passengerProfileId: string,
 ): Promise<RideRequest[]> {
-  const { data, error } = await supabaseClient
-    .from<RideRequestReadRow>("ride_requests")
-    .select(RIDE_REQUEST_READ_SELECT)
-    .eq("passenger_profile_id", passengerProfileId)
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
-  return (data || []).map(toRideRequestReadModel);
+  const rows = await fetchAllRideRequestRows(() =>
+    supabaseClient
+      .from<RideRequestReadRow>("ride_requests")
+      .select(RIDE_REQUEST_READ_SELECT)
+      .eq("passenger_profile_id", passengerProfileId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false }),
+  );
+  return rows.map(toRideRequestReadModel);
 }
 
 /**
@@ -202,19 +231,20 @@ export async function getRidesByPassenger(
  * Oferta pre-aceite pertence exclusivamente ao MobilityOfferService.
  */
 export async function getRidesByDriverProfile(driverProfileId: string): Promise<unknown[]> {
-  const [activeResult, history] = await Promise.all([
-    supabaseClient
-      .from<RideRequestReadRow>("ride_requests")
-      .select(RIDE_REQUEST_READ_SELECT)
-      .eq("driver_profile_id", driverProfileId)
-      .in("status", DRIVER_OWNED_OPEN_RIDE_STATUSES)
-      .order("created_at", { ascending: false }),
+  const [activeRows, history] = await Promise.all([
+    fetchAllRideRequestRows(() =>
+      supabaseClient
+        .from<RideRequestReadRow>("ride_requests")
+        .select(RIDE_REQUEST_READ_SELECT)
+        .eq("driver_profile_id", driverProfileId)
+        .in("status", DRIVER_OWNED_OPEN_RIDE_STATUSES)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false }),
+    ),
     DriverRideHistoryReadService.list(),
   ]);
 
-  if (activeResult.error) throw activeResult.error;
-
-  const activeRides = (activeResult.data || []).map(toRideRequestReadModel);
+  const activeRides = activeRows.map(toRideRequestReadModel);
   return [...activeRides, ...history].sort(
     (left, right) => rideSortTimestamp(right) - rideSortTimestamp(left),
   );
@@ -249,12 +279,16 @@ export async function getActiveRide(userProfileId: string): Promise<RideRequest 
     .or(`passenger_profile_id.eq.${sanitizeForILike(userProfileId)},driver_profile_id.eq.${sanitizeForILike(userProfileId)}`)
     .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(1)
     .maybeSingle();
 
   if (error) {
+    // Erro nao e ausencia (onda303b): devolver null afirmava "sem
+    // corrida ativa" a partir de falha de leitura. null so com
+    // ausencia comprovada; o consumidor (React Query) tem erro.
     logger.error("MobilityQueries.getActiveRide", error as Error, { userProfileId });
-    return null;
+    throw error;
   }
   return data ? toRideRequestReadModel(data) : null;
 }

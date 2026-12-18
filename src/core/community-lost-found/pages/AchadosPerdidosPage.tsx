@@ -51,6 +51,7 @@ import {
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { SafeImage } from "@/shared/components/security/SafeImage";
 import { resolveMediaAssetSource } from "@/core/media";
+import { resolveLostFoundEmptyState } from "@/core/community-lost-found/lostFoundEmptyState";
 type LostFoundTipoFilter = "todos" | "perdido" | "achado";
 const LOST_FOUND_PAGE_SIZE = 20;
 
@@ -72,6 +73,15 @@ export default function AchadosPerdidosPage() {
   const navigate = useNavigate();
   const appUrls = useAppUrls(); // ✅ SSOT URLs
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(
+      () => setDebouncedSearch(search.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
   const [filterTipo, setFilterTipo] = useState<LostFoundTipoFilter>("todos");
   const [filterCategoria, setFilterCategoria] = useState("todos");
   const [locationLabels, setLocationLabels] = useState<Record<string, string>>(
@@ -109,6 +119,7 @@ export default function AchadosPerdidosPage() {
     queryKey: QUERY_KEYS.community.lostFound({
       tipo: filterTipo,
       categoria: filterCategoria,
+      search: debouncedSearch,
       territoryFilter,
     }),
     queryFn: ({ pageParam }) =>
@@ -116,6 +127,7 @@ export default function AchadosPerdidosPage() {
         {
           tipo: filterTipo,
           categoria: filterCategoria,
+          search: debouncedSearch || undefined,
           territoryFilter,
         },
         pageParam as LostFoundPageCursor | null,
@@ -214,14 +226,14 @@ export default function AchadosPerdidosPage() {
     return item.bairro_publico || "Território não informado";
   };
 
-  const searchLower = search.toLowerCase();
-  const filtered = items.filter(
-    (p) =>
-      !search ||
-      p.titulo.toLowerCase().includes(searchLower) ||
-      p.descricao.toLowerCase().includes(searchLower) ||
-      resolveItemTerritoryLabel(p).toLowerCase().includes(searchLower),
-  );
+  // Busca/filtros são do servidor (308B): items já é a página filtrada;
+  // refiltrar no cliente só enxergaria a página carregada.
+  const filtered = items;
+  const filteredEmptyState = resolveLostFoundEmptyState({
+    tipo: filterTipo,
+    categoria: filterCategoria,
+    search: debouncedSearch,
+  });
   const handleOpenCreateLostFound = () => {
     if (!communityAccess.can.create_post) {
       toast.info(
@@ -353,22 +365,27 @@ export default function AchadosPerdidosPage() {
               className="h-10 w-10 mx-auto mb-3 text-muted-foreground"
               aria-hidden="true"
             />
-            {search.trim() ? (
-              // Busca é client-side sobre as páginas carregadas: sem
-              // resultado aqui não prova ausência no feed inteiro.
+            {filteredEmptyState ? (
+              // Vazio filtrado não é "nenhum item publicado" (onda 325B).
               <>
                 <p className="text-sm text-muted-foreground mb-3">
-                  Nenhum item carregado corresponde à busca.
-                  {hasMore
-                    ? " Há mais itens para carregar que ainda não foram buscados."
-                    : ""}
+                  {filteredEmptyState.message}
                 </p>
-                {hasMore && (
-                  <Button variant="outline" onClick={loadMore}>
-                    Carregar mais itens
-                  </Button>
-                )}
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setFilterTipo("todos");
+                    setFilterCategoria("todos");
+                    setSearch("");
+                  }}
+                >
+                  Limpar filtros
+                </Button>
               </>
+            ) : debouncedSearch ? (
+              <p className="text-sm text-muted-foreground mb-3">
+                Nenhum item corresponde à busca.
+              </p>
             ) : (
               <>
                 <p className="text-sm text-muted-foreground mb-3">
@@ -384,7 +401,7 @@ export default function AchadosPerdidosPage() {
             )}
           </div>
         ) : (
-          filtered.map((item, i) => (
+          items.map((item, i) => (
             <motion.div
               key={item.id}
               initial={{ opacity: 0, y: 12 }}

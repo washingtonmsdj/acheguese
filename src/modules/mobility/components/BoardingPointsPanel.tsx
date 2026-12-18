@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -92,21 +92,65 @@ const typeConfig: Record<
 
 type FilterType = "todos" | BoardingPoint["type"];
 
+// Filtros derivados do mesmo SSOT de categorias exibidas (typeConfig):
+// nenhuma categoria renderizavel fica sem filtro (cafe/outro incluidos).
+const filterLabels: Record<BoardingPoint["type"], string> = {
+  mercado: "Mercados",
+  praca: "Praças",
+  padaria: "Padarias",
+  escola: "Escolas",
+  igreja: "Igrejas",
+  cafe: "Cafés",
+  outro: "Outros",
+};
+
+const BOARDING_POINTS_LIMIT = 20;
+
+function isProvenText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+// Fronteira fail-closed: payload fora do contrato (tipo desconhecido,
+// identidade/endereco em branco, contagem invalida, id duplicado) nao e
+// renderizado nem selecionavel — o painel mostra erro com retry em vez de
+// quebrar (config undefined) ou afirmar vazio.
+function resolvePoints(data: unknown): BoardingPoint[] | null {
+  if (data === undefined) return [];
+  if (!Array.isArray(data)) return null;
+  const seen = new Set<string>();
+  const resolved: BoardingPoint[] = [];
+  for (const raw of data as Partial<BoardingPointSummary>[]) {
+    if (
+      !raw ||
+      !isProvenText(raw.id) ||
+      !isProvenText(raw.name) ||
+      !isProvenText(raw.address) ||
+      typeof raw.type !== "string" ||
+      !(raw.type in typeConfig) ||
+      typeof raw.rides_count !== "number" ||
+      !Number.isInteger(raw.rides_count) ||
+      raw.rides_count < 1 ||
+      seen.has(raw.id.trim())
+    ) {
+      return null;
+    }
+    seen.add(raw.id.trim());
+    resolved.push({
+      id: raw.id.trim(),
+      name: raw.name.trim(),
+      description: isProvenText(raw.description) ? raw.description.trim() : "",
+      type: raw.type,
+      address: raw.address.trim(),
+      rides_count: raw.rides_count,
+    });
+  }
+  return resolved;
+}
+
 interface BoardingPointsPanelProps {
   selectable?: boolean;
   selectedId?: string;
   onSelect?: (point: BoardingPoint) => void;
-}
-
-function mapSummaryToBoardingPoint(point: BoardingPointSummary): BoardingPoint {
-  return {
-    id: point.id,
-    name: point.name,
-    description: point.description,
-    type: point.type,
-    address: point.address,
-    rides_count: point.rides_count,
-  };
 }
 
 export function BoardingPointsPanel({
@@ -119,25 +163,27 @@ export function BoardingPointsPanel({
   const [suggestName, setSuggestName] = useState("");
   const [suggestAddress, setSuggestAddress] = useState("");
   const [submittingSuggestion, setSubmittingSuggestion] = useState(false);
+  const suggestionLockRef = useRef(false);
 
   const pointsQuery = useQuery({
     queryKey: ["mobility", "boarding-points"],
-    queryFn: () => BoardingPointService.listRecentFrequentPoints(20),
+    queryFn: () => BoardingPointService.listRecentFrequentPoints(BOARDING_POINTS_LIMIT),
     staleTime: TIMEOUTS.CACHE_STALE_TIME_VERY_LONG,
   });
 
-  const points = useMemo(
-    () => (pointsQuery.data ?? []).map(mapSummaryToBoardingPoint),
+  const resolvedPoints = useMemo(
+    () => resolvePoints(pointsQuery.data),
     [pointsQuery.data],
   );
+  const points = resolvedPoints ?? [];
+  const hasInvalidPoints = resolvedPoints === null;
 
   const filters: { value: FilterType; label: string }[] = [
     { value: "todos", label: "Todos" },
-    { value: "padaria", label: "Padarias" },
-    { value: "praca", label: "Praças" },
-    { value: "mercado", label: "Mercados" },
-    { value: "escola", label: "Escolas" },
-    { value: "igreja", label: "Igrejas" },
+    ...(Object.keys(typeConfig) as BoardingPoint["type"][]).map((type) => ({
+      value: type as FilterType,
+      label: filterLabels[type],
+    })),
   ];
 
   const filtered =
@@ -146,14 +192,21 @@ export function BoardingPointsPanel({
   const handleSuggest = async () => {
     const name = suggestName.trim();
     const address = suggestAddress.trim();
-    if (!name || !address || submittingSuggestion) return;
+    if (!name || !address || suggestionLockRef.current) return;
 
+    suggestionLockRef.current = true;
     setSubmittingSuggestion(true);
     try {
       const result = await BoardingPointService.submitSuggestion({ name, address });
 
-      if (!result.accepted) {
+      // Sucesso so com accepted===true provado; false provado e
+      // indisponibilidade; qualquer outro shape e falha (texto preservado).
+      if (result?.accepted === false) {
         toast.info("Sugestões de novos pontos estão indisponíveis no momento.");
+        return;
+      }
+      if (result?.accepted !== true) {
+        toast.error("Não foi possível enviar a sugestão agora.");
         return;
       }
 
@@ -164,6 +217,7 @@ export function BoardingPointsPanel({
     } catch {
       toast.error("Não foi possível enviar a sugestão agora.");
     } finally {
+      suggestionLockRef.current = false;
       setSubmittingSuggestion(false);
     }
   };
@@ -196,6 +250,7 @@ export function BoardingPointsPanel({
             size="sm"
             variant="outline"
             onClick={() => setShowSuggestForm((value) => !value)}
+            disabled={submittingSuggestion}
             aria-expanded={showSuggestForm}
           >
             <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -212,12 +267,14 @@ export function BoardingPointsPanel({
             onChange={(event) => setSuggestName(event.target.value)}
             placeholder="Nome do ponto"
             maxLength={80}
+            disabled={submittingSuggestion}
           />
           <Input
             value={suggestAddress}
             onChange={(event) => setSuggestAddress(event.target.value)}
             placeholder="Endereço ou referência"
             maxLength={180}
+            disabled={submittingSuggestion}
           />
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
@@ -274,7 +331,7 @@ export function BoardingPointsPanel({
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           Carregando pontos...
         </div>
-      ) : pointsQuery.isError ? (
+      ) : pointsQuery.isError || hasInvalidPoints ? (
         <div className="space-y-3 rounded-xl border border-destructive/25 bg-destructive/5 p-4">
           <p className="text-sm font-semibold text-foreground">
             Não foi possível carregar os pontos de embarque
@@ -295,9 +352,10 @@ export function BoardingPointsPanel({
             aria-hidden="true"
           />
           <p className="text-sm font-medium text-foreground">
-            Nenhum ponto nesta categoria
+            Nenhum ponto nesta categoria entre os mais recorrentes recentes
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
+            A lista mostra só os pontos mais recorrentes das corridas recentes.
             Tente outro filtro ou sugira um novo ponto.
           </p>
         </div>
@@ -305,7 +363,7 @@ export function BoardingPointsPanel({
         <div className="space-y-2">
           {filtered.map((point) => {
             const config = typeConfig[point.type];
-            const isSelected = selectedId === point.id;
+            const isSelected = selectedId?.trim() === point.id;
 
             return (
               <div
@@ -350,9 +408,11 @@ export function BoardingPointsPanel({
                         {config.label}
                       </Badge>
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {point.description}
-                    </p>
+                    {point.description ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {point.description}
+                      </p>
+                    ) : null}
 
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">

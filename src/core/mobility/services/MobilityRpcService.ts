@@ -130,6 +130,72 @@ export interface FailedDeliveryResolutionBrokerData {
 const FUNCTION_NAME = "mobility-rpc";
 const SERVICE_NAME = "MobilityRpcService";
 
+export interface DriverProfileCreationReceipt {
+  success: boolean;
+  data?: { profile_id: string; handle: string };
+  error?: string;
+}
+
+function invalidDriverProfileReceipt(detail: string): Error {
+  return new Error(
+    `Recibo de criação do perfil de motorista inválido: ${detail}. ` +
+      "O cadastro não foi confirmado; tente novamente.",
+  );
+}
+
+/**
+ * O recibo do broker é a única prova de que o perfil nasceu — e o
+ * consumidor envia os documentos (CNH/CRLV) para `data.profile_id` e
+ * afirma "Cadastro criado" a partir dele. Recibo fora do contrato
+ * (success não-booleano, profile_id/handle ausentes ou de outro
+ * handle) nunca vira sucesso: lança erro. Falha provada
+ * (`success: false` + motivo textual) continua retornando como falha.
+ */
+function proveDriverProfileCreationReceipt(
+  raw: unknown,
+  expectedHandle: string,
+): DriverProfileCreationReceipt {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw invalidDriverProfileReceipt("resposta sem recibo");
+  }
+  const receipt = raw as Record<string, unknown>;
+  if (typeof receipt.success !== "boolean") {
+    throw invalidDriverProfileReceipt("success fora do tipo");
+  }
+  if (
+    receipt.error !== undefined &&
+    receipt.error !== null &&
+    typeof receipt.error !== "string"
+  ) {
+    throw invalidDriverProfileReceipt("error fora do tipo");
+  }
+  if (!receipt.success) {
+    const error =
+      typeof receipt.error === "string" && receipt.error.trim()
+        ? receipt.error.trim()
+        : undefined;
+    return error ? { success: false, error } : { success: false };
+  }
+  const data = receipt.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw invalidDriverProfileReceipt("sucesso sem dados do perfil");
+  }
+  const { profile_id: profileId, handle } = data as Record<string, unknown>;
+  if (typeof profileId !== "string" || !profileId.trim()) {
+    throw invalidDriverProfileReceipt("profile_id ausente ou inválido");
+  }
+  if (typeof handle !== "string" || !handle.trim()) {
+    throw invalidDriverProfileReceipt("handle ausente ou inválido");
+  }
+  if (handle.trim().toLowerCase() !== expectedHandle.trim().toLowerCase()) {
+    throw invalidDriverProfileReceipt("handle divergente do solicitado");
+  }
+  return {
+    success: true,
+    data: { profile_id: profileId.trim(), handle: handle.trim() },
+  };
+}
+
 export class MobilityRpcService {
   private static async invoke<T>(
     action: MobilityRpcAction,
@@ -152,12 +218,12 @@ export class MobilityRpcService {
     avatarUrl?: string | null;
     bio?: string | null;
     extensionData: Record<string, unknown>;
-  }): Promise<{
-    success: boolean;
-    data?: { profile_id: string; handle?: string };
-    error?: string;
-  }> {
-    return this.invoke("createDriverProfile", input);
+  }): Promise<DriverProfileCreationReceipt> {
+    if (typeof input.handle !== "string" || !input.handle.trim()) {
+      throw invalidDriverProfileReceipt("handle solicitado ausente");
+    }
+    const raw = await this.invoke<unknown>("createDriverProfile", input);
+    return proveDriverProfileCreationReceipt(raw, input.handle);
   }
 
   static async ensureAdminDriverProfile(): Promise<{

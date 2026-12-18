@@ -3,6 +3,7 @@ import {
   type SupabaseBrokerClient,
 } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
 import { parseFareMoney } from "./fareMoney";
+import { provenTimestamp } from "./provenTimestamp";
 
 export interface DriverRideHistoryRow {
   id: string;
@@ -31,45 +32,44 @@ type DriverHistoryAction = "getDriverRideHistory";
 const FUNCTION_NAME = "mobility-rpc";
 const SERVICE_NAME = "DriverRideHistoryReadService";
 
-function nullableString(value: unknown): string | null {
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function malformedRow(): never {
-  throw new Error("Driver history broker returned a malformed ride row");
+/** String provada: texto com conteúdo, devolvida sem espaços das bordas. */
+function provenString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 /**
- * Campo opcional: ausência comprovada (`null`/`undefined`) continua `null`;
- * valor presente inválido é erro, nunca ausência inventada (onda297b) —
- * um `ride_mode` sujo, por exemplo, classificava entrega como viagem.
+ * Campo opcional: ausente (`null`/`undefined`) é ausência legítima;
+ * presente sem prova é corrupção de leitura, nunca ausência inventada.
  */
-function optionalString(value: unknown): string | null {
+function optionalProven<T>(
+  value: unknown,
+  prove: (value: unknown) => T | null,
+): T | null | undefined {
   if (value === null || value === undefined) return null;
-  const parsed = nullableString(value);
-  if (!parsed) malformedRow();
-  return parsed;
+  return prove(value) ?? undefined;
 }
 
-function mapHistoryRow(value: unknown): DriverRideHistoryRow {
-  // Linha malformada é erro, não descarte silencioso (onda297b): descartar
-  // afirmava um histórico menor que o real — inclusive linha sem a
-  // redação comprovada (`location_precision`), que não pode ser exibida
-  // nem escondida em silêncio. Dinheiro sujo continua ausência via
-  // parseFareMoney (contrato onda17).
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    malformedRow();
-  }
+function mapHistoryRow(value: unknown, index: number): DriverRideHistoryRow {
+  const invalid = (): Error =>
+    new Error(
+      `Driver history broker returned a malformed ride row (index ${index})`,
+    );
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
   const row = value as Record<string, unknown>;
 
-  const id = nullableString(row.id);
-  const status = nullableString(row.status);
-  const createdAt = nullableString(row.created_at);
-  const updatedAt = nullableString(row.updated_at);
-  const origin = nullableString(row.origin);
-  const destination = nullableString(row.destination);
-  const precision = nullableString(row.location_precision);
-  const rideMode = optionalString(row.ride_mode);
+  const id = provenString(row.id);
+  const status = provenString(row.status);
+  const createdAt = provenTimestamp(row.created_at);
+  const updatedAt = provenTimestamp(row.updated_at);
+  const origin = provenString(row.origin);
+  const destination = provenString(row.destination);
+  const rideMode = optionalProven(row.ride_mode, provenString);
+  const completedAt = optionalProven(row.completed_at, provenTimestamp);
+  const deliveredAt = optionalProven(row.delivered_at, provenTimestamp);
+  const departureTime = optionalProven(row.departure_time, provenTimestamp);
+  const paymentMethod = optionalProven(row.payment_method, provenString);
 
   if (
     !id ||
@@ -78,18 +78,23 @@ function mapHistoryRow(value: unknown): DriverRideHistoryRow {
     !updatedAt ||
     !origin ||
     !destination ||
-    precision !== "region_label"
+    row.location_precision !== "region_label" ||
+    rideMode === undefined ||
+    completedAt === undefined ||
+    deliveredAt === undefined ||
+    departureTime === undefined ||
+    paymentMethod === undefined
   ) {
-    malformedRow();
+    throw invalid();
   }
 
+  // Papel de feedback fora do contrato não some em silêncio: filtrar
+  // esconderia uma ação de avaliação que o motorista deveria ver.
   if (
     !Array.isArray(row.feedback_roles) ||
-    row.feedback_roles.some(
-      (role) => role !== "customer" && role !== "merchant",
-    )
+    row.feedback_roles.some((role) => role !== "customer" && role !== "merchant")
   ) {
-    malformedRow();
+    throw invalid();
   }
   const feedbackRoles = row.feedback_roles as string[];
   const isDelivery = rideMode === "motoboy";
@@ -100,13 +105,13 @@ function mapHistoryRow(value: unknown): DriverRideHistoryRow {
     ride_mode: rideMode,
     created_at: createdAt,
     updated_at: updatedAt,
-    completed_at: optionalString(row.completed_at),
-    delivered_at: optionalString(row.delivered_at),
-    departure_time: optionalString(row.departure_time),
+    completed_at: completedAt,
+    delivered_at: deliveredAt,
+    departure_time: departureTime,
     final_price: parseFareMoney(row.final_price),
     actual_fare: parseFareMoney(row.actual_fare),
     suggested_price: parseFareMoney(row.suggested_price),
-    payment_method: optionalString(row.payment_method),
+    payment_method: paymentMethod,
     origin,
     destination,
     location_precision: "region_label",
@@ -120,11 +125,27 @@ export class DriverRideHistoryReadService {
   /**
    * History authority is the authenticated user derived by mobility-rpc.
    * The browser provides only pagination controls.
+   *
+   * Erro ≠ vazio: payload sem `rides` (array), linha sem prova ou id
+   * duplicado lança — quem chama mostra erro/retry. Devolver `[]` ou
+   * descartar a linha afirmaria "sem corridas"/histórico menor sem prova.
+   * Dinheiro inválido continua ausência via SSOT `parseFareMoney`
+   * (contrato da onda 17), sem apagar a linha nem a tarifa válida.
    */
   static async list(
     options: { limit?: number; offset?: number } = {},
     client?: SupabaseBrokerClient,
   ): Promise<DriverRideHistoryRow[]> {
+    if (
+      (options.limit !== undefined &&
+        (!Number.isSafeInteger(options.limit) || options.limit <= 0)) ||
+      (options.offset !== undefined &&
+        (!Number.isSafeInteger(options.offset) || options.offset < 0))
+    ) {
+      throw new Error(
+        `${SERVICE_NAME}: paginação do histórico não provada — leitura recusada`,
+      );
+    }
     const data = await invokeSupabaseBroker<HistoryPayload, DriverHistoryAction>({
       action: "getDriverRideHistory",
       client,
@@ -137,13 +158,21 @@ export class DriverRideHistoryReadService {
       serviceName: SERVICE_NAME,
     });
 
-    // Payload sem a lista é erro, não "sem histórico" (onda297b): [] só
-    // quando o broker comprova a lista vazia. O consumidor
-    // (getRidesByDriverProfile → useDriverDashboardBase/React Query) já
-    // propaga e tem estado de erro.
-    if (!Array.isArray(data.rides)) {
-      throw new Error("Driver history broker returned no rides list");
+    if (!data || !Array.isArray(data.rides)) {
+      throw new Error(
+        "Driver history broker returned no rides list",
+      );
     }
-    return data.rides.map(mapHistoryRow);
+    const rows = data.rides.map(mapHistoryRow);
+    const seenIds = new Set<string>();
+    for (const row of rows) {
+      if (seenIds.has(row.id)) {
+        throw new Error(
+          `${SERVICE_NAME}: id de corrida duplicado no histórico — leitura recusada`,
+        );
+      }
+      seenIds.add(row.id);
+    }
+    return rows;
   }
 }

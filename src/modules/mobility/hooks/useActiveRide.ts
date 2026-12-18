@@ -8,7 +8,13 @@ import type { RideRequest } from "@/core/mobility/types/types";
 export function useActiveRide() {
   const { user } = useAuth();
 
-  const { data: activeRide, isLoading } = useQuery<RideRequest | null>({
+  const {
+    data: activeRide,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery<RideRequest | null>({
     queryKey: MOBILITY_QUERY_KEYS.activeRide(user?.id || ""),
     queryFn: async () => {
       if (!user) return null;
@@ -19,5 +25,12 @@ export function useActiveRide() {
     enabled: !!user,
   });
 
-  return { activeRide, isLoading, hasActiveRide: Boolean(activeRide) };
+  return {
+    activeRide,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    hasActiveRide: Boolean(activeRide),
+  };
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Onda 286B (Comunidade/Achados): o feed só disparava um toast em erro e
@@ -141,22 +141,29 @@ describe("onda 286B: feed de achados/perdidos erro ≠ vazio", () => {
     expect(mocks.fetchNextPage).toHaveBeenCalled();
   });
 
-  it("busca sem resultado com mais páginas não afirma ausência total", () => {
-    setQuery({
-      hasNextPage: true,
-      data: { pages: [{ items: [item], nextCursor: { id: "lf-1" } }] },
-    });
-    render(<AchadosPerdidosPage />);
-    fireEvent.change(screen.getByPlaceholderText(/Buscar itens/i), {
-      target: { value: "guarda-chuva" },
-    });
-    expect(
-      screen.getByText(/Nenhum item carregado corresponde à busca/i),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Nenhum item publicado ainda/i)).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: /Carregar mais itens/i }),
-    );
-    expect(mocks.fetchNextPage).toHaveBeenCalled();
+  it("busca no servidor sem resultado não afirma ausência de publicados", () => {
+    // Onda 308B: busca é da consulta (debounce 250ms), não da página
+    // carregada; página vazia da busca é "nenhum corresponde", nunca
+    // "nenhum publicado ainda".
+    vi.useFakeTimers();
+    try {
+      setQuery({
+        hasNextPage: false,
+        data: { pages: [{ items: [], nextCursor: null }] },
+      });
+      render(<AchadosPerdidosPage />);
+      fireEvent.change(screen.getByPlaceholderText(/Buscar itens/i), {
+        target: { value: "guarda-chuva" },
+      });
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      expect(
+        screen.getByText(/Nenhum item corresponde à busca/i),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Nenhum item publicado ainda/i)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

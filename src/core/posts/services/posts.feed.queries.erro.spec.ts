@@ -54,6 +54,26 @@ vi.mock("@/integrations/supabase", () => ({
   },
 }));
 
+vi.mock("@/core/profiles/services/ProfileService", () => ({
+  profileService: { getActiveProfile: async () => null },
+}));
+
+vi.mock(
+  "@/core/location/repositories/createLocationRepository",
+  () => ({
+    createLocationRepository: () => ({
+      findByIds: async () => {
+        if (state.locationsError) throw state.locationsError;
+        return state.locationsData;
+      },
+      findActiveChildren: async () => {
+        if (state.districtsError) throw state.districtsError;
+        return [];
+      },
+    }),
+  }),
+);
+
 vi.mock("@/shared/utils/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));

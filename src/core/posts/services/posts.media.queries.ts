@@ -22,6 +22,9 @@ interface PostWithImageRow {
   } | null;
 }
 
+/** Erro propaga (fail-closed): 0 afirmado em falha fabricava queda
+ * de atividade no AdminStatsService.getTableStatsWithTrends, cujo
+ * catch ja devolve trends {} honesto. Zero so quando contado. */
 export async function getPostsCreatedInPeriod(
   startDate: Date,
   endDate: Date,
@@ -34,10 +37,24 @@ export async function getPostsCreatedInPeriod(
       .lte("created_at", endDate.toISOString());
 
     if (error) {
+      trackError(error, {
+        component: "posts.queries",
+        action: "getPostsCreatedInPeriod",
+        metadata: {
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+        },
+      });
       throw new PostError(error.message, error.code || "COUNT_FAILED");
     }
 
-    return count || 0;
+    if (count === null) {
+      throw new PostError(
+        "getPostsCreatedInPeriod: contagem ausente sem erro",
+        "COUNT_ERROR",
+      );
+    }
+    return count;
   } catch (error) {
     // Erro != zero posts no periodo (onda 288B), mesmo criterio da
     // irma getPostsCreatedAtInPeriod. Consumidor admin degrada para
@@ -104,6 +121,9 @@ export async function getPostsCreatedAtInPeriod(
   }
 }
 
+/** Erro propaga (fail-closed): [] em falha afirmava "sem fotos da
+ * comunidade". [] legitimo so em sem-match deterministico de
+ * localizacao (cidade/bairro nao resolvidos) ou consulta vazia. */
 export async function getPostsWithImages(options: {
   locationId?: string | null;
   locationIds?: string[];
@@ -170,10 +190,16 @@ export async function getPostsWithImages(options: {
     }
 
     const { data, error } = await query;
-    // Erro != nenhuma foto (onda 288B). [] legitimo so nos retornos
-    // acima (cidade/bairro nao resolvidos) e em data vazia sem erro.
+    // Erro != nenhuma foto (onda 288B); data ausente sem erro tambem nao
+    // e lista vazia provada (onda 315B).
     if (error) {
       throw new PostError(error.message, error.code || "FETCH_FAILED");
+    }
+    if (!data) {
+      throw new PostError(
+        "getPostsWithImages: dados ausentes sem erro",
+        "FETCH_ERROR",
+      );
     }
 
     return mapPostsWithImagesRows((data as PostWithImageRow[] | null) ?? []);

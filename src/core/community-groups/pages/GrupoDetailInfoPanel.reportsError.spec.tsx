@@ -5,11 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // carregando não pode afirmar "0 pendente(s) / Sem denúncias no momento".
 
 const queryState: {
-  data: unknown[];
+  data: { items: unknown[]; hasMore: boolean };
   isLoading: boolean;
   isError: boolean;
   refetch: ReturnType<typeof vi.fn>;
-} = { data: [], isLoading: false, isError: false, refetch: vi.fn() };
+} = {
+  data: { items: [], hasMore: false },
+  isLoading: false,
+  isError: false,
+  refetch: vi.fn(),
+};
 
 vi.mock("@/core/community-groups/hooks/useGroupQueries", () => ({
   useGroupMessageReports: () => queryState,
@@ -34,7 +39,7 @@ function renderPanel() {
 
 describe("GrupoDetailInfoPanel — fila de moderação honesta", () => {
   beforeEach(() => {
-    queryState.data = [];
+    queryState.data = { items: [], hasMore: false };
     queryState.isLoading = false;
     queryState.isError = false;
     queryState.refetch = vi.fn();

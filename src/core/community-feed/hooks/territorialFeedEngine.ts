@@ -53,19 +53,45 @@ function norm(value: string): string {
     .trim();
 }
 
+function tokenize(value: string): string[] {
+  return norm(value)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/**
+ * Casamento por palavra, nunca por substring: "diariamente" não é "diária"
+ * e padrão multi-palavra ("procuro trabalho") casa a sequência de tokens —
+ * antes ele era comparado contra tokens isolados e nunca casava. Plural
+ * simples ("oportunidades") e sufixo numérico de hashtag
+ * ("oportunidade2026") seguem casando a palavra-base.
+ */
+function tokenMatchesWord(token: string, word: string): boolean {
+  if (token === word || token === `${word}s`) return true;
+  return token.startsWith(word) && /^[0-9]+$/.test(token.slice(word.length));
+}
+
 function includesAny(tokens: string[], patterns: string[]): boolean {
-  return patterns.some((pattern) => tokens.some((token) => token.includes(pattern)));
+  return patterns.some((pattern) => {
+    const words = tokenize(pattern);
+    if (words.length === 0) return false;
+    return tokens.some((_, start) =>
+      words.every((word, offset) => {
+        const token = tokens[start + offset];
+        return token !== undefined && tokenMatchesWord(token, word);
+      }),
+    );
+  });
 }
 
 function getTokens(post: UnifiedPost): string[] {
-  const tags = (post.tags ?? []).map(norm);
-  const dist = (post.distribution_channels ?? []).map(norm);
-  const contentTokens = norm(post.content ?? "")
-    .split(/\s+/)
-    .filter(Boolean);
-  const typeToken = norm(post.type ?? "");
-  const intentToken = norm(post.content_intent ?? "");
-  return [typeToken, intentToken, ...dist, ...tags, ...contentTokens];
+  return [
+    ...tokenize(post.type ?? ""),
+    ...tokenize(post.content_intent ?? ""),
+    ...(post.distribution_channels ?? []).flatMap(tokenize),
+    ...(post.tags ?? []).flatMap(tokenize),
+    ...tokenize(post.content ?? ""),
+  ];
 }
 
 function inferChannels(post: UnifiedPost): Set<TerritorialFeedChannel> {
@@ -101,7 +127,14 @@ function isOpportunityPost(post: UnifiedPost): boolean {
   return (
     post.content_intent === "oportunidade" ||
     post.display_format === "opportunity_card" ||
-    includesAny(tokens, ["oportunidade", "freela", "diaria", "procuro trabalho", "ofereco trabalho"])
+    includesAny(tokens, [
+      "oportunidade",
+      "freela",
+      "freelancer",
+      "diaria",
+      "procuro trabalho",
+      "ofereco trabalho",
+    ])
   );
 }
 

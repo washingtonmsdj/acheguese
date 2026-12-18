@@ -99,6 +99,94 @@ export function normalizeVerificationAttemptsUsed(value: unknown): number {
   return value;
 }
 
+const VERIFICATION_STATUSES = new Set([
+  'not_required',
+  'pending',
+  'verified',
+  'failed',
+]);
+
+const VERIFICATION_REQUIRED_BY = new Set([
+  'admin',
+  'passenger',
+  'driver',
+  'sender',
+  'operation',
+]);
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isValidDateString(value: unknown): value is string {
+  return isNonEmptyString(value) && Number.isFinite(Date.parse(value));
+}
+
+function isNullableDateString(value: unknown): boolean {
+  return value === null || isValidDateString(value);
+}
+
+/**
+ * The status row decides whether boarding/delivery confirmation may skip
+ * the PIN, so it is security state, not presentation data: the RPC payload
+ * is only a typed declaration over the wire JSON. A malformed row, a row
+ * for another ride, or a contradictory waiver/verified claim must fail
+ * closed (`success: false` at the caller) instead of being read as
+ * "PIN not required" / "already verified". The combinations judged here
+ * are the ones the server RPCs write atomically: waiver is
+ * `is_required=false` + `status='not_required'` + no `required_by`, and
+ * verification stamps `verified_at`/`verified_by` together.
+ */
+function assertVerificationStatusRow(
+  data: unknown,
+  rideId: string,
+): VerificationStatusRpcResult {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Invalid operational PIN status response');
+  }
+  const row = data as Record<string, unknown>;
+
+  const requiredByValid =
+    row.is_required === true
+      ? typeof row.required_by === 'string' &&
+        VERIFICATION_REQUIRED_BY.has(row.required_by)
+      : row.required_by === null;
+
+  const waiverConsistent =
+    typeof row.is_required === 'boolean' &&
+    (row.is_required
+      ? row.status !== 'not_required'
+      : row.status === 'not_required');
+
+  const verifiedConsistent =
+    row.status !== 'verified' ||
+    (isValidDateString(row.verified_at) && isNonEmptyString(row.verified_by));
+
+  if (
+    !isNonEmptyString(row.id) ||
+    row.ride_id !== rideId ||
+    row.verification_type !== 'pin' ||
+    typeof row.is_required !== 'boolean' ||
+    typeof row.status !== 'string' ||
+    !VERIFICATION_STATUSES.has(row.status) ||
+    !requiredByValid ||
+    !waiverConsistent ||
+    !verifiedConsistent ||
+    !isNullableDateString(row.required_at) ||
+    !isNullableDateString(row.pin_generated_at) ||
+    !isNullableDateString(row.pin_expires_at) ||
+    !isNullableDateString(row.verified_at) ||
+    !isNullableDateString(row.last_attempt_at) ||
+    !(row.verified_by === null || isNonEmptyString(row.verified_by)) ||
+    !isValidDateString(row.created_at) ||
+    !isValidDateString(row.updated_at)
+  ) {
+    throw new Error('Invalid operational PIN status response');
+  }
+
+  return row as unknown as VerificationStatusRpcResult;
+}
+
 function verificationErrorForCode(code: string): string {
   switch (code) {
     case 'verification_not_found':
@@ -161,9 +249,10 @@ export class OperationalVerificationService {
       if (error) throw new Error(error.message || 'Failed to issue operational PIN');
       if (
         !data ||
-        typeof data.verification_id !== 'string' ||
+        !isNonEmptyString(data.verification_id) ||
         typeof data.pin !== 'string' ||
-        typeof data.expires_at !== 'string'
+        !this.isValidPINFormat(data.pin) ||
+        !isValidDateString(data.expires_at)
       ) {
         throw new Error('Invalid operational PIN issue response');
       }
@@ -269,7 +358,10 @@ export class OperationalVerificationService {
 
       return {
         success: true,
-        data: data ? toOperationalVerification(data) : null,
+        data:
+          data === null
+            ? null
+            : toOperationalVerification(assertVerificationStatusRow(data, rideId)),
       };
     } catch (error) {
       logger.error('Error getting verification status:', error);

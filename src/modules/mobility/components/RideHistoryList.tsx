@@ -7,6 +7,7 @@ import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   useRideHistory,
   type RideHistoryFilters,
+  type RideHistoryType,
 } from "@/modules/mobility/hooks/useRideHistory";
 import {
   Card,
@@ -37,10 +38,10 @@ export function RideHistoryList() {
   });
   const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
-  const [typeFilter, setTypeFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | RideHistoryType>("all");
 
   const { rides, stats, isLoading, isError, refetch } = useRideHistory(
-    filters,
+    { ...filters, type: typeFilter === "all" ? undefined : typeFilter },
     page,
     10,
   );
@@ -158,13 +159,14 @@ export function RideHistoryList() {
                 <select
                   className="w-full mt-1 rounded-md border p-2"
                   value={filters.status || "all"}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setPage(1);
                     setFilters({
                       ...filters,
                       status:
                         e.target.value === "all" ? undefined : e.target.value,
-                    })
-                  }
+                    });
+                  }}
                 >
                   <option value="all">Todos</option>
                   <option value={RIDE_STATUS.COMPLETED}>Concluídas</option>
@@ -177,7 +179,10 @@ export function RideHistoryList() {
                 <select
                   className="w-full mt-1 rounded-md border p-2"
                   value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
+                  onChange={(e) => {
+                    setPage(1);
+                    setTypeFilter(e.target.value as "all" | RideHistoryType);
+                  }}
                 >
                   <option value="all">Todos</option>
                   <option value="viagem">Viagem</option>
@@ -191,9 +196,10 @@ export function RideHistoryList() {
                   type="date"
                   className="w-full mt-1 rounded-md border p-2"
                   value={filters.dateFrom || ""}
-                  onChange={(e) =>
-                    setFilters({ ...filters, dateFrom: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setPage(1);
+                    setFilters({ ...filters, dateFrom: e.target.value });
+                  }}
                 />
               </div>
 
@@ -203,9 +209,10 @@ export function RideHistoryList() {
                   type="date"
                   className="w-full mt-1 rounded-md border p-2"
                   value={filters.dateTo || ""}
-                  onChange={(e) =>
-                    setFilters({ ...filters, dateTo: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setPage(1);
+                    setFilters({ ...filters, dateTo: e.target.value });
+                  }}
                 />
               </div>
             </div>
@@ -215,6 +222,7 @@ export function RideHistoryList() {
               size="sm"
               className="mt-4"
               onClick={() => {
+                setPage(1);
                 setFilters({});
                 setTypeFilter("all");
               }}
@@ -263,13 +271,15 @@ export function RideHistoryList() {
                           { locale: ptBR },
                         )}
                       </div>
-                      <Badge
-                        variant={
-                          ride.type === "viagem" ? "default" : "secondary"
-                        }
-                      >
-                        {ride.type === "viagem" ? "Viagem" : "Entrega"}
-                      </Badge>
+                      {ride.type && (
+                        <Badge
+                          variant={
+                            ride.type === "viagem" ? "default" : "secondary"
+                          }
+                        >
+                          {ride.type === "viagem" ? "Viagem" : "Entrega"}
+                        </Badge>
+                      )}
                       <Badge
                         variant={
                           ride.status === RIDE_STATUS.COMPLETED

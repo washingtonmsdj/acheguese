@@ -10,6 +10,7 @@
 import { z } from "zod/v3";
 import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { RIDE_STATUS } from "@/core/mobility/constants";
+import { MIN_VEHICLE_YEAR } from "@/shared/constants/vehicle";
 import {
   MOBILITY_AVAILABLE_SEATS_MAX,
   MOBILITY_AVAILABLE_SEATS_MIN,
@@ -168,7 +169,7 @@ export const DriverProfileSchema = z.object({
   vehicle_year: z
     .number()
     .int()
-    .min(1990)
+    .min(MIN_VEHICLE_YEAR)
     .max(new Date().getFullYear() + 1),
   cnh_image_url: z.string().url().optional(),
   is_verified: z.boolean(),

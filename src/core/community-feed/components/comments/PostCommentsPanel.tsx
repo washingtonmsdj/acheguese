@@ -52,6 +52,20 @@ function countComments(comments: CommunityComment[]): number {
   return count;
 }
 
+/**
+ * Vizinhos que comentaram = autores distintos, não comentários: quem
+ * comenta três vezes (incluindo respostas) continua sendo um vizinho.
+ * Autor sem id não vira vizinho inventado.
+ */
+function countDistinctCommenters(comments: CommunityComment[]): number {
+  const authors = new Set<string>();
+  visitComments(comments, (comment) => {
+    const authorProfileId = comment.author_profile_id?.trim();
+    if (authorProfileId) authors.add(authorProfileId);
+  });
+  return authors.size;
+}
+
 export function PostCommentsPanel({
   postId,
   postAuthorId,
@@ -80,6 +94,7 @@ export function PostCommentsPanel({
   const {
     comments,
     loading,
+    error,
     loadingMore,
     hasMore,
     fetchComments,
@@ -102,6 +117,19 @@ export function PostCommentsPanel({
   );
   const [deleteCommentId, setDeleteCommentId] = useState<string | null>(null);
   const [reportCommentId, setReportCommentId] = useState<string | null>(null);
+
+  // O painel é reutilizado ao trocar de post (modal/detalhe sem remontar):
+  // texto, alvo de resposta e diálogos pertencem ao post anterior. Sem este
+  // reset, responder no post B enviava parent_id de comentário do post A e
+  // excluir/denunciar confirmava sobre comentário que nem está na tela.
+  const [composerPostId, setComposerPostId] = useState(postId);
+  if (composerPostId !== postId) {
+    setComposerPostId(postId);
+    setNewComment("");
+    setReplyTo(null);
+    setDeleteCommentId(null);
+    setReportCommentId(null);
+  }
 
   const refreshComments = useCallback(async () => {
     const fetched = await fetchComments();
@@ -158,8 +186,32 @@ export function PostCommentsPanel({
     setReportCommentId(null);
   };
 
-  const list = (
-    <CommentsList
+  const errorBlock = error ? (
+    <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+      <p className="text-sm font-medium text-white">
+        Não foi possível carregar os comentários
+      </p>
+      <p className="text-xs text-white/60">
+        {comments.length > 0
+          ? "Os comentários abaixo podem estar desatualizados."
+          : "Verifique sua conexão e tente de novo."}
+      </p>
+      <button
+        type="button"
+        onClick={() => void refreshComments()}
+        className="rounded-lg border border-white/20 px-4 py-2 text-xs font-bold text-white"
+      >
+        Tentar novamente
+      </button>
+    </div>
+  ) : null;
+
+  const list = error && comments.length === 0 ? (
+    errorBlock
+  ) : (
+    <>
+      {errorBlock}
+      <CommentsList
       comments={comments}
       loading={loading}
       currentUserId={currentUserId ?? activeProfile?.id}
@@ -174,9 +226,10 @@ export function PostCommentsPanel({
         }
         setReplyTo({ id, name });
       }}
-      onDelete={setDeleteCommentId}
-      onReport={setReportCommentId}
-    />
+        onDelete={setDeleteCommentId}
+        onReport={setReportCommentId}
+      />
+    </>
   );
 
   return (
@@ -188,11 +241,20 @@ export function PostCommentsPanel({
           </h3>
           <p className="mt-0.5 text-xs text-white/60">
             {(() => {
-              const n = countComments(comments);
-              if (n === 0) return "Ainda ninguém comentou · seja o primeiro";
-              if (hasMore) return `Mostrando ${n} comentários · há mais`;
-              if (n === 1) return "1 comentário";
-              return `${n} comentários`;
+              const total = countComments(comments);
+              if (error && total === 0)
+                return "Comentários indisponíveis no momento";
+              if (loading && total === 0) return "Carregando comentários…";
+              if (total === 0)
+                return "Ainda ninguém comentou · seja o primeiro";
+              if (hasMore) return `Mostrando ${total} comentários · há mais`;
+              const neighbors = countDistinctCommenters(comments);
+              if (neighbors === 0)
+                return total === 1
+                  ? "1 comentário"
+                  : `${total} comentários`;
+              if (neighbors === 1) return "1 vizinho comentou";
+              return `${neighbors} vizinhos comentaram`;
             })()}
           </p>
         </div>

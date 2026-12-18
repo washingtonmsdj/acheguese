@@ -5,7 +5,9 @@
  */
 
 import { supabase } from "@/integrations/supabase";
+import { profileService } from "@/core/profiles/services/ProfileService";
 import { trackError } from "@/shared/utils/errorTracking";
+import { NIL_UUID } from "@/shared/constants/identity";
 import type {
   Comment,
   CommentsPage,
@@ -52,7 +54,10 @@ function firstProfile(
   return value ?? null;
 }
 
-function toComment(row: CommentReadRow): CommentWithReplies {
+function toComment(
+  row: CommentReadRow,
+  viewerProfileId: string | null,
+): CommentWithReplies {
   const profile = firstProfile(row.profile);
   return {
     id: row.id,
@@ -61,7 +66,15 @@ function toComment(row: CommentReadRow): CommentWithReplies {
     content: row.content,
     parent_id: row.parent_id,
     likes_count: sanitizePostCount(row.likes_count),
-    is_liked: Boolean(row.viewer_likes?.length),
+    // is_liked é do viewer: curtida de qualquer outra pessoa não acende o
+    // estado, e sem perfil resolvido é fail-closed (nunca inventa curtida).
+    is_liked:
+      viewerProfileId !== null &&
+      Boolean(
+        row.viewer_likes?.some(
+          (like) => like.liker_profile_id === viewerProfileId,
+        ),
+      ),
     created_at: row.created_at,
     updated_at: row.updated_at,
     profile: profile
@@ -179,6 +192,19 @@ export async function getCommentsByPost(
   }
 
   try {
+    // Viewer para o is_liked: falha ao resolver o perfil não derruba a
+    // leitura dos comentários — só deixa a curtida fail-closed.
+    let viewerProfileId: string | null = null;
+    try {
+      viewerProfileId = (await profileService.getActiveProfile())?.id ?? null;
+    } catch (profileError) {
+      trackError(profileError as Error, {
+        component: "comments.queries",
+        action: "getCommentsByPost.viewerProfile",
+        metadata: { postId },
+      });
+    }
+
     let query = supabaseTyped
       .from(TABLE)
       .select(
@@ -207,6 +233,12 @@ export async function getCommentsByPost(
 
     // limit + 1: a linha extra só prova que existe página seguinte.
     const { data, error } = await query
+      // Filtra o embed: sem isto o PostgREST devolve TODAS as curtidoras de
+      // cada comentário. Sem viewer, uuid nulo não casa com ninguém.
+      .eq(
+        "viewer_likes.liker_profile_id",
+        viewerProfileId ?? NIL_UUID,
+      )
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .limit(limit + 1);
@@ -216,7 +248,9 @@ export async function getCommentsByPost(
     const pageRows = rows.slice(0, limit);
     const lastRow = pageRows[pageRows.length - 1];
     return {
-      comments: assembleCommentTree(pageRows.map(toComment)),
+      comments: assembleCommentTree(
+        pageRows.map((row) => toComment(row, viewerProfileId)),
+      ),
       nextCursor:
         rows.length > limit && lastRow ? encodeCursor(lastRow) : null,
     };

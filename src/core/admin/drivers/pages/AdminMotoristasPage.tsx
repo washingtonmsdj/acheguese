@@ -9,7 +9,6 @@
 import { useState } from "react";
 import { Loader2, Shield } from "lucide-react";
 import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
-import { RIDE_STATUS } from "@/shared/types/constants";
 import {
   ConfirmationDialog,
   DriverReviewDialog,
@@ -39,7 +38,7 @@ export default function AdminMotoristasPage() {
   const { canModerate, isChecking } = useAdminGuard();
   const { toast } = useToast();
 
-  const [filter, setFilter] = useState<FilterStatus>(RIDE_STATUS.PENDING);
+  const [filter, setFilter] = useState<FilterStatus>("pending");
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("gestao");
   const [selectedDriver, setSelectedDriver] = useState<DriverRequest | null>(null);
@@ -204,7 +203,7 @@ export default function AdminMotoristasPage() {
         />
 
         {filteredDrivers.length === 0 ? (
-          <AdminMotoristasEmptySection filter={filter} />
+          <AdminMotoristasEmptySection filter={filter} search={search} onClearSearch={() => setSearch("")} />
         ) : (
           <AdminMotoristasListSection
             drivers={filteredDrivers}

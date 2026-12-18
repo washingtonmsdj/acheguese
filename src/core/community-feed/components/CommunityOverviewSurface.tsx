@@ -957,12 +957,14 @@ function EmptyCommunityState({
   description,
   ctaHref,
   ctaLabel,
+  onRetry,
 }: {
   icon: React.ElementType;
   title: string;
   description: string;
   ctaHref?: string;
   ctaLabel?: string;
+  onRetry?: () => void;
 }) {
   return (
     <div className="rounded-xl border border-dashed border-territory-border bg-territory-raised px-3 py-4">
@@ -982,6 +984,15 @@ function EmptyCommunityState({
             >
               {ctaLabel}
             </Link>
+          ) : null}
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-3 inline-flex min-h-8 items-center rounded-lg border border-territory-border bg-territory-surface px-3 text-xs font-semibold text-territory-brand transition-colors hover:bg-territory-brand/10"
+            >
+              Tentar novamente
+            </button>
           ) : null}
         </div>
       </div>

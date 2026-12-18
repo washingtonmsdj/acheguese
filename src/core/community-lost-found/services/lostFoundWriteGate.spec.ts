@@ -171,7 +171,7 @@ describe("LostFoundService — escrita julgada antes do insert", () => {
 
   it("post válido grava os valores saneados", async () => {
     const created = await lostFoundService.createPost(validPost);
-    expect(created).not.toBeNull();
+    expect(created.id).toBe(fakePost.id);
     expect(insertCalls).toHaveLength(1);
     expect(insertCalls[0].table).toBe("lost_found_posts");
     const payload = (insertCalls[0].payload as Array<Record<string, unknown>>)[0];
@@ -198,11 +198,9 @@ describe("LostFoundService — escrita julgada antes do insert", () => {
       { data_perdido: "2026-02-30" },
       { location_id: "nao-e-uuid" },
     ]) {
-      const created = await lostFoundService.createPost({
-        ...validPost,
-        ...patch,
-      } as never);
-      expect(created).toBeNull();
+      await expect(
+        lostFoundService.createPost({ ...validPost, ...patch } as never),
+      ).rejects.toThrow();
     }
     expect(insertCalls).toHaveLength(0);
   });
@@ -212,7 +210,7 @@ describe("LostFoundService — escrita julgada antes do insert", () => {
       post_id: fakePost.id,
       conteudo: "  Vi perto da praca  ",
     });
-    expect(created).not.toBeNull();
+    expect(created.id).toBe(fakeComment.id);
     const payload = (insertCalls[0].payload as Array<Record<string, unknown>>)[0];
     expect(payload).toEqual({ post_id: fakePost.id, conteudo: "Vi perto da praca" });
 
@@ -223,7 +221,7 @@ describe("LostFoundService — escrita julgada antes do insert", () => {
       { post_id: "", conteudo: "Vi perto da praca" },
       { post_id: "nao-e-uuid", conteudo: "Vi perto da praca" },
     ]) {
-      expect(await lostFoundService.createComment(input)).toBeNull();
+      await expect(lostFoundService.createComment(input)).rejects.toThrow();
     }
     expect(insertCalls).toHaveLength(0);
   });

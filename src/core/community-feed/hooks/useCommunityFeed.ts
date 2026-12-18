@@ -17,6 +17,8 @@ import type { LocationScope } from "@/core/community-feed/hooks/useFeedFilters";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 import type { TerritoryFilter } from "@/core/location/types";
 import { communityFeedQueryKeys } from "@/core/feed";
+import { PAGINATION } from "@/shared/constants";
+import { useSessionContext } from "@/core/session";
 
 interface UseCommunityFeedOptions {
   locationScope?: LocationScope;
@@ -32,17 +34,32 @@ export function useCommunityFeedSimple(options: UseCommunityFeedOptions = {}) {
   const { locationScope = "city", limit = 20, routeResolved, territoryFilter } = options;
 
   const moduleTerritory = useModuleTerritoryFilter({ routeResolved });
+  const { activeProfile } = useSessionContext();
+  const viewerProfileId = activeProfile?.id ?? null;
   const filter = territoryFilter ?? moduleTerritory.territoryFilter;
   const filterReady = isTerritoryFilterReady(filter);
   const filterKey = territoryFilterKey(filter);
   const queryEnabled = filterReady && options.enabled !== false;
 
+  // Mesmo teto que o getFeed aplica: a chave e o pedido usam o limite
+  // efetivo, para limites que normalizam igual compartilharem o cache e
+  // limites distintos nunca servirem páginas um do outro.
+  const effectiveLimit = Number.isFinite(limit)
+    ? Math.min(50, Math.max(1, Math.trunc(limit)))
+    : PAGINATION.DEFAULT_LIMIT;
+
   const query = useInfiniteQuery({
-    queryKey: communityFeedQueryKeys.list(locationScope, filterKey),
+    queryKey: communityFeedQueryKeys.list(
+      locationScope,
+      filterKey,
+      effectiveLimit,
+      viewerProfileId ?? "anon",
+    ),
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
       const params: FeedParams = {
         cursor: pageParam,
-        limit,
+        limit: effectiveLimit,
+        viewer_profile_id: viewerProfileId,
       };
 
       // Filtro territorial canônico — location ou group
@@ -73,10 +90,22 @@ export function useCommunityFeedSimple(options: UseCommunityFeedOptions = {}) {
     loading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    // Erro ao buscar a proxima pagina nao e erro do feed inteiro: quem ja
+    // tem posts carregados mantem a lista e retoma so a pagina que falhou.
+    isFetchNextPageError: query.isFetchNextPageError,
     hasNextPage: query.hasNextPage ?? false,
     isFetchingNextPage: query.isFetchingNextPage,
     isRefetching: query.isRefetching,
     loadMore: () => {
+      if (
+        query.hasNextPage &&
+        !query.isFetchingNextPage &&
+        !query.isFetchNextPageError
+      ) {
+        query.fetchNextPage();
+      }
+    },
+    retryNextPage: () => {
       if (query.hasNextPage && !query.isFetchingNextPage) {
         query.fetchNextPage();
       }

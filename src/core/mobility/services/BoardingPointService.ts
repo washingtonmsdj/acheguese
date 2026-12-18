@@ -1,5 +1,4 @@
 import { supabase } from "@/integrations/supabase";
-import { logger } from "@/shared/utils/logger";
 import {
   normalizeBoardingPointLimit,
   resolveBoardingPointLocationId,
@@ -68,47 +67,44 @@ async function listRecentPickupLocations(): Promise<ResolvedRecentPickupLocation
 }
 
 export class BoardingPointService {
+  // Erro de leitura PROPAGA (erro != vazio): o painel do passageiro já
+  // tem estado de erro + retry; devolver [] aqui afirmava "nenhum ponto
+  // nesta categoria" numa falha de banco/rede.
   static async listRecentFrequentPoints(limit = 20): Promise<BoardingPointSummary[]> {
-    try {
-      const data = await listRecentPickupLocations();
+    const data = await listRecentPickupLocations();
 
-      const aggregate = new Map<string, { location: ResolvedPickupLocation; ridesCount: number }>();
-      for (const row of data) {
-        const locationId = resolveBoardingPointLocationId(row);
-        if (!locationId) continue;
+    const aggregate = new Map<string, { location: ResolvedPickupLocation; ridesCount: number }>();
+    for (const row of data) {
+      const locationId = resolveBoardingPointLocationId(row);
+      if (!locationId) continue;
 
-        const existing = aggregate.get(locationId);
-        if (existing) {
-          existing.ridesCount += 1;
-        } else {
-          aggregate.set(locationId, {
-            location: row.location,
-            ridesCount: 1,
-          });
-        }
+      const existing = aggregate.get(locationId);
+      if (existing) {
+        existing.ridesCount += 1;
+      } else {
+        aggregate.set(locationId, {
+          location: row.location,
+          ridesCount: 1,
+        });
       }
 
-      return Array.from(aggregate.entries())
-        .map(([id, value]) => {
-          const locationName = value.location.name;
-          const address = value.location.fullName ?? locationName;
-          return {
-            id,
-            name: locationName,
-            description: "Ponto recorrente entre as corridas recentes analisadas",
-            type: classifyLocationType(locationName, value.location.type),
-            address,
-            rides_count: value.ridesCount,
-          } satisfies BoardingPointSummary;
-        })
-        .sort((left, right) => right.rides_count - left.rides_count)
-        .slice(0, normalizeBoardingPointLimit(limit));
-    } catch (error) {
-      // Nunca converter falha em lista vazia: [] afirmaria "nenhum ponto
-      // nesta categoria" e esconderia o estado de erro do painel.
-      logger.error("[BoardingPointService] Unexpected error listing boarding points:", error);
-      throw error;
     }
+
+    return Array.from(aggregate.entries())
+      .map(([id, value]) => {
+        const locationName = value.location.name;
+        const address = value.location.fullName ?? locationName;
+        return {
+          id,
+          name: locationName,
+          description: "Ponto recorrente entre as corridas recentes analisadas",
+          type: classifyLocationType(locationName, value.location.type),
+          address,
+          rides_count: value.ridesCount,
+        } satisfies BoardingPointSummary;
+      })
+      .sort((left, right) => right.rides_count - left.rides_count)
+      .slice(0, normalizeBoardingPointLimit(limit));
   }
 
   static async submitSuggestion(_input: BoardingPointSuggestionInput): Promise<{ accepted: boolean }> {

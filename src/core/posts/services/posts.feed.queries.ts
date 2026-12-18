@@ -10,7 +10,9 @@ import { trackError } from "@/shared/utils/errorTracking";
 import { PAGINATION } from "@/shared/constants";
 import type { FeedParams, FeedResult, Post } from "../types";
 import { PostError } from "../types";
-import { hasTechnicalSeedMarker } from "../utils/publicPostContent";
+import { resolveFeedPage } from "./feedPage";
+import { profileService } from "@/core/profiles/services/ProfileService";
+import { PostEngagementService } from "@/core/engagement/services/PostEngagementService";
 import {
   decodePostFeedCursor,
   encodePostFeedCursor,
@@ -26,8 +28,14 @@ import {
  */
 function toPostError(e: unknown): PostError {
   const details = (e as { details?: { dbCode?: string } })?.details;
-  const message = e instanceof Error ? e.message : "FETCH_FAILED";
-  return new PostError(message, details?.dbCode || "FETCH_FAILED");
+  const code = (e as { code?: string })?.code;
+  const message =
+    e instanceof Error
+      ? e.message
+      : typeof (e as { message?: unknown })?.message === "string"
+        ? (e as { message: string }).message
+        : "FETCH_FAILED";
+  return new PostError(message, details?.dbCode || code || "FETCH_FAILED");
 }
 
 function locationRepository() {
@@ -216,15 +224,12 @@ export async function getFeed(params: FeedParams = {}): Promise<FeedResult> {
       throw new PostError(error.message, error.code || "FETCH_FAILED");
     }
 
-    const rows = (posts ?? []).filter((post) => !hasTechnicalSeedMarker(post.content));
-    const hasMore = rows.length > normalizedLimit;
-    const pageRows = hasMore ? rows.slice(0, normalizedLimit) : rows;
-    // Autor normalizado na fonte (onda 31): sem isto o CommunityFeed caía
-    // sempre em "Morador" sem avatar/selo — a query já trazia o
-    // author_profile, mas ninguém mapeava p/ author_name/author_avatar/
-    // is_verified_resident (busca por autor também morta). Nome público =
-    // display_name ?? name (regra SSOT de Profile.ts, nunca só name).
-    const resultPosts = pageRows.map((post) => {
+    // hasMore/cursor nascem da janela crua: seed removido no cliente
+    // depois do limit não pode encerrar a paginação (onda 338B).
+    const page = resolveFeedPage(posts ?? [], normalizedLimit);
+    // Autor normalizado na fonte (onda 31): nome público =
+    // display_name ?? name (SSOT Profile.ts, nunca só name).
+    const resultPosts = page.posts.map((post) => {
       const authorProfile = post.author_profile as
         | {
             name?: string | null;
@@ -244,16 +249,38 @@ export async function getFeed(params: FeedParams = {}): Promise<FeedResult> {
         is_verified_resident: authorProfile?.verified === true,
       };
     });
-    const nextCursor =
-      hasMore && resultPosts.length > 0
-        ? encodePostFeedCursor({
-            createdAt: resultPosts[resultPosts.length - 1].created_at,
-            id: resultPosts[resultPosts.length - 1].id,
-          })
-        : undefined;
+    const hasMore = page.hasMore;
+    const nextCursor = page.nextCursorRow
+      ? encodePostFeedCursor({
+          createdAt: page.nextCursorRow.created_at,
+          id: page.nextCursorRow.id,
+        })
+      : undefined;
+
+    // Estado do viewer: sem isto todo card nasce "não curtido/não salvo"
+    // e o clique otimista (a partir de false) inverte a ação real no
+    // servidor. Leitura em lote pelo owner de engajamento; falha aqui
+    // propaga (erro ≠ "não curtiu"), anônimo é false explícito.
+    const viewerProfileId =
+      params.viewer_profile_id === undefined
+        ? (await profileService.getActiveProfile())?.id ?? null
+        : params.viewer_profile_id;
+    const pageIds = resultPosts.map((post) => post.id);
+    const [likedIds, savedIds] =
+      viewerProfileId && pageIds.length > 0
+        ? await Promise.all([
+            PostEngagementService.getLikesForPosts(pageIds, viewerProfileId),
+            PostEngagementService.getSavedForPosts(pageIds, viewerProfileId),
+          ])
+        : [new Set<string>(), new Set<string>()];
+    const postsWithViewerState = resultPosts.map((post) => ({
+      ...post,
+      is_liked: likedIds.has(post.id),
+      is_saved: savedIds.has(post.id),
+    }));
 
     return {
-      posts: resultPosts as Post[],
+      posts: postsWithViewerState as Post[],
       nextCursor,
       hasMore,
     };

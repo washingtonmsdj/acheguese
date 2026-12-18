@@ -41,28 +41,38 @@ export class MobilityLocationService extends BaseLocationService {
       return location.id;
     }
 
-    // É distrito — resolve para a cidade pai
+    // Distrito/bairro — resolve para a cidade pai. Fail-closed: o retorno
+    // é sempre um city_id provado ou erro; nunca o id do distrito (que os
+    // consumidores leriam como cidade) nem id de estado/país.
     if (
-      (location.type === LocationType.DISTRICT ||
-        location.type === LocationType.NEIGHBORHOOD) &&
-      location.parent_id
+      location.type === LocationType.DISTRICT ||
+      location.type === LocationType.NEIGHBORHOOD
     ) {
-      try {
-        const output = await this.locationService.getLocationById({
-          id: location.parent_id
-        });
-        const parent = output.location;
-        if (parent && parent.type === LocationType.CITY) {
-          return parent.id;
-        }
-      } catch {
-        // fallback: retorna o próprio id se não conseguir resolver
-        return location.id;
+      if (!location.parent_id) {
+        throw new Error(
+          `MobilityLocationService: ${location.type} ${location.id} sem cidade pai (parent_id ausente)`,
+        );
       }
+      // Erro de leitura propaga: erro ≠ distrito promovido.
+      const output = await this.locationService.getLocationById({
+        id: location.parent_id
+      });
+      const parent = output.location;
+      if (
+        !parent ||
+        parent.id !== location.parent_id ||
+        parent.type !== LocationType.CITY
+      ) {
+        throw new Error(
+          `MobilityLocationService: pai ${location.parent_id} de ${location.id} não é a cidade provada`,
+        );
+      }
+      return parent.id;
     }
 
-    // Para outros tipos (state, country), retorna o id como está
-    return location.id;
+    throw new Error(
+      `MobilityLocationService: localização ativa ${location.type} ${location.id} não é cidade nem distrito promovível`,
+    );
   }
 
   /**

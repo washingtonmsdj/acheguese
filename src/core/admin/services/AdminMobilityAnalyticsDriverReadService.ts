@@ -24,8 +24,11 @@ type AnalyticsDriverDbClient = {
 
 const analyticsDriverDb = supabase as unknown as AnalyticsDriverDbClient;
 
+// Schema gerado: profiles.name é string não anulável;
+// display_name/avatar_url são anuláveis. driver_data.profile_id
+// e is_verified também são não anuláveis.
 type DriverIdentityRelation = {
-  name: string | null;
+  name: string;
   display_name: string | null;
   avatar_url: string | null;
 };
@@ -59,11 +62,50 @@ export interface AdminMobilityAnalyticsDriverDirectoryRow {
   };
 }
 
-function normalizeIdentity(
+function malformed(detail: string): Error {
+  return new Error(
+    `AdminMobilityAnalyticsDriverReadService: leitura malformada (${detail})`,
+  );
+}
+
+function requirePage<TRow>(data: TRow[] | null): TRow[] {
+  // Payload nulo/não-lista sem erro não é "nenhum motorista":
+  // é leitura não comprovada e não pode virar total zero.
+  if (!Array.isArray(data)) throw malformed("payload sem lista de motoristas");
+  return data;
+}
+
+function requireProfileId(value: unknown): string {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw malformed("profile_id ausente");
+  }
+  return value;
+}
+
+function requireIdentity(
   value: AnalyticsDriverDirectoryDbRow["profiles"],
-): DriverIdentityRelation | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value as DriverIdentityRelation | null;
+): DriverIdentityRelation {
+  // profiles!inner: ausência de perfil é malformação, não um
+  // motorista genérico inventado para o ranking.
+  const profile = Array.isArray(value)
+    ? value.length === 1
+      ? value[0]
+      : null
+    : value;
+  if (!profile || typeof profile !== "object") {
+    throw malformed("perfil ausente no diretório");
+  }
+  const { name, display_name: displayName, avatar_url: avatarUrl } = profile;
+  if (typeof name !== "string" || name.trim() === "") {
+    throw malformed("profiles.name ausente");
+  }
+  if (displayName !== null && typeof displayName !== "string") {
+    throw malformed("profiles.display_name malformado");
+  }
+  if (avatarUrl !== null && typeof avatarUrl !== "string") {
+    throw malformed("profiles.avatar_url malformado");
+  }
+  return profile;
 }
 
 /**
@@ -79,6 +121,10 @@ function normalizeIdentity(
  * driver totals, the verification rate and the ranking directory into
  * numbers about an arbitrary subset. An error on any page aborts the
  * read — no partial set is ever returned as if it were the whole set.
+ * Malformed payloads/rows (null page, missing identity, non-boolean
+ * is_verified, duplicate or unrequested driver) also abort: an
+ * unproven read is never reported as zero drivers, an unverified
+ * driver or an invented name.
  */
 export class AdminMobilityAnalyticsDriverReadService {
   static async listMetricRows(): Promise<AdminMobilityAnalyticsDriverMetricRow[]> {
@@ -94,15 +140,21 @@ export class AdminMobilityAnalyticsDriverReadService {
 
         if (error) throw error;
 
-        const page = data ?? [];
+        const page = requirePage(data);
         rows.push(...page);
         if (page.length < ANALYTICS_DRIVER_PAGE_SIZE) break;
       }
 
-      return rows.map((row) => ({
-        id: row.profile_id,
-        is_verified: row.is_verified ?? false,
-      }));
+      const seen = new Set<string>();
+      return rows.map((row) => {
+        const id = requireProfileId(row?.profile_id);
+        if (seen.has(id)) throw malformed("motorista duplicado na métrica");
+        seen.add(id);
+        if (typeof row.is_verified !== "boolean") {
+          throw malformed("is_verified malformado");
+        }
+        return { id, is_verified: row.is_verified };
+      });
     } catch (error) {
       logger.error(
         "AdminMobilityAnalyticsDriverReadService.listMetricRows",
@@ -115,7 +167,10 @@ export class AdminMobilityAnalyticsDriverReadService {
   static async listDirectory(
     profileIds: readonly string[],
   ): Promise<AdminMobilityAnalyticsDriverDirectoryRow[]> {
-    const uniqueProfileIds = [...new Set(profileIds.filter(Boolean))];
+    if (!Array.isArray(profileIds)) throw malformed("ids malformados");
+    // Id malformado não some em silêncio: o ranking pedido seria
+    // outro sem ninguém saber.
+    const uniqueProfileIds = [...new Set(profileIds.map(requireProfileId))];
     if (uniqueProfileIds.length === 0) return [];
 
     try {
@@ -131,21 +186,27 @@ export class AdminMobilityAnalyticsDriverReadService {
 
         if (error) throw error;
 
-        const page = data ?? [];
+        const page = requirePage(data);
         rows.push(...page);
         if (page.length < ANALYTICS_DRIVER_PAGE_SIZE) break;
       }
 
+      const requested = new Set(uniqueProfileIds);
+      const seen = new Set<string>();
       return rows.map((row) => {
-        const profile = normalizeIdentity(row.profiles);
-        const name = profile?.display_name ?? profile?.name ?? "Motorista";
+        const id = requireProfileId(row?.profile_id);
+        if (!requested.has(id)) {
+          throw malformed("motorista não pedido no diretório");
+        }
+        if (seen.has(id)) throw malformed("motorista duplicado no diretório");
+        seen.add(id);
+        const profile = requireIdentity(row.profiles);
+        const displayName = profile.display_name?.trim();
+        const name = displayName ? displayName : profile.name.trim();
         return {
-          id: row.profile_id,
+          id,
           name,
-          profile: {
-            name,
-            avatar_url: profile?.avatar_url ?? null,
-          },
+          profile: { name, avatar_url: profile.avatar_url },
         };
       });
     } catch (error) {

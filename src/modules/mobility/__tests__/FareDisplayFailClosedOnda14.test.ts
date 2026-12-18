@@ -54,7 +54,9 @@ describe("fare display fail-closed (onda 14)", () => {
 
   it("hooks somam/resolvem pelo SSOT", () => {
     const history = read("src/modules/mobility/hooks/useRideHistory.ts");
-    expect(history).toContain("parseFareMoney(ride.final_price) ?? 0");
+    expect(history).toContain("parseFareMoney(ride.final_price)");
+    // Onda 333B: ausencia continua null; ?? 0 inventava R$ 0,00 no card.
+    expect(history).not.toContain("parseFareMoney(ride.final_price) ?? 0");
     expect(history).toContain("sumFareAmounts(");
     expect(history).not.toContain("ride.final_price ?? 0");
 

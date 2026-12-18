@@ -20,6 +20,12 @@ vi.mock("@/core/session", () => ({
   useSessionContext: () => mocks.session,
 }));
 
+vi.mock("@/core/social/services/SocialGroupInteractionsService", () => ({
+  SocialGroupInteractionsService: {
+    getOwnGroupMembership: async () => ({ role: "admin" }),
+  },
+}));
+
 vi.mock("@/core/social/services/GroupService", () => ({
   GroupService: {
     getGroupById: mocks.getGroupById,

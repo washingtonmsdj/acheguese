@@ -48,20 +48,48 @@ import { UserText } from "@/shared/components/UserText";
 import { getInitials } from "./GrupoDetailShared";
 import type { GroupMessageItem } from "./GrupoDetailShared";
 
-export function GrupoDetailChat({
-  groupId,
-  isMember,
-  canPost,
-  canModerate,
-  canReact,
-  canReport,
-}: {
+interface GrupoDetailChatProps {
   groupId: string;
   isMember: boolean;
   canPost: boolean;
   canModerate: boolean;
   canReact: boolean;
   canReport: boolean;
+}
+
+export function GrupoDetailChat(props: GrupoDetailChatProps) {
+  const { activeProfile } = useSessionContext();
+  const contextKey = `${props.groupId}:${activeProfile?.id ?? "anon"}`;
+  // Ref compartilhado entre remontagens: o envio em voo da instância
+  // anterior consulta o contexto vigente antes de toast/limpar composer.
+  const activeContextRef = useRef(contextKey);
+  activeContextRef.current = contextKey;
+  // Estado local (rascunho, resposta, edição, denúncia) pertence a um
+  // grupo e a uma conta: trocar de grupo na mesma rota ou de conta
+  // remonta o chat em vez de vazar o composer para o contexto novo —
+  // sem isso, "salvar edição" no grupo B editava a mensagem do grupo A.
+  return (
+    <GrupoDetailChatInner
+      key={contextKey}
+      contextKey={contextKey}
+      activeContextRef={activeContextRef}
+      {...props}
+    />
+  );
+}
+
+function GrupoDetailChatInner({
+  contextKey,
+  activeContextRef,
+  groupId,
+  isMember,
+  canPost,
+  canModerate,
+  canReact,
+  canReport,
+}: GrupoDetailChatProps & {
+  contextKey: string;
+  activeContextRef: { current: string };
 }) {
   const { user } = useAuth();
   const { activeProfile } = useSessionContext();
@@ -70,6 +98,9 @@ export function GrupoDetailChat({
     isLoading,
     isError,
     refetch,
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    loadOlderMessages,
   } = useGroupMessages(groupId);
   const typedMessages = (messages ?? []) as GroupMessageItem[];
   const [text, setText] = useState("");
@@ -98,12 +129,57 @@ export function GrupoDetailChat({
     setReportMessageId(null);
     setCopiedMessageId(null);
   }, [groupId]);
+  const scrollRestoreRef = useRef<{ height: number; top: number } | null>(
+    null,
+  );
+  const previousTailRef = useRef<{ count: number; lastId: string | null }>({
+    count: 0,
+    lastId: null,
+  });
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    const element = scrollRef.current;
+    const count = messages?.length ?? 0;
+    const lastId = messages?.at(-1)?.id ?? null;
+    const previousTail = previousTailRef.current;
+    previousTailRef.current = { count, lastId };
+    if (!element) return;
+
+    // Histórico anterior entrou no topo: mantém a mensagem que estava
+    // sendo lida na mesma posição, sem pular para o fim.
+    const restore = scrollRestoreRef.current;
+    if (restore) {
+      scrollRestoreRef.current = null;
+      element.scrollTop = element.scrollHeight - restore.height + restore.top;
+      return;
+    }
+
+    // Só desce para o fim na abertura e quando chega mensagem nova;
+    // curtida/edição/exclusão no meio da conversa não roubam a leitura.
+    const isInitialLoad = previousTail.count === 0 && count > 0;
+    const hasNewTailMessage =
+      count > previousTail.count && lastId !== previousTail.lastId;
+    if (isInitialLoad || hasNewTailMessage) {
+      element.scrollTop = element.scrollHeight;
     }
   }, [messages]);
+
+  const handleLoadOlderMessages = async () => {
+    const element = scrollRef.current;
+    if (element) {
+      scrollRestoreRef.current = {
+        height: element.scrollHeight,
+        top: element.scrollTop,
+      };
+    }
+    await loadOlderMessages();
+    // Se nada entrou (erro ou histórico esgotado), o efeito acima não
+    // consumiu a restauração; descarta no próximo frame para ela não
+    // vazar para a próxima mudança da lista.
+    window.requestAnimationFrame(() => {
+      scrollRestoreRef.current = null;
+    });
+  };
 
   useEffect(() => {
     const element = textAreaRef.current;
@@ -145,11 +221,11 @@ export function GrupoDetailChat({
         });
       }
       // Resolveu depois da troca de grupo: não limpa o composer do novo.
-      if (activeGroupIdRef.current !== sendGroupId) return;
+      if (activeContextRef.current !== contextKey) return;
       setText("");
       resetComposerContext();
     } catch {
-      if (activeGroupIdRef.current !== sendGroupId) return;
+      if (activeContextRef.current !== contextKey) return;
       toast.error(
         sendEditingMessageId
           ? "Erro ao atualizar mensagem"
@@ -303,7 +379,7 @@ export function GrupoDetailChat({
         ref={scrollRef}
         className="flex-1 space-y-2 overflow-y-auto px-3 py-2.5 sm:px-4"
       >
-        {isError ? (
+        {isError && typedMessages.length === 0 ? (
           <div
             role="alert"
             className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-6 text-center"
@@ -332,6 +408,45 @@ export function GrupoDetailChat({
             <p className="mt-1 text-xs text-muted-foreground">
               Seja o primeiro a dizer olá!
             </p>
+          </div>
+        ) : isError ? (
+          <div
+            className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2"
+            role="alert"
+          >
+            <p className="text-xs text-muted-foreground">
+              Não foi possível atualizar as mensagens; exibindo as últimas
+              carregadas.
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : null}
+
+        {!isError && hasOlderMessages ? (
+          <div className="flex flex-col items-center gap-1 py-2">
+            <p className="text-center text-[11px] text-muted-foreground">
+              Você está vendo as mensagens mais recentes. Há mensagens
+              anteriores neste grupo.
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleLoadOlderMessages()}
+              disabled={isLoadingOlderMessages}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {isLoadingOlderMessages ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : null}
+              {isLoadingOlderMessages
+                ? "Carregando mensagens anteriores..."
+                : "Carregar mensagens anteriores"}
+            </button>
           </div>
         ) : null}
 

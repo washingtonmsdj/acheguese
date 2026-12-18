@@ -118,10 +118,15 @@ export class GroupService {
   static async getGroupMembers(
     groupId: string,
     limit = 50,
+    offset = 0,
   ): Promise<GroupMemberDetail[]> {
     try {
       // Canonical group interaction owner.
-      const members = await SocialGroupInteractionsService.getGroupMembers(groupId);
+      const members = await SocialGroupInteractionsService.getGroupMembers(
+        groupId,
+        limit,
+        offset,
+      );
 
       // Converter para o formato esperado pelo GroupService
       return members.slice(0, limit).map((m) => ({

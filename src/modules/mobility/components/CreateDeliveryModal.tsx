@@ -8,7 +8,7 @@
  *   e emitida pelo servidor no submit.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -75,10 +75,52 @@ const packageSizeOptions: { value: PackageSize; label: string; desc: string }[] 
 function toNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
-    const parsed = Number(value);
+    // Number("") === 0 e Number("0x10") === 16 inventariam coordenada a
+    // partir de metadata em branco/hex: so decimal explicito vale.
+    const trimmed = value.trim();
+    // Decimal explícito sem regex aninhada (security/detect-unsafe-regex).
+    const unsigned = trimmed.startsWith("-") ? trimmed.slice(1) : trimmed;
+    const [integerPart, fractionPart, ...extraParts] = unsigned.split(".");
+    const isDigits = (part: string | undefined): boolean =>
+      part !== undefined &&
+      part.length > 0 &&
+      [...part].every((char) => char >= "0" && char <= "9");
+    if (
+      extraParts.length > 0 ||
+      !isDigits(integerPart) ||
+      (fractionPart !== undefined && !isDigits(fractionPart))
+    ) {
+      return null;
+    }
+    const parsed = Number(trimmed);
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
+}
+
+// Coordenada so vale provada: finita, dentro do WGS84 e nunca 0,0
+// (sentinela de "sem posicao", nao um ponto de coleta/entrega real).
+function isValidCoords(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
+function isValidPickup(point: PickupPoint | null | undefined): point is PickupPoint {
+  return (
+    !!point &&
+    typeof point.locationId === "string" &&
+    point.locationId.trim().length > 0 &&
+    typeof point.label === "string" &&
+    point.label.trim().length > 0 &&
+    isValidCoords(point.lat, point.lng)
+  );
 }
 
 function extractCoordsFromMetadata(metadata: Record<string, unknown> | null | undefined): {
@@ -140,9 +182,31 @@ export function CreateDeliveryModal({
   const [paymentMethod, setPaymentMethod] = useState<"pix" | "dinheiro">("pix");
   const [submitting, setSubmitting] = useState(false);
   const [resolvingPickup, setResolvingPickup] = useState(false);
-  const [resolvedPickup, setResolvedPickup] = useState<PickupPoint | null>(null);
+  // Coleta resolvida amarrada a fonte (sourceType|sourceId): trocar de
+  // perfil/empresa nao pode reaproveitar o ponto da fonte anterior, e
+  // fechar o modal descarta a resolucao (reabrir resolve de novo, com
+  // GPS fresco no passageiro, em vez de coleta velha em silencio).
+  const pickupKey = `${sourceType}|${sourceId ?? ""}`;
+  const [resolvedPickup, setResolvedPickup] = useState<{
+    key: string;
+    point: PickupPoint;
+  } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Guarda sincrona: o estado `submitting` so desabilita apos o render;
+  // duplo clique/Enter no mesmo tick duplicaria enderecos e entrega.
+  const submittingRef = useRef(false);
+  // Tokens de corrida: so a resolucao mais recente de coleta/destino
+  // pode escrever estado; resultado tardio nao sobrescreve escolha nova.
+  const pickupRequestRef = useRef(0);
+  const dropoffRequestRef = useRef(0);
 
-  const effectivePickup = defaultPickup ?? resolvedPickup;
+  const effectivePickup = defaultPickup
+    ? isValidPickup(defaultPickup)
+      ? defaultPickup
+      : null
+    : resolvedPickup?.key === pickupKey && isValidPickup(resolvedPickup.point)
+      ? resolvedPickup.point
+      : null;
 
   const resolvePassengerPickup = useCallback(async (): Promise<PickupPoint | null> => {
     const geolocation = await GeolocationService.getCurrentLocation({
@@ -156,6 +220,7 @@ export function CreateDeliveryModal({
 
     const lat = geolocation.coords.latitude;
     const lng = geolocation.coords.longitude;
+    if (!isValidCoords(lat, lng)) return null;
     const reverse = await geocodingService.reverseGeocode(lat, lng);
     if (!reverse) return null;
 
@@ -172,17 +237,30 @@ export function CreateDeliveryModal({
 
   const resolvePickupPoint = useCallback(async () => {
     if (defaultPickup) {
-      setResolvedPickup(defaultPickup);
+      setResolvedPickup(
+        isValidPickup(defaultPickup)
+          ? { key: pickupKey, point: defaultPickup }
+          : null,
+      );
       return;
     }
+
+    const requestId = ++pickupRequestRef.current;
+    const isCurrent = () => pickupRequestRef.current === requestId;
+    const applyPickup = (point: PickupPoint | null) => {
+      if (!isCurrent()) return;
+      setResolvedPickup(
+        point && isValidPickup(point) ? { key: pickupKey, point } : null,
+      );
+    };
 
     setResolvingPickup(true);
 
     try {
       if (sourceType === "passenger" && !sourceId) {
         const passengerPickup = await resolvePassengerPickup();
-        setResolvedPickup(passengerPickup);
-        if (!passengerPickup) {
+        applyPickup(passengerPickup);
+        if (!passengerPickup && isCurrent()) {
           toast.error(
             "Nao foi possivel reconciliar sua localizacao atual com um territorio atendido.",
           );
@@ -224,7 +302,7 @@ export function CreateDeliveryModal({
       }
 
       if (!locationId) {
-        setResolvedPickup(null);
+        applyPickup(null);
         return;
       }
 
@@ -271,12 +349,12 @@ export function CreateDeliveryModal({
         }
       }
 
-      if (lat === null || lng === null) {
-        setResolvedPickup(null);
+      if (lat === null || lng === null || !isValidCoords(lat, lng)) {
+        applyPickup(null);
         return;
       }
 
-      setResolvedPickup({
+      applyPickup({
         locationId,
         lat,
         lng,
@@ -284,59 +362,91 @@ export function CreateDeliveryModal({
       });
     } catch (error) {
       logger.error("CreateDeliveryModal.resolvePickupPoint", error as Error);
-      setResolvedPickup(null);
+      applyPickup(null);
     } finally {
-      setResolvingPickup(false);
+      if (isCurrent()) setResolvingPickup(false);
     }
   }, [
     activeLocation,
     businessName,
     defaultPickup,
+    pickupKey,
     resolvePassengerPickup,
     sourceId,
     sourceType,
   ]);
 
   useEffect(() => {
-    if (!modalOpen) return;
-    if (defaultPickup) {
-      setResolvedPickup(defaultPickup);
+    if (!modalOpen) {
+      // Fechar descarta coleta resolvida e invalida resolucoes em voo:
+      // reabrir (talvez em outro lugar/fonte) resolve do zero.
+      pickupRequestRef.current += 1;
+      dropoffRequestRef.current += 1;
+      if (!defaultPickup && resolvedPickup !== null) setResolvedPickup(null);
       return;
     }
-    if (resolvedPickup) return;
+    if (defaultPickup) {
+      // Guarda de identidade: sem ela o efeito (dep resolvedPickup)
+      // setaria objeto novo a cada render, em loop.
+      if (isValidPickup(defaultPickup)) {
+        if (
+          resolvedPickup?.key !== pickupKey ||
+          resolvedPickup.point !== defaultPickup
+        ) {
+          setResolvedPickup({ key: pickupKey, point: defaultPickup });
+        }
+      } else if (resolvedPickup !== null) {
+        setResolvedPickup(null);
+      }
+      return;
+    }
+    if (resolvedPickup?.key === pickupKey) return;
     void resolvePickupPoint();
-  }, [defaultPickup, modalOpen, resolvePickupPoint, resolvedPickup]);
+  }, [defaultPickup, modalOpen, pickupKey, resolvePickupPoint, resolvedPickup]);
 
   const resolveDropoffByText = async (text: string) => {
     if (!text.trim()) return;
 
+    const requestId = ++dropoffRequestRef.current;
+    const isCurrent = () => dropoffRequestRef.current === requestId;
     setGeocodingDropoff(true);
     try {
       const results = await geocodingService.geocode(text);
+      if (!isCurrent()) return;
       if (!results || results.length === 0) {
         toast.error("Endereco nao encontrado. Tente ser mais especifico.");
         return;
       }
 
       const bestMatch = results.find((result) => result.locationId) ?? results[0];
+      if (!isValidCoords(bestMatch.latitude, bestMatch.longitude)) {
+        setDropoffCoords(null);
+        setDropoffLocationId("");
+        toast.error("Endereco sem localizacao valida. Tente ser mais especifico.");
+        return;
+      }
       setDropoffText(bestMatch.displayName);
       setDropoffCoords({ latitude: bestMatch.latitude, longitude: bestMatch.longitude });
 
-      const locationId = geocodingService.extractLocationInfo(bestMatch).locationId ?? "";
+      const locationId =
+        geocodingService.extractLocationInfo(bestMatch).locationId?.trim() ?? "";
       setDropoffLocationId(locationId);
 
       if (!locationId) {
         toast.error("Endereco fora da cobertura territorial atendida.");
       }
     } catch (error) {
+      if (!isCurrent()) return;
       logger.warn("CreateDeliveryModal.resolveDropoffByText", error);
       toast.error("Falha ao validar endereco de entrega.");
     } finally {
-      setGeocodingDropoff(false);
+      if (isCurrent()) setGeocodingDropoff(false);
     }
   };
 
   const captureDropoffGps = async () => {
+    const requestId = ++dropoffRequestRef.current;
+    const isCurrent = () => dropoffRequestRef.current === requestId;
     setLoadingDropoffGps(true);
     try {
       const geolocation = await GeolocationService.getCurrentLocation({
@@ -350,28 +460,40 @@ export function CreateDeliveryModal({
 
       const latitude = geolocation.coords.latitude;
       const longitude = geolocation.coords.longitude;
+      if (!isCurrent()) return;
+      if (!isValidCoords(latitude, longitude)) {
+        setDropoffCoords(null);
+        setDropoffLocationId("");
+        toast.error("Nao foi possivel obter uma localizacao valida.");
+        return;
+      }
       setDropoffCoords({ latitude, longitude });
 
       const result = await geocodingService.reverseGeocode(latitude, longitude);
+      if (!isCurrent()) return;
       if (!result) {
         toast.error("Nao foi possivel resolver endereco para a localizacao atual.");
+        setDropoffCoords(null);
         setDropoffLocationId("");
         return;
       }
 
       setDropoffText(geocodingService.formatCompactAddress(result));
-      const locationId = geocodingService.extractLocationInfo(result).locationId ?? "";
+      const locationId =
+        geocodingService.extractLocationInfo(result).locationId?.trim() ?? "";
       setDropoffLocationId(locationId);
-
       if (!locationId) {
+        setDropoffCoords(null);
         toast.error("Localizacao fora da cobertura territorial atendida.");
       }
     } catch (error) {
+      if (!isCurrent()) return;
       logger.debug("CreateDeliveryModal.captureDropoffGps", error);
       toast.error("Nao foi possivel obter sua localizacao.");
+      setDropoffCoords(null);
       setDropoffLocationId("");
     } finally {
-      setLoadingDropoffGps(false);
+      if (isCurrent()) setLoadingDropoffGps(false);
     }
   };
 
@@ -385,11 +507,13 @@ export function CreateDeliveryModal({
     setPackageDescription("");
     setDeliveryNotes("");
     setPaymentMethod("pix");
+    setSubmitError(null);
     if (!defaultPickup) setResolvedPickup(null);
   }, [defaultPickup]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current) return;
 
     if (!effectivePickup) {
       toast.error(
@@ -410,7 +534,9 @@ export function CreateDeliveryModal({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       let pickupAddressId = effectivePickup.addressId;
 
@@ -424,6 +550,9 @@ export function CreateDeliveryModal({
           geocoding_source: sourceType === "passenger" ? "gps" : "manual",
         });
         pickupAddressId = pickupAddr.id;
+      }
+      if (!pickupAddressId?.trim()) {
+        throw new Error("Endereco de coleta nao foi registrado.");
       }
 
       const dropoffAddr = await addressService.createAddress({
@@ -456,15 +585,34 @@ export function CreateDeliveryModal({
         paymentMethod,
       };
 
+      if (!dropoffAddr.id?.trim()) {
+        throw new Error("Endereco de entrega nao foi registrado.");
+      }
+
       const result = await submitDelivery(data);
-      if (result.success) {
+      // Sucesso so provado: "false"/truthy fora do contrato nao fecha o
+      // modal nem apaga o formulario; falha aparece (erro != silencio)
+      // e o que foi digitado fica para corrigir e reenviar.
+      if (result?.success === true) {
         setModalOpen(false);
         resetForm();
+      } else {
+        setSubmitError(
+          typeof result?.error === "string" && result.error.trim()
+            ? result.error.trim()
+            : "Nao foi possivel solicitar a entrega. Tente novamente.",
+        );
       }
     } catch (error) {
       logger.error("CreateDeliveryModal.handleSubmit", error);
-      toast.error(getFriendlyErrorMessage(error, "Erro ao solicitar entrega. Tente novamente."));
+      const message = getFriendlyErrorMessage(
+        error,
+        "Erro ao solicitar entrega. Tente novamente.",
+      );
+      setSubmitError(message);
+      toast.error(message);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -562,6 +710,11 @@ export function CreateDeliveryModal({
               <Input
                 value={dropoffText}
                 onChange={(event) => {
+                  // Editar invalida geocode/GPS em voo: a ultima escolha
+                  // do usuario vence, nao o resultado tardio.
+                  dropoffRequestRef.current += 1;
+                  setGeocodingDropoff(false);
+                  setLoadingDropoffGps(false);
                   setDropoffText(event.target.value);
                   setDropoffCoords(null);
                   setDropoffLocationId("");
@@ -589,6 +742,9 @@ export function CreateDeliveryModal({
                   <button
                     type="button"
                     onClick={() => {
+                      dropoffRequestRef.current += 1;
+                      setGeocodingDropoff(false);
+                      setLoadingDropoffGps(false);
                       setDropoffText("");
                       setDropoffCoords(null);
                       setDropoffLocationId("");
@@ -697,6 +853,15 @@ export function CreateDeliveryModal({
           <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
             O valor nao e definido neste formulario. A cotacao comercial oficial e calculada e validada pelo servidor no momento da solicitacao.
           </div>
+
+          {submitError ? (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs"
+            >
+              {submitError}
+            </div>
+          ) : null}
 
           <div className="flex gap-3 pt-1">
             <Button

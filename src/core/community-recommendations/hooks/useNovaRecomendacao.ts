@@ -98,7 +98,6 @@ export function useNovaRecomendacao({
       };
 
       const newQuestion = await CommunityQAService.createQuestion(questionInput);
-      if (!newQuestion) throw new Error("Failed to create question");
 
       toast({ title: "Pergunta publicada!" });
       navigate(appUrls.community.recommendationDetail(newQuestion.id));

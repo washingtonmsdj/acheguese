@@ -3,7 +3,12 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { PostType } from "@/core/posts/types.ts";
+import {
+  MEDIA_IMAGE_SOURCE_MIME_TYPES,
+  MEDIA_PRESET_CLIENT_CONFIG,
+} from "@/core/media/config/mediaPresets";
 import { POST_LIMITS } from "@/shared/constants/socialContent";
 
 export function useCreatePostForm() {
@@ -36,16 +41,65 @@ export function useCreatePostForm() {
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const availableSlots = POST_LIMITS.MAX_IMAGES - imageFiles.length;
-    const files = Array.from(e.target.files || [])
-      .filter((file) => file.type.startsWith("image/"))
-      .slice(0, availableSlots);
-    if (files.length === 0) return;
-
-    const newImages = files.map((file) => URL.createObjectURL(file));
-    setImageFiles((current) => [...current, ...files]);
-    setImages((current) => [...current, ...newImages]);
+    const selected = Array.from(e.target.files || []);
+    // Limpar sempre: sem isso, selecionar o mesmo arquivo de novo (ex.:
+    // depois de uma rejeição) não dispara change e o clique parece morto.
     e.target.value = "";
+    if (selected.length === 0) return;
+
+    // Mesma allowlist/teto que o upload impõe (MediaService, preset
+    // post_image): rejeitar na seleção, com motivo, em vez de mostrar
+    // preview de arquivo que só falha ao publicar — ou descartar em
+    // silêncio o que passa do limite.
+    const maxSourceBytes =
+      MEDIA_PRESET_CLIENT_CONFIG.post_image.maxSourceBytes;
+    const availableSlots = Math.max(
+      0,
+      POST_LIMITS.MAX_IMAGES - imageFiles.length,
+    );
+    const accepted: File[] = [];
+    let rejectedFormat = 0;
+    let rejectedSize = 0;
+    let rejectedOverflow = 0;
+    for (const file of selected) {
+      if (
+        !MEDIA_IMAGE_SOURCE_MIME_TYPES.some((type) => type === file.type)
+      ) {
+        rejectedFormat += 1;
+      } else if (file.size > maxSourceBytes) {
+        rejectedSize += 1;
+      } else if (accepted.length >= availableSlots) {
+        rejectedOverflow += 1;
+      } else {
+        accepted.push(file);
+      }
+    }
+
+    const reasons: string[] = [];
+    if (rejectedFormat > 0) {
+      reasons.push(
+        `${rejectedFormat} em formato não aceito (use JPG, PNG, WebP ou GIF)`,
+      );
+    }
+    if (rejectedSize > 0) {
+      const maxMegabytes = Math.round(maxSourceBytes / (1024 * 1024));
+      reasons.push(
+        `${rejectedSize} acima do tamanho máximo de ${maxMegabytes} MB por imagem`,
+      );
+    }
+    if (rejectedOverflow > 0) {
+      reasons.push(
+        `${rejectedOverflow} além do limite de ${POST_LIMITS.MAX_IMAGES} imagens por publicação`,
+      );
+    }
+    if (reasons.length > 0) {
+      toast.error(`Imagem(ns) não adicionada(s): ${reasons.join("; ")}.`);
+    }
+    if (accepted.length === 0) return;
+
+    const newImages = accepted.map((file) => URL.createObjectURL(file));
+    setImageFiles((current) => [...current, ...accepted]);
+    setImages((current) => [...current, ...newImages]);
   };
 
   const handleRemoveImage = (index: number) => {
