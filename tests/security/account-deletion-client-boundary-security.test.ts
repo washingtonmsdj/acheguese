@@ -90,9 +90,8 @@ describe("LGPD pending deletion client boundary", () => {
     expect(privacyPage).toContain(
       "Tentar voltar para Minha conta",
     );
-    expect(privacyPage).toContain(
-      "navigate(ACCOUNT_PATHS.home, { replace: true })",
-    );
+    expect(privacyPage).toContain("handleRecheckAccountState");
+    expect(privacyPage).toContain("safeReturnTo(routeState?.returnTo) ?? ACCOUNT_PATHS.home");
   });
 
   it("keeps only the privacy recovery surface outside the deletion-status gate", () => {

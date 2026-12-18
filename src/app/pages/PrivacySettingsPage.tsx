@@ -64,6 +64,20 @@ type UserConsent = UserConsentRecord;
 interface PrivacyLocationState {
   accountStateUnavailable?: boolean;
   restrictedByAccountDeletion?: boolean;
+  returnTo?: string;
+}
+
+const RESTRICTED_DELETION_STATUSES = new Set([
+  "scheduled",
+  "processing",
+  "failed",
+  "completed",
+]);
+
+function safeReturnTo(value: string | undefined): string | null {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  if (value === ACCOUNT_PATHS.privacy) return null;
+  return value;
 }
 
 const CONSENT_LABELS: Readonly<Record<string, string>> = {
@@ -270,6 +284,7 @@ export default function PrivacySettingsPage() {
   const [deleteAcknowledged, setDeleteAcknowledged] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cancellingDeletion, setCancellingDeletion] = useState(false);
+  const [recheckingAccountState, setRecheckingAccountState] = useState(false);
 
   const exportView = location.hash === "#exportar";
   const historyView = location.hash === "#historico";
@@ -393,6 +408,26 @@ export default function PrivacySettingsPage() {
     }
   };
 
+  // Recuperação do bloqueio fail-closed: reconfirma o estado NESTA página e
+  // só volta ao destino pretendido com status confirmado e não restrito.
+  // Erro ou restrição mantém o usuário aqui (sem loop cego home→privacidade
+  // e sem liberar área protegida sem a autoridade responder).
+  const handleRecheckAccountState = async () => {
+    if (recheckingAccountState) return;
+    setRecheckingAccountState(true);
+    try {
+      const result = await refetchDeletionStatus();
+      const status = result.data?.status;
+      if (result.isSuccess && !(status && RESTRICTED_DELETION_STATUSES.has(status))) {
+        navigate(safeReturnTo(routeState?.returnTo) ?? ACCOUNT_PATHS.home, {
+          replace: true,
+        });
+      }
+    } finally {
+      setRecheckingAccountState(false);
+    }
+  };
+
   const scheduled = deletionStatus?.status === "scheduled";
   const scheduledDate = formatDeletionDate(deletionStatus?.scheduled_purge_at);
 
@@ -513,9 +548,15 @@ export default function PrivacySettingsPage() {
                   type="button"
                   variant="outline"
                   className="mt-3 min-h-10 border-warning/40 bg-transparent"
-                  onClick={() => navigate(ACCOUNT_PATHS.home, { replace: true })}
+                  disabled={recheckingAccountState}
+                  onClick={() => void handleRecheckAccountState()}
                 >
-                  Tentar voltar para Minha conta
+                  {recheckingAccountState ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  {recheckingAccountState
+                    ? "Confirmando o estado da conta..."
+                    : "Tentar voltar para Minha conta"}
                 </Button>
               </div>
             </div>

@@ -23,10 +23,14 @@ export const TIMEOUTS = {
   USER_LOCATION: 10000,
 
   /**
-   * Limite da leitura fail-closed que decide acesso a rotas protegidas
-   * enquanto existe uma possível exclusão de conta (10 segundos).
+   * Limite por tentativa da leitura fail-closed que decide acesso a rotas
+   * protegidas enquanto existe uma possível exclusão de conta (5 segundos;
+   * a RPC tem statement_timeout de 2s, então 5s já cobre rede lenta sem
+   * prender o gate — com as retentativas limitadas do ProtectedRoute, uma
+   * falha transitória se resolve ou falha fechado em ~17s, nunca em espera
+   * indefinida nem em liberação sem confirmação da autoridade).
    */
-  PRIVACY_ACCESS_GATE: 10000,
+  PRIVACY_ACCESS_GATE: 5000,
   
   /** Timeout para geolocalização por IP (5 segundos) */
   IP_GEOLOCATION: 5000,

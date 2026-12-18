@@ -33,7 +33,7 @@ function ProtectedContent({ children }: { children?: ReactNode }) {
 
 const PRIVACY_ACCOUNT_PATH = "/conta/privacidade";
 const MESSAGING_INBOX_PATH = messagingRoutes.inbox();
-const PRIVACY_ACCESS_GATE_RETRIES = 1;
+const PRIVACY_ACCESS_GATE_RETRIES = 2;
 const RESTRICTED_DELETION_STATUSES = new Set([
   "scheduled",
   "processing",
@@ -70,9 +70,11 @@ function AccessLoading({
  * Accounts with a pending deletion lifecycle may remain authenticated only to
  * reach the privacy recovery surface. Every other protected route waits for a
  * fresh status response and fails closed when that authority is unavailable.
- * One bounded recheck prevents a single transient transport failure from being
- * mistaken for authoritative unavailability; a repeated failure still takes
- * the same fail-closed privacy route.
+ * Bounded rechecks prevent a transient transport failure from being mistaken
+ * for authoritative unavailability; repeated failure still takes the same
+ * fail-closed privacy route, carrying the intended destination so the
+ * recovery surface can return the user there only after a fresh confirmed
+ * status — never by blindly re-entering this gate.
  * Database access is independently enforced by RLS and the server-side
  * operational-account boundaries.
  */
@@ -97,6 +99,7 @@ export function ProtectedRoute({
     queryFn: () => PrivacySettingsService.getDeletionStatus(user!.id),
     enabled: Boolean(user?.id) && !isLoading && !isPrivacySurface,
     retry: PRIVACY_ACCESS_GATE_RETRIES,
+    retryDelay: (attemptIndex) => 500 * (attemptIndex + 1),
     staleTime: 0,
     refetchOnMount: "always",
   });
@@ -138,7 +141,7 @@ export function ProtectedRoute({
       <Navigate
         to={PRIVACY_ACCOUNT_PATH}
         replace
-        state={{ accountStateUnavailable: true }}
+        state={{ accountStateUnavailable: true, returnTo: redirectPath }}
       />
     );
   }
