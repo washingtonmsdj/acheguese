@@ -48,7 +48,12 @@ export function TerritoryModeSelector({
   const routerLocation = useRouterLocation();
   const { homeDistrict, homeCity, hasHome } = useUserTerritory();
   const { activeLocation, territoryMode, setTerritoryMode } = useActiveTerritory();
-  const { data: selectorTerritories = [] } = useSelectorTerritories();
+  const {
+    data: selectorTerritories = [],
+    isLoading: isLoadingTerritories,
+    isError: isTerritoriesError,
+    refetch: refetchTerritories,
+  } = useSelectorTerritories();
   const formattedLabel = useFormattedTerritoryLabel();
   const urls = useFriendlyModuleUrls();
 
@@ -357,6 +362,32 @@ export function TerritoryModeSelector({
         </div>
 
         <ScrollArea className="flex-1 max-h-[60vh]">
+          {/* Erro/carregamento da lista de territórios: erro ≠ vazio.
+              Sem isto, falha da query virava seletor vazio silencioso e a
+              busca afirmava "nenhum resultado" sem dado carregado. */}
+          {isTerritoriesError && (
+            <div role="alert" className="px-4 py-6 text-center space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível carregar os territórios.
+              </p>
+              <button
+                type="button"
+                onClick={() => void refetchTerritories()}
+                className="text-sm font-semibold text-primary hover:underline"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          )}
+
+          {!isTerritoriesError && isLoadingTerritories && (
+            <div role="status" className="px-4 py-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                Carregando territórios…
+              </p>
+            </div>
+          )}
+
           {/* Resultados de Busca */}
           {searchQuery && searchResults && (
             <div className="px-3 pb-4 space-y-2">
@@ -374,7 +405,7 @@ export function TerritoryModeSelector({
                     />
                   ))}
                 </>
-              ) : (
+              ) : isLoadingTerritories || isTerritoriesError ? null : (
                 <div className="py-8 text-center">
                   <p className="text-sm text-muted-foreground">
                     Nenhum resultado para "{searchQuery}"
@@ -411,6 +442,20 @@ export function TerritoryModeSelector({
               </div>
             </div>
           )}
+
+          {/* Vazio comprovado: sucesso sem territórios para explorar. */}
+          {!searchQuery &&
+            !isLoadingTerritories &&
+            !isTerritoriesError &&
+            availableTerritories.length === 0 && (
+              <div className="px-4 py-8 text-center">
+                <p className="text-sm text-muted-foreground">
+                  {hasHome
+                    ? 'Nenhum outro território disponível no momento.'
+                    : 'Nenhum território disponível no momento.'}
+                </p>
+              </div>
+            )}
         </ScrollArea>
       </DialogContent>
     </Dialog>

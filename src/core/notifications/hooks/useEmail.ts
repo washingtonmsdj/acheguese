@@ -12,7 +12,7 @@
  * a página não zera a espera nem libera tentativa antes da janela abrir.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   EmailService,
@@ -41,12 +41,20 @@ export function useEmail(userId?: string) {
     staleTime: 1000 * 60 * 5,
   });
 
-  const [retryDeadlineMs, setRetryDeadlineMs] = useState<number | null>(() =>
-    readRetryDeadline(RETRY_CHANNEL, userId),
-  );
+  // O prazo carrega o dono junto do valor: prazo de outra conta nunca
+  // aparece na tela nem é limpo como se fosse da conta ativa.
+  const [retryDeadline, setRetryDeadline] = useState<{
+    ownerProfileId: string | undefined;
+    deadlineMs: number | null;
+  }>(() => ({
+    ownerProfileId: userId,
+    deadlineMs: readRetryDeadline(RETRY_CHANNEL, userId),
+  }));
   const [retryNowMs, setRetryNowMs] = useState(() => Date.now());
+  const activeUserIdRef = useRef(userId);
+  activeUserIdRef.current = userId;
   const retryCountdownSeconds = retryCountdownRemaining(
-    retryDeadlineMs,
+    retryDeadline.ownerProfileId === userId ? retryDeadline.deadlineMs : null,
     retryNowMs,
   );
   const isRetryCoolingDown = retryCountdownSeconds > 0;
@@ -55,23 +63,33 @@ export function useEmail(userId?: string) {
   // herda a espera da anterior.
   useEffect(() => {
     setRetryNowMs(Date.now());
-    setRetryDeadlineMs(readRetryDeadline(RETRY_CHANNEL, userId));
+    setRetryDeadline({
+      ownerProfileId: userId,
+      deadlineMs: readRetryDeadline(RETRY_CHANNEL, userId),
+    });
   }, [userId]);
 
   useEffect(() => {
     if (!isRetryCoolingDown) {
-      if (retryDeadlineMs !== null) {
-        setRetryDeadlineMs(null);
+      if (
+        retryDeadline.deadlineMs !== null &&
+        retryDeadline.ownerProfileId === userId
+      ) {
+        setRetryDeadline({ ownerProfileId: userId, deadlineMs: null });
         clearRetryDeadline(RETRY_CHANNEL, userId);
       }
       return;
     }
     const timer = window.setInterval(() => setRetryNowMs(Date.now()), 500);
     return () => window.clearInterval(timer);
-  }, [isRetryCoolingDown, retryDeadlineMs, userId]);
+  }, [isRetryCoolingDown, retryDeadline, userId]);
 
+  // Quem enviou é o dono do prazo: persiste sempre para ele, mas a
+  // contagem só liga na tela se ele ainda for a conta ativa. Sem isso, um
+  // 429 em voo da conta anterior travava a tela da conta nova (e o prazo
+  // salvo dela era apagado quando a espera alheia expirava).
   const registerRetry = useCallback(
-    (error: unknown): boolean => {
+    (ownerProfileId: string, error: unknown): boolean => {
       if (
         error instanceof EmailDeliveryError &&
         error.retryAfterSeconds !== null &&
@@ -79,25 +97,27 @@ export function useEmail(userId?: string) {
       ) {
         const nowMs = Date.now();
         const deadlineMs = nowMs + error.retryAfterSeconds * 1000;
-        setRetryNowMs(nowMs);
-        setRetryDeadlineMs(deadlineMs);
-        writeRetryDeadline(RETRY_CHANNEL, userId, deadlineMs, nowMs);
+        writeRetryDeadline(RETRY_CHANNEL, ownerProfileId, deadlineMs, nowMs);
+        if (activeUserIdRef.current === ownerProfileId) {
+          setRetryNowMs(nowMs);
+          setRetryDeadline({ ownerProfileId: ownerProfileId, deadlineMs });
+        }
         return true;
       }
       return false;
     },
-    [userId],
+    [],
   );
 
   const withRetryCountdown = useCallback(
-    <Args extends unknown[]>(
+    <Args extends [string, ...unknown[]]>(
       send: (...args: Args) => Promise<void>,
     ): ((...args: Args) => Promise<void>) =>
       async (...args: Args) => {
         try {
           await send(...args);
         } catch (error) {
-          registerRetry(error);
+          registerRetry(args[0], error);
           throw error;
         }
       },

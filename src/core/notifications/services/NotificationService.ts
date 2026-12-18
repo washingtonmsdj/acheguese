@@ -75,7 +75,14 @@ export class NotificationService {
       throw error;
     }
 
-    return (data ?? []).map(normalizeNotificationRow);
+    // Payload nulo nao e caixa vazia: select legitimo devolve [];
+    // null sem erro e resposta invalida e sobe como erro (onda 292B).
+    if (!data) {
+      const invalid = new Error("Resposta inválida ao carregar notificações");
+      logger.error("Error fetching notifications:", invalid);
+      throw invalid;
+    }
+    return data.map(normalizeNotificationRow);
   }
 
   static async markAsRead(notificationId: string): Promise<void> {
@@ -84,7 +91,7 @@ export class NotificationService {
       throw new Error("User not authenticated");
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("notifications")
       .update({
         read: true,
@@ -94,11 +101,32 @@ export class NotificationService {
       .eq("id", notificationId)
       .eq("user_id", user.id)
       .is("deleted_at", null)
-      .eq("read", false);
+      .eq("read", false)
+      .select("id");
 
     if (error) {
       logger.error("Error marking notification as read:", error);
       throw error;
+    }
+    if (data && data.length > 0) return;
+
+    // 0 linhas e ambiguo: ja lida (idempotente) ou inexistente/de outro
+    // usuario/apagada (RLS filtra sem erro). Sem a sonda, o segundo caso
+    // virava sucesso falso e o badge caia sem nada mudar no servidor.
+    const { data: existing, error: probeError } = await supabase
+      .from("notifications")
+      .select("id")
+      .eq("id", notificationId)
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .limit(1);
+
+    if (probeError) {
+      logger.error("Error checking notification existence:", probeError);
+      throw probeError;
+    }
+    if (!existing || existing.length === 0) {
+      throw new Error("Notificação não encontrada ou sem permissão");
     }
   }
 
@@ -117,7 +145,12 @@ export class NotificationService {
       throw error;
     }
 
-    return data ?? 0;
+    // RPC sem contagem nao e "0 marcadas": o hook zera o badge com base
+    // neste retorno, entao null/invalido tem de ser erro, nao sucesso.
+    if (typeof data !== "number" || !Number.isInteger(data) || data < 0) {
+      throw new Error("Resposta inválida (ack inválido) ao marcar notificações como lidas");
+    }
+    return data;
   }
 
   static async deleteNotification(notificationId: string): Promise<void> {
@@ -126,16 +159,20 @@ export class NotificationService {
       throw new Error("User not authenticated");
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("notifications")
       .update({ deleted_at: new Date().toISOString() })
       .eq("id", notificationId)
       .eq("user_id", user.id)
-      .is("deleted_at", null);
+      .is("deleted_at", null)
+      .select("id");
 
     if (error) {
       logger.error("Error deleting notification:", error);
       throw error;
+    }
+    if (!data || data.length === 0) {
+      throw new Error("Notificação não encontrada ou sem permissão");
     }
   }
 
@@ -152,17 +189,24 @@ export class NotificationService {
 
     if (error) {
       logger.error("Error getting unread count:", error);
-      return 0;
+      throw error;
     }
-
-    return count ?? 0;
+    // Erro/ausencia de contagem nao e "nenhuma nao lida": devolver 0
+    // apagaria o badge fingindo caixa vazia.
+    if (typeof count !== "number") {
+      throw new Error("Resposta inválida ao contar notificações não lidas");
+    }
+    return count;
   }
 
   static async getStats(userId: string): Promise<{ total: number; unread: number }> {
     try {
       const user = await SessionService.getCurrentUser();
       if (!user || user.id !== userId) {
-        return { total: 0, unread: 0 };
+        // Sessao ausente ou de outra conta nao e "caixa vazia": devolver
+        // 0/0 zeraria o badge fingindo que nao ha notificacoes. Os metodos
+        // irmaos lancam "User not authenticated" — mesma autoridade aqui.
+        throw new Error("User not authenticated");
       }
 
       const [totalResult, unreadResult] = await Promise.all([
@@ -182,9 +226,22 @@ export class NotificationService {
       if (totalResult.error) throw totalResult.error;
       if (unreadResult.error) throw unreadResult.error;
 
+      // Contagem ausente/invalida nao e zero (mesma regra do getUnreadCount):
+      // converter null em 0 apaga o badge sem o servidor ter dito isso.
+      if (
+        typeof totalResult.count !== "number" ||
+        !Number.isFinite(totalResult.count) ||
+        totalResult.count < 0 ||
+        typeof unreadResult.count !== "number" ||
+        !Number.isFinite(unreadResult.count) ||
+        unreadResult.count < 0
+      ) {
+        throw new Error("Resposta inválida ao contar notificações");
+      }
+
       return {
-        total: totalResult.count ?? 0,
-        unread: unreadResult.count ?? 0,
+        total: totalResult.count,
+        unread: unreadResult.count,
       };
     } catch (error) {
       logger.error("Error getting notification stats:", error);

@@ -10,6 +10,7 @@ import { ReviewsService } from "@/core/reviews";
 import type { TerritoryFilter } from "@/core/location/types";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { logger } from "@/shared/utils/logger";
+import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 import { PAGINATION } from "@/shared/constants";
 import {
   createProfessionalWithProfile,
@@ -268,8 +269,11 @@ export class ProfessionalService {
     ids: string[],
   ): Promise<Array<{ id: string; name: string }>> {
     try {
-      if (ids.length === 0) return [];
-      const idList = ids.join(",");
+      // IDs crus no .or() injetavam cláusula (vírgula/parênteses);
+      // SSOT sanitiza cada um antes de montar a lista (onda 280).
+      const safeIds = ids.map(sanitizeForILike).filter(Boolean);
+      if (safeIds.length === 0) return [];
+      const idList = safeIds.join(",");
 
       const { data, error } = await professionalDb
         .from<{

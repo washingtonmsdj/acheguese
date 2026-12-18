@@ -499,16 +499,24 @@ export const BusinessHoursService = {
         return { data: null, error: queryErrorMessage(error, 'Business hours request failed') };
       }
 
+      if (!data) {
+        const msg = "listTemporarilyClosedBusinessIds: resposta vazia do banco";
+        logger.error("[BusinessHoursService] listTemporarilyClosedBusinessIds empty response", new Error(msg));
+        return { data: null, error: msg };
+      }
       const now = Date.now();
-      const ids = (data ?? [])
-        .filter((row) => {
-          if (!row.temporarily_closed_until) return true;
-          const until = new Date(row.temporarily_closed_until).getTime();
-          // Until ilegivel nao reabre a loja (fail-closed, nao fail-open).
-          return !Number.isFinite(until) || until > now;
-        })
-        .map((row) => row.business_id)
-        .filter((id): id is string => typeof id === "string" && id.length > 0);
+      const ids: string[] = [];
+      for (const row of data) {
+        if (typeof row.business_id !== "string" || row.business_id.length === 0) {
+          const msg = "listTemporarilyClosedBusinessIds: linha fechada sem business_id";
+          logger.error("[BusinessHoursService] listTemporarilyClosedBusinessIds malformed row", new Error(msg));
+          return { data: null, error: msg };
+        }
+        const until = row.temporarily_closed_until
+          ? new Date(row.temporarily_closed_until).getTime()
+          : null;
+        if (until === null || !Number.isFinite(until) || until > now) ids.push(row.business_id);
+      }
 
       return { data: [...new Set(ids)], error: null };
     } catch (err) {

@@ -126,6 +126,53 @@ function getInternalPathname(actionUrl: string): string | null {
   return end === -1 ? actionUrl : actionUrl.slice(0, end);
 }
 
+// Separador codificado (%2f/%5c, inclusive duplo %252f): mesmo critério do
+// urlSafety/SafeLink. Sem isto, o destino parece interno aqui e externo lá.
+const ENCODED_PATH_SEPARATOR_REGEX = /%(?:25)*(?:2f|5c)/i;
+
+/**
+ * Caminho como o navegador/roteador realmente o abre, só para classificar:
+ * caixa baixa, segmentos decodificados e dot-segments resolvidos. Sem
+ * canonicalizar, "/./mobilidade", "/MOBILIDADE" ou "/%6dobilidade" escapavam
+ * da checagem de módulo pausado. Retorna null (fail-closed) para caminho que
+ * parece interno mas não é seguro: protocol-relative, barra invertida,
+ * separador codificado, codificação inválida ou caractere de controle.
+ * O href exibido continua o original (ids são sensíveis a caixa).
+ */
+function canonicalizeInternalPathname(pathname: string): string | null {
+  if (
+    pathname.startsWith("//") ||
+    pathname.includes("\\") ||
+    ENCODED_PATH_SEPARATOR_REGEX.test(pathname)
+  ) {
+    return null;
+  }
+
+  const segments: string[] = [];
+  for (const rawSegment of pathname.split("/").filter(Boolean)) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rawSegment);
+    } catch {
+      return null;
+    }
+    const hasControlOrSeparator = [...decoded].some((char) => {
+      const code = char.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f || char === "/" || char === "\\";
+    });
+    if (hasControlOrSeparator) return null;
+
+    const segment = decoded.toLocaleLowerCase("pt-BR");
+    if (segment === ".") continue;
+    if (segment === "..") {
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  return `/${segments.join("/")}`;
+}
+
 function fallbackTarget(surface?: NotificationLifecycleSurfaceKey): NotificationActionTarget {
   return {
     href: NOTIFICATION_INBOX_PATH,
@@ -138,10 +185,18 @@ export function resolveNotificationActionTarget(
   actionUrl: string | null | undefined,
   actionLabel: string | null | undefined,
 ): NotificationActionTarget | null {
-  if (!actionUrl || !actionLabel) return null;
+  // O parser de URL do navegador remove tab/CR/LF de qualquer posição e
+  // ignora espaços nas pontas: classificar o texto cru deixava
+  // " /mobilidade" e "/mobi\tlidade" passarem como destino externo/ativo.
+  const href = actionUrl?.replace(/[\t\r\n]/g, "").trim();
+  const label = actionLabel?.trim();
+  if (!href || !label) return null;
 
-  const pathname = getInternalPathname(actionUrl);
-  if (!pathname) return { href: actionUrl, label: actionLabel };
+  const rawPathname = getInternalPathname(href);
+  if (!rawPathname) return { href, label };
+
+  const pathname = canonicalizeInternalPathname(rawPathname);
+  if (!pathname) return fallbackTarget();
 
   if (
     isRetiredModuleFirstTerritorialPath(pathname) ||
@@ -158,7 +213,7 @@ export function resolveNotificationActionTarget(
 
   const routeOwner = getModuleRouteOwner(pathname) ?? ROUTE_RULES.find((rule) => rule.pattern.test(pathname));
   if (!routeOwner || isNotificationRouteOwnerEnabled(routeOwner)) {
-    return { href: actionUrl, label: actionLabel, surface: routeOwner?.surface };
+    return { href, label, surface: routeOwner?.surface };
   }
 
   return fallbackTarget(routeOwner.surface);

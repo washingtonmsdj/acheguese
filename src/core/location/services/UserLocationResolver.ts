@@ -16,6 +16,7 @@ import {
   isGeolocationPermissionDeniedError,
 } from "@/shared/services/GeolocationService";
 import { logger } from "@/shared/utils/logger";
+import { isValidCoordinates } from "@/shared/validation/validators/common.validators";
 import { locationContextStore } from "../stores/LocationContextStore";
 import type { Location } from "../types";
 import type { ResolvedEntityLocation } from "../types/entityLocation";
@@ -25,6 +26,25 @@ export interface UserLocationResolverOptions {
   gpsTimeout?: number;
   useCache?: boolean;
   territoryLocation?: Location | null;
+}
+
+/** Accuracy só é evidência se finita e não-negativa. */
+function isValidAccuracy(accuracy: unknown): accuracy is number {
+  return typeof accuracy === "number" && Number.isFinite(accuracy) && accuracy >= 0;
+}
+
+/**
+ * Centro territorial vem de metadata (JSON livre): só número finito ou
+ * string numérica não-vazia contam. Number("")/Number(null) === 0 e
+ * Number(true) === 1 inventariam coordenada com o nome do território.
+ */
+function parseMetadataCoordinate(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 class UserLocationResolverClass {
@@ -50,6 +70,13 @@ class UserLocationResolverClass {
           timeout: gpsTimeout,
           maxRetries: 2,
         });
+
+        if (
+          !isValidCoordinates(result.coords.latitude, result.coords.longitude) ||
+          !isValidAccuracy(result.coords.accuracy)
+        ) {
+          throw new Error("Coordenadas GPS inválidas (fora do WGS84 ou accuracy inválida)");
+        }
 
         return {
           entityType: "user_gps",
@@ -80,18 +107,14 @@ class UserLocationResolverClass {
       : locationOverride;
 
     if (loc) {
-      const metaLat = Number(loc.metadata?.center_latitude);
-      const metaLng = Number(loc.metadata?.center_longitude);
-      const hasMetadataCenter =
-        Number.isFinite(metaLat) &&
-        Number.isFinite(metaLng) &&
-        metaLat >= -90 &&
-        metaLat <= 90 &&
-        metaLng >= -180 &&
-        metaLng <= 180 &&
-        !(Math.abs(metaLat) < 0.000001 && Math.abs(metaLng) < 0.000001);
-
-      if (hasMetadataCenter) {
+      const metaLat = parseMetadataCoordinate(loc.metadata?.center_latitude);
+      const metaLng = parseMetadataCoordinate(loc.metadata?.center_longitude);
+      if (
+        metaLat !== null &&
+        metaLng !== null &&
+        isValidCoordinates(metaLat, metaLng) &&
+        !(Math.abs(metaLat) < 0.000001 && Math.abs(metaLng) < 0.000001)
+      ) {
         return {
           entityType: "user_gps",
           source: "territory_center",
@@ -125,8 +148,8 @@ class UserLocationResolverClass {
   }
 
   isGoodForProximity(location: ResolvedEntityLocation): boolean {
-    if (!Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) return false;
-    return location.source === "gps" && (location.accuracy ?? Infinity) < 1000;
+    if (!isValidCoordinates(location.latitude, location.longitude)) return false;
+    return location.source === "gps" && isValidAccuracy(location.accuracy) && location.accuracy < 1000;
   }
 }
 

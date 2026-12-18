@@ -220,8 +220,10 @@ export function useClassificadosPage(options: UseClassificadosPageOptions = {}) 
     activeCount,
     filters,
     
-    // Loading
+    // Loading / erro honesto (erro != vazio): página mostra alerta+retry
     isLoading: viewMode === "anuncios" ? isLoading : isLoadingVendedores,
+    classificadosError: viewMode === "anuncios" ? anunciosError : null,
+    refetchClassificados: refetchAnuncios,
     isFetchingNextPage: false,
     hasNextPage: false,
 

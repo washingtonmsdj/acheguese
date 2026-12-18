@@ -183,8 +183,10 @@ describe("service worker notificationclick URL safety", () => {
   });
 
   it("rota pausada cai no fallback, inclusive absoluta e com query", async () => {
-    // Eventos/agenda e ativo (277); pausado de verdade cai no fallback.
+    // Pausados de verdade caem no fallback; eventos/agenda e ativo (277).
     for (const url of [
+      "/classificados?origem=push",
+      `${ORIGIN}/vagas/1`,
       "/mobilidade/corrida/1",
       "/mobilidade?origem=push",
       `${ORIGIN}/mobilidade/corrida/1`,

@@ -422,7 +422,10 @@ export function formatSchedule(schedule: { open: string; close: string }): strin
 /**
  * Obtém status de abertura
  */
+export type OpeningStatusKind = 'open' | 'closed' | 'unknown';
+
 export function getOpeningStatus(openingHours: BusinessHours | undefined): {
+  status: OpeningStatusKind;
   // Tri-estado (onda 22): null = horario nao informado (mesma semantica
   // de resolveOpenNow); false so com semana declarada.
   isOpen: boolean | null;
@@ -431,6 +434,7 @@ export function getOpeningStatus(openingHours: BusinessHours | undefined): {
 } {
   if (!openingHours) {
     return {
+      status: 'unknown',
       isOpen: null,
       message: 'Horário não informado',
     };
@@ -439,6 +443,7 @@ export function getOpeningStatus(openingHours: BusinessHours | undefined): {
   const activeSchedule = getActiveSchedule(openingHours);
   if (activeSchedule) {
     return {
+      status: 'open',
       isOpen: true,
       message: 'Aberto agora',
       // 24h canonico nao "fecha as 23:59": a faixa cobre o dia inteiro.
@@ -456,11 +461,13 @@ export function getOpeningStatus(openingHours: BusinessHours | undefined): {
     // "nao informado" so quando nada valido resta.
     if (toScheduleMap(openingHours).size === 0) {
       return {
+        status: 'unknown',
         isOpen: null,
         message: 'Horário não informado',
       };
     }
     return {
+      status: 'closed',
       isOpen: false,
       message: 'Fechado hoje',
       nextChange: getNextOpeningTime(openingHours) ?? undefined,
@@ -469,6 +476,7 @@ export function getOpeningStatus(openingHours: BusinessHours | undefined): {
 
   if (todaySchedule.closed) {
     return {
+      status: 'closed',
       isOpen: false,
       message: 'Fechado hoje',
       nextChange: getNextOpeningTime(openingHours) ?? undefined,
@@ -476,6 +484,7 @@ export function getOpeningStatus(openingHours: BusinessHours | undefined): {
   }
 
   return {
+    status: 'closed',
     isOpen: false,
     message: 'Fechado agora',
     nextChange: getNextOpeningTime(openingHours) ?? undefined,
@@ -569,7 +578,7 @@ export function isOpenEveryDay(openingHours: BusinessHours | undefined): boolean
  * Obtém resumo do horário de funcionamento
  */
 export function getOpeningHoursSummary(openingHours: BusinessHours | undefined): string {
-  if (!openingHours) {
+  if (!normalizeBusinessHours(openingHours)) {
     return 'Horário não informado';
   }
 
@@ -579,7 +588,7 @@ export function getOpeningHoursSummary(openingHours: BusinessHours | undefined):
 
   if (isOpenEveryDay(openingHours)) {
     const todaySchedule = getTodaySchedule(openingHours);
-    if (todaySchedule && !todaySchedule.closed) {
+    if (todaySchedule && todaySchedule.closed !== true && isValidOpeningRange(todaySchedule.open, todaySchedule.close)) {
       return `Todos os dias ${formatSchedule(todaySchedule)}`;
     }
   }
@@ -592,7 +601,7 @@ export function getOpeningHoursSummary(openingHours: BusinessHours | undefined):
 
   if (scheduledDays.length === 1) {
     const day = scheduledDays[0];
-    const schedule = toScheduleMap(openingHours).get(day);
+    const schedule = toScheduleMap(normalizeBusinessHours(openingHours)).get(day);
     if (!schedule) {
       return 'Fechado';
     }

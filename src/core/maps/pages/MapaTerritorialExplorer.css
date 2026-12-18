@@ -5,6 +5,17 @@
 
 .pt-module-view .map-page-header { display: none; }
 
+.map-focus-link-error {
+  margin: 0;
+  padding: .65rem .85rem;
+  border: 1px solid hsl(var(--territory-border));
+  border-radius: .85rem;
+  background: hsl(var(--territory-brand) / .08);
+  color: hsl(var(--territory-ink));
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
 .map-explorer {
   position: relative;
   display: grid;
@@ -239,6 +250,10 @@
 .map-refresh-area > svg { width: .9rem; height: .9rem; }
 .map-refresh-area:hover:not(:disabled) { background: hsl(var(--territory-surface)); color: hsl(var(--territory-brand)); }
 .map-refresh-area:disabled { cursor: wait; opacity: .78; }
+.map-territory-boundary-notice { position: absolute; z-index: 5; top: 3.9rem; left: .9rem; display: flex; align-items: center; gap: .6rem; max-width: min(92%, 26rem); padding: .55rem .7rem; border: 1px solid hsl(var(--territory-border) / .75); border-radius: .7rem; background: hsl(var(--territory-surface) / .94); color: hsl(var(--territory-ink)); box-shadow: 0 4px 18px hsl(var(--territory-ink) / .14); font-size: .78rem; }
+.map-territory-boundary-notice p { margin: 0; }
+.map-territory-boundary-notice button { flex: none; color: hsl(var(--territory-brand)); font-size: .76rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2rem; }
+.map-territory-boundary-notice button:disabled { opacity: .6; }
 .map-explorer .map-page-canvas button[aria-label="Minha localização"] { width: 2.75rem; height: 2.75rem; }
 
 .map-filter-backdrop { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 1rem; background: hsl(var(--territory-image-overlay) / .44); backdrop-filter: blur(3px); }
@@ -384,3 +399,8 @@
   .map-results-header { padding-inline: .55rem; }
   .map-sort-control select { max-width: 7.15rem; padding-left: .4rem; }
 }
+
+.map-layer-notice { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: .5rem 0 0; padding: .55rem .7rem; border: 1px solid hsl(var(--territory-border) / .75); border-radius: .7rem; color: hsl(var(--territory-ink)); font-size: .78rem; }
+.map-layer-notice p { margin: 0; }
+.map-layer-notice button { flex: none; color: hsl(var(--territory-brand)); font-size: .76rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2rem; }
+.map-layer-notice button:disabled { opacity: .6; }

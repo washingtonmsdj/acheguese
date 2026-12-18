@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 
 import type { CommunityDirectMessage } from "@/core/messaging";
+import { useDmSendGuard } from "@/core/messaging/hooks/useDmSendGuard";
+import { UserText } from "@/shared/components/UserText";
 import { resolveMediaAssetSource } from "@/core/media";
 import type { DirectMessageRecipientView } from "@/core/profiles/views/DirectMessageRecipientView";
 import { useSessionContext } from "@/core/session";
@@ -65,7 +67,7 @@ interface DirectMessageModalProps {
   recipientProfile: DirectMessageRecipientView;
   currentProfileId: string;
   initialMessages?: CommunityDirectMessage[];
-  onSendMessage?: (message: string) => Promise<boolean | void> | boolean | void;
+  onSendMessage?: (message: string) => Promise<boolean> | boolean;
   onReportConversation?: () => Promise<void> | void;
   onLoadOlderMessages?: () => Promise<void> | void;
   hasOlderMessages?: boolean;
@@ -123,7 +125,8 @@ export function DirectMessageModal({
     "post_image",
   );
   const [newMessage, setNewMessage] = useState("");
-  const [isSending, setIsSending] = useState(false);
+  const { runSend, isSending: isSendingKey } = useDmSendGuard();
+  const isSending = isSendingKey("composer");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messages = useMemo(
     () =>
@@ -144,14 +147,19 @@ export function DirectMessageModal({
     const messageText = newMessage.trim();
     if (!messageText || isSending || !onSendMessage) return;
 
-    setIsSending(true);
     try {
-      const sent = await onSendMessage(messageText);
-      if (sent !== false) setNewMessage("");
+      // Guard síncrono contra duplo clique/Enter; só `true` é sucesso —
+      // retorno vazio/erro/duplicado mantém o texto (nunca sucesso falso).
+      const outcome = await runSend("composer", async () =>
+        onSendMessage(messageText),
+      );
+      if (outcome.status === "completed" && outcome.value === true) {
+        setNewMessage((current) =>
+          current.trim() === messageText ? "" : current,
+        );
+      }
     } catch (error) {
       logger.error("Erro ao enviar mensagem:", error);
-    } finally {
-      setIsSending(false);
     }
   };
 
@@ -294,11 +302,14 @@ export function DirectMessageModal({
                         : "bg-gray-800 text-gray-100"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                      {message.is_removed
-                        ? "Mensagem removida pela moderacao"
-                        : message.body}
-                    </p>
+                    <UserText
+                      text={
+                        message.is_removed
+                          ? "Mensagem removida pela moderacao"
+                          : message.body
+                      }
+                      className="text-sm leading-relaxed"
+                    />
                     <div
                       className={`mt-1 flex items-center gap-1 text-[10px] ${
                         isMine ? "text-gray-800" : "text-gray-400"

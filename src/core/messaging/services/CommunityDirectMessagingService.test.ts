@@ -131,7 +131,8 @@ describe("CommunityDirectMessagingService", () => {
   });
 
   it("trims message content but never includes it in error telemetry", async () => {
-    mocks.rpc.mockResolvedValue({ data: [messageRow(1)], error: null });
+    // messageRow par = remetente PROFILE_ID, quem dispara o envio.
+    mocks.rpc.mockResolvedValue({ data: [messageRow(2)], error: null });
     const service = new CommunityDirectMessagingService();
     await service.sendMessage({
       profileId: PROFILE_ID,

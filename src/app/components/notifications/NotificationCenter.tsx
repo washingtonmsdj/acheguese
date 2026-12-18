@@ -19,14 +19,37 @@ import { NotificationItem } from "./NotificationItem";
 
 export function NotificationCenter() {
   const [filter, setFilter] = useState<"all" | "unread">("all");
-  const [pendingNotificationId, setPendingNotificationId] = useState<string | null>(null);
+  // Contagem por id: ações concorrentes em itens distintos (ou repetidas no
+  // mesmo item) não podem reabilitar botões ainda em voo ao concluir.
+  const [pendingNotificationCounts, setPendingNotificationCounts] = useState<
+    ReadonlyMap<string, number>
+  >(new Map());
+  const beginPending = (notificationId: string) =>
+    setPendingNotificationCounts((current) => {
+      const next = new Map(current);
+      next.set(notificationId, (next.get(notificationId) ?? 0) + 1);
+      return next;
+    });
+  const endPending = (notificationId: string) =>
+    setPendingNotificationCounts((current) => {
+      const next = new Map(current);
+      const remaining = (next.get(notificationId) ?? 0) - 1;
+      if (remaining > 0) next.set(notificationId, remaining);
+      else next.delete(notificationId);
+      return next;
+    });
   const [isMarkingAll, setIsMarkingAll] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [markAllNotice, setMarkAllNotice] = useState<string | null>(null);
   const {
     notifications,
     unreadCount,
     loading,
     error,
+    hasMore,
+    loadingMore,
+    loadMoreError,
+    loadMore,
     markAsRead,
     markAllAsRead,
     deleteNotification,
@@ -41,12 +64,25 @@ export function NotificationCenter() {
 
   const handleMarkAllAsRead = async () => {
     setMutationError(null);
+    setMarkAllNotice(null);
     setIsMarkingAll(true);
+    const unreadBefore = unreadCount;
     try {
       const updatedCount = await markAllAsRead();
       if (updatedCount === null) {
+        // Falha: badge/lista preservados pelo hook; botão continua
+        // visível como retry.
         setMutationError(
           "Não foi possível marcar todas as notificações como lidas. Tente novamente.",
+        );
+      } else if (updatedCount < unreadBefore) {
+        // Ack parcial: o servidor confirmou menos do que o contador
+        // mostrava. O badge já foi atualizado só pelo confirmado e o
+        // restante continua não lido — sem fingir que zerou.
+        setMarkAllNotice(
+          updatedCount === 0
+            ? "O servidor não confirmou nenhuma notificação como lida. O contador foi mantido — tente novamente."
+            : `O servidor confirmou ${updatedCount} notificação(ões) como lida(s); ainda há não lidas no contador. Tente novamente para reconciliar.`,
         );
       }
     } finally {
@@ -56,7 +92,7 @@ export function NotificationCenter() {
 
   const handleMarkAsRead = async (notificationId: string) => {
     setMutationError(null);
-    setPendingNotificationId(notificationId);
+    beginPending(notificationId);
     try {
       const marked = await markAsRead(notificationId);
       if (!marked) {
@@ -65,13 +101,13 @@ export function NotificationCenter() {
         );
       }
     } finally {
-      setPendingNotificationId(null);
+      endPending(notificationId);
     }
   };
 
   const handleDelete = async (notificationId: string) => {
     setMutationError(null);
-    setPendingNotificationId(notificationId);
+    beginPending(notificationId);
     try {
       const deleted = await deleteNotification(notificationId);
       if (!deleted) {
@@ -80,7 +116,7 @@ export function NotificationCenter() {
         );
       }
     } finally {
-      setPendingNotificationId(null);
+      endPending(notificationId);
     }
   };
 
@@ -178,6 +214,15 @@ export function NotificationCenter() {
         </div>
       </CardHeader>
       <CardContent>
+        {markAllNotice ? (
+          <div
+            className="mb-4 flex items-start gap-2 rounded-xl border border-territory-border bg-territory-raised px-3 py-2.5 text-sm text-territory-ink"
+            role="status"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{markAllNotice}</p>
+          </div>
+        ) : null}
         {mutationError ? (
           <div
             className="mb-4 flex items-start gap-2 rounded-xl border border-territory-error/30 bg-territory-error/10 px-3 py-2.5 text-sm text-territory-error"
@@ -226,13 +271,51 @@ export function NotificationCenter() {
                   <NotificationItem
                     key={notification.id}
                     notification={notification}
-                    isPending={pendingNotificationId === notification.id}
+                    isPending={pendingNotificationCounts.has(notification.id)}
                     onDelete={handleDelete}
                     onMarkAsRead={handleMarkAsRead}
                   />
                 ))}
               </div>
             )}
+            {loadMoreError ? (
+              <div
+                className="mt-4 flex items-start gap-2 rounded-xl border border-territory-error/30 bg-territory-error/10 px-3 py-2.5 text-sm text-territory-error"
+                role="alert"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p>
+                  Não foi possível carregar as notificações anteriores. As já
+                  exibidas continuam aqui — tente novamente.
+                </p>
+              </div>
+            ) : null}
+            {hasMore ? (
+              <div className="mt-4 flex flex-col items-center gap-2">
+                <p className="text-xs text-territory-muted">
+                  Mostrando {notifications.length} notificações — há anteriores.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised sm:w-auto"
+                  onClick={() => void loadMore()}
+                  disabled={loadingMore}
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                      Carregando anteriores...
+                    </>
+                  ) : loadMoreError ? (
+                    "Tentar carregar anteriores novamente"
+                  ) : (
+                    "Carregar notificações anteriores"
+                  )}
+                </Button>
+              </div>
+            ) : null}
           </TabsContent>
         </Tabs>
       </CardContent>

@@ -21,6 +21,7 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { INLINE_STYLES } from "@/core/community-feed/styles/communityDesignSystem";
 import { getInitials, getRelativeTime } from "@/shared/utils/formatters";
+import { UserText } from "@/shared/components/UserText";
 
 interface CommentItemProps {
   comment: {
@@ -141,12 +142,11 @@ export function CommentItem({
           </div>
 
           {/* Comment text */}
-          <p
+          <UserText
+            text={comment.content}
             className="text-sm leading-relaxed mb-2"
             style={INLINE_STYLES.textPrimary}
-          >
-            {comment.content}
-          </p>
+          />
 
           {/* Actions */}
           <div className="flex items-center gap-4">

@@ -30,5 +30,6 @@ export {
   isOpenEveryDay,
   getOpeningHoursSummary,
 } from './openingHoursHelpers';
+export type { OpeningStatusKind } from './openingHoursHelpers';
 
 export { getPhysicalBusinessCoordinates } from "./physicalBusinessCoordinates";

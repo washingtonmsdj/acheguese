@@ -39,6 +39,7 @@ import {
   type LocationOption,
 } from "@/core/location/hooks/useLocationCascade";
 import { LocationType } from "@/core/location/types";
+import { CascadeLevelError } from "@/core/location/components/CascadeLevelError";
 import { useUserTerritory } from "@/core/location/hooks/useUserTerritory";
 import {
   CommunityPortalGate,
@@ -99,9 +100,8 @@ export default function NovoAchadoPerdidoPage() {
     () => resolveCommunityRouteDefaultLocationId(resolved, activeMemberIds),
     [activeMemberIds, resolved],
   );
-  const { localities, loadingLocalities } = useCityLocalities(
-    homeCity?.id ?? null,
-  );
+  const { localities, loadingLocalities, localitiesError, retryLocalities } =
+    useCityLocalities(homeCity?.id ?? null);
   const [loading, setLoading] = useState(false);
   const [photoPreview, setFotoPreview] = useState<string | null>(null);
   const [photoFile, setFotoFile] = useState<File | null>(null);
@@ -266,6 +266,15 @@ export default function NovoAchadoPerdidoPage() {
   };
 
   const onValid = async (data: NovoAchadoPerdidoInput) => {
+    if (localitiesError) {
+      toast({
+        title: "Não foi possível carregar os bairros desta cidade.",
+        description: "Tente novamente antes de publicar.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!communityAccess.can.create_post) {
       toast({
         title: "Publicar exige participacao ativa nesta comunidade.",
@@ -531,6 +540,7 @@ export default function NovoAchadoPerdidoPage() {
                 disabled={
                   territoryLoading ||
                   loadingLocalities ||
+                  Boolean(localitiesError) ||
                   territoryOptions.length === 0
                 }
               >
@@ -553,7 +563,10 @@ export default function NovoAchadoPerdidoPage() {
               </Select>
             )}
           />
-          {territoryOptions.length === 0 && !loadingLocalities && (
+          {localitiesError && (
+            <CascadeLevelError message={localitiesError} onRetry={retryLocalities} />
+          )}
+          {territoryOptions.length === 0 && !loadingLocalities && !localitiesError && (
             <p className="text-xs text-muted-foreground">
               Não há bairros/regiões carregados para{" "}
               {homeCity?.name ?? "sua cidade"}. A publicação será vinculada ao
@@ -647,7 +660,7 @@ export default function NovoAchadoPerdidoPage() {
         <Button
           type="submit"
           className="w-full"
-          disabled={loading || territoryLoading || loadingLocalities}
+          disabled={loading || territoryLoading || loadingLocalities || Boolean(localitiesError)}
         >
           {loading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
           Publicar

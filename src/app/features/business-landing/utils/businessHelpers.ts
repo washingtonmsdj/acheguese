@@ -43,7 +43,7 @@ export function applyBusinessFilterSet(
   activeFilters: readonly string[],
 ): Business[] {
   return businesses.filter((business) => {
-    if (activeFilters.includes("open_now") && !business.isOpen) return false;
+    if (activeFilters.includes("open_now") && business.isOpen !== true) return false;
     if (activeFilters.includes("verified") && !business.is_verified) return false;
     if (activeFilters.includes("recommended") && business.neighborRecs <= 0) return false;
     if (activeFilters.includes("whatsapp") && !business.whatsapp) return false;

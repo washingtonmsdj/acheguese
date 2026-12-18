@@ -82,18 +82,29 @@ function getTemplateBadge(template: string) {
 }
 export default function EmailLogsPage() {
   const { user } = useAuth();
-  const { emailLogs, isLoadingLogs, refetchLogs, retryCountdownSeconds, isRetryCoolingDown } =
-    useEmail(user?.id);
+  const {
+    emailLogs,
+    isLoadingLogs,
+    logsError,
+    refetchLogs,
+    retryCountdownSeconds,
+    isRetryCoolingDown,
+  } = useEmail(user?.id);
+
+  // Erro de leitura ≠ histórico vazio: sem lista carregada, as contagens são
+  // desconhecidas ("—"), nunca 0 fabricado.
+  const hasLoadError = Boolean(logsError) && emailLogs.length === 0;
+  const hasStaleError = Boolean(logsError) && emailLogs.length > 0;
 
   const sentCount = emailLogs.filter((log) => log.status === "sent").length;
   const failedCount = emailLogs.filter((log) => log.status === "failed").length;
   const bouncedCount = emailLogs.filter((log) => log.status === "bounced").length;
 
   const stats = [
-    { label: "Total", value: emailLogs.length, className: "text-territory-ink" },
-    { label: "Enviados", value: sentCount, className: "text-territory-success" },
-    { label: "Falharam", value: failedCount, className: "text-territory-error" },
-    { label: "Devolvidos", value: bouncedCount, className: "text-territory-warning" },
+    { label: "Total", value: hasLoadError ? "—" : emailLogs.length, className: "text-territory-ink" },
+    { label: "Enviados", value: hasLoadError ? "—" : sentCount, className: "text-territory-success" },
+    { label: "Falharam", value: hasLoadError ? "—" : failedCount, className: "text-territory-error" },
+    { label: "Devolvidos", value: hasLoadError ? "—" : bouncedCount, className: "text-territory-warning" },
   ] as const;
 
   return (
@@ -128,6 +139,44 @@ export default function EmailLogsPage() {
           Atualizar
         </Button>
       </header>
+
+      {hasLoadError ? (
+        <div
+          role="alert"
+          className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-territory-error/30 bg-territory-error/10 p-4 text-sm text-territory-ink"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0 text-territory-error" aria-hidden="true" />
+          <p className="min-w-0 flex-1">
+            Não foi possível carregar o histórico de e-mails. Isso não
+            significa que nenhum e-mail foi enviado — tente de novo.
+          </p>
+          <Button
+            onClick={() => void refetchLogs()}
+            variant="outline"
+            className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised"
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      ) : hasStaleError ? (
+        <div
+          role="alert"
+          className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-territory-warning/30 bg-territory-warning/10 p-4 text-sm text-territory-ink"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0 text-territory-warning" aria-hidden="true" />
+          <p className="min-w-0 flex-1">
+            Não foi possível atualizar o histórico agora; a lista abaixo pode
+            estar desatualizada.
+          </p>
+          <Button
+            onClick={() => void refetchLogs()}
+            variant="outline"
+            className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised"
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      ) : null}
 
       {isRetryCoolingDown ? (
         <div
@@ -170,6 +219,11 @@ export default function EmailLogsPage() {
             <div className="flex min-h-40 items-center justify-center text-sm text-territory-muted" role="status">
               <RefreshCw className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
               Carregando histórico…
+            </div>
+          ) : hasLoadError ? (
+            <div className="py-10 text-center text-territory-muted">
+              <Mail className="mx-auto mb-3 h-10 w-10 opacity-60" aria-hidden="true" />
+              <p>Histórico indisponível no momento.</p>
             </div>
           ) : emailLogs.length === 0 ? (
             <div className="py-10 text-center text-territory-muted">

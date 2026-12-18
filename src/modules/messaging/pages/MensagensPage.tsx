@@ -23,8 +23,11 @@ import {
   type MessagingInboxMessage,
   type MessagingInboxProvider,
   type MessagingInboxThread,
+  type MessagingMessageCursor,
   type MessagingProviderId,
+  type MessagingThreadCursor,
 } from "@/core/messaging";
+import { useDmSendGuard } from "@/core/messaging/hooks/useDmSendGuard";
 import { useSessionContext } from "@/core/session/hooks/useSessionContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
@@ -32,6 +35,10 @@ import { Input } from "@/shared/components/ui/input";
 import { cn } from "@/shared/utils/cn";
 import { logger } from "@/shared/utils/logger";
 import { ActiveProfileIdentity, type ActiveProfileIdentityData } from "@/shared/components/ActiveProfileIdentity";
+import {
+  mergeOlderMessagePage,
+  mergeThreadPage,
+} from "./mensagensPagination";
 import "./MensagensPage.css";
 
 function formatTimestamp(value: string): string {
@@ -45,6 +52,7 @@ function formatTimestamp(value: string): string {
     minute: "2-digit",
   }).format(date);
 }
+
 
 function initials(value: string): string {
   return value
@@ -95,9 +103,27 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
   const draft = drafts[draftKey] ?? "";
   const setDraft = (value: string) => setDrafts((current) => ({ ...current, [draftKey]: value }));
   const [inboxLoading, setInboxLoading] = useState(true);
+  const [threadCursors, setThreadCursors] = useState<
+    Partial<Record<MessagingProviderId, MessagingThreadCursor | null>>
+  >({});
+  const [loadingMoreThreads, setLoadingMoreThreads] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const inboxGenerationRef = useRef(0);
+  const [messageCursor, setMessageCursor] = useState<MessagingMessageCursor | null>(null);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const [olderMessagesError, setOlderMessagesError] = useState<string | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Mark-as-read é efeito de abrir, não condição (284B): falha tem
+  // estado próprio, mensagens ficam visíveis, unread só zera após ack.
+  const [markReadError, setMarkReadError] = useState<string | null>(null);
+  const [markingRead, setMarkingRead] = useState(false);
+  const confirmedReadThreadsRef = useRef<Set<string>>(new Set());
+  const { runSend, isSending } = useDmSendGuard();
+  const sending = isSending(draftKey);
+  const [inboxError, setInboxError] = useState<string | null>(null);
+  const [threadError, setThreadError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [threadReloadNonce, setThreadReloadNonce] = useState(0);
   const messageListRef = useRef<HTMLDivElement>(null);
   const followLatestRef = useRef(true);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
@@ -128,7 +154,41 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
     [providerId, threadId, threads],
   );
 
+  const attemptMarkThreadRead = useCallback(async () => {
+    if (!activeProfile || !activeProvider || !providerId || !threadId) return;
+    const conversation = draftKey;
+    setMarkingRead(true);
+    try {
+      await activeProvider.markThreadRead(activeProfile.id, threadId);
+      confirmedReadThreadsRef.current.add(`${providerId}:${threadId}`);
+      setThreads((current) =>
+        current.map((thread) =>
+          thread.providerId === providerId && thread.threadId === threadId
+            ? { ...thread, unreadCount: 0 }
+            : thread,
+        ),
+      );
+      if (currentConversationRef.current === conversation) setMarkReadError(null);
+    } catch (cause) {
+      logger.error("[MessagingInbox] failed to mark thread as read", cause);
+      if (currentConversationRef.current === conversation) {
+        setMarkReadError("A conversa foi aberta, mas não foi possível marcá-la como lida.");
+      }
+    } finally {
+      if (currentConversationRef.current === conversation) setMarkingRead(false);
+    }
+  }, [activeProfile, activeProvider, draftKey, providerId, threadId]);
+
+  const hasMoreThreads = providers.some((provider) => threadCursors[provider.id]);
+
   const loadInbox = useCallback(async () => {
+    // A fresh first page (profile or search change) resets every cursor and
+    // invalidates any in-flight "load more" from the previous query.
+    const generation = ++inboxGenerationRef.current;
+    setThreadCursors({});
+    setLoadingMoreThreads(false);
+    setLoadMoreError(null);
+
     if (!activeProfile) {
       setThreads([]);
       setInboxLoading(false);
@@ -136,7 +196,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
     }
 
     setInboxLoading(true);
-    setError(null);
+    setInboxError(null);
     try {
       const pages = await Promise.all(
         providers.map((provider) =>
@@ -148,33 +208,100 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
         ),
       );
 
-      const nextThreads = pages
-        .flatMap((page) => page.items)
-        .sort(
-          (a, b) =>
-            new Date(b.lastMessageAt).getTime() -
-            new Date(a.lastMessageAt).getTime(),
-        );
-      setThreads(nextThreads);
+      if (inboxGenerationRef.current !== generation) return;
+      setThreads(
+        mergeThreadPage([], pages.flatMap((page) => page.items)).map((thread) =>
+          confirmedReadThreadsRef.current.has(`${thread.providerId}:${thread.threadId}`)
+            ? { ...thread, unreadCount: 0 }
+            : thread,
+        ),
+      );
+      setThreadCursors(
+        Object.fromEntries(
+          providers.map((provider, index) => [provider.id, pages[index].nextCursor]),
+        ),
+      );
     } catch (cause) {
+      if (inboxGenerationRef.current !== generation) return;
       logger.error("[MessagingInbox] failed to load threads", cause);
-      setError("Não foi possível carregar suas conversas.");
+      setInboxError("Não foi possível carregar suas conversas.");
     } finally {
-      setInboxLoading(false);
+      if (inboxGenerationRef.current === generation) setInboxLoading(false);
     }
   }, [activeProfile, providers, search]);
+
+  const loadMoreThreads = useCallback(async () => {
+    if (!activeProfile || inboxLoading || loadingMoreThreads) return;
+    const pending = providers.filter((provider) => threadCursors[provider.id]);
+    if (pending.length === 0) return;
+
+    const generation = inboxGenerationRef.current;
+    const profileId = activeProfile.id;
+    const searchTerm = search.trim() || undefined;
+    setLoadingMoreThreads(true);
+    setLoadMoreError(null);
+    try {
+      const pages = await Promise.all(
+        pending.map((provider) =>
+          provider.listThreads({
+            profileId,
+            limit: 40,
+            cursor: threadCursors[provider.id],
+            search: searchTerm,
+          }),
+        ),
+      );
+
+      if (inboxGenerationRef.current !== generation) return;
+      setThreads((current) => mergeThreadPage(current, pages.flatMap((page) => page.items)));
+      setThreadCursors((current) => {
+        const next = { ...current };
+        pending.forEach((provider, index) => {
+          next[provider.id] = pages[index].nextCursor;
+        });
+        return next;
+      });
+    } catch (cause) {
+      if (inboxGenerationRef.current !== generation) return;
+      logger.error("[MessagingInbox] failed to load more threads", cause);
+      // Keep the loaded list and cursors untouched so the user can retry.
+      setLoadMoreError("Não foi possível carregar mais conversas.");
+    } finally {
+      if (inboxGenerationRef.current === generation) setLoadingMoreThreads(false);
+    }
+  }, [activeProfile, inboxLoading, loadingMoreThreads, providers, search, threadCursors]);
+
+  const handleSearchChange = (value: string) => {
+    // Invalidate pagination immediately, before the debounced reload runs.
+    inboxGenerationRef.current += 1;
+    setThreadCursors({});
+    setLoadingMoreThreads(false);
+    setLoadMoreError(null);
+    setSearch(value);
+  };
 
   useEffect(() => {
     const timeout = globalThis.setTimeout(() => {
       void loadInbox();
     }, search ? 250 : 0);
 
-    return () => globalThis.clearTimeout(timeout);
+    return () => {
+      globalThis.clearTimeout(timeout);
+      // Onda 303B: busca/perfil mudou (ou a tela desmontou) antes de a
+      // requisicao assentar — ela nao e mais a vigente e nao pode publicar
+      // threads/erro nem encerrar o loading da busca atual. O guarda de
+      // geracao do loadInbox (paginacao) ja cobre a corrida entre buscas;
+      // este incremento cobre a janela do debounce e o desmonte.
+      inboxGenerationRef.current += 1;
+    };
   }, [loadInbox, search]);
 
   useEffect(() => {
     if (!providerId || !threadId || !activeProfile) {
       setMessages([]);
+      setMessageCursor(null);
+      setLoadingOlderMessages(false);
+      setOlderMessagesError(null);
       return;
     }
 
@@ -187,8 +314,12 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
     followLatestRef.current = true;
     setAwayFromLatest(false);
     setMessages([]);
+    setMessageCursor(null);
+    setLoadingOlderMessages(false);
+    setOlderMessagesError(null);
     setThreadLoading(true);
-    setError(null);
+    setThreadError(null);
+    setMarkReadError(null);
 
     void activeProvider
       .listMessagePage({
@@ -196,24 +327,16 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
         threadId,
         limit: 50,
       })
-      .then(async (page) => {
+      .then((page) => {
         if (disposed) return;
         setMessages(page.items);
-        await activeProvider.markThreadRead(activeProfile.id, threadId);
-        if (!disposed) {
-          setThreads((current) =>
-            current.map((thread) =>
-              thread.providerId === providerId && thread.threadId === threadId
-                ? { ...thread, unreadCount: 0 }
-                : thread,
-            ),
-          );
-        }
+        setMessageCursor(page.nextCursor);
+        void attemptMarkThreadRead();
       })
       .catch((cause) => {
         if (disposed) return;
         logger.error("[MessagingInbox] failed to load thread", cause);
-        setError("Não foi possível abrir esta conversa.");
+        setThreadError("Não foi possível abrir esta conversa.");
       })
       .finally(() => {
         if (!disposed) setThreadLoading(false);
@@ -221,6 +344,9 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
 
     const subscription = activeProvider.subscribeToThread(threadId, (message) => {
       if (disposed) return;
+      // Onda 305B: evento de outra conversa/provider nao entra na aberta
+      // nem a marca como lida, mesmo se o canal entregar fora do filtro.
+      if (message.providerId !== providerId || message.threadId !== threadId) return;
       setMessages((current) =>
         current.some((item) => item.id === message.id)
           ? current
@@ -234,7 +360,6 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                   ...thread,
                   lastMessageAt: message.createdAt,
                   lastMessageText: message.body,
-                  unreadCount: 0,
                 }
               : thread,
           )
@@ -244,14 +369,68 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
               new Date(a.lastMessageAt).getTime(),
           ),
       );
-      void activeProvider.markThreadRead(activeProfile.id, threadId);
+      if (message.senderProfileId !== activeProfile.id) {
+        confirmedReadThreadsRef.current.delete(`${providerId}:${threadId}`);
+      }
+      void attemptMarkThreadRead();
     });
 
     return () => {
       disposed = true;
       subscription.unsubscribe();
     };
-  }, [activeProfile, activeProvider, navigate, providerId, threadId]);
+  }, [activeProfile, activeProvider, attemptMarkThreadRead, navigate, providerId, threadId, threadReloadNonce]);
+
+  async function loadOlderMessages() {
+    if (
+      !activeProfile ||
+      !activeProvider ||
+      !threadId ||
+      !messageCursor ||
+      loadingOlderMessages ||
+      threadLoading
+    ) {
+      return;
+    }
+
+    const conversation = draftKey;
+    const cursor = messageCursor;
+    const list = messageListRef.current;
+    const previousScrollHeight = list?.scrollHeight ?? 0;
+    const previousScrollTop = list?.scrollTop ?? 0;
+    // Prepending history must not yank the reader to the latest message.
+    followLatestRef.current = false;
+    setLoadingOlderMessages(true);
+    setOlderMessagesError(null);
+    try {
+      const page = await activeProvider.listMessagePage({
+        profileId: activeProfile.id,
+        threadId,
+        limit: 50,
+        cursor,
+      });
+      if (currentConversationRef.current !== conversation) return;
+      setMessages((current) => mergeOlderMessagePage(current, page.items));
+      setMessageCursor(page.nextCursor);
+      // Keep the previously visible message at the same viewport position.
+      globalThis.requestAnimationFrame(() => {
+        const currentList = messageListRef.current;
+        if (currentList && currentConversationRef.current === conversation) {
+          currentList.scrollTop =
+            previousScrollTop + (currentList.scrollHeight - previousScrollHeight);
+        }
+      });
+    } catch (cause) {
+      if (currentConversationRef.current !== conversation) return;
+      logger.error("[MessagingInbox] failed to load older messages", cause);
+      // Keep loaded messages and the cursor untouched so the user can retry.
+      setOlderMessagesError("Não foi possível carregar mensagens anteriores.");
+    } finally {
+      if (currentConversationRef.current === conversation) {
+        setLoadingOlderMessages(false);
+      }
+    }
+  }
 
   async function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -265,15 +444,37 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
       return;
     }
 
-    setSending(true);
-    setError(null);
+    setSendError(null);
+    const sentDraft = draft;
+    const sentDraftKey = draftKey;
     try {
-      const message = await activeProvider.sendMessage({
-        profileId: activeProfile.id,
-        threadId,
-        body: draft,
-      });
-      setDraft("");
+      // Guard síncrono por conversa (onda 281): estado sozinho não
+      // bloqueia dois submits antes do re-render.
+      const outcome = await runSend(sentDraftKey, () =>
+        activeProvider.sendMessage({
+          profileId: activeProfile.id,
+          threadId,
+          body: sentDraft,
+        }),
+      );
+      if (outcome.status === "duplicate") return;
+      const message = outcome.value;
+      setDrafts((current) =>
+        current[sentDraftKey] === sentDraft
+          ? { ...current, [sentDraftKey]: "" }
+          : current,
+      );
+      if (message.providerId !== providerId || message.threadId !== threadId) {
+        // Onda 305B: resposta de outra conversa nao e anexada nem vira
+        // preview — sucesso nao confirmado nesta conversa, sem fingir
+        // envio nela. O rascunho da conversa de origem ja foi limpo acima
+        // (o servidor aceitou o envio; o retorno e que veio divergente).
+        logger.error("[MessagingInbox] send returned a message from another thread", message);
+        if (currentConversationRef.current === sentDraftKey) {
+          setSendError("Não foi possível confirmar o envio nesta conversa.");
+        }
+        return;
+      }
       if (currentConversationRef.current === draftKey) {
         followLatestRef.current = true;
         setMessages((current) =>
@@ -302,9 +503,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
       );
     } catch (cause) {
       logger.error("[MessagingInbox] failed to send message", cause);
-      if (currentConversationRef.current === draftKey) setError("Não foi possível enviar a mensagem.");
-    } finally {
-      setSending(false);
+      if (currentConversationRef.current === draftKey) setSendError("Não foi possível enviar a mensagem.");
     }
   }
 
@@ -368,7 +567,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => handleSearchChange(event.target.value)}
                 placeholder="Buscar conversa"
                 className="pl-9"
                 aria-label="Buscar conversas"
@@ -378,8 +577,13 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
               <input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} className="h-4 w-4 accent-primary" />
               Somente não lidas
             </label>
-            {error && !threadId ? (
-              <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>
+            {inboxError ? (
+              <div className="mt-3">
+                <p className="text-sm text-destructive" role="alert">{inboxError}</p>
+                <Button type="button" variant="outline" className="mt-2 min-h-11" onClick={() => void loadInbox()}>
+                  Tentar novamente
+                </Button>
+              </div>
             ) : null}
           </div>
 
@@ -390,7 +594,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
               </div>
             ) : visibleThreads.length === 0 ? (
               <div className="p-6 text-center text-sm text-muted-foreground">
-                {error ? "Suas conversas não puderam ser carregadas." : unreadOnly ? "Nenhuma conversa não lida nesta busca." : search.trim() ? "Nenhuma conversa corresponde à sua busca." : "Nenhuma conversa ainda."}
+                {inboxError ? "Suas conversas não puderam ser carregadas." : unreadOnly ? (hasMoreThreads ? "Nenhuma conversa não lida entre as carregadas. Carregue mais conversas para continuar." : "Nenhuma conversa não lida nesta busca.") : search.trim() ? "Nenhuma conversa corresponde à sua busca." : "Nenhuma conversa ainda."}
               </div>
             ) : (
               <div className="divide-y">
@@ -447,6 +651,28 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                 ))}
               </div>
             )}
+            {!inboxLoading && (hasMoreThreads || loadMoreError) ? (
+              <div className="flex flex-col items-center gap-2 p-3">
+                {loadMoreError ? (
+                  <p className="text-center text-sm text-destructive" role="alert">
+                    {loadMoreError}
+                  </p>
+                ) : null}
+                {hasMoreThreads ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void loadMoreThreads()}
+                    disabled={loadingMoreThreads}
+                  >
+                    {loadingMoreThreads ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    {loadMoreError ? "Tentar carregar mais conversas" : "Carregar mais conversas"}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </aside>
 
@@ -515,9 +741,29 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                 }}
                 className="messaging-inbox__messages min-h-0 flex-1 overflow-y-auto p-3 sm:p-4"
               >
+                {markReadError ? (
+                  <div className="mx-auto mb-2 flex max-w-3xl items-center justify-between gap-2 rounded-md border border-destructive/40 p-2 text-sm" role="alert">
+                    <p className="text-destructive">{markReadError}</p>
+                    <Button type="button" variant="outline" disabled={markingRead} onClick={() => void attemptMarkThreadRead()}>
+                      Tentar marcar como lida
+                    </Button>
+                  </div>
+                ) : null}
                 {threadLoading ? (
                   <div className="flex justify-center p-8">
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : threadError && messages.length === 0 ? (
+                  <div className="mx-auto max-w-sm py-12 text-center text-sm">
+                    <p className="text-destructive" role="alert">{threadError}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mt-3 min-h-11"
+                      onClick={() => setThreadReloadNonce((nonce) => nonce + 1)}
+                    >
+                      Tentar novamente
+                    </Button>
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="mx-auto max-w-sm py-12 text-center text-sm text-muted-foreground">
@@ -526,6 +772,28 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                   </div>
                 ) : (
                   <div className="mx-auto flex max-w-3xl flex-col gap-2">
+                    {messageCursor || olderMessagesError ? (
+                      <div className="flex flex-col items-center gap-2 pb-2">
+                        {olderMessagesError ? (
+                          <p className="text-center text-sm text-destructive" role="alert">
+                            {olderMessagesError}
+                          </p>
+                        ) : null}
+                        {messageCursor ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => void loadOlderMessages()}
+                            disabled={loadingOlderMessages}
+                          >
+                            {loadingOlderMessages ? (
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : null}
+                            {olderMessagesError ? "Tentar carregar mensagens anteriores" : "Carregar mensagens anteriores"}
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
                     {messages.map((message) => {
                       const own = message.senderProfileId === activeProfile.id;
                       return (
@@ -570,9 +838,9 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                 onSubmit={handleSend}
                 className="border-t bg-background p-3 sm:p-4"
               >
-                {error ? (
+                {sendError ? (
                   <p className="mb-2 text-xs text-destructive" role="alert">
-                    {error}
+                    {sendError}
                   </p>
                 ) : null}
                 {selectedThread?.closedAt || selectedThread?.blockedByMe || selectedThread?.blockedByOther ? (

@@ -12,7 +12,10 @@ import { trackError } from "@/shared/utils/errorTracking";
 import { applyTerritoryFilter, LocationHierarchyReadService } from "@/core/location";
 import { LocationService } from "@/core/location/services/LocationService";
 import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
-import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeOrILikeFilter,
+  sanitizeForILike,
+} from "@/shared/utils/sqlSanitization";
 import type { TerritoryFilter } from "@/core/location/types";
 import type {
   ClassifiedData,
@@ -86,7 +89,12 @@ async function fetchAllClassifiedRows<T>(
       from + CLASSIFIEDS_EXHAUSTIVE_PAGE_SIZE - 1,
     );
     if (error) throw error;
-    const page = data ?? [];
+    if (!Array.isArray(data)) {
+      throw new Error(
+        "[ClassifiedsQueries] Resposta inválida ao listar classificados: esperado array",
+      );
+    }
+    const page = data;
     rows.push(...page);
     if (page.length < CLASSIFIEDS_EXHAUSTIVE_PAGE_SIZE) break;
   }
@@ -177,35 +185,32 @@ export async function getAllClassifieds(
     let parentCityId: string | null = null;
 
     if (filter?.scope === "location") {
-      //  SSOT - Expansao ID-only pelo owner canonico de Location.
-      //  Onda 288B: erro da RPC propaga — cair em silencio pro filtro
-      //  exato apresentava listagem parcial (sem descendentes) como
-      //  total do territorio. Erro != parcial.
+      // Fail-closed (erro != vazio): falha de expansão ou da leitura da
+      // location propaga p/ estado de erro/retry do consumidor. Degradar
+      // em silêncio p/ exact match (ou perder reach='city' da cidade-pai)
+      // apresentaria lista incompleta como resultado real. Exact match
+      // só p/ lista de descendentes genuinamente vazia.
       const descendantIds =
         await LocationHierarchyReadService.getDescendantIds(filter.location_id);
 
-      //  SSOT - Busca informaes da location via LocationService
-      try {
-        const { location } = await locationService.getLocationById({
-          id: filter.location_id,
-        });
+      const { location } = await locationService.getLocationById({
+        id: filter.location_id,
+      });
 
-        if (location.type === "district" && location.parent_id) {
-          parentCityId = location.parent_id;
-        }
-      } catch (error) {
-        logger.error(
-          "[ClassifiedsQueries] Failed to get location info",
-          error as Error,
-          { location_id: filter.location_id },
-        );
+      if (location.type === "district" && location.parent_id) {
+        parentCityId = location.parent_id;
       }
 
       if (descendantIds.length > 0) {
-        //  Converte para scope='group' com array de IDs
         resolvedFilter = {
           scope: "group",
           location_ids: descendantIds,
+        };
+      } else if (parentCityId) {
+        // Distrito sem descendentes ainda herda reach='city' da cidade-pai.
+        resolvedFilter = {
+          scope: "group",
+          location_ids: [filter.location_id],
         };
       }
     }
@@ -230,7 +235,7 @@ export async function getAllClassifieds(
             if (parentCityId) {
               //  Estamos em um bairro: incluir anncios do bairro + anncios com reach='city' da cidade
               query = query.or(
-                `location_id.in.(${resolvedFilter.location_ids.join(",")}),and(location_id.eq.${parentCityId},reach.eq.city)`,
+                `location_id.in.(${resolvedFilter.location_ids.map(sanitizeForILike).filter(Boolean).join(",")}),and(location_id.eq.${sanitizeForILike(parentCityId)},reach.eq.city)`,
               );
             } else {
               //  Estamos em uma cidade: apenas anncios da cidade e descendentes

@@ -72,9 +72,20 @@ export interface AIActionResultItem {
   badges: string[];
 }
 
+export interface AIActionHandlerResult {
+  items: AIActionResultItem[];
+  /**
+   * True when the displayed items are a proven or possible subset of the
+   * matches (display cap reached or candidate pool exhausted). The count in
+   * `items` must never be presented as the total when this is true.
+   */
+  truncated: boolean;
+}
+
 export interface AIActionResult {
   intent: AIIntent;
   items: AIActionResultItem[];
+  truncated: boolean;
   message: string;
 }
 

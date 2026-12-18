@@ -13,7 +13,11 @@ import { applyTerritoryFilter } from "@/core/location";
 import { ReviewsService } from "@/core/reviews";
 import { PublicIdentityService } from "@/core/public-identity";
 import { EntityContactService } from "@/core/contact";
-import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeOrILikeFilter,
+  sanitizeForILike,
+} from "@/shared/utils/sqlSanitization";
+import { calculateDistance } from "@/shared/utils/geolocation";
 import { mapProfessionalRow, mapProfessionalRows } from "./professional.mappers";
 import type { TerritoryFilter } from "@/core/location/types";
 import type {
@@ -177,6 +181,19 @@ interface ProfessionalSlugHistoryRow {
 
 const professionalQueriesDb = supabase as unknown as ProfessionalQueriesDbClient;
 
+// SSOT do texto pesquisável de profissional: nome, descrição e categoria.
+// Antes getProfessionals/getProfessionalsList casavam só o nome, então
+// "eletricista"/"vazamento" (placeholder da landing, termo da busca IA)
+// voltavam vazios para quem não tem o termo no nome. Retorna null quando
+// o termo não tem caractere pesquisável — chamador falha fechado em vez
+// de listar todos como se tivessem casado.
+function professionalSearchFilter(term: string): string | null {
+  return buildSafeOrILikeFilter(
+    ["professional_name", "description", "service_category"],
+    term,
+  );
+}
+
 const PROFESSIONAL_READ_SELECT = `
   id,
   profile_id,
@@ -253,9 +270,54 @@ function buildEmptyStats(professionalId: string): ProfessionalStats {
   };
 }
 
+/**
+ * Raio declarado em ProfessionalFilters (onda 303B): latitude/longitude/
+ * radius_km eram ignorados e a listagem voltava como se filtrada. Sem
+ * coordenadas válidas o pedido de raio falha fechado (erro != sem filtro);
+ * profissional sem coordenadas não pode ser afirmado dentro do raio.
+ */
+function applyProfessionalRadiusFilter(
+  professionals: Professional[],
+  filters: ProfessionalFilters,
+): Professional[] {
+  if (filters.radius_km === undefined) return professionals;
+  const { latitude, longitude, radius_km: radiusKm } = filters;
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    !Number.isFinite(radiusKm) ||
+    radiusKm <= 0
+  ) {
+    throw new Error("Raio de busca sem coordenadas válidas");
+  }
+  const radiusMeters = radiusKm * 1000;
+  return professionals.filter(
+    (professional) =>
+      Number.isFinite(professional.latitude) &&
+      Number.isFinite(professional.longitude) &&
+      calculateDistance(
+        latitude as number,
+        longitude as number,
+        professional.latitude as number,
+        professional.longitude as number,
+      ) <= radiusMeters,
+  );
+}
+
+function assertValidRadiusFilter(filters: ProfessionalFilters): void {
+  // Valida antes de consultar: raio sem coordenadas nunca vira listagem.
+  applyProfessionalRadiusFilter([], filters);
+}
+
 export async function getProfessionals(
   filters: ProfessionalFilters = {},
 ): Promise<Professional[]> {
+  assertValidRadiusFilter(filters);
+  const searchFilter = filters.search?.trim()
+    ? professionalSearchFilter(filters.search)
+    : null;
+  if (filters.search?.trim() && !searchFilter) return [];
+
   try {
     let query = professionalQueriesDb
       .from<ProfessionalQueryRow>("public_professional_search")
@@ -272,9 +334,8 @@ export async function getProfessionals(
       query = query.eq("service_category", filters.category);
     }
 
-    if (filters.search) {
-      const sanitizedSearch = sanitizeForILike(filters.search);
-      query = query.ilike("professional_name", `%${sanitizedSearch}%`);
+    if (searchFilter) {
+      query = query.or(searchFilter);
     }
 
     if (filters.sortBy === "rating") {
@@ -285,7 +346,12 @@ export async function getProfessionals(
       query = query.order("professional_name", { ascending: true });
     }
 
-    const limit = PAGINATION.DEFAULT_LIMIT;
+    const limit =
+      filters.limit !== undefined &&
+      Number.isFinite(filters.limit) &&
+      filters.limit > 0
+        ? Math.floor(filters.limit)
+        : PAGINATION.DEFAULT_LIMIT;
     const offset = 0;
     query = query.range(offset, offset + limit - 1);
 
@@ -295,7 +361,7 @@ export async function getProfessionals(
       throw new Error(error.message);
     }
 
-    return mapProfessionalRows(data);
+    return applyProfessionalRadiusFilter(mapProfessionalRows(data), filters);
   } catch (error) {
     logger.error("[professional.queries] Error fetching professionals:", error);
     trackError(error as Error, {
@@ -316,6 +382,10 @@ export async function getProfessionalsList(params: {
   const { pageParam = 0, category, territory, search } = params;
   const limit = PAGINATION.DEFAULT_LIMIT;
   const offset = pageParam * limit;
+  const searchFilter = search?.trim() ? professionalSearchFilter(search) : null;
+  if (search?.trim() && !searchFilter) {
+    return { professionals: [], nextPage: undefined };
+  }
 
   try {
     let query = professionalQueriesDb
@@ -333,9 +403,8 @@ export async function getProfessionalsList(params: {
       query = query.eq("service_category", category);
     }
 
-    if (search) {
-      const sanitizedSearch = sanitizeForILike(search);
-      query = query.ilike("professional_name", `%${sanitizedSearch}%`);
+    if (searchFilter) {
+      query = query.or(searchFilter);
     }
 
     query = query
@@ -431,7 +500,10 @@ export async function getProfessionalMutationSnapshot(
   const { data, error } = await professionalQueriesDb
     .from<ProfessionalMutationSnapshot>("professional_data")
     .select("id, profile_id, slug, metadata, professional_name, is_verified")
-    .or(`id.eq.${idOrProfileId},profile_id.eq.${idOrProfileId}`)
+    // SSOT tira vírgula/parênteses: id cru não injeta cláusula no .or().
+    .or(
+      `id.eq.${sanitizeForILike(idOrProfileId)},profile_id.eq.${sanitizeForILike(idOrProfileId)}`,
+    )
     .maybeSingle();
 
   if (error) {
@@ -675,18 +747,27 @@ export async function searchProfessionals(
   query: string,
   filters: ProfessionalFilters = {},
 ): Promise<Professional[]> {
+  // Filtro declarado é filtro aplicado: min_rating inválido falha
+  // fechado em vez de buscar sem o filtro fingindo que ele valeu.
+  if (
+    filters.min_rating !== undefined &&
+    (!Number.isFinite(filters.min_rating) ||
+      filters.min_rating < 0 ||
+      filters.min_rating > 5)
+  ) {
+    throw new RangeError(
+      `min_rating fora do intervalo 0..5: ${filters.min_rating}`,
+    );
+  }
+
   try {
-    const sanitizedQuery = sanitizeForILike(query);
+    const searchFilter = professionalSearchFilter(query);
+    if (!searchFilter) return [];
 
     let dbQuery = professionalQueriesDb
       .from<ProfessionalQueryRow>("public_professional_search")
-      .select(PROFESSIONAL_READ_SELECT);
-
-    if (sanitizedQuery) {
-      dbQuery = dbQuery.or(
-        `professional_name.ilike.%${sanitizedQuery}%,description.ilike.%${sanitizedQuery}%,service_category.ilike.%${sanitizedQuery}%`,
-      );
-    }
+      .select(PROFESSIONAL_READ_SELECT)
+      .or(searchFilter);
 
     if (filters.territoryFilter) {
       dbQuery = applyTerritoryFilter(
@@ -699,11 +780,21 @@ export async function searchProfessionals(
       dbQuery = dbQuery.eq("service_category", filters.category);
     }
 
+    if (filters.min_rating !== undefined) {
+      dbQuery = dbQuery.gte("rating", filters.min_rating);
+    }
+
     dbQuery = dbQuery
       .order("rating", { ascending: false })
       .order("created_at", { ascending: false });
 
-    const { data, error } = await dbQuery.limit(PAGINATION.DEFAULT_LIMIT);
+    const limit =
+      filters.limit !== undefined &&
+      Number.isFinite(filters.limit) &&
+      filters.limit > 0
+        ? Math.floor(filters.limit)
+        : PAGINATION.DEFAULT_LIMIT;
+    const { data, error } = await dbQuery.limit(limit);
 
     if (error) {
       throw new Error(error.message);
@@ -717,7 +808,9 @@ export async function searchProfessionals(
       action: "searchProfessionals",
       metadata: { query, filters },
     });
-    return [];
+    // Erro != vazio: quem chama decide (Busca marca o bucket como
+    // falho; menções já tratam). [] aqui afirmava "nenhum profissional".
+    throw error;
   }
 }
 
@@ -862,10 +955,14 @@ export async function getProfessionalSimilarSlugs(
   slug: string,
   limit = PAGINATION.DEFAULT_LIMIT,
 ): Promise<string[]> {
+  // Slug cru no ilike: %, _ e * alargavam os similares (onda 280).
+  const sanitizedSlug = sanitizeForILike(slug);
+  if (!sanitizedSlug) return [];
+
   const { data, error } = await professionalQueriesDb
     .from<ProfessionalSlugRow>("professional_data")
     .select("slug")
-    .ilike("slug", `${slug}%`)
+    .ilike("slug", `${sanitizedSlug}%`)
     .limit(limit);
 
   if (error) throw error;

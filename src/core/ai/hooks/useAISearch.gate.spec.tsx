@@ -42,6 +42,7 @@ const makeResult = (title: string): AIActionResult => ({
     source: "fallback",
   },
   items: [{ id: title, kind: "business", title, badges: [] }],
+  truncated: false,
   message: title,
 });
 

@@ -1,5 +1,6 @@
 import {
   businessMapQueryService,
+  type BusinessMapBoundsResult,
   type BusinessMapEntity,
 } from "@/core/business/services/BusinessMapQueryService";
 import type { TerritoryFilter } from "@/core/location/types";
@@ -17,7 +18,7 @@ class MapBusinessLayerRuntimeService {
   getBusinessesByBounds(
     bounds: BoundingBox,
     options: { territoryFilter?: TerritoryFilter; limit?: number } = {},
-  ): Promise<BusinessMapEntity[]> {
+  ): Promise<BusinessMapBoundsResult> {
     return businessMapQueryService.getBusinessesByBounds(bounds, options);
   }
 }

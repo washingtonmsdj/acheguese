@@ -7,6 +7,7 @@
 
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import type { RideRequest } from "@/core/mobility/types/types";
 import {
@@ -245,7 +246,7 @@ export async function getActiveRide(userProfileId: string): Promise<RideRequest 
   const { data, error } = await supabaseClient
     .from<RideRequestReadRow>("ride_requests")
     .select(RIDE_REQUEST_READ_SELECT)
-    .or(`passenger_profile_id.eq.${userProfileId},driver_profile_id.eq.${userProfileId}`)
+    .or(`passenger_profile_id.eq.${sanitizeForILike(userProfileId)},driver_profile_id.eq.${sanitizeForILike(userProfileId)}`)
     .in("status", QUERYABLE_OPEN_RIDE_STATUSES)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -361,7 +362,7 @@ export async function getUserDeliveries(
       .from<RideRequestReadRow>("ride_requests")
       .select(RIDE_REQUEST_READ_SELECT)
       .or(
-        `passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`,
+        `passenger_profile_id.eq.${sanitizeForILike(activeProfile.id)},driver_profile_id.eq.${sanitizeForILike(activeProfile.id)}`,
       )
       .eq("ride_mode", RIDE_MODE.MOTOBOY)
       .eq("source_type", sourceType);
@@ -386,7 +387,8 @@ export async function getUserRides(userId: string): Promise<RideRequest[]> {
     const query = supabaseClient
       .from<RideRequestReadRow>("ride_requests")
       .select(RIDE_REQUEST_READ_SELECT)
-      .or(`passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`);
+      .or(`passenger_profile_id.eq.${sanitizeForILike(activeProfile.id)},driver_profile_id.eq.${sanitizeForILike(activeProfile.id)}`)
+      .order("created_at", { ascending: false });
 
     return (await fetchAllUserRideRows(query)).map(toRideRequestReadModel);
   } catch (error) {
@@ -425,8 +427,9 @@ export async function getUserRideHistory(userId: string): Promise<RideRequest[]>
     const query = supabaseClient
       .from<RideRequestReadRow>("ride_requests")
       .select(RIDE_REQUEST_READ_SELECT)
-      .or(`passenger_profile_id.eq.${activeProfile.id},driver_profile_id.eq.${activeProfile.id}`)
-      .in("status", QUERYABLE_CLOSED_RIDE_STATUSES);
+      .or(`passenger_profile_id.eq.${sanitizeForILike(activeProfile.id)},driver_profile_id.eq.${sanitizeForILike(activeProfile.id)}`)
+      .in("status", QUERYABLE_CLOSED_RIDE_STATUSES)
+      .order("created_at", { ascending: false });
 
     return (await fetchAllUserRideRows(query)).map(toRideRequestReadModel);
   } catch (error) {

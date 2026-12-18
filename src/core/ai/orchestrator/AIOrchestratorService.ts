@@ -30,6 +30,7 @@ export class AIOrchestratorService {
       return {
         intent,
         items: [],
+        truncated: false,
         message: "Nao consegui identificar uma busca de empresa ou servico.",
       };
     }
@@ -39,6 +40,7 @@ export class AIOrchestratorService {
       return {
         intent,
         items: [],
+        truncated: false,
         message: "Esta categoria de busca ainda nao esta disponivel nesta fase.",
       };
     }
@@ -48,6 +50,7 @@ export class AIOrchestratorService {
       return {
         intent,
         items: [],
+        truncated: false,
         message: "Busca ainda nao suportada nesta fase.",
       };
     }
@@ -58,7 +61,7 @@ export class AIOrchestratorService {
         ? { scope: "location" as const, location_id: input.context.locationId }
         : undefined);
 
-    const items = await handler.execute(intent, {
+    const { items, truncated } = await handler.execute(intent, {
       ...input.context,
       territoryFilter,
     });
@@ -73,9 +76,15 @@ export class AIOrchestratorService {
     return {
       intent,
       items,
-      message: items.length > 0
-        ? `${items.length} resultado(s) encontrado(s).`
-        : `Nenhum resultado real encontrado para esta busca${territorySuffix}.`,
+      truncated,
+      message:
+        items.length > 0
+          ? truncated
+            ? `Mostrando ${items.length} resultado(s); pode haver mais — refine a busca.`
+            : `${items.length} resultado(s) encontrado(s).`
+          : truncated
+            ? "Nenhum resultado entre os mais próximos; pode haver mais — refine a busca."
+            : `Nenhum resultado real encontrado para esta busca${territorySuffix}.`,
     };
   }
 }

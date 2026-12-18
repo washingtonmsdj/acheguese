@@ -105,6 +105,8 @@ export function useGlobalSearch(
         posts: [],
         coupons: [],
         total: 0,
+        failedBuckets: [],
+        truncatedBuckets: [],
       } as SearchResults),
     isLoading,
     error,

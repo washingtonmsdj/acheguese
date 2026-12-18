@@ -723,7 +723,14 @@ export class LocationGeocodingService {
         .is('valid_until', null);
 
       if (aliasesWithValidity.error) {
-        // Compatibilidade com ambientes onde `valid_until` ainda não existe.
+        // Fallback só quando `valid_until` ainda não existe (42703/PGRST204);
+        // qualquer outro erro propaga — índice sem aliases não é resultado válido.
+        const { code, message } = getErrorDetails(aliasesWithValidity.error);
+        const missingValidUntil =
+          code === '42703' || code === 'PGRST204' || /valid_until/i.test(message ?? '');
+        if (!missingValidUntil) {
+          throw new Error(`Falha ao carregar aliases territoriais: ${message || code || 'erro desconhecido'}`);
+        }
         const aliasesFallback = await supabase
           .from('location_aliases' as never)
           .select('location_id, alias_value');
@@ -733,14 +740,25 @@ export class LocationGeocodingService {
             this.aliasLookupDisabled = true;
             logger.warn('[LocationGeocodingService] Alias lookup disabled due to recursive RLS policy (42P17)');
           } else {
-            logger.warn('[LocationGeocodingService] Failed to load location aliases', aliasesFallback.error);
+            const fallback = getErrorDetails(aliasesFallback.error);
+            throw new Error(
+              `Falha ao carregar aliases territoriais: ${fallback.message || fallback.code || 'erro desconhecido'}`,
+            );
           }
+        } else if (!Array.isArray(aliasesFallback.data)) {
+          throw new Error('Resposta invalida ao carregar aliases territoriais');
         } else {
           aliasesData = aliasesFallback.data as LocationAliasRow[];
         }
+      } else if (!Array.isArray(aliasesWithValidity.data)) {
+        throw new Error('Resposta invalida ao carregar aliases territoriais');
       } else {
         aliasesData = aliasesWithValidity.data as LocationAliasRow[];
       }
+    }
+
+    if (!Array.isArray(aliasesData)) {
+      throw new Error('Resposta invalida ao carregar aliases territoriais');
     }
 
     for (const row of aliasesData) {
@@ -828,11 +846,19 @@ export class LocationGeocodingService {
     });
 
     if (error) {
-      logger.warn('[LocationGeocodingService] Boundary match RPC failed', error);
-      return null;
+      const { code, message } = getErrorDetails(error);
+      throw new Error(
+        `Falha ao resolver distrito por boundary: ${message || code || 'erro desconhecido'}`,
+      );
     }
 
-    const locationId = Array.isArray(data) ? (data[0]?.location_id as string | undefined) : null;
+    if (!Array.isArray(data)) {
+      throw new Error('Resposta invalida ao resolver distrito por boundary');
+    }
+    const locationId = data[0]?.location_id as string | undefined;
+    if (locationId !== undefined && (typeof locationId !== 'string' || !locationId.trim())) {
+      throw new Error('Resposta invalida ao resolver distrito por boundary');
+    }
     if (!locationId) return null;
     return this.locationRepository.findById(locationId);
   }

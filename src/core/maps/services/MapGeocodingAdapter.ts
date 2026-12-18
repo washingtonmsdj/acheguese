@@ -4,11 +4,11 @@
  * Adapter público de mapas para o SSOT de geocoding em core/location.
  */
 
-import { logger } from '@/shared/utils/logger';
 import {
   locationGeocodingService,
   type LocationGeocodingResult,
 } from '@/core/location/services/LocationGeocodingService';
+import { isValidCoordinates } from '../types/core';
 
 export interface ReverseGeocodeResult {
   displayName: string;
@@ -44,6 +44,11 @@ function mapLocationInfo(result: LocationGeocodingResult) {
 }
 
 function mapForwardResult(result: LocationGeocodingResult): ForwardGeocodeResult {
+  // Payload malformado do provedor nunca vira marcador/coordenada inventada:
+  // falha fechada em vez de descartar em silêncio ou propagar NaN/fora do WGS84.
+  if (!result.coordinates || !isValidCoordinates(result.coordinates)) {
+    throw new Error('GeocodingService: resultado com coordenadas inválidas');
+  }
   const locationInfo = mapLocationInfo(result);
 
   return {
@@ -81,19 +86,20 @@ function mapReverseResult(result: LocationGeocodingResult): ReverseGeocodeResult
 }
 
 export class GeocodingService {
+  /**
+   * Erro do SSOT/provedor PROPAGA (erro ≠ vazio): `[]` só significa
+   * "nenhum resultado comprovado". Engolir a falha aqui fazia os
+   * consumidores (que já têm catch com toast de falha) anunciarem
+   * "endereço não encontrado / fora da cobertura" numa queda de rede/DB.
+   */
   async geocode(address: string): Promise<ForwardGeocodeResult[]> {
-    try {
-      const results = await locationGeocodingService.geocode({
-        query: address,
-        country: 'BR',
-        limit: 5,
-      });
+    const results = await locationGeocodingService.geocode({
+      query: address,
+      country: 'BR',
+      limit: 5,
+    });
 
-      return results.map(mapForwardResult);
-    } catch (error) {
-      logger.error('GeocodingService.geocode', error, { address });
-      return [];
-    }
+    return results.map(mapForwardResult);
   }
 
   async forwardGeocode(address: string): Promise<ForwardGeocodeResult | null> {
@@ -101,25 +107,28 @@ export class GeocodingService {
     return results[0] ?? null;
   }
 
+  /**
+   * `null` só é ausência comprovada (SSOT retornou null). Coordenada
+   * inválida (NaN/Infinity/fora do WGS84) e erro do SSOT/provedor lançam,
+   * nunca viram "fora da cobertura".
+   */
   async reverseGeocode(
     latitude: number,
     longitude: number,
   ): Promise<ReverseGeocodeResult | null> {
-    try {
-      const result = await locationGeocodingService.reverseGeocode({
-        latitude,
-        longitude,
-        detailLevel: 'suburb',
-      });
-
-      return result ? mapReverseResult(result) : null;
-    } catch (error) {
-      logger.error('GeocodingService.reverseGeocode', error, {
-        latitude,
-        longitude,
-      });
-      return null;
+    if (!isValidCoordinates({ latitude, longitude })) {
+      throw new RangeError(
+        `GeocodingService.reverseGeocode: coordenadas inválidas (${latitude}, ${longitude})`,
+      );
     }
+
+    const result = await locationGeocodingService.reverseGeocode({
+      latitude,
+      longitude,
+      detailLevel: 'suburb',
+    });
+
+    return result ? mapReverseResult(result) : null;
   }
 
   formatCompactAddress(result: ReverseGeocodeResult): string {

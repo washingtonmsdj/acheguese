@@ -100,7 +100,7 @@
       "targetOwner": "src/core/notifications",
       "allowedReaders": [
         {"path": "src/core/admin/services/AdminNotificationsService.ts", "maxCalls": 2, "role": "admin-read-model"},
-        {"path": "src/core/notifications/services/NotificationService.ts", "maxCalls": 4, "role": "canonical-inbox"},
+        {"path": "src/core/notifications/services/NotificationService.ts", "maxCalls": 5, "role": "canonical-inbox"},
         {"path": "supabase/functions/user-export-data/index.ts", "maxCalls": 1, "role": "account-export"}
       ],
       "allowedWriters": [{"path": "src/core/notifications/services/NotificationService.ts", "maxCalls": 2, "role": "self-inbox-state"}]

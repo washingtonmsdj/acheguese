@@ -40,6 +40,12 @@ export type BusinessGeoBounds = readonly [
   north: number,
 ];
 
+export interface BusinessMapBoundsResult {
+  businesses: BusinessMapEntity[];
+  /** true quando havia mais linhas que o limite de leitura nos bounds */
+  truncated: boolean;
+}
+
 export interface BusinessMapEntity {
   id: string;
   business_data_id: string;
@@ -100,9 +106,9 @@ class BusinessMapQueryService {
   async getBusinessesByBounds(
     bounds: BusinessGeoBounds,
     options: { territoryFilter?: TerritoryFilter; limit?: number } = {},
-  ): Promise<BusinessMapEntity[]> {
+  ): Promise<BusinessMapBoundsResult> {
     const { territoryFilter } = options;
-    if (territoryFilter?.scope === "none") return [];
+    if (territoryFilter?.scope === "none") return { businesses: [], truncated: false };
 
     try {
       validateBounds(bounds);
@@ -126,12 +132,15 @@ class BusinessMapQueryService {
         query = applyTerritoryFilter(query, territoryFilter);
       }
 
-      query = query.limit(limit);
+      // Sentinela limit+1: detectar truncamento sem contar a tabela.
+      query = query.limit(limit + 1);
 
       const { data, error } = await query;
       if (error) throw error;
 
-      return (data ?? []).flatMap((row) => {
+      const rows = data ?? [];
+      const truncated = rows.length > limit;
+      const businesses = rows.slice(0, limit).flatMap((row) => {
         if (row.latitude == null || row.longitude == null) return [];
 
         const geographicPath = firstLocation(row.location)?.geographic_path ?? null;
@@ -164,7 +173,9 @@ class BusinessMapQueryService {
           canonical_url: canonicalUrl,
         }];
       });
+      return { businesses, truncated };
     } catch (error) {
+      // Erro não é área vazia: propaga para a camada exibir erro+retry.
       logger.error(
         "BusinessMapQueryService.getBusinessesByBounds",
         error as Error,

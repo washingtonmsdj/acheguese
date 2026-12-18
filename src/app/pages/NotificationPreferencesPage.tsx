@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,6 +27,7 @@ import {
   NotificationPreferencesService,
   type NotificationPreferences,
 } from "@/core/notifications/services";
+import { PushService } from "@/core/notifications/services/PushService";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { AccountSettingsShell } from "@/modules/profile/components/AccountSettingsShell";
 import { Button } from "@/shared/components/ui/button";
@@ -107,6 +108,13 @@ export default function NotificationPreferencesPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [preferences, setPreferences] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  // Conta e edição vigentes no momento em que o save termina: o resultado
+  // de um save em voo nunca pode cair na tela/cache de outra conta nem
+  // sobrescrever edição feita enquanto salvava (sucesso falso).
+  const activeUserIdRef = useRef(user?.id);
+  activeUserIdRef.current = user?.id;
+  const preferencesRef = useRef(preferences);
+  preferencesRef.current = preferences;
 
   const {
     data,
@@ -119,18 +127,51 @@ export default function NotificationPreferencesPage() {
     enabled: !!user,
   });
 
+  const lastSyncedRef = useRef<{ userId: string | undefined; json: string } | null>(null);
   useEffect(() => {
-    if (data) setPreferences(data);
-  }, [data]);
+    if (!data) return;
+    const dataJson = JSON.stringify(data);
+    const last = lastSyncedRef.current;
+    const localJson = JSON.stringify(preferencesRef.current);
+    // Adota servidor na troca de conta/primeira carga/sem edição
+    // pendente; edição em voo não é apagada pelo sync (294B).
+    if (!last || last.userId !== user?.id || localJson === last.json || localJson === dataJson) {
+      setPreferences(data);
+    }
+    lastSyncedRef.current = { userId: user?.id, json: dataJson };
+  }, [data, user?.id]);
 
   const saveMutation = useMutation({
-    mutationFn: async (prefs: NotificationPreferences) => NotificationPreferencesService.patchAll(prefs),
-    onSuccess: (saved) => {
-      setPreferences(saved);
-      queryClient.setQueryData(["notification-preferences", user?.id], saved);
-      toast({ title: "Preferências salvas", description: "Suas preferências de notificação foram atualizadas." });
+    mutationFn: async (input: { userId: string; prefs: NotificationPreferences }) => {
+      const saved = await NotificationPreferencesService.patchAll(input.prefs);
+      // Opt-out de push desanexa este navegador na hora; preferência
+      // desligada com endpoint vivo seguiria recebendo.
+      let pushDetachFailed = false;
+      if (!saved.push_enabled) {
+        const detached = await PushService.detachCurrentBrowserSubscription();
+        pushDetachFailed = !detached.success;
+      }
+      return { saved, pushDetachFailed };
     },
-    onError: () => {
+    onSuccess: ({ saved, pushDetachFailed }, input) => {
+      queryClient.setQueryData(["notification-preferences", input.userId], saved);
+      if (activeUserIdRef.current !== input.userId) return;
+      if (JSON.stringify(preferencesRef.current) === JSON.stringify(input.prefs)) {
+        setPreferences(saved);
+      }
+      if (pushDetachFailed) {
+        toast({
+          title: "Preferências salvas, push não confirmado",
+          description:
+            "Não foi possível confirmar a remoção deste navegador. Remova o dispositivo em Push abaixo e tente novamente.",
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: "Preferências salvas", description: "Suas preferências de notificação foram atualizadas." });
+      }
+    },
+    onError: (_error, input) => {
+      if (activeUserIdRef.current !== input.userId) return;
       toast({
         title: "Não foi possível salvar",
         description: "Tente novamente. Nenhuma preferência será presumida como alterada.",
@@ -277,7 +318,9 @@ export default function NotificationPreferencesPage() {
 
   const renderSaveButton = (className: string) => (
     <Button
-      onClick={() => saveMutation.mutate(preferences)}
+      onClick={() => {
+        if (user) saveMutation.mutate({ userId: user.id, prefs: preferences });
+      }}
       disabled={saveMutation.isPending || quietHoursInvalid || !isDirty}
       className={className}
     >

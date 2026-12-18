@@ -4,11 +4,12 @@
  * Usa MapLibre GL JS com DEFAULT_TILE_STYLE e runtime canônico lazy.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup } from "maplibre-gl";
 import { loadMapLibreRuntime } from '@/core/maps/runtime/loadMapLibreRuntime';
 import { DEFAULT_TILE_STYLE } from '@/shared/config/mapDefaults';
 import { createMapPopupContent } from '@/shared/components/maps/mapPopupContent';
+import { isValidCoordinates } from '@/core/maps/types';
 
 export interface MiniMapProps {
   latitude: number;
@@ -68,8 +69,26 @@ export function MiniMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<MapLibreMarker | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  // Coordenada inválida/placeholder não vira pin inventado: sem mapa.
+  const hasValidCoordinates = isValidCoordinates({ latitude, longitude });
+  // Rota só é desenhada inteira e provada; ponto inválido não é pulado
+  // (pular inventaria um trajeto que ninguém afirmou).
+  const validRouteCoordinates =
+    routeCoordinates &&
+    routeCoordinates.length >= 2 &&
+    routeCoordinates.every(([lng, lat]) =>
+      isValidCoordinates({ latitude: lat, longitude: lng }),
+    )
+      ? routeCoordinates
+      : undefined;
+  const effectiveZoom =
+    Number.isFinite(zoom) && zoom >= 0 && zoom <= 22 ? zoom : 15;
 
   useEffect(() => {
+    if (!hasValidCoordinates) return;
     let disposed = false;
     const routeMarkers: MapLibreMarker[] = [];
 
@@ -88,7 +107,7 @@ export function MiniMap({
         container: containerRef.current,
         style: DEFAULT_TILE_STYLE.styleUrl,
         center: [longitude, latitude],
-        zoom,
+        zoom: effectiveZoom,
         attributionControl: false,
         interactive,
       });
@@ -174,18 +193,35 @@ export function MiniMap({
         .setLngLat([longitude, latitude]);
 
       if (popup) marker.setPopup(popup);
+      if (interactive && popup) {
+        // Pin é operável por teclado, não só por clique/toque.
+        el.setAttribute('role', 'button');
+        el.setAttribute('tabIndex', '0');
+        el.setAttribute(
+          'aria-label',
+          title ? `Ver detalhes de ${title}` : 'Ver detalhes da localização',
+        );
+        el.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            marker.togglePopup();
+          }
+        });
+      } else {
+        el.setAttribute('aria-hidden', 'true');
+      }
       marker.addTo(map);
       markerRef.current = marker;
 
       const addRouteMarkers = () => {
-        if (!routeCoordinates || routeCoordinates.length < 2 || disposed) return;
+        if (!validRouteCoordinates || validRouteCoordinates.length < 2 || disposed) return;
 
         const routeData: GeoJSON.Feature<GeoJSON.LineString> = {
           type: 'Feature',
           properties: {},
           geometry: {
             type: 'LineString',
-            coordinates: routeCoordinates,
+            coordinates: validRouteCoordinates,
           },
         };
 
@@ -217,20 +253,24 @@ export function MiniMap({
         };
 
         const start = new maplibregl.Marker({ element: createEndpoint(resolvedRouteStartColor) })
-          .setLngLat(routeCoordinates[0])
+          .setLngLat(validRouteCoordinates[0])
           .addTo(map);
         const end = new maplibregl.Marker({ element: createEndpoint(resolvedRouteEndColor) })
-          .setLngLat(routeCoordinates[routeCoordinates.length - 1])
+          .setLngLat(validRouteCoordinates[validRouteCoordinates.length - 1])
           .addTo(map);
         routeMarkers.push(start, end);
 
-        const bounds = new maplibregl.LngLatBounds(routeCoordinates[0], routeCoordinates[0]);
-        routeCoordinates.slice(1).forEach((coordinate) => bounds.extend(coordinate));
+        const bounds = new maplibregl.LngLatBounds(validRouteCoordinates[0], validRouteCoordinates[0]);
+        validRouteCoordinates.slice(1).forEach((coordinate) => bounds.extend(coordinate));
         map.fitBounds(bounds, { padding: 32, maxZoom: 15 });
       };
 
       map.once('load', addRouteMarkers);
-    })();
+    })().catch(() => {
+      // Falha de runtime/token vira erro visível com retry,
+      // nunca caixa vazia rotulada como mapa.
+      if (!disposed) setLoadError(true);
+    });
 
     return () => {
       disposed = true;
@@ -240,14 +280,47 @@ export function MiniMap({
       mapRef.current = null;
       markerRef.current = null;
     };
-  }, [latitude, longitude, title, description, zoom, markerColor, markerIcon, routeCoordinates, routeColor, routeStartColor, routeEndColor, showControls, interactive]);
+  }, [hasValidCoordinates, latitude, longitude, title, description, effectiveZoom, markerColor, markerIcon, validRouteCoordinates, routeColor, routeStartColor, routeEndColor, showControls, interactive, attempt]);
+
+  if (!hasValidCoordinates) {
+    return (
+      <div
+        role="status"
+        className={`relative flex w-full items-center justify-center bg-territory-raised px-4 text-center text-sm text-territory-muted ${className}`}
+        style={{ height }}
+      >
+        {title
+          ? `Localização indisponível para ${title}.`
+          : 'Localização indisponível.'}
+      </div>
+    );
+  }
 
   return (
     <div
-      ref={containerRef}
       className={`relative w-full bg-territory-raised ${className}`}
       style={{ height }}
       aria-label={title ? `Mapa mostrando localização de ${title}` : 'Mapa de localização'}
-    />
+    >
+      <div ref={containerRef} className="absolute inset-0" />
+      {loadError ? (
+        <div
+          role="alert"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-sm text-territory-muted"
+        >
+          <p>Não foi possível carregar o mapa.</p>
+          <button
+            type="button"
+            className="rounded-full border border-territory-border px-3 py-1 text-territory-ink"
+            onClick={() => {
+              setLoadError(false);
+              setAttempt((current) => current + 1);
+            }}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }

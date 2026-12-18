@@ -28,22 +28,20 @@ export async function resolveLocationDescendants(
     return filter;
   }
 
-  try {
-    const locationIds = await LocationHierarchyReadService.getDescendantIds(
-      filter.location_id,
-    );
+  // Falha de expansão propaga (erro != vazio): degradar em silêncio para
+  // exact match estreita o território e apresenta lista incompleta como se
+  // fosse o resultado real. Exact match só para lista genuinamente vazia.
+  const locationIds = await LocationHierarchyReadService.getDescendantIds(
+    filter.location_id,
+  );
 
-    if (locationIds.length === 0) {
-      logger.warn(' No descendants found for location, using exact match');
-      return filter;
-    }
-
-    return {
-      scope: 'group',
-      location_ids: locationIds,
-    };
-  } catch (err) {
-    logger.warn(' Exception resolving descendants, using exact match:', err);
+  if (locationIds.length === 0) {
+    logger.warn(' No descendants found for location, using exact match');
     return filter;
   }
+
+  return {
+    scope: 'group',
+    location_ids: locationIds,
+  };
 }

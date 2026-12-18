@@ -1,5 +1,6 @@
 import type { Location } from "@/core/location/types";
 import { fetchJsonBounded } from "@/shared/utils/boundedJsonFetch";
+import { isValidCoordinates } from "@/shared/validation/validators/common.validators";
 
 /** GeoJSON de limite oficial é maior que JSON comum; teto dedicado. */
 const OFFICIAL_BOUNDARY_MAX_BYTES = 10 * 1024 * 1024;
@@ -36,27 +37,28 @@ function getLocationCenter(location: Location): [number, number] | null {
   const latitude = location.metadata?.center_latitude;
   const longitude = location.metadata?.center_longitude;
 
-  if (
-    typeof latitude !== "number" ||
-    typeof longitude !== "number" ||
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude)
-  ) {
+  if (typeof latitude !== "number" || typeof longitude !== "number" || !isValidCoordinates(latitude, longitude)) {
     return null;
   }
 
   return [latitude, longitude];
 }
 
+/**
+ * OBJECTID só é identidade se for inteiro positivo exato: número inteiro ou
+ * string decimal. `Number()` cru casava `true`→1, `"0x10"`→16 e `"1e3"`→1000,
+ * ligando o limite de outro território ao pedido.
+ */
+function parseObjectId(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  return Number.NaN;
+}
+
 function getOfficialSource(location: Location): OfficialSource | null {
   const sourceUrl = location.metadata?.source_url;
   const rawObjectId = location.metadata?.source_object_id;
-  const objectId =
-    typeof rawObjectId === "number"
-      ? rawObjectId
-      : typeof rawObjectId === "string"
-        ? Number(rawObjectId)
-        : Number.NaN;
+  const objectId = parseObjectId(rawObjectId);
 
   if (
     location.metadata?.official !== true ||
@@ -77,43 +79,45 @@ function getOfficialSource(location: Location): OfficialSource | null {
   }
 }
 
-function toLatLngRing(value: unknown): [number, number][] {
-  if (!Array.isArray(value)) return [];
+/**
+ * Anel GeoJSON ([lng, lat]) só vale inteiro: ponto malformado ou fora do
+ * WGS84 invalida o anel — descartar o ponto em silêncio mutilava o limite
+ * oficial e o apresentava como completo.
+ */
+function toLatLngRing(value: unknown): [number, number][] | null {
+  if (!Array.isArray(value) || value.length < 3) return null;
 
-  return value
-    .filter(
-      (point): point is [number, number] =>
-        Array.isArray(point) &&
-        point.length >= 2 &&
-        typeof point[0] === "number" &&
-        typeof point[1] === "number" &&
-        Number.isFinite(point[0]) &&
-        Number.isFinite(point[1]),
-    )
-    .map(([longitude, latitude]) => [latitude, longitude]);
+  const ring: [number, number][] = [];
+  for (const point of value) {
+    if (!Array.isArray(point) || point.length < 2) return null;
+    const [longitude, latitude] = point as unknown[];
+    if (!isValidCoordinates(latitude, longitude)) return null;
+    ring.push([latitude as number, longitude as number]);
+  }
+  return ring;
 }
 
 function extractRings(geometry: GeoJsonGeometry | null | undefined): [number, number][][] {
   if (!geometry || !Array.isArray(geometry.coordinates)) return [];
 
-  if (geometry.type === "Polygon") {
-    const coordinates = geometry.coordinates as unknown[];
-    return coordinates
-      .map((ring) => toLatLngRing(ring))
-      .filter((ring) => ring.length >= 3);
-  }
+  const rawRings: unknown[] =
+    geometry.type === "Polygon"
+      ? (geometry.coordinates as unknown[])
+      : geometry.type === "MultiPolygon"
+        ? (geometry.coordinates as unknown[]).flatMap((polygon) =>
+            Array.isArray(polygon) && polygon.length > 0 ? polygon : [null],
+          )
+        : [];
 
-  if (geometry.type === "MultiPolygon") {
-    const polygons = geometry.coordinates as unknown[];
-    return polygons.flatMap((polygon) => {
-      if (!Array.isArray(polygon)) return [];
-      return polygon
-        .map((ring) => toLatLngRing(ring))
-        .filter((ring) => ring.length >= 3);
-    });
+  const rings: [number, number][][] = [];
+  for (const rawRing of rawRings) {
+    const ring = toLatLngRing(rawRing);
+    // Um anel inválido rejeita a feature inteira: limite parcial nunca é
+    // apresentado como o limite oficial completo do território.
+    if (!ring) return [];
+    rings.push(ring);
   }
-
-  return [];
+  return rings;
 }
 
 function calculateCenter(rings: [number, number][][]): [number, number] | null {
@@ -140,8 +144,8 @@ function readObjectId(feature: GeoJsonFeature): number | null {
 
   for (const [key, value] of Object.entries(properties)) {
     if (key.toLowerCase() !== "objectid") continue;
-    const objectId = typeof value === "number" ? value : Number(value);
-    return Number.isInteger(objectId) ? objectId : null;
+    const objectId = parseObjectId(value);
+    return Number.isInteger(objectId) && objectId > 0 ? objectId : null;
   }
 
   return null;
@@ -202,6 +206,8 @@ async function fetchSourceBatch(
           const payload = response.data;
           const features = payload.features ?? [];
 
+          const seenObjectIds = new Set<number>();
+          const conflictingObjectIds = new Set<number>();
           features.forEach((feature) => {
             const objectId = readObjectId(feature);
             if (objectId === null) return;
@@ -209,6 +215,16 @@ async function fetchSourceBatch(
               ({ source }) => source.objectId === objectId,
             );
             if (!match) return;
+            if (seenObjectIds.has(objectId)) {
+              // Duas features para o mesmo OBJECTID: não escolher uma em
+              // silêncio — o território cai para a cadeia BoundaryService.
+              conflictingObjectIds.add(objectId);
+              result.delete(match.location.id);
+              boundaryCache.delete(cacheKey(sourceUrl, objectId));
+              return;
+            }
+            if (conflictingObjectIds.has(objectId)) return;
+            seenObjectIds.add(objectId);
 
             const rings = extractRings(feature.geometry);
             if (rings.length === 0) return;

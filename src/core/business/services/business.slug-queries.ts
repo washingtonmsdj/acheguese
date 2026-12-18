@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 
 export async function checkSlugExists(
   slug: string,
@@ -34,7 +35,11 @@ export async function listCanonicalSlugsByPrefix(
   prefix: string,
   limit = 20,
 ): Promise<string[]> {
-  const normalizedPrefix = prefix.trim().toLocaleLowerCase("pt-BR");
+  // Prefixo de slug passa pelo SSOT ILIKE: %, _ e * crus no like
+  // alargavam a lista de slugs similares (onda 280).
+  const normalizedPrefix = sanitizeForILike(
+    prefix.trim().toLocaleLowerCase("pt-BR"),
+  );
   if (!normalizedPrefix) return [];
 
   const safeLimit = Math.max(1, Math.min(limit, 50));

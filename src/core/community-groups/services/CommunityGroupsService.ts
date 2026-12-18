@@ -2,7 +2,10 @@ import { supabase } from "@/integrations/supabase";
 import type { Json } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
 import type { TerritoryFilter } from "@/core/location";
-import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import {
+  accentInsensitiveILikeTerm,
+  sanitizeForILike,
+} from "@/shared/utils/sqlSanitization";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
 import {
@@ -137,7 +140,19 @@ export class CommunityGroupsService {
     try {
       const boundedOffset = boundedInteger(offset, 0, 10_000);
       const boundedLimit = boundedInteger(limit, 1, 100);
-      const sanitizedSearch = sanitizeForILike(search ?? "") || null;
+      // Busca informada mas impesquisavel ("%%%") nao pode virar null:
+      // a RPC trata null como sem filtro e listaria todos os grupos
+      // como se tivessem casado. Falha fechado sem consultar.
+      // Termo valido vai na variante insensivel a acento do SSOT
+      // (a RPC faz ILIKE %termo% no nome; "_" casa com/sem acento),
+      // igual aos outros buckets de busca.
+      const sanitizedSearch = sanitizeForILike(search ?? "");
+      if (search?.trim() && !sanitizedSearch) {
+        return { items: [], totalCount: 0, hasMore: false, nextOffset: null };
+      }
+      const searchTerm = sanitizedSearch
+        ? accentInsensitiveILikeTerm(sanitizedSearch)
+        : null;
       // Tetos da RPC (list_community_groups_page levanta
       // community_group_filter_too_large): cortar o filtro em silencio
       // devolveria grupos de outro recorte como se fosse o pedido.
@@ -171,7 +186,7 @@ export class CommunityGroupsService {
         p_location_ids: locationIds,
         p_offset: boundedOffset,
         p_only_member_groups: onlyMemberGroups,
-        p_search: sanitizedSearch,
+        p_search: searchTerm,
         p_sort: sortBy,
       });
 

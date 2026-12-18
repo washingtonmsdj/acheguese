@@ -5,6 +5,7 @@ import type { TerritoryFilter } from "@/core/location/types";
 import { supabase } from "@/integrations/supabase";
 import { PUBLIC_READ_LIMITS } from "@/shared/config/publicReadLimits";
 import { logger } from "@/shared/utils/logger";
+import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 import { CLASSIFIED_STATUS } from "../constants/statuses";
 import {
   CLASSIFIED_READ_SELECT,
@@ -65,18 +66,13 @@ async function resolveParentCityId(
 ): Promise<string | null> {
   if (filter?.scope !== "location") return null;
 
-  try {
-    const { location } = await locationReadService.getLocationById({
-      id: filter.location_id,
-    });
-    return location.type === "district" ? location.parent_id : null;
-  } catch (error) {
-    logger.warn("[ClassifiedMapQueries] failed to resolve parent city", {
-      location_id: filter.location_id,
-      error,
-    });
-    return null;
-  }
+  // Fail-closed (erro != vazio): engolir a falha e devolver null faria o
+  // mapa perder em silêncio os anúncios reach='city' da cidade-pai.
+  // Propaga p/ estado de erro/retry do consumidor.
+  const { location } = await locationReadService.getLocationById({
+    id: filter.location_id,
+  });
+  return location.type === "district" ? location.parent_id : null;
 }
 
 /**
@@ -116,12 +112,17 @@ export async function getClassifiedsByBounds(
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (resolvedFilter?.scope === "location") {
+  if (resolvedFilter?.scope === "location" && parentCityId) {
+    // Distrito sem descendentes ainda herda reach='city' da cidade-pai.
+    query = query.or(
+      `location_id.eq.${resolvedFilter.location_id},and(location_id.eq.${parentCityId},reach.eq.city)`,
+    );
+  } else if (resolvedFilter?.scope === "location") {
     query = query.eq("location_id", resolvedFilter.location_id);
   } else if (resolvedFilter?.scope === "group") {
     if (parentCityId) {
       query = query.or(
-        `location_id.in.(${resolvedFilter.location_ids.join(",")}),and(location_id.eq.${parentCityId},reach.eq.city)`,
+        `location_id.in.(${resolvedFilter.location_ids.map(sanitizeForILike).filter(Boolean).join(",")}),and(location_id.eq.${sanitizeForILike(parentCityId)},reach.eq.city)`,
       );
     } else {
       query = query.in("location_id", resolvedFilter.location_ids);
@@ -134,5 +135,11 @@ export async function getClassifiedsByBounds(
     throw error;
   }
 
-  return (data ?? []).map(mapClassifiedReadModel);
+  if (!Array.isArray(data)) {
+    throw new Error(
+      "[ClassifiedMapQueries] Resposta inválida ao listar classificados do mapa: esperado array",
+    );
+  }
+
+  return data.map(mapClassifiedReadModel);
 }

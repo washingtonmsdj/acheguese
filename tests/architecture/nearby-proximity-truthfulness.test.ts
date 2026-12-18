@@ -28,17 +28,17 @@ describe("nearby MVP boundary", () => {
   it("uses location quality rather than fallback coordinates as personal proximity truth", () => {
     expect(page).toContain("useTerritorialContextOptional");
     expect(page).toContain("territoryLocation: routeFallbackLocation");
-    expect(page).toContain('type: "address"');
-    expect(page).toContain('type: "gps"');
+    expect(page).toContain('createNearbyReference("address"');
+    expect(page).toContain('createNearbyReference("gps"');
     expect(page).toContain("setSavedReference(reference)");
-    expect(page).toContain("const isGoodForProximity = Boolean(savedReference)");
+    expect(page).toContain("const isGoodForProximity = spatialCenter !== null");
     expect(page).toContain("const spatialLocationId = territorialContext");
     expect(page).toContain("center: spatialCenter");
     expect(page).toContain("locationIds: spatialLocationIds");
     expect(page).toContain(
       'enabled: providerIds.includes("business") && isGoodForProximity',
     );
-    expect(page).toContain("Informe um endereço ou ative o GPS para calcular distâncias reais.");
+    expect(page).toContain("Informe um endereço ou use sua localização atual.");
   });
 
   it("keeps Nearby horizontal and gates the current Business provider separately", () => {
@@ -97,16 +97,16 @@ describe("nearby MVP boundary", () => {
   });
 
   it("never presents personal distance from a territorial-only center", () => {
-    expect(page).toContain("const isGoodForProximity = Boolean(savedReference)");
-    expect(page).toContain(
-      "precise ? formatNearbyDistance(business.distanceMeters) : formatNearbyTerritoryDistance(business.distanceMeters)",
-    );
-    expect(page).toContain("precise={isGoodForProximity}");
+    expect(page).toContain("const isGoodForProximity = spatialCenter !== null");
+    // Card só renderiza com referência do usuário: distância precisa,
+    // nunca distância territorial disfarçada de pessoal.
+    expect(page).toContain("formatNearbyDistance(business.distanceMeters)");
+    expect(page).not.toContain("formatNearbyTerritoryDistance(business.distanceMeters)");
     expect(nearbyConfig).toContain("showProximity && Number.isFinite(meters) && meters > 0");
     expect(map).toContain("enabled: showProximity");
     expect(map).toContain("autoAdd: showProximity");
     expect(quickRoutes).toContain("formatNearbyDistance(business.distanceMeters)");
-    expect(quickRoutes).toContain("formatNearbyTerritoryDistance(business.distanceMeters)");
+    expect(quickRoutes).not.toContain("formatNearbyTerritoryDistance(business.distanceMeters)");
   });
 
   it("keeps zero-result states explicit instead of hiding Nearby content", () => {

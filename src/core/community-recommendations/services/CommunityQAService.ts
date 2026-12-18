@@ -9,7 +9,10 @@
 
 import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
-import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeOrILikeFilter,
+  sanitizeForILike,
+} from "@/shared/utils/sqlSanitization";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { ProfessionalService } from "@/core/professional/services/ProfessionalService";
 import { BusinessService } from "@/core/business/services/BusinessService";
@@ -206,9 +209,15 @@ export class CommunityQAService {
       if (searchFilter) query = query.or(searchFilter);
 
       if (filters.cursor) {
-        query = query.or(
-          `created_at.lt.${filters.cursor.createdAt},and(created_at.eq.${filters.cursor.createdAt},id.lt.${filters.cursor.id})`,
-        );
+        // Cursor do cliente cru no .or() injetava cláusula; SSOT
+        // tira vírgula/parênteses dos dois campos (onda 280).
+        const cursorCreatedAt = sanitizeForILike(filters.cursor.createdAt);
+        const cursorId = sanitizeForILike(filters.cursor.id);
+        if (cursorCreatedAt && cursorId) {
+          query = query.or(
+            `created_at.lt.${cursorCreatedAt},and(created_at.eq.${cursorCreatedAt},id.lt.${cursorId})`,
+          );
+        }
       }
 
       query = query.limit(boundedLimit + 1);

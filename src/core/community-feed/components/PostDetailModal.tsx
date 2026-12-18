@@ -11,7 +11,7 @@ import type { Poll } from "@/shared/types/poll";
 import { usePostInteractions } from "@/core/posts/hooks/usePostInteractions";
 import { PollCard } from "@/core/community-feed/components/PollCard";
 import { PostBadge, type PostType } from "@/core/community-feed/components/PostBadge";
-import { PostContent } from "@/core/community-feed/components/PostContent";
+import { PostContent } from "@/core/community-feed/components/UnifiedPostCard/PostContent";
 import { PostHeader } from "@/core/community-feed/components/PostHeader";
 import { PostMetrics } from "@/core/community-feed/components/PostMetrics";
 import { PostTags } from "@/core/community-feed/components/PostTags";

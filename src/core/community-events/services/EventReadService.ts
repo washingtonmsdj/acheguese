@@ -1,7 +1,7 @@
 import { applyTerritoryFilter } from "@/core/location";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
-import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 import {
   mapEventRow,
   type EventRowWithLegacyCity,
@@ -241,40 +241,56 @@ export class EventReadService {
     const from = page * pageSize;
     const to = from + pageSize - 1;
 
-    // Busca sem caractere pesquisável (ex.: "___", "%%%", ";--") saneia
-    // para vazio: consultar sem o filtro devolveria todos os eventos
-    // como se fossem resultado da busca. Vazio honesto, sem consultar.
-    const search = input.search?.trim() ? sanitizeForILike(input.search) : null;
-    if (search === "") {
+    // Busca presente mas impesquisável ("%%%") falha fechado sem
+    // consultar: antes sanitizava para "" e a query rodava sem filtro
+    // de texto, listando todos os eventos como se tivessem casado.
+    // O filtro é o SSOT buildSafeOrILikeFilter (acento-insensível),
+    // mesmo dos outros buckets da busca federada.
+    const searchFilter = input.search?.trim()
+      ? buildSafeOrILikeFilter(
+          ["title", "description", "location"],
+          input.search,
+        )
+      : null;
+    if (input.search?.trim() && !searchFilter) {
       return { items: [], totalCount: 0, hasMore: false, nextPage: null };
     }
 
-    let query = eventsDb
-      .from<EventRowWithLegacyCity>("events")
-      .select("*", { count: "exact" });
+    try {
+      let query = eventsDb
+        .from<EventRowWithLegacyCity>("events")
+        .select("*", { count: "exact" });
 
-    query = applyFilters(query, input);
+      query = applyFilters(query, input);
 
-    if (search) {
-      query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%,location.ilike.%${search}%`);
+      if (searchFilter) {
+        query = query.or(searchFilter);
+      }
+
+      const { sortBy, ascending } = resolveEventSort(input);
+      query = query.order(sortBy, { ascending }).range(from, to);
+
+      const { data, count, error } = await query;
+      if (error) throw error;
+
+      const items = assertEventRows(data).map(mapEventRow);
+      const totalCount = assertExactEventCount(count);
+      const hasMore = from + items.length < totalCount;
+
+      return {
+        items,
+        totalCount,
+        hasMore,
+        nextPage: hasMore ? page + 1 : null,
+      };
+    } catch (error) {
+      // Erro != vazio (onda 304B): página vazia aqui fazia o bucket
+      // events da busca federada afirmar "nenhum resultado" em falha
+      // real, sem o failedBuckets sinalizar. Quem chama decide a
+      // degradação (provider federado ou react-query).
+      logger.error("EventReadService.getEventsPage", error);
+      throw error;
     }
-
-    const { sortBy, ascending } = resolveEventSort(input);
-    query = query.order(sortBy, { ascending }).range(from, to);
-
-    const { data, count, error } = await query;
-    if (error) throw error;
-
-    const items = assertEventRows(data).map(mapEventRow);
-    const totalCount = assertExactEventCount(count);
-    const hasMore = from + items.length < totalCount;
-
-    return {
-      items,
-      totalCount,
-      hasMore,
-      nextPage: hasMore ? page + 1 : null,
-    };
   }
 
   async getByBounds(

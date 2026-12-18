@@ -21,6 +21,7 @@ import {
   MAP_DEFAULT_CENTER_LNGLAT,
 } from "@/shared/config/mapDefaults";
 import { useRobustGeolocation } from "@/shared/hooks/useRobustGeolocation";
+import { isValidCoordinates } from "@/core/maps/types/core";
 import type { GeolocationCoords } from "@/shared/hooks/useRobustGeolocation";
 
 interface LocationPickerSheetProps {
@@ -36,15 +37,38 @@ interface LocationPickerSheetProps {
   initialZoom?: number;
 }
 
+/**
+ * Ponto comprovado: par completo, finito, dentro da faixa geográfica e fora
+ * do placeholder (0,0). Coordenada parcial/inválida nunca vira pin — o mapa
+ * abre na referência do território e confirmar exige ajuste explícito.
+ */
+export function isProvenPickerCoordinate(
+  lat?: number | null,
+  lng?: number | null,
+): lat is number {
+  return (
+    lat != null &&
+    lng != null &&
+    isValidCoordinates({ latitude: lat, longitude: lng }) &&
+    !(Math.abs(lat) < 0.000001 && Math.abs(lng) < 0.000001)
+  );
+}
+
 function resolvePickerPosition(
   initialLat?: number,
   initialLng?: number,
 ): [number, number] {
-  if (initialLat != null && initialLng != null) {
-    return [initialLat, initialLng];
+  if (isProvenPickerCoordinate(initialLat, initialLng)) {
+    return [initialLat, initialLng as number];
   }
 
   return [MAP_DEFAULT_CENTER_LNGLAT[1], MAP_DEFAULT_CENTER_LNGLAT[0]];
+}
+
+/** MapLibre pode devolver longitude fora de [-180, 180] ao cruzar cópias do mundo. */
+function normalizeLongitude(lng: number): number {
+  if (lng >= -180 && lng <= 180) return lng;
+  return ((((lng + 180) % 360) + 360) % 360) - 180;
 }
 
 export function LocationPickerSheet({
@@ -62,21 +86,46 @@ export function LocationPickerSheet({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<MapLibreMarker | null>(null);
+  // Ponto escolhido pelo usuário antes de o mapa carregar (ex.: GPS) não pode
+  // ser sobrescrito pela posição inicial quando o runtime finalmente abre.
+  const userPointRef = useRef<[number, number] | null>(null);
+  const resetKeyRef = useRef<string | null>(null);
   const [position, setPosition] = useState<[number, number]>(() =>
     resolvePickerPosition(initialLat, initialLng),
   );
   const [ready, setReady] = useState(false);
   const [adjusted, setAdjusted] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const [invalidGeolocation, setInvalidGeolocation] = useState(false);
+
+  const hasProvenInitial = isProvenPickerCoordinate(initialLat, initialLng);
+  const hasInvalidInitial =
+    (initialLat != null || initialLng != null) && !hasProvenInitial;
+  // Sem ponto comprovado, o centro padrão é só referência visual: confirmar
+  // sem ajustar gravaria a referência do território como se fosse o local.
+  const needsAdjustment = requireAdjustment || !hasProvenInitial;
+  const hasConfirmedPoint = hasProvenInitial || adjusted;
 
   const handleGeolocationSuccess = useCallback((coords: GeolocationCoords) => {
     const { latitude: lat, longitude: lng } = coords;
+    if (!isProvenPickerCoordinate(lat, lng)) {
+      setInvalidGeolocation(true);
+      return;
+    }
+    setInvalidGeolocation(false);
+    userPointRef.current = [lat, lng];
     mapRef.current?.flyTo({ center: [lng, lat], zoom: 17, duration: 800 });
     markerRef.current?.setLngLat([lng, lat]);
     setPosition([lat, lng]);
     setAdjusted(true);
   }, []);
 
-  const { loading: locatingUser, requestLocation } = useRobustGeolocation({
+  const {
+    loading: locatingUser,
+    error: geolocationError,
+    requestLocation,
+  } = useRobustGeolocation({
     useCache: false,
     onSuccess: handleGeolocationSuccess,
   });
@@ -91,70 +140,96 @@ export function LocationPickerSheet({
     }
 
     let disposed = false;
+    setReady(false);
+    setLoadError(false);
+    const resetKey = `${initialLat ?? ""}|${initialLng ?? ""}`;
+    if (resetKeyRef.current !== resetKey) {
+      resetKeyRef.current = resetKey;
+      userPointRef.current = null;
+      setAdjusted(false);
+      setPosition(resolvePickerPosition(initialLat, initialLng));
+    }
     const timer = window.setTimeout(() => {
       void (async () => {
-        if (!containerRef.current || mapRef.current) return;
-        const maplibregl = await loadMapLibreRuntime();
-        if (disposed || !containerRef.current || mapRef.current) return;
+        try {
+          if (!containerRef.current || mapRef.current) return;
+          const maplibregl = await loadMapLibreRuntime();
+          if (disposed || !containerRef.current || mapRef.current) return;
 
-        const [startLat, startLng] = resolvePickerPosition(
-          initialLat,
-          initialLng,
-        );
+          const [startLat, startLng] =
+            userPointRef.current ??
+            resolvePickerPosition(initialLat, initialLng);
 
-        const map = new maplibregl.Map({
-          container: containerRef.current,
-          style: DEFAULT_TILE_STYLE.styleUrl,
-          center: [startLng, startLat],
-          zoom: initialZoom,
-          interactive: !readOnly,
-          attributionControl: false,
-        });
+          const map = new maplibregl.Map({
+            container: containerRef.current,
+            style: DEFAULT_TILE_STYLE.styleUrl,
+            center: [startLng, startLat],
+            zoom: initialZoom,
+            interactive: !readOnly,
+            attributionControl: false,
+          });
 
-        if (!readOnly)
+          if (!readOnly)
+            map.addControl(
+              new maplibregl.NavigationControl({ showCompass: false }),
+              inline ? "bottom-right" : "top-left",
+            );
           map.addControl(
-            new maplibregl.NavigationControl({ showCompass: false }),
-            inline ? "bottom-right" : "top-left",
+            new maplibregl.AttributionControl({ compact: true }),
+            "bottom-left",
           );
-        map.addControl(
-          new maplibregl.AttributionControl({ compact: true }),
-          "bottom-left",
-        );
 
-        map.on("load", () => {
-          if (disposed) return;
-          const primary = getComputedStyle(containerRef.current!)
-            .getPropertyValue("--primary")
-            .trim();
-          const marker = new maplibregl.Marker({
-            color: `hsl(${primary})`,
-            scale: 0.9,
-            draggable: !readOnly,
-            anchor: "bottom",
-          })
-            .setLngLat([startLng, startLat])
-            .addTo(map);
+          map.on("load", () => {
+            if (disposed) return;
+            const primary = getComputedStyle(containerRef.current!)
+              .getPropertyValue("--primary")
+              .trim();
+            // Somente leitura sem ponto comprovado não exibe pin: o centro
+            // padrão é referência do território, não a localização do item.
+            if (
+              readOnly &&
+              !userPointRef.current &&
+              !isProvenPickerCoordinate(initialLat, initialLng)
+            ) {
+              setReady(true);
+              return;
+            }
+            const marker = new maplibregl.Marker({
+              color: `hsl(${primary})`,
+              scale: 0.9,
+              draggable: !readOnly,
+              anchor: "bottom",
+            })
+              .setLngLat([startLng, startLat])
+              .addTo(map);
 
-          if (!readOnly) {
-            marker.on("dragend", () => {
-              const { lat, lng } = marker.getLngLat();
-              setPosition([lat, lng]);
-              setAdjusted(true);
-            });
+            if (!readOnly) {
+              marker.on("dragend", () => {
+                const { lat, lng } = marker.getLngLat();
+                userPointRef.current = [lat, normalizeLongitude(lng)];
+                setPosition(userPointRef.current);
+                setAdjusted(true);
+              });
 
-            map.on("click", (event) => {
-              marker.setLngLat(event.lngLat);
-              setPosition([event.lngLat.lat, event.lngLat.lng]);
-              setAdjusted(true);
-            });
-          }
+              map.on("click", (event) => {
+                const lng = normalizeLongitude(event.lngLat.lng);
+                marker.setLngLat([lng, event.lngLat.lat]);
+                userPointRef.current = [event.lngLat.lat, lng];
+                setPosition(userPointRef.current);
+                setAdjusted(true);
+              });
+            }
 
-          markerRef.current = marker;
-          setPosition([startLat, startLng]);
-          setReady(true);
-        });
+            markerRef.current = marker;
+            setPosition(userPointRef.current ?? [startLat, startLng]);
+            setReady(true);
+          });
 
-        mapRef.current = map;
+          mapRef.current = map;
+        } catch {
+          // Falha de runtime não é "carregando para sempre": erro com retry.
+          if (!disposed) setLoadError(true);
+        }
       })();
     }, 300);
 
@@ -166,7 +241,7 @@ export function LocationPickerSheet({
       mapRef.current = null;
       markerRef.current = null;
     };
-  }, [open, inline, initialLat, initialLng, readOnly, initialZoom]);
+  }, [open, inline, initialLat, initialLng, readOnly, initialZoom, retryNonce]);
 
   const centerOnUser = useCallback(() => {
     void requestLocation({ useCache: false });
@@ -195,26 +270,76 @@ export function LocationPickerSheet({
             )}
           </Button>
         )}
-        {!ready && (
+        {!ready && !loadError && (
           <div className="absolute inset-0 flex items-center justify-center bg-secondary/50 z-20">
             <p className="text-sm text-muted-foreground animate-pulse">
               Carregando mapa...
             </p>
           </div>
         )}
+        {loadError && (
+          <div
+            role="alert"
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-secondary/80 px-4 text-center"
+          >
+            <p className="text-sm text-foreground">
+              Não foi possível carregar o mapa.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setRetryNonce((nonce) => nonce + 1)}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+        {readOnly && ready && !hasProvenInitial && (
+          <p
+            role="status"
+            className="absolute inset-x-3 bottom-3 z-10 rounded-lg bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow"
+          >
+            Ponto ainda não confirmado — o mapa mostra apenas a referência do
+            território.
+          </p>
+        )}
       </div>
+      {!readOnly && hasInvalidInitial && !adjusted && (
+        <p
+          role="alert"
+          className="border-t bg-card px-3 pt-3 text-xs text-destructive sm:px-4"
+        >
+          A coordenada inicial é inválida e foi ignorada. Ajuste o pin no mapa
+          para confirmar o local.
+        </p>
+      )}
+      {!readOnly && (geolocationError || invalidGeolocation) && (
+        <p
+          role="alert"
+          className="border-t bg-card px-3 pt-3 text-xs text-destructive sm:px-4"
+        >
+          {invalidGeolocation
+            ? "A localização obtida é inválida e foi ignorada. Ajuste o pin manualmente."
+            : geolocationError}
+        </p>
+      )}
       {!readOnly && (
         <div className="flex flex-wrap items-center gap-3 border-t bg-card px-3 py-3 sm:px-4">
           <p className="flex flex-[1_0_80px] items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="tabular-nums">
-              <span className="block">{position[0].toFixed(5)}</span>
-              <span className="block">{position[1].toFixed(5)}</span>
-            </span>
+            {hasConfirmedPoint ? (
+              <span className="tabular-nums">
+                <span className="block">{position[0].toFixed(5)}</span>
+                <span className="block">{position[1].toFixed(5)}</span>
+              </span>
+            ) : (
+              <span>Ponto não confirmado — ajuste o pin</span>
+            )}
           </p>
           <Button
             type="button"
-            disabled={!ready || (requireAdjustment && !adjusted)}
+            disabled={!ready || (needsAdjustment && !adjusted)}
             onClick={() => {
               onConfirm(position[0], position[1]);
               if (!inline) onOpenChange(false);

@@ -234,58 +234,57 @@ export class MapEntityProjectionService {
   // ============================================
 
   /**
-   * Extrai coordenadas válidas de uma entidade
+   * Parse estrito de um eixo de coordenada: número finito ou string
+   * numérica não-vazia. `Number('')`/`Number(null)` = 0 e
+   * `Number(true)` = 1 inventavam posição real (lat 0) a partir de
+   * payload vazio/booleano — aqui isso é ausência, nunca coordenada.
+   */
+  private parseCoordinateAxis(value: unknown): number | null {
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value === 'string' && value.trim() !== '') {
+      const parsed = Number(value.trim());
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+  }
+
+  /**
+   * Extrai coordenadas válidas de uma entidade.
+   * Fontes em ordem (direta → address → location): a primeira válida
+   * vence; fonte presente mas inválida não bloqueia as seguintes nem
+   * vira posição inventada. Nenhuma válida → null (sem marcador).
    */
   private extractCoordinates(entity: MappableEntity): Coordinates | null {
-    // Tentar extrair de campos diretos
-    if (entity.latitude != null && entity.longitude != null) {
-      const coords = {
-        latitude: Number(entity.latitude),
-        longitude: Number(entity.longitude),
-      };
-      return isValidCoordinates(coords) ? coords : null;
-    }
+    const sources: unknown[] = [entity, entity.address, entity.location];
 
-    // Tentar extrair de address
-    if (entity.address && typeof entity.address === 'object') {
-      const addr = entity.address as Record<string, unknown>;
-      if (addr.latitude != null && addr.longitude != null) {
-        const coords = {
-          latitude: Number(addr.latitude),
-          longitude: Number(addr.longitude),
-        };
-        return isValidCoordinates(coords) ? coords : null;
-      }
-    }
-
-    // Tentar extrair de location
-    if (entity.location && typeof entity.location === 'object') {
-      const loc = entity.location as Record<string, unknown>;
-      if (loc.latitude != null && loc.longitude != null) {
-        const coords = {
-          latitude: Number(loc.latitude),
-          longitude: Number(loc.longitude),
-        };
-        return isValidCoordinates(coords) ? coords : null;
-      }
+    for (const source of sources) {
+      if (!source || typeof source !== 'object') continue;
+      const record = source as Record<string, unknown>;
+      const latitude = this.parseCoordinateAxis(record.latitude);
+      const longitude = this.parseCoordinateAxis(record.longitude);
+      if (latitude === null || longitude === null) continue;
+      const coords = { latitude, longitude };
+      if (isValidCoordinates(coords)) return coords;
     }
 
     return null;
   }
 
   /**
-   * Normaliza status para MapEntityStatus
+   * Normaliza status para MapEntityStatus, fail-closed: só afirma
+   * 'active' com status ativo explícito. Ausente, vazio ou desconhecido
+   * (suspended/blocked/draft/cancelled/…) é 'inactive' — nunca sucesso
+   * falso para entidade que o dado não prova estar ativa.
    */
   private normalizeStatus(status?: string): MapEntityStatus {
-    if (!status) return 'active';
-
-    const normalized = status.toLowerCase();
+    const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
     if (normalized === 'active' || normalized === 'ativo') return 'active';
-    if (normalized === 'inactive' || normalized === 'inativo') return 'inactive';
     if (normalized === 'pending' || normalized === 'pendente') return 'pending';
     if (normalized === 'expired' || normalized === 'expirado') return 'expired';
 
-    return 'active';
+    return 'inactive';
   }
 
   /**

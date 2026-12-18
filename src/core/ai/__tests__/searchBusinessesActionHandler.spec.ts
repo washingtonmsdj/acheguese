@@ -9,13 +9,22 @@ const mocks = vi.hoisted(() => ({
   searchHybrid: vi.fn(),
 }));
 
-vi.mock("@/core/business", () => ({
+vi.mock("@/core/business/services/BusinessService", () => ({
   BusinessService: {
     getBusinessesList: mocks.getBusinessesList,
     getBusinessesByIds: mocks.getBusinessesByIds,
   },
+}));
+
+vi.mock("@/core/business/services/BusinessUrlService", () => ({
   BusinessUrlService: {
     getCanonicalUrl: mocks.getCanonicalUrl,
+  },
+}));
+
+vi.mock("@/core/business/BusinessHoursService", () => ({
+  BusinessHoursService: {
+    listTemporarilyClosedBusinessIds: vi.fn(),
   },
 }));
 
@@ -106,6 +115,7 @@ describe("SearchBusinessesActionHandler", () => {
         locationIds: ["loc-pituba"],
       }),
     );
-    expect(items.length).toBe(1);
+    expect(items.items.length).toBe(1);
+    expect(items.truncated).toBe(false);
   });
 });

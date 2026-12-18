@@ -6,6 +6,9 @@ import BuscarPage from "../BuscarPage";
 
 const searchMock = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
+// Sem HelmetProvider no render, o SEO real quebra a suíte na base.
+vi.mock("@/shared/components/seo/SEO", () => ({ SEO: () => null }));
+
 vi.mock("@/core/ai", async () => {
   const actual = await vi.importActual<typeof import("@/core/ai")>("@/core/ai");
 

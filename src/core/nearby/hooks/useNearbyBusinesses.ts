@@ -6,7 +6,10 @@ import {
 } from "@/core/geospatial/hooks/useSpatialSearch";
 import type { NearbyBusiness } from "../domain/types";
 import { NEARBY_DETAILS_STALE_TIME_MS } from "../config/nearbyConfig";
-import { normalizeNearbyDistanceMeters } from "../utils/nearbyDistance";
+import {
+  normalizeNearbyCoordinates,
+  normalizeNearbyDistanceMeters,
+} from "../utils/nearbyDistance";
 import { normalizeNearbyRating } from "../utils/nearbyRating";
 
 export interface UseNearbyBusinessesOptions {
@@ -26,7 +29,11 @@ export interface UseNearbyBusinessesOptions {
  */
 export function useNearbyBusinesses(options: UseNearbyBusinessesOptions) {
   const providerEnabled = options.enabled !== false;
-  const center = options.center;
+  // Centro inválido é erro de entrada, não busca vazia em (0,0).
+  const center = options.center
+    ? normalizeNearbyCoordinates(options.center.latitude, options.center.longitude)
+    : null;
+  const hasInvalidCenter = providerEnabled && options.center !== null && center === null;
   const locationIds = useMemo(
     () => [...new Set((options.locationIds ?? []).filter(Boolean))],
     [options.locationIds],
@@ -81,6 +88,11 @@ export function useNearbyBusinesses(options: UseNearbyBusinessesOptions) {
       return spatialResults.flatMap((spatialBusiness) => {
         const business = byId.get(spatialBusiness.id);
         if (!business?.slug || !business.geographic_path) return [];
+        const coordinates = normalizeNearbyCoordinates(
+          spatialBusiness.latitude,
+          spatialBusiness.longitude,
+        );
+        if (!coordinates) return [];
 
         let canonicalUrl: string;
         try {
@@ -99,14 +111,15 @@ export function useNearbyBusinesses(options: UseNearbyBusinessesOptions) {
           name: business.name,
           category: business.category,
           distanceMeters: normalizeNearbyDistanceMeters(spatialBusiness.distance_meters),
-          latitude: spatialBusiness.latitude,
-          longitude: spatialBusiness.longitude,
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
           canonicalUrl,
           neighborhood: business.neighborhood,
           city: business.city,
           logo: business.logo,
           rating: normalizeNearbyRating(business.rating),
           verified: business.verified ?? false,
+          openingHours: business.horario_funcionamento,
         }];
       });
     },
@@ -118,11 +131,18 @@ export function useNearbyBusinesses(options: UseNearbyBusinessesOptions) {
     businesses: providerEnabled ? (details.data ?? []) : [],
     isLoading:
       providerEnabled &&
+      !hasInvalidCenter &&
       ((usesGroupFilter ? groupSpatial.isLoading : radiusSpatial.isLoading) ||
         (ids.length > 0 && details.isLoading)),
     isError:
-      providerEnabled &&
-      ((usesGroupFilter ? groupSpatial.isError : radiusSpatial.isError) ||
-        details.isError),
+      hasInvalidCenter ||
+      (providerEnabled &&
+        ((usesGroupFilter ? groupSpatial.isError : radiusSpatial.isError) ||
+          details.isError)),
+    refetch: async () => {
+      if (usesGroupFilter) await groupSpatial.refetch();
+      else await radiusSpatial.refetch();
+      if (ids.length > 0) await details.refetch();
+    },
   };
 }

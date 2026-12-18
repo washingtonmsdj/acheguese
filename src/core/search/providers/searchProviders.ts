@@ -8,6 +8,7 @@ import {
 import type {
   CommunityLinkedEntityIds,
   SearchBucket,
+  SearchBucketTruncation,
   SearchFilters,
   SearchLinkedEntityType,
   SearchProvider,
@@ -58,6 +59,7 @@ function getLinkedIdsForEntityType(
   }
 }
 
+/** Sem corte: devolve todos; o corte honesto é de `sliceBucket`. */
 function filterByLinkedEntityIds<T>(
   items: readonly T[],
   linkedIds: CommunityLinkedEntityIds,
@@ -66,25 +68,61 @@ function filterByLinkedEntityIds<T>(
   requireLinkedEntity: boolean,
 ): T[] {
   const ids = getLinkedIdsForEntityType(linkedIds, entityType);
-  if (!ids?.size) return requireLinkedEntity ? [] : [...items].slice(0, SEARCH_LIMIT);
+  if (!ids?.size) return requireLinkedEntity ? [] : [...items];
 
-  return items
-    .filter((item) => {
-      const entityId = getEntityId(item);
-      return Boolean(entityId && ids.has(entityId));
-    })
-    .slice(0, SEARCH_LIMIT);
+  return items.filter((item) => {
+    const entityId = getEntityId(item);
+    return Boolean(entityId && ids.has(entityId));
+  });
+}
+
+/**
+ * Corte do bucket sem inventar total (onda 285B):
+ * - itens pós-filtro além do limite => truncamento provado;
+ * - pool de candidatos no teto do domínio (`candidateCapHit`) sem item
+ *   extra visível => truncamento possível, salvo `capHitCertainty`
+ *   provada por sinal do domínio (ex.: `hasMore` de eventos).
+ */
+function sliceBucket<T>(
+  bucket: SearchBucket,
+  items: readonly T[],
+  options: {
+    limit?: number;
+    candidateCapHit?: boolean;
+    capHitCertainty?: SearchBucketTruncation["certainty"];
+  } = {},
+): { items: T[]; truncation?: SearchBucketTruncation } {
+  const limit = options.limit ?? SEARCH_LIMIT;
+  if (items.length > limit) {
+    return {
+      items: items.slice(0, limit),
+      truncation: { bucket, limit, certainty: "proven" },
+    };
+  }
+  if (options.candidateCapHit) {
+    return {
+      items: [...items],
+      truncation: {
+        bucket,
+        limit,
+        certainty: options.capHitCertainty ?? "possible",
+      },
+    };
+  }
+  return { items: [...items] };
 }
 
 function result<K extends SearchBucket>(
   bucket: K,
   items: SearchResults[K],
   documents: SearchProviderResult["documents"],
+  truncation?: SearchBucketTruncation,
 ): SearchProviderResult {
   return {
     bucket,
     documents,
     payload: { [bucket]: items } as Pick<SearchResults, K>,
+    ...(truncation ? { truncation } : {}),
   };
 }
 
@@ -107,6 +145,20 @@ function toOpportunity(card: WorkOpportunityCard): WorkOpportunitySearchResult {
   };
 }
 
+const COMMUNITIES_SEARCH_LIMIT = 12;
+
+function territoryLocationIds(
+  filters: SearchFilters,
+): ReadonlySet<string> | null {
+  const territoryFilter = filters.territoryFilter;
+  if (!territoryFilter || territoryFilter.scope === "none") return null;
+  return new Set(
+    territoryFilter.scope === "location"
+      ? [territoryFilter.location_id]
+      : territoryFilter.location_ids,
+  );
+}
+
 const communitiesProvider: SearchProvider = {
   bucket: "communities",
   linkedEntityTypes: [],
@@ -116,15 +168,39 @@ const communitiesProvider: SearchProvider = {
       "@/core/community-experience/services/CommunityExperienceService"
     );
     throwIfAborted(signal);
-    const found = await CommunityExperienceService.searchPublicCommunities(query, 12);
+    const locationIds = territoryLocationIds(filters);
+    // Com escopo (território/comunidade), filtra depois de um pool maior:
+    // cortar em 12 antes do filtro escondia o match e ignorava o território.
+    const scoped = Boolean(filters.communityId) || locationIds !== null;
+    const limit = SEARCH_RESULT_LIMITS.COMMUNITIES;
+    // Sentinela limite+1 fora de escopo; com escopo, pool maior e o
+    // extra fora do escopo só prova corte possível do alvo (285B).
+    const found = await CommunityExperienceService.searchPublicCommunities(
+      query,
+      scoped ? getCommunitySearchCandidateLimit() : limit + 1,
+    );
     throwIfAborted(signal);
-    const communities = filters.communityId
-      ? found.filter((community) => community.id === filters.communityId)
-      : found;
+    const scopedCommunities = found
+      .filter(
+        (community) =>
+          !filters.communityId || community.id === filters.communityId,
+      )
+      .filter(
+        (community) =>
+          locationIds === null ||
+          locationIds.has(community.territory_id) ||
+          (community.city_id !== null && locationIds.has(community.city_id)),
+      );
+    const { items: communities, truncation } = sliceBucket(
+      "communities",
+      scopedCommunities,
+      { limit, candidateCapHit: scoped && found.length >= getCommunitySearchCandidateLimit() },
+    );
     return result(
       "communities",
       communities,
       communities.map(communityToSearchDocument),
+      truncation,
     );
   },
 };
@@ -136,21 +212,40 @@ const businessesProvider: SearchProvider = {
     throwIfAborted(signal);
     const { BusinessService } = await import("@/core/business");
     throwIfAborted(signal);
+    const candidateLimit = domainLimit(filters);
     const page = await BusinessService.getBusinessesList({
       searchQuery: query,
-      pageSize: domainLimit(filters),
+      // Sentinela +1 fora de comunidade; no pool de comunidade o teto do
+      // domínio é 100 (pageSize maior é inválido e voltaria vazio).
+      pageSize: filters.communityId ? candidateLimit : candidateLimit + 1,
       pageParam: 0,
       filter: filters.territoryFilter,
     });
     throwIfAborted(signal);
-    const businesses = filterByLinkedEntityIds(
-      page.businesses as Business[],
+    const raw = page.businesses as Business[];
+    const filtered = filterByLinkedEntityIds(
+      raw,
       linkedEntityIds,
       "business",
       (business) => business.id,
       Boolean(filters.communityId),
     );
-    return result("businesses", businesses, businesses.map(businessToSearchDocument));
+    const { items: businesses, truncation } = sliceBucket(
+      "businesses",
+      filtered,
+      {
+        candidateCapHit: filters.communityId
+          ? raw.length >= candidateLimit &&
+            Boolean(linkedEntityIds.business?.size)
+          : raw.length > candidateLimit,
+      },
+    );
+    return result(
+      "businesses",
+      businesses,
+      businesses.map(businessToSearchDocument),
+      truncation,
+    );
   },
 };
 
@@ -166,10 +261,11 @@ const professionalsProvider: SearchProvider = {
       ]);
     throwIfAborted(signal);
     const found = await ProfessionalService.searchProfessionals(query, {
-      city: filters.city,
-      neighborhood: filters.neighborhood,
       min_rating: filters.minRating,
       territoryFilter: filters.territoryFilter,
+      // Pool de comunidade maior que o corte (296B): sem limit o
+      // default 20 cortava antes do filtro de vínculos.
+      limit: domainLimit(filters),
     });
     throwIfAborted(signal);
     const mapped = (found as Professional[]).flatMap((professional) => {
@@ -178,17 +274,30 @@ const professionalsProvider: SearchProvider = {
         ? [{ ...professional, target_url: targetUrl }]
         : [];
     });
-    const professionals = filterByLinkedEntityIds(
+    const filtered = filterByLinkedEntityIds(
       mapped,
       linkedEntityIds,
       "professional",
       (professional) => professional.professional_data_id,
       Boolean(filters.communityId),
     );
+    const { items: professionals, truncation } = sliceBucket(
+      "professionals",
+      filtered,
+      {
+        // searchProfessionals não aceita limite (teto interno de 20):
+        // pool cheio é corte possível, nunca provado aqui.
+        candidateCapHit:
+          (found as Professional[]).length >= SEARCH_LIMIT &&
+          (!filters.communityId ||
+            Boolean(linkedEntityIds.professional?.size)),
+      },
+    );
     return result(
       "professionals",
       professionals,
       professionals.map(professionalToSearchDocument),
+      truncation,
     );
   },
 };
@@ -201,24 +310,40 @@ const opportunitiesProvider: SearchProvider = {
     if (filters.communityId && !filters.territoryFilter) {
       return result("opportunities", [], []);
     }
+    const territoryFilter = filters.territoryFilter;
+    // Escopo group vazio não pode cair no serviço sem filtro (o serviço
+    // ignora territoryLocationIds vazio): falha fechado, sem afirmar escopo.
+    if (
+      territoryFilter?.scope === "group" &&
+      territoryFilter.location_ids.length === 0
+    ) {
+      return result("opportunities", [], []);
+    }
     const { WorkOpportunitiesService } = await import(
       "@/core/work-opportunities"
     );
     throwIfAborted(signal);
     const cards = await WorkOpportunitiesService.listPublicOpportunityCards({
       search: query,
-      territoryLocationId:
-        filters.territoryFilter?.scope === "location"
-          ? filters.territoryFilter.location_id
-          : undefined,
-      limit: SEARCH_LIMIT,
+      // group = cidade + descendentes (BuscaPage includeDescendants):
+      // sem territoryLocationIds o bucket voltava sem escopo territorial.
+      ...(territoryFilter?.scope === "location"
+        ? { territoryLocationId: territoryFilter.location_id }
+        : territoryFilter?.scope === "group"
+          ? { territoryLocationIds: [...territoryFilter.location_ids] }
+          : {}),
+      limit: SEARCH_LIMIT + 1,
     });
     throwIfAborted(signal);
-    const opportunities = cards.map(toOpportunity);
+    const { items: opportunities, truncation } = sliceBucket(
+      "opportunities",
+      cards.map(toOpportunity),
+    );
     return result(
       "opportunities",
       opportunities,
       opportunities.map(opportunityToSearchDocument),
+      truncation,
     );
   },
 };
@@ -232,26 +357,40 @@ const classifiedsProvider: SearchProvider = {
       "@/core/classifieds/services"
     );
     throwIfAborted(signal);
+    const candidateLimit = domainLimit(filters);
     const found = await searchClassifieds(query, {
       filter: filters.territoryFilter,
-      limit: domainLimit(filters),
+      // Sentinela +1 fora de comunidade; pool de comunidade já está no
+      // teto de 100 do domínio (acima disso o domínio clampa).
+      limit: filters.communityId ? candidateLimit : candidateLimit + 1,
     });
     throwIfAborted(signal);
     const mapped = found.map((classified) => ({
       ...classified,
       target_url: ClassifiedUrlService.buildPublicUrl(classified),
     }));
-    const classifieds = filterByLinkedEntityIds(
+    const filtered = filterByLinkedEntityIds(
       mapped,
       linkedEntityIds,
       "classified",
       (classified) => classified.id,
       Boolean(filters.communityId),
     );
+    const { items: classifieds, truncation } = sliceBucket(
+      "classifieds",
+      filtered,
+      {
+        candidateCapHit: filters.communityId
+          ? found.length >= candidateLimit &&
+            Boolean(linkedEntityIds.classified?.size)
+          : found.length > candidateLimit,
+      },
+    );
     return result(
       "classifieds",
       classifieds,
       classifieds.map(classifiedToSearchDocument),
+      truncation,
     );
   },
 };
@@ -277,14 +416,27 @@ const eventsProvider: SearchProvider = {
       // Sem rota de detalhe montada: resultado de evento abre a agenda viva.
       target_url: AGENDA_PUBLIC_PATH,
     }));
-    const events = filterByLinkedEntityIds(
+    const filtered = filterByLinkedEntityIds(
       mapped,
       linkedEntityIds,
       "event",
       (event) => event.id,
       Boolean(filters.communityId),
     );
-    return result("events", events, events.map(eventToSearchDocument));
+    const { items: events, truncation } = sliceBucket("events", filtered, {
+      // hasMore é sinal real do domínio: fora de comunidade prova o corte;
+      // no pool de comunidade, itens além do pool podem ou não ser vinculados.
+      candidateCapHit:
+        page.hasMore &&
+        (!filters.communityId || Boolean(linkedEntityIds.event?.size)),
+      capHitCertainty: filters.communityId ? "possible" : "proven",
+    });
+    return result(
+      "events",
+      events,
+      events.map(eventToSearchDocument),
+      truncation,
+    );
   },
 };
 
@@ -295,20 +447,31 @@ const postsProvider: SearchProvider = {
     throwIfAborted(signal);
     const { searchPublicPosts } = await import("@/core/posts/services");
     throwIfAborted(signal);
+    const candidateLimit = domainLimit(filters);
     const found = await searchPublicPosts(query, {
       territoryFilter: filters.territoryFilter,
-      limit: domainLimit(filters),
+      limit: candidateLimit + 1,
     });
     throwIfAborted(signal);
     const mapped = found.map((post) => ({ ...post, target_url: null }));
-    const posts = filterByLinkedEntityIds(
+    const filtered = filterByLinkedEntityIds(
       mapped,
       linkedEntityIds,
       "post",
       (post) => post.id,
       Boolean(filters.communityId),
     );
-    return result("posts", posts, posts.map(postToSearchDocument));
+    const { items: posts, truncation } = sliceBucket("posts", filtered, {
+      candidateCapHit:
+        found.length > candidateLimit &&
+        (!filters.communityId || Boolean(linkedEntityIds.post?.size)),
+    });
+    return result(
+      "posts",
+      posts,
+      posts.map(postToSearchDocument),
+      truncation,
+    );
   },
 };
 

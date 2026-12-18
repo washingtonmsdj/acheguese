@@ -626,11 +626,41 @@ describe("SearchService", () => {
     );
 
     expect(result.businesses).toEqual([]);
+    expect(result.failedBuckets).toEqual(["businesses"]);
     expect(result.total).toBe(6);
     expect(result.documents.map((document) => document.type)).not.toContain(
       "business",
     );
     expect(result.documents.map((document) => document.type)).toContain("post");
+  });
+
+  it("rejects instead of returning empty when every provider fails (erro != vazio)", async () => {
+    mocks.getBusinessesList.mockRejectedValueOnce(
+      new Error("business unavailable"),
+    );
+
+    await expect(
+      SearchService.search(
+        "pizza",
+        { category: "all", territoryFilter },
+        { providerBuckets: BUSINESS_ONLY_BUCKETS },
+      ),
+    ).rejects.toThrow("business unavailable");
+  });
+
+  it("rejects when community linked-entity lookup fails instead of faking no links", async () => {
+    mocks.listActiveByCommunity.mockRejectedValueOnce(
+      new Error("links unavailable"),
+    );
+
+    await expect(
+      SearchService.search(
+        "pizza",
+        { category: "all", territoryFilter, communityId: "community-1" },
+        { providerBuckets: BUSINESS_ONLY_BUCKETS },
+      ),
+    ).rejects.toThrow("links unavailable");
+    expect(mocks.getBusinessesList).not.toHaveBeenCalled();
   });
 
   it("propagates cancellation without converting it into an empty success", async () => {
@@ -678,16 +708,155 @@ describe("SearchService", () => {
     ]);
   });
 
-  it("cleans duplicated terms already stored in search history", () => {
+  it("discards stored history without savedAt instead of showing ownerless terms", () => {
     localStorage.clear();
     localStorage.setItem(
       "search_history",
-      JSON.stringify(["Pizza", "pizza", " PÍZZA ", "farmácia", "farmacia", "a"]),
+      JSON.stringify(["Pizza", "farmácia"]),
     );
 
-    expect(SearchService.getSearchHistory("global")).toEqual([
-      "Pizza",
-      "farmácia",
+    expect(SearchService.getSearchHistory("global")).toEqual([]);
+    expect(localStorage.getItem("search_history")).toBeNull();
+  });
+
+  // Onda 285B: truncamento honesto, sem total inventado.
+  it("proves truncation with the limit+1 sentinel and shows only the limit", async () => {
+    mocks.getBusinessesList.mockResolvedValue({
+      businesses: Array.from({ length: 21 }, (_, index) => ({
+        ...business,
+        id: `business-${index}`,
+        profile_id: `profile-${index}`,
+      })),
+    });
+
+    const result = await SearchService.search(
+      "pizza",
+      {},
+      { providerBuckets: BUSINESS_ONLY_BUCKETS },
+    );
+
+    expect(mocks.getBusinessesList).toHaveBeenCalledWith(
+      expect.objectContaining({ pageSize: 21 }),
+    );
+    expect(result.businesses).toHaveLength(20);
+    expect(result.total).toBe(20);
+    expect(result.truncatedBuckets).toEqual([
+      { bucket: "businesses", limit: 20, certainty: "proven" },
+    ]);
+  });
+
+  it("does not flag truncation when exactly the limit exists (sentinel proves completeness)", async () => {
+    mocks.getBusinessesList.mockResolvedValue({
+      businesses: Array.from({ length: 20 }, (_, index) => ({
+        ...business,
+        id: `business-${index}`,
+        profile_id: `profile-${index}`,
+      })),
+    });
+
+    const result = await SearchService.search(
+      "pizza",
+      {},
+      { providerBuckets: BUSINESS_ONLY_BUCKETS },
+    );
+
+    expect(result.businesses).toHaveLength(20);
+    expect(result.truncatedBuckets).toEqual([]);
+  });
+
+  it("flags possible truncation when the professional pool hits its internal cap", async () => {
+    mocks.searchProfessionals.mockResolvedValue(
+      Array.from({ length: 20 }, (_, index) => ({
+        ...professional,
+        id: `professional-${index}`,
+        professional_data_id: `professional-data-${index}`,
+      })),
+    );
+
+    const result = await SearchService.search(
+      "beleza",
+      {},
+      { providerBuckets: ["professionals"] },
+    );
+
+    expect(result.professionals).toHaveLength(20);
+    expect(result.truncatedBuckets).toEqual([
+      { bucket: "professionals", limit: 20, certainty: "possible" },
+    ]);
+  });
+
+  it("proves event truncation from the domain hasMore signal", async () => {
+    mocks.getEventsPage.mockResolvedValue({
+      items: Array.from({ length: 20 }, (_, index) => ({
+        ...event,
+        id: `event-${index}`,
+      })),
+      totalCount: 57,
+      hasMore: true,
+      nextPage: 1,
+    });
+
+    const result = await SearchService.search(
+      "festival",
+      {},
+      { providerBuckets: ["events"] },
+    );
+
+    expect(result.events).toHaveLength(20);
+    // total e o mostrado, nunca o totalCount do dominio.
+    expect(result.total).toBe(20);
+    expect(result.truncatedBuckets).toEqual([
+      { bucket: "events", limit: 20, certainty: "proven" },
+    ]);
+  });
+
+  it("flags possible truncation when the community candidate pool is exhausted", async () => {
+    mocks.listActiveByCommunity.mockResolvedValue([
+      { entity_type: "business", entity_id: "business-0" },
+    ]);
+    mocks.getBusinessesList.mockResolvedValue({
+      businesses: Array.from({ length: 100 }, (_, index) => ({
+        ...business,
+        id: `business-${index}`,
+        profile_id: `profile-${index}`,
+      })),
+    });
+
+    const result = await SearchService.search(
+      "pizza",
+      { communityId: "community-1" },
+      { providerBuckets: BUSINESS_ONLY_BUCKETS },
+    );
+
+    // Pool de comunidade nao usa sentinela: pageSize 101 seria invalido.
+    expect(mocks.getBusinessesList).toHaveBeenCalledWith(
+      expect.objectContaining({ pageSize: 100 }),
+    );
+    expect(result.businesses).toHaveLength(1);
+    expect(result.truncatedBuckets).toEqual([
+      { bucket: "businesses", limit: 20, certainty: "possible" },
+    ]);
+  });
+
+  it("proves community truncation at its own limit of 12 via sentinel", async () => {
+    mocks.searchPublicCommunities.mockResolvedValue(
+      Array.from({ length: 13 }, (_, index) => ({
+        ...community,
+        id: `community-${index}`,
+        slug: `comunidade-${index}`,
+      })),
+    );
+
+    const result = await SearchService.search(
+      "pituba",
+      {},
+      { providerBuckets: ["communities"] },
+    );
+
+    expect(mocks.searchPublicCommunities).toHaveBeenCalledWith("pituba", 13);
+    expect(result.communities).toHaveLength(12);
+    expect(result.truncatedBuckets).toEqual([
+      { bucket: "communities", limit: 12, certainty: "proven" },
     ]);
   });
 });

@@ -18,7 +18,12 @@ import {
   getOpportunityTypeLabel,
   getOpportunityUrgencyLabel,
 } from "@/core/work-opportunities";
-import { normalizePublicPostContent } from "@/core/posts/utils/publicPostContent";
+import {
+  getPublicPostPreview,
+  stripTechnicalSeedMarker,
+} from "@/core/posts/utils/publicPostContent";
+import { UserText } from "@/shared/components/UserText";
+import { ImageGallery } from "../ImageGallery";
 import { resolveMediaAssetSource } from "@/core/media";
 
 const civicTypeConfigMap = new Map(
@@ -38,9 +43,10 @@ const urgencyConfigMap = new Map(
 );
 
 interface PostContentProps {
-  postType: PostType;
+  postType?: PostType;
   content: string;
   image?: string;
+  images?: string[];
   civicType?: CivicProblemType;
   status?: PostStatus;
   urgency?: PostUrgency;
@@ -56,6 +62,7 @@ export const PostContent = memo<PostContentProps>(
     postType,
     content,
     image,
+    images,
     civicType,
     status,
     urgency,
@@ -65,7 +72,7 @@ export const PostContent = memo<PostContentProps>(
     tags,
     onTagClick,
   }) => {
-    const displayContent = normalizePublicPostContent(content);
+    const displayContent = stripTechnicalSeedMarker(content);
     const resolvedImage = resolveMediaAssetSource(image, "post_image");
     const civicTypeConfig = civicType
       ? civicTypeConfigMap.get(civicType)
@@ -134,15 +141,20 @@ export const PostContent = memo<PostContentProps>(
           </div>
         )}
 
-        <p className="mb-4 whitespace-pre-wrap break-words text-[15px] leading-7 text-white/82">
-          {displayContent}
-        </p>
+        <UserText
+          text={displayContent}
+          className="mb-4 text-[15px] leading-7 text-white/82"
+        />
 
-        {resolvedImage && (
+        {images && images.length > 0 ? (
+          <div className="mb-4">
+            <ImageGallery images={images} />
+          </div>
+        ) : resolvedImage ? (
           <div className="mb-4 overflow-hidden rounded-xl border border-white/10 bg-black/20">
             <img
               src={resolvedImage}
-              alt={`Imagem anexada ao post: ${displayContent.substring(0, 100)}${displayContent.length > 100 ? "..." : ""}`}
+              alt={`Imagem anexada ao post: ${getPublicPostPreview(displayContent, 100, "")}`}
               className="aspect-[4/5] max-h-[680px] w-full object-cover sm:aspect-[1/1]"
               loading="lazy"
               decoding="async"
@@ -150,7 +162,7 @@ export const PostContent = memo<PostContentProps>(
               height={1280}
             />
           </div>
-        )}
+        ) : null}
 
         {(postType as string) === "civic_report" &&
           (statusConfig || urgencyConfig) && (
