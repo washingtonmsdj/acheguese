@@ -373,16 +373,50 @@ export async function updateProfessionalWithProfile(
 }
 
 export async function deleteProfessionalWithProfile(id: string): Promise<void> {
-  const professional = await getProfessionalMutationSnapshot(id);
+  const targetId = typeof id === "string" ? id.trim() : "";
+  if (!targetId) {
+    throw new Error("Profissional nao encontrado");
+  }
+
+  const professional = await getProfessionalMutationSnapshot(targetId);
   if (!professional) {
     throw new Error("Profissional nao encontrado");
+  }
+  // O snapshot tem de provar que é o alvo comandado (id ou profile_id) e
+  // trazer o profile_id que será desativado; sem isso, nunca desativar outro.
+  if (
+    typeof professional.profile_id !== "string" ||
+    !professional.profile_id.trim() ||
+    (professional.id !== targetId && professional.profile_id !== targetId)
+  ) {
+    throw new Error("Resposta invalida ao desativar profissional");
   }
 
   const result = await ProfileRpcService.deactivateProfessional<
     BrokerCommandResult<{ profile_id: string }>
   >(professional.profile_id);
 
-  if (!result.success) {
-    throw new Error(result.error || "Erro ao desativar profissional");
+  // Sucesso só com ack conferido: success === true e eco do profile_id
+  // comandado. Ack truthy ("false", 1), sem eco ou de outro perfil é erro,
+  // nunca "Profissional removido".
+  const ack = result as unknown;
+  if (
+    !ack ||
+    typeof ack !== "object" ||
+    Array.isArray(ack) ||
+    (ack as BrokerCommandResult<{ profile_id: string }>).success !== true ||
+    !(ack as BrokerCommandResult<{ profile_id: string }>).data ||
+    (ack as BrokerCommandResult<{ profile_id: string }>).data?.profile_id !==
+      professional.profile_id
+  ) {
+    const brokerError =
+      ack && typeof ack === "object" && !Array.isArray(ack)
+        ? (ack as BrokerCommandResult<{ profile_id: string }>).error
+        : undefined;
+    throw new Error(
+      typeof brokerError === "string" && brokerError.trim()
+        ? brokerError
+        : "Erro ao desativar profissional",
+    );
   }
 }

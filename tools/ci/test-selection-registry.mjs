@@ -789,6 +789,23 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/modules/admin/sections/__tests__/AdminTerritoryHiddenFilterOnda343.spec.tsx",
   "src/modules/admin/sections/__tests__/AdminTerritoryTreeErrorOnda341.spec.tsx",
   "src/modules/admin/sections/__tests__/AdminTerritoryViewsSearchOnda338.spec.tsx",
+  "src/core/admin/components/__tests__/MobilitySettingsPanelOnda308.spec.tsx",
+  "src/core/admin/hooks/__tests__/useRealtimeMetricsHonestOnda310.spec.tsx",
+  "src/core/admin/services/__tests__/AdminCommunityProfessionalsHonestOnda309.spec.ts",
+  "src/core/admin/services/__tests__/AdminGastronomyHonestOnda304.spec.ts",
+  "src/core/admin/services/__tests__/AdminMapGovernanceHonestOnda305.spec.ts",
+  "src/core/admin/services/__tests__/AdminRolesReadErrorsOnda307.spec.ts",
+  "src/core/admin/services/__tests__/AdminSuspendedDriverMetricsHonestOnda306.spec.ts",
+  "src/core/admin/services/__tests__/CommunityRpcOperationsHonestOnda309.spec.tsx",
+  "src/core/business/services/__tests__/businessInstitutionScopeAckOnda306.spec.ts",
+  "src/core/business/services/businessClaimsHonestyOnda304.spec.ts",
+  "src/core/communication-territorial/__tests__/AdminCommunicationHonestOnda307.spec.ts",
+  "src/core/moderation/services/FederatedModerationQueueAckOnda303.spec.ts",
+  "src/core/professional/services/__tests__/professionalDeleteAckOnda310.spec.ts",
+  "src/core/trust/services/TrustAdminServiceListAckOnda308.spec.ts",
+  "src/modules/admin/components/moderation/federatedModerationQueueState.test.ts",
+  "src/modules/admin/pages/__tests__/AdminGastronomiaHonestOnda304.spec.tsx",
+  "src/modules/admin/pages/__tests__/AdminVagasHonestOnda303.spec.tsx",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

@@ -467,7 +467,7 @@ export default function AdminInstitutionScopes() {
                 <Separator />
                 <div className="space-y-3">
                   <h3 className="text-sm font-semibold">
-                    Histórico revogado ({revokedScopes.length})
+                    Histórico revogado ({revokedScopes.length > 20 ? `20 de ${revokedScopes.length}` : revokedScopes.length})
                   </h3>
                   {revokedScopes.slice(0, 20).map((scope) => (
                     <div

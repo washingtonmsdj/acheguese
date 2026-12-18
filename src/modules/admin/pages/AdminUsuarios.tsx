@@ -134,10 +134,10 @@ export default function AdminUsuarios() {
     queryClient.invalidateQueries({ queryKey: ["admin-users"] });
   }, [queryClient]);
 
-  // Recarrega o detalhe aberto após uma mutação. Falha de recarga não
-  // pode deixar o painel exibindo o estado anterior como se fosse o
-  // atual: avisa e mantém o detalhe marcado como desatualizado pelo
-  // toast. `null` é só "não encontrado" — fecha o detalhe obsoleto.
+  // Recarrega o detalhe aberto apos uma mutacao. Detalhe velho e
+  // estado de moderacao falso na tela: `null` (so "nao encontrado")
+  // fecha o detalhe obsoleto e falha de releitura tambem fecha com
+  // aviso — nunca mantem o usuario como se nada tivesse mudado.
   const refreshSelectedUser = useCallback(
     (userId: string) => {
       AdminUserService.getUserById(userId)
@@ -153,16 +153,17 @@ export default function AdminUsuarios() {
             });
           }
         })
-        .catch((e: unknown) =>
+        .catch((e: unknown) => {
+          setSelectedUser(null);
           toast({
-            title: "Detalhe não atualizado",
+            title: "Ação aplicada, mas o detalhe não atualizou",
             description: getFriendlyErrorMessage(
               e,
-              "A ação foi aplicada, mas não foi possível recarregar o detalhe — ele pode estar desatualizado.",
+              "Reabra o usuário na lista para ver o estado atual",
             ),
             variant: "destructive",
-          }),
-        );
+          });
+        });
     },
     [toast],
   );
@@ -234,7 +235,7 @@ export default function AdminUsuarios() {
     onSuccess: () => {
       toast({ title: "Perfil verificado" });
       refetchList();
-      if (selectedUser) {
+      if (selectedUser?.profiles.some((profile) => profile.id === profileId)) {
         refreshSelectedUser(selectedUser.user_id);
       }
     },

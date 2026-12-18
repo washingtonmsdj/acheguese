@@ -202,9 +202,11 @@ export default function AdminMapa() {
   }, [issueFilter, scopeFilter, search, snapshotQuery.data?.hotspots]);
 
   const totalPages = Math.max(1, Math.ceil(filteredHotspots.length / ITEMS_PER_PAGE));
+  // Refetch pode encolher a fila: pagina alem do fim nao e lista vazia.
+  const effectivePage = Math.min(page, totalPages);
   const paginatedHotspots = filteredHotspots.slice(
-    (page - 1) * ITEMS_PER_PAGE,
-    page * ITEMS_PER_PAGE,
+    (effectivePage - 1) * ITEMS_PER_PAGE,
+    effectivePage * ITEMS_PER_PAGE,
   );
 
   const snapshot = snapshotQuery.data;
@@ -260,27 +262,23 @@ export default function AdminMapa() {
         <AdminStatsCard
           title="Locations mapeadas"
           value={
-            snapshotQuery.isError
-              ? "--"
-              : stats
-                ? `${stats.mappedLocations}/${stats.totalLocations}`
-                : 0
+            stats ? `${stats.mappedLocations}/${stats.totalLocations}` : "--"
           }
           subtitle={
-            snapshotQuery.isError
-              ? "Falha ao carregar coverage"
-              : `${stats?.locationsNeedingRefinement || 0} com refinamento pendente`
+            stats
+              ? `${stats.locationsNeedingRefinement} com refinamento pendente`
+              : "Sem medicao disponivel"
           }
           icon={MapPin}
           loading={snapshotQuery.isLoading}
         />
         <AdminStatsCard
           title="Territorios visiveis"
-          value={snapshotQuery.isError ? "--" : stats?.visibleTerritories || 0}
+          value={stats ? stats.visibleTerritories : "--"}
           subtitle={
-            snapshotQuery.isError
-              ? "Falha ao carregar territorios"
-              : `${stats?.navigableTerritories || 0} com rota publica ativa`
+            stats
+              ? `${stats.navigableTerritories} com rota publica ativa`
+              : "Sem medicao disponivel"
           }
           icon={Navigation}
           iconColor="text-sky-600"
@@ -288,11 +286,11 @@ export default function AdminMapa() {
         />
         <AdminStatsCard
           title="Pontos turisticos"
-          value={snapshotQuery.isError ? "--" : stats?.touristPointsMapped || 0}
+          value={stats ? stats.touristPointsMapped : "--"}
           subtitle={
-            snapshotQuery.isError
-              ? "Falha ao carregar catalogo"
-              : `${stats?.touristPointsNonPublic || 0} fora do runtime publico`
+            stats
+              ? `${stats.touristPointsNonPublic} fora do runtime publico`
+              : "Sem medicao disponivel"
           }
           icon={Telescope}
           iconColor="text-emerald-600"
@@ -300,11 +298,11 @@ export default function AdminMapa() {
         />
         <AdminStatsCard
           title="Atencoes abertas"
-          value={snapshotQuery.isError ? "--" : stats?.attentionItems || 0}
+          value={stats ? stats.attentionItems : "--"}
           subtitle={
-            snapshotQuery.isError
-              ? "Falha ao carregar hotspots"
-              : `${stats?.totalGroups || 0} grupos territoriais em operacao`
+            stats
+              ? `${stats.totalGroups} grupos territoriais em operacao`
+              : "Sem medicao disponivel"
           }
           icon={AlertTriangle}
           iconColor="text-orange-600"
@@ -312,14 +310,21 @@ export default function AdminMapa() {
         />
       </AdminStatsGrid>
 
-      {snapshotQuery.isError ? (
+      {snapshotQuery.isError && !snapshot ? (
         <AdminErrorState
           title="Falha ao carregar governance do mapa"
-          description="O snapshot canonico do produto mapa nao foi retornado pelo agregado administrativo nesta tentativa."
+          description="O snapshot canonico do produto mapa nao foi retornado pelo agregado administrativo nesta tentativa. Nenhuma metrica acima e zero medido."
           onRetry={retrySnapshot}
         />
       ) : (
         <>
+      {snapshotQuery.isError ? (
+        <AdminErrorState
+          title="Atualizacao do snapshot falhou"
+          description="Exibindo a ultima leitura confirmada, que pode estar desatualizada."
+          onRetry={retrySnapshot}
+        />
+      ) : null}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr),minmax(320px,1fr)]">
         <AdminSectionCard
           title="Cobertura territorial"
@@ -427,7 +432,7 @@ export default function AdminMapa() {
             <AdminTable
               footer={
                 <AdminPagination
-                  currentPage={page}
+                  currentPage={effectivePage}
                   totalPages={totalPages}
                   totalItems={filteredHotspots.length}
                   itemsPerPage={ITEMS_PER_PAGE}
@@ -549,15 +554,29 @@ export default function AdminMapa() {
             title="Mobilidade operacional"
             description="Filtro administrativo de motoristas online, corridas e entregas em andamento."
           >
+            {mobilityOperationalQuery.isError && !mobilityOperationalQuery.data ? (
+              <AdminErrorState
+                title="Falha ao carregar mobilidade operacional"
+                description="Sem leitura confirmada: nao e zero motoristas/corridas/entregas."
+                onRetry={() => void mobilityOperationalQuery.refetch()}
+              />
+            ) : (
             <AdminDataState
               loading={mobilityOperationalQuery.isLoading}
               isEmpty={
                 !mobilityOperationalQuery.isLoading &&
-                !(mobilityOperationalQuery.data?.items.length || 0)
+                !mobilityOperationalQuery.isError &&
+                !!mobilityOperationalQuery.data &&
+                mobilityOperationalQuery.data.items.length === 0
               }
               emptyTitle="Sem itens operacionais"
               emptyDescription="Nao ha motoristas online nem corridas/entregas em andamento neste momento."
             >
+              {mobilityOperationalQuery.isError ? (
+                <p className="text-xs text-red-700 dark:text-red-300 mb-3">
+                  Atualizacao falhou; exibindo a ultima leitura confirmada, que pode estar desatualizada.
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-2 mb-3">
                 <Button
                   size="sm"
@@ -591,13 +610,13 @@ export default function AdminMapa() {
 
               <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
                 <Badge variant="outline">
-                  Motoristas: {mobilityOperationalQuery.data?.drivers_online || 0}
+                  Motoristas: {mobilityOperationalQuery.data ? mobilityOperationalQuery.data.drivers_online : "--"}
                 </Badge>
                 <Badge variant="outline">
-                  Corridas: {mobilityOperationalQuery.data?.rides_in_progress || 0}
+                  Corridas: {mobilityOperationalQuery.data ? mobilityOperationalQuery.data.rides_in_progress : "--"}
                 </Badge>
                 <Badge variant="outline">
-                  Entregas: {mobilityOperationalQuery.data?.deliveries_in_progress || 0}
+                  Entregas: {mobilityOperationalQuery.data ? mobilityOperationalQuery.data.deliveries_in_progress : "--"}
                 </Badge>
               </div>
 
@@ -625,13 +644,16 @@ export default function AdminMapa() {
                       <TableCell className="font-medium">{item.label}</TableCell>
                       <TableCell>{stateBadge(item.status)}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {new Date(item.updated_at).toLocaleString("pt-BR")}
+                        {Number.isNaN(Date.parse(item.updated_at))
+                          ? "Data nao informada"
+                          : new Date(item.updated_at).toLocaleString("pt-BR")}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </AdminTable>
             </AdminDataState>
+            )}
           </AdminSectionCard>
 
           <AdminSectionCard title="Pontos turisticos por categoria">

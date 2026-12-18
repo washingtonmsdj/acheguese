@@ -45,6 +45,11 @@ import { toast } from "sonner";
 import { CUISINE_TYPES } from "@/core/verticals/gastronomy";
 import { openSafeUrlInNewTab } from "@/shared/utils/safeRedirect";
 import { formatBrl } from "@/shared/utils/currency";
+import { AdminErrorState, AdminPagination } from "@/core/admin/components";
+
+// Sem medicao (carregando/erro/sem denominador) e "—", nunca 0 inventado;
+// zero so quando a leitura confirmou zero.
+const metric = (value: number | null | undefined) => (value == null ? "—" : value);
 
 const PAGE_SIZE = 20;
 
@@ -57,17 +62,17 @@ export default function AdminGastronomia() {
   const [priceFilter, setPriceFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
 
-  const { data: stats } = useQuery({
+  const { data: stats, isLoading: loadingStats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ["admin-gastronomy-stats"],
     queryFn: () => adminGastronomyService.getStats(),
   });
 
-  const { data: menuStats } = useQuery({
+  const { data: menuStats, isLoading: loadingMenuStats, isError: menuStatsError, refetch: refetchMenuStats } = useQuery({
     queryKey: ["admin-menu-stats"],
     queryFn: () => adminGastronomyService.getMenuStats(),
   });
 
-  const { data: profilesData, isLoading: loadingProfiles } = useQuery({
+  const { data: profilesData, isLoading: loadingProfiles, isError: profilesError, refetch: refetchProfiles } = useQuery({
     queryKey: ["admin-gastronomy-profiles", page, search, cuisineFilter, priceFilter],
     queryFn: () =>
       adminGastronomyService.getAllProfiles({
@@ -79,7 +84,7 @@ export default function AdminGastronomia() {
       }),
   });
 
-  const { data: menusData, isLoading: loadingMenus } = useQuery({
+  const { data: menusData, isLoading: loadingMenus, isError: menusError, refetch: refetchMenus } = useQuery({
     queryKey: ["admin-gastronomy-menus", page, search],
     queryFn: () =>
       adminGastronomyService.getAllMenus({
@@ -90,7 +95,7 @@ export default function AdminGastronomia() {
     enabled: activeTab === "menus",
   });
 
-  const { data: itemsData, isLoading: loadingItems } = useQuery({
+  const { data: itemsData, isLoading: loadingItems, isError: itemsError, refetch: refetchItems } = useQuery({
     queryKey: ["admin-gastronomy-items", page, search],
     queryFn: () =>
       adminGastronomyService.getAllMenuItems({
@@ -101,20 +106,20 @@ export default function AdminGastronomia() {
     enabled: activeTab === "items",
   });
 
-  const { data: integrityData, isLoading: loadingIntegrity } = useQuery({
+  const { data: integrityData, isLoading: loadingIntegrity, isError: integrityError, refetch: refetchIntegrity } = useQuery({
     queryKey: ["admin-gastronomy-integrity"],
     queryFn: () => adminGastronomyService.getIntegritySummary(),
     enabled: activeTab === "analytics",
   });
 
-  const { data: ownershipData, isLoading: loadingOwnership } = useQuery({
+  const { data: ownershipData, isLoading: loadingOwnership, isError: ownershipError, refetch: refetchOwnership } = useQuery({
     queryKey: ["admin-gastronomy-promotion-ownership"],
     queryFn: () => adminGastronomyService.getPromotionOwnershipSummary(),
     enabled: activeTab === "analytics",
   });
 
   // Query para nichos (pizzarias)
-  const { data: nicheBusinessesData, isLoading: loadingNicheBusinesses } = useQuery({
+  const { data: nicheBusinessesData, isLoading: loadingNicheBusinesses, isError: nicheError, refetch: refetchNiche } = useQuery({
     queryKey: ["admin-gastronomy-niches", "pizza", page, search],
     queryFn: () =>
       adminGastronomyService.getBusinessesByNiche("pizza", {
@@ -128,7 +133,8 @@ export default function AdminGastronomia() {
   const toggleProfileMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       adminGastronomyService.toggleActive(id, isActive),
-    onSuccess: () => {
+    onSuccess: (ok) => {
+      if (!ok) { toast.error("Erro ao atualizar status"); return; }
       queryClient.invalidateQueries({ queryKey: ["admin-gastronomy-profiles"] });
       queryClient.invalidateQueries({ queryKey: ["admin-gastronomy-stats"] });
       toast.success("Status atualizado com sucesso");
@@ -138,7 +144,8 @@ export default function AdminGastronomia() {
 
   const deleteProfileMutation = useMutation({
     mutationFn: (id: string) => adminGastronomyService.deleteProfile(id),
-    onSuccess: () => {
+    onSuccess: (ok) => {
+      if (!ok) { toast.error("Erro ao deletar perfil"); return; }
       queryClient.invalidateQueries({ queryKey: ["admin-gastronomy-profiles"] });
       queryClient.invalidateQueries({ queryKey: ["admin-gastronomy-stats"] });
       toast.success("Perfil deletado com sucesso");
@@ -149,7 +156,8 @@ export default function AdminGastronomia() {
   const toggleItemMutation = useMutation({
     mutationFn: ({ id, isAvailable }: { id: string; isAvailable: boolean }) =>
       adminGastronomyService.toggleMenuItem(id, isAvailable),
-    onSuccess: () => {
+    onSuccess: (ok) => {
+      if (!ok) { toast.error("Erro ao atualizar item"); return; }
       queryClient.invalidateQueries({ queryKey: ["admin-gastronomy-items"] });
       toast.success("Item atualizado com sucesso");
     },
@@ -159,7 +167,8 @@ export default function AdminGastronomia() {
   const toggleMenuMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       adminGastronomyService.toggleMenu(id, isActive),
-    onSuccess: () => {
+    onSuccess: (ok) => {
+      if (!ok) { toast.error("Erro ao atualizar menu"); return; }
       queryClient.invalidateQueries({ queryKey: ["admin-gastronomy-menus"] });
       toast.success("Menu atualizado com sucesso");
     },
@@ -192,14 +201,24 @@ export default function AdminGastronomia() {
         </p>
       </div>
 
+      {(statsError || menuStatsError) && (
+        <AdminErrorState
+          title="Metricas de gastronomia indisponiveis"
+          description={stats || menuStats ? "A leitura falhou; os valores exibidos podem estar desatualizados." : "Nao foi possivel medir perfis/menus agora. Nenhum zero foi inventado."}
+          onRetry={() => { void refetchStats(); void refetchMenuStats(); }}
+        />
+      )}
+      {(loadingStats || loadingMenuStats) && !stats && !menuStats ? (
+        <p className="text-sm text-muted-foreground">Carregando metricas...</p>
+      ) : null}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Total de Perfis</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.total || 0}</div>
-            <p className="text-xs text-muted-foreground mt-1">{stats?.active || 0} ativos</p>
+            <div className="text-2xl font-bold">{metric(stats?.total)}</div>
+            <p className="text-xs text-muted-foreground mt-1">{metric(stats?.active)} ativos</p>
           </CardContent>
         </Card>
 
@@ -208,9 +227,9 @@ export default function AdminGastronomia() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Com Delivery</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.withDelivery || 0}</div>
+            <div className="text-2xl font-bold">{metric(stats?.withDelivery)}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              {stats?.total ? Math.round((stats.withDelivery / stats.total) * 100) : 0}% do total
+              {stats && stats.total > 0 ? `${Math.round((stats.withDelivery / stats.total) * 100)}% do total` : "Sem denominador medido"}
             </p>
           </CardContent>
         </Card>
@@ -220,8 +239,8 @@ export default function AdminGastronomia() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Total de Menus</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{menuStats?.totalMenus || 0}</div>
-            <p className="text-xs text-muted-foreground mt-1">{menuStats?.totalCategories || 0} categorias</p>
+            <div className="text-2xl font-bold">{metric(menuStats?.totalMenus)}</div>
+            <p className="text-xs text-muted-foreground mt-1">{metric(menuStats?.totalCategories)} categorias</p>
           </CardContent>
         </Card>
 
@@ -230,15 +249,15 @@ export default function AdminGastronomia() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Total de Itens</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{menuStats?.totalItems || 0}</div>
+            <div className="text-2xl font-bold">{metric(menuStats?.totalItems)}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              Media: {menuStats?.avgItemsPerMenu?.toFixed(1) || 0} por menu
+              Media: {menuStats?.avgItemsPerMenu == null ? "—" : menuStats.avgItemsPerMenu.toFixed(1)} por menu
             </p>
           </CardContent>
         </Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); setPage(1); }}>
         <TabsList>
           <TabsTrigger value="profiles" className="flex items-center gap-2">
             <ChefHat className="h-4 w-4" />
@@ -272,7 +291,7 @@ export default function AdminGastronomia() {
                     <Input
                       placeholder="Buscar por nome..."
                       value={search}
-                      onChange={(event) => setSearch(event.target.value)}
+                      onChange={(event) => { setSearch(event.target.value); setPage(1); }}
                       className="pl-9"
                     />
                   </div>
@@ -323,10 +342,15 @@ export default function AdminGastronomia() {
 
           <Card>
             <CardContent className="pt-6">
-              {loadingProfiles ? (
+              {loadingProfiles && !profilesData ? (
                 <div className="text-center py-8">Carregando...</div>
+              ) : profilesError && !profilesData ? (
+                <AdminErrorState title="Falha ao carregar perfis" description="A fila de perfis nao foi lida; ela nao esta vazia por confirmacao." onRetry={() => void refetchProfiles()} />
+              ) : profilesData && profilesData.data.length === 0 ? (
+                <p className="text-center py-8 text-muted-foreground">Nenhum perfil encontrado.</p>
               ) : (
                 <>
+                  {profilesError ? <p className="pb-3 text-sm text-destructive">Leitura falhou; lista pode estar desatualizada.</p> : null}
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -389,6 +413,9 @@ export default function AdminGastronomia() {
                       ))}
                     </TableBody>
                   </Table>
+                  {profilesData ? (
+                    <AdminPagination currentPage={page} totalPages={Math.max(profilesData.totalPages, 1)} totalItems={profilesData.count} itemsPerPage={PAGE_SIZE} onPageChange={setPage} />
+                  ) : null}
                 </>
               )}
             </CardContent>
@@ -398,9 +425,15 @@ export default function AdminGastronomia() {
         <TabsContent value="menus">
           <Card>
             <CardContent className="pt-6">
-              {loadingMenus ? (
+              {loadingMenus && !menusData ? (
                 <div className="text-center py-8">Carregando...</div>
+              ) : menusError && !menusData ? (
+                <AdminErrorState title="Falha ao carregar menus" description="A lista de menus nao foi lida; ela nao esta vazia por confirmacao." onRetry={() => void refetchMenus()} />
+              ) : menusData && menusData.data.length === 0 ? (
+                <p className="text-center py-8 text-muted-foreground">Nenhum menu encontrado.</p>
               ) : (
+                <>
+                {menusError ? <p className="pb-3 text-sm text-destructive">Leitura falhou; lista pode estar desatualizada.</p> : null}
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -444,6 +477,10 @@ export default function AdminGastronomia() {
                     ))}
                   </TableBody>
                 </Table>
+                {menusData ? (
+                  <AdminPagination currentPage={page} totalPages={Math.max(menusData.totalPages, 1)} totalItems={menusData.count} itemsPerPage={PAGE_SIZE} onPageChange={setPage} />
+                ) : null}
+                </>
               )}
             </CardContent>
           </Card>
@@ -452,9 +489,15 @@ export default function AdminGastronomia() {
         <TabsContent value="items">
           <Card>
             <CardContent className="pt-6">
-              {loadingItems ? (
+              {loadingItems && !itemsData ? (
                 <div className="text-center py-8">Carregando...</div>
+              ) : itemsError && !itemsData ? (
+                <AdminErrorState title="Falha ao carregar itens" description="A lista de itens nao foi lida; ela nao esta vazia por confirmacao." onRetry={() => void refetchItems()} />
+              ) : itemsData && itemsData.data.length === 0 ? (
+                <p className="text-center py-8 text-muted-foreground">Nenhum item encontrado.</p>
               ) : (
+                <>
+                {itemsError ? <p className="pb-3 text-sm text-destructive">Leitura falhou; lista pode estar desatualizada.</p> : null}
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -475,7 +518,7 @@ export default function AdminGastronomia() {
                         <TableCell>{item.categoryName || "-"}</TableCell>
                         <TableCell>{item.menuName || "-"}</TableCell>
                         <TableCell>{item.businessName || "-"}</TableCell>
-                        <TableCell>{formatBrl(Number(item.basePrice || 0))}</TableCell>
+                        <TableCell>{item.basePrice == null ? "Sem preco valido" : formatBrl(item.basePrice)}</TableCell>
                         <TableCell>
                           {item.image_url ? (
                             <Badge variant="secondary">Com imagem</Badge>
@@ -508,6 +551,10 @@ export default function AdminGastronomia() {
                     ))}
                   </TableBody>
                 </Table>
+                {itemsData ? (
+                  <AdminPagination currentPage={page} totalPages={Math.max(itemsData.totalPages, 1)} totalItems={itemsData.count} itemsPerPage={PAGE_SIZE} onPageChange={setPage} />
+                ) : null}
+                </>
               )}
             </CardContent>
           </Card>
@@ -533,18 +580,22 @@ export default function AdminGastronomia() {
                     <Input
                       placeholder="Buscar pizzaria por nome..."
                       value={search}
-                      onChange={(event) => setSearch(event.target.value)}
+                      onChange={(event) => { setSearch(event.target.value); setPage(1); }}
                       className="pl-9"
                     />
                   </div>
                 </div>
               </div>
 
-              {loadingNicheBusinesses ? (
+              {loadingNicheBusinesses && !nicheBusinessesData ? (
                 <p className="text-muted-foreground">Carregando...</p>
-              ) : nicheBusinessesData?.data.length === 0 ? (
+              ) : nicheError && !nicheBusinessesData ? (
+                <AdminErrorState title="Falha ao carregar nichos" description="A lista de pizzarias nao foi lida; ela nao esta vazia por confirmacao." onRetry={() => void refetchNiche()} />
+              ) : nicheBusinessesData && nicheBusinessesData.data.length === 0 ? (
                 <p className="text-muted-foreground">Nenhuma pizzaria encontrada.</p>
               ) : (
+                <>
+                {nicheError ? <p className="pb-3 text-sm text-destructive">Leitura falhou; lista pode estar desatualizada.</p> : null}
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -587,6 +638,10 @@ export default function AdminGastronomia() {
                     ))}
                   </TableBody>
                 </Table>
+                {nicheBusinessesData ? (
+                  <AdminPagination currentPage={page} totalPages={Math.max(nicheBusinessesData.totalPages, 1)} totalItems={nicheBusinessesData.count} itemsPerPage={PAGE_SIZE} onPageChange={setPage} />
+                ) : null}
+                </>
               )}
             </CardContent>
           </Card>
@@ -599,34 +654,36 @@ export default function AdminGastronomia() {
                 <CardTitle className="text-base">Integridade operacional do catalogo</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                {loadingIntegrity ? (
+                {loadingIntegrity && !integrityData ? (
                   <p className="text-muted-foreground">Carregando...</p>
+                ) : integrityError && !integrityData ? (
+                  <AdminErrorState title="Integridade indisponivel" description="Nao foi possivel medir a integridade do catalogo agora." onRetry={() => void refetchIntegrity()} />
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
                       <span>Perfis sem menu</span>
-                      <Badge variant="outline">{integrityData?.profilesWithoutMenus || 0}</Badge>
+                      <Badge variant="outline">{metric(integrityData?.profilesWithoutMenus)}</Badge>
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Menus sem categorias</span>
-                      <Badge variant="outline">{integrityData?.menusWithoutCategories || 0}</Badge>
+                      <Badge variant="outline">{metric(integrityData?.menusWithoutCategories)}</Badge>
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Categorias sem itens</span>
-                      <Badge variant="outline">{integrityData?.categoriesWithoutItems || 0}</Badge>
+                      <Badge variant="outline">{metric(integrityData?.categoriesWithoutItems)}</Badge>
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Itens sem preco valido</span>
-                      <Badge variant="outline">{integrityData?.itemsWithoutPrice || 0}</Badge>
+                      <Badge variant="outline">{metric(integrityData?.itemsWithoutPrice)}</Badge>
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Itens sem imagem</span>
-                      <Badge variant="outline">{integrityData?.itemsWithoutImage || 0}</Badge>
+                      <Badge variant="outline">{metric(integrityData?.itemsWithoutImage)}</Badge>
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Perfis inativos com menu ativo</span>
                       <Badge variant="destructive">
-                        {integrityData?.inactiveProfilesWithActiveMenus || 0}
+                        {metric(integrityData?.inactiveProfilesWithActiveMenus)}
                       </Badge>
                     </div>
                   </>
@@ -642,30 +699,32 @@ export default function AdminGastronomia() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                {loadingOwnership ? (
+                {loadingOwnership && !ownershipData ? (
                   <p className="text-muted-foreground">Carregando...</p>
+                ) : ownershipError && !ownershipData ? (
+                  <AdminErrorState title="Ownership indisponivel" description="Nao foi possivel medir promocoes do vertical agora." onRetry={() => void refetchOwnership()} />
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
                       <span>Negocios gastronomicos</span>
-                      <Badge variant="outline">{ownershipData?.gastronomyBusinesses || 0}</Badge>
+                      <Badge variant="outline">{metric(ownershipData?.gastronomyBusinesses)}</Badge>
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Promotions ativas/total</span>
                       <Badge variant="outline">
-                        {ownershipData?.promotionsActive || 0}/{ownershipData?.promotionsTotal || 0}
+                        {metric(ownershipData?.promotionsActive)}/{metric(ownershipData?.promotionsTotal)}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span>Coupons ativos/total</span>
+                      <span>Coupons ativos/total (sem vinculo com empresa)</span>
                       <Badge variant="outline">
-                        {ownershipData?.couponsActive || 0}/{ownershipData?.couponsTotal || 0}
+                        {metric(ownershipData?.couponsActive)}/{metric(ownershipData?.couponsTotal)}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Menu promotions ativas/total</span>
                       <Badge variant="outline">
-                        {ownershipData?.menuPromotionsActive || 0}/{ownershipData?.menuPromotionsTotal || 0}
+                        {metric(ownershipData?.menuPromotionsActive)}/{metric(ownershipData?.menuPromotionsTotal)}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground pt-2">

@@ -117,8 +117,11 @@ type LooseFilter =
 interface LooseSelectOptions {
   columns?: string;
   filters?: LooseFilter[];
-  orderBy?: { column: string; ascending?: boolean };
+  orderBy?:
+    | { column: string; ascending?: boolean }
+    | Array<{ column: string; ascending?: boolean }>;
   limit?: number;
+  range?: { from: number; to: number };
 }
 
 interface LooseBuilder {
@@ -127,19 +130,21 @@ interface LooseBuilder {
   in: (column: string, values: unknown[]) => LooseBuilder;
   order: (column: string, options?: { ascending?: boolean }) => LooseBuilder;
   limit: (count: number) => LooseBuilder;
+  range: (from: number, to: number) => LooseBuilder;
   then: PromiseLike<{ data: unknown[] | null; error: unknown }>["then"];
 }
 
 interface LooseMutationBuilder {
   eq: (column: string, value: unknown) => LooseMutationBuilder;
-  then: PromiseLike<{ error: unknown }>["then"];
+  select: (columns: string) => LooseMutationBuilder;
+  then: PromiseLike<{ data: unknown[] | null; error: unknown }>["then"];
 }
 
 export async function selectLooseRows<TRow extends Record<string, unknown>>(
   tableName: string,
   options: LooseSelectOptions = {},
 ): Promise<{ data: TRow[] | null; error: unknown }> {
-  const { columns = "*", filters = [], orderBy, limit } = options;
+  const { columns = "*", filters = [], orderBy, limit, range } = options;
   let query = supabase.from(tableName as never).select(columns) as unknown as LooseBuilder;
 
   for (const filter of filters) {
@@ -148,8 +153,12 @@ export async function selectLooseRows<TRow extends Record<string, unknown>>(
     if (filter.op === "in") query = query.in(filter.column, filter.values);
   }
 
-  if (orderBy) query = query.order(orderBy.column, { ascending: orderBy.ascending });
+  const orders = orderBy ? (Array.isArray(orderBy) ? orderBy : [orderBy]) : [];
+  for (const order of orders) {
+    query = query.order(order.column, { ascending: order.ascending });
+  }
   if (typeof limit === "number") query = query.limit(limit);
+  if (range) query = query.range(range.from, range.to);
 
   const result = (await query) as { data: unknown[] | null; error: unknown };
   return { data: (result.data as TRow[] | null) ?? null, error: result.error };
@@ -171,7 +180,7 @@ export async function updateLooseRows(
   tableName: string,
   patch: Record<string, unknown>,
   filters: Array<{ column: string; value: unknown }>,
-): Promise<{ error: unknown }> {
+): Promise<{ data: Array<Record<string, unknown>> | null; error: unknown }> {
   let query = supabase
     .from(tableName as never)
     .update(patch as never) as unknown as LooseMutationBuilder;
@@ -180,6 +189,11 @@ export async function updateLooseRows(
     query = query.eq(filter.column, filter.value);
   }
 
-  const result = (await query) as { error: unknown };
-  return { error: result.error };
+  // Returning das linhas afetadas: update de 0 linhas nao pode virar
+  // sucesso falso em quem consome.
+  const result = (await query.select("id")) as {
+    data: Array<Record<string, unknown>> | null;
+    error: unknown;
+  };
+  return { data: result.data ?? null, error: result.error };
 }
