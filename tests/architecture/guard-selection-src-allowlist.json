@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "src/app": 25,
+  "src/app": 22,
   "src/core": 263,
   "src/resto": 21,
   "src/modules/business": 84,
@@ -37,23 +37,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/app/pages/__tests__/businessGastronomySeparation.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/app/pages/__tests__/commercePublicFlow.spec.ts",
    "reason": "diagnostics-only"
   },
   {
    "path": "src/app/pages/__tests__/engineMenu.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/app/pages/__tests__/gastronomyBridge.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/app/pages/__tests__/gastronomyCart.spec.ts",
    "reason": "diagnostics-only"
   },
   {

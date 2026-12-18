@@ -87,6 +87,14 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/public-identity/policies/BusinessIdentityPolicy.spec.ts",
   "src/modules/business/hooks/__tests__/useCanonicalBusinessFavorite.unknown.spec.tsx",
   "src/shared/utils/__tests__/sanitization.spec.ts",
+  "src/app/pages/__tests__/businessGastronomySeparation.spec.ts",
+  "src/app/pages/__tests__/foodCategories.spec.ts",
+  "src/app/pages/__tests__/foodCovers.spec.ts",
+  "src/app/pages/__tests__/foodSlugs.spec.ts",
+  "src/app/pages/__tests__/foodUrlIdentity.spec.ts",
+  "src/app/pages/__tests__/gastronomyBridge.spec.ts",
+  "src/app/pages/__tests__/gastronomyCart.spec.ts",
+  "src/app/pages/__tests__/whatsappVerifiedOptIn.spec.ts",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

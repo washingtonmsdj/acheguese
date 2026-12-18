@@ -49,7 +49,20 @@ describe('business and gastronomy public page separation', () => {
     expect(source).toContain('communityScoped = false');
     expect(seoSource).toContain('link rel="canonical"');
     expect(seoSource).toContain('BreadcrumbList');
-    expect(seoSource).toContain('? "noindex, follow"');
+    // Onda SEO 18: robots nao e mais o ternario inline '? "noindex,
+    // follow"' — passa pelo gate moduleSeoRobots (modulo pausado ou
+    // communityScoped = noindex,follow; shouldNoIndex da entidade entra
+    // como robots ativo "noindex, nofollow") e o JSON-LD so sai com
+    // robots indexavel. Mesmo contrato
+    // travado em GastronomySeoAudit.spec.ts (SSOT do SEO gastronomia).
+    expect(seoSource).toContain("moduleSeoRobots(");
+    expect(seoSource).toContain('"gastronomy",');
+    expect(seoSource).toContain("snapshot?.seo.shouldNoIndex");
+    expect(seoSource).toContain('"noindex, nofollow"');
+    expect(seoSource).toContain(
+      'const seoIndexable = robotsContent.startsWith("index");',
+    );
+    expect(seoSource).not.toContain('? "noindex, follow"');
     expect(source).toContain('useFavoritesManager(');
     expect(source).toContain('business?.business_data_id');
     expect(source).toContain('business={business}');

@@ -66,18 +66,35 @@ function formatEstimate(min?: number, max?: number): string | undefined {
 }
 
 function isPortalGroups(value: unknown): value is MenuOptionGroup[] {
+  // Validação estrita (fail-closed): metadata corrompida não pode furar o
+  // SSOT de moeda nem virar opção vendável. Qualquer desvio ⇒ o chamador
+  // reconstrói os grupos de variantes/adicionais do motor.
   return (
     Array.isArray(value) &&
-    value.every(
-      (g) =>
-        g &&
-        typeof g === "object" &&
-        typeof (g as MenuOptionGroup).id === "string" &&
-        typeof (g as MenuOptionGroup).title === "string" &&
-        typeof (g as MenuOptionGroup).min === "number" &&
-        typeof (g as MenuOptionGroup).max === "number" &&
-        Array.isArray((g as MenuOptionGroup).options),
-    )
+    value.every((g) => {
+      if (!g || typeof g !== "object") return false;
+      const group = g as MenuOptionGroup;
+      return (
+        typeof group.id === "string" &&
+        group.id.length > 0 &&
+        typeof group.title === "string" &&
+        Number.isSafeInteger(group.min) &&
+        Number.isSafeInteger(group.max) &&
+        group.min >= 0 &&
+        group.max >= group.min &&
+        Array.isArray(group.options) &&
+        group.options.every(
+          (o) =>
+            o &&
+            typeof o === "object" &&
+            typeof o.id === "string" &&
+            o.id.length > 0 &&
+            typeof o.name === "string" &&
+            Number.isSafeInteger(o.priceCents) &&
+            o.priceCents >= 0,
+        )
+      );
+    })
   );
 }
 
@@ -168,13 +185,28 @@ export function placeMenuToEngine(businessId: string, menu: PlaceMenu): EngineMe
   };
 }
 
-function groupsFromEngine(item: MenuItemWithRelations): MenuOptionGroup[] {
+/** `null` = item não vendável (grupo obrigatório sem opção disponível). */
+function groupsFromEngine(item: MenuItemWithRelations): MenuOptionGroup[] | null {
   const meta = item.metadata as { portalGroups?: unknown } | null;
-  if (meta && typeof meta === "object" && isPortalGroups(meta.portalGroups)) return meta.portalGroups;
+  if (meta && typeof meta === "object" && isPortalGroups(meta.portalGroups)) {
+    // Variante/adicional indisponível no motor sai também do desenho do
+    // portal; grupo obrigatório que fica sem opção suficiente derruba o
+    // item (fail-closed), nunca vende sem a escolha exigida.
+    const unavailable = new Set([
+      ...(item.variants ?? []).filter((v) => !v.is_available).map((v) => v.id),
+      ...(item.addons ?? []).filter((a) => !a.is_available).map((a) => a.id),
+    ]);
+    const groups = meta.portalGroups
+      .map((g) => ({ ...g, options: g.options.filter((o) => !unavailable.has(o.id)) }))
+      .filter((g) => g.options.length > 0);
+    if (groups.some((g) => g.options.length < g.min)) return null;
+    if (meta.portalGroups.some((g) => g.min >= 1 && !groups.some((kept) => kept.id === g.id))) return null;
+    return groups;
+  }
 
   const groups: MenuOptionGroup[] = [];
-  const variants = (item.variants ?? []).filter((v) => v.is_available);
-  const addons = (item.addons ?? []).filter((a) => a.is_available);
+  const variants = (item.variants ?? []).filter((v) => v.is_available && v.price_adjustment >= 0);
+  const addons = (item.addons ?? []).filter((a) => a.is_available && a.price >= 0);
   if (variants.length) {
     groups.push({
       id: "opcao",
@@ -226,21 +258,28 @@ export function engineToPlaceMenu(
         id: c.id,
         title: c.name,
         items: [...c.items]
-          .filter((i) => i.is_available)
+          // Preço ≤ 0 não é vendável (fail-closed, matriz 6.1): some da
+          // vitrine em vez de virar item a R$ 0 no pedido.
+          .filter((i) => i.is_available && toCents(i.base_price) > 0)
           .sort((a, b) => a.display_order - b.display_order)
-          .map<MenuItem>((i) => {
+          .flatMap<MenuItem>((i) => {
             const meta = i.metadata as { tag?: string | null } | null;
             const groups = groupsFromEngine(i);
-            return {
-              id: i.id,
-              name: i.name,
-              description: i.description,
-              priceCents: toCents(i.base_price),
-              image: i.image_url,
-              tag: meta?.tag ?? (i.is_featured ? "Destaque" : undefined),
-              groups: groups.length ? groups : undefined,
-            };
+            if (groups === null) return [];
+            return [
+              {
+                id: i.id,
+                name: i.name,
+                description: i.description,
+                priceCents: toCents(i.base_price),
+                image: i.image_url,
+                tag: meta?.tag ?? (i.is_featured ? "Destaque" : undefined),
+                groups: groups.length ? groups : undefined,
+              },
+            ];
           }),
-      })),
+      }))
+      // Seção que ficou sem item vendável não exibe título vazio.
+      .filter((s) => s.items.length > 0),
   };
 }

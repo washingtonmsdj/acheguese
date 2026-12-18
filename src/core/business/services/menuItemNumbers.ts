@@ -50,9 +50,15 @@
  * Os quatro sao anulaveis por desenho: ausente (undefined) nao e
  * julgado e null limpa/sem controle — so valor PRESENTE e julgado.
  */
+import { isValidMenuPrice, isValidPriceAdjustment } from './menuMoney';
 
+// SSOT do dinheiro: a regra de preco/ajuste e a de `menuMoney`
+// (finito, sinal conforme o campo, no maximo 2 casas — DECIMAL(10,2)
+// arredondaria o excedente em silencio). Aqui so se exige o tipo
+// numerico do input de escrita: string numerica e leitura do banco,
+// nao prova de escrita, e segue recusada.
 function isProvenMoney(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  return typeof value === 'number' && isValidMenuPrice(value);
 }
 
 function isProvenPositiveInteger(value: unknown): value is number {
@@ -64,7 +70,7 @@ function isProvenNonNegativeInteger(value: unknown): value is number {
 }
 
 function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
+  return typeof value === 'number' && isValidPriceAdjustment(value);
 }
 
 export interface MenuItemNumericInput {
