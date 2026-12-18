@@ -15,6 +15,7 @@ import type { Business } from '../types';
 import { applyTerritoryFilter } from '@/core/location/utils';
 import type { TerritoryFilter } from '@/core/location/types';
 import { resolveLocationDescendants } from '@/core/location/utils/resolveLocationDescendants';
+import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
 import { profileService } from '@/core/profiles/services/ProfileService';
 import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
 import { fetchAllRows, fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
@@ -33,7 +34,6 @@ import type {
 
 type BusinessRow = BusinessDataWithProfiles & { business_name?: string; profile_id: string };
 type HydratedProfile = Awaited<ReturnType<typeof profileService.getProfilesByIds>>[number];
-type LocationIdRow = { id: string };
 
 type QueryError = { message?: string | null };
 
@@ -441,28 +441,26 @@ export async function getGastronomyBusiness(identifier: string): Promise<Gastron
 export async function getGastronomyBusinessByTerritorySlug(
   params: TerritorySlugParams,
 ): Promise<GastronomyBusiness | null> {
+  if (!isValidTerritoryParams(params)) {
+    logger.warn('[GastronomyQueries] Invalid territory params:', params);
+    return null;
+  }
+
+  const { state, city, district, slug } = params;
+  const geoPath = `/br/${state}/${city}/${district}`;
+
+  // geographic_path esta em locations, nao em business_data.
+  // Resolver o location_id pelo owner core/location (SSOT): territorio
+  // ausente = null, erro de leitura lanca (erro != nao existe) e chega
+  // ao useQuery como estado de erro, nao como detalhe vazio.
+  const locationData = await createLocationRepository().findByPath(geoPath);
+
+  if (!locationData || locationData.geographic_path !== geoPath) {
+    logger.warn('[GastronomyQueries] Location not found for path:', geoPath);
+    return null;
+  }
+
   try {
-    if (!isValidTerritoryParams(params)) {
-      logger.warn('[GastronomyQueries] Invalid territory params:', params);
-      return null;
-    }
-
-    const { state, city, district, slug } = params;
-    const geoPath = `/br/${state}/${city}/${district}`;
-
-    // geographic_path esta em locations, nao em business_data.
-    // Resolver o location_id primeiro, depois buscar o negocio.
-    const { data: locationData, error: locationError } = await gastronomyQueriesDb
-      .from<LocationIdRow>('locations')
-      .select('id')
-      .eq('geographic_path', geoPath)
-      .maybeSingle();
-
-    if (locationError || !locationData) {
-      logger.warn('[GastronomyQueries] Location not found for path:', geoPath);
-      return null;
-    }
-
     const { data, error } = await gastronomyQueriesDb
       .from<BusinessRow>('business_data')
       .select(`

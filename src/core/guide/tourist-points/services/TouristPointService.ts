@@ -2,6 +2,8 @@ import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import type { TablesInsert, TablesUpdate } from '@/integrations/supabase';
 import { resolveCityToLocationIds, resolveNeighborhoodInCity } from '@/core/location/helpers/territorialResolver';
+import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
+import { LocationStatus } from '@/core/location/types';
 import { LocationType } from '@/shared/types/enums';
 import { PAGINATION } from '@/shared/constants';
 import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
@@ -204,34 +206,40 @@ function pickSummary(input: Record<string, unknown>, description: string): strin
 }
 
 export class TouristPointService {
+  // Leitura territorial delegada ao owner core/location (SSOT): findById
+  // com projecao enxuta; erro de leitura lanca (erro != location invalida/
+  // nao encontrada/state-city vazios). Ausente, identidade divergente
+  // (fail-closed), inativa ou tipo fora da policy = invalida.
   private static async validateLocation(locationId: string): Promise<void> {
-    const { data, error } = await supabase
-      .from('locations')
-      .select('id, type')
-      .eq('id', locationId)
-      .eq('status', 'active')
-      .in('type', [LocationType.CITY, LocationType.DISTRICT, LocationType.NEIGHBORHOOD])
-      .maybeSingle();
-
-    if (error || !data) throw new Error(`location_id invalido: ${locationId}`);
+    const location = await createLocationRepository().findById(locationId);
+    const allowed: string[] = [LocationType.CITY, LocationType.DISTRICT, LocationType.NEIGHBORHOOD];
+    if (
+      !location ||
+      location.id !== locationId ||
+      location.status !== LocationStatus.ACTIVE ||
+      !allowed.includes(location.type)
+    ) {
+      throw new Error(`location_id invalido: ${locationId}`);
+    }
   }
 
   private static async resolveStateAndCity(locationId: string): Promise<{ state: string; city: string }> {
-    const { data: location } = await supabase
-      .from('locations')
-      .select('id, type, name, slug, parent_id')
-      .eq('id', locationId)
-      .maybeSingle();
+    const repo = createLocationRepository();
+    const location = await repo.findById(locationId);
 
-    if (!location) throw new Error(`location nao encontrada: ${locationId}`);
+    if (!location || location.id !== locationId) {
+      throw new Error(`location nao encontrada: ${locationId}`);
+    }
+
+    // Pai ausente/divergente = vazio (semantica anterior); erro do owner lanca.
+    const findParent = async (parentId: string | null) => {
+      if (!parentId) return null;
+      const parent = await repo.findById(parentId);
+      return parent && parent.id === parentId ? parent : null;
+    };
 
     if (location.type === LocationType.CITY) {
-      const { data: state } = await supabase
-        .from('locations')
-        .select('name, slug')
-        .eq('id', location.parent_id)
-        .maybeSingle();
-
+      const state = await findParent(location.parent_id);
       return {
         state: toText(state?.slug ?? state?.name)?.toLowerCase() ?? '',
         city: toText(location.slug ?? location.name)?.toLowerCase() ?? '',
@@ -243,15 +251,8 @@ export class TouristPointService {
         location.type === LocationType.NEIGHBORHOOD) &&
       location.parent_id
     ) {
-      const { data: city } = await supabase
-        .from('locations')
-        .select('id, name, slug, parent_id')
-        .eq('id', location.parent_id)
-        .maybeSingle();
-      const { data: state } = city?.parent_id
-        ? await supabase.from('locations').select('name, slug').eq('id', city.parent_id).maybeSingle()
-        : { data: null };
-
+      const city = await findParent(location.parent_id);
+      const state = await findParent(city?.parent_id ?? null);
       return {
         state: toText(state?.slug ?? state?.name)?.toLowerCase() ?? '',
         city: toText(city?.slug ?? city?.name)?.toLowerCase() ?? '',

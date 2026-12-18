@@ -19,10 +19,10 @@ import type {
   WorkOpportunityType,
 } from "../types";
 import { WORK_OPPORTUNITY_STATUS } from "../constants/statuses";
+import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
 
 const DEFAULT_DISTRIBUTION_CHANNELS = ["oportunidades", "moradores", "para_voce", "todos"];
 
-type LocationRow = Database["public"]["Tables"]["locations"]["Row"];
 type ProfessionalDataRow = Database["public"]["Tables"]["professional_data"]["Row"];
 type WorkOpportunityRow = Database["public"]["Tables"]["work_opportunities"]["Row"];
 type WorkOpportunityInsert = Database["public"]["Tables"]["work_opportunities"]["Insert"];
@@ -372,15 +372,44 @@ class WorkOpportunitiesServiceClass {
     return "neighborhood";
   }
 
+  // Nome territorial e enriquecimento (metadata do post / lista): a
+  // leitura pertence ao owner core/location (SSOT); ausente/divergente =
+  // null e erro degrada com warn explicito, sem derrubar a criacao ja
+  // persistida nem a lista (molde Motoboy onda 21).
   private async resolveLocationName(locationId: string): Promise<string | null> {
-    const { data, error } = await workOpportunitiesDb
-      .from<Pick<LocationRow, "name">>("locations")
-      .select("name")
-      .eq("id", locationId)
-      .maybeSingle();
+    try {
+      const location = await createLocationRepository().findById(locationId);
+      if (!location || location.id !== locationId) return null;
+      return location.name ?? null;
+    } catch (error) {
+      logger.warn("WorkOpportunitiesService.resolveLocationName", error);
+      return null;
+    }
+  }
 
-    if (error || !data) return null;
-    return data.name ?? null;
+  private async resolveLocationNames(
+    locationIds: string[],
+  ): Promise<Map<string, string | null>> {
+    if (locationIds.length === 0) return new Map();
+    try {
+      const repository = createLocationRepository();
+      if (!repository.findByIds) {
+        throw new Error("Location repository without findByIds");
+      }
+      const requested = new Set(locationIds);
+      const locations = await repository.findByIds(locationIds);
+      return new Map(
+        locations
+          .filter((location) => requested.has(location.id))
+          .map((location) => [location.id, location.name ?? null]),
+      );
+    } catch (error) {
+      logger.warn(
+        "WorkOpportunitiesService.listRecentOpportunitiesByAuthorProfile.locations",
+        error,
+      );
+      return new Map();
+    }
   }
 
   private extractPortfolioImages(raw: ProfessionalDataDetailRow | null): string[] {
@@ -898,13 +927,8 @@ class WorkOpportunitiesServiceClass {
       const locationIds = Array.from(new Set(rows.map((row) => row.territory_location_id).filter(Boolean)));
       const professionalIds = Array.from(new Set(rows.map((row) => row.professional_id).filter(Boolean))) as string[];
 
-      const [locationsResult, professionalsResult] = await Promise.all([
-        locationIds.length > 0
-          ? workOpportunitiesDb
-              .from<Pick<LocationRow, "id" | "name">>("locations")
-              .select("id, name")
-              .in("id", locationIds)
-          : Promise.resolve({ data: [], error: null }),
+      const [locationMap, professionalsResult] = await Promise.all([
+        this.resolveLocationNames(locationIds),
         professionalIds.length > 0
           ? workOpportunitiesDb
               .from<ProfessionalListItemRow>("professional_data")
@@ -913,20 +937,9 @@ class WorkOpportunitiesServiceClass {
           : Promise.resolve({ data: [], error: null }),
       ]);
 
-      if (locationsResult.error) {
-        logger.warn("WorkOpportunitiesService.listRecentOpportunitiesByAuthorProfile.locations", locationsResult.error);
-      }
-
       if (professionalsResult.error) {
         logger.warn("WorkOpportunitiesService.listRecentOpportunitiesByAuthorProfile.professionals", professionalsResult.error);
       }
-
-      const locationMap = new Map<string, string | null>(
-        (locationsResult.data ?? []).map((item) => [
-          item.id,
-          item.name,
-        ]),
-      );
 
       const professionalMap = new Map<string, { professional_name: string | null; service_category: string | null }>(
         (professionalsResult.data ?? []).map((item) => [

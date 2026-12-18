@@ -63,11 +63,20 @@ export function useCleanOldLocationHistory() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: (daysOld: number = 30) =>
-      locationService.cleanOldHistory(daysOld),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["location-history"] });
-      queryClient.invalidateQueries({ queryKey: ["last-location"] });
+    mutationFn: ({
+      profileId,
+      daysOld = 30,
+    }: {
+      profileId: string;
+      daysOld?: number;
+    }) => locationService.cleanOldHistory(profileId, daysOld),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ["location-history", variables.profileId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["last-location", variables.profileId],
+      });
       toast({ title: "Histórico antigo removido!" });
     },
     onError: () => {

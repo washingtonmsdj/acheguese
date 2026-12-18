@@ -3,6 +3,9 @@
  *
  * Funcoes de leitura para landing pages nacionais e estaduais.
  * Leitura de grupos territoriais pertence a territorialLanding.queries.ts.
+ * Leitura de `locations` pertence ao owner core/location: este modulo
+ * delega ao repositorio (projecao enxuta, paginacao completa, erro lanca)
+ * e nunca le a tabela direto - ratchet em validate-territory-ssot.ts.
  */
 import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
@@ -16,6 +19,8 @@ import {
   normalizeNearbyRating,
 } from '@/core/nearby/utils/nearbyRating';
 import { RoleService } from '@/core/authorization/services/RoleService';
+import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
+import { LocationType, type Location } from '@/core/location/types';
 import type {
   CountryData,
   StateData,
@@ -53,26 +58,13 @@ type LandingDbClient = {
 
 const landingDb = supabase as unknown as LandingDbClient;
 
-interface LocationRow {
-  id: string;
-  name: string;
-  full_name?: string | null;
-  slug: string;
-  type: string;
-  geographic_path: string;
-  parent_id?: string | null;
-  metadata?: Json | null;
-  status?: string | null;
-  parent?: { name?: string | null } | null;
-}
-
-function asRecord(value: Json | null | undefined): Record<string, unknown> {
+function asRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return value as Record<string, unknown>;
 }
 
 function asTerritoryVisibilityMetadata(
-  value: Json | null | undefined,
+  value: unknown,
 ): TerritoryVisibilityMetadata | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return value as TerritoryVisibilityMetadata;
@@ -85,239 +77,183 @@ function getLogoUrlFromJson(value: Json | null | undefined): string | null {
 }
 
 async function countPublicServices(): Promise<number> {
-  const { count } = await landingDb
+  const { count, error } = await landingDb
     .from<{ id: string }>('professional_data')
     .select('id', { count: 'exact', head: true })
     .eq('is_accepting_clients', true)
     .eq('visibility', 'public_listed');
-  return typeof count === 'number' ? count : 0;
+  // Erro != zero: contagem que falhou nao vira estatistica zerada.
+  if (error) throw error;
+  if (typeof count !== 'number') {
+    throw new Error('landing.queries.countPublicServices returned no count.');
+  }
+  return count;
 }
 
-/** Buscar dados de um pais. */
+function locationRepository() {
+  const repo = createLocationRepository();
+  if (
+    !repo.findActiveByTypes ||
+    !repo.findByIds ||
+    !repo.findActiveChildren ||
+    !repo.countActiveByType ||
+    !repo.countActiveChildrenByParent
+  ) {
+    throw new Error('Location repository does not expose the landing read contract.');
+  }
+  return repo as Required<
+    Pick<
+      typeof repo,
+      | 'findByPath'
+      | 'findActiveByTypes'
+      | 'findByIds'
+      | 'findActiveChildren'
+      | 'countActiveByType'
+      | 'countActiveChildrenByParent'
+    >
+  >;
+}
+
+function isVisible(location: Location): boolean {
+  return isTerritoryVisibleInLanding(
+    asTerritoryVisibilityMetadata(location.metadata),
+  );
+}
+
+function byNameThenId(a: Location, b: Location): number {
+  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+}
+
+/** Buscar dados de um pais. Ausente/tipo errado = null; erro de leitura lanca. */
 export async function getCountryData(countryCode: string): Promise<CountryData | null> {
-  try {
-    const countryPath = `/${countryCode}`;
-    const { data, error } = await supabase
-      .from('locations')
-      .select('*')
-      .eq('geographic_path', countryPath)
-      .eq('type', 'country')
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') return null;
-      logger.error('landing.queries.getCountryData', error);
-      throw error;
-    }
-
-    return data as CountryData;
-  } catch (error) {
-    logger.error('landing.queries.getCountryData', error);
-    throw error;
-  }
+  const country = await locationRepository().findByPath(`/${countryCode}`);
+  if (!country || country.type !== LocationType.COUNTRY) return null;
+  return {
+    id: country.id,
+    name: country.name,
+    full_name: country.full_name || country.name,
+    slug: country.slug,
+    type: 'country',
+    geographic_path: country.geographic_path,
+  };
 }
 
-/** Buscar estados ativos de um pais. */
+/** Buscar estados ativos de um pais (paginado no owner, sem truncar). */
 export async function getActiveStates(countryCode: string): Promise<StateData[]> {
-  try {
-    const { data: stateRows, error } = await supabase
-      .from('locations')
-      .select('*')
-      .eq('type', 'state')
-      .eq('status', 'active')
-      .order('name');
+  const repo = locationRepository();
+  const prefix = `/${countryCode}/`;
+  const activeStates = (await repo.findActiveByTypes([LocationType.STATE]))
+    .filter((state) => state.geographic_path.startsWith(prefix) && isVisible(state))
+    .sort(byNameThenId);
 
-    if (error) {
-      logger.error('landing.queries.getActiveStates', error);
-      throw error;
-    }
+  const cityCounts = await repo.countActiveChildrenByParent(
+    activeStates.map((state) => state.id),
+    LocationType.CITY,
+  );
 
-    const activeStates = ((stateRows || []) as LocationRow[]).filter((state) =>
-      isTerritoryVisibleInLanding(asTerritoryVisibilityMetadata(state.metadata)),
-    );
+  const statesWithCounts: StateData[] = activeStates.map((state) => ({
+    id: state.id,
+    name: state.name,
+    full_name: state.full_name || state.name,
+    slug: state.slug,
+    type: 'state',
+    geographic_path: state.geographic_path,
+    metadata: asRecord(state.metadata),
+    status: state.status,
+    city_count: cityCounts.get(state.id) ?? 0,
+  }));
 
-    const statesWithCounts: StateData[] = [];
-    for (const state of activeStates) {
-      const { count } = await supabase
-        .from('locations')
-        .select('*', { count: 'exact', head: true })
-        .eq('parent_id', state.id)
-        .eq('type', 'city')
-        .eq('status', 'active');
-
-      statesWithCounts.push({
-        id: state.id,
-        name: state.name,
-        full_name: state.full_name || state.name,
-        slug: state.slug,
-        type: 'state',
-        geographic_path: state.geographic_path,
-        metadata: asRecord(state.metadata),
-        status: state.status,
-        city_count: count || 0,
-      });
-    }
-
-    logger.info('landing.queries.getActiveStates', {
-      country: countryCode,
-      count: statesWithCounts.length,
-    });
-    return statesWithCounts;
-  } catch (error) {
-    logger.error('landing.queries.getActiveStates', error);
-    throw error;
-  }
+  logger.info('landing.queries.getActiveStates', {
+    country: countryCode,
+    count: statesWithCounts.length,
+  });
+  return statesWithCounts;
 }
 
-/** Buscar estado por slug. */
+/** Buscar estado por slug. Ausente/tipo errado = null; erro de leitura lanca (erro != nao existe). */
 export async function getStateData(countryCode: string, stateSlug: string): Promise<StateData | null> {
-  try {
-    const statePath = `/${countryCode}/${stateSlug}`;
-    const { data, error } = await supabase
-      .from('locations')
-      .select('*')
-      .eq('geographic_path', statePath)
-      .eq('type', 'state')
-      .maybeSingle();
-
-    if (error) {
-      logger.error('landing.queries.getStateData', error);
-      return null;
-    }
-    if (!data) return null;
-
-    return {
-      id: data.id,
-      name: data.name,
-      full_name: data.full_name || data.name,
-      slug: data.slug,
-      type: 'state',
-      geographic_path: data.geographic_path,
-      metadata: asRecord(data.metadata),
-      status: data.status,
-      city_count: 0,
-    };
-  } catch (error) {
-    logger.error('landing.queries.getStateData', error);
-    return null;
-  }
+  const state = await locationRepository().findByPath(`/${countryCode}/${stateSlug}`);
+  if (!state || state.type !== LocationType.STATE) return null;
+  return {
+    id: state.id,
+    name: state.name,
+    full_name: state.full_name || state.name,
+    slug: state.slug,
+    type: 'state',
+    geographic_path: state.geographic_path,
+    metadata: asRecord(state.metadata),
+    status: state.status,
+    city_count: 0,
+  };
 }
 
-/** Buscar cidades ativas de um estado. */
+/** Buscar cidades ativas de um estado (paginado no owner; erro lanca, nao vira []). */
 export async function getActiveCitiesByState(stateId: string): Promise<CityData[]> {
-  try {
-    const { data: cityRows, error } = await supabase
-      .from('locations')
-      .select('*')
-      .eq('parent_id', stateId)
-      .eq('type', 'city')
-      .eq('status', 'active')
-      .order('name');
+  const repo = locationRepository();
+  const activeCities = (await repo.findActiveChildren(stateId, LocationType.CITY))
+    .filter(isVisible)
+    .sort(byNameThenId);
 
-    if (error) {
-      logger.error('landing.queries.getActiveCitiesByState', error);
-      return [];
-    }
+  const districtCounts = await repo.countActiveChildrenByParent(
+    activeCities.map((city) => city.id),
+    LocationType.DISTRICT,
+  );
 
-    const activeCities = ((cityRows || []) as LocationRow[]).filter((city) =>
-      isTerritoryVisibleInLanding(asTerritoryVisibilityMetadata(city.metadata)),
-    );
-
-    return Promise.all(
-      activeCities.map(async (city) => {
-        const { count } = await supabase
-          .from('locations')
-          .select('*', { count: 'exact', head: true })
-          .eq('parent_id', city.id)
-          .eq('type', 'district')
-          .eq('status', 'active');
-
-        return {
-          id: city.id,
-          name: city.name,
-          full_name: city.full_name || city.name,
-          slug: city.slug,
-          type: 'city' as const,
-          geographic_path: city.geographic_path,
-          parent_id: city.parent_id || '',
-          district_count: count || 0,
-          metadata: asRecord(city.metadata),
-        };
-      }),
-    );
-  } catch (error) {
-    logger.error('landing.queries.getActiveCitiesByState', error);
-    return [];
-  }
+  return activeCities.map((city) => ({
+    id: city.id,
+    name: city.name,
+    full_name: city.full_name || city.name,
+    slug: city.slug,
+    type: 'city' as const,
+    geographic_path: city.geographic_path,
+    parent_id: city.parent_id || '',
+    district_count: districtCounts.get(city.id) ?? 0,
+    metadata: asRecord(city.metadata),
+  }));
 }
 
-/** Buscar cidades ativas. */
+/** Buscar cidades ativas do pais (paginado no owner: nao trunca >1000). */
 export async function getActiveCities(): Promise<CityData[]> {
-  try {
-    const { data, error } = await supabase
-      .from('locations')
-      .select('*, parent:locations!parent_id(name)')
-      .eq('type', 'city')
-      .eq('status', 'active')
-      .order('name');
+  const repo = locationRepository();
+  const activeCities = (await repo.findActiveByTypes([LocationType.CITY]))
+    .filter(isVisible)
+    .sort(byNameThenId);
 
-    if (error) {
-      logger.error('landing.queries.getActiveCities', error);
-      throw error;
-    }
+  const parents = await repo.findByIds([
+    ...new Set(
+      activeCities.map((city) => city.parent_id).filter((id): id is string => Boolean(id)),
+    ),
+  ]);
+  const parentNameById = new Map(parents.map((parent) => [parent.id, parent.name]));
 
-    const cities = ((data || []) as LocationRow[])
-      .filter((city) => isTerritoryVisibleInLanding(asTerritoryVisibilityMetadata(city.metadata)))
-      .map((city) => ({
-        id: city.id,
-        name: city.name,
-        full_name: city.full_name || city.name,
-        slug: city.slug,
-        type: 'city' as const,
-        geographic_path: city.geographic_path,
-        parent_id: city.parent_id || '',
-        parent_name: city.parent?.name,
-      }));
+  const cities: CityData[] = activeCities.map((city) => ({
+    id: city.id,
+    name: city.name,
+    full_name: city.full_name || city.name,
+    slug: city.slug,
+    type: 'city' as const,
+    geographic_path: city.geographic_path,
+    parent_id: city.parent_id || '',
+    parent_name: city.parent_id ? parentNameById.get(city.parent_id) : undefined,
+  }));
 
-    logger.info('landing.queries.getActiveCities', { count: cities.length });
-    return cities;
-  } catch (error) {
-    logger.error('landing.queries.getActiveCities', error);
-    throw error;
-  }
+  logger.info('landing.queries.getActiveCities', { count: cities.length });
+  return cities;
 }
 
-/** Buscar estatisticas da plataforma. */
+/** Buscar estatisticas da plataforma. Erro de contagem lanca (erro != zeros). */
 export async function getPlatformStats(): Promise<PlatformStats> {
-  try {
-    const { count: citiesCount } = await supabase
-      .from('locations')
-      .select('*', { count: 'exact', head: true })
-      .eq('type', 'city')
-      .eq('status', 'active');
+  const repo = locationRepository();
+  const [cities, districts, businesses, services] = await Promise.all([
+    repo.countActiveByType(LocationType.CITY),
+    repo.countActiveByType(LocationType.DISTRICT),
+    BusinessService.getTotalBusinessesCount(),
+    countPublicServices(),
+  ]);
 
-    const { count: districtsCount } = await supabase
-      .from('locations')
-      .select('*', { count: 'exact', head: true })
-      .eq('type', 'district')
-      .eq('status', 'active');
-
-    const businessesCount = await BusinessService.getTotalBusinessesCount();
-    const servicesCount = await countPublicServices();
-
-    const stats = {
-      cities: citiesCount || 0,
-      districts: districtsCount || 0,
-      businesses: businessesCount,
-      services: servicesCount,
-    };
-
-    logger.info('landing.queries.getPlatformStats', stats);
-    return stats;
-  } catch (error) {
-    logger.error('landing.queries.getPlatformStats', error);
-    return { cities: 0, districts: 0, businesses: 0, services: 0 };
-  }
+  const stats = { cities, districts, businesses, services };
+  logger.info('landing.queries.getPlatformStats', stats);
+  return stats;
 }
 
 /** Buscar empresas verificadas. */
@@ -498,31 +434,20 @@ export async function getNationalClassifieds(limit: number = 6): Promise<Nationa
   }
 }
 
-/** Buscar estatisticas nacionais. */
+/** Buscar estatisticas nacionais. Erro de contagem lanca (erro != zeros). */
 export async function getNationalStats(): Promise<NationalStats> {
-  try {
-    const { getTotalClassifiedsCount } = await import('@/core/classifieds/services');
+  const { getTotalClassifiedsCount } = await import('@/core/classifieds/services');
+  const repo = locationRepository();
 
-    const [bizCount, clsCount, cities, districts, services] = await Promise.allSettled([
-      BusinessService.getTotalBusinessesCount(),
-      getTotalClassifiedsCount(),
-      landingDb.from<{ id: string }>('locations').select('id', { count: 'exact', head: true }).eq('type', 'city').eq('status', 'active'),
-      landingDb.from<{ id: string }>('locations').select('id', { count: 'exact', head: true }).eq('type', 'district').eq('status', 'active'),
-      landingDb.from<{ id: string }>('professional_data').select('id', { count: 'exact', head: true }).eq('is_accepting_clients', true).eq('visibility', 'public_listed'),
-    ]);
+  const [businesses, classifieds, cities, districts, services] = await Promise.all([
+    BusinessService.getTotalBusinessesCount(),
+    getTotalClassifiedsCount(),
+    repo.countActiveByType(LocationType.CITY),
+    repo.countActiveByType(LocationType.DISTRICT),
+    countPublicServices(),
+  ]);
 
-    const stats = {
-      businesses: bizCount.status === 'fulfilled' ? bizCount.value : 0,
-      services: services.status === 'fulfilled' ? (services.value.count ?? 0) : 0,
-      classifieds: clsCount.status === 'fulfilled' ? clsCount.value : 0,
-      cities: cities.status === 'fulfilled' ? (cities.value.count ?? 0) : 0,
-      districts: districts.status === 'fulfilled' ? (districts.value.count ?? 0) : 0,
-    };
-
-    logger.info('landing.queries.getNationalStats', stats);
-    return stats;
-  } catch (error) {
-    logger.error('landing.queries.getNationalStats', error);
-    return { businesses: 0, services: 0, classifieds: 0, cities: 0, districts: 0 };
-  }
+  const stats = { businesses, services, classifieds, cities, districts };
+  logger.info('landing.queries.getNationalStats', stats);
+  return stats;
 }

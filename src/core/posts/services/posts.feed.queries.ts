@@ -3,6 +3,8 @@
  */
 
 import { supabase } from "@/integrations/supabase";
+import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
+import { LocationStatus, LocationType } from "@/core/location/types";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
 import { PAGINATION } from "@/shared/constants";
@@ -15,58 +17,65 @@ import {
   postFeedKeysetFilter,
 } from "./postFeedCursor";
 
-async function expandFeedLocationIds(locationIds: string[]): Promise<string[]> {
-  const requestedIds = [...new Set(locationIds)].slice(0, 100);
-  if (requestedIds.length === 0) return [];
+/**
+ * Expansao territorial do feed delegada ao owner core/location (SSOT):
+ * findByIds (lotes de 500) resolve os ids pedidos e findActiveChildren
+ * pagina os distritos ativos da cidade por completo (>1000 nao trunca).
+ * Erro de leitura lanca (erro != feed vazio/parcial), preservando a
+ * semantica PostError ja presente na main.
+ */
+function toPostError(e: unknown): PostError {
+  const details = (e as { details?: { dbCode?: string } })?.details;
+  const message = e instanceof Error ? e.message : "FETCH_FAILED";
+  return new PostError(message, details?.dbCode || "FETCH_FAILED");
+}
 
-  const { data: locations, error } = await supabase
-    .from("locations")
-    .select("id, type, parent_id")
-    .in("id", requestedIds)
-    .eq("status", "active");
-
-  if (error) {
-    logger.warn("[posts.queries] Failed to resolve feed locations:", {
-      location_count: requestedIds.length,
-      error: error.message,
-    });
-    // Erro != vazio (onda 30): retornar [] fazia getFeed devolver feed
-    // vazio e a UI exibir "nenhuma publicação" durante queda/RLS, sem
-    // isError. Propagar como PostError, igual à query principal.
-    throw new PostError(error.message, error.code || "FETCH_FAILED");
+function locationRepository() {
+  const repo = createLocationRepository();
+  if (!repo.findByIds || !repo.findActiveChildren) {
+    throw new Error(
+      "Repositorio de locations sem findByIds/findActiveChildren: nao expandir territorio do feed fora do owner core/location.",
+    );
   }
+  return repo as Required<
+    Pick<typeof repo, "findByIds" | "findActiveChildren">
+  >;
+}
+
+async function expandFeedLocationIds(locationIds: string[]): Promise<string[]> {
+  const uniqueIds = [...new Set(locationIds)];
+  const requestedIds = uniqueIds.slice(0, PAGINATION.LARGE_LIMIT);
+  if (requestedIds.length === 0) return [];
+  if (uniqueIds.length > requestedIds.length) {
+    logger.warn("[posts.queries] Feed location ids truncated:", {
+      requested: uniqueIds.length,
+      kept: requestedIds.length,
+    });
+  }
+
+  const repo = locationRepository();
+  const locations = await repo.findByIds(requestedIds).catch((e: unknown) => {
+    throw toPostError(e);
+  });
 
   const expanded = new Set<string>();
   const cityIds: string[] = [];
-  for (const location of locations ?? []) {
+  for (const location of locations) {
+    if (location.status !== LocationStatus.ACTIVE) continue;
     expanded.add(location.id);
-    if (location.type === "city") cityIds.push(location.id);
-    if (location.type === "district" && location.parent_id) {
+    if (location.type === LocationType.CITY) cityIds.push(location.id);
+    if (location.type === LocationType.DISTRICT && location.parent_id) {
       expanded.add(location.parent_id);
     }
   }
 
-  if (cityIds.length > 0) {
-    const { data: districts, error: districtError } = await supabase
-      .from("locations")
-      .select("id")
-      .in("parent_id", cityIds)
-      .eq("type", "district")
-      .eq("status", "active");
-
-    if (districtError) {
-      logger.warn("[posts.queries] Failed to expand city districts:", {
-        city_count: cityIds.length,
-        error: districtError.message,
+  for (const cityId of cityIds) {
+    const districts = await repo
+      .findActiveChildren(cityId, LocationType.DISTRICT)
+      .catch((e: unknown) => {
+        throw toPostError(e);
       });
-      // Erro != subconjunto (onda 30): seguir sem os distritos entregava
-      // feed parcial silencioso. Propagar.
-      throw new PostError(
-        districtError.message,
-        districtError.code || "FETCH_FAILED",
-      );
-    }
-    for (const district of districts ?? []) expanded.add(district.id);
+    for (const district of districts) expanded.add(district.id);
   }
 
   return [...expanded];
@@ -93,20 +102,12 @@ async function resolveFeedLocationIds(params: {
   }
 
   if (city_filter) {
-    const { data: districts, error } = await supabase
-      .from("locations")
-      .select("id")
-      .eq("parent_id", location_id)
-      .eq("type", "district")
-      .eq("status", "active");
-
-    // Erro != subconjunto (onda 30): ignorar o erro entregava só a
-    // cidade, sem os distritos, como se o feed estivesse completo.
-    if (error) {
-      throw new PostError(error.message, error.code || "FETCH_FAILED");
-    }
-
-    return [location_id, ...(districts ?? []).map((district) => district.id)];
+    const districts = await locationRepository()
+      .findActiveChildren(location_id, LocationType.DISTRICT)
+      .catch((e: unknown) => {
+        throw toPostError(e);
+      });
+    return [location_id, ...districts.map((district) => district.id)];
   }
 
   return expandFeedLocationIds([location_id]);

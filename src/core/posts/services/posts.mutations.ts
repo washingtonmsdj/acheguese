@@ -4,10 +4,12 @@
 
 import { supabase } from "@/integrations/supabase";
 import type { Database, Json } from "@/integrations/supabase";
-import { EntityStatus, LocationType } from "@/shared/types/enums";
+import { LocationType } from "@/shared/types/enums";
+import { LocationStatus } from "@/core/location/types";
 import { trackError } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
+import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
 import { ZodError } from "zod/v3";
 import type { CreatePostData, Post, UpdatePostData } from "../types";
 import { PostError } from "../types";
@@ -43,12 +45,6 @@ interface PostsMutationDbClient {
 type CreatePostPayload = { author_profile_id: string } & CreatePostData;
 
 type PostUpdatePayload = Pick<DbPostUpdate, "content" | "updated_at">;
-
-interface LocationValidationRow {
-  id: string;
-  type: string;
-  status: string;
-}
 
 interface PostMutationSelectRow extends DbPostRow {
   author_profile?: {
@@ -140,16 +136,18 @@ export async function createPost(
     ) as CreatePostPayload;
     data = validatedInput;
 
-    const { data: location, error: locationError } = await postsMutationDb
-      .from<LocationValidationRow>("locations")
-      .select("id, type, status")
-      .eq("id", data.location_id)
-      .single();
+    // Validacao territorial delega ao owner core/location (SSOT):
+    // findById usa projecao enxuta, ausente = null e erro de leitura
+    // lanca LocationError -- que o catch externo expoe como
+    // UNKNOWN_ERROR, em vez de mascarar falha transitoria do banco
+    // como INVALID_LOCATION (antes locationError virava "invalida").
+    const location = await createLocationRepository().findById(
+      data.location_id,
+    );
 
-    if (locationError || !location) {
+    if (!location || location.id !== data.location_id) {
       logger.error("[posts.mutations] Location not found:", {
         location_id: data.location_id,
-        error: locationError?.message,
       });
       throw new PostError("Localizacao invalida", "INVALID_LOCATION");
     }
@@ -174,7 +172,7 @@ export async function createPost(
       );
     }
 
-    if (location.status !== EntityStatus.ACTIVE) {
+    if (location.status !== LocationStatus.ACTIVE) {
       logger.error("[posts.mutations] Inactive location:", {
         location_id: data.location_id,
         status: location.status,

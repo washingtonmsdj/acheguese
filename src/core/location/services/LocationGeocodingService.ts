@@ -755,11 +755,22 @@ export class LocationGeocodingService {
       string,
       Array<{ id: string; slug: string; name: string }>
     >();
-    const groupsData: TerritorialGroupMemberRow[] = this.injectedGroupLoader
-      ? await this.injectedGroupLoader()
-      : ((await supabase
-          .from('territorial_group_members' as never)
-          .select('location_id, territorial_groups(id, slug, name)')).data ?? []) as TerritorialGroupMemberRow[];
+    // Grupos sao enriquecimento do resultado (territory.groups), nao o
+    // SSOT do match: leitura delegada ao owner core/territorial (antes
+    // lia territorial_group_members direto com cast `as never`, invisivel
+    // ao ratchet, e erro virava [] em silencio). listAllGroups e
+    // active-only (inventario publico do owner): grupo inativo nao
+    // enriquece geocoding publico. Erro do owner degrada com warn
+    // explicito, sem derrubar o geocoding nem mascarar em silencio.
+    let groupsData: TerritorialGroupMemberRow[] = [];
+    try {
+      groupsData = await this.loadTerritorialGroupRows();
+    } catch (error) {
+      logger.warn(
+        '[LocationGeocodingService] Territorial groups unavailable; geocoding without group enrichment',
+        error,
+      );
+    }
     for (const row of groupsData) {
       if (!row.territorial_groups) continue;
       const bucket = territorialGroupsByDistrictId.get(row.location_id) ?? [];
@@ -779,6 +790,26 @@ export class LocationGeocodingService {
       aliasesByNormalizedValue,
       territorialGroupsByDistrictId,
     };
+  }
+
+  private async loadTerritorialGroupRows(): Promise<TerritorialGroupMemberRow[]> {
+    if (this.injectedGroupLoader) {
+      return this.injectedGroupLoader();
+    }
+    // Import dinamico: core/territorial importa createLocationRepository
+    // deste modulo; import estatico fecharia ciclo location<->territorial
+    // na carga. A dependencia de dominio e do owner territorial, resolvida
+    // so quando o indice de territorio e montado.
+    const { territorialGroupService } = await import(
+      '@/core/territorial/services/TerritorialGroupService'
+    );
+    const groups = await territorialGroupService.listAllGroups();
+    return groups.flatMap((group) =>
+      group.members.map((member) => ({
+        location_id: member.id,
+        territorial_groups: { id: group.id, slug: group.slug, name: group.name },
+      })),
+    );
   }
 
   private async matchDistrictByBoundary(

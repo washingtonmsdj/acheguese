@@ -6,7 +6,8 @@
  */
 
 import { supabase } from '@/integrations/supabase';
-import type { TerritoryFilter } from '@/core/location/types';
+import { createLocationRepository } from '@/core/location/repositories/createLocationRepository';
+import { LocationType, type TerritoryFilter } from '@/core/location/types';
 import type { TouristPoint } from '../types';
 
 const SELECT_PUBLIC = `
@@ -61,41 +62,38 @@ export class TouristPointQueryService {
     return [];
   }
 
+  /**
+   * Expansao territorial delega `locations` ao owner core/location (SSOT):
+   * findById + findActiveChildren paginado completo (filhos sem paginacao
+   * truncavam >1000) e erro de leitura lanca, em vez de virar expansao
+   * parcial silenciosa. Semantica preservada: ausente/distrito/bairro/
+   * outro tipo = [id]; cidade prefere bairros ativos e so cai p/ distritos
+   * ativos quando nao ha bairro ativo.
+   */
   static async expandLocationIds(locationId: string): Promise<string[]> {
-    const { data: location } = await supabase
-      .from('locations')
-      .select('id, type')
-      .eq('id', locationId)
-      .single();
+    const repo = createLocationRepository();
+    if (!repo.findActiveChildren) {
+      throw new Error(
+        'Repositorio de locations sem findActiveChildren: nao expandir territorio de pontos turisticos fora do owner core/location.',
+      );
+    }
+    const findActiveChildren = repo.findActiveChildren.bind(repo);
 
-    if (!location) return [locationId];
+    const location = await repo.findById(locationId);
+    if (!location || location.id !== locationId) return [locationId];
+    if (location.type !== LocationType.CITY) return [locationId];
 
-    if (location.type === 'district' || location.type === 'neighborhood') {
-      return [locationId];
+    const neighborhoods = await findActiveChildren(
+      locationId,
+      LocationType.NEIGHBORHOOD,
+    );
+    if (neighborhoods.length > 0) {
+      return [...new Set([locationId, ...neighborhoods.map((child) => child.id)])];
     }
 
-    if (location.type === 'city') {
-      const { data: neighborhoods } = await supabase
-        .from('locations')
-        .select('id')
-        .eq('parent_id', locationId)
-        .eq('type', 'neighborhood')
-        .eq('status', 'active');
-
-      if (neighborhoods && neighborhoods.length > 0) {
-        return [locationId, ...neighborhoods.map((neighborhood) => neighborhood.id)];
-      }
-
-      const { data: districts } = await supabase
-        .from('locations')
-        .select('id')
-        .eq('parent_id', locationId)
-        .eq('type', 'district')
-        .eq('status', 'active');
-
-      if (districts && districts.length > 0) {
-        return [locationId, ...districts.map((district) => district.id)];
-      }
+    const districts = await findActiveChildren(locationId, LocationType.DISTRICT);
+    if (districts.length > 0) {
+      return [...new Set([locationId, ...districts.map((child) => child.id)])];
     }
 
     return [locationId];
@@ -135,8 +133,10 @@ export class TouristPointQueryService {
   }
 
   static async getPublishedBySlug(locationId: string, slug: string): Promise<TouristPoint | null> {
+    // Fora do try: erro de expansao territorial lanca (erro != ponto
+    // inexistente/null); chamadores ja tratam rejeicao/query em erro.
+    const locationIds = await this.expandLocationIds(locationId);
     try {
-      const locationIds = await this.expandLocationIds(locationId);
 
       const { data, error } = await supabase
         .from('tourist_points')

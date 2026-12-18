@@ -38,6 +38,7 @@ export function StateLandingPage({ NotFoundComponent }: StateLandingPageProps = 
   const [cities, setCities] = useState<CityItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     if (!state) return;
@@ -74,6 +75,9 @@ export function StateLandingPage({ NotFoundComponent }: StateLandingPageProps = 
         }));
 
         setCities(mappedCities);
+      } catch {
+        // Erro de leitura nao e "estado nao encontrado" nem lista vazia.
+        setLoadError(true);
       } finally {
         setIsLoading(false);
       }
@@ -90,6 +94,25 @@ export function StateLandingPage({ NotFoundComponent }: StateLandingPageProps = 
           url={state ? `/${state}` : undefined}
         />
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-8 text-center">
+        <SEO title="Erro ao carregar" noIndex />
+        <Map className="h-12 w-12 text-muted-foreground" />
+        <p className="text-lg font-semibold text-foreground">Não foi possível carregar este estado</p>
+        <p className="text-sm text-muted-foreground max-w-sm">
+          Houve um erro ao buscar os dados. Tente novamente em instantes.
+        </p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 text-sm text-primary hover:underline"
+        >
+          Tentar novamente
+        </button>
       </div>
     );
   }

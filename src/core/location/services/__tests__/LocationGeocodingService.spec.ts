@@ -287,4 +287,82 @@ describe('LocationGeocodingService', () => {
     expect(result?.stateCode).toBe('BA');
     expect(result?.providerAddress.city).toBe('Conceição do Jacuípe');
   });
+
+  it('expoe grupos territoriais do loader delegado no resultado', async () => {
+    const service = new LocationGeocodingService({
+      geocoding: createGeocodingEngine({
+        geocode: async () => [
+          {
+            formattedAddress: 'Rua das Flores, Pituba, Salvador - BA',
+            addressComponents: {
+              street: 'Rua das Flores',
+              neighborhood: 'Pituba',
+              city: 'Salvador',
+              state: 'BA',
+              country: 'Brasil',
+            },
+            coordinates: { latitude: -12.981, longitude: -38.455 },
+            confidence: 0.93,
+            source: 'nominatim',
+          },
+        ],
+      }),
+      loadLocationAliases: async () => [],
+      loadTerritorialGroupMembers: async () => [
+        {
+          location_id: district.id,
+          territorial_groups: { id: 'group-orla', slug: 'orla', name: 'Orla' },
+        },
+      ],
+      matchDistrictIdByPoint: async () => null,
+      locationRepository: new RepositoryStub([state, city, district]),
+    });
+
+    const [result] = await service.geocode({
+      query: 'Rua das Flores, Pituba, Salvador - BA',
+      country: 'BR',
+      limit: 1,
+    });
+
+    expect(result.territory.groups).toEqual([
+      { id: 'group-orla', slug: 'orla', name: 'Orla' },
+    ]);
+  });
+
+  it('erro ao carregar grupos degrada o enriquecimento sem derrubar o geocoding', async () => {
+    const service = new LocationGeocodingService({
+      geocoding: createGeocodingEngine({
+        geocode: async () => [
+          {
+            formattedAddress: 'Rua das Flores, Pituba, Salvador - BA',
+            addressComponents: {
+              street: 'Rua das Flores',
+              neighborhood: 'Pituba',
+              city: 'Salvador',
+              state: 'BA',
+              country: 'Brasil',
+            },
+            coordinates: { latitude: -12.981, longitude: -38.455 },
+            confidence: 0.93,
+            source: 'nominatim',
+          },
+        ],
+      }),
+      loadLocationAliases: async () => [],
+      loadTerritorialGroupMembers: async () => {
+        throw new Error('57014');
+      },
+      matchDistrictIdByPoint: async () => null,
+      locationRepository: new RepositoryStub([state, city, district]),
+    });
+
+    const [result] = await service.geocode({
+      query: 'Rua das Flores, Pituba, Salvador - BA',
+      country: 'BR',
+      limit: 1,
+    });
+
+    expect(result.territory.status).toBe('matched');
+    expect(result.territory.groups).toEqual([]);
+  });
 });
