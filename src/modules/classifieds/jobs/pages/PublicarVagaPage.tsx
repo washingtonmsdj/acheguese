@@ -162,7 +162,7 @@ export default function PublicarVagaPage() {
       const newErrors: Record<string, string> = {};
 
       switch (step) {
-        case "info":
+        case "info": {
           if (!titulo.trim()) newErrors.titulo = "Título obrigatório";
           else if (titulo.trim().length < 5) newErrors.titulo = "Mínimo 5 caracteres";
           if (!empresa.trim()) newErrors.empresa = "Nome da empresa obrigatório";
@@ -172,6 +172,7 @@ export default function PublicarVagaPage() {
           const vagasQtdError = validateVagasQtdInput(vagasQtd);
           if (vagasQtdError) newErrors.vagasQtd = vagasQtdError;
           break;
+        }
         case "salary": {
           const salaryError = validateSalaryInputs({
             salarioMin,
