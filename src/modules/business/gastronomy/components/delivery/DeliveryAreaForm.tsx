@@ -19,9 +19,9 @@ interface DeliveryAreaFormProps {
   area?: DeliveryArea | null;
   onSave: (data: {
     name: string;
-    description?: string;
+    description?: string | null;
     delivery_fee: number;
-    minimum_order_value?: number;
+    minimum_order_value?: number | null;
     estimated_time_min?: number;
     is_active?: boolean;
   }) => void;
@@ -38,9 +38,9 @@ export function DeliveryAreaForm({
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    delivery_fee: 0,
+    delivery_fee: '',
     minimum_order_value: '',
-    estimated_time_min: 30,
+    estimated_time_min: '30',
     is_active: true,
   });
 
@@ -50,25 +50,46 @@ export function DeliveryAreaForm({
       setFormData({
         name: area.name,
         description: area.description || '',
-        delivery_fee: area.delivery_fee,
+        delivery_fee: String(area.delivery_fee),
         minimum_order_value: area.minimum_order_value?.toString() || '',
-        estimated_time_min: area.estimated_time_min,
+        estimated_time_min: String(area.estimated_time_min),
         is_active: area.is_active,
       });
     }
   }, [area]);
 
+  // Taxa não informada nunca vira entrega grátis: campo vazio/inválido
+  // bloqueia o salvamento; zero explícito é entrega grátis intencional.
+  const deliveryFee =
+    formData.delivery_fee.trim() === ''
+      ? NaN
+      : parseFloat(formData.delivery_fee);
+  const isDeliveryFeeValid =
+    Number.isFinite(deliveryFee) && deliveryFee >= 0;
+
+  // Tempo apagado nunca ressuscita 30: campo vazio/inválido bloqueia
+  // o salvamento; o valor digitado é o valor salvo.
+  const estimatedTime =
+    formData.estimated_time_min.trim() === ''
+      ? NaN
+      : parseInt(formData.estimated_time_min, 10);
+  const isEstimatedTimeValid =
+    Number.isFinite(estimatedTime) && estimatedTime >= 1;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isDeliveryFeeValid || !isEstimatedTimeValid) return;
 
+    // Limpar opcional manda null explícito: undefined é omitido no
+    // update e a coluna velha sobreviveria com toast de sucesso.
     onSave({
       name: formData.name,
-      description: formData.description || undefined,
-      delivery_fee: formData.delivery_fee,
-      minimum_order_value: formData.minimum_order_value
+      description: formData.description.trim() || null,
+      delivery_fee: deliveryFee,
+      minimum_order_value: formData.minimum_order_value.trim()
         ? parseFloat(formData.minimum_order_value)
-        : undefined,
-      estimated_time_min: formData.estimated_time_min,
+        : null,
+      estimated_time_min: estimatedTime,
       is_active: formData.is_active,
     });
   };
@@ -132,7 +153,7 @@ export function DeliveryAreaForm({
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  delivery_fee: parseFloat(e.target.value) || 0,
+                  delivery_fee: e.target.value,
                 }))
               }
               required
@@ -179,7 +200,7 @@ export function DeliveryAreaForm({
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  estimated_time_min: parseInt(e.target.value) || 30,
+                  estimated_time_min: e.target.value,
                 }))
               }
               required
@@ -211,7 +232,7 @@ export function DeliveryAreaForm({
           <div className="flex gap-3">
             <Button
               type="submit"
-              disabled={isSaving || !formData.name}
+              disabled={isSaving || !formData.name || !isDeliveryFeeValid || !isEstimatedTimeValid}
               className="flex-1"
             >
               <Save className="w-4 h-4 mr-2" />

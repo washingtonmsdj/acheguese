@@ -162,6 +162,12 @@ export const EXPLICIT_MVP_CONTRACTS = [
   "src/core/posts/services/__tests__/posts.feed.queries.spec.ts",
   "src/core/posts/services/__tests__/posts.mutations.location.spec.ts",
   "src/core/work-opportunities/services/__tests__/WorkOpportunitiesService.locations.spec.ts",
+  "src/modules/business/gastronomy/__tests__/DeliveryAreaFeeOnda28.spec.tsx",
+  "src/modules/business/gastronomy/__tests__/DeliveryAreaLimparOnda29.spec.tsx",
+  "src/modules/business/gastronomy/components/menu/ItemFormPrecoOnda27.spec.tsx",
+  "src/modules/business/gastronomy/niches/pizzaria/__tests__/PizzaAdminPanelConfigOnda25.spec.tsx",
+  "src/modules/business/gastronomy/niches/pizzaria/__tests__/PizzaAdminPanelFlavorFlagsOnda24.spec.tsx",
+  "src/modules/business/gastronomy/niches/pizzaria/__tests__/PizzaAdminPanelPrecoOnda26.spec.tsx",
 ];
 
 export const ARCHITECTURE_GATE_FILES = [

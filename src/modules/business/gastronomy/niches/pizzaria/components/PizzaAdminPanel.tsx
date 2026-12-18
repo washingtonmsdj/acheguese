@@ -139,8 +139,29 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
   };
 
   const handleSubmit = async () => {
-    if (!formData.name.trim()) {
+    // A configuração do nicho não tem nome: exigir formData.name aqui
+    // bloqueava o Salvar com o nome residual (vazio) de outro diálogo.
+    if (dialogType !== "config" && !formData.name.trim()) {
       toast.error("Nome é obrigatório");
+      return;
+    }
+
+    // Preço vazio/inválido virava R$ 0 silencioso (Number("") || 0) e o
+    // item nascia grátis; negativo só era barrado pelo CHECK do banco com
+    // erro cru. Zero explícito continua permitido (incluso/promoção).
+    const priceField =
+      dialogType === "size" || dialogType === "flavor"
+        ? formData.base_price
+        : dialogType === "edge"
+          ? formData.price
+          : dialogType === "dough"
+            ? formData.price_adjustment
+            : null;
+    if (
+      priceField !== null &&
+      (priceField.trim() === "" || !Number.isFinite(Number(priceField)) || Number(priceField) < 0)
+    ) {
+      toast.error("Informe um preço válido (zero ou maior)");
       return;
     }
 
@@ -170,9 +191,21 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             ingredients: formData.ingredients.split(",").map((i) => i.trim()).filter(Boolean),
             allergens: formData.allergens.split(",").map((a) => a.trim()).filter(Boolean),
             is_available: formData.is_available,
-            is_vegetarian: false,
-            is_vegan: false,
-            is_spicy: false,
+            // O formulário não edita as flags dietéticas: ao editar,
+            // preservar as do sabor (como display_order); só o sabor
+            // novo nasce com elas desligadas.
+            is_vegetarian:
+              editingItem && "is_vegetarian" in editingItem
+                ? editingItem.is_vegetarian
+                : false,
+            is_vegan:
+              editingItem && "is_vegan" in editingItem
+                ? editingItem.is_vegan
+                : false,
+            is_spicy:
+              editingItem && "is_spicy" in editingItem
+                ? editingItem.is_spicy
+                : false,
             display_order: editingItem && "display_order" in editingItem ? editingItem.display_order : catalog?.flavors.length || 0,
           }, userId);
           toast.success(editingItem ? "Sabor atualizado" : "Sabor criado");
@@ -205,6 +238,9 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             allow_half_half: configForm.allow_half_half,
             allow_three_flavors: configForm.allow_three_flavors,
             allow_four_flavors: configForm.allow_four_flavors,
+            // Sem isto o serviço assume is_active=true e salvar a config
+            // reativava silenciosamente um nicho desativado.
+            is_active: catalog?.config.is_active ?? true,
           }, userId);
           toast.success("Configuracoes atualizadas");
           break;

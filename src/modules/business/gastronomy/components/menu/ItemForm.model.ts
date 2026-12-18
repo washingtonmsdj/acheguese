@@ -7,7 +7,14 @@ export const NO_CATEGORY_VALUE = '__none__';
 export const itemSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório').max(100),
   description: z.string().max(500).optional(),
-  price: z.number().min(0, 'Preço deve ser maior ou igual a 0'),
+  // Preço é obrigatório informar: vazio não pode virar R$ 0 silencioso
+  // (item grátis na vitrine). Zero explícito continua válido.
+  price: z
+    .number({
+      required_error: 'Informe o preço (zero ou maior)',
+      invalid_type_error: 'Informe o preço (zero ou maior)',
+    })
+    .min(0, 'Preço deve ser maior ou igual a 0'),
   category_id: z.string().optional(),
   image_url: z
     .string()
@@ -34,6 +41,11 @@ export const itemSchema = z.object({
 });
 
 export type ItemFormValues = z.infer<typeof itemSchema>;
+
+/** Defaults de abertura: item novo ainda não tem preço informado. */
+export type ItemFormDefaultValues = Omit<ItemFormValues, 'price'> & {
+  price: number | undefined;
+};
 
 export interface ItemFormProps {
   open: boolean;
@@ -65,14 +77,14 @@ export function getPizzaVisual(info: ItemNutritionalInfo): PizzaVisualInfo | und
   return info.pizza_visual as PizzaVisualInfo | undefined;
 }
 
-export function buildItemFormDefaults(item?: MenuItem | null): ItemFormValues {
+export function buildItemFormDefaults(item?: MenuItem | null): ItemFormDefaultValues {
   const itemNutritionalInfo = getItemNutritionalInfo(item);
   const pizzaVisual = getPizzaVisual(itemNutritionalInfo);
 
   return {
     name: item?.name || '',
     description: item?.description || '',
-    price: item?.price || 0,
+    price: item?.price,
     category_id: item?.category_id || '',
     image_url: item?.image_reference || '',
     preparation_time_min: item?.preparation_time_min || undefined,
