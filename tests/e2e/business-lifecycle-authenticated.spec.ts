@@ -7,6 +7,10 @@ import {
   hasE2EUserCredentials,
   requireE2EUserCredentials,
 } from "./helpers/auth";
+import {
+  BUSINESS_FIXTURE_CLEANUP_STATUSES,
+  planBusinessFixtureCleanup,
+} from "./helpers/businessFixtureCleanup";
 
 const FIXTURE_MARKER = "account-authenticated-e2e";
 const BUSINESS_PREFIX = "G6 E2E Empresa Canonica";
@@ -121,25 +125,38 @@ async function deactivateBusinessFixture(
 async function cleanupBusinessFixtures(
   client: Awaited<ReturnType<typeof bootstrapFixtureSession>>,
 ) {
+  // Only fixtures that still need deactivation: selecting by name prefix
+  // alone re-fed every already-inactive fixture from prior runs back to
+  // the broker (88 successful deactivateBusiness calls in ~3min) until
+  // the 180s test timeout. Terminal fixtures are excluded here and again
+  // in planBusinessFixtureCleanup (dedupe + per-cleanup cap).
   const { data: businesses, error } = await client
     .from("business_data")
-    .select("profile_id, business_name")
-    .ilike("business_name", `${BUSINESS_PREFIX}%`);
+    .select("profile_id, business_name, status")
+    .ilike("business_name", `${BUSINESS_PREFIX}%`)
+    .in("status", [...BUSINESS_FIXTURE_CLEANUP_STATUSES]);
 
   if (error) throw error;
 
-  for (const business of businesses ?? []) {
-    if (
-      !business.profile_id ||
-      !String(business.business_name).startsWith(BUSINESS_PREFIX)
-    ) {
-      throw new Error("Cleanup recusado para empresa fora do prefixo tecnico G6.");
-    }
+  const plan = planBusinessFixtureCleanup(businesses ?? [], BUSINESS_PREFIX);
 
+  for (const business of plan.toDeactivate) {
     // Business + Profile form one broker-owned lifecycle boundary. Cleanup must
     // use the same authenticated command as the product, including for stale
-    // fixtures left partially cleaned by an interrupted/older run.
+    // fixtures left partially cleaned by an interrupted/older run. A success
+    // here is final for this fixture: it is never re-selected while inactive.
     await deactivateBusinessFixture(client, business.profile_id);
+  }
+
+  if (plan.deferred.length > 0) {
+    // Bounded drain: fail fast with the exact backlog instead of issuing
+    // unbounded serial broker calls until the test timeout. Each run
+    // deactivates one capped batch, so re-running converges.
+    throw new Error(
+      `Cleanup parcial: ${plan.toDeactivate.length} fixture(s) desativada(s), ` +
+        `${plan.deferred.length} ativa(s) restante(s) acima do teto por cleanup; ` +
+        "reexecute para drenar o restante.",
+    );
   }
 
   const { data: remaining, error: remainingError } = await client
