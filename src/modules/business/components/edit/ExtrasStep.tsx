@@ -33,8 +33,10 @@ interface ExtrasStepProps {
   onPagamentosChange: (pagamentos: string[]) => void;
   especialidades: string;
   onEspecialidadesChange: (value: string) => void;
+  onEspecialidadesBlur: () => void;
   facilidades: string;
   onFacilidadesChange: (value: string) => void;
+  onFacilidadesBlur: () => void;
   saving: boolean;
   onBack: () => void;
   onSave: () => void;
@@ -56,8 +58,10 @@ export function ExtrasStep({
   onPagamentosChange,
   especialidades,
   onEspecialidadesChange,
+  onEspecialidadesBlur,
   facilidades,
   onFacilidadesChange,
+  onFacilidadesBlur,
   saving,
   onBack,
   onSave,
@@ -212,6 +216,7 @@ export function ExtrasStep({
               id="especialidades"
               value={especialidades}
               onChange={(e) => onEspecialidadesChange(e.target.value)}
+              onBlur={onEspecialidadesBlur}
               placeholder={copy.specialtiesPlaceholder}
               className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
             />
@@ -224,6 +229,7 @@ export function ExtrasStep({
               id="facilidades"
               value={facilidades}
               onChange={(e) => onFacilidadesChange(e.target.value)}
+              onBlur={onFacilidadesBlur}
               placeholder={copy.facilitiesPlaceholder}
               className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
             />

@@ -84,15 +84,28 @@ export default function BusinessAnalyticsPage() {
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3" aria-label="Carregando métricas">
           {Array.from({ length: 6 }, (_, index) => <div key={index} className="h-32 animate-pulse rounded-2xl border border-border bg-muted/50" />)}
         </div>
-      ) : metricsQuery.isError ? (
-        <AnalyticsNotice text="Não foi possível carregar as métricas agora. Tente novamente mais tarde." />
+      ) : metricsQuery.isError && !metrics ? (
+        <AnalyticsNotice
+          text="Não foi possível carregar as métricas agora."
+          onRetry={() => void metricsQuery.refetch()}
+          retrying={metricsQuery.isFetching}
+        />
       ) : (
-        <section aria-label="Métricas da empresa" className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
-          {cards.map((card) => <MetricCard key={card.label} {...card} />)}
-        </section>
+        <>
+          {metricsQuery.isError ? (
+            <AnalyticsNotice
+              text="Não foi possível atualizar as métricas; os números abaixo são da última leitura."
+              onRetry={() => void metricsQuery.refetch()}
+              retrying={metricsQuery.isFetching}
+            />
+          ) : null}
+          <section aria-label="Métricas da empresa" className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
+            {cards.map((card) => <MetricCard key={card.label} {...card} />)}
+          </section>
+        </>
       )}
 
-      {metrics && !hasActivity ? (
+      {metrics && !metricsQuery.isError && !hasActivity ? (
         <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">Ainda não há interações registradas neste período.</p>
       ) : null}
 
@@ -106,14 +119,19 @@ export default function BusinessAnalyticsPage() {
 
 function MetricCard({ label, value, previous, icon: Icon }: { label: string; value: number; previous: number; icon: typeof Eye }) {
   const change = getMetricChange(value, previous);
-  const TrendIcon = change < 0 ? TrendingDown : change > 0 ? TrendingUp : Minus;
+  const TrendIcon =
+    change === null || change === 0 ? Minus : change < 0 ? TrendingDown : TrendingUp;
   return (
     <article className="min-w-0 rounded-2xl border border-border bg-card p-3.5 sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-4 w-4" aria-hidden="true" /></span>
-        <span className={`inline-flex items-center gap-1 text-xs font-semibold ${change < 0 ? "text-destructive" : change > 0 ? "text-success" : "text-muted-foreground"}`}>
+        <span className={`inline-flex items-center gap-1 text-xs font-semibold ${change !== null && change < 0 ? "text-destructive" : change !== null && change > 0 ? "text-success" : "text-muted-foreground"}`}>
           <TrendIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          {change > 0 ? "+" : ""}{change.toLocaleString("pt-BR")}%
+          {change === null
+            ? value > 0
+              ? "Novo"
+              : "Sem base"
+            : `${change > 0 ? "+" : ""}${change.toLocaleString("pt-BR")}%`}
         </span>
       </div>
       <p className="mt-3 text-xs leading-4 text-muted-foreground sm:text-sm">{label}</p>
@@ -123,6 +141,31 @@ function MetricCard({ label, value, previous, icon: Icon }: { label: string; val
   );
 }
 
-function AnalyticsNotice({ text }: { text: string }) {
-  return <section className="rounded-2xl border border-border bg-card p-5 text-sm leading-6 text-muted-foreground">{text}</section>;
+function AnalyticsNotice({
+  text,
+  onRetry,
+  retrying = false,
+}: {
+  text: string;
+  onRetry?: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <section
+      role={onRetry ? "alert" : undefined}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5 text-sm leading-6 text-muted-foreground"
+    >
+      <span>{text}</span>
+      {onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={retrying}
+          className="min-h-10 shrink-0 rounded-lg border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+        >
+          {retrying ? "Tentando…" : "Tentar novamente"}
+        </button>
+      ) : null}
+    </section>
+  );
 }

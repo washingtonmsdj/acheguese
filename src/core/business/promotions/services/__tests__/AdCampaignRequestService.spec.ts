@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const supabaseMocks = vi.hoisted(() => {
   const mockRpc = vi.fn();
-  const mockOrder = vi.fn();
+  const mockRange = vi.fn();
+  const mockOrder = vi.fn((): { order: typeof mockOrder; range: typeof mockRange } => ({
+    order: mockOrder,
+    range: mockRange,
+  }));
   const mockEq = vi.fn(() => ({ order: mockOrder }));
   const mockSelect = vi.fn(() => ({ eq: mockEq }));
   const mockFrom = vi.fn(() => ({ select: mockSelect }));
 
-  return { mockEq, mockFrom, mockOrder, mockRpc };
+  return { mockEq, mockFrom, mockOrder, mockRange, mockRpc };
 });
 
 vi.mock("@/integrations/supabase", () => ({
@@ -78,7 +82,7 @@ describe("AdCampaignRequestService", () => {
   });
 
   it("lists campaigns by owner business id", async () => {
-    supabaseMocks.mockOrder.mockResolvedValueOnce({
+    supabaseMocks.mockRange.mockResolvedValueOnce({
       data: [
         {
           id: "campaign-1",
@@ -114,5 +118,7 @@ describe("AdCampaignRequestService", () => {
     expect(supabaseMocks.mockFrom).toHaveBeenCalledWith("ad_campaigns");
     expect(supabaseMocks.mockEq).toHaveBeenCalledWith("owner_business_id", "business-1");
     expect(supabaseMocks.mockOrder).toHaveBeenCalledWith("created_at", { ascending: false });
+    expect(supabaseMocks.mockOrder).toHaveBeenCalledWith("id", { ascending: false });
+    expect(supabaseMocks.mockRange).toHaveBeenCalledWith(0, 499);
   });
 });

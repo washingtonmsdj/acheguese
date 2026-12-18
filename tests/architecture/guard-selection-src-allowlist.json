@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 20,
-  "src/core": 260,
+  "src/core": 259,
   "src/resto": 21,
   "src/modules/business": 84,
   "src/modules/mobility": 125,
@@ -1019,10 +1019,6 @@
   },
   {
    "path": "src/core/profiles/services/__tests__/profile.roles-read-errors.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/profiles/services/__tests__/profile.workspace.business-modules.spec.ts",
    "reason": "diagnostics-only"
   },
   {

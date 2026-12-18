@@ -29,6 +29,7 @@ import { useBusinessNavigation } from "@/modules/business/hooks/useBusinessNavig
 import { useBusinessUrls } from "@/modules/business/hooks/useBusinessUrls";
 import { ALERT_STATUS } from "@/shared/types/constants";
 import { BusinessService } from "@/core/business";
+import { businessCatalogQueryKeys } from "@/core/business/services/businessCatalogQueryKeys";
 import { logger } from "@/shared/utils/logger";
 type Biz = {
   id: string;
@@ -71,7 +72,7 @@ export default function EmpresaCatalogoPublicoPage() {
   const [search, setSearch] = useState("");
 
   const { data: biz, isLoading: bizLoading } = useQuery({
-    queryKey: ["business", "catalog", id],
+    queryKey: businessCatalogQueryKeys.publicBusiness(id ?? ""),
     queryFn: async () => {
       if (!id) return null;
       try {
@@ -197,6 +198,9 @@ export default function EmpresaCatalogoPublicoPage() {
         await (navigator as Navigator & { share: (data: ShareData) => Promise<void> }).share({ title: biz?.name || "Catálogo", url });
         return;
       } catch (err) {
+        // Cancelar o share nativo é escolha do usuário, não falha:
+        // sem fallback para clipboard e sem toast de sucesso/erro.
+        if ((err as { name?: unknown } | null)?.name === "AbortError") return;
         logger.error("Share failed", err as Error, {
           page: "EmpresaCatalogoPublicoPage",
           action: "share",

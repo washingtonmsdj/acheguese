@@ -223,6 +223,11 @@ export function mapBusinessDataToBusiness(
     location_id: data.location_id || null,
     address_id: data.address_id ?? null,
     business_address: data.business_address ?? undefined,
+    business_neighborhood:
+      typeof metadata.neighborhood === "string" &&
+      metadata.neighborhood.trim()
+        ? metadata.neighborhood.trim()
+        : undefined,
     business_city: data.business_city ?? metadata.city,
     business_state: data.business_state ?? metadata.state,
     business_zip: data.business_zip ?? metadata.cep,

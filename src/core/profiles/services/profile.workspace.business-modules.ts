@@ -13,6 +13,7 @@ type BusinessWorkspaceInput = {
   verified?: boolean;
   verificado?: boolean;
   is_premium?: boolean;
+  status?: string | null;
   slug?: string;
   geographic_path?: string | null;
 };
@@ -79,8 +80,11 @@ export async function buildBusinessModuleSnapshot(params: {
     getShareUrl,
   } = params;
 
+  // Pagina publica so existe com status active provado (mesmo contrato de
+  // BusinessSettingsPage): pending/suspended/inactive/desconhecido nao
+  // ganham URL publica nem share, senao a Central oferece link morto.
   const publicUrl =
-    business.slug && business.geographic_path
+    business.status === "active" && business.slug && business.geographic_path
       ? await getCanonicalUrl({
           id: business.id,
           slug: business.slug,
@@ -89,7 +93,10 @@ export async function buildBusinessModuleSnapshot(params: {
         })
       : undefined;
   const shareUrl =
-    business.slug && business.geographic_path && entitlements.canUseShortPremiumLink
+    business.status === "active" &&
+    business.slug &&
+    business.geographic_path &&
+    entitlements.canUseShortPremiumLink
       ? await getShareUrl({
           id: business.id,
           slug: business.slug,

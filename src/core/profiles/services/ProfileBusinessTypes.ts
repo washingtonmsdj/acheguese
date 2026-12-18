@@ -27,6 +27,7 @@ export interface ProfileAssociatedBusiness {
   slug?: string;
   geographic_path?: string | null;
   is_premium?: boolean;
+  status?: string | null;
   aberto?: boolean;
   nicho?: string;
   description?: string;

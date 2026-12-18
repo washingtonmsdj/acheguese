@@ -77,17 +77,6 @@ export class AdContextService {
     }
   }
 
-  getActiveLocation(): Location | null {
-    return locationContextStore.getActiveLocation();
-  }
-
-  getActiveLocationId(): string | null {
-    return this.getActiveLocation()?.id || null;
-  }
-
-  hasActiveLocation(): boolean {
-    return this.getActiveLocation() !== null;
-  }
 }
 
 export const adContextService = new AdContextService();

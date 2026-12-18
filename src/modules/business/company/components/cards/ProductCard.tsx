@@ -1,9 +1,16 @@
 import { Percent, Sparkles, Utensils } from 'lucide-react';
 import { Badge } from '@/shared/components/ui/badge';
+import { resolveProductPrice } from '@/shared/utils/currency';
 import { formatPrice } from '../../utils';
 import type { ProductCardProps } from '../../sections/types';
 
 export function ProductCard({ product }: ProductCardProps) {
+  // Mesmo juiz do catálogo público: promo 0 conta, promo >= regular não
+  // vira "Oferta" nem eleva o preço, inválido não derruba o card.
+  const { regularPrice, promotionalPrice, displayPrice } = resolveProductPrice(
+    product.price,
+    product.promotional_price,
+  );
   return (
     <div className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-territory-on-image/10 bg-territory-on-image/[0.03] transition-colors hover:border-territory-action-on-image/24">
       <div className="relative aspect-[1.28/1] overflow-hidden bg-[linear-gradient(135deg,hsl(var(--territory-action-on-image)/0.12),hsl(var(--territory-image-overlay)/0.96))] xl:aspect-[1.54/1] [@media(max-height:1100px)]:aspect-[1.62/1] [@media(max-height:980px)]:aspect-[1.7/1] [@media(max-height:860px)]:aspect-[1.72/1]">
@@ -33,24 +40,26 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
 
         <div className="space-y-0.5 [@media(max-height:980px)]:space-y-0">
-          {product.promotional_price ? (
+          {promotionalPrice !== null ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-territory-action-on-image sm:text-[15px]">
-                {formatPrice(product.promotional_price)}
+                {formatPrice(promotionalPrice)}
               </span>
-              <span className="text-xs text-territory-on-image/36 line-through">{formatPrice(product.price)}</span>
+              {regularPrice !== null ? (
+                <span className="text-xs text-territory-on-image/36 line-through">{formatPrice(regularPrice)}</span>
+              ) : null}
               <Badge className="border border-territory-success/20 bg-territory-success/10 text-[10px] text-territory-success">
                 <Percent className="mr-1 h-2.5 w-2.5" /> Oferta
               </Badge>
             </div>
-          ) : (
+          ) : displayPrice !== null ? (
             <>
               <p className="text-[11px] font-medium text-territory-on-image/40 xl:text-[10px]">A partir de</p>
               <span className="text-[1.08rem] font-bold leading-none text-territory-on-image sm:text-[1.12rem] xl:text-[1rem] [@media(max-height:980px)]:text-[0.95rem] [@media(max-height:860px)]:text-[0.9rem]">
-                {formatPrice(product.price)}
+                {formatPrice(displayPrice)}
               </span>
             </>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

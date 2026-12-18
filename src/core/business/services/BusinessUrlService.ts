@@ -86,6 +86,25 @@ function normalizeBusinessTerritoryPath(ctx: BusinessUrlContext): string {
   return normalizedPath;
 }
 
+/**
+ * Forma comparavel de um path territorial (onda291a): o mesmo
+ * geographic_path que buildCanonicalBusinessUrl aceita (com ou sem o
+ * prefixo /br, com barra final) precisa ser aceito na resolucao da URL
+ * publica — comparar a string crua contra `/br/:uf/:cidade/:bairro`
+ * devolvia 404 para empresa real cujo path gravado nao traz /br ou
+ * traz barra final, e para params da URL em caixa alta (segmentos
+ * canonicos sao slugs minusculos; caixa nao e identidade). Segmento
+ * invalido nao e equivalencia: retorna null e o chamador trata como
+ * territorio que nao bate, sem transformar URL malformada em erro.
+ */
+function normalizeTerritoryForComparison(path: string): string | null {
+  try {
+    return normalizePublicTerritoryPath(path).toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function buildCanonicalBusinessUrl(ctx: BusinessUrlContext): string {
   return buildPublicEntityUrl({
     module: APP_MODULE_SLUGS.business,
@@ -310,7 +329,9 @@ export class BusinessUrlService {
     slug: string,
   ): Promise<BusinessUrlContext | null> {
     try {
-      const expectedPathPrefix = `/br/${uf}/${cidade}/${territorySlug}`;
+      const expectedPath = normalizeTerritoryForComparison(
+        `/${uf}/${cidade}/${territorySlug}`,
+      );
 
       const { data, error } = await supabase
         .from('public_business_search')
@@ -330,11 +351,15 @@ export class BusinessUrlService {
 
       const geoPath: string = data.location?.geographic_path ?? '';
 
-      // Valida que o geographic_path bate exatamente com o território esperado
-      if (geoPath !== expectedPathPrefix) {
+      // Valida que o geographic_path e o mesmo territorio da URL, na
+      // forma normalizada SSOT (sem /br, sem barra final, sem caixa).
+      if (
+        !expectedPath ||
+        normalizeTerritoryForComparison(geoPath) !== expectedPath
+      ) {
         logger.warn(
           `[BusinessUrlService] Empresa "${slug}" encontrada mas território não bate. ` +
-            `Esperado: ${expectedPathPrefix}, Atual: ${geoPath}`,
+            `Esperado: ${expectedPath ?? `/${uf}/${cidade}/${territorySlug}`}, Atual: ${geoPath}`,
         );
         return null;
       }

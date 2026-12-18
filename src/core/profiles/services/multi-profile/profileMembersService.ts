@@ -9,6 +9,13 @@ import { SessionService } from '@/core/session/services/SessionService';
 import { ProfileRpcService } from '../ProfileRpcService';
 import type { ProfileMember, ProfileRole, ServiceResponse } from './types';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  inviteFailureMessage,
+  inviteSuccessMessage,
+  isValidInviteEmail,
+  normalizeInviteEmail,
+  type InviteRole,
+} from "./profileInviteFlow";
 
 
 export class ProfileMembersService {
@@ -129,31 +136,37 @@ export class ProfileMembersService {
     email: string,
     role: ProfileRole = 'member',
   ): Promise<ServiceResponse<{ success: boolean; message?: string }>> {
+    // Sem migration não há aceite: a API concede acesso imediato. O cliente
+    // valida antes, nunca repete o erro cru do servidor (oráculo de
+    // enumeração de contas) e nunca chama isso de "convite pendente".
+    // Ver profileInviteFlow.ts para o bloqueio de servidor declarado.
+    const normalizedEmail = normalizeInviteEmail(email);
+    if (!isValidInviteEmail(normalizedEmail)) {
+      return { success: false, error: 'Digite um e-mail válido.' };
+    }
+    if (role !== 'member' && role !== 'admin') {
+      return { success: false, error: 'Nível de acesso inválido para convite.' };
+    }
+    const inviteRole: InviteRole = role;
     try {
       const result = await ProfileRpcService.inviteMemberByEmail<{
         success?: boolean;
         error?: string;
         message?: string;
-      }>(profileId, email.trim(), role);
+      }>(profileId, normalizedEmail, inviteRole);
       if (!result.success) {
-        return {
-          success: false,
-          error: result.error || 'Não foi possível convidar o membro.',
-        };
+        return { success: false, error: inviteFailureMessage() };
       }
 
       return {
         success: true,
         data: {
           success: true,
-          message: result.message,
+          message: inviteSuccessMessage(normalizedEmail, inviteRole),
         },
       };
-    } catch (error: unknown) {
-      return {
-        success: false,
-        error: getFriendlyErrorMessage(error, 'Não foi possível convidar o membro.'),
-      };
+    } catch {
+      return { success: false, error: inviteFailureMessage() };
     }
   }
 

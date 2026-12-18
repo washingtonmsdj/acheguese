@@ -39,7 +39,7 @@ import { resolveDetailSectionState } from "@/core/business/utils/detailSectionSt
 import { LazyMiniMap } from "@/core/maps/components/LazyMiniMap";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
 import { SafeLink } from "@/shared/components/security/SafeLink";
-import { formatBrl } from "@/shared/utils/currency";
+import { formatBrl, resolveProductPrice } from "@/shared/utils/currency";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import {
   buildFacebookUrl,
@@ -108,6 +108,16 @@ function SectionTitle({
 }
 
 const formatPrice = formatBrl;
+
+/** SSOT com catálogo/ProductCard: promo 0 conta; promo >= regular ou
+ * inválida não eleva nem inventa preço (ausência declarada). */
+function productDisplayPriceLabel(product: Product): string {
+  const { displayPrice } = resolveProductPrice(
+    product.price,
+    product.promotional_price,
+  );
+  return displayPrice !== null ? formatPrice(displayPrice) : "Consulte a empresa";
+}
 
 function humanizeLabel(value: string) {
   return value
@@ -384,7 +394,7 @@ export function TerritoryBusinessDetail({
                         {product.image_url ? <img src={product.image_url} alt={product.name} /> : <CatalogIcon />}
                       </div>
                       <strong>{product.name}</strong>
-                      <span>{formatPrice(product.promotional_price ?? product.price)}</span>
+                      <span>{productDisplayPriceLabel(product)}</span>
                     </article>
                   ))}
                 </div>

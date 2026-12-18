@@ -30,7 +30,15 @@ export default function CentralHubPage({
     return null;
   }
 
-  const hasBusinesses = businessEnabled && profileHub.businessModules.length > 0;
+  // Erro/loading da leitura do workspace NAO e estado vazio: businessModules
+  // cai para [] no fallback, entao sem este gate o hub oferecia "Cadastre sua
+  // empresa" (vazio falso) para quem ja tem empresa. So decidir vazio vs
+  // lista depois de leitura concluida com sucesso.
+  const workspacePending = profileHub.loading;
+  const workspaceFailed = !workspacePending && Boolean(profileHub.error);
+  const workspaceReady = !workspacePending && !workspaceFailed;
+  const hasBusinesses =
+    businessEnabled && workspaceReady && profileHub.businessModules.length > 0;
   const isAdmin = Boolean(
     (profileHub.identity?.reputation as
       | { is_moderator?: boolean }
@@ -56,7 +64,41 @@ export default function CentralHubPage({
         </Button>
       </div>
 
-      {hasBusinesses || isAdmin ? (
+      {workspacePending ? (
+        <section role="status" aria-label="Carregando suas empresas" className="space-y-4">
+          <div className="h-5 w-56 max-w-full animate-pulse rounded-md bg-territory-raised" />
+          <div className="h-32 animate-pulse rounded-lg bg-territory-raised" />
+        </section>
+      ) : null}
+
+      {workspaceFailed ? (
+        <section className="space-y-4">
+          <Card className="rounded-lg border-territory-border bg-territory-surface text-territory-ink" role="alert">
+            <CardHeader>
+              <CardTitle className="text-territory-ink">
+                Não foi possível carregar suas empresas
+              </CardTitle>
+              <CardDescription className="text-territory-muted">
+                A leitura da sua Central não terminou corretamente, então não
+                dá para confirmar se você já tem empresas. Tente novamente
+                antes de criar uma nova.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                className="w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90 sm:w-auto"
+                onClick={() => {
+                  void profileHub.refreshWorkspace();
+                }}
+              >
+                Tentar novamente
+              </Button>
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
+
+      {workspaceReady && (hasBusinesses || isAdmin) ? (
         <section className="space-y-4">
           <h2 className="text-lg font-semibold text-territory-ink">Suas áreas de gestão</h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -77,7 +119,7 @@ export default function CentralHubPage({
                       variant="secondary"
                       className="bg-territory-raised text-territory-ink"
                     >
-                      {profileHub.businessModules.length} ativa(s)
+                      {profileHub.businessModules.length} vinculada(s)
                     </Badge>
                     <Button
                       className="w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90 sm:w-auto"
@@ -115,7 +157,7 @@ export default function CentralHubPage({
         </section>
       ) : null}
 
-      {businessEnabled && !hasBusinesses ? (
+      {businessEnabled && workspaceReady && !hasBusinesses ? (
         <section className="space-y-4">
           <h2 className="text-lg font-semibold text-territory-ink">Comece a gerenciar</h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

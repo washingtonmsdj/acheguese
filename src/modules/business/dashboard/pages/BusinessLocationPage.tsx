@@ -22,22 +22,14 @@ import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import "./BusinessLocationPage.css";
 import type { BusinessManagementIdentityData } from "../components/BusinessManagementIdentity";
+import { businessLocationInitialAddress } from "./businessLocationInitial";
 
 type Address = Parameters<typeof AddressEditor>[0]["address"];
 
 export default function BusinessLocationPage() {
   const { businessId, business, publicUrl } =
     useActiveBusinessDashboardContext();
-  const initial: Address = {
-    street: business.address?.street ?? "",
-    number: business.address?.number ?? "",
-    complement: business.address?.complement ?? "",
-    postal_code: business.address?.postal_code ?? business.business_zip ?? "",
-    city: business.business_city ?? "",
-    state: business.business_state ?? "",
-    latitude: business.address?.latitude ?? undefined,
-    longitude: business.address?.longitude ?? undefined,
-  };
+  const initial: Address = businessLocationInitialAddress(business);
   const [draft, setDraft] = useState<Address | null>(null);
   const edit = useBusinessEdit({ onSuccess: () => setDraft(null) });
   const address = draft ?? initial;

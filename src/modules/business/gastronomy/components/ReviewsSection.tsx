@@ -41,6 +41,13 @@ export function ReviewsSection({
     canReview,
     isLoadingReviews,
     isLoadingStats,
+    isErrorReviews,
+    isErrorStats,
+    refetchReviews,
+    refetchStats,
+    hasMoreReviews,
+    isFetchingMoreReviews,
+    fetchMoreReviews,
     createReview,
     deleteReview,
     reportReview,
@@ -121,9 +128,11 @@ export function ReviewsSection({
         <div>
           <h2 className="text-xl font-semibold">Avaliações</h2>
           <p className="text-sm text-muted-foreground">
-            {total === 0
-              ? 'Seja o primeiro a avaliar'
-              : `${total} ${total === 1 ? 'avaliação' : 'avaliações'}`}
+            {isErrorStats
+              ? 'Não foi possível carregar as avaliações'
+              : total === 0
+                ? 'Seja o primeiro a avaliar'
+                : `${total} ${total === 1 ? 'avaliação' : 'avaliações'}`}
           </p>
         </div>
 
@@ -135,8 +144,19 @@ export function ReviewsSection({
         )}
       </div>
 
+      {isErrorStats && (
+        <div className="rounded-xl border border-dashed p-6 text-center" role="alert">
+          <p className="text-sm text-muted-foreground">
+            Não foi possível carregar o resumo das avaliações.
+          </p>
+          <Button variant="outline" className="mt-3" onClick={() => void refetchStats()}>
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
       {/* Estatísticas */}
-      {total > 0 && (
+      {!isErrorStats && total > 0 && (
         <div className="rounded-xl border bg-card p-6">
           <div className="grid gap-6 md:grid-cols-2">
             {/* Média geral */}
@@ -193,6 +213,17 @@ export function ReviewsSection({
             <div key={index} className="h-40 animate-pulse rounded-xl bg-muted" />
           ))}
         </div>
+      ) : isErrorReviews ? (
+        <div className="rounded-xl border border-dashed p-12 text-center" role="alert">
+          <MessageSquarePlus className="mx-auto h-12 w-12 text-muted-foreground" />
+          <h3 className="mt-4 font-semibold">Não foi possível carregar as avaliações</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Isso não significa que {businessName} não tenha avaliações. Tente novamente.
+          </p>
+          <Button variant="outline" className="mt-4" onClick={() => void refetchReviews()}>
+            Tentar novamente
+          </Button>
+        </div>
       ) : reviews.length > 0 ? (
         <div className="space-y-4">
           {reviews.map((review) => (
@@ -213,6 +244,22 @@ export function ReviewsSection({
               voterProfileId={activeProfile?.id}
             />
           ))}
+          {!isErrorStats && total > reviews.length && (
+            <p className="text-center text-sm text-muted-foreground">
+              Mostrando {reviews.length} de {total} avaliações
+            </p>
+          )}
+          {(hasMoreReviews && (isErrorStats || total > reviews.length)) && (
+            <div className="text-center">
+              <Button
+                variant="outline"
+                disabled={isFetchingMoreReviews}
+                onClick={() => void fetchMoreReviews()}
+              >
+                {isFetchingMoreReviews ? 'Carregando…' : 'Carregar mais avaliações'}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-xl border border-dashed p-12 text-center">

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase";
 import { roundBrlAmount } from "@/shared/utils/currency";
+import { resolveSafeRedirectUrl } from "@/shared/utils/safeRedirect";
 import type {
   AdCampaignBillingStatus,
   AdCampaignReviewStatus,
@@ -8,6 +9,7 @@ import type {
   AdPlacementKey,
   AdTargetScope,
 } from "@/core/business/promotions/types";
+import { fetchAllRows } from "@/shared/utils/exhaustiveRead";
 
 const CAMPAIGNS_TABLE = "ad_campaigns";
 const CAMPAIGN_MANAGEMENT_SELECT = [
@@ -94,6 +96,7 @@ type QueryBuilder<T> = PromiseLike<QueryPayload<T>> & {
   select(columns: string): QueryBuilder<T>;
   eq(column: string, value: string): QueryBuilder<T>;
   order(column: string, options: { ascending: boolean }): QueryBuilder<T>;
+  range(from: number, to: number): PromiseLike<QueryPayload<T>>;
 };
 
 type AdCampaignRequestPayload = {
@@ -189,12 +192,54 @@ function normalizeBudget(value: number | null | undefined): number | undefined {
   return rounded;
 }
 
+// CTA/imagem so valem como caminho interno seguro ou URL http(s) absoluta.
+// Sem isso, javascript:/data:/lixo sem esquema eram aceitos com sucesso e a
+// campanha aprovada nascia com CTA morto (safeRedirect bloqueia na exibicao)
+// ou imagem quebrada, sem o anunciante saber.
+function normalizeOptionalAdUrl(
+  value: string | null | undefined,
+  fieldName: string,
+): string | undefined {
+  const trimmed = trimOptional(value, 500);
+  if (!trimmed) return undefined;
+  const isInternalPath = trimmed.startsWith("/") && !trimmed.startsWith("//");
+  const isHttpUrl = /^https?:\/\//i.test(trimmed);
+  if (!isInternalPath && !isHttpUrl) {
+    throw new Error(`${fieldName} invalida.`);
+  }
+  if (isHttpUrl) {
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new Error(`${fieldName} invalida.`);
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error(`${fieldName} invalida.`);
+    }
+  }
+  const safeUrl = resolveSafeRedirectUrl(trimmed, {
+    allowRelative: true,
+    allowAnyHttpOrigin: true,
+    context: "ad-campaign-request",
+  });
+  if (!safeUrl) throw new Error(`${fieldName} invalida.`);
+  return safeUrl;
+}
+
 function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
   const territoryRefId = trimRequired(input.territoryRefId, "Territorio", 80);
   const territoryType = input.territoryType;
   const targets = input.targets?.length
     ? input.targets
     : [{ locationId: territoryRefId, targetScope: territoryType }];
+  const ctaLabel = trimOptional(input.ctaLabel, 36);
+  const ctaUrl = normalizeOptionalAdUrl(input.ctaUrl, "URL do CTA");
+  // O card so exibe CTA com rotulo E destino; um sem o outro e CTA morto
+  // aceito em silencio (mesma regra de TerritorialHighlightService).
+  if (Boolean(ctaLabel) !== Boolean(ctaUrl)) {
+    throw new Error("Texto do CTA e URL do CTA devem ser informados juntos.");
+  }
 
   return {
     owner_business_id: trimRequired(input.ownerBusinessId, "Empresa", 80),
@@ -202,9 +247,9 @@ function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
     advertiser_contact: trimOptional(input.advertiserContact, 160),
     title: trimRequired(input.title, "Titulo", 90, 4),
     description: trimRequired(input.description, "Descricao", 220, 8),
-    image_url: trimOptional(input.imageUrl, 500),
-    cta_label: trimOptional(input.ctaLabel, 36),
-    cta_url: trimOptional(input.ctaUrl, 500),
+    image_url: normalizeOptionalAdUrl(input.imageUrl, "URL da imagem"),
+    cta_label: ctaLabel,
+    cta_url: ctaUrl,
     placement_key: input.placementKey,
     starts_at: normalizeIsoDate(input.startsAt, "Data inicial"),
     ends_at: normalizeOptionalIsoDate(input.endsAt),
@@ -223,16 +268,41 @@ export class AdCampaignRequestService {
     ownerBusinessId: string,
   ): Promise<BusinessAdCampaignSummary[]> {
     const businessId = ownerBusinessId.trim();
-    if (!businessId) return [];
+    // Empresa ausente e erro de chamada, nao "nenhum anuncio": devolver
+    // [] aqui mascarava o desconhecido como vazio provado. A tela do
+    // gestor ja so consulta com empresa resolvida (enabled).
+    if (!businessId) throw new Error("Empresa e obrigatoria para listar anuncios.");
 
-    const { data, error } = await adsManagementDb
-      .from(CAMPAIGNS_TABLE)
-      .select(CAMPAIGN_MANAGEMENT_SELECT)
-      .eq("owner_business_id", businessId)
-      .order("created_at", { ascending: false });
+    // Leitura exaustiva (SSOT exhaustiveRead): a consulta unica era
+    // cortada pelo PostgREST em 1000 linhas sem sinal — campanhas
+    // alem do teto sumiam da tela do gestor em silencio. Ordem total
+    // created_at + id para as faixas nao repetirem/pularem linhas com
+    // o mesmo instante. Erro em qualquer faixa propaga; parcial nunca
+    // se disfarca de completo.
+    const { data, error } = await fetchAllRows<BusinessAdCampaignSummary>(
+      async (from, to) => {
+        const page = await adsManagementDb
+          .from(CAMPAIGNS_TABLE)
+          .select(CAMPAIGN_MANAGEMENT_SELECT)
+          .eq("owner_business_id", businessId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to);
+        // data null sem erro e resposta desconhecida, nao pagina vazia.
+        if (!page.error && !Array.isArray(page.data)) {
+          return {
+            data: null,
+            error: { message: "Nao foi possivel listar anuncios." },
+          };
+        }
+        return page;
+      },
+      500,
+    );
 
     if (error) throw new Error(error.message ?? "Nao foi possivel listar anuncios.");
-    return data ?? [];
+    if (!data) throw new Error("Nao foi possivel listar anuncios.");
+    return data;
   }
 
   static async requestBusinessCampaign(input: AdCampaignRequestInput): Promise<string> {

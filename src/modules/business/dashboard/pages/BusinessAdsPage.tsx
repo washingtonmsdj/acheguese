@@ -24,6 +24,12 @@ import type { AdPlacementKey } from "@/core/business/promotions";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { parseBrlInput } from "@/shared/utils/currency";
+import {
+  formatCampaignDate,
+  todayInputValue,
+  validateAdWindow,
+} from "./businessAdsForm";
 
 interface AdsFormState {
   title: string;
@@ -60,10 +66,6 @@ const PLACEMENT_LABELS: Record<AdPlacementKey, string> = {
   banner_bottom: "Banner inferior",
 };
 
-function todayInputValue(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function inferTerritoryType(geographicPath: string | null | undefined): AdCampaignTerritoryType {
   const parts = geographicPath?.split("/").filter(Boolean) ?? [];
   if (parts.length >= 5) return "neighborhood";
@@ -99,23 +101,22 @@ function buildInitialForm(
   };
 }
 
-function formatDate(value: string | null): string {
-  if (!value) return "Sem data final";
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(value));
-}
-
-function parseBudget(value: string): number | null {
-  const normalized = value.trim().replace(",", ".");
-  if (!normalized) return null;
-  const parsed = Number(normalized);
-  if (!Number.isFinite(parsed)) {
-    throw new Error("Orcamento invalido.");
+/**
+ * Orçamento opcional no formato PT-BR do SSOT de moeda
+ * ("1.234,56"). Texto preenchido que não parseia, ou negativo,
+ * é erro do formulário — nunca vira null silencioso (campanha
+ * sem orçamento que o gestor achou ter definido) nem chega ao RPC.
+ */
+function parseBudget(value: string): { budget: number | null; error: string | null } {
+  if (!value.trim()) return { budget: null, error: null };
+  const parsed = parseBrlInput(value);
+  if (parsed === null || parsed < 0) {
+    return {
+      budget: null,
+      error: "Informe um orçamento válido, como 250,00 ou 1.234,56.",
+    };
   }
-  return parsed;
+  return { budget: parsed, error: null };
 }
 
 export default function BusinessAdsPage() {
@@ -136,7 +137,16 @@ export default function BusinessAdsPage() {
       ),
     [business.name, business.description, publicUrl, business.banner_url, business.logo_url],
   );
-  const [form, setForm] = useState<AdsFormState>(initialForm);
+  // A shell renderiza o Outlet sem key: trocar de empresa mantém esta página
+  // montada. O formulário é chaveado pela empresa dona — sem isso, título,
+  // descrição, CTA e imagem da empresa anterior eram enviados como campanha
+  // da empresa atual.
+  const [formState, setFormState] = useState<{
+    ownerBusinessId: string;
+    form: AdsFormState;
+  }>(() => ({ ownerBusinessId, form: initialForm }));
+  const form = formState.ownerBusinessId === ownerBusinessId ? formState.form : initialForm;
+  const setForm = (next: AdsFormState) => setFormState({ ownerBusinessId, form: next });
   const canRequestCampaign = Boolean(business.location_id);
 
   const campaignsQuery = useQuery({
@@ -146,7 +156,7 @@ export default function BusinessAdsPage() {
   });
 
   const requestMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (budgetTotal: number | null) =>
       AdCampaignRequestService.requestBusinessCampaign({
         ownerBusinessId,
         advertiserName: business.name,
@@ -159,7 +169,7 @@ export default function BusinessAdsPage() {
         placementKey: form.placementKey,
         startsAt: form.startsAt,
         endsAt: form.endsAt || null,
-        budgetTotal: parseBudget(form.budgetTotal),
+        budgetTotal,
         territoryRefId: business.location_id ?? "",
         territoryType,
         targets: business.location_id
@@ -179,7 +189,7 @@ export default function BusinessAdsPage() {
   });
 
   function updateForm<K extends keyof AdsFormState>(key: K, value: AdsFormState[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm({ ...form, [key]: value });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -188,7 +198,17 @@ export default function BusinessAdsPage() {
       toast.error("Defina o territorio principal da empresa antes de anunciar.");
       return;
     }
-    requestMutation.mutate();
+    const windowError = validateAdWindow(form.startsAt, form.endsAt);
+    if (windowError) {
+      toast.error(windowError);
+      return;
+    }
+    const { budget, error: budgetError } = parseBudget(form.budgetTotal);
+    if (budgetError) {
+      toast.error(budgetError);
+      return;
+    }
+    requestMutation.mutate(budget);
   }
 
   return (
@@ -391,16 +411,26 @@ export default function BusinessAdsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {campaignsQuery.isLoading && (
-            <p className="text-sm text-muted-foreground">Carregando campanhas...</p>
+            <p role="status" className="text-sm text-muted-foreground">Carregando campanhas...</p>
           )}
-          {campaignsQuery.error && (
-            <p className="text-sm text-destructive">
-              {getFriendlyErrorMessage(campaignsQuery.error, "Não foi possível carregar campanhas.")}
-            </p>
-          )}
-          {!campaignsQuery.isLoading && !campaignsQuery.data?.length && (
+          {campaignsQuery.error ? (
+            <div role="alert" className="space-y-2">
+              <p className="text-sm text-destructive">
+                {getFriendlyErrorMessage(campaignsQuery.error, "Não foi possível carregar campanhas.")}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={campaignsQuery.isFetching}
+                onClick={() => void campaignsQuery.refetch()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          ) : !campaignsQuery.isLoading && !campaignsQuery.data?.length ? (
             <p className="text-sm text-muted-foreground">Nenhuma campanha solicitada.</p>
-          )}
+          ) : null}
           {campaignsQuery.data?.map((campaign) => (
             <div
               key={campaign.id}
@@ -411,7 +441,7 @@ export default function BusinessAdsPage() {
                 <p className="text-sm text-muted-foreground">{campaign.description}</p>
                 <p className="text-xs text-muted-foreground">
                   {PLACEMENT_LABELS[campaign.placement_key]} - inicio{" "}
-                  {formatDate(campaign.starts_at)}
+                  {formatCampaignDate(campaign.starts_at)}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">

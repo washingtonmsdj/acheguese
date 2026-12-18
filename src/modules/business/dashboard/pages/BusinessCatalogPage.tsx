@@ -24,6 +24,7 @@ import {
   type CatalogInput,
 } from "@/core/business/services/businessCatalogService";
 import { businessGalleryService } from "@/core/business/services/BusinessGalleryService";
+import { businessCatalogQueryKeys } from "@/core/business/services/businessCatalogQueryKeys";
 import { Button } from "@/shared/components/ui/button";
 import { formatBrl } from "@/shared/utils/currency";
 import { Input } from "@/shared/components/ui/input";
@@ -82,7 +83,7 @@ export default function BusinessCatalogPage() {
     useActiveBusinessDashboardContext();
   const client = useQueryClient();
   const catalog = useQuery({
-    queryKey: ["business", "catalog", businessId],
+    queryKey: businessCatalogQueryKeys.managerItems(businessId),
     queryFn: () => businessCatalogService.list(businessId),
   });
   const gallery = useQuery({
@@ -93,7 +94,7 @@ export default function BusinessCatalogPage() {
   const refresh = async () => {
     await Promise.all([
       client.invalidateQueries({
-        queryKey: ["business", "catalog", businessId],
+        queryKey: businessCatalogQueryKeys.managerItems(businessId),
       }),
       client.invalidateQueries({
         queryKey: ["business", "products", businessId],
@@ -174,6 +175,9 @@ export function BusinessCatalogView({
         ? a.name.localeCompare(b.name, "pt-BR")
         : b.createdAt.localeCompare(a.createdAt),
     );
+  // A prévia corta em 4 ativos; o total só é afirmado com leitura assentada.
+  const activeCount = items.filter((item) => item.active).length;
+  const previewTruncated = !isLoading && !error && activeCount > 4;
   const startEditing = (item: BusinessCatalogItem | null) => {
     setEditing(item);
     setDraft(item ?? { ...EMPTY_ITEM });
@@ -263,11 +267,14 @@ export function BusinessCatalogView({
             </div>
           </div>
           <div className="business-catalog__count">
-            <p aria-live="polite">
-              {filtered.length} {filtered.length === 1 ? "item" : "itens"}
-              {kind !== "all" &&
-                ` · ${kind === "product" ? "Produtos" : "Serviços"}`}
-            </p>
+            {/* Loading/erro não é catálogo vazio: sem contador até assentar. */}
+            {!isLoading && !error && (
+              <p aria-live="polite">
+                {filtered.length} {filtered.length === 1 ? "item" : "itens"}
+                {kind !== "all" &&
+                  ` · ${kind === "product" ? "Produtos" : "Serviços"}`}
+              </p>
+            )}
             {(search.trim() || kind !== "all") && (
               <Button
                 variant="ghost"
@@ -429,26 +436,38 @@ export function BusinessCatalogView({
             <Eye aria-hidden="true" />
             <div>
               <h2>Pré-visualização do catálogo</h2>
-              <p>Apenas itens ativos são mostrados nesta prévia.</p>
+              <p>
+                {previewTruncated
+                  ? `Mostrando 4 de ${activeCount} itens ativos nesta prévia.`
+                  : "Apenas itens ativos são mostrados nesta prévia."}
+              </p>
             </div>
           </header>
           <BusinessManagementIdentity business={business} />
-          <ul>
-            {items
-              .filter((item) => item.active)
-              .slice(0, 4)
-              .map((item) => (
-                <li key={`${item.kind}:${item.id}`}>
-                  <CatalogImage item={item} />
-                  <div>
-                    <strong>{item.name}</strong>
-                    <p>{catalogPrice(item.price)}</p>
-                  </div>
-                </li>
-              ))}
-          </ul>
-          {!items.some((item) => item.active) && (
-            <p>Nenhum item ativo no momento.</p>
+          {isLoading ? (
+            <p role="status">Carregando prévia…</p>
+          ) : error ? (
+            <p>Prévia indisponível no momento.</p>
+          ) : (
+            <>
+              <ul>
+                {items
+                  .filter((item) => item.active)
+                  .slice(0, 4)
+                  .map((item) => (
+                    <li key={`${item.kind}:${item.id}`}>
+                      <CatalogImage item={item} />
+                      <div>
+                        <strong>{item.name}</strong>
+                        <p>{catalogPrice(item.price)}</p>
+                      </div>
+                    </li>
+                  ))}
+              </ul>
+              {!items.some((item) => item.active) && (
+                <p>Nenhum item ativo no momento.</p>
+              )}
+            </>
           )}
           <div className="business-catalog__note">
             <Info size={17} aria-hidden="true" />

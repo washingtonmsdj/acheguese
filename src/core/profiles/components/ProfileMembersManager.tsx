@@ -18,13 +18,21 @@ import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { useToast } from '@/shared/hooks/use-toast';
 import { Trash2, Plus, Shield, User, Crown, Loader2 } from 'lucide-react';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  DEFAULT_INVITE_ROLE,
+  buildInviteConfirmation,
+  findExistingMemberByEmail,
+  isValidInviteEmail,
+  normalizeInviteEmail,
+  type InviteRole,
+} from "../services/multi-profile/profileInviteFlow";
 
 interface ProfileMembersManagerProps {
   profileId: string;
   profileType: 'business' | 'professional';
 }
 
-type EditableProfileRole = Exclude<ProfileRole, 'owner'>;
+type EditableProfileRole = InviteRole;
 
 
 export function ProfileMembersManager({ profileId, profileType }: ProfileMembersManagerProps) {
@@ -39,8 +47,8 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
   const [showAdd, setShowAdd] = useState(false);
   const [addingMember, setAddingMember] = useState(false);
   const [transferringOwnerId, setTransferringOwnerId] = useState<string | null>(null);
-  const defaultInviteRole: EditableProfileRole =
-    profileType === 'business' ? 'admin' : 'member';
+  // Menor privilégio: Gestor é escolha explícita, nunca o padrão.
+  const defaultInviteRole: EditableProfileRole = DEFAULT_INVITE_ROLE;
   const [newMember, setNewMember] = useState<{
     email: string;
     role: EditableProfileRole;
@@ -50,31 +58,53 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
   });
 
   const handleInviteMember = async () => {
-    if (!newMember.email.trim()) {
+    const email = normalizeInviteEmail(newMember.email);
+    if (!isValidInviteEmail(email)) {
       toast({
         title: 'Erro',
-        description: 'Digite o email do usuário',
+        description: 'Digite um e-mail válido.',
         variant: 'destructive',
       });
       return;
     }
 
+    // Sem reconvite silencioso: quem já está na equipe muda de nível na
+    // lista abaixo, à vista — o RPC trocaria o papel sem aviso.
+    if (findExistingMemberByEmail(members, email)) {
+      toast({
+        title: 'Pessoa já está na equipe',
+        description:
+          'Para mudar o nível de acesso dela, use o seletor ao lado do nome na lista abaixo.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Não há aceite na API atual: confirmação explícita de acesso imediato.
+    const confirmed = await confirm({
+      title: newMember.role === 'admin' ? 'Liberar acesso de Gestor?' : 'Liberar acesso?',
+      description: buildInviteConfirmation(email, newMember.role),
+      confirmLabel: 'Liberar acesso agora',
+      variant: newMember.role === 'admin' ? 'destructive' : undefined,
+    });
+    if (!confirmed) return;
+
     setAddingMember(true);
     try {
-      const result = await inviteMemberByEmail(newMember.email.trim(), newMember.role);
+      const result = await inviteMemberByEmail(email, newMember.role);
 
       if (!result.success) {
         toast({
-          title: 'Erro ao adicionar membro',
-          description: getFriendlyErrorMessage(result.error, 'Não foi possível adicionar o membro.'),
+          title: 'Não foi possível liberar o acesso',
+          description: result.error || 'Confira o e-mail e tente de novo.',
           variant: 'destructive',
         });
         return;
       }
 
       toast({
-        title: 'Acesso concedido',
-        description: result.data?.message || 'A pessoa foi adicionada com sucesso.',
+        title: 'Acesso liberado imediatamente',
+        description: result.data?.message || 'A pessoa já tem acesso a este perfil.',
       });
       
       setShowAdd(false);
@@ -267,7 +297,8 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               disabled={addingMember}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              Digite o email do usuário que deseja adicionar
+              A pessoa precisa já ter conta com esse e-mail. O acesso é liberado
+              na hora, sem convite de aceite — confira o e-mail antes de confirmar.
             </p>
           </div>
 
@@ -282,9 +313,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {profileType !== 'business' ? (
-                  <SelectItem value="member">Membro</SelectItem>
-                ) : null}
+                <SelectItem value="member">Membro</SelectItem>
                 <SelectItem value="admin">Gestor</SelectItem>
               </SelectContent>
             </Select>
@@ -295,10 +324,10 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               {addingMember ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Adicionando...
+                  Liberando acesso...
                 </>
               ) : (
-                'Adicionar'
+                'Revisar e liberar acesso'
               )}
             </Button>
             <Button onClick={() => setShowAdd(false)} variant="outline" size="sm" disabled={addingMember}>

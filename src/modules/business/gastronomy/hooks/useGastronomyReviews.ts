@@ -2,7 +2,12 @@
  * useGastronomyReviews — Hooks para gerenciar avaliações de gastronomia
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -49,15 +54,28 @@ const QUERY_KEYS = {
 /**
  * Hook para obter avaliações de um negócio
  */
+export const BUSINESS_REVIEWS_PAGE_SIZE = 20;
+
 export function useBusinessReviews(params: {
   businessProfileId: string;
   limit?: number;
-  offset?: number;
   enabled?: boolean;
 }) {
-  return useQuery({
-    queryKey: QUERY_KEYS.businessReviews(params.businessProfileId),
-    queryFn: () => ReviewQueryService.getBusinessReviews(params),
+  const pageSize = params.limit ?? BUSINESS_REVIEWS_PAGE_SIZE;
+  return useInfiniteQuery({
+    // pageSize entra na chave: páginas de tamanhos distintos não colidem.
+    queryKey: [...QUERY_KEYS.businessReviews(params.businessProfileId), pageSize],
+    queryFn: ({ pageParam }) =>
+      ReviewQueryService.getBusinessReviews({
+        businessProfileId: params.businessProfileId,
+        limit: pageSize,
+        offset: pageParam,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length === pageSize
+        ? allPages.reduce((total, page) => total + page.length, 0)
+        : undefined,
     enabled: params.enabled !== false,
     staleTime: 5 * 60 * 1000, // 5 minutos
   });
@@ -288,7 +306,7 @@ export function useReviewsManager(businessProfileId: string) {
 
   return {
     // Data
-    reviews: reviews.data || [],
+    reviews: reviews.data?.pages.flat() ?? [],
     stats: stats.data,
     canReview: canReview.data || false,
 
@@ -296,6 +314,17 @@ export function useReviewsManager(businessProfileId: string) {
     isLoadingReviews: reviews.isLoading,
     isLoadingStats: stats.isLoading,
     isCheckingCanReview: canReview.isLoading,
+
+    // Erro != vazio: a UI precisa distinguir falha de "sem avaliações".
+    isErrorReviews: reviews.isError,
+    isErrorStats: stats.isError,
+    refetchReviews: reviews.refetch,
+    refetchStats: stats.refetch,
+
+    // Paginação real (offset no banco), sem truncamento silencioso.
+    hasMoreReviews: reviews.hasNextPage,
+    isFetchingMoreReviews: reviews.isFetchingNextPage,
+    fetchMoreReviews: reviews.fetchNextPage,
 
     // Mutations
     createReview: createReview.mutateAsync,

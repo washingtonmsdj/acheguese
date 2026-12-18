@@ -78,6 +78,7 @@ export function mapBusinessRecords(
     slug: business.slug || "",
     geographic_path: business.geographic_path || null,
     is_premium: business.is_premium || false,
+    status: business.status ?? null,
     aberto: business.aberto ?? true,
     nicho: business.category,
     description: business.description,
