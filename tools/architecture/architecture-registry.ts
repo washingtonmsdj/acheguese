@@ -62,7 +62,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     ssotPaths: [
       "src/core/routing/services/RoutingService.ts",
       "src/core/location/services/LocationService.ts",
-      "src/core/location/LocationService.ts",
       "src/core/public-identity/services/PublicIdentityService.ts",
     ],
     routePrefixes: [
@@ -112,6 +111,8 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     ssotPaths: [
       "src/core/profiles/services/ProfileService.ts",
       "src/core/profiles/services/multi-profile/profileService.ts",
+      "src/core/profiles/services/multi-profile/driverService.ts",
+      "src/core/profiles/services/multi-profile/professionalService.ts",
       "src/core/family/services/FamilyService.ts",
     ],
     routePrefixes: [
@@ -131,6 +132,8 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     canonicalServiceBasenames: [
       "ProfileService.ts",
       "profileService.ts",
+      "driverService.ts",
+      "professionalService.ts",
       "profileMembersService.ts",
       "FamilyService.ts",
     ],
@@ -156,7 +159,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
       "src/modules/admin/docs/SISTEMA_ESCALAVEL_ADMIN.md",
     ],
     ssotPaths: [
-      "src/core/admin/services/AdminCrudService.ts",
       "src/core/admin/services/AdminRolesService.ts",
       "src/core/admin/services/AdminUserService.ts",
     ],
@@ -164,7 +166,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     adminRoutePrefixes: ["/admin"],
     criticality: "critical",
     canonicalServiceBasenames: [
-      "AdminCrudService.ts",
       "AdminRolesService.ts",
       "AdminUserService.ts",
       "AdminBusinessService.ts",
@@ -257,8 +258,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     sourceRoots: [
       "src/core/professional",
       "src/core/service-areas",
-      "src/core/services",
-      "src/core/vagas",
       "src/modules/professionals/services",
       "src/modules/professionals",
       "src/modules/classifieds/jobs",
@@ -267,7 +266,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     ssotPaths: [
       "src/core/professional/services/ProfessionalService.ts",
       "src/core/service-areas/services/ServiceAreasService.ts",
-      "src/core/services/services/ServicesService.ts",
       "src/modules/classifieds/jobs/services/VagasService.ts",
       "src/core/admin/services/AdminVagasService.ts",
     ],
@@ -291,7 +289,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     canonicalServiceBasenames: [
       "ProfessionalService.ts",
       "ServiceAreasService.ts",
-      "ServicesService.ts",
       "VagasService.ts",
       "AdminVagasService.ts",
     ],
@@ -301,7 +298,7 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     docsSummary:
       "Fraca. Professional tem README em core, mas professionals/services ainda carece de documentacao viva sobre ownership, tipos oficiais e fronteiras com business/profile.",
     ssotSummary:
-      "ProfessionalService, ServicesService e VagasService formam o eixo SSOT em core para professionals/services/vagas, com composicao oficial em modules/professionals/services e modules/classifieds/jobs.",
+      "ProfessionalService e VagasService formam o eixo SSOT em core para professionals/services/vagas, com composicao oficial em modules/professionals/services e modules/classifieds/jobs.",
   },
   {
     id: "communication-territorial",
@@ -414,7 +411,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     ],
     criticality: "critical",
     canonicalServiceBasenames: [
-      "CommunityService.ts",
       "PostService.ts",
       "CommentService.ts",
     ],
@@ -501,13 +497,13 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     label: "community-events",
     sourceRoots: [
       "src/modules/community-events",
-      "src/core/verticals/events",
+      "src/core/community-events",
     ],
     docsPaths: ["src/modules/community-events/README.md"],
     ssotPaths: [
-      "src/core/verticals/events/services/EventReadService.ts",
-      "src/core/verticals/events/services/EventMutationService.ts",
-      "src/core/verticals/events/services/EventRuntimeService.ts",
+      "src/core/community-events/services/EventReadService.ts",
+      "src/core/community-events/services/EventMutationService.ts",
+      "src/core/community-events/services/EventRuntimeService.ts",
     ],
     routePrefixes: [
       "/:state/:city/eventos",
@@ -523,11 +519,11 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     ],
     canonicalTypeBasenames: ["types.ts"],
     adminSummary:
-      "Parcial. Admin eventos consome core/admin e core/verticals/events.",
+      "Parcial. Admin eventos consome core/admin e core/community-events.",
     docsSummary:
       "Boundary transversal criado; runtime canonico vive no vertical de eventos.",
     ssotSummary:
-      "Eventos comunitarios devem consumir core/verticals/events e location_id, sem depender do agregador community.",
+      "Eventos comunitarios devem consumir core/community-events e location_id, sem depender do agregador community.",
   },
   {
     id: "community-recommendations",
@@ -538,7 +534,7 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
       "src/core/community",
     ],
     docsPaths: ["src/modules/community-recommendations/README.md", "docs/qa"],
-    ssotPaths: ["src/core/community/services/CommunityQAService.ts"],
+    ssotPaths: ["src/core/community-recommendations/services/CommunityQAService.ts"],
     routePrefixes: [
       "/recomendacoes",
       "/recomendacoes/nova",
@@ -562,7 +558,7 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
       "src/core/community/services",
     ],
     docsPaths: ["src/modules/community-lost-found/README.md"],
-    ssotPaths: ["src/core/community/services/LostFoundRuntimeService.ts"],
+    ssotPaths: ["src/core/community-lost-found/services/LostFoundService.ts"],
     routePrefixes: [
       "/achados-perdidos",
       "/achados-perdidos/novo",
@@ -570,7 +566,7 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     ],
     adminRoutePrefixes: [],
     criticality: "medium",
-    canonicalServiceBasenames: ["LostFoundRuntimeService.ts"],
+    canonicalServiceBasenames: ["LostFoundService.ts"],
     canonicalTypeBasenames: ["types.ts"],
     adminSummary: "Pendente. Sem superficie administrativa dedicada.",
     docsSummary: "Inicial. Boundary separado do antigo agregador community.",
@@ -630,7 +626,7 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     sourceRoots: ["src/core/classifieds", "src/modules/classifieds"],
     docsPaths: ["src/modules/classifieds/data/README.md"],
     ssotPaths: [
-      "src/modules/classifieds/services/ClassifiedService.ts",
+      "src/core/classifieds/services/ClassifiedService.ts",
       "src/core/classifieds/services/ClassifiedUrlService.ts",
     ],
     routePrefixes: [
@@ -766,7 +762,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
     criticality: "high",
     canonicalServiceBasenames: [
       "NotificationService.ts",
-      "notification.service.ts",
     ],
     canonicalTypeBasenames: ["notification.types.ts"],
     adminSummary:

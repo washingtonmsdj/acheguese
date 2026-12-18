@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 type Violation = {
@@ -13,7 +13,7 @@ type Violation = {
 const ROOT = process.cwd();
 const SRC_DIR = join(ROOT, "src");
 const FUNCTIONS_DIR = join(ROOT, "supabase", "functions");
-const TS_FILE = /\.(ts|tsx)$/;
+const TS_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
 const MEDIA_SERVICE = "src/core/media/services/MediaService.ts";
 const STORAGE_BUCKETS = "src/core/media/config/storageBuckets.ts";
@@ -114,18 +114,198 @@ function normalize(file: string): string {
   return relative(ROOT, file).replace(/\\/g, "/");
 }
 
-function walk(dir: string, out: string[]): void {
-  if (!existsSync(dir)) return;
+function walk(
+  dir: string,
+  out: string[],
+  violations: Violation[],
+  label: string,
+  visited = new Set<string>(),
+): void {
+  if (!existsSync(dir)) {
+    violations.push(
+      makeViolation(label, "Diretório obrigatório ausente", dir),
+    );
+    return;
+  }
+  let real: string;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    violations.push(makeViolation(label, "Diretório ilegível", dir));
+    return;
+  }
+  if (visited.has(real)) return;
+  visited.add(real);
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
+    // statSync segue symlink: link quebrado/ilegível lança e reprova
+    // (fail-closed) em vez de sumir da varredura. Diretórios ocultos
+    // também são varridos: código importável não pode se esconder neles.
     const stat = statSync(full);
     if (stat.isDirectory()) {
-      if (entry === "node_modules" || entry === "dist" || entry.startsWith(".")) continue;
-      walk(full, out);
+      if (entry === "node_modules" || entry === "dist" || entry === ".git") continue;
+      walk(full, out, violations, label, visited);
       continue;
     }
     if (TS_FILE.test(entry)) out.push(full);
   }
+}
+
+// Remove comentários preservando strings/templates, comprimento e quebras
+// de linha. Token obrigatório/forbidden só conta em código: comentário não
+// satisfaz contrato nem dispara falso positivo.
+function stripComments(content: string): string {
+  const out = content.split("");
+  let i = 0;
+  while (i < content.length) {
+    const ch = content[i];
+    const next = content[i + 1] ?? "";
+    if (ch === "/" && next === "/") {
+      while (i < content.length && content[i] !== "\n") out[i++] = " ";
+    } else if (ch === "/" && next === "*") {
+      out[i++] = " ";
+      out[i++] = " ";
+      while (i < content.length && !(content[i] === "*" && content[i + 1] === "/")) {
+        if (content[i] !== "\n") out[i] = " ";
+        i += 1;
+      }
+      if (i < content.length) {
+        out[i++] = " ";
+        out[i++] = " ";
+      }
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      i += 1;
+      while (i < content.length && content[i] !== ch) {
+        if (content[i] === "\\") i += 1;
+        i += 1;
+      }
+      i += 1;
+    } else {
+      i += 1;
+    }
+  }
+  return out.join("");
+}
+
+// Apaga o conteúdo de strings/templates (preservando comprimento/linhas)
+// para detecção de acesso a membro/chamada sem falso positivo de texto.
+function blankStrings(content: string): string {
+  const out = content.split("");
+  let i = 0;
+  while (i < content.length) {
+    const ch = content[i];
+    if (ch === '"' || ch === "'" || ch === "`") {
+      out[i++] = " ";
+      while (i < content.length && content[i] !== ch) {
+        if (content[i] === "\\") {
+          out[i++] = " ";
+          if (i < content.length && content[i] !== "\n") out[i] = " ";
+          i += 1;
+          continue;
+        }
+        if (content[i] !== "\n") out[i] = " ";
+        i += 1;
+      }
+      if (i < content.length) out[i++] = " ";
+    } else {
+      i += 1;
+    }
+  }
+  return out.join("");
+}
+
+function lineAt(content: string, index: number): number {
+  return content.slice(0, index).split("\n").length;
+}
+
+// Acesso ao Storage do supabase-js em qualquer grafia: `.storage`,
+// `?.storage`, `["storage"]`, `['stor' + 'age']` e destructuring
+// `const { storage } = client`. `navigator.storage` (StorageManager do
+// browser) não é Storage do Supabase e fica fora.
+type PreparedSource = { code: string; withStrings: string };
+
+function prepareSource(content: string): PreparedSource {
+  const withStrings = stripComments(content);
+  return { code: blankStrings(withStrings), withStrings };
+}
+
+function findStorageAccess(prepared: PreparedSource): number[] {
+  const { code, withStrings } = prepared;
+  const hits: number[] = [];
+
+  for (const match of code.matchAll(/(?:\?\s*)?\.\s*storage\b/g)) {
+    // `\.storage` é texto de regex literal (ex.: sweep de tabelas), não acesso.
+    if (code[match.index - 1] === "\\") continue;
+    const before = code.slice(Math.max(0, match.index - 40), match.index);
+    if (/\bnavigator\s*$/.test(before)) continue;
+    hits.push(match.index);
+  }
+  for (const match of withStrings.matchAll(
+    /\[\s*(["'`])storage\1\s*\]/g,
+  )) {
+    hits.push(match.index);
+  }
+  for (const match of withStrings.matchAll(
+    /\[\s*(["'`])([A-Za-z]*)\1\s*\+\s*(["'`])([A-Za-z]*)\3\s*\]/g,
+  )) {
+    if (match[2] + match[4] === "storage") hits.push(match.index);
+  }
+  for (const match of code.matchAll(
+    /\b(?:const|let|var)\s*\{[^}]*\bstorage\b[^}]*\}\s*=\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)?)/g,
+  )) {
+    if (/(?:^|\.)\s*navigator$/.test(match[1].replace(/\s+/g, ""))) continue;
+    hits.push(match.index);
+  }
+  return hits.sort((a, b) => a - b);
+}
+
+// optimizeImage fora do SSOT em qualquer grafia: chamada direta (com
+// espaço/optional-chain), membro/bracket de namespace e import com alias
+// (`optimizeImage as opt`) — o import já é acoplamento ao otimizador.
+function findOptimizeImageUse(prepared: PreparedSource): number[] {
+  const { code, withStrings } = prepared;
+  const hits: number[] = [];
+
+  for (const match of code.matchAll(
+    /\boptimizeImage\s*(?:\?\s*\.\s*)?\(/g,
+  )) {
+    hits.push(match.index);
+  }
+  for (const match of withStrings.matchAll(
+    /\[\s*(["'`])optimizeImage\1\s*\]\s*(?:\?\s*\.\s*)?\(/g,
+  )) {
+    hits.push(match.index);
+  }
+  for (const match of withStrings.matchAll(
+    /\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*imageOptimizer["']/g,
+  )) {
+    if (/\boptimizeImage\b/.test(match[1])) hits.push(match.index);
+  }
+  return hits.sort((a, b) => a - b);
+}
+
+// Operação forbidden em qualquer grafia: `.upload(`, `.upload?.(`,
+// `.upload (`, `["upload"](`, `["up" + "load"](`.
+function findForbiddenOperation(
+  prepared: PreparedSource,
+  operation: string,
+): number {
+  const name = operation.replace(/^\./, "").replace(/\($/, "");
+  const { code, withStrings } = prepared;
+  const member = new RegExp(
+    `\\.\\s*${name}\\b\\s*(?:\\?\\s*\\.\\s*)?\\(`,
+  ).exec(code);
+  if (member && code[member.index - 1] !== "\\") return member.index;
+  const bracket = new RegExp(
+    `\\[\\s*(["'\`])${name}\\1\\s*\\]\\s*(?:\\?\\s*\\.\\s*)?\\(`,
+  ).exec(withStrings);
+  if (bracket) return bracket.index;
+  for (const match of withStrings.matchAll(
+    /\[\s*(["'`])([A-Za-z]*)\1\s*\+\s*(["'`])([A-Za-z]*)\3\s*\]\s*(?:\?\s*\.\s*)?\(/g,
+  )) {
+    if (match[2] + match[4] === name) return match.index;
+  }
+  return -1;
 }
 
 function makeViolation(
@@ -150,7 +330,7 @@ function requireToken(
   rule: string,
   violations: Violation[],
 ): void {
-  if (!content.includes(token)) {
+  if (!stripComments(content).includes(token)) {
     violations.push(makeViolation(file, rule, `missing: ${token}`));
   }
 }
@@ -162,10 +342,9 @@ function forbidToken(
   rule: string,
   violations: Violation[],
 ): void {
-  if (content.includes(token)) {
-    violations.push(
-      makeViolation(file, rule, token, lineFor(content, token)),
-    );
+  const code = stripComments(content);
+  if (code.includes(token)) {
+    violations.push(makeViolation(file, rule, token, lineFor(code, token)));
   }
 }
 
@@ -174,25 +353,28 @@ function scanSourceFile(file: string): Violation[] {
   const content = readFileSync(file, "utf8");
   const lines = content.split("\n");
   const violations: Violation[] = [];
+  const prepared = prepareSource(content);
 
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-
-    if (line.includes("supabase.storage") && !ALLOW_DIRECT_STORAGE.has(rel)) {
+  if (!ALLOW_DIRECT_STORAGE.has(rel)) {
+    for (const index of findStorageAccess(prepared)) {
+      const line = lineAt(content, index);
       violations.push({
         file: rel,
-        line: i + 1,
+        line,
         rule: "Uso direto de storage fora do MediaService",
-        snippet: line.trim(),
+        snippet: (lines[line - 1] ?? "").trim(),
       });
     }
+  }
 
-    if (line.includes("optimizeImage(") && !ALLOW_OPTIMIZE_IMAGE.has(rel)) {
+  if (!ALLOW_OPTIMIZE_IMAGE.has(rel)) {
+    for (const index of findOptimizeImageUse(prepared)) {
+      const line = lineAt(content, index);
       violations.push({
         file: rel,
-        line: i + 1,
+        line,
         rule: "Otimização de imagem fora do SSOT",
-        snippet: line.trim(),
+        snippet: (lines[line - 1] ?? "").trim(),
       });
     }
   }
@@ -200,18 +382,10 @@ function scanSourceFile(file: string): Violation[] {
   return violations;
 }
 
-// Backend Storage access means the supabase-js client property (`client.storage.`
-// or `client.storage` at the end of an expression). A bare ".storage" substring
-// also matches unrelated properties (e.g. `.storageTimeoutMs` in
-// _shared/supabaseFetch.ts, which never touches the Storage API), so detection
-// uses a word boundary after `storage`.
-const BACKEND_STORAGE_ACCESS = /\.storage\b/;
-
-function lineForBackendStorageAccess(content: string): number {
-  const index = content.search(BACKEND_STORAGE_ACCESS);
-  if (index < 0) return 1;
-  return content.slice(0, index).split("\n").length;
-}
+// Backend Storage access é o acesso à propriedade do client supabase-js em
+// qualquer grafia (findStorageAccess). `.storageTimeoutMs` em
+// _shared/supabaseFetch.ts não casa: exige fronteira de palavra após
+// `storage`, e comentário/string não contam.
 
 function validateBackendStorage(files: string[], violations: Violation[]): void {
   const seenGateways = new Set<string>();
@@ -220,7 +394,9 @@ function validateBackendStorage(files: string[], violations: Violation[]): void 
   for (const file of files) {
     const rel = normalize(file);
     const content = readFileSync(file, "utf8");
-    if (!BACKEND_STORAGE_ACCESS.test(content)) continue;
+    const prepared = prepareSource(content);
+    const storageHits = findStorageAccess(prepared);
+    if (storageHits.length === 0) continue;
 
     const gatewayTokens = BACKEND_STORAGE_GATEWAYS.get(rel);
     if (gatewayTokens) {
@@ -250,13 +426,17 @@ function validateBackendStorage(files: string[], violations: Violation[]): void 
         );
       }
       for (const token of BACKEND_STORAGE_READER_FORBIDDEN_OPERATIONS) {
-        forbidToken(
-          rel,
-          content,
-          token,
-          "Leitor backend de Storage não pode adquirir acesso a objetos ou capacidade de mutação",
-          violations,
-        );
+        const index = findForbiddenOperation(prepared, token);
+        if (index >= 0) {
+          violations.push(
+            makeViolation(
+              rel,
+              "Leitor backend de Storage não pode adquirir acesso a objetos ou capacidade de mutação",
+              token,
+              lineAt(content, index),
+            ),
+          );
+        }
       }
       continue;
     }
@@ -266,7 +446,7 @@ function validateBackendStorage(files: string[], violations: Violation[]): void 
         rel,
         "Uso backend de Storage não classificado",
         "Edge Functions novas devem ser explicitamente classificadas como owner de operação ou leitor metadata-only no Upload SSOT",
-        lineForBackendStorageAccess(content),
+        lineAt(content, storageHits[0]),
       ),
     );
   }
@@ -314,7 +494,7 @@ function validateOwnerContracts(violations: Violation[]): void {
   }
 
   if (existsSync(bucketsPath)) {
-    const content = readFileSync(bucketsPath, "utf8");
+    const content = stripComments(readFileSync(bucketsPath, "utf8"));
     const publicList = content.match(
       /export const PUBLIC_IMAGE_UPLOAD_BUCKETS = \[([\s\S]*?)\] as const;/,
     )?.[1] ?? "";
@@ -428,10 +608,28 @@ function validateOwnerContracts(violations: Violation[]): void {
 function main(): void {
   const sourceFiles: string[] = [];
   const functionFiles: string[] = [];
-  walk(SRC_DIR, sourceFiles);
-  walk(FUNCTIONS_DIR, functionFiles);
+  const walkViolations: Violation[] = [];
+  walk(SRC_DIR, sourceFiles, walkViolations, "src");
+  walk(FUNCTIONS_DIR, functionFiles, walkViolations, "supabase/functions");
+  if (sourceFiles.length === 0) {
+    walkViolations.push(
+      makeViolation("src", "Varredura vazia", "nenhum arquivo fonte encontrado"),
+    );
+  }
+  if (functionFiles.length === 0) {
+    walkViolations.push(
+      makeViolation(
+        "supabase/functions",
+        "Varredura vazia",
+        "nenhuma Edge Function encontrada",
+      ),
+    );
+  }
 
-  const violations = sourceFiles.flatMap(scanSourceFile);
+  const violations = [
+    ...walkViolations,
+    ...sourceFiles.flatMap(scanSourceFile),
+  ];
   validateBackendStorage(functionFiles, violations);
   validateOwnerContracts(violations);
 

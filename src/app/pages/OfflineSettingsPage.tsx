@@ -22,6 +22,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { useOfflineMode } from "@/shared/hooks/useOfflineMode";
+import {
+  loadCriticalData,
+  sanitizeCriticalData,
+} from "@/shared/offline/criticalData";
 
 interface StatusTileProps {
   active: boolean;
@@ -80,38 +84,35 @@ export default function OfflineSettingsPage() {
     clearCache,
   } = useOfflineMode();
 
-  const [emergencyContacts, setEmergencyContacts] = useState({
-    portaria: "(27) 3333-4444",
-    sindico: "(27) 9999-8888",
-    emergencia: "190 / 193",
-  });
-
-  const [importantAlerts] = useState([
-    {
-      id: "1",
-      title: "Falta de água programada",
-      content: "Manutenção na caixa d'água dia 15/03 das 8h às 12h.",
-      date: "15/03/2024",
-      type: "maintenance",
+  // Começa do pacote realmente salvo neste aparelho (ou vazio): nenhum
+  // contato, aviso ou edifício de exemplo é apresentado como do usuário.
+  const [savedData] = useState(loadCriticalData);
+  const [emergencyContacts, setEmergencyContacts] = useState(
+    savedData?.emergencyContacts ?? {
+      portaria: "",
+      sindico: "",
+      emergencia: "190 / 193",
     },
-    {
-      id: "2",
-      title: "Reunião de condomínio",
-      content: "Assembleia geral dia 20/03 às 19h no salão de festas.",
-      date: "20/03/2024",
-      type: "event",
-    },
-  ]);
+  );
 
-  const [buildingInfo, setBuildingInfo] = useState({
-    name: "Edificio Vitoria",
-    address: "Rua das Flores, 123 - Praia do Canto",
-    cep: "29055-000",
-  });
+  const [importantAlerts] = useState(savedData?.importantAlerts ?? []);
+
+  const [buildingInfo, setBuildingInfo] = useState(
+    savedData?.buildingInfo ?? { name: "", address: "", cep: "" },
+  );
 
   const [clearCacheDialogOpen, setClearCacheDialogOpen] = useState(false);
 
   const handleSaveCriticalData = async () => {
+    if (
+      !sanitizeCriticalData({ emergencyContacts, importantAlerts, buildingInfo })
+    ) {
+      toast.error(
+        "Preencha ao menos um contato ou dado do edifício antes de salvar.",
+      );
+      return;
+    }
+
     const success = await cacheCriticalData({
       emergencyContacts,
       importantAlerts,
@@ -225,6 +226,7 @@ export default function OfflineSettingsPage() {
                   <Input
                     id="portaria"
                     type="tel"
+                    placeholder="Telefone da portaria"
                     value={emergencyContacts.portaria}
                     onChange={(event) =>
                       setEmergencyContacts((current) => ({ ...current, portaria: event.target.value }))
@@ -237,6 +239,7 @@ export default function OfflineSettingsPage() {
                   <Input
                     id="sindico"
                     type="tel"
+                    placeholder="Telefone do síndico"
                     value={emergencyContacts.sindico}
                     onChange={(event) =>
                       setEmergencyContacts((current) => ({ ...current, sindico: event.target.value }))
@@ -272,6 +275,7 @@ export default function OfflineSettingsPage() {
                   <Label htmlFor="building-name" className="text-territory-ink">Nome do edifício</Label>
                   <Input
                     id="building-name"
+                    placeholder="Nome do edifício"
                     value={buildingInfo.name}
                     onChange={(event) =>
                       setBuildingInfo((current) => ({ ...current, name: event.target.value }))
@@ -283,6 +287,7 @@ export default function OfflineSettingsPage() {
                   <Label htmlFor="building-address" className="text-territory-ink">Endereço</Label>
                   <Input
                     id="building-address"
+                    placeholder="Endereço do edifício"
                     value={buildingInfo.address}
                     onChange={(event) =>
                       setBuildingInfo((current) => ({ ...current, address: event.target.value }))
@@ -294,6 +299,7 @@ export default function OfflineSettingsPage() {
                   <Label htmlFor="building-cep" className="text-territory-ink">CEP</Label>
                   <Input
                     id="building-cep"
+                    placeholder="CEP"
                     value={buildingInfo.cep}
                     onChange={(event) =>
                       setBuildingInfo((current) => ({ ...current, cep: event.target.value }))
@@ -317,6 +323,11 @@ export default function OfflineSettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
+                {importantAlerts.length === 0 ? (
+                  <p className="text-sm leading-6 text-territory-muted">
+                    Nenhum aviso salvo neste dispositivo.
+                  </p>
+                ) : null}
                 {importantAlerts.map((alert) => (
                   <div
                     key={alert.id}

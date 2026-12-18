@@ -166,7 +166,7 @@ describe("production sitemap validator fail-closed (onda 291B)", () => {
     );
 
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("not one of the validated sitemap files");
+    expect(result.stderr).toContain("does not describe sitemap.xml");
   });
 
   it("rejects stale manifest urlCount even for an indexed sitemap", () => {

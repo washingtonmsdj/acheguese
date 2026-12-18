@@ -1,24 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   collectProjectAccess,
   groupAccessCounts,
 } from "./core-platform/access-analyzer.mjs";
 
-const ROOT = process.cwd();
-const DEFAULT_MANIFEST_PATH = path.join(
-  ROOT,
-  "docs",
-  "architecture",
-  "core-platform-ownership.json",
+// Raiz = repositorio do proprio script, nunca o cwd: rodar de outra pasta
+// escaneava a arvore errada e podia aprovar sem olhar o projeto.
+const ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
 );
-const DEFAULT_ACCOUNT_EXPORT_AUTHORITY_PATH = path.join(
-  ROOT,
-  "docs",
-  "architecture",
-  "core-platform-account-export-authority.json",
-);
+function defaultManifestPath(root) {
+  return path.join(root, "docs", "architecture", "core-platform-ownership.json");
+}
+function defaultAccountExportAuthorityPath(root) {
+  return path.join(
+    root,
+    "docs",
+    "architecture",
+    "core-platform-account-export-authority.json",
+  );
+}
 const ACCOUNT_EXPORT_CALLER = "supabase/functions/user-export-data/index.ts";
 const ACCOUNT_EXPORT_ROLE = "account-export";
 const BASELINE_KINDS = new Set([
@@ -27,9 +32,13 @@ const BASELINE_KINDS = new Set([
   "storage",
   "dynamic-storage",
   "dynamic-table",
+  "dynamic-rpc",
   "legacy-interaction-import",
   "feed-service-alias",
 ]);
+
+const KNOWN_KINDS = new Set(["table", "rpc", ...BASELINE_KINDS]);
+const CALLSITE_ENTRY_KEYS = new Set(["path", "maxCalls", "role"]);
 
 function normalize(filePath) {
   return filePath.replace(/\\/g, "/");
@@ -73,19 +82,26 @@ function accountExportReaderCallsites(authority) {
   }));
 }
 
+function declaredCallsite(kind, resource, access, entry) {
+  // Campos explicitos: um entry com kind/resource/access proprios nao pode
+  // sobrescrever a regra (writer virando reader no manifest).
+  return {
+    kind,
+    resource,
+    access,
+    path: entry?.path,
+    maxCalls: entry?.maxCalls,
+    ...(entry?.role !== undefined ? { role: entry.role } : {}),
+  };
+}
+
 function tableRuleCallsites(rule, accountExportAuthority) {
-  const readers = (rule.allowedReaders ?? []).map((entry) => ({
-    kind: "table",
-    resource: rule.name,
-    access: "read",
-    ...entry,
-  }));
-  const writers = (rule.allowedWriters ?? []).map((entry) => ({
-    kind: "table",
-    resource: rule.name,
-    access: "write",
-    ...entry,
-  }));
+  const readers = (rule.allowedReaders ?? []).map((entry) =>
+    declaredCallsite("table", rule.name, "read", entry),
+  );
+  const writers = (rule.allowedWriters ?? []).map((entry) =>
+    declaredCallsite("table", rule.name, "write", entry),
+  );
   const accountExportReaders = accountExportReaderCallsites(
     accountExportAuthority,
   ).filter((entry) => entry.resource === rule.name);
@@ -93,15 +109,12 @@ function tableRuleCallsites(rule, accountExportAuthority) {
 }
 
 function rpcRuleCallsites(rule) {
-  return (rule.allowedCallers ?? []).map((entry) => ({
-    kind: "rpc",
-    resource: rule.name,
-    access: "execute",
-    ...entry,
-  }));
+  return (rule.allowedCallers ?? []).map((entry) =>
+    declaredCallsite("rpc", rule.name, "execute", entry),
+  );
 }
 
-function validateCallsiteSet({ actual, expected, label }) {
+function validateCallsiteSet({ actual, expected, label, enforceDetails = false }) {
   const violations = [];
   const improvements = [];
   const expectedByKey = new Map();
@@ -130,6 +143,15 @@ function validateCallsiteSet({ actual, expected, label }) {
         `${label}: novo acesso nao autorizado: ${key} (${entry.count} chamada(s))`,
       );
       continue;
+    }
+    if (enforceDetails) {
+      const expectedDetails = [...(allowance.details ?? [])].sort();
+      const actualDetails = [...(entry.details ?? [])].sort();
+      if (JSON.stringify(expectedDetails) !== JSON.stringify(actualDetails)) {
+        violations.push(
+          `${label}: ${key} mudou os detalhes dinamicos de ${JSON.stringify(expectedDetails)} para ${JSON.stringify(actualDetails)}`,
+        );
+      }
     }
     if (entry.count > allowance.maxCalls) {
       violations.push(
@@ -230,6 +252,36 @@ function validateAccountExportAuthority(authority, manifest, root) {
   return violations;
 }
 
+function validateDeclaredEntries(rule, fields, violations) {
+  for (const field of fields) {
+    const entries = rule[field];
+    if (entries === undefined) continue;
+    if (!Array.isArray(entries)) {
+      violations.push(`${rule.name}: ${field} deve ser uma lista`);
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        violations.push(`${rule.name}: ${field} possui entry invalido`);
+        continue;
+      }
+      for (const key of Object.keys(entry)) {
+        if (!CALLSITE_ENTRY_KEYS.has(key)) {
+          violations.push(
+            `${rule.name}: ${field} possui chave nao permitida "${key}" (kind/resource/access vem da regra)`,
+          );
+        }
+      }
+      if (
+        entry.role !== undefined &&
+        (typeof entry.role !== "string" || entry.role.trim().length === 0)
+      ) {
+        violations.push(`${rule.name}: ${field} possui role invalido`);
+      }
+    }
+  }
+}
+
 function validateManifestShape(manifest, accountExportAuthority, root) {
   const violations = [];
   if (manifest.schemaVersion !== 1) {
@@ -240,12 +292,50 @@ function validateManifestShape(manifest, accountExportAuthority, root) {
     manifest.sourceRoots.length === 0
   ) {
     violations.push("sourceRoots deve ser uma lista nao vazia");
+  } else {
+    const seenRoots = new Set();
+    for (const sourceRoot of manifest.sourceRoots) {
+      if (
+        typeof sourceRoot !== "string" ||
+        sourceRoot.length === 0 ||
+        path.isAbsolute(sourceRoot) ||
+        sourceRoot.split(/[\\/]/).includes("..")
+      ) {
+        violations.push(`sourceRoot invalido: ${JSON.stringify(sourceRoot)}`);
+        continue;
+      }
+      if (seenRoots.has(sourceRoot)) {
+        violations.push(`sourceRoot duplicado: ${sourceRoot}`);
+        continue;
+      }
+      seenRoots.add(sourceRoot);
+      const absolute = path.join(root, sourceRoot);
+      let stat = null;
+      try {
+        stat = fs.lstatSync(absolute);
+      } catch {
+        stat = null;
+      }
+      if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
+        violations.push(
+          `sourceRoot nao e um diretorio real do repositorio: ${sourceRoot}`,
+        );
+      }
+    }
   }
   if (!Array.isArray(manifest.controlledTables)) {
     violations.push("controlledTables deve ser uma lista");
   }
   if (!Array.isArray(manifest.controlledRpcs)) {
     violations.push("controlledRpcs deve ser uma lista");
+  }
+  if (
+    (manifest.controlledTables?.length ?? 0) === 0 &&
+    (manifest.controlledRpcs?.length ?? 0) === 0
+  ) {
+    violations.push(
+      "controlledTables e controlledRpcs vazios: manifest sem regra aprovaria qualquer acesso",
+    );
   }
   if (!Array.isArray(manifest.incrementalBaseline)) {
     violations.push("incrementalBaseline deve ser uma lista");
@@ -267,6 +357,7 @@ function validateManifestShape(manifest, accountExportAuthority, root) {
     if (rule.status !== "canonical" && !rule.finding) {
       violations.push(`Tabela ${rule.name}: recurso em migracao exige finding`);
     }
+    validateDeclaredEntries(rule, ["allowedReaders", "allowedWriters"], violations);
   }
 
   for (const rule of manifest.controlledRpcs ?? []) {
@@ -284,11 +375,49 @@ function validateManifestShape(manifest, accountExportAuthority, root) {
     if (rule.status !== "canonical" && !rule.finding) {
       violations.push(`RPC ${rule.name}: recurso em migracao exige finding`);
     }
+    validateDeclaredEntries(rule, ["allowedCallers"], violations);
   }
 
   violations.push(
     ...validateAccountExportAuthority(accountExportAuthority, manifest, root),
   );
+
+  for (const entry of manifest.incrementalBaseline ?? []) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      violations.push("incrementalBaseline possui entry invalido");
+      continue;
+    }
+    if (!BASELINE_KINDS.has(entry.kind)) {
+      violations.push(
+        `incrementalBaseline possui kind fora do baseline: ${JSON.stringify(entry.kind)}`,
+      );
+    }
+    if (
+      typeof entry.resource !== "string" ||
+      entry.resource.length === 0 ||
+      typeof entry.access !== "string" ||
+      entry.access.length === 0 ||
+      [entry.kind, entry.resource, entry.access, entry.path].some(
+        (value) => typeof value === "string" && value.includes("|"),
+      )
+    ) {
+      violations.push(
+        `incrementalBaseline possui resource/access invalido: ${JSON.stringify(entry)}`,
+      );
+    }
+    if (
+      entry.details !== undefined &&
+      (!Array.isArray(entry.details) ||
+        entry.details.some(
+          (detail) => typeof detail !== "string" || detail.length === 0,
+        ) ||
+        new Set(entry.details).size !== entry.details.length)
+    ) {
+      violations.push(
+        `incrementalBaseline possui details invalidos: ${entry.path}`,
+      );
+    }
+  }
 
   const declaredCallsites = [
     ...(manifest.controlledTables ?? []).flatMap((rule) =>
@@ -298,14 +427,29 @@ function validateManifestShape(manifest, accountExportAuthority, root) {
     ...(manifest.incrementalBaseline ?? []),
   ];
   for (const callsite of declaredCallsites) {
-    if (!callsite.path || path.isAbsolute(callsite.path)) {
+    if (
+      !callsite.path ||
+      typeof callsite.path !== "string" ||
+      path.isAbsolute(callsite.path) ||
+      callsite.path.split(/[\\/]/).includes("..")
+    ) {
       violations.push(
         `Caminho deve ser relativo ao repositorio: ${callsite.path ?? "<missing>"}`,
       );
       continue;
     }
-    if (!fs.existsSync(path.join(root, callsite.path))) {
+    let stat = null;
+    try {
+      stat = fs.lstatSync(path.join(root, callsite.path));
+    } catch {
+      stat = null;
+    }
+    if (!stat) {
       violations.push(`Caminho declarado nao existe: ${callsite.path}`);
+    } else if (stat.isSymbolicLink() || !stat.isFile()) {
+      violations.push(
+        `Caminho declarado deve ser arquivo real: ${callsite.path}`,
+      );
     }
   }
 
@@ -316,14 +460,24 @@ export function validateManifestAgainstRecords(
   manifest,
   groupedRecords,
   root = ROOT,
-  accountExportAuthority = readJsonFile(DEFAULT_ACCOUNT_EXPORT_AUTHORITY_PATH),
+  accountExportAuthority = readJsonFile(defaultAccountExportAuthorityPath(root), root),
 ) {
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    return { violations: ["Manifest deve ser um objeto"], improvements: [] };
+  }
   const violations = validateManifestShape(
     manifest,
     accountExportAuthority,
     root,
   );
   const improvements = [];
+  for (const record of groupedRecords) {
+    if (!KNOWN_KINDS.has(record.kind)) {
+      violations.push(
+        `kind de acesso desconhecido nao pode passar sem regra: ${record.kind} em ${record.file}`,
+      );
+    }
+  }
 
   for (const rule of manifest.controlledTables ?? []) {
     const actual = groupedRecords.filter(
@@ -355,6 +509,7 @@ export function validateManifestAgainstRecords(
     actual: groupedRecords.filter((record) => BASELINE_KINDS.has(record.kind)),
     expected: manifest.incrementalBaseline ?? [],
     label: "incremental-baseline",
+    enforceDetails: true,
   });
   violations.push(...baselineResult.violations);
   improvements.push(...baselineResult.improvements);
@@ -362,10 +517,16 @@ export function validateManifestAgainstRecords(
   return { violations, improvements };
 }
 
-function readJsonFile(filePath) {
-  if (!fs.existsSync(filePath)) {
+function readJsonFile(filePath, root = ROOT) {
+  let stat = null;
+  try {
+    stat = fs.lstatSync(filePath);
+  } catch {
+    stat = null;
+  }
+  if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
     throw new Error(
-      `Arquivo nao encontrado: ${normalize(path.relative(ROOT, filePath))}`,
+      `Arquivo nao encontrado ou nao e arquivo real: ${normalize(path.relative(root, filePath))}`,
     );
   }
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -386,31 +547,46 @@ function printList(title, items, writer = console.log) {
   if (items.length > 40) writer(`- ... e mais ${items.length - 40}`);
 }
 
-export function main() {
-  const args = new Set(process.argv.slice(2));
-  const jsonOutput = args.has("--json");
-  const acceptCurrentBaseline = args.has("--accept-current-baseline");
-  const manifestPathArgument = process.argv.find((argument) =>
-    argument.startsWith("--manifest="),
+export function main(argv = process.argv.slice(2)) {
+  const knownFlags = new Set(["--json", "--accept-current-baseline"]);
+  const knownPrefixes = ["--manifest=", "--account-export-authority=", "--root="];
+  for (const argument of argv) {
+    if (
+      !knownFlags.has(argument) &&
+      !knownPrefixes.some((prefix) => argument.startsWith(prefix))
+    ) {
+      throw new Error(`Argumento desconhecido: ${argument}`);
+    }
+  }
+  const valueOf = (prefix) => {
+    const matches = argv.filter((argument) => argument.startsWith(prefix));
+    if (matches.length > 1) {
+      throw new Error(`Argumento repetido: ${prefix}`);
+    }
+    return matches[0]?.slice(prefix.length);
+  };
+  const rootArgument = valueOf("--root=");
+  const root = rootArgument ? path.resolve(rootArgument) : ROOT;
+  const jsonOutput = argv.includes("--json");
+  const acceptCurrentBaseline = argv.includes("--accept-current-baseline");
+  const manifestArgument = valueOf("--manifest=");
+  const authorityArgument = valueOf("--account-export-authority=");
+  const manifestPath = manifestArgument
+    ? path.resolve(root, manifestArgument)
+    : defaultManifestPath(root);
+  const accountExportAuthorityPath = authorityArgument
+    ? path.resolve(root, authorityArgument)
+    : defaultAccountExportAuthorityPath(root);
+  const manifest = readJsonFile(manifestPath, root);
+  const accountExportAuthority = readJsonFile(
+    accountExportAuthorityPath,
+    root,
   );
-  const accountExportAuthorityPathArgument = process.argv.find((argument) =>
-    argument.startsWith("--account-export-authority="),
-  );
-  const manifestPath = manifestPathArgument
-    ? path.resolve(ROOT, manifestPathArgument.slice("--manifest=".length))
-    : DEFAULT_MANIFEST_PATH;
-  const accountExportAuthorityPath = accountExportAuthorityPathArgument
-    ? path.resolve(
-      ROOT,
-      accountExportAuthorityPathArgument.slice(
-        "--account-export-authority=".length,
-      ),
-    )
-    : DEFAULT_ACCOUNT_EXPORT_AUTHORITY_PATH;
-  const manifest = readJsonFile(manifestPath);
-  const accountExportAuthority = readJsonFile(accountExportAuthorityPath);
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error("Manifest deve ser um objeto");
+  }
   const groupedRecords = groupAccessCounts(
-    collectProjectAccess(ROOT, manifest.sourceRoots),
+    collectProjectAccess(root, manifest.sourceRoots),
   );
 
   if (acceptCurrentBaseline) {
@@ -418,7 +594,7 @@ export function main() {
     manifest.updatedAt = new Date().toISOString().slice(0, 10);
     writeManifest(manifestPath, manifest);
     console.log(
-      `Baseline aceito em ${normalize(path.relative(ROOT, manifestPath))}: ${manifest.incrementalBaseline.length} callsites.`,
+      `Baseline aceito em ${normalize(path.relative(root, manifestPath))}: ${manifest.incrementalBaseline.length} callsites.`,
     );
     return;
   }
@@ -426,18 +602,18 @@ export function main() {
   const result = validateManifestAgainstRecords(
     manifest,
     groupedRecords,
-    ROOT,
+    root,
     accountExportAuthority,
   );
   if (jsonOutput) {
     console.log(
       JSON.stringify(
         {
-          controlledTables: manifest.controlledTables.length,
-          controlledRpcs: manifest.controlledRpcs.length,
+          controlledTables: manifest.controlledTables?.length ?? 0,
+          controlledRpcs: manifest.controlledRpcs?.length ?? 0,
           accountExportControlledReaders:
-            accountExportAuthority.controlledTableReaders.length,
-          baselineCallsites: manifest.incrementalBaseline.length,
+            accountExportAuthority.controlledTableReaders?.length ?? 0,
+          baselineCallsites: manifest.incrementalBaseline?.length ?? 0,
           ...result,
         },
         null,
@@ -446,7 +622,7 @@ export function main() {
     );
   } else {
     console.log(
-      `Core Platform ownership: ${manifest.controlledTables.length} tabela(s), ${manifest.controlledRpcs.length} RPC(s), ${accountExportAuthority.controlledTableReaders.length} account-export reader(s), ${manifest.incrementalBaseline.length} callsite(s) incrementais.`,
+      `Core Platform ownership: ${manifest.controlledTables?.length ?? 0} tabela(s), ${manifest.controlledRpcs?.length ?? 0} RPC(s), ${accountExportAuthority.controlledTableReaders?.length ?? 0} account-export reader(s), ${manifest.incrementalBaseline?.length ?? 0} callsite(s) incrementais.`,
     );
     printList(
       "Melhorias detectadas; reduza o baseline no mesmo PR",
@@ -463,5 +639,12 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    console.error(
+      `Core Platform ownership falhou: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    process.exit(1);
+  }
 }

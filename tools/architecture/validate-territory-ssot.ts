@@ -1,237 +1,40 @@
 #!/usr/bin/env tsx
 
+/**
+ * Territory SSOT gate (fail-closed).
+ *
+ * core/location owns structural geography; core/territorial owns groups and
+ * visibility orchestration; geospatial owns boundary enrichment only;
+ * hardened Edge Functions are explicit backend gateways; legacy group
+ * repository paths are fully retired.
+ *
+ * Onda 322B: the previous gate only saw the exact spelling. It matched
+ * `.from("territorial_groups")` literally, so `.from('territorial_group_members'
+ * as never)` in LocationGeocodingService (real code, outside the owner)
+ * passed green, as did template/concat/bracket/optional-chain/variable/
+ * nested-generic/comment spellings, relative retired imports, `.mts`/`.mjs`
+ * files, symlinks, and contract tokens mentioned only in comments/strings.
+ * Missing roots/files also passed (walk returned []).
+ *
+ * This rewrite tokenizes first (comments dropped, string/template literals
+ * become placeholders carrying their value, literal concatenation collapses),
+ * so a mention in a comment/string neither violates nor satisfies a
+ * contract, and equivalent spellings are judged by meaning, not spelling.
+ */
+
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-const ROOT = process.cwd();
-const RUNTIME_ROOTS = [
-  path.join(ROOT, "src"),
-  path.join(ROOT, "supabase", "functions"),
-];
 const TERRITORIAL_OWNER_ROOT = "src/core/territorial/";
+const RUNTIME_ROOTS = ["src", "supabase/functions"] as const;
 
-const LEGACY_GROUP_REPOSITORY_IMPORT =
-  "@/core/location/repositories/createTerritorialGroupRepository";
-const RETIRED_GROUP_READ_SERVICE_IMPORT =
-  "@/core/location/services/TerritorialGroupsReadService";
-// Acesso direto a tabela territorial nao pode escapar do ratchet trocando o
-// literal por alias ou por forma sintatica: o proprio owner le via
-// `const TABLE = 'locations'` + `.from(TABLE)`, e o mesmo molde fora do
-// owner e detectado por findTableAccessIndexes (scanner, nao regex unico):
-// literal/template/concatenacao ('loc' + 'ations'), alias const/let/var e
-// campo de classe (.from(this.TABLE)), propriedade de objeto declarado no
-// arquivo (.from(TABLES.locations)), generico de qualquer profundidade
-// (.from<Pick<Row, Extract<keyof Row, "name">>>('locations') -- o molde de
-// WorkOpportunitiesService invisivel ate a onda 26), espaco/quebra entre
-// .from, generico e parenteses, optional chaining (.from?.(...)) e cast
-// apos o literal (.from('territorial_group_members' as never) -- o bypass
-// real de LocationGeocodingService, invisivel ao regex ate a onda 27).
-// Residuo conhecido (fora deste ratchet): alias importado de outro modulo
-// e nome computado dinamicamente -- nenhum legado atual usa essas formas.
-function skipWhitespaceAndComments(content: string, index: number): number {
-  let i = index;
-  for (;;) {
-    while (i < content.length && /\s/.test(content[i])) i += 1;
-    if (content.startsWith("//", i)) {
-      const newline = content.indexOf("\n", i);
-      i = newline === -1 ? content.length : newline + 1;
-    } else if (content.startsWith("/*", i)) {
-      const close = content.indexOf("*/", i + 2);
-      i = close === -1 ? content.length : close + 2;
-    } else {
-      return i;
-    }
-  }
-}
-
-function parseStringLiteral(
-  content: string,
-  index: number,
-): { value: string; end: number } | null {
-  const quote = content[index];
-  if (quote !== "'" && quote !== '"' && quote !== "`") return null;
-  if (quote === "`") {
-    const interpolated = content
-      .slice(index)
-      .match(/^`\$\{\s*(['"])([^'"]*)\1\s*\}`/);
-    if (interpolated) {
-      return { value: interpolated[2], end: index + interpolated[0].length };
-    }
-  }
-  let i = index + 1;
-  let value = "";
-  while (i < content.length) {
-    const char = content[i];
-    if (char === "\\") {
-      value += content[i + 1] ?? "";
-      i += 2;
-    } else if (char === quote) {
-      return { value, end: i + 1 };
-    } else if (quote === "`" && content.startsWith("${", i)) {
-      return null;
-    } else if (quote !== "`" && char === "\n") {
-      return null;
-    } else {
-      value += char;
-      i += 1;
-    }
-  }
-  return null;
-}
-
-// 'loc' + 'ations' resolve para o nome da tabela; concatenacao com algo
-// que nao seja literal e dinamica e nao resolve (residuo documentado).
-function parseStringConcatenation(
-  content: string,
-  index: number,
-): { value: string; end: number } | null {
-  const first = parseStringLiteral(content, index);
-  if (!first) return null;
-  let { value, end } = first;
-  for (;;) {
-    const plus = skipWhitespaceAndComments(content, end);
-    if (content[plus] !== "+") return { value, end };
-    const nextStart = skipWhitespaceAndComments(content, plus + 1);
-    const next = parseStringLiteral(content, nextStart);
-    if (!next) return null;
-    value += next.value;
-    end = next.end;
-  }
-}
-
-// Generico balanceado de qualquer profundidade: <Pick<Row, "name">> nao
-// encerra no primeiro ">". Strings e "=>" nao contam como fechamento.
-function skipBalancedGeneric(content: string, index: number): number | null {
-  let depth = 0;
-  let i = index;
-  while (i < content.length) {
-    const char = content[i];
-    if (char === "'" || char === '"' || char === "`") {
-      const literal = parseStringLiteral(content, i);
-      if (!literal) return null;
-      i = literal.end;
-    } else if (content.startsWith("=>", i)) {
-      i += 2;
-    } else if (char === "<") {
-      depth += 1;
-      i += 1;
-    } else if (char === ">") {
-      depth -= 1;
-      i += 1;
-      if (depth === 0) return i;
-    } else if (char === ";" || char === "(") {
-      return null;
-    } else {
-      i += 1;
-    }
-  }
-  return null;
-}
-
-function findTableAccessIndexes(content: string, table: string): number[] {
-  const indexes: number[] = [];
-
-  const aliasNames = new Set<string>();
-  const aliasDeclRe =
-    /(?:^|[;{}\n,(])\s*(?:export\s+)?(?:const|let|var|private|public|protected|readonly|static|declare|\s)+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::[^=;\n]+)?=(?!=)\s*/gm;
-  for (const match of content.matchAll(aliasDeclRe)) {
-    const rhsStart = (match.index ?? 0) + match[0].length;
-    const parsed = parseStringConcatenation(content, rhsStart);
-    if (parsed?.value === table) aliasNames.add(match[1]);
-  }
-
-  // const TABLES = { locations: 'locations' } + .from(TABLES.locations)
-  const objectAliases = new Map<string, Map<string, string>>();
-  const objectDeclRe =
-    /\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::[^=;]+)?=\s*\{/g;
-  for (const match of content.matchAll(objectDeclRe)) {
-    const bodyStart = (match.index ?? 0) + match[0].length;
-    let depth = 1;
-    let i = bodyStart;
-    while (i < content.length && depth > 0) {
-      if (content[i] === "{") depth += 1;
-      else if (content[i] === "}") depth -= 1;
-      i += 1;
-    }
-    const body = content.slice(bodyStart, i - 1);
-    const properties = new Map<string, string>();
-    for (const property of body.matchAll(
-      /([A-Za-z_$][A-Za-z0-9_$]*|["'][^"']+["'])\s*:\s*(["'`])([^"'`]*)\2/g,
-    )) {
-      properties.set(property[1].replace(/^["']|["']$/g, ""), property[3]);
-    }
-    if (properties.size > 0) objectAliases.set(match[1], properties);
-  }
-
-  for (const match of content.matchAll(/\.from\b/g)) {
-    const start = match.index ?? 0;
-    let i = skipWhitespaceAndComments(content, start + ".from".length);
-    if (content[i] === "<") {
-      const afterGeneric = skipBalancedGeneric(content, i);
-      if (afterGeneric === null) continue;
-      i = skipWhitespaceAndComments(content, afterGeneric);
-    }
-    if (content.startsWith("?.", i)) {
-      i = skipWhitespaceAndComments(content, i + 2);
-    }
-    if (content[i] !== "(") continue;
-    i = skipWhitespaceAndComments(content, i + 1);
-    if (content[i] === "(") i = skipWhitespaceAndComments(content, i + 1);
-
-    const literal = parseStringConcatenation(content, i);
-    if (literal) {
-      if (literal.value === table) indexes.push(start);
-      continue;
-    }
-
-    const identifier = content
-      .slice(i)
-      .match(
-        /^(?:this\.)?([A-Za-z_$][A-Za-z0-9_$]*)(?:\.([A-Za-z_$][A-Za-z0-9_$]*)|\[\s*(["'])([^"']+)\3\s*\])?/,
-      );
-    if (!identifier) continue;
-    const [, name, dotProperty, , bracketProperty] = identifier;
-    const property = dotProperty ?? bracketProperty;
-    if (property === undefined) {
-      if (aliasNames.has(name)) indexes.push(start);
-    } else if (objectAliases.get(name)?.get(property) === table) {
-      indexes.push(start);
-    }
-  }
-
-  return indexes.sort((a, b) => a - b);
-}
-
-function accessesTable(content: string, table: string): boolean {
-  return findTableAccessIndexes(content, table).length > 0;
-}
-// Leitura de `locations` pertence ao owner core/location (projecao enxuta,
-// paginacao completa, erro != vazio). Leitores diretos legados fora do owner
-// ficam numa allowlist monotonica: entrada nova e proibida (delegar ao
-// repositorio do owner); ao delegar um legado, remover a entrada daqui.
-// Joins embutidos (location:locations!location_id(...)) nao sao leitura
-// direta da tabela e nao entram neste ratchet.
-const LOCATION_OWNER_ROOTS = ["src/core/location/", "src/core/territorial/"];
-const LEGACY_LOCATION_READERS = new Set([
-  "supabase/functions/_shared/mobilityCreationAuthorization.ts",
-  "supabase/functions/admin-highlights-rpc/index.ts",
-  "supabase/functions/admin-rollout-rpc/index.ts",
-  "supabase/functions/mobility-pricing-rpc/index.ts",
-  "supabase/functions/territorial-get-tree/index.ts",
-  "supabase/functions/territory-ai-content/index.ts",
-]);
-
-// Boundary nao e leitura legada delegavel: a projecao do owner
-// (LOCATION_COLUMNS) nao inclui locations.boundary, e geospatial e a
-// autoridade declarada de boundary (GEOSPATIAL_RULES.md; writer update-only
-// ja ratchetado abaixo). Estes dois leitores sao autoridade explicita com
-// escopo travado: todo acesso a locations neles tem de ser boundary-scoped
-// (select("boundary") ou update({ boundary })), senao e violacao -- nao
-// podem virar leitores genericos de locations pela porta da autoridade.
-const LOCATION_BOUNDARY_READERS = new Set([
-  "src/core/geospatial/repositories/GeospatialRepositorySupabase.ts",
-  "src/core/geospatial/services/BoundaryService.ts",
-]);
+const RETIRED_IMPORT_TARGETS: Record<string, string> = {
+  "src/core/location/repositories/createTerritorialGroupRepository":
+    "retired territorial-group repository import from core/location is forbidden. Consume @/core/territorial instead.",
+  "src/core/location/services/TerritorialGroupsReadService":
+    "retired TerritorialGroupsReadService import is forbidden. Consume @/core/territorial instead.",
+};
 
 const RETIRED_LOCATION_GROUP_FILES = [
   "src/core/location/hooks/useTerritorialGroups.ts",
@@ -242,9 +45,6 @@ const RETIRED_LOCATION_GROUP_FILES = [
   "src/core/location/repositories/createTerritorialGroupRepository.ts",
 ] as const;
 
-// Hardened backend gateways are explicit operations, not alternate domain
-// implementations. Visibility mutations may update metadata only and are
-// invoked through the territorial management authority.
 const TERRITORIAL_BACKEND_GROUP_GATEWAYS = new Set([
   "supabase/functions/territorial-get-tree/index.ts",
   "supabase/functions/territorial-update-group-visibility/index.ts",
@@ -265,50 +65,560 @@ const LOCATION_BOUNDARY_WRITER =
 const LOCATION_TYPES = "src/core/location/types/index.ts";
 const LOCATION_BARREL = "src/core/location/index.ts";
 const LANDING_SERVICE = "src/core/landing/services/LandingService.ts";
-const TERRITORIAL_LANDING_ADAPTER = "src/core/landing/services/territorialLanding.queries.ts";
-const CODE_FILE_RE = /\.(ts|tsx|js|jsx)$/;
+const TERRITORIAL_LANDING_ADAPTER =
+  "src/core/landing/services/territorialLanding.queries.ts";
+const TERRITORIAL_CONTRACTS = "src/core/territorial/contracts";
 
-type TableWriteOperation = "insert" | "update" | "upsert" | "delete";
+const LOCATION_OWNER_ROOTS = ["src/core/location/", "src/core/territorial/"];
+const LEGACY_LOCATION_READERS = new Set([
+  "supabase/functions/_shared/mobilityCreationAuthorization.ts",
+  "supabase/functions/admin-highlights-rpc/index.ts",
+  "supabase/functions/admin-rollout-rpc/index.ts",
+  "supabase/functions/mobility-pricing-rpc/index.ts",
+  "supabase/functions/territorial-get-tree/index.ts",
+  "supabase/functions/territory-ai-content/index.ts",
+]);
+const LOCATION_BOUNDARY_READERS = new Set([
+  "src/core/geospatial/repositories/GeospatialRepositorySupabase.ts",
+  "src/core/geospatial/services/BoundaryService.ts",
+]);
+
+const GROUP_TABLES = new Set(["territorial_groups", "territorial_group_members"]);
+const CODE_FILE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+
+export type TableWriteOperation = "insert" | "update" | "upsert" | "delete";
+const WRITE_METHODS = new Set<string>(["insert", "update", "upsert", "delete"]);
+
+export function isRuntimeCodeFile(filePath: string): boolean {
+  const normalized = filePath.replace(/\\/g, "/");
+  return (
+    CODE_FILE_RE.test(normalized) &&
+    !normalized.includes("/__tests__/") &&
+    !/\.(?:test|spec)\.[^.]+$/.test(normalized)
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Tokenizer: comments dropped, literals -> placeholders with value.  */
+/* ------------------------------------------------------------------ */
+
+const PH = (index: number) => `\u0001${index}\u0002`;
+const PH_RE = /\u0001(\d+)\u0002/;
+
+interface Tokenized {
+  code: string;
+  literals: (string | null)[];
+}
+
+function unescapeLiteral(raw: string): string {
+  return raw.replace(
+    /\\(x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|.)/gs,
+    (_m, esc: string) => {
+      if (esc.startsWith("x")) return String.fromCharCode(parseInt(esc.slice(1), 16));
+      if (esc.startsWith("u{")) return String.fromCodePoint(parseInt(esc.slice(2, -1), 16));
+      if (esc.startsWith("u")) return String.fromCharCode(parseInt(esc.slice(1), 16));
+      const simple: Record<string, string> = {
+        n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0",
+      };
+      return simple[esc] ?? esc;
+    },
+  );
+}
+
+let tokenizeCache: { content: string; result: Tokenized } | null = null;
+
+function tokenize(content: string): Tokenized {
+  if (tokenizeCache && tokenizeCache.content === content) return tokenizeCache.result;
+  const result = tokenizeUncached(content);
+  tokenizeCache = { content, result };
+  return result;
+}
+
+function tokenizeUncached(content: string): Tokenized {
+  const literals: (string | null)[] = [];
+  let code = "";
+  let tail = "";
+  let i = 0;
+  const n = content.length;
+  const append = (text: string) => {
+    code += text;
+    tail = (tail + text).slice(-32);
+  };
+  const pushLiteral = (value: string | null) => {
+    literals.push(value);
+    append(PH(literals.length - 1));
+  };
+  const prevSignificant = () => {
+    const trimmed = tail.replace(/\s+$/, "");
+    return trimmed.length ? trimmed[trimmed.length - 1] : "";
+  };
+
+  while (i < n) {
+    const ch = content[i];
+    const next = content[i + 1] ?? "";
+
+    if (ch === "/" && next === "/") {
+      while (i < n && content[i] !== "\n") i++;
+      append(" ");
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(content[i] === "*" && content[i + 1] === "/")) i++;
+      i = Math.min(n, i + 2);
+      append(" ");
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      let raw = "";
+      i++;
+      while (i < n && content[i] !== ch) {
+        if (content[i] === "\\") {
+          raw += content[i] + (content[i + 1] ?? "");
+          i += 2;
+        } else {
+          raw += content[i];
+          i++;
+        }
+      }
+      i++;
+      pushLiteral(unescapeLiteral(raw));
+      continue;
+    }
+    if (ch === "`") {
+      let raw = "";
+      let dynamic = false;
+      i++;
+      while (i < n && content[i] !== "`") {
+        if (content[i] === "\\") {
+          raw += content[i] + (content[i + 1] ?? "");
+          i += 2;
+        } else if (content[i] === "$" && content[i + 1] === "{") {
+          dynamic = true;
+          let depth = 0;
+          while (i < n) {
+            const c = content[i];
+            if (c === "{") depth++;
+            else if (c === "}") {
+              depth--;
+              if (depth === 0) {
+                i++;
+                break;
+              }
+            } else if (c === "'" || c === '"' || c === "`") {
+              const quote = c;
+              i++;
+              while (i < n && content[i] !== quote) {
+                if (content[i] === "\\") i++;
+                i++;
+              }
+            }
+            i++;
+          }
+        } else {
+          raw += content[i];
+          i++;
+        }
+      }
+      i++;
+      pushLiteral(dynamic ? null : unescapeLiteral(raw));
+      continue;
+    }
+    if (ch === "/") {
+      // Regex literal vs division: a regex can only start where a value is
+      // expected. Mask it so quotes/brackets inside cannot confuse parsing.
+      const prev = prevSignificant();
+      const keywordBefore = /(?:return|typeof|case|in|of|new|delete|void|yield|await)$/.test(
+        tail.replace(/\s+$/, ""),
+      );
+      if (prev === "" || "(,=:[!&|?{};+-*%<>^~".includes(prev) || keywordBefore) {
+        let inClass = false;
+        i++;
+        let closed = false;
+        while (i < n && content[i] !== "\n") {
+          const c = content[i];
+          if (c === "\\") i++;
+          else if (c === "[") inClass = true;
+          else if (c === "]") inClass = false;
+          else if (c === "/" && !inClass) {
+            closed = true;
+            i++;
+            break;
+          }
+          i++;
+        }
+        if (closed) {
+          while (i < n && /[a-z]/i.test(content[i])) i++;
+          pushLiteral(null);
+          continue;
+        }
+        append(ch);
+        continue;
+      }
+    }
+    append(ch);
+    i++;
+  }
+
+  // Collapse literal concatenation: "a" + "b" (+ `c`) -> one literal.
+  let collapsed = code;
+  for (;;) {
+    let changed = false;
+    collapsed = collapsed.replace(
+      /(\u0001\d+\u0002)(?:\s*\+\s*(\u0001\d+\u0002))+/g,
+      (whole) => {
+        const parts = [...whole.matchAll(/\u0001(\d+)\u0002/g)].map(
+          (m) => literals[Number(m[1])],
+        );
+        if (parts.some((part) => part === null)) return whole;
+        changed = true;
+        literals.push(parts.join(""));
+        return PH(literals.length - 1);
+      },
+    );
+    if (!changed) break;
+  }
+
+  // Normalize bracket access and optional chaining: a?.["from"] -> a.from
+  let normalized = collapsed.replace(/\?\.\[/g, "[");
+  normalized = normalized.replace(
+    /\[\s*(\u0001\d+\u0002)\s*\]/g,
+    (whole, placeholder: string) => {
+      const value = literals[Number(placeholder.match(PH_RE)![1])];
+      return value !== null && /^[A-Za-z_$][\w$]*$/.test(value) ? `.${value}` : whole;
+    },
+  );
+  normalized = normalized.replace(/\?\./g, ".");
+  // supabase?.from?.("x") -> supabase.from.("x") -> supabase.from("x")
+  normalized = normalized.replace(/([\w$\])])\.(?=\()/g, "$1");
+
+  return { code: normalized, literals };
+}
+
+/** Literal-valued variables: const TABLE = 'locations' (as const ok). */
+function literalVariables({ code, literals }: Tokenized): Map<string, string> {
+  const vars = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  const re =
+    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*(\u0001\d+\u0002)\s*(?:as\s+const\s*)?(?=[;,)\]])/g;
+  for (const match of code.matchAll(re)) {
+    const value = literals[Number(match[2].match(PH_RE)![1])];
+    if (value === null) continue;
+    const existing = vars.get(match[1]);
+    if (existing !== undefined && existing !== value) {
+      vars.delete(match[1]);
+      ambiguous.add(match[1]);
+    } else if (!ambiguous.has(match[1])) {
+      vars.set(match[1], value);
+    }
+  }
+  return vars;
+}
+
+function resolveLiteralArg(
+  argText: string,
+  literals: (string | null)[],
+  vars: Map<string, string>,
+): string | null {
+  let arg = argText.trim();
+  for (;;) {
+    if (arg.startsWith("(") && arg.endsWith(")")) {
+      arg = arg.slice(1, -1).trim();
+      continue;
+    }
+    const cast = arg.match(/^([\s\S]+?)\s+(?:as|satisfies)\s+[\s\S]+$/);
+    if (cast) {
+      arg = cast[1].trim();
+      continue;
+    }
+    if (arg.endsWith("!")) {
+      arg = arg.slice(0, -1).trim();
+      continue;
+    }
+    break;
+  }
+  const placeholder = arg.match(/^\u0001(\d+)\u0002$/);
+  if (placeholder) return literals[Number(placeholder[1])];
+  if (/^[A-Za-z_$][\w$]*$/.test(arg)) return vars.get(arg) ?? null;
+  return null;
+}
+
+function scanBalanced(code: string, start: number, open: string, close: string): number {
+  let depth = 0;
+  for (let i = start; i < code.length; i++) {
+    if (code[i] === open) depth++;
+    else if (code[i] === close) {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Import specifiers                                                  */
+/* ------------------------------------------------------------------ */
+
+function resolveSpecifier(relative: string, specifier: string): string | null {
+  let spec = specifier.replace(/\\/g, "/").split(/[?#]/)[0];
+  spec = spec.replace(/\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/, "");
+  spec = spec.replace(/\/index$/, "");
+  if (spec.startsWith("@/")) return `src/${spec.slice(2)}`;
+  if (spec.startsWith("./") || spec.startsWith("../")) {
+    const dir = path.posix.dirname(relative.replace(/\\/g, "/"));
+    return path.posix.normalize(path.posix.join(dir, spec));
+  }
+  return null;
+}
+
+function moduleSpecifiers(relative: string, tokenized: Tokenized): string[] {
+  const { code, literals } = tokenized;
+  const vars = literalVariables(tokenized);
+  const resolved: string[] = [];
+  const add = (raw: string | null) => {
+    if (raw === null) return;
+    const target = resolveSpecifier(relative, raw);
+    if (target) resolved.push(target);
+  };
+  for (const match of code.matchAll(/\bfrom\s*(\u0001\d+\u0002)/g)) {
+    add(literals[Number(match[1].match(PH_RE)![1])]);
+  }
+  for (const match of code.matchAll(/\bimport\s+(\u0001\d+\u0002)/g)) {
+    add(literals[Number(match[1].match(PH_RE)![1])]);
+  }
+  for (const match of code.matchAll(
+    /\b(?:import|require)\s*\(\s*(\u0001\d+\u0002|[A-Za-z_$][\w$]*)\s*\)/g,
+  )) {
+    add(resolveLiteralArg(match[1], literals, vars));
+  }
+  return resolved;
+}
+
+export function findRetiredImports(relative: string, content: string): string[] {
+  const found: string[] = [];
+  for (const target of moduleSpecifiers(relative, tokenize(content))) {
+    for (const [retired, message] of Object.entries(RETIRED_IMPORT_TARGETS)) {
+      if (target === retired || target.startsWith(`${retired}/`)) {
+        found.push(`${relative}: ${message}`);
+      }
+    }
+  }
+  return [...new Set(found)];
+}
+
+/* ------------------------------------------------------------------ */
+/* Table chains: .from(<table>).method(...) + variable-held builders  */
+/* ------------------------------------------------------------------ */
+
+export interface TableChainMethod {
+  name: string;
+  firstArgLiteral: string | null;
+}
+export interface TableChain {
+  table: string;
+  methods: TableChainMethod[];
+}
+
+export function findTableChains(content: string): TableChain[] {
+  const tokenized = tokenize(content);
+  const { code, literals } = tokenized;
+  const vars = literalVariables(tokenized);
+  const chains: (TableChain & { variable: string | null })[] = [];
+
+  for (const match of code.matchAll(/\.from\b/g)) {
+    // Array.from('territorial_groups') / Buffer.from(...) are not DB access.
+    const receiver = code.slice(Math.max(0, (match.index ?? 0) - 16), match.index ?? 0);
+    if (/\b(?:Array|Buffer)\s*$/.test(receiver)) continue;
+    let pos = (match.index ?? 0) + match[0].length;
+    const skipWs = () => {
+      while (pos < code.length && /\s/.test(code[pos])) pos++;
+    };
+    skipWs();
+    if (code[pos] === "<") {
+      const end = scanBalanced(code, pos, "<", ">");
+      if (end === -1) continue;
+      pos = end + 1;
+      skipWs();
+    }
+    if (code[pos] !== "(") continue;
+    const argEnd = scanBalanced(code, pos, "(", ")");
+    if (argEnd === -1) continue;
+    const table = resolveLiteralArg(code.slice(pos + 1, argEnd), literals, vars);
+    if (table === null) continue;
+    pos = argEnd + 1;
+
+    const methods: TableChainMethod[] = [];
+    for (;;) {
+      let probe = pos;
+      while (probe < code.length && /\s/.test(code[probe])) probe++;
+      if (code[probe] === ")") {
+        let after = probe + 1;
+        while (after < code.length && /\s/.test(code[after])) after++;
+        if (code[after] !== ".") break;
+        probe = after;
+      }
+      if (code[probe] !== ".") break;
+      const methodMatch = code.slice(probe).match(/^\.\s*([A-Za-z_$][\w$]*)\s*/);
+      if (!methodMatch) break;
+      let methodPos = probe + methodMatch[0].length;
+      if (code[methodPos] === "<") {
+        const end = scanBalanced(code, methodPos, "<", ">");
+        if (end === -1) break;
+        methodPos = end + 1;
+        while (methodPos < code.length && /\s/.test(code[methodPos])) methodPos++;
+      }
+      if (code[methodPos] !== "(") break;
+      const methodArgEnd = scanBalanced(code, methodPos, "(", ")");
+      if (methodArgEnd === -1) break;
+      const argsText = code.slice(methodPos + 1, methodArgEnd);
+      const firstArg = argsText.split(",")[0] ?? "";
+      methods.push({
+        name: methodMatch[1],
+        firstArgLiteral: resolveLiteralArg(firstArg, literals, vars),
+      });
+      pos = methodArgEnd + 1;
+    }
+
+    const before = code.slice(0, match.index ?? 0);
+    const statementStart = Math.max(
+      before.lastIndexOf(";"),
+      before.lastIndexOf("{"),
+      before.lastIndexOf("}"),
+    );
+    const assignment = before
+      .slice(statementStart + 1)
+      .match(/(?:^|[\s(,])([A-Za-z_$][\w$]*)\s*=(?!=)[^=]*$/);
+    chains.push({ table, methods, variable: assignment?.[1] ?? null });
+  }
+
+  const byVariable = new Map<string, (typeof chains)[number][]>();
+  for (const chain of chains) {
+    if (!chain.variable) continue;
+    const list = byVariable.get(chain.variable) ?? [];
+    list.push(chain);
+    byVariable.set(chain.variable, list);
+  }
+  for (const [variable, owners] of byVariable) {
+    if (new Set(owners.map((owner) => owner.table)).size > 1) continue;
+    const useRe = new RegExp(
+      `\\b${variable}\\s*\\.\\s*(insert|update|upsert|delete|select)\\s*\\(\\s*([^)]*)\\)`,
+      "g",
+    );
+    for (const use of code.matchAll(useRe)) {
+      const firstArg = (use[2] ?? "").split(",")[0] ?? "";
+      for (const owner of owners) {
+        owner.methods.push({
+          name: use[1],
+          firstArgLiteral: resolveLiteralArg(firstArg, literals, vars),
+        });
+      }
+    }
+  }
+
+  return chains.map(({ table, methods }) => ({ table, methods }));
+}
+
+export function findTableWrites(content: string, table: string): TableWriteOperation[] {
+  const writes: TableWriteOperation[] = [];
+  for (const chain of findTableChains(content)) {
+    if (chain.table !== table) continue;
+    for (const method of chain.methods) {
+      if (WRITE_METHODS.has(method.name)) {
+        writes.push(method.name as TableWriteOperation);
+      }
+    }
+  }
+  return writes;
+}
+
+export function hasCodeToken(content: string, token: string): boolean {
+  return tokenize(content).code.includes(token);
+}
+
+function hasMetadataConcurrencyGuard(content: string): boolean {
+  const { code, literals } = tokenize(content);
+  for (const match of code.matchAll(
+    /\.eq\s*\(\s*(\u0001\d+\u0002)\s*,\s*toJsonMetadata\s*\(\s*expectedMetadata\s*\)\s*\)/g,
+  )) {
+    if (literals[Number(match[1].match(PH_RE)![1])] === "metadata") return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tree validation                                                    */
+/* ------------------------------------------------------------------ */
 
 function normalize(filePath: string): string {
   return filePath.replace(/\\/g, "/");
 }
 
-function isRuntimeCodeFile(filePath: string): boolean {
-  const normalized = normalize(filePath);
-  return (
-    CODE_FILE_RE.test(normalized) &&
-    !normalized.includes("/__tests__/") &&
-    !normalized.includes(".test.") &&
-    !normalized.includes(".spec.")
-  );
+interface RuntimeFile {
+  relative: string;
+  content: string;
 }
 
-function walk(dir: string): string[] {
-  if (!fs.existsSync(dir)) return [];
-  const files: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...walk(fullPath));
-    else if (entry.isFile() && isRuntimeCodeFile(fullPath)) files.push(fullPath);
+function walkRuntime(
+  root: string,
+  relativeDir: string,
+  violations: string[],
+): RuntimeFile[] {
+  const absoluteDir = path.join(root, relativeDir);
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(absoluteDir);
+  } catch {
+    violations.push(
+      `${relativeDir}: runtime root is missing; territory SSOT cannot be verified.`,
+    );
+    return [];
   }
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    violations.push(
+      `${relativeDir}: runtime root must be a real directory, not a symlink or file.`,
+    );
+    return [];
+  }
+
+  const files: RuntimeFile[] = [];
+  const visit = (dir: string, relDir: string) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      violations.push(`${relDir}: directory is unreadable; territory SSOT cannot be verified.`);
+      return;
+    }
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      const relative = normalize(path.join(relDir, entry.name));
+      if (entry.isSymbolicLink()) {
+        if (!isRuntimeCodeFile(relative)) {
+          let targetIsDir = false;
+          try {
+            targetIsDir = fs.statSync(fullPath).isDirectory();
+          } catch {
+            targetIsDir = false;
+          }
+          if (targetIsDir) {
+            violations.push(`${relative}: symlinked directory inside a runtime root is forbidden.`);
+          }
+          continue;
+        }
+        try {
+          files.push({ relative, content: fs.readFileSync(fullPath, "utf8") });
+        } catch {
+          violations.push(`${relative}: broken symlink to runtime code is forbidden.`);
+        }
+      } else if (entry.isDirectory()) {
+        visit(fullPath, relative);
+      } else if (entry.isFile() && isRuntimeCodeFile(relative)) {
+        files.push({ relative, content: fs.readFileSync(fullPath, "utf8") });
+      }
+    }
+  };
+  visit(absoluteDir, relativeDir);
   return files;
-}
-
-function findTableWrites(content: string, table: string): TableWriteOperation[] {
-  const writes: TableWriteOperation[] = [];
-
-  for (const start of findTableAccessIndexes(content, table)) {
-    const semicolon = content.indexOf(";", start);
-    const end = semicolon === -1 ? Math.min(content.length, start + 2000) : semicolon + 1;
-    const chain = content.slice(start, end);
-    const operation = chain.match(/\.(insert|update|upsert|delete)\s*\(/)?.[1] as
-      | TableWriteOperation
-      | undefined;
-    if (operation) writes.push(operation);
-  }
-
-  return writes;
 }
 
 function validateLocationWriter(
@@ -320,12 +630,12 @@ function validateLocationWriter(
   if (writes.length === 0) return;
 
   if (relative === LOCATION_STRUCTURAL_WRITER) {
-    if (!content.includes("TERRITORIAL_VISIBILITY_METADATA_KEYS")) {
+    if (!hasCodeToken(content, "TERRITORIAL_VISIBILITY_METADATA_KEYS")) {
       violations.push(
         `${relative}: structural location writer must preserve territorial visibility metadata ownership.`,
       );
     }
-    if (!content.includes(".eq('metadata', toJsonMetadata(expectedMetadata))")) {
+    if (!hasMetadataConcurrencyGuard(content)) {
       violations.push(
         `${relative}: location metadata updates must use optimistic concurrency so visibility Edge Function writes cannot be lost.`,
       );
@@ -337,7 +647,7 @@ function validateLocationWriter(
     if (writes.some((operation) => operation !== "update")) {
       violations.push(`${relative}: geospatial location authority is update-only.`);
     }
-    if (!content.includes("boundary: boundary as unknown")) {
+    if (!/\bboundary\s*:\s*boundary\s+as\s+unknown\b/.test(tokenize(content).code)) {
       violations.push(`${relative}: geospatial location writer may update boundary only.`);
     }
     return;
@@ -345,10 +655,14 @@ function validateLocationWriter(
 
   if (relative === LOCATION_VISIBILITY_EDGE) {
     if (writes.some((operation) => operation !== "update")) {
-      violations.push(`${relative}: territorial location visibility authority is metadata-update-only.`);
+      violations.push(
+        `${relative}: territorial location visibility authority is metadata-update-only.`,
+      );
     }
-    if (!content.includes("[canonicalFlag]: value")) {
-      violations.push(`${relative}: visibility Edge Function must remain scoped to canonical metadata flags.`);
+    if (!/\[\s*canonicalFlag\s*\]\s*:\s*value\b/.test(tokenize(content).code)) {
+      violations.push(
+        `${relative}: visibility Edge Function must remain scoped to canonical metadata flags.`,
+      );
     }
     return;
   }
@@ -358,41 +672,59 @@ function validateLocationWriter(
   );
 }
 
-function main(): void {
+export function collectViolations(root: string): string[] {
   const violations: string[] = [];
 
+  const retiredStems = new Set<string>();
   for (const retired of RETIRED_LOCATION_GROUP_FILES) {
-    if (fs.existsSync(path.join(ROOT, retired))) {
-      violations.push(`${retired}: retired territorial-group artifact was recreated under core/location.`);
+    const dir = path.posix.dirname(retired);
+    const stem = path.posix.basename(retired).replace(/\.[^.]+$/, "");
+    let entries: string[] = [];
+    try {
+      entries = fs.readdirSync(path.join(root, dir));
+    } catch {
+      entries = [];
+    }
+    for (const entry of entries) {
+      const entryStem = entry.replace(/\.[^.]+$/, "");
+      if (entryStem.toLowerCase() === stem.toLowerCase()) {
+        retiredStems.add(normalize(path.join(dir, entry)));
+        violations.push(
+          `${normalize(path.join(dir, entry))}: retired territorial-group artifact was recreated under core/location.`,
+        );
+      }
     }
   }
 
-  const runtimeFiles = RUNTIME_ROOTS.flatMap(walk);
-
-  for (const filePath of runtimeFiles) {
-    const relative = normalize(path.relative(ROOT, filePath));
-    const content = fs.readFileSync(filePath, "utf8");
-    const isSourceFile = relative.startsWith("src/");
-
-    if (isSourceFile && content.includes(RETIRED_GROUP_READ_SERVICE_IMPORT)) {
+  const runtimeFiles = RUNTIME_ROOTS.flatMap((runtimeRoot) => {
+    const files = walkRuntime(root, runtimeRoot, violations);
+    if (files.length === 0) {
       violations.push(
-        `${relative}: retired TerritorialGroupsReadService import is forbidden. Consume @/core/territorial instead.`,
+        `${runtimeRoot}: no runtime code found; territory SSOT cannot pass on an empty scan.`,
       );
     }
+    return files;
+  });
 
-    if (isSourceFile && content.includes(LEGACY_GROUP_REPOSITORY_IMPORT)) {
-      violations.push(
-        `${relative}: retired territorial-group repository import from core/location is forbidden. Consume @/core/territorial instead.`,
-      );
-    }
+  if (!runtimeFiles.some((file) => file.relative.startsWith(TERRITORIAL_OWNER_ROOT))) {
+    violations.push(
+      `${TERRITORIAL_OWNER_ROOT}: territorial owner has no runtime code; group ownership cannot be verified.`,
+    );
+  }
 
-    if (accessesTable(content, "territorial_groups") || accessesTable(content, "territorial_group_members")) {
-      if (isSourceFile && !relative.startsWith(TERRITORIAL_OWNER_ROOT)) {
+  const byRelative = new Map(runtimeFiles.map((file) => [file.relative, file.content]));
+
+  for (const { relative, content } of runtimeFiles) {
+    violations.push(...findRetiredImports(relative, content));
+
+    const chains = findTableChains(content);
+    const groupChains = chains.filter((chain) => GROUP_TABLES.has(chain.table));
+    if (groupChains.length > 0) {
+      if (relative.startsWith("src/") && !relative.startsWith(TERRITORIAL_OWNER_ROOT)) {
         violations.push(
           `${relative}: direct territorial-group table access is forbidden outside ${TERRITORIAL_OWNER_ROOT}. Delegate to the territorial owner.`,
         );
       }
-
       if (
         relative.startsWith("supabase/functions/") &&
         !TERRITORIAL_BACKEND_GROUP_GATEWAYS.has(relative)
@@ -404,13 +736,17 @@ function main(): void {
     }
 
     if (relative === HIGHLIGHTS_TERRITORY_READ_GATEWAY) {
-      const groupWrites = findTableWrites(content, "territorial_groups");
-      if (groupWrites.length > 0) {
-        violations.push(
-          `${relative}: highlights territory gateway must remain read-only.`,
-        );
+      const writes = findTableWrites(content, "territorial_groups");
+      if (writes.length > 0) {
+        violations.push(`${relative}: highlights territory gateway must remain read-only.`);
       }
-      if (!content.includes('.from("territorial_groups")') || !content.includes('.select("id")')) {
+      const groupSelects = groupChains
+        .filter((chain) => chain.table === "territorial_groups")
+        .flatMap((chain) => chain.methods.filter((method) => method.name === "select"));
+      if (
+        groupSelects.length === 0 ||
+        groupSelects.some((method) => method.firstArgLiteral !== "id")
+      ) {
         violations.push(
           `${relative}: highlights territory gateway must use a minimal territorial_groups id projection.`,
         );
@@ -419,33 +755,40 @@ function main(): void {
 
     if (relative === GROUP_VISIBILITY_EDGE) {
       const groupWrites = findTableWrites(content, "territorial_groups");
-      if (groupWrites.length === 0 || groupWrites.some((operation) => operation !== "update")) {
+      if (
+        groupWrites.length === 0 ||
+        groupWrites.some((operation) => operation !== "update")
+      ) {
         violations.push(`${relative}: group visibility gateway must remain update-only.`);
       }
-      if (!content.includes("[canonicalFlag]: value")) {
-        violations.push(`${relative}: group visibility gateway must remain scoped to canonical metadata flags.`);
+      if (!/\[\s*canonicalFlag\s*\]\s*:\s*value\b/.test(tokenize(content).code)) {
+        violations.push(
+          `${relative}: group visibility gateway must remain scoped to canonical metadata flags.`,
+        );
       }
     }
 
-    const locationWrites = findTableWrites(content, "locations");
-    validateLocationWriter(relative, content, locationWrites, violations);
+    validateLocationWriter(
+      relative,
+      content,
+      findTableWrites(content, "locations"),
+      violations,
+    );
 
     if (LOCATION_BOUNDARY_READERS.has(relative)) {
-      for (const accessStart of findTableAccessIndexes(content, "locations")) {
-        const semicolon = content.indexOf(";", accessStart);
-        const chain = content.slice(
-          accessStart,
-          semicolon === -1 ? accessStart + 2000 : semicolon + 1,
-        );
-        const selects = [...chain.matchAll(/\.select\(\s*(["'])([^"']*)\1/g)].map(
-          (selectMatch) => selectMatch[2],
-        );
-        const updatesBoundary = /\.update\(\s*\{[^}]*\bboundary\s*:/.test(chain);
+      for (const chain of chains.filter((c) => c.table === "locations")) {
+        const selects = chain.methods
+          .filter((method) => method.name === "select")
+          .map((method) => method.firstArgLiteral);
+        const updatesBoundary = chain.methods.some(
+          (method) => method.name === "update",
+        ) && /\.update\s*\(\s*\{[^}]*\bboundary\s*:/.test(tokenize(content).code);
         const boundaryScoped =
           (selects.includes("boundary") || updatesBoundary) &&
           selects.every(
             (projection) =>
-              projection === "boundary" || (projection === "id" && updatesBoundary),
+              projection === "boundary" ||
+              (projection === "id" && updatesBoundary),
           );
         if (!boundaryScoped) {
           violations.push(
@@ -456,7 +799,7 @@ function main(): void {
     }
 
     if (
-      accessesTable(content, "locations") &&
+      chains.some((chain) => chain.table === "locations") &&
       !LOCATION_OWNER_ROOTS.some((root) => relative.startsWith(root)) &&
       !LEGACY_LOCATION_READERS.has(relative) &&
       !LOCATION_BOUNDARY_READERS.has(relative)
@@ -468,7 +811,8 @@ function main(): void {
 
     if (
       relative.startsWith("src/core/location/") &&
-      /TerritorialGroup/.test(path.basename(relative))
+      /territorial[-_]?group/i.test(path.posix.basename(relative)) &&
+      !retiredStems.has(relative)
     ) {
       violations.push(
         `${relative}: territorial-group artifact under core/location is forbidden; group ownership belongs to core/territorial.`,
@@ -477,62 +821,90 @@ function main(): void {
   }
 
   for (const gateway of TERRITORIAL_BACKEND_GROUP_GATEWAYS) {
-    if (!fs.existsSync(path.join(ROOT, gateway))) {
+    let stat: fs.Stats | null = null;
+    try {
+      stat = fs.lstatSync(path.join(root, gateway));
+    } catch {
+      stat = null;
+    }
+    if (!stat || !stat.isFile()) {
       violations.push(`${gateway}: authorized territorial backend gateway is missing.`);
     }
   }
 
-  const locationTypesPath = path.join(ROOT, LOCATION_TYPES);
-  if (fs.existsSync(locationTypesPath)) {
-    const locationTypes = fs.readFileSync(locationTypesPath, "utf8");
-    if (/export\s+interface\s+TerritorialGroup\b/.test(locationTypes)) {
-      violations.push(`${LOCATION_TYPES}: TerritorialGroup must not be declared by core/location.`);
+  const locationTypes = byRelative.get(LOCATION_TYPES);
+  if (locationTypes === undefined) {
+    violations.push(`${LOCATION_TYPES}: location contracts file is missing.`);
+  } else {
+    const { code } = tokenize(locationTypes);
+    if (/\b(?:interface|type|enum|class)\s+TerritorialGroup\b/.test(code)) {
+      violations.push(
+        `${LOCATION_TYPES}: TerritorialGroup must not be declared by core/location.`,
+      );
     }
-    if (/export\s+const\s+TERRITORIAL_GROUP_STATUS\b/.test(locationTypes)) {
-      violations.push(`${LOCATION_TYPES}: territorial group status must be owned by core/territorial.`);
+    if (/\b(?:const|let|var|enum)\s+TERRITORIAL_GROUP_STATUS\b/.test(code)) {
+      violations.push(
+        `${LOCATION_TYPES}: territorial group status must be owned by core/territorial.`,
+      );
     }
-    if (!locationTypes.includes("@/core/territorial/contracts")) {
-      violations.push(`${LOCATION_TYPES}: temporary group compatibility types must re-export core/territorial contracts.`);
+    if (
+      !moduleSpecifiers(LOCATION_TYPES, tokenize(locationTypes)).includes(
+        TERRITORIAL_CONTRACTS,
+      )
+    ) {
+      violations.push(
+        `${LOCATION_TYPES}: temporary group compatibility types must re-export core/territorial contracts.`,
+      );
     }
   }
 
-  const locationBarrelPath = path.join(ROOT, LOCATION_BARREL);
-  if (fs.existsSync(locationBarrelPath)) {
-    const locationBarrel = fs.readFileSync(locationBarrelPath, "utf8");
-    if (/TerritorialGroupRepository|createTerritorialGroupRepository/.test(locationBarrel)) {
-      violations.push(`${LOCATION_BARREL}: location public API must not export territorial-group persistence.`);
-    }
+  const locationBarrel = byRelative.get(LOCATION_BARREL);
+  if (locationBarrel === undefined) {
+    violations.push(`${LOCATION_BARREL}: location public API barrel is missing.`);
+  } else if (
+    /\b(?:TerritorialGroupRepository|createTerritorialGroupRepository)\b/.test(
+      tokenize(locationBarrel).code,
+    )
+  ) {
+    violations.push(
+      `${LOCATION_BARREL}: location public API must not export territorial-group persistence.`,
+    );
   }
 
-  const landingServicePath = path.join(ROOT, LANDING_SERVICE);
-  const territorialLandingPath = path.join(ROOT, TERRITORIAL_LANDING_ADAPTER);
-  if (!fs.existsSync(territorialLandingPath)) {
-    violations.push(`${TERRITORIAL_LANDING_ADAPTER}: canonical Landing territorial adapter is missing.`);
+  if (!byRelative.has(TERRITORIAL_LANDING_ADAPTER)) {
+    violations.push(
+      `${TERRITORIAL_LANDING_ADAPTER}: canonical Landing territorial adapter is missing.`,
+    );
   }
-  if (fs.existsSync(landingServicePath)) {
-    const landingService = fs.readFileSync(landingServicePath, "utf8");
-    if (!landingService.includes('./territorialLanding.queries')) {
-      violations.push(`${LANDING_SERVICE}: territorial Landing exports must come from territorialLanding.queries.`);
-    }
+  const landingService = byRelative.get(LANDING_SERVICE);
+  if (landingService === undefined) {
+    violations.push(`${LANDING_SERVICE}: Landing service is missing.`);
+  } else if (
+    !moduleSpecifiers(LANDING_SERVICE, tokenize(landingService)).includes(
+      TERRITORIAL_LANDING_ADAPTER.replace(/\.ts$/, ""),
+    )
+  ) {
+    violations.push(
+      `${LANDING_SERVICE}: territorial Landing exports must come from territorialLanding.queries.`,
+    );
   }
 
   for (const legacyReader of LEGACY_LOCATION_READERS) {
-    const legacyPath = path.join(ROOT, legacyReader);
+    const content = byRelative.get(legacyReader);
     if (
-      !fs.existsSync(legacyPath) ||
-      !accessesTable(fs.readFileSync(legacyPath, "utf8"), "locations")
+      content === undefined ||
+      !findTableChains(content).some((chain) => chain.table === "locations")
     ) {
       console.warn(
         `Territory SSOT warning: ${legacyReader} no longer reads locations directly; remove it from LEGACY_LOCATION_READERS (monotonic allowlist).`,
       );
     }
   }
-
   for (const boundaryReader of LOCATION_BOUNDARY_READERS) {
-    const boundaryPath = path.join(ROOT, boundaryReader);
+    const content = byRelative.get(boundaryReader);
     if (
-      !fs.existsSync(boundaryPath) ||
-      !accessesTable(fs.readFileSync(boundaryPath, "utf8"), "locations")
+      content === undefined ||
+      !findTableChains(content).some((chain) => chain.table === "locations")
     ) {
       console.warn(
         `Territory SSOT warning: ${boundaryReader} no longer accesses locations; remove it from LOCATION_BOUNDARY_READERS.`,
@@ -540,15 +912,22 @@ function main(): void {
     }
   }
 
+  return [...new Set(violations)];
+}
+
+function main(): void {
+  const violations = collectViolations(process.cwd());
   if (violations.length > 0) {
     console.error("Territory SSOT violations:\n");
     for (const violation of violations) console.error(`- ${violation}`);
     process.exit(1);
   }
-
   console.log(
     "Territory SSOT valid: core/location owns structural geography and locations reads (legacy readers allowlisted, monotonic); core/territorial owns groups and visibility orchestration; geospatial owns boundary enrichment only (boundary readers are explicit authority, boundary-scoped); hardened Edge Functions are explicit backend gateways; legacy group repository paths are fully retired.",
   );
 }
 
-main();
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (invokedDirectly) main();

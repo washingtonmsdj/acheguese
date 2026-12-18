@@ -194,7 +194,7 @@
 }
 
 /* Escuro: fundo --territory-ink clareia; texto do Entrar acompanha (onda 175). */
-.dark .ag-guide-account { color: hsl(155 35% 10%) !important; }
+.dark .ag-guide-account { color: hsl(var(--territory-sun-ink)) !important; }
 
 /* Forced-colors: hero nunca esmaecido pela animacao de entrada. */
 @media (forced-colors: active) {

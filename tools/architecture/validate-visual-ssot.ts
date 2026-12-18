@@ -2,14 +2,22 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = process.cwd();
+// Raiz = repo do próprio script (nunca cwd: cwd errado escaneava outra
+// árvore e podia passar verde). Arg opcional só para fixture de teste.
+const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const ROOT = process.argv[2] ? path.resolve(process.argv[2]) : SCRIPT_ROOT;
+if (process.argv.length > 3) {
+  console.error("usage: validate-visual-ssot.ts [fixture-root]");
+  process.exit(2);
+}
 
 const CANONICAL_BRAND_TOKENS = [
-  '--brand-petroleum: 178.636 55% 15.686%; /* #123E3D */',
-  '--brand-solar: 45.629 87.435% 62.549%; /* #F3CB4C */',
-  '--brand-surface: 75 33.333% 97.647%; /* #FAFBF7 */',
-  '--brand-text: 177.143 24.706% 16.667%; /* #203534 */',
+  '--brand-petroleum: 178.636 55% 15.686%;',
+  '--brand-solar: 45.629 87.435% 62.549%;',
+  '--brand-surface: 75 33.333% 97.647%;',
+  '--brand-text: 177.143 24.706% 16.667%;',
   '--brand-text-secondary: 156.667 8.491% 38%;',
 ] as const;
 
@@ -193,35 +201,46 @@ const BUSINESS_SEMANTIC_TOKEN_FILES = [
   'src/modules/business/dashboard/pages/BusinessSettingsPage.tsx',
 ] as const;
 
-const LEGACY_BUSINESS_PALETTE_RE =
-  /\b(?:text|bg|border|ring)-(?:emerald|green|amber|sky|blue|cyan|purple|pink|indigo)-\d+(?:\/\d+)?\b/;
-const LEGACY_BUSINESS_PRIMITIVE_RE =
-  /var\(--(?:primary|primary-foreground|secondary|secondary-foreground|card|border|foreground|muted|muted-foreground)\)/;
-const LEGACY_BUSINESS_GENERIC_UTILITY_RE =
-  /\b(?:text|bg|border|ring)-(?:primary|secondary|border)(?:\/(?:\[[^\]]+\]|\d+))?(?![-\w])/;
+const PALETTE_PREFIX =
+  "(?:text|bg|border|ring|outline|fill|stroke|divide|from|via|to|placeholder|caret|accent|decoration|shadow|ring-offset|border-[xytrblse]|divide-[xy])";
+const SHADE = "(?:\\d{2,3}|\\[\\d+\\])";
+const OPACITY = "(?:\\/(?:\\d{1,3}|\\[[^\\]]+\\]))?";
+const paletteRe = (colors: string) =>
+  new RegExp(`\\b${PALETTE_PREFIX}-(?:${colors})-${SHADE}${OPACITY}!?(?![-\\w])`);
 
-const LEGACY_FONT_RE = /(?:DM Sans|Space Grotesk|Manrope|Bricolage Grotesque)/;
-const RAW_RUNTIME_COLOR_RE = /(?:#[0-9a-fA-F]{3,8}\b|\brgba?\s*\()/;
-const NON_SEMANTIC_STATUS_COLOR_RE = /\b(?:text|bg|border)-(?:blue|cyan|teal|emerald|green|lime|rose|red|amber|yellow|slate|gray)-\d{2,3}(?:\/\d+)?\b/;
-const NON_SEMANTIC_PALETTE_COLOR_RE = /\b(?:text|bg|border|from|via|to)-(?:orange|emerald|green|lime|rose|red|pink|sky|cyan|violet|purple|amber|yellow|teal|blue)-\d{2,3}(?:\/\d+)?\b/;
-const BUSINESS_DIRECT_BRAND_PRIMITIVE_RE = /var\(--brand-[a-z0-9-]+\)/;
-const BUSINESS_EXTRABOLD_RE = /(?:font-weight\s*:\s*800\b|\bfont-extrabold\b|\bfont-\[800\]\b)/;
-const DIRECT_RUNTIME_FONT_RE = /\b(?:Arial|Helvetica),?\s*(?:sans-serif)?\b/;
-const SEMANTIC_STATUS_RUNTIME_FILES = new Set([
-  'src/modules/profile/pages/ContaSegurancaPage.tsx',
-  'src/app/pages/PrivacySettingsPage.tsx',
-  'src/app/pages/EmailLogsPage.tsx',
-  'src/app/pages/OfflineSettingsPage.tsx',
-  'src/app/pages/TermosPage.tsx',
-  'src/app/pages/DPOContactPage.tsx',
-]);
+const LEGACY_BUSINESS_PALETTE_RE = paletteRe(
+  "emerald|green|amber|sky|blue|cyan|purple|pink|indigo",
+);
+const LEGACY_BUSINESS_PRIMITIVE_RE =
+  /var\(\s*--(?:primary|primary-foreground|secondary|secondary-foreground|card|border|foreground|muted|muted-foreground)\s*(?:,[^)]*)?\)/i;
+const LEGACY_BUSINESS_GENERIC_UTILITY_RE = new RegExp(
+  `\\b${PALETTE_PREFIX}-(?:primary|secondary|border)${OPACITY}!?(?![-\\w])`,
+);
+
+const LEGACY_FONT_RE =
+  /\b(?:DM[\s_-]*Sans|Space[\s_-]*Grotesk|Manrope|Bricolage[\s_-]*Grotesque)\b/i;
+// Cor crua: hex válido (3/4/6/8), função de cor com argumento numérico
+// (hsl(var(--token)) é semântico e passa), color-mix com cor crua e
+// cor nomeada em propriedade de cor.
+const RAW_RUNTIME_COLOR_RE =
+  /(?:#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\s*\(\s*[\d.]|\bcolor-mix\s*\([^)]*(?:#|\b(?:rgba?|hsla?)\s*\(\s*[\d.]|\b(?:red|blue|green|white|black|orange|purple|pink|yellow|brown|cyan|magenta|teal|navy|gold|crimson|violet|indigo)\b)|(?:^|[;{,\s"'])(?:color|background-color|border-color|outline-color|text-decoration-color|fill|stroke|backgroundColor|borderColor|outlineColor)\s*:\s*['"]?(?:red|blue|green|white|black|gray|grey|orange|purple|pink|yellow|brown|cyan|magenta|lime|teal|navy|maroon|olive|aqua|fuchsia|silver|gold|beige|ivory|coral|salmon|khaki|lavender|turquoise|violet|indigo|crimson)\b)/;
+const NON_SEMANTIC_STATUS_COLOR_RE = paletteRe(
+  "blue|cyan|teal|emerald|green|lime|rose|red|amber|yellow|slate|gray|zinc|neutral|stone|indigo|violet|purple|pink|orange|sky",
+);
+const BUSINESS_DIRECT_BRAND_PRIMITIVE_RE = /var\(\s*--brand-[a-z0-9-]+\s*(?:,[^)]*)?\)/i;
+const BUSINESS_EXTRABOLD_RE =
+  /(?:font-weight\s*:\s*(?:800|900|1000)\b|fontWeight\s*:\s*['"]?(?:800|900|1000)\b|\bfont-(?:extrabold|black)\b|\bfont-\[(?:800|900|1000)\]\b)/;
+const DIRECT_RUNTIME_FONT_RE =
+  /(?:font-family|fontFamily)\s*:\s*['"]?\s*(?!var\(|Plus Jakarta Sans)['"]?[A-Za-z][\w -]*['"]?\s*(?:,|;|\})/;
 const ACTIVE_VISUAL_COMPOSITION_FILES = [
   'src/app/routes/sections/AppLayoutRoutes.tsx',
   'src/app/components/AppLayoutSidebar.tsx',
 ] as const;
 const ACTIVE_LAZY_IMPORTS_FILE = 'src/app/routes/activeLazyImports.ts';
-const CSS_FONT_WEIGHT_RE = /font-weight\s*:\s*(\d{3})\b/g;
-const ARBITRARY_TAILWIND_WEIGHT_RE = /font-\[(\d{3})\]/g;
+const CSS_FONT_WEIGHT_RE = /(?:font-weight|fontWeight)\s*:\s*['"]?(\d{2,4})\b/g;
+const ARBITRARY_TAILWIND_WEIGHT_RE = /font-\[(\d{2,4})\]/g;
+const NAMED_WEIGHT_RE = /\bfont-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)\b/g;
+const NAMED_WEIGHTS: Record<string, string> = { thin: '100', extralight: '200', light: '300', normal: '400', medium: '500', semibold: '600', bold: '700', extrabold: '800', black: '900' };
 const APPROVED_FONT_WEIGHTS = new Set(['400', '500', '600', '700', '800']);
 
 const EMAIL_BRAND_HEX = new Set([
@@ -235,49 +254,217 @@ const EMAIL_BRAND_HEX = new Set([
   '#F6F8F3',
 ]);
 
-function readRequired(relative: string, violations: string[]): string {
-  const absolute = path.join(ROOT, relative);
-  if (!fs.existsSync(absolute)) {
-    violations.push(`${relative}: required visual identity owner/consumer is missing.`);
-    return '';
+// Normalização fail-closed: comentário não satisfaz token nem esconde
+// violação; escape unicode/hex e concatenação de literais são resolvidos
+// antes de qualquer regex (grafia equivalente não escapa).
+function stripComments(content: string): string {
+  let out = "";
+  let quote: string | null = null;
+  for (let i = 0; i < content.length; i += 1) {
+    const ch = content[i];
+    const next = content[i + 1] ?? "";
+    if (quote) {
+      out += ch;
+      if (ch === "\\") { out += next; i += 1; }
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; out += ch; continue; }
+    if (ch === "/" && next === "*") {
+      const end = content.indexOf("*/", i + 2);
+      const stop = end === -1 ? content.length : end + 2;
+      out += content.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop - 1;
+      continue;
+    }
+    if (ch === "<" && content.startsWith("<!--", i)) {
+      const end = content.indexOf("-->", i + 4);
+      const stop = end === -1 ? content.length : end + 3;
+      out += content.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop - 1;
+      continue;
+    }
+    if (ch === "/" && next === "/" && !out.trimEnd().endsWith(":")) {
+      const end = content.indexOf("\n", i);
+      const stop = end === -1 ? content.length : end;
+      out += " ".repeat(stop - i);
+      i = stop - 1;
+      continue;
+    }
+    out += ch;
   }
-  return fs.readFileSync(absolute, 'utf8');
+  return out;
 }
 
-function resolveActiveImport(specifier: string, violations: string[]): string | null {
-  if (!specifier.startsWith('@/')) return null;
-  const base = path.join(ROOT, 'src', specifier.slice(2));
+function normalize(content: string): string {
+  let out = stripComments(content)
+    .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_m, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_m, hex) => String.fromCharCode(parseInt(hex, 16)));
+  const concat =
+    /(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*\+\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3/g;
+  for (let prev = ""; prev !== out; ) {
+    prev = out;
+    out = out
+      .replace(concat, "$1$2$4$1")
+      .replace(/\$\{\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*\}/g, "$2");
+  }
+  return out;
+}
+
+function readRequired(relative: string, violations: string[]): string {
+  const absolute = path.join(ROOT, relative);
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(absolute);
+  } catch {
+    violations.push(`${relative}: required visual identity owner/consumer is missing.`);
+    return "";
+  }
+  // Symlink/não-regular não é o arquivo canônico: erro ≠ vazio.
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    violations.push(`${relative}: required visual identity file is not a regular file.`);
+    return "";
+  }
+  try {
+    return normalize(fs.readFileSync(absolute, "utf8"));
+  } catch (error) {
+    violations.push(`${relative}: unreadable (${(error as Error).message}).`);
+    return "";
+  }
+}
+
+function validateRegistry(
+  name: string,
+  entries: readonly string[],
+  violations: string[],
+): void {
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (seen.has(entry)) violations.push(`${name}: duplicate entry ${entry}.`);
+    seen.add(entry);
+    if (
+      entry.startsWith("/") ||
+      entry.includes("\\") ||
+      entry.split("/").includes("..") ||
+      entry !== path.posix.normalize(entry)
+    ) {
+      violations.push(`${name}: non-canonical path ${entry}.`);
+    }
+  }
+  if (entries.length === 0) violations.push(`${name}: registry is empty.`);
+}
+
+// Token canônico tem de ser declaração real (não comentário) exatamente
+// uma vez fora de .dark, com o valor canônico: override posterior com
+// outro valor não passa só porque a string canônica existe no arquivo.
+function validateBrandDeclarations(indexCss: string, violations: string[]): void {
+  let outsideDark = indexCss;
+  const dark = /\.dark\s*\{/.exec(indexCss);
+  if (dark) {
+    let depth = 0;
+    let i = dark.index + dark[0].length - 1;
+    for (; i < indexCss.length; i += 1) {
+      if (indexCss[i] === "{") depth += 1;
+      else if (indexCss[i] === "}" && (depth -= 1) === 0) break;
+    }
+    outsideDark =
+      indexCss.slice(0, dark.index) + " " + indexCss.slice(Math.min(i + 1, indexCss.length));
+  }
+  for (const token of CANONICAL_BRAND_TOKENS) {
+    const prop = token.slice(0, token.indexOf(":"));
+    const decls = [...outsideDark.matchAll(new RegExp(`${prop}\\s*:\\s*([^;]+);`, "g"))];
+    if (decls.length !== 1 || `${prop}: ${decls[0][1].trim()};` !== token) {
+      violations.push(
+        `src/index.css: canonical brand declaration ${token} must appear exactly once outside .dark with the canonical value (found ${decls.length}).`,
+      );
+    }
+  }
+}
+
+const RESOLVE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js", ".mts", ".cts", ".mjs", ".cjs", ".css"];
+
+function resolveActiveImport(
+  specifier: string,
+  violations: string[],
+): string | null {
+  let base: string;
+  if (specifier.startsWith("@/")) base = path.join(ROOT, "src", specifier.slice(2));
+  else if (specifier.startsWith("./") || specifier.startsWith("../")) {
+    base = path.resolve(ROOT, path.dirname(ACTIVE_LAZY_IMPORTS_FILE), specifier);
+  } else {
+    violations.push(
+      `${ACTIVE_LAZY_IMPORTS_FILE}: active lazy import ${specifier} is not a local @/ or relative specifier.`,
+    );
+    return null;
+  }
+  const clean = base.replace(/\.(?:tsx?|jsx?|mts|cts|mjs|cjs|css)$/, "");
   const candidates = [
-    `${base}.tsx`,
-    `${base}.ts`,
-    path.join(base, 'index.tsx'),
-    path.join(base, 'index.ts'),
+    base,
+    ...RESOLVE_EXTENSIONS.map((ext) => `${clean}${ext}`),
+    ...RESOLVE_EXTENSIONS.map((ext) => path.join(clean, `index${ext}`)),
   ];
-  const resolved = candidates.find((candidate) => fs.existsSync(candidate));
+  const resolved = candidates.find((candidate) => {
+    try {
+      const stat = fs.lstatSync(candidate);
+      return stat.isFile() && !stat.isSymbolicLink();
+    } catch {
+      return false;
+    }
+  });
   if (!resolved) {
     violations.push(
       `${ACTIVE_LAZY_IMPORTS_FILE}: active lazy import ${specifier} could not be resolved by the visual SSOT gate.`,
     );
     return null;
   }
-  return path.relative(ROOT, resolved).split(path.sep).join('/');
+  const relative = path.relative(ROOT, resolved).split(path.sep).join("/");
+  if (relative.startsWith("../")) {
+    violations.push(
+      `${ACTIVE_LAZY_IMPORTS_FILE}: active lazy import ${specifier} escapes the repository root.`,
+    );
+    return null;
+  }
+  return relative;
 }
 
 function getActiveVisualRootFiles(violations: string[]): string[] {
   const source = readRequired(ACTIVE_LAZY_IMPORTS_FILE, violations);
   const roots = new Set<string>(ACTIVE_VISUAL_COMPOSITION_FILES);
-  const importRe = /import\(["'](@\/[^"']+)["']\)/g;
-
-  for (const match of source.matchAll(importRe)) {
-    const resolved = resolveActiveImport(match[1], violations);
-    if (resolved?.endsWith('.tsx')) roots.add(resolved);
+  // Todo import() tem de ser literal local resolvível: template já
+  // normalizado, relativo incluído, não-literal reprova (não some do grafo).
+  for (const match of source.matchAll(/\bimport\s*\(\s*([^)]*?)\)/g)) {
+    const arg = match[1].trim();
+    const literal = /^(['"`])([^'"`]+)\1$/.exec(arg);
+    if (!literal) {
+      violations.push(
+        `${ACTIVE_LAZY_IMPORTS_FILE}: non-literal active lazy import (${arg.slice(0, 60)}) cannot be audited by the visual SSOT gate.`,
+      );
+      continue;
+    }
+    const resolved = resolveActiveImport(literal[2], violations);
+    if (resolved) roots.add(resolved);
   }
-
+  if (roots.size <= ACTIVE_VISUAL_COMPOSITION_FILES.length) {
+    violations.push(`${ACTIVE_LAZY_IMPORTS_FILE}: no active lazy import roots discovered.`);
+  }
   return [...roots].sort();
 }
 
 function findHexColors(content: string): string[] {
-  return Array.from(content.matchAll(/#[0-9a-fA-F]{6}\b/g), (match) => match[0]);
+  return Array.from(
+    content.matchAll(/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b/g),
+    (match) => match[0],
+  );
+}
+
+function isCanonicalEmailHex(color: string): boolean {
+  const hex = color.slice(1).toUpperCase();
+  const expanded =
+    hex.length === 3 || hex.length === 4
+      ? hex.slice(0, 3).split("").map((c) => c + c).join("")
+      : hex.slice(0, 6);
+  return EMAIL_BRAND_HEX.has(`#${expanded}`);
 }
 
 function requireIncludes(
@@ -298,24 +485,42 @@ function validateApprovedFontWeights(
   content: string,
   violations: string[],
 ): void {
+  const weights: string[] = [];
   for (const regex of [CSS_FONT_WEIGHT_RE, ARBITRARY_TAILWIND_WEIGHT_RE]) {
     regex.lastIndex = 0;
-    for (const match of content.matchAll(regex)) {
-      const weight = match[1];
-      if (!APPROVED_FONT_WEIGHTS.has(weight)) {
-        violations.push(
-          `${relative}: unsupported font weight ${weight}; approved loaded weights are 400, 500, 600, 700 and 800.`,
-        );
-      }
+    for (const match of content.matchAll(regex)) weights.push(match[1]);
+  }
+  NAMED_WEIGHT_RE.lastIndex = 0;
+  for (const match of content.matchAll(NAMED_WEIGHT_RE)) {
+    weights.push(NAMED_WEIGHTS[match[1]]);
+  }
+  for (const match of content.matchAll(
+    /font-variation-settings\s*:\s*["']wght["']\s+(\d{2,4})/g,
+  )) {
+    weights.push(match[1]);
+  }
+  for (const weight of weights) {
+    if (!APPROVED_FONT_WEIGHTS.has(weight)) {
+      violations.push(
+        `${relative}: unsupported font weight ${weight}; approved loaded weights are 400, 500, 600, 700 and 800.`,
+      );
     }
   }
 }
 
 function main(): void {
   const violations: string[] = [];
+  try {
+    if (!fs.statSync(ROOT).isDirectory()) throw new Error("not a directory");
+  } catch {
+    console.error(`Visual identity SSOT root is not a readable directory: ${ROOT}`);
+    process.exit(1);
+  }
+  validateRegistry('MIGRATED_RUNTIME_FILES', MIGRATED_RUNTIME_FILES, violations);
+  validateRegistry('BUSINESS_SEMANTIC_TOKEN_FILES', BUSINESS_SEMANTIC_TOKEN_FILES, violations);
 
   const indexCss = readRequired('src/index.css', violations);
-  requireIncludes('src/index.css', indexCss, CANONICAL_BRAND_TOKENS, violations);
+  validateBrandDeclarations(indexCss, violations);
   requireIncludes(
     'src/index.css',
     indexCss,
@@ -418,10 +623,7 @@ function main(): void {
         `${relative}: generic primary/secondary/border utility found in active Business management; consume territory/business tokens.`,
       );
     }
-    if (
-      relative.endsWith('.css') &&
-      LEGACY_BUSINESS_PRIMITIVE_RE.test(content)
-    ) {
+    if (LEGACY_BUSINESS_PRIMITIVE_RE.test(content)) {
       violations.push(
         `${relative}: generic visual primitive found; consume territory/business semantic tokens instead.`,
       );
@@ -462,25 +664,9 @@ function main(): void {
     if (LEGACY_FONT_RE.test(content)) {
       violations.push(`${relative}: legacy font found after Plus Jakarta Sans migration.`);
     }
-    if (
-      (isBusinessManagementSurface ||
-        SEMANTIC_STATUS_RUNTIME_FILES.has(relative)) &&
-      NON_SEMANTIC_STATUS_COLOR_RE.test(content)
-    ) {
+    if (NON_SEMANTIC_STATUS_COLOR_RE.test(content)) {
       violations.push(
         `${relative}: non-semantic status color found; use success, warning, destructive, info or muted tokens.`,
-      );
-    }
-    if (
-      (
-        relative === 'src/core/business/pages/CategoryBusinessPage.tsx' ||
-        relative === 'src/core/business/config/categoryFilters.ts' ||
-        relative === 'src/app/features/business-landing/utils/landing.constants.ts'
-      ) &&
-      NON_SEMANTIC_PALETTE_COLOR_RE.test(content)
-    ) {
-      violations.push(
-        `${relative}: direct Tailwind palette color found in Business category surface; use canonical semantic/territory tokens.`,
       );
     }
     if (
@@ -520,11 +706,17 @@ function main(): void {
     violations,
   );
   for (const color of findHexColors(authEmail)) {
-    if (!EMAIL_BRAND_HEX.has(color.toUpperCase())) {
+    if (!isCanonicalEmailHex(color)) {
       violations.push(
         `supabase/templates/confirmation.html: non-canonical email color ${color}.`,
       );
     }
+  }
+
+  if (/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\s*\(\s*[\d.]/.test(authEmail)) {
+    violations.push(
+      'supabase/templates/confirmation.html: raw color function found; use the canonical brand hex palette.',
+    );
   }
 
   const emailService = readRequired(
@@ -545,7 +737,7 @@ function main(): void {
     violations,
   );
   for (const color of findHexColors(emailService)) {
-    if (!EMAIL_BRAND_HEX.has(color.toUpperCase())) {
+    if (!isCanonicalEmailHex(color)) {
       violations.push(
         `src/core/notifications/services/EmailService.ts: non-canonical email color ${color}.`,
       );

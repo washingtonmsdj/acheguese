@@ -37,11 +37,11 @@ function fixture(files: Record<string, string>): string {
 }
 
 function runValidator(cwd: string) {
-  const result = spawnSync(process.execPath, [TSX_CLI, VALIDATOR], {
-    cwd,
-    encoding: "utf8",
-    timeout: 30_000,
-  });
+  const result = spawnSync(
+    process.execPath,
+    [TSX_CLI, VALIDATOR, `--root=${cwd}`],
+    { cwd, encoding: "utf8", timeout: 30_000 },
+  );
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
 

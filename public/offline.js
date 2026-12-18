@@ -46,10 +46,10 @@
     }
   });
 
-  const DEFAULT_CONTACTS = {
-    portaria: '(27) 3333-4444',
-    sindico: '(27) 9999-8888',
-  };
+  // Sem contato salvo não há número: nunca exibir telefone de exemplo
+  // como se fosse da portaria/síndico do usuário. Os literais abaixo
+  // espelham src/shared/offline/criticalData.ts (conferidos em teste).
+  const CRITICAL_CACHE_NAME = 'acheguese-critical-v1';
 
   function textValue(value, fallback = '') {
     return typeof value === 'string' && value.trim() ? value.trim() : fallback;
@@ -59,14 +59,17 @@
     const element = document.getElementById(id);
     if (!element) return;
 
-    element.textContent = value;
     const digits = value.replace(/\D/g, '');
-    if (digits) {
-      element.setAttribute(
+    if (!digits) {
+      element.textContent = 'Não informado';
+      element.removeAttribute('href');
+      return;
+    }
+    element.textContent = value;
+    element.setAttribute(
         'href',
         digits.startsWith('55') ? `tel:+${digits}` : `tel:+55${digits}`,
       );
-    }
   }
 
   // A região aria-live só é reescrita quando o estado muda: o intervalo de
@@ -135,21 +138,21 @@
   }
 
   async function loadCriticalData() {
-    setPhone('portaria-phone', DEFAULT_CONTACTS.portaria);
-    setPhone('sindico-phone', DEFAULT_CONTACTS.sindico);
+    setPhone('portaria-phone', '');
+    setPhone('sindico-phone', '');
 
-    if (!('caches' in window)) {
+    if (!('caches' in window) || !(await caches.has(CRITICAL_CACHE_NAME))) {
       return;
     }
 
     try {
-      const cache = await caches.open('localconnect-critical-v1');
+      const cache = await caches.open(CRITICAL_CACHE_NAME);
       const contactsResponse = await cache.match('/offline-data/emergency-contacts');
 
       if (contactsResponse) {
         const contacts = await contactsResponse.json();
-        setPhone('portaria-phone', textValue(contacts?.portaria, DEFAULT_CONTACTS.portaria));
-        setPhone('sindico-phone', textValue(contacts?.sindico, DEFAULT_CONTACTS.sindico));
+        setPhone('portaria-phone', textValue(contacts?.portaria));
+        setPhone('sindico-phone', textValue(contacts?.sindico));
       }
 
       const alertsResponse = await cache.match('/offline-data/important-alerts');

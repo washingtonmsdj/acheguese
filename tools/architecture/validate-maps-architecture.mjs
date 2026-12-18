@@ -3,10 +3,13 @@
 /**
  * Script de Validação de Arquitetura de Maps
  *
- * Valida:
- * 1. Lint do módulo maps (0 violações esperadas)
- * 2. Testes do módulo maps (100% passando)
- * 3. Fixtures negativos: cada violação intencional deve disparar a regra Maps esperada
+ * Valida (fail-closed, sem verde falso):
+ * 1. Lint do módulo maps: 0 erros E 0 warnings (--max-warnings=0), em todas
+ *    as extensões executáveis (.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs)
+ * 2. Testes do módulo maps: resumo do Vitest presente, >0 testes, todos
+ *    passando — skipped/todo/failed ou resumo ausente/inconsistente reprova
+ * 3. Fixtures negativos: cada violação intencional deve disparar a regra Maps
+ *    esperada como erro (severity 2), sem erro fatal de parse/config
  */
 
 import { execFileSync } from 'node:child_process';
@@ -42,13 +45,89 @@ function decodeCommandOutput(value) {
   return typeof value === 'string' ? value : value.toString('utf-8');
 }
 
-function runCommand(args, description) {
+export const MAPS_LINT_EXTENSIONS = [
+  'ts',
+  'tsx',
+  'mts',
+  'cts',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+];
+
+export const MAPS_LINT_TARGETS = ['src/core/maps', 'src/integrations/maps'].map(
+  (dir) => `${dir}/**/*.{${MAPS_LINT_EXTENSIONS.join(',')}}`,
+);
+
+export function buildMapsLintArgs(eslintCliPath) {
+  return [
+    eslintCliPath,
+    ...MAPS_LINT_TARGETS,
+    '--config',
+    'eslint.config.js',
+    // Warning de regra maps/* também é violação: sem isto o ESLint sai 0.
+    '--max-warnings=0',
+  ];
+}
+
+const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
+
+export function parseVitestTestSummary(output) {
+  if (typeof output !== 'string') return null;
+  const clean = output.replace(ANSI_PATTERN, '');
+  const matches = [...clean.matchAll(/^\s*Tests\s+(.+?)\s*\((\d+)\)\s*$/gm)];
+  if (matches.length === 0) return null;
+  const [, breakdown, totalRaw] = matches[matches.length - 1];
+  const summary = { passed: 0, failed: 0, skipped: 0, todo: 0, total: Number(totalRaw) };
+  for (const part of breakdown.split('|')) {
+    const partMatch = part.trim().match(/^(\d+)\s+(passed|failed|skipped|todo)$/);
+    if (!partMatch) return null;
+    summary[partMatch[2]] = Number(partMatch[1]);
+  }
+  const counted = summary.passed + summary.failed + summary.skipped + summary.todo;
+  if (counted !== summary.total) return null;
+  return summary;
+}
+
+export function isVitestSummaryPassing(summary) {
+  return Boolean(
+    summary &&
+      summary.total > 0 &&
+      summary.passed === summary.total &&
+      summary.failed === 0 &&
+      summary.skipped === 0 &&
+      summary.todo === 0,
+  );
+}
+
+export function evaluateFixtureReport(report, expectedRule) {
+  if (!Array.isArray(report) || report.length === 0) {
+    return { detected: false, actualRules: [], fatal: true };
+  }
+  const messages = report.flatMap((entry) => entry?.messages ?? []);
+  const fatal = messages.some((message) => message?.fatal);
+  const detectedMessage = messages.find(
+    (message) => message?.ruleId === expectedRule && message?.severity === 2,
+  );
+  return {
+    // Erro fatal (parse/config) não prova detecção da regra.
+    detected: Boolean(detectedMessage) && !fatal,
+    message: detectedMessage?.message,
+    actualRules: [...new Set(messages.map((m) => m?.ruleId).filter(Boolean))],
+    fatal,
+  };
+}
+
+function runCommand(args, description, timeoutMs) {
   try {
     log(`▶ ${description}...`, 'blue');
     const output = execFileSync(process.execPath, args, {
       cwd: repositoryRoot,
       encoding: 'utf-8',
       stdio: 'pipe',
+      timeout: timeoutMs,
+      windowsHide: true,
     });
     log(`✅ ${description} - SUCESSO`, 'green');
     return { success: true, output };
@@ -73,6 +152,10 @@ function validateIntentionalViolation({ fixture, virtualFilename, expectedRule }
   }
 
   const source = readFileSync(fixturePath, 'utf-8');
+  if (source.trim().length === 0) {
+    log(`❌ ${description} - fixture vazio: ${fixture}`, 'red');
+    return false;
+  }
 
   try {
     log(`▶ ${description}...`, 'blue');
@@ -114,20 +197,21 @@ function validateIntentionalViolation({ fixture, virtualFilename, expectedRule }
       return false;
     }
 
-    const messages = report.flatMap((entry) => entry.messages ?? []);
-    const detected = messages.find((message) => message.ruleId === expectedRule);
+    const evaluation = evaluateFixtureReport(report, expectedRule);
 
-    if (!detected) {
-      const actualRules = [...new Set(messages.map((message) => message.ruleId).filter(Boolean))];
-      log(`❌ ${description} - regra esperada não detectada`, 'red');
-      log(`  Esperada: ${expectedRule}`, 'yellow');
-      log(`  Observadas: ${actualRules.join(', ') || '(nenhuma regra identificada)'}`, 'yellow');
+    if (!evaluation.detected) {
+      log(`❌ ${description} - regra esperada não detectada como erro`, 'red');
+      log(`  Esperada: ${expectedRule} (severity 2, sem erro fatal)`, 'yellow');
+      log(
+        `  Observadas: ${evaluation.actualRules.join(', ') || '(nenhuma regra identificada)'}${evaluation.fatal ? ' + erro fatal' : ''}`,
+        'yellow',
+      );
       if (stderr) console.error(stderr);
       return false;
     }
 
     log(`✅ ${description} - SUCESSO`, 'green');
-    log(`  ✅ ${expectedRule}: ${detected.message}`, 'green');
+    log(`  ✅ ${expectedRule}: ${evaluation.message}`, 'green');
     return true;
   }
 }
@@ -148,16 +232,9 @@ function main() {
   section('1. LINT DO MÓDULO MAPS');
 
   const lintResult = runCommand(
-    [
-      eslintCli,
-      'src/core/maps',
-      'src/integrations/maps',
-      '--ext',
-      '.ts,.tsx',
-      '--config',
-      'eslint.config.js',
-    ],
+    buildMapsLintArgs(eslintCli),
     'Validando código do módulo maps',
+    300000,
   );
 
   results.lint = lintResult.success;
@@ -176,16 +253,23 @@ function main() {
   const testResult = runCommand(
     [vitestCli, '--run', 'src/core/maps', '--pool=threads', '--maxWorkers=1'],
     'Executando testes do módulo maps',
+    600000,
   );
 
-  results.tests = testResult.success;
+  // Exit 0 do Vitest não basta: skipped/todo, zero testes ou resumo
+  // ausente/inconsistente são verde falso e reprovam.
+  const summary = parseVitestTestSummary(testResult.output);
+  results.tests = testResult.success && isVitestSummaryPassing(summary);
 
-  if (testResult.success) {
-    const match = testResult.output.match(/Tests\s+(\d+)\s+passed\s+\((\d+)\)/);
-    if (match) {
-      log(`\n📊 Testes: ${match[1]}/${match[2]} passando (100%)`, 'green');
-    }
+  if (results.tests) {
+    log(`\n📊 Testes: ${summary.passed}/${summary.total} passando (100%)`, 'green');
   } else {
+    if (testResult.success) {
+      log(
+        `\n❌ Resumo de testes não comprova 100%: ${summary ? JSON.stringify(summary) : '(resumo ausente/inconsistente)'}`,
+        'red',
+      );
+    }
     log('\n📋 Output dos testes:', 'yellow');
     console.log(testResult.output);
   }
@@ -250,4 +334,8 @@ function main() {
   process.exit(1);
 }
 
-main();
+const isDirectRun =
+  process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  main();
+}

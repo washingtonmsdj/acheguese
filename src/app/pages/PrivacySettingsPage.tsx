@@ -195,7 +195,7 @@ function QueryErrorState({ message, onRetry }: { message: string; onRetry: () =>
           <button
             type="button"
             onClick={onRetry}
-            className="mt-2 inline-flex min-h-9 items-center gap-2 font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            className="mt-2 inline-flex min-h-9 items-center gap-2 font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Tentar novamente
