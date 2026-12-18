@@ -41,6 +41,7 @@ import {
   normalizeBusinessCategoryId,
 } from "@/shared/taxonomy/businessCategories";
 import { MEDIA_IMAGE_SOURCE_MIME_TYPES, MEDIA_PRESET_CLIENT_CONFIG } from "@/core/media/config/mediaPresets";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 
 export default function EditarEmpresaPage() {
   const navigate = useNavigate();
@@ -66,9 +67,13 @@ export default function EditarEmpresaPage() {
     ++capaUploadSequenceRef.current;
   }, [businessId]);
 
-  // Estados para preview de imagens
+  // Estados para preview de imagens: guardam a referência canônica
+  // (storage://media-assets/…) que o formulário salva; a exibição resolve
+  // a fonte pública via SSOT, nunca usa a referência crua como src.
   const [logoPreview, setLogoPreview] = useState<string>("");
   const [capaPreview, setCapaPreview] = useState<string>("");
+  const logoPreviewSource = resolveMediaAssetSource(logoPreview) ?? "";
+  const capaPreviewSource = resolveMediaAssetSource(capaPreview) ?? "";
 
   const { updateBusiness, isLoading: saving } = useBusinessEdit({
     onSuccess: () => {
@@ -105,10 +110,13 @@ export default function EditarEmpresaPage() {
       formas_pagamento: [],
       especialidades: [],
       facilidades: [],
-      modos_atendimento: ["presencial"],
+      modos_atendimento: [],
     },
   });
 
+  // Todo setValue de campo precisa de shouldDirty: sem ele o RHF não
+  // atualiza isDirty e um refetch da mesma empresa re-hidrata o formulário,
+  // apagando a edição em andamento (shouldHydrateBusinessEditForm).
   const formDirty = form.formState.isDirty;
 
   // Toda edição passa por aqui: setValue sem shouldDirty não marca o form
@@ -167,7 +175,7 @@ export default function EditarEmpresaPage() {
       formas_pagamento: business.formas_pagamento || [],
       especialidades: business.especialidades || [],
       facilidades: business.facilidades || [],
-      modos_atendimento: business.modos_atendimento || ["presencial"],
+      modos_atendimento: business.modos_atendimento || [],
       latitude: business.address?.latitude,
       longitude: business.address?.longitude,
     });
@@ -189,7 +197,7 @@ export default function EditarEmpresaPage() {
   };
 
   const handleNextStep2 = () => {
-    form.trigger(["phone", "whatsapp", "email", "address"]).then((isValid) => {
+    form.trigger(["phone", "whatsapp", "email", "address", "latitude", "longitude", "modos_atendimento"]).then((isValid) => {
       if (isValid) setCurrentStep(3);
     });
   };
@@ -261,6 +269,19 @@ export default function EditarEmpresaPage() {
     }
   };
 
+  // Erro de validação nunca é silencioso: volta ao passo do primeiro campo
+  // inválido (o erro é renderizado junto ao campo) e avisa o gestor.
+  const handleInvalidSave = (errors: Record<string, unknown>) => {
+    const stepByField: Record<string, number> = {
+      name: 1, description: 1, category: 1, logo_url: 1,
+      phone: 2, whatsapp: 2, email: 2, address: 2,
+      latitude: 2, longitude: 2, modos_atendimento: 2,
+    };
+    const firstField = Object.keys(errors)[0];
+    setCurrentStep(stepByField[firstField] ?? 3);
+    toast.error("Revise os campos destacados antes de salvar.");
+  };
+
   const doSave = form.handleSubmit(async (data) => {
     if (!businessId) return;
     if (pendingMediaUploadsRef.current > 0) {
@@ -302,7 +323,7 @@ export default function EditarEmpresaPage() {
       }
       throw error;
     }
-  });
+  }, handleInvalidSave);
 
   const { triggerSave: triggerSlugGuardedSave, confirmProps: slugConfirmProps } =
     useBusinessSlugSaveGuard({
@@ -354,7 +375,7 @@ export default function EditarEmpresaPage() {
                 onCategoryChange={(value) =>
                   setField("category", value as BusinessCategory)
                 }
-                logoPreview={logoPreview}
+                logoPreview={logoPreviewSource}
                 logoRef={logoRef}
                 onLogoChange={handleLogoChange}
                 uploading={uploading || pendingMediaUploads > 0}
@@ -400,7 +421,7 @@ export default function EditarEmpresaPage() {
             <>
               <ExtrasStep
                 category={form.watch("category")}
-                capaPreview={capaPreview}
+                capaPreview={capaPreviewSource}
                 capaRef={capaRef}
                 onCapaChange={handleCapaChange}
                 uploading={uploading}
@@ -421,6 +442,7 @@ export default function EditarEmpresaPage() {
                 onFacilidadesChange={facilidadesText.onChange}
                 onFacilidadesBlur={facilidadesText.onBlur}
                 saving={saving || pendingMediaUploads > 0}
+                errors={getErrors()}
                 onBack={() => setCurrentStep(2)}
                 onSave={handleSave}
               />
@@ -455,11 +477,11 @@ export default function EditarEmpresaPage() {
             </div>
             <div className="business-edit-preview__card">
               <div className="business-edit-preview__cover">
-                {capaPreview ? <img src={capaPreview} alt="" /> : null}
+                {capaPreviewSource ? <img src={capaPreviewSource} alt="" /> : null}
               </div>
               <div className="business-edit-preview__body">
                 <span className="business-edit-preview__avatar">
-                  {logoPreview ? <img src={logoPreview} alt="" /> : <Building2 aria-hidden="true" />}
+                  {logoPreviewSource ? <img src={logoPreviewSource} alt="" /> : <Building2 aria-hidden="true" />}
                 </span>
                 <div className="min-w-0">
                   <p className="business-edit-preview__category">

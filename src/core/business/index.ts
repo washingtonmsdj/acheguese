@@ -3,7 +3,7 @@
  */
 
 // Re-export de services
-export { BusinessService } from './services/BusinessService';
+export { BusinessService, BusinessNotFoundError, BusinessInvalidIdError } from './services/BusinessService';
 export { BusinessUrlService } from './services/BusinessUrlService';
 export { BusinessOwnershipService } from './services/BusinessOwnershipService';
 export { businessMapQueryService } from './services/BusinessMapQueryService';

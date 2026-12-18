@@ -5,7 +5,10 @@
  */
 
 import { BusinessUrlService } from "@/core/business/services/BusinessUrlService";
+import { isServiceModeSelected } from "@/core/business/constants/serviceModes";
+import { buildWhatsAppUrl } from "@/shared/utils/contactLinks";
 import type { Business } from "../sections/types";
+import { matchesBusinessLandingSearch } from "./businessSearch";
 
 /**
  * Gera URL canônica para uma empresa.
@@ -38,6 +41,19 @@ export function getBusinessUrl(
   return canonicalUrl ? canonicalUrl(ctx) : BusinessUrlService.getCanonicalUrl(ctx);
 }
 
+/**
+ * Busca da listagem pública: delega ao SSOT da landing
+ * (`matchesBusinessLandingSearch`, sobre `matchesNearbySearch`) — uma
+ * implementação só para acento/caixa, multi-termo e haystack completo
+ * (território, subcategoria, especialidades, tags).
+ */
+export function matchesBusinessSearch(
+  business: Business,
+  query: string,
+): boolean {
+  return matchesBusinessLandingSearch(business, query);
+}
+
 export function applyBusinessFilterSet(
   businesses: readonly Business[],
   activeFilters: readonly string[],
@@ -45,15 +61,24 @@ export function applyBusinessFilterSet(
   return businesses.filter((business) => {
     if (activeFilters.includes("open_now") && business.isOpen !== true) return false;
     if (activeFilters.includes("verified") && !business.is_verified) return false;
-    if (activeFilters.includes("recommended") && business.neighborRecs <= 0) return false;
-    if (activeFilters.includes("whatsapp") && !business.whatsapp) return false;
+    // Contagem não provada (NaN/Infinity) não é recomendação: `NaN <= 0`
+    // é falso e deixava a empresa passar no filtro "Recomendadas".
+    if (
+      activeFilters.includes("recommended") &&
+      !(Number.isFinite(business.neighborRecs) && business.neighborRecs > 0)
+    ) {
+      return false;
+    }
+    if (activeFilters.includes("whatsapp") && !buildWhatsAppUrl(business.whatsapp)) {
+      return false;
+    }
+    // "Entrega no bairro" só com prova canônica (flag ou modo delivery do
+    // catálogo): substring fazia "sem delivery" passar e "domicilio"
+    // (profissional vai ao cliente) contar como entrega de mercadoria.
     if (
       activeFilters.includes("delivery") &&
-      !(business.modos_atendimento ?? []).some(
-        (value) =>
-          value.toLowerCase().includes("delivery") ||
-          value.toLowerCase().includes("domic"),
-      )
+      !business.hasDelivery &&
+      !isServiceModeSelected(business.modos_atendimento ?? [], "delivery")
     ) {
       return false;
     }

@@ -10,7 +10,7 @@ import type { ProfileMember, ProfileRole } from '../services/multi-profile/types
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 
-interface ProfileMembersState {
+interface MembersState {
   profileId: string | null;
   members: ProfileMember[];
   loading: boolean;
@@ -18,38 +18,48 @@ interface ProfileMembersState {
 }
 
 export function useProfileMembers(profileId: string | null) {
-  // Estado chaveado pelo perfil: membros/erro do perfil anterior nunca são
-  // expostos sob o novo perfil (a lista alimenta canManageAccess), e uma
-  // leitura tardia do perfil antigo não sobrescreve a lista atual.
-  const [state, setState] = useState<ProfileMembersState>({
+  // Estado chaveado pelo perfil dono: a Central troca de empresa sem remontar
+  // a tela, então leitura de outro perfil nunca pode virar a equipe exibida.
+  const [state, setState] = useState<MembersState>({
     profileId,
     members: [],
     loading: Boolean(profileId),
     error: null,
   });
-  const requestSeqRef = useRef(0);
+  const latestProfileIdRef = useRef(profileId);
+  latestProfileIdRef.current = profileId;
+  const requestRef = useRef(0);
 
   const loadMembers = useCallback(async () => {
-    const seq = ++requestSeqRef.current;
-    if (!profileId) {
+    const ownerProfileId = profileId;
+    // Recarga de mutação concluída após a troca pertence ao perfil anterior:
+    // não cancela nem sobrescreve a leitura do perfil atual.
+    if (ownerProfileId !== latestProfileIdRef.current) return;
+    const request = ++requestRef.current;
+
+    if (!ownerProfileId) {
       setState({ profileId: null, members: [], loading: false, error: null });
       return;
     }
 
     setState((previous) => ({
-      profileId,
-      members: previous.profileId === profileId ? previous.members : [],
+      profileId: ownerProfileId,
+      members: previous.profileId === ownerProfileId ? previous.members : [],
       loading: true,
       error: null,
     }));
 
+    const isCurrent = () =>
+      request === requestRef.current &&
+      ownerProfileId === latestProfileIdRef.current;
+
     try {
-      const result = await ProfileMembersService.getProfileMembersResult(profileId);
-      if (requestSeqRef.current !== seq) return;
+      const result = await ProfileMembersService.getProfileMembersResult(ownerProfileId);
+      if (!isCurrent()) return;
 
       if (!result.success) {
         setState({
-          profileId,
+          profileId: ownerProfileId,
           members: [],
           loading: false,
           error: getFriendlyErrorMessage(result.error, 'Não foi possível carregar os membros.'),
@@ -58,16 +68,16 @@ export function useProfileMembers(profileId: string | null) {
       }
 
       setState({
-        profileId,
+        profileId: ownerProfileId,
         members: result.data ?? [],
         loading: false,
         error: null,
       });
     } catch (error: unknown) {
-      if (requestSeqRef.current !== seq) return;
+      if (!isCurrent()) return;
       logger.error('Error loading profile members:', error);
       setState({
-        profileId,
+        profileId: ownerProfileId,
         members: [],
         loading: false,
         error: getFriendlyErrorMessage(error, 'Não foi possível carregar os membros.'),
@@ -132,10 +142,14 @@ export function useProfileMembers(profileId: string | null) {
     loadMembers();
   }, [loadMembers]);
 
+  // Antes do efeito da troca rodar, o estado ainda é do perfil anterior:
+  // expõe carregando/vazio provado, nunca a equipe da outra empresa.
+  const isOwnerState = state.profileId === profileId;
+
   return {
-    members,
-    loading,
-    error,
+    members: isOwnerState ? state.members : [],
+    loading: isOwnerState ? state.loading : Boolean(profileId),
+    error: isOwnerState ? state.error : null,
     addMember,
     inviteMemberByEmail,
     removeMember,

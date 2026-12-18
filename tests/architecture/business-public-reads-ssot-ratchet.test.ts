@@ -307,6 +307,8 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
     }
     const allowed = new Set([
       "BusinessNotFoundError",
+      // Onda 325A: tipo de erro (nao leitor) p/ ID malformado fail-closed.
+      "BusinessInvalidIdError",
       // Onda 21 (pos-fusao): legadas getBusinesses/getRecentBusinesses
       // removidas (19A na pilha) e fora do inventario 19 -> 17, com
       // teto zero no teste acima; getBusinessProfile ja tinha saido na

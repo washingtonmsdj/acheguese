@@ -19,7 +19,11 @@ import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritory
 import { TerritorialModuleHero, type TerritorialHeroBreadcrumb, type TerritoryModuleNavItem } from "@/app/components/territorial";
 import { useBusinessList } from "@/core/business/hooks/useBusinessList";
 import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
-import { getBusinessUrl, normalizeRealBusinessEntry } from "@/app/features/business-landing/utils";
+import {
+  getBusinessUrl,
+  normalizeRealBusinessEntry,
+  resolveLandingCardRating,
+} from "@/app/features/business-landing/utils";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { mapEntityProjection } from "@/core/maps/services/MapEntityProjectionService";
 import type { MapMarker } from "@/core/maps/types/core";
@@ -102,6 +106,12 @@ export default function TerritoryPortalPage({
         (lat === 0 && lng === 0)
       ) return [];
 
+      // Nota do marcador só com par provado: média stale sem
+      // avaliações não vira reputação no mapa (onda 343A).
+      const cardRating = resolveLandingCardRating(business);
+      const provenRating =
+        cardRating.kind === "rated" ? cardRating.rating : undefined;
+
       const projected = mapEntityProjection.projectEntity(
         {
           id: business.id,
@@ -110,7 +120,7 @@ export default function TerritoryPortalPage({
           longitude: lng,
           status: EntityStatus.ACTIVE,
           category: business.category,
-          rating: business.rating || undefined,
+          rating: provenRating,
         },
         "business",
         { includeMetadata: true },
@@ -123,7 +133,7 @@ export default function TerritoryPortalPage({
         metadata: {
           ...projected.metadata,
           category: getBusinessCategoryLabel(business.category),
-          rating: business.rating || undefined,
+          rating: provenRating,
           is_verified: business.is_verified,
         },
       }];
@@ -357,6 +367,7 @@ export default function TerritoryPortalPage({
                         : business.isOpen
                           ? "Aberto agora"
                           : "Fechado agora";
+                    const cardRating = resolveLandingCardRating(business);
 
                     const cardContent = (
                       <>
@@ -377,8 +388,18 @@ export default function TerritoryPortalPage({
                           <p><MapPin /> {territoryName}</p>
                           <div>
                             <span className={business.isOpen ? "is-open" : ""}>{status}</span>
-                            {business.rating > 0 ? (
-                              <b><Star /> {business.rating.toFixed(1).replace(".", ",")}</b>
+                            {cardRating.kind === "rated" ? (
+                              <b>
+                                <Star /> {cardRating.rating.toFixed(1).replace(".", ",")}
+                                {" "}({cardRating.reviews})
+                              </b>
+                            ) : cardRating.kind === "count-only" ? (
+                              <span>
+                                {cardRating.reviews}{" "}
+                                {cardRating.reviews === 1 ? "avaliação" : "avaliações"}
+                              </span>
+                            ) : cardRating.kind === "unknown" ? (
+                              <span>Avaliações indisponíveis</span>
                             ) : null}
                           </div>
                         </div>

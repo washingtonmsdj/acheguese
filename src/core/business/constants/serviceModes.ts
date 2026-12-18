@@ -66,7 +66,7 @@ export const SERVICE_MODES: readonly ServiceMode[] = [
   },
   {
     id: "domicilio",
-    label: "Atendimento a Domicilio",
+    label: "Atendimento a Domicílio",
     description: "Profissional vai ate o cliente",
     icon: Home,
     color: "text-territory-brand",
@@ -85,23 +85,39 @@ export const SERVICE_MODES: readonly ServiceMode[] = [
   },
 ] as const;
 
+/**
+ * Chave de comparacao do modo gravado: ignora caixa, acentos (NFD,
+ * mesmo padrao de specialties), separador do id (`consumo_local` x
+ * "consumo local"/"consumo-local") e espacos repetidos. Sem isso a
+ * grafia acentuada do rotulo ("Atendimento a Domicílio", residual
+ * 333A/334A/348A) nao casava: o modo provado sumia das superficies que
+ * filtram pelo catalogo e duplicava na selecao do editor. So a chave
+ * normaliza — texto fora do catalogo segue preservado como declarado.
+ */
 const normalizeServiceModeKey = (value: string): string =>
-  value.trim().toLowerCase();
+  value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /**
  * Resolve um modo gravado pelo id OU pelo rotulo do catalogo, sem
- * caixa/espacos. O seletor grava ids, mas `modos_atendimento` vem de
- * metadata e pode carregar rotulo/variante de legado. Mesmo contrato da
- * onda30/31: canoniza o provado, preserva o texto declarado pela
- * empresa e vazio vira ausencia ("").
+ * caixa/acentos/separador/espacos. O seletor grava ids, mas
+ * `modos_atendimento` vem de metadata e pode carregar rotulo/variante
+ * de legado. Mesmo contrato da onda30/31: canoniza o provado, preserva
+ * o texto declarado pela empresa e vazio vira ausencia ("").
  */
 export const getServiceModeById = (id: string): ServiceMode | undefined => {
   const normalized = normalizeServiceModeKey(id);
   if (!normalized) return undefined;
   return SERVICE_MODES.find(
     (mode) =>
-      mode.id.toLowerCase() === normalized ||
-      mode.label.toLowerCase() === normalized,
+      normalizeServiceModeKey(mode.id) === normalized ||
+      normalizeServiceModeKey(mode.label) === normalized,
   );
 };
 
@@ -141,7 +157,9 @@ export const normalizeServiceModeSelection = (
     const mode = getServiceModeById(entry);
     const canonical = mode ? mode.id : entry.trim();
     if (!canonical) continue;
-    const key = mode ? `id:${mode.id}` : `text:${canonical.toLowerCase()}`;
+    const key = mode
+      ? `id:${mode.id}`
+      : `text:${normalizeServiceModeKey(canonical)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(canonical);

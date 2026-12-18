@@ -1,6 +1,6 @@
 import React from "react";
 
-import { useMemo, useState, useCallback, useEffect } from "react";
+import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -28,7 +28,7 @@ import CatalogProductCard from "@/shared/components/catalogo/CatalogProductCard"
 import { useBusinessNavigation } from "@/core/business/hooks/useBusinessNavigation";
 import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { ALERT_STATUS } from "@/shared/types/constants";
-import { BusinessService } from "@/core/business";
+import { BusinessNotFoundError, BusinessService } from "@/core/business";
 import { businessCatalogQueryKeys } from "@/core/business/services/businessCatalogQueryKeys";
 import { logger } from "@/shared/utils/logger";
 import { matchesCatalogProductSearch } from "./catalogProductSearch";
@@ -52,18 +52,32 @@ type Product = {
   description: string | null;
   price: number | null;
   image_url: string | null;
-  category: string;
+  category: string | null;
   active: boolean;
   featured: boolean;
   promotion: boolean;
   destaque: boolean;
   promocao: boolean;
+  promotional_price: number | null;
 };
 
 const PAGE_SIZE = 20;
 
-export default function EmpresaCatalogoPublicoPage() {
-  const { id } = useParams();
+// Categoria é texto livre no gestor: "Bebidas", "bebidas" e "BEBIDAS"
+// (ou "Açaí"/"acai") são a mesma categoria para o visitante. A chave
+// dobrada (caixa, acento e espaços) é a identidade; o rótulo exibido é
+// a primeira variante encontrada. Sem isso cada variante virava um
+// chip e cada chip mostrava só parte dos itens da categoria.
+function foldCategoryKey(category: string) {
+  return category
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
+}
+
+function EmpresaCatalogoPublicoPageInner({ id }: { id?: string }) {
   const navigate = useNavigate();
   const { navigateToBusiness } = useBusinessNavigation();
   const businessUrls = useBusinessUrls();
@@ -71,31 +85,45 @@ export default function EmpresaCatalogoPublicoPage() {
 
   const categoryParam = (searchParams.get("category") || "todas").trim();
   const [search, setSearch] = useState("");
+  // Erro de leitura ≠ catálogo vazio: sem este estado, uma falha de rede
+  // caía no "Nenhum item encontrado" (vazio falso) e o sentinel de scroll
+  // seguia pedindo páginas seguintes em loop.
+  const [productsError, setProductsError] = useState(false);
 
-  const { data: biz, isLoading: bizLoading } = useQuery({
+  const {
+    data: biz,
+    isLoading: bizLoading,
+    isError: bizError,
+    refetch: refetchBiz,
+  } = useQuery({
     queryKey: businessCatalogQueryKeys.publicBusiness(id ?? ""),
     queryFn: async () => {
       if (!id) return null;
+      let data;
       try {
-        const data = await BusinessService.getBusinessById(id);
-        if (!data || (data.status && data.status !== ALERT_STATUS.ACTIVE)) return null;
-
-        return {
-          id: data.id,
-          name: data.name,
-          category: data.category,
-          logo: data.logo_url || null,
-          capa: data.banner_url || null,
-          neighborhood: data.location?.name || null,
-          description: data.description || null,
-          slug: data.slug,
-          nicho: data.category,
-          city: data.location?.name || data.geographic_path?.split('/').at(-1),
-          is_premium: data.is_premium,
-        } as Biz;
-      } catch {
-        return null;
+        data = await BusinessService.getBusinessById(id);
+      } catch (error) {
+        // Inexistente é indisponível provado; qualquer outra falha de
+        // leitura (rede/servidor) sobe como erro — nunca vira
+        // "Catálogo indisponível" para uma empresa que pode existir.
+        if (error instanceof BusinessNotFoundError) return null;
+        throw error;
       }
+      if (!data || (data.status && data.status !== ALERT_STATUS.ACTIVE)) return null;
+
+      return {
+        id: data.id,
+        name: data.name,
+        category: data.category,
+        logo: data.logo_url || null,
+        capa: data.banner_url || null,
+        neighborhood: data.location?.name || null,
+        description: data.description || null,
+        slug: data.slug,
+        nicho: data.category,
+        city: data.location?.name || data.geographic_path?.split('/').at(-1),
+        is_premium: data.is_premium,
+      } as Biz;
     },
     enabled: !!id,
   });
@@ -128,17 +156,27 @@ export default function EmpresaCatalogoPublicoPage() {
           id: product.id,
           name: product.name,
           description: product.description || null,
-          price: product.price || null,
+          // ?? e não ||: preço 0 é "Gratuito" (promessa do gestor), não
+          // ausência de preço — || apagava o zero e o item gratuito
+          // aparecia sem preço/"Consultar preço" para o visitante.
+          price: product.price ?? null,
           image_url: product.image_url || null,
-          category: product.category || "geral",
+          category: product.category?.trim() || null,
           active: product.active,
           featured: product.featured,
           promotion: product.promotion,
           destaque: product.featured,
           promocao: product.promotion,
+          promotional_price:
+            typeof product.promotional_price === "number"
+              ? product.promotional_price
+              : null,
         }));
 
         appendItems(mappedProducts, pageNum === 0);
+        setProductsError(false);
+      } catch {
+        setProductsError(true);
       } finally {
         setLoading(false);
         setInitialLoading(false);
@@ -154,26 +192,62 @@ export default function EmpresaCatalogoPublicoPage() {
     if (page > 0) fetchPage(page);
   }, [fetchPage, page]);
 
-  const onLoadMore = useCallback(() => nextPage(), [nextPage]);
-  const { sentinelRef } = useInfiniteScroll({ hasMore, loading, onLoadMore });
+  // O sentinel só monta depois que a empresa resolve; se os produtos já
+  // assentaram, o observer do hook pode nunca ligar e o resto do catálogo
+  // fica inalcançável. O botão explícito abaixo é a via garantida — e a
+  // trava compartilhada impede botão + sentinel de pularem uma página.
+  // Com erro pendente, nada avança página sozinho: só o retry explícito
+  // refaz a mesma página que falhou.
+  const loadMoreLockRef = useRef(false);
+  useEffect(() => {
+    if (!loading) loadMoreLockRef.current = false;
+  }, [loading]);
+  const onLoadMore = useCallback(() => {
+    if (loadMoreLockRef.current || loading || !hasMore || productsError) return;
+    loadMoreLockRef.current = true;
+    nextPage();
+  }, [hasMore, loading, nextPage, productsError]);
+  const { sentinelRef } = useInfiniteScroll({
+    hasMore: hasMore && !productsError,
+    loading,
+    onLoadMore,
+  });
+  const retryProducts = useCallback(() => {
+    void fetchPage(products.length === 0 ? 0 : page);
+  }, [fetchPage, page, products.length]);
 
-  // Categories from loaded products
+  // Categories from loaded products, uma por chave dobrada: variantes
+  // de caixa/acento/espaço da mesma categoria não duplicam o chip.
+  // "todas" é o sentinela do filtro e nunca vira chip de categoria.
   const categories = useMemo(() => {
-    const unique = new Set<string>();
-    for (const p of products) unique.add((p.category || "geral").trim());
-    return ["todas", ...Array.from(unique).sort((a, b) => a.localeCompare(b))];
+    const byKey = new Map<string, string>();
+    for (const p of products) {
+      const label = (p.category || "").trim().replace(/\s+/g, " ");
+      const key = foldCategoryKey(label);
+      if (key && key !== "todas" && !byKey.has(key)) byKey.set(key, label);
+    }
+    return [
+      "todas",
+      ...Array.from(byKey.values()).sort((a, b) =>
+        a.localeCompare(b, "pt-BR"),
+      ),
+    ];
   }, [products]);
 
-  const selectedCategory = categories.includes(categoryParam)
-    ? categoryParam
-    : "todas";
+  // A URL pode trazer a categoria em outra caixa/acento: resolve para
+  // o rótulo do chip em vez de cair calado em "Todas".
+  const selectedCategory =
+    categories.find(
+      (cat) => foldCategoryKey(cat) === foldCategoryKey(categoryParam),
+    ) ?? "todas";
 
   const filteredProducts = useMemo(() => {
     return products
       .filter(
         (p) =>
           selectedCategory === "todas" ||
-          (p.category || "geral").trim() === selectedCategory,
+          foldCategoryKey(p.category || "") ===
+            foldCategoryKey(selectedCategory),
       )
       .filter((p) => matchesCatalogProductSearch(p, search));
   }, [products, search, selectedCategory]);
@@ -234,6 +308,31 @@ export default function EmpresaCatalogoPublicoPage() {
     );
   }
 
+  if (bizError) {
+    return (
+      <div className="min-h-screen bg-background">
+        <CatalogHeader
+          onBack={() => navigate(businessUrls.list)}
+          title="Catálogo"
+        />
+        <div className="px-4 py-10 text-center" role="alert">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-secondary flex items-center justify-center">
+            <Package className="h-6 w-6 text-muted-foreground" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold font-display">
+            Não foi possível carregar o catálogo
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Verifique sua conexão e tente novamente.
+          </p>
+          <Button className="mt-5" onClick={() => void refetchBiz()}>
+            Tentar novamente
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!biz) {
     return (
       <div className="min-h-screen bg-background">
@@ -277,8 +376,12 @@ export default function EmpresaCatalogoPublicoPage() {
         <CatalogBusinessCard biz={biz} />
 
         <div className="mt-4 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            type="search"
+            aria-label="Buscar no catálogo"
+            enterKeyHint="search"
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar no catálogo..."
@@ -286,10 +389,16 @@ export default function EmpresaCatalogoPublicoPage() {
           />
         </div>
 
-        <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+        <div
+          role="group"
+          aria-label="Filtrar por categoria"
+          className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide pb-1"
+        >
           {categories.map((cat) => (
             <button
               key={cat}
+              type="button"
+              aria-pressed={selectedCategory === cat}
               onClick={() => setCategory(cat)}
               className={cn(
                 "px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-all",
@@ -305,11 +414,33 @@ export default function EmpresaCatalogoPublicoPage() {
 
         <div className="mt-4 space-y-3">
           {initialLoading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-24 rounded-2xl" />
-            ))
+            <>
+              <p role="status" aria-label="Carregando itens do catálogo" className="sr-only">
+                Carregando itens do catálogo
+              </p>
+              <div aria-hidden="true" className="space-y-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-24 rounded-2xl" />
+                ))}
+              </div>
+            </>
+          ) : filteredProducts.length === 0 &&
+            productsError &&
+            products.length === 0 ? (
+            <div className="text-center py-12" role="alert">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível carregar o catálogo. Verifique sua conexão
+                e tente novamente.
+              </p>
+              <Button className="mt-4" onClick={retryProducts}>
+                Tentar novamente
+              </Button>
+            </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground text-sm">
+            <div
+              role="status"
+              className="text-center py-12 text-muted-foreground text-sm"
+            >
               Nenhum item encontrado
               {selectedCategory !== "todas" ? ` em "${selectedCategory}"` : ""}.
             </div>
@@ -320,8 +451,33 @@ export default function EmpresaCatalogoPublicoPage() {
           )}
 
           {loading && !initialLoading && (
-            <div className="flex justify-center py-4">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <div role="status" aria-label="Carregando mais itens" className="flex justify-center py-4">
+              <Loader2
+                aria-hidden="true"
+                className="h-5 w-5 animate-spin text-muted-foreground"
+              />
+              <span className="sr-only">Carregando mais itens</span>
+            </div>
+          )}
+          {productsError && products.length > 0 && (
+            <div className="text-center py-4" role="alert">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível carregar mais itens do catálogo.
+              </p>
+              <Button className="mt-3" onClick={retryProducts}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+          {hasMore && !initialLoading && !productsError && (
+            <div className="flex justify-center py-2">
+              <Button
+                variant="outline"
+                onClick={onLoadMore}
+                disabled={loading}
+              >
+                Carregar mais itens
+              </Button>
             </div>
           )}
           <div ref={sentinelRef} className="h-1" />
@@ -329,4 +485,12 @@ export default function EmpresaCatalogoPublicoPage() {
       </div>
     </div>
   );
+}
+
+export default function EmpresaCatalogoPublicoPage() {
+  const { id } = useParams();
+  // Trocar de empresa na mesma rota remonta a página: busca, paginação e
+  // produtos são estado local e nunca podem vazar da empresa anterior
+  // (nem por resposta tardia da leitura dela).
+  return <EmpresaCatalogoPublicoPageInner key={id ?? ""} id={id} />;
 }

@@ -130,6 +130,7 @@ export async function getUserBusinessesByProfilesQuery(
       is_verified,
       status,
       slug,
+      status,
       description,
       created_at,
       location:locations!location_id(geographic_path)

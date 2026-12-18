@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { roundBrlAmount } from "@/shared/utils/currency";
 import { resolveSafeRedirectUrl } from "@/shared/utils/safeRedirect";
+import { isDeliverableAdPlacementKey } from "../config/adPlacements";
 import type {
   AdCampaignBillingStatus,
   AdCampaignReviewStatus,
@@ -33,6 +35,7 @@ const CAMPAIGN_MANAGEMENT_SELECT = [
   "budget_total",
   "territory_ref_id",
   "territory_type",
+  "rejection_reason",
   "created_at",
   "updated_at",
 ].join(",");
@@ -81,11 +84,17 @@ export interface BusinessAdCampaignSummary {
   budget_total: number | null;
   territory_ref_id: string;
   territory_type: AdCampaignTerritoryType;
+  rejection_reason: string | null;
   created_at: string;
   updated_at: string;
 }
 
-type AdCampaignManagementRow = BusinessAdCampaignSummary;
+// budget_total e NUMERIC no banco: pode chegar como string via
+// PostgREST. O summary promete number | null — quem le parseia
+// fail-closed (mesmo SSOT do admin), nunca entrega numero cru.
+type AdCampaignManagementRow = Omit<BusinessAdCampaignSummary, "budget_total"> & {
+  budget_total: number | string | null;
+};
 
 type QueryPayload<T> = {
   data: T[] | null;
@@ -161,11 +170,21 @@ function trimOptional(value: string | null | undefined, maxLength: number): stri
 
 function normalizeIsoDate(value: string, fieldName: string): string {
   const trimmed = trimRequired(value, fieldName, 40);
-  const candidate = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
-    ? `${trimmed}T00:00:00.000Z`
-    : trimmed;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const candidate = dateOnly ? `${trimmed}T00:00:00.000Z` : trimmed;
   const date = new Date(candidate);
   if (Number.isNaN(date.getTime())) {
+    throw new Error(`${fieldName} invalido.`);
+  }
+  // Data de calendario inexistente (2026-02-31) nao rola em silencio
+  // para outro dia (2026-03-03): a campanha nasceria em data que o
+  // anunciante nunca digitou.
+  if (
+    dateOnly &&
+    (date.getUTCFullYear() !== Number(dateOnly[1]) ||
+      date.getUTCMonth() + 1 !== Number(dateOnly[2]) ||
+      date.getUTCDate() !== Number(dateOnly[3]))
+  ) {
     throw new Error(`${fieldName} invalido.`);
   }
   return date.toISOString();
@@ -228,6 +247,11 @@ function normalizeOptionalAdUrl(
 }
 
 function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
+  if (!isDeliverableAdPlacementKey(input.placementKey)) {
+    throw new Error(
+      "Esta posição de anúncio ainda não está disponível. Escolha os anúncios locais da Home ou o feed patrocinado.",
+    );
+  }
   const territoryRefId = trimRequired(input.territoryRefId, "Territorio", 80);
   const territoryType = input.territoryType;
   const targets = input.targets?.length
@@ -241,6 +265,15 @@ function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
     throw new Error("Texto do CTA e URL do CTA devem ser informados juntos.");
   }
 
+  const startsAt = normalizeIsoDate(input.startsAt, "Data inicial");
+  const endsAt = normalizeOptionalIsoDate(input.endsAt);
+  // Janela vazia ou invertida nunca e elegivel (starts_at <= agora <
+  // ends_at): recusar aqui em vez de anunciar "enviado para revisao"
+  // para uma campanha que jamais pode aparecer.
+  if (endsAt !== undefined && endsAt <= startsAt) {
+    throw new Error("Data final deve ser posterior a data inicial.");
+  }
+
   return {
     owner_business_id: trimRequired(input.ownerBusinessId, "Empresa", 80),
     advertiser_name: trimRequired(input.advertiserName, "Anunciante", 120, 2),
@@ -251,8 +284,8 @@ function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
     cta_label: ctaLabel,
     cta_url: ctaUrl,
     placement_key: input.placementKey,
-    starts_at: normalizeIsoDate(input.startsAt, "Data inicial"),
-    ends_at: normalizeOptionalIsoDate(input.endsAt),
+    starts_at: startsAt,
+    ends_at: endsAt,
     budget_total: normalizeBudget(input.budgetTotal),
     territory_ref_id: territoryRefId,
     territory_type: territoryType,
@@ -261,6 +294,15 @@ function buildPayload(input: AdCampaignRequestInput): AdCampaignRequestPayload {
       target_scope: target.targetScope,
     })),
   };
+}
+
+// Janela ja encerrada nunca entrega (a entrega exige ends_at > agora):
+// aceitar a solicitacao seria sucesso falso — campanha aprovada e paga
+// que jamais aparece. Inicio no passado sem fim vale: comeca na aprovacao.
+function assertWindowNotElapsed(payload: AdCampaignRequestPayload): void {
+  if (payload.ends_at && Date.parse(payload.ends_at) <= Date.now()) {
+    throw new Error("A data final da campanha já passou. Informe uma data final futura.");
+  }
 }
 
 export class AdCampaignRequestService {
@@ -279,7 +321,7 @@ export class AdCampaignRequestService {
     // created_at + id para as faixas nao repetirem/pularem linhas com
     // o mesmo instante. Erro em qualquer faixa propaga; parcial nunca
     // se disfarca de completo.
-    const { data, error } = await fetchAllRows<BusinessAdCampaignSummary>(
+    const { data, error } = await fetchAllRows<AdCampaignManagementRow>(
       async (from, to) => {
         const page = await adsManagementDb
           .from(CAMPAIGNS_TABLE)
@@ -302,11 +344,15 @@ export class AdCampaignRequestService {
 
     if (error) throw new Error(error.message ?? "Nao foi possivel listar anuncios.");
     if (!data) throw new Error("Nao foi possivel listar anuncios.");
-    return data;
+    return data.map((row) => ({
+      ...row,
+      budget_total: parseFareMoney(row.budget_total),
+    }));
   }
 
   static async requestBusinessCampaign(input: AdCampaignRequestInput): Promise<string> {
     const payload = buildPayload(input);
+    assertWindowNotElapsed(payload);
     const { data, error } = await adsManagementDb.rpc("request_ad_campaign", { payload });
 
     if (error) throw new Error(error.message ?? "Nao foi possivel solicitar anuncio.");

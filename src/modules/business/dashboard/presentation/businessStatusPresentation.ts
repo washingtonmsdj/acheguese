@@ -63,14 +63,17 @@ export function getBusinessStatusPresentation(
         unavailablePublicMessage:
           "A página pública ficará disponível quando a empresa estiver ativa.",
       };
+    case "unknown":
     default:
+      // Sem status provado (ou valor fora do contrato): ausencia declarada,
+      // nunca enum cru na tela nem promessa de ativacao.
       return {
-        icon: MinusCircle,
-        label: status,
+        icon: CircleAlert,
+        label: "Situação não confirmada",
         badgeClassName: "bg-muted text-muted-foreground",
         tone: "neutral",
         unavailablePublicMessage:
-          "A página pública ficará disponível quando a empresa estiver ativa.",
+          "Não foi possível confirmar a situação da empresa; a página pública não está disponível.",
       };
   }
 }

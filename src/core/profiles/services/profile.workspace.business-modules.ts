@@ -115,6 +115,7 @@ export async function buildBusinessModuleSnapshot(params: {
     city: business.city,
     verified: Boolean(business.verified || business.verificado),
     isPremium: Boolean(business.is_premium),
+    status: business.status ?? null,
     publicUrl,
     shareUrl,
     dashboardUrl,

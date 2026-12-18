@@ -23,7 +23,9 @@ function requireId(value: string, label: string): string {
 }
 
 async function listManaged(businessDataId: string) {
-  return list(requireId(businessDataId, "a empresa da galeria"));
+  // Identidade aparada; branco cai no erro nomeado da fonte de leitura
+  // (nunca galeria vazia provada, onda 327A).
+  return list(businessDataId?.trim() ?? "");
 }
 
 async function upload(

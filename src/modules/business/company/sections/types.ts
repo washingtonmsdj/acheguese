@@ -39,8 +39,8 @@ export interface Product {
   readonly id: string;
   readonly name: string;
   readonly description?: string;
-  readonly price: number;
-  readonly promotional_price?: number;
+  readonly price: number | null;
+  readonly promotional_price?: number | null;
   readonly category: string;
   readonly image_url?: string | null;
   readonly featured?: boolean;
@@ -56,7 +56,8 @@ export interface NearbyBusiness {
   readonly name: string;
   readonly category: string;
   readonly distance?: string;
-  readonly rating: number;
+  // Sem nota: o produtor das relacionadas não traz contagem de
+  // avaliações, e média sem contagem provada não é exibível.
   readonly isOpen?: boolean;
   readonly canonicalUrl?: string;
   readonly logoUrl?: string | null;

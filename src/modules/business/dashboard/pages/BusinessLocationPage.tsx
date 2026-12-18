@@ -30,8 +30,27 @@ export default function BusinessLocationPage() {
   const { businessId, business, publicUrl } =
     useActiveBusinessDashboardContext();
   const initial: Address = businessLocationInitialAddress(business);
-  const [draft, setDraft] = useState<Address | null>(null);
-  const edit = useBusinessEdit({ onSuccess: () => setDraft(null) });
+  // A Central renderiza o Outlet sem key: trocar de empresa mantém esta
+  // página montada. O rascunho é chaveado pela empresa dona — sem isso, o
+  // endereço editado da empresa anterior aparecia na tela da atual e salvar
+  // gravava o endereço de uma empresa na outra.
+  const [draftState, setDraftState] = useState<{
+    ownerBusinessId: string;
+    draft: Address;
+  } | null>(null);
+  const draft =
+    draftState?.ownerBusinessId === businessId ? draftState.draft : null;
+  const setDraft = (next: Address | null) =>
+    setDraftState(
+      next ? { ownerBusinessId: businessId, draft: next } : null,
+    );
+  const edit = useBusinessEdit({
+    // Só limpa o rascunho da empresa que o recibo confirma ter salvo.
+    onSuccess: (receipt) =>
+      setDraftState((current) =>
+        current?.ownerBusinessId === receipt.profile_id ? null : current,
+      ),
+  });
   const address = draft ?? initial;
   const changed = JSON.stringify(address) !== JSON.stringify(initial);
   return (

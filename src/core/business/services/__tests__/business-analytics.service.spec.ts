@@ -95,7 +95,8 @@ describe("getBusinessAnalyticsPeriodRange (onda 283A empresas)", () => {
 describe("getMetricChange (onda 283A empresas)", () => {
   it("anterior zerado não inventa +100%: sem base de comparação", () => {
     expect(getMetricChange(5, 0)).toBeNull();
-    expect(getMetricChange(0, 0)).toBeNull();
+    // Zero nos dois períodos é 0% provado (onda 319A): nada mudou.
+    expect(getMetricChange(0, 0)).toBe(0);
   });
 
   it("com base real, a variação é a conta exata", () => {

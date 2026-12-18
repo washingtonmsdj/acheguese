@@ -100,7 +100,9 @@ describe("isValidCatalogPrice + writer (onda 27)", () => {
     ).rejects.toThrow("preço válido");
     await expect(
       businessCatalogService.save("owner-1", { ...input, price: 100000000 }),
-    ).rejects.toThrow("preço válido");
+    ).rejects.toThrow(
+      "O preço máximo do catálogo é R$ 99.999.999,99. Confira o valor digitado.",
+    );
     expect(mocks.from).not.toHaveBeenCalled();
   });
 });

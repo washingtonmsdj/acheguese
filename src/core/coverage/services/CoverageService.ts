@@ -99,14 +99,21 @@ export class CoverageService implements ICoverageService {
 
     for (const coverage of coverages) {
       const location = await this.locationRepository.findById(coverage.location_id);
-      if (location) {
-        coveragesWithLocation.push({
-          coverage,
-          location_name: location.name,
-          location_path: location.geographic_path,
-          location_type: location.type,
-        });
+      if (!location) {
+        // Descartar em silêncio subnotificaria as áreas configuradas
+        // (erro ≠ vazio): a location ausente é nomeada, nunca omitida.
+        throw this.createError(
+          CoverageErrorCode.LOCATION_NOT_FOUND,
+          `Location ${coverage.location_id} of coverage ${coverage.id} not found`,
+          { coverage_id: coverage.id, location_id: coverage.location_id }
+        );
       }
+      coveragesWithLocation.push({
+        coverage,
+        location_name: location.name,
+        location_path: location.geographic_path,
+        location_type: location.type,
+      });
     }
 
     return {
@@ -123,9 +130,26 @@ export class CoverageService implements ICoverageService {
       throw this.createError(CoverageErrorCode.LOCATION_NOT_FOUND, `Location ${input.location_id} not found`);
     }
 
+    // Cobertura indeterminada (location ausente, raio ausente, tipo fora do
+    // contrato, cálculo geoespacial falho) nunca vira covers=false: só uma
+    // área que prova cobertura vence o indeterminado; sem prova, ele é lançado.
+    let indeterminate: CoverageError | null = null;
+    const markIndeterminate = (error: CoverageError) => {
+      indeterminate ??= error;
+    };
+
     for (const coverage of coverages) {
       const coverageLocation = await this.locationRepository.findById(coverage.location_id);
-      if (!coverageLocation) continue;
+      if (!coverageLocation) {
+        markIndeterminate(
+          this.createError(
+            CoverageErrorCode.LOCATION_NOT_FOUND,
+            `Location ${coverage.location_id} of coverage ${coverage.id} not found`,
+            { coverage_id: coverage.id, location_id: coverage.location_id }
+          )
+        );
+        continue;
+      }
 
       // DISTRICT: cobre apenas o district exato
       if (coverage.coverage_type === 'district') {
@@ -160,7 +184,17 @@ export class CoverageService implements ICoverageService {
       }
 
       // RADIUS: usa IGeospatialPort
-      if (coverage.coverage_type === 'radius' && coverage.radius_km) {
+      if (coverage.coverage_type === 'radius') {
+        if (!coverage.radius_km) {
+          markIndeterminate(
+            this.createError(
+              CoverageErrorCode.RADIUS_REQUIRED,
+              `Coverage ${coverage.id} is radius without radius_km`,
+              { coverage_id: coverage.id }
+            )
+          );
+          continue;
+        }
         try {
           const isWithin = await this.geospatialPort.isWithinRadius(
             coverage.location_id,
@@ -176,10 +210,36 @@ export class CoverageService implements ICoverageService {
             };
           }
         } catch (error) {
-          // Se falhar cálculo, continua para próxima cobertura
+          markIndeterminate(
+            this.createError(
+              CoverageErrorCode.DATABASE_ERROR,
+              `Radius check failed for coverage ${coverage.id}: ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+              { coverage_id: coverage.id }
+            )
+          );
           continue;
         }
       }
+
+      if (
+        coverage.coverage_type !== 'district' &&
+        coverage.coverage_type !== 'city' &&
+        coverage.coverage_type !== 'radius'
+      ) {
+        markIndeterminate(
+          this.createError(
+            CoverageErrorCode.INVALID_COVERAGE_TYPE,
+            `Coverage ${coverage.id} has unknown coverage_type ${String(coverage.coverage_type)}`,
+            { coverage_id: coverage.id, coverage_type: String(coverage.coverage_type) }
+          )
+        );
+      }
+    }
+
+    if (indeterminate) {
+      throw indeterminate;
     }
 
     return {
@@ -250,7 +310,12 @@ export class CoverageService implements ICoverageService {
     const location = await this.locationRepository.findById(coverage.location_id);
 
     if (!location) {
-      return { coverage: null };
+      // Primária existente com location ausente ≠ "sem primária" (erro ≠ vazio).
+      throw this.createError(
+        CoverageErrorCode.LOCATION_NOT_FOUND,
+        `Location ${coverage.location_id} of coverage ${coverage.id} not found`,
+        { coverage_id: coverage.id, location_id: coverage.location_id }
+      );
     }
 
     return {

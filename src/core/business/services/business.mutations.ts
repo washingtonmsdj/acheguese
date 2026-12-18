@@ -333,9 +333,22 @@ function buildBusinessBrokerPatch(
 }
 
 function buildContactChannels(
-  input: CreateBusinessInput | UpdateBusinessInput,
+  validatedInput: CreateBusinessInput | UpdateBusinessInput,
+  sourceInput: CreateBusinessInput | UpdateBusinessInput,
 ): Array<Record<string, unknown>> {
-  return EntityContactService.buildPatch(input).map((channel) => ({
+  // Presença vem do input original: sanitize/schema materializam
+  // phone/whatsapp/email como chaves `undefined` mesmo num update parcial
+  // (ex.: salvar só horários), e buildPatch lê presença como intenção —
+  // sem isto, todo update enviava os três canais com value null (apagar).
+  // Canal presente e vazio no input é limpeza explícita (value null);
+  // canal ausente ou `undefined` não é tocado.
+  const touched: { phone?: string; whatsapp?: string; email?: string } = {};
+  for (const channelType of ["phone", "whatsapp", "email"] as const) {
+    if (sourceInput[channelType] !== undefined) {
+      touched[channelType] = validatedInput[channelType] ?? "";
+    }
+  }
+  return EntityContactService.buildPatch(touched).map((channel) => ({
     channelType: channel.channelType,
     value: channel.value,
     visibility: channel.visibility,
@@ -528,7 +541,7 @@ export async function createBusiness(
       slug,
       true,
     );
-    const contactChannels = buildContactChannels(validatedInput);
+    const contactChannels = buildContactChannels(validatedInput, input);
     const businessHours =
       validatedInput.horario_funcionamento !== undefined
         ? toBusinessHoursRows(validatedInput.horario_funcionamento)
@@ -694,7 +707,7 @@ export async function updateBusiness(
       businessPatch.location_id = validatedInput.location_id;
     }
 
-    const contactPatch = buildContactChannels(validatedInput);
+    const contactPatch = buildContactChannels(validatedInput, input);
     const businessHours =
       validatedInput.horario_funcionamento !== undefined
         ? toBusinessHoursRows(validatedInput.horario_funcionamento)

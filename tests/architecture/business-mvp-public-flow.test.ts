@@ -22,6 +22,10 @@ const filtersSection = readFileSync(
   "src/app/features/business-landing/sections/EmpresasFiltrosSection.tsx",
   "utf8",
 );
+const sortOptions = readFileSync(
+  "src/app/features/business-landing/utils/businessSortOptions.ts",
+  "utf8",
+);
 const recommendationsSection = readFileSync(
   "src/app/features/business-landing/sections/EmpresasRecomendacoesSection.tsx",
   "utf8",
@@ -121,8 +125,8 @@ describe("MVP Business public flow", () => {
   });
 
   it("keeps Business landing copy normalized in pt-BR", () => {
-    expect(filtersSection).toContain("Mais úteis no bairro");
-    expect(filtersSection).toContain("Mais próximas");
+    expect(sortOptions).toContain("Mais úteis no bairro");
+    expect(filtersSection).toContain("BUSINESS_SORT_OPTIONS");
     expect(filtersSection).toContain("filtros rápidos");
     expect(listSection).toContain("Lista pública com negócios ativos, recomendados e próximos do território.");
     expect(landingConstants).toContain("Recomendações reais de moradores do bairro.");
@@ -139,10 +143,10 @@ describe("MVP Business public flow", () => {
   });
 
   it("keeps personal proximity owned by Perto de mim", () => {
-    expect(filtersSection).toContain('value: "distance", label: "Mais próximas"');
-    expect(filtersSection).toContain(
-      'SORT_OPTIONS.filter(\n  (option) => option.value !== "distance",',
-    );
+    // Sem produtor de distância provada, "Mais próximas" não é oferecido
+    // em nenhuma superfície (onda 325A) — proximidade é do Perto de mim.
+    expect(sortOptions).not.toContain('"distance"');
+    expect(sortOptions).not.toContain('label: "Mais próximas"');
     expect(filtersSection).not.toContain('<SelectItem value="distance"');
     expect(page).not.toContain('["distance", "Mais proximas"]');
     expect(page).not.toContain("useSpatialSearchHybrid");
@@ -153,7 +157,7 @@ describe("MVP Business public flow", () => {
 
   it("labels category-similar businesses as related, not geographically near", () => {
     expect(detailPage).toContain("BusinessService.getSimilarBusinesses(");
-    expect(detailPage).toContain("setNearbyBusinesses(mapped)");
+    expect(detailPage).toContain("setNearbyState({ ownerBusinessId, items: mapped })");
     expect(detailPage).toContain("nearbyBusinesses={displayNearbyBusinesses}");
     expect(territoryBusinessDetail).toContain("Empresas relacionadas");
     expect(territoryBusinessDetail).not.toContain("Empresas proximas");

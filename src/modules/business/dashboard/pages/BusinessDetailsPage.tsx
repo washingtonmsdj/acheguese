@@ -10,6 +10,13 @@ import { getBusinessStatusPresentation } from "../presentation/businessStatusPre
 
 export default function BusinessDetailsPage() {
   const { businessId, business, publicUrl } = useActiveBusinessDashboardContext();
+  const statusPresentation = getBusinessStatusPresentation(business.status);
+  // Página pública só existe com a empresa ativa (mesmo contrato de
+  // BusinessSettingsPage/BusinessManagementIdentity): apresentar a URL de
+  // empresa pendente/suspensa/inativa como disponível promete link morto.
+  const availablePublicUrl =
+    business.status === "active" ? publicUrl : null;
+  const slug = business.slug?.trim();
 
   return (
     <div className="space-y-5">
@@ -41,13 +48,18 @@ export default function BusinessDetailsPage() {
         >
           <Field label="Nome" value={business.name} />
           <Field label="Categoria" value={getBusinessCategoryLabel(business.category)} />
-          <Field label="Situação" value={getBusinessStatusPresentation(business.status).label} />
+          <Field label="Situação" value={statusPresentation.label} />
           <Field label="Identificador" value={businessId} />
           <Field
             label="Endereço da página"
-            value={business.slug ? `@${business.slug}` : "Ainda não configurado"}
+            value={slug ? `@${slug}` : undefined}
+            emptyLabel="Ainda não configurado"
           />
-          <Field label="Página pública" value={publicUrl || "Ainda não disponível"} />
+          <Field
+            label="Página pública"
+            value={availablePublicUrl ?? undefined}
+            emptyLabel={statusPresentation.unavailablePublicMessage}
+          />
         </SectionCard>
 
         <SectionCard
@@ -55,10 +67,10 @@ export default function BusinessDetailsPage() {
           icon={Phone}
           description="Canais disponíveis para moradores e clientes."
         >
-          <Field label="Telefone" value={business.phone || "Não informado"} />
-          <Field label="WhatsApp" value={business.whatsapp || "Não informado"} />
-          <Field label="E-mail" value={business.email || "Não informado"} icon={Mail} />
-          <Field label="Site" value={business.website || "Não informado"} icon={Globe2} />
+          <Field label="Telefone" value={business.phone} />
+          <Field label="WhatsApp" value={business.whatsapp} />
+          <Field label="E-mail" value={business.email} icon={Mail} />
+          <Field label="Site" value={business.website} icon={Globe2} />
         </SectionCard>
       </div>
 
@@ -67,10 +79,10 @@ export default function BusinessDetailsPage() {
         icon={MapPin}
         description="Endereço usado para exibição territorial, mapa e proximidade."
       >
-        <Field label="Bairro" value={business.business_neighborhood || "Não informado"} />
-        <Field label="Cidade" value={business.business_city || "Não informado"} />
-        <Field label="Estado" value={business.business_state || "Não informado"} />
-        <Field label="Endereço" value={business.business_address || "Não informado"} />
+        <Field label="Bairro" value={business.business_neighborhood} />
+        <Field label="Cidade" value={business.business_city} />
+        <Field label="Estado" value={business.business_state} />
+        <Field label="Endereço" value={business.business_address} />
       </SectionCard>
     </div>
   );
@@ -107,11 +119,16 @@ function Field({
   label,
   value,
   icon: Icon,
+  emptyLabel = "Não informado",
 }: {
   label: string;
-  value: string;
+  value?: string;
   icon?: typeof Mail;
+  emptyLabel?: string;
 }) {
+  // Valor só com espaços é ausência, não dado: sem aparar, o campo renderiza
+  // em branco e o gestor lê como se estivesse preenchido.
+  const displayValue = value?.trim() ? value.trim() : emptyLabel;
   return (
     <div className="business-management-field">
       <dt>
@@ -120,7 +137,7 @@ function Field({
       <dd>
         {Icon ? <Icon className="h-4 w-4 shrink-0 text-muted-foreground" /> : null}
         <span>
-          {value}
+          {displayValue}
         </span>
       </dd>
     </div>

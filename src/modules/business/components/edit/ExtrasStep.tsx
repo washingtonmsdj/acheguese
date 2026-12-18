@@ -38,6 +38,7 @@ interface ExtrasStepProps {
   onFacilidadesChange: (value: string) => void;
   onFacilidadesBlur: () => void;
   saving: boolean;
+  errors?: Record<string, string>;
   onBack: () => void;
   onSave: () => void;
 }
@@ -63,6 +64,7 @@ export function ExtrasStep({
   onFacilidadesChange,
   onFacilidadesBlur,
   saving,
+  errors = {},
   onBack,
   onSave,
 }: ExtrasStepProps) {
@@ -146,24 +148,51 @@ export function ExtrasStep({
             </div>
           </div>
           <div className="grid gap-3">
-            <Input
-              placeholder={copy.websitePlaceholder}
-              value={website}
-              onChange={(e) => onWebsiteChange(e.target.value)}
-              className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
-            />
-            <Input
-              placeholder={copy.instagramPlaceholder}
-              value={instagram}
-              onChange={(e) => onInstagramChange(e.target.value)}
-              className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
-            />
-            <Input
-              placeholder={copy.facebookPlaceholder}
-              value={facebook}
-              onChange={(e) => onFacebookChange(e.target.value)}
-              className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
-            />
+            <div className="space-y-2">
+              <Label htmlFor="website">Site</Label>
+              <Input
+                id="website"
+                placeholder={copy.websitePlaceholder}
+                value={website}
+                onChange={(e) => onWebsiteChange(e.target.value)}
+                aria-invalid={Boolean(errors.website)}
+                className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
+              />
+              {errors.website ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.website}. Inclua o endereço completo, começando com
+                  https://
+                </p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instagram">Instagram</Label>
+              <Input
+                id="instagram"
+                placeholder={copy.instagramPlaceholder}
+                value={instagram}
+                onChange={(e) => onInstagramChange(e.target.value)}
+                aria-invalid={Boolean(errors.instagram)}
+                className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
+              />
+              {errors.instagram ? (
+                <p role="alert" className="text-xs text-destructive">{errors.instagram}</p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="facebook">Facebook</Label>
+              <Input
+                id="facebook"
+                placeholder={copy.facebookPlaceholder}
+                value={facebook}
+                onChange={(e) => onFacebookChange(e.target.value)}
+                aria-invalid={Boolean(errors.facebook)}
+                className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
+              />
+              {errors.facebook ? (
+                <p role="alert" className="text-xs text-destructive">{errors.facebook}</p>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -209,6 +238,10 @@ export function ExtrasStep({
           </div>
         </div>
 
+        {errors.formas_pagamento ? (
+          <p role="alert" className="mt-2 text-xs text-destructive">{errors.formas_pagamento}</p>
+        ) : null}
+
         <div className="grid gap-4 border-t border-territory-border pt-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="especialidades">Especialidades</Label>
@@ -220,7 +253,11 @@ export function ExtrasStep({
               placeholder={copy.specialtiesPlaceholder}
               className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
             />
-            <p className="text-xs leading-5 text-territory-muted">Separe vários itens por vírgula.</p>
+            {errors.especialidades ? (
+              <p role="alert" className="text-xs text-destructive">{errors.especialidades}</p>
+            ) : (
+              <p className="text-xs leading-5 text-territory-muted">Separe vários itens por vírgula.</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -233,7 +270,11 @@ export function ExtrasStep({
               placeholder={copy.facilitiesPlaceholder}
               className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
             />
-            <p className="text-xs leading-5 text-territory-muted">Ex.: estacionamento, acessibilidade, Wi-Fi.</p>
+            {errors.facilidades ? (
+              <p role="alert" className="text-xs text-destructive">{errors.facilidades}</p>
+            ) : (
+              <p className="text-xs leading-5 text-territory-muted">Ex.: estacionamento, acessibilidade, Wi-Fi.</p>
+            )}
           </div>
         </div>
 

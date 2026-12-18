@@ -55,7 +55,7 @@ describe("BusinessCatalogView — prévia declara o corte em 4 (onda300a)", () =
     });
 
     expect(
-      screen.getByText("Mostrando 4 de 6 itens ativos nesta prévia."),
+      screen.getByText("Mostrando 4 de 6 produtos ativos nesta prévia."),
     ).toBeInTheDocument();
     expect(
       container.querySelectorAll(".business-catalog__preview li"),
@@ -66,7 +66,7 @@ describe("BusinessCatalogView — prévia declara o corte em 4 (onda300a)", () =
     renderView({ items: [item(1), item(2), item(3), item(4), item(5, false)] });
 
     expect(
-      screen.getByText("Apenas itens ativos são mostrados nesta prévia."),
+      screen.getByText("Apenas produtos ativos são mostrados nesta prévia."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Mostrando 4 de/)).not.toBeInTheDocument();
   });

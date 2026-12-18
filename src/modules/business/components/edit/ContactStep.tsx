@@ -152,9 +152,13 @@ export function ContactStep({
               placeholder="Rua, número, bairro, cidade"
               className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
             />
-            <p className="text-xs leading-5 text-territory-muted">
-              Esse endereço ajuda a apresentar a empresa corretamente no território.
-            </p>
+            {errors.address ? (
+              <p role="alert" className="text-xs text-destructive">{errors.address}</p>
+            ) : (
+              <p className="text-xs leading-5 text-territory-muted">
+                Esse endereço ajuda a apresentar a empresa corretamente no território.
+              </p>
+            )}
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -169,8 +173,12 @@ export function ContactStep({
                   onLatitudeChange(e.target.value ? parseFloat(e.target.value) : undefined)
                 }
                 placeholder="-12.9714"
+                aria-invalid={Boolean(errors.latitude)}
                 className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
               />
+              {errors.latitude ? (
+                <p role="alert" className="text-xs text-destructive">{errors.latitude}</p>
+              ) : null}
             </div>
 
             <div className="space-y-2">
@@ -184,8 +192,12 @@ export function ContactStep({
                   onLongitudeChange(e.target.value ? parseFloat(e.target.value) : undefined)
                 }
                 placeholder="-38.5014"
+                aria-invalid={Boolean(errors.longitude)}
                 className="h-11 rounded-xl border-territory-border bg-territory-surface text-territory-ink focus-visible:ring-territory-focus"
               />
+              {errors.longitude ? (
+                <p role="alert" className="text-xs text-destructive">{errors.longitude}</p>
+              ) : null}
             </div>
           </div>
 

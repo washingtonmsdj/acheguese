@@ -47,7 +47,7 @@ export function CategoryCard({
               : "text-territory-on-image/45",
           )}
         >
-          {category.count ?? "0"}
+          {category.count ?? "—"}
         </span>
       </span>
     </button>

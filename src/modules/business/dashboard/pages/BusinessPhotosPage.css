@@ -100,6 +100,7 @@
 .business-photo-preview__thumbs img { width: 100%; aspect-ratio: 1.15; object-fit: cover; border-radius: 8px; }
 .business-photo-preview > a { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px; margin-top: 13px; border: 1px solid hsl(var(--territory-brand)/.4); border-radius: 11px; color: hsl(var(--territory-brand)); font-size: 12px; font-weight: 700; }
 .business-photo-preview > a svg { width: 15px; height: 15px; }
+.business-photo-preview__unavailable { margin: 13px 0 0; color: hsl(var(--territory-muted)); font-size: 11px; line-height: 1.45; }
 .business-photos-empty { display: grid; min-height: 340px; place-items: center; align-content: center; gap: 9px; padding: 24px; border: 1px solid hsl(var(--territory-border)); border-radius: 18px; background: hsl(var(--territory-surface)); text-align: center; }
 .business-photos-empty > svg { width: 44px; height: 44px; color: hsl(var(--territory-brand)); }
 .business-photos-empty h1,.business-photos-empty p { margin: 0; }

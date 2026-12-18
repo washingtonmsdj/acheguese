@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Copy,
@@ -25,22 +25,36 @@ export default function BusinessSettingsPage() {
   const publicUrl = business.status === "active" ? resolvedPublicUrl : null;
   const status = getBusinessStatusPresentation(business.status);
   const StatusIcon = status.icon;
-  const [copying, setCopying] = useState(false);
+  // A shell troca de empresa sem remontar esta tela: o pendente tem dono
+  // (objeto por chamada), senao a copia da empresa A desabilita o botao da
+  // B, anuncia o toast no contexto dela e o finally libera copia iniciada
+  // na outra empresa.
+  const [copyingOwner, setCopyingOwner] = useState<{
+    businessId: string;
+  } | null>(null);
+  const copying = copyingOwner?.businessId === businessId;
+  const currentBusinessIdRef = useRef(businessId);
+  currentBusinessIdRef.current = businessId;
 
   async function copyPublicLink() {
     if (!publicUrl || copying) return;
-    setCopying(true);
+    const pending = { businessId };
+    setCopyingOwner(pending);
     try {
       await navigator.clipboard.writeText(
         new URL(publicUrl, window.location.origin).href,
       );
-      toast.success("Link público copiado.");
+      if (currentBusinessIdRef.current === pending.businessId) {
+        toast.success("Link público copiado.");
+      }
     } catch {
-      toast.error(
-        "Não foi possível copiar. Selecione o link para copiá-lo manualmente.",
-      );
+      if (currentBusinessIdRef.current === pending.businessId) {
+        toast.error(
+          "Não foi possível copiar. Selecione o link para copiá-lo manualmente.",
+        );
+      }
     } finally {
-      setCopying(false);
+      setCopyingOwner((current) => (current === pending ? null : current));
     }
   }
 
@@ -138,27 +152,33 @@ export default function BusinessSettingsPage() {
         </section>
       </div>
 
-      {business.profile_id ? (
-        <section
-          className="business-management-panel"
-          aria-label="Equipe e acessos"
-        >
-          <div className="mb-4 flex items-start gap-3">
-            <Users
-              className="mt-0.5 h-5 w-5 shrink-0 text-territory-brand"
-              aria-hidden="true"
-            />
-            <p className="text-sm leading-5 text-muted-foreground">
-              O proprietário controla quem pode administrar este perfil. As
-              alterações de acesso são aplicadas a cada ação.
-            </p>
-          </div>
+      <section
+        className="business-management-panel"
+        aria-label="Equipe e acessos"
+      >
+        <div className="mb-4 flex items-start gap-3">
+          <Users
+            className="mt-0.5 h-5 w-5 shrink-0 text-territory-brand"
+            aria-hidden="true"
+          />
+          <p className="text-sm leading-5 text-muted-foreground">
+            O proprietário controla quem pode administrar este perfil. As
+            alterações de acesso são aplicadas a cada ação.
+          </p>
+        </div>
+        {business.profile_id ? (
           <ProfileMembersManager
             profileId={business.profile_id}
             profileType="business"
           />
-        </section>
-      ) : null}
+        ) : (
+          <p className="rounded-xl border border-dashed border-territory-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+            A gestão de equipe ainda não está disponível para esta empresa
+            porque ela não tem um perfil vinculado. Nenhum acesso pode ser
+            concedido ou alterado até esse vínculo existir.
+          </p>
+        )}
+      </section>
       <BusinessSettingsRiskAction />
     </div>
   );

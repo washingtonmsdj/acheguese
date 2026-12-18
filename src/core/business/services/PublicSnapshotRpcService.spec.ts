@@ -237,7 +237,7 @@ describe("PublicSnapshotRpcService - parser profundo", () => {
     expect(snapshot?.institutional.business.is_premium).toBe(false);
     expect(snapshot?.institutional.business.is_verified).toBe(false);
     expect(snapshot?.institutional.business.category).toBe("outros");
-    expect(snapshot?.institutional.business.status).toBe("inactive");
+    expect(snapshot?.institutional.business.status).toBe("unknown");
     expect(snapshot?.institutional.business.rating).toBe(0);
     expect(snapshot?.institutional.business.address?.latitude).toBeNull();
     expect(snapshot?.institutional.business.address?.longitude).toBe(-38.5);
@@ -335,6 +335,97 @@ describe("PublicSnapshotRpcService - parser profundo", () => {
     await expect(
       PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS),
     ).resolves.toBeNull();
+  });
+
+  it("status ausente ou desconhecido vira 'unknown' fail-closed, nunca 'active' inventado", async () => {
+    async function statusFor(status: unknown, omit = false) {
+      const payload = businessPayload();
+      const business = (payload.institutional as Record<string, unknown>)
+        .business as Record<string, unknown>;
+      if (omit) delete business.status;
+      else business.status = status;
+      callRPC.mockResolvedValue({ data: payload, error: null });
+      const snapshot =
+        await PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS);
+      return snapshot?.institutional.business.status;
+    }
+
+    // Ausente (undefined) era o defeito: virava "active" sem prova.
+    expect(await statusFor(undefined, true)).toBe("unknown");
+    expect(await statusFor(undefined)).toBe("unknown");
+    expect(await statusFor(null)).toBe("unknown");
+    expect(await statusFor("")).toBe("unknown");
+    expect(await statusFor(42)).toBe("unknown");
+    expect(await statusFor("inventado")).toBe("unknown");
+    expect(await statusFor(" Active ")).toBe("unknown");
+    // Status conhecido e provado atravessa intacto.
+    expect(await statusFor("active")).toBe("active");
+    expect(await statusFor("inactive")).toBe("inactive");
+    expect(await statusFor("pending")).toBe("pending");
+    expect(await statusFor("suspended")).toBe("suspended");
+  });
+
+  it("modos de atendimento: ausencia declarada, presencial nunca inventado", async () => {
+    const cases: Array<{
+      business: Record<string, unknown>;
+      modes: string[];
+      temDelivery: boolean;
+    }> = [
+      // Sem modos e sem tem_delivery: nada provado, lista vazia.
+      { business: {}, modes: [], temDelivery: false },
+      // Modos corrompidos/desconhecidos nao provam modo algum.
+      {
+        business: { modos_atendimento: ["voo", 42, ""], tem_delivery: false },
+        modes: [],
+        temDelivery: false,
+      },
+      {
+        business: { modos_atendimento: "presencial", tem_delivery: "talvez" },
+        modes: [],
+        temDelivery: false,
+      },
+      // tem_delivery afirmativo prova so delivery, sem presencial junto.
+      {
+        business: { tem_delivery: true },
+        modes: ["delivery"],
+        temDelivery: true,
+      },
+      {
+        business: { metadata: { tem_delivery: true } },
+        modes: ["delivery"],
+        temDelivery: true,
+      },
+      // SSOT: flag legado nao promete delivery fora dos modos provados.
+      {
+        business: { modos_atendimento: ["presencial"], tem_delivery: true },
+        modes: ["presencial"],
+        temDelivery: false,
+      },
+      // Modos provados atravessam deduplicados e derivam tem_delivery.
+      {
+        business: {
+          modos_atendimento: ["delivery", "presencial", "delivery"],
+          tem_delivery: false,
+        },
+        modes: ["delivery", "presencial"],
+        temDelivery: true,
+      },
+    ];
+
+    for (const { business, modes, temDelivery } of cases) {
+      const payload = businessPayload();
+      const target = (payload.institutional as Record<string, unknown>)
+        .business as Record<string, unknown>;
+      delete target.tem_delivery;
+      delete target.metadata;
+      Object.assign(target, business);
+      callRPC.mockResolvedValue({ data: payload, error: null });
+
+      const snapshot =
+        await PublicSnapshotRpcService.getBusinessSnapshotBySlug(PARAMS);
+      expect(snapshot?.institutional.business.modos_atendimento).toEqual(modes);
+      expect(snapshot?.institutional.business.tem_delivery).toBe(temDelivery);
+    }
   });
 
   it("payload valido atravessa com valores provados", async () => {

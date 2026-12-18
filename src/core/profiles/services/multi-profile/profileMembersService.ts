@@ -55,6 +55,12 @@ export class ProfileMembersService {
 
   /**
    * Read model batch canônico para contagem de memberships por perfil.
+   *
+   * Só membership ativa provada conta: mesma invariante de
+   * `getActiveRoleResult` ("memberships inativas não concedem gestão") —
+   * acesso inativo não é membro da equipe. Filtro na query e conferência
+   * `is_active === true` na linha; ausência de `data` sem erro não prova
+   * zero, então falha em vez de fabricar contagem vazia (erro ≠ zero).
    */
   static async getProfileMemberCounts(
     profileIds: string[],
@@ -67,13 +73,22 @@ export class ProfileMembersService {
 
       const { data, error } = await supabase
         .from('profile_members')
-        .select('profile_id')
-        .in('profile_id', uniqueProfileIds);
+        .select('profile_id, is_active')
+        .in('profile_id', uniqueProfileIds)
+        .eq('is_active', true);
 
       if (error) throw error;
+      if (!Array.isArray(data)) {
+        throw new Error('Contagem de membros sem dados confirmados.');
+      }
 
+      const requested = new Set(uniqueProfileIds);
       const counts = new Map<string, number>();
-      for (const row of (data || []) as Array<{ profile_id: string }>) {
+      for (const row of data as Array<{
+        profile_id: string;
+        is_active: boolean | null;
+      }>) {
+        if (row.is_active !== true || !requested.has(row.profile_id)) continue;
         counts.set(row.profile_id, (counts.get(row.profile_id) ?? 0) + 1);
       }
 
@@ -87,6 +102,42 @@ export class ProfileMembersService {
   }
 
   /**
+   * Invariante de propriedade: `owner` só nasce/morre na transferência
+   * transacional (transferOwnership), que rebaixa o dono anterior a Gestor.
+   * Adicionar/promover/convite direto criaria um segundo owner sem tocar
+   * `profiles.user_id`; remover/rebaixar o owner deixaria o perfil sem dono.
+   * A UI já restringe as opções — a guarda vive aqui, no SSOT do serviço,
+   * para nenhum chamador furar o invariante.
+   */
+  private static editableRoleError(role: ProfileRole): string | null {
+    if (role === 'owner') {
+      return 'Propriedade só muda pela transferência de propriedade.';
+    }
+    if (role !== 'admin' && role !== 'member') {
+      return 'Função de acesso não reconhecida.';
+    }
+    return null;
+  }
+
+  private static async ownerTargetError(
+    profileId: string,
+    userId: string,
+  ): Promise<string | null> {
+    const { data, error } = await supabase
+      .from('profile_members')
+      .select('role')
+      .eq('profile_id', profileId)
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    // Erro de leitura não é "não é owner": sem prova, não muta.
+    if (error) throw error;
+    return data?.role === 'owner'
+      ? 'O proprietário não pode ser removido nem rebaixado; transfira a propriedade antes.'
+      : null;
+  }
+
+  /**
    * Adicionar membro a um perfil (via RLS)
    */
   static async addMember(
@@ -94,6 +145,8 @@ export class ProfileMembersService {
     userId: string,
     role: ProfileRole = 'member'
   ): Promise<ServiceResponse<ProfileMember>> {
+    const roleError = this.editableRoleError(role);
+    if (roleError) return { success: false, error: roleError };
     try {
       // Ator é obrigatório: deslogado confirmado falha antes do insert e
       // erro de sessão propaga para o catch (success:false). Nunca inserir
@@ -139,6 +192,8 @@ export class ProfileMembersService {
     email: string,
     role: ProfileRole = 'member',
   ): Promise<ServiceResponse<{ success: boolean; message?: string }>> {
+    const roleError = this.editableRoleError(role);
+    if (roleError) return { success: false, error: roleError };
     try {
       const result = await ProfileRpcService.inviteMemberByEmail<{
         success?: boolean;
@@ -172,6 +227,8 @@ export class ProfileMembersService {
    */
   static async removeMember(profileId: string, userId: string): Promise<ServiceResponse<void>> {
     try {
+      const ownerError = await this.ownerTargetError(profileId, userId);
+      if (ownerError) return { success: false, error: ownerError };
       // Sem .select(), RLS filtrando a linha devolve error=null e o membro
       // continua no perfil — sucesso falso. Confirmar a linha afetada.
       const { data, error } = await supabase
@@ -203,7 +260,11 @@ export class ProfileMembersService {
     userId: string,
     newRole: ProfileRole
   ): Promise<ServiceResponse<ProfileMember>> {
+    const roleError = this.editableRoleError(newRole);
+    if (roleError) return { success: false, error: roleError };
     try {
+      const ownerError = await this.ownerTargetError(profileId, userId);
+      if (ownerError) return { success: false, error: ownerError };
       const { data, error } = await supabase
         .from('profile_members')
         .update({ role: newRole })

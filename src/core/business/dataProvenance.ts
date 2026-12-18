@@ -324,6 +324,26 @@ export function resolveVerifiedSeal(params: {
 }
 
 /**
+ * Predicado único do selo pra listagens/filtros: mesma decisão de
+ * {@link resolveVerifiedSeal} (que governa a landing), sem cada tela
+ * reler o flag cru `is_verified`. Proveniência registrada governa —
+ * fonte única/expirada com flag ligado não passa; 2 fontes recentes
+ * sem flag passam; legado sem proveniência mantém o flag (transição).
+ * Recebe a forma da empresa (`is_verified` + `metadata`) pra filtro e
+ * badge consumirem a mesma chamada.
+ */
+export function hasProvenVerifiedSeal(
+  business: { is_verified?: boolean | null; metadata?: unknown },
+  now: Date = new Date(),
+): boolean {
+  return resolveVerifiedSeal({
+    isVerified: business?.is_verified,
+    metadata: business?.metadata,
+    now,
+  }).showSeal;
+}
+
+/**
  * Veredito do item de cardápio a partir de `metadata.provenance`.
  * Item não tem `is_verified`: preço só é "confirmado" com veredito
  * `verificado` (dono confirmou ou 2 fontes independentes recentes).

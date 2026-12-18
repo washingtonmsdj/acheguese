@@ -1,4 +1,4 @@
-import { ChevronRight, MapPin, Star } from 'lucide-react';
+import { ChevronRight, MapPin } from 'lucide-react';
 import { BusinessLogo } from '@/shared/components/ui/business-logo';
 import type { NearbyBusinessCardProps } from '../../sections/types';
 
@@ -55,13 +55,6 @@ export function NearbyBusinessCard({
                 {business.distance ? <span className="truncate text-territory-action-on-image">{business.distance}</span> : null}
               </div>
             </div>
-
-            {business.rating > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-territory-on-image/10 bg-territory-on-image/[0.03] px-2 py-0.5 text-[11px] font-medium text-territory-on-image/72">
-                <Star className="h-3 w-3 fill-territory-sun text-territory-sun" />
-                {business.rating.toFixed(1)}
-              </span>
-            ) : null}
           </div>
 
           {!compact ? (

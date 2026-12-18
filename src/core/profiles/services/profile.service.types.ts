@@ -18,9 +18,9 @@ export type BusinessRow = {
   is_verified?: boolean | null;
   verified?: boolean | null;
   slug?: string | null;
+  status?: string | null;
   geographic_path?: string | null;
   is_premium?: boolean | null;
-  status?: string | null;
   aberto?: boolean | null;
   description?: string | null;
 };

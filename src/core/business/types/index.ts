@@ -8,6 +8,7 @@ export type {
   BusinessEmployeeCount,
   BusinessHours,
   BusinessRole,
+  BusinessStatus,
 } from "./Business";
 
 // ============================================
@@ -203,7 +204,7 @@ export interface Product {
   profile_id: string;
   name: string;
   description: string;
-  price: number;
+  price: number | null;
   promotional_price?: number;
   image_url?: string;
   category: string;

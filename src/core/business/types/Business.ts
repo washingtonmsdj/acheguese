@@ -24,7 +24,18 @@ export type BusinessEmployeeCount =
   | "500+";
 
 export type BusinessRole = "standalone" | "brand_hub" | "branch";
-export type BusinessStatus = "active" | "inactive" | "pending" | "suspended";
+/**
+ * "deleted" e um status real do registro (area de risco/apresentacao ja o
+ * tratam). "unknown" e a ausencia declarada: leitura sem status provado
+ * nunca vira "active" inventado.
+ */
+export type BusinessStatus =
+  | "active"
+  | "inactive"
+  | "pending"
+  | "suspended"
+  | "deleted"
+  | "unknown";
 
 /**
  * Horario de funcionamento por dia da semana
@@ -91,6 +102,8 @@ export interface Business {
   location?: {
     name: string;
     full_name: string;
+    /** locations.type (SSOT): city | district | neighborhood | state | country. */
+    type?: string;
     geographic_path?: string | null;
     canonical_lat?: number | null;
     canonical_lng?: number | null;

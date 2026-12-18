@@ -100,25 +100,45 @@ export function getBusinessAnalyticsPeriodRange(
   };
 }
 
-/**
- * Variação percentual, ou `null` quando não há base de comparação
- * (período anterior zerado): sair de 0 para N não é "+100%" — é um
- * registro novo, e nenhum valor é estimado.
- */
 function percentChange(current: number, previous: number): number | null {
-  if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
-  if (previous <= 0 || current < 0) return null;
+  if (
+    !Number.isFinite(current) ||
+    !Number.isFinite(previous) ||
+    current < 0 ||
+    previous < 0
+  ) {
+    return null;
+  }
+  // Sem base anterior a variação percentual não existe: sair de 0 para
+  // qualquer valor positivo não é "+100%" — é ausência declarada (null),
+  // para a tela não estimar o que promete não estimar. Zero nos dois
+  // períodos é o único caso provado sem base: nada mudou, 0%.
+  if (previous === 0) return current === 0 ? 0 : null;
   return Number((((current - previous) / previous) * 100).toFixed(1));
 }
 
+function provenCounter(value: unknown): number {
+  // Contador sem prova (ausente, texto, NaN, negativo ou fracionário) não
+  // pode virar número exibido: a leitura inteira falha de forma honesta e a
+  // tela mostra erro, nunca zero/NaN inventado. Zero real segue provado.
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error("Não foi possível carregar as métricas agora.");
+  }
+  return value;
+}
+
 function toBusinessCounters(metrics: AnalyticsMetrics | null): BusinessAnalyticsCounters {
+  if (!metrics) {
+    // Resposta nula sem erro é ausência de prova, não "nenhuma interação".
+    throw new Error("Não foi possível carregar as métricas agora.");
+  }
   return {
-    views: metrics?.total_views ?? 0,
-    whatsappClicks: metrics?.clicks_whatsapp ?? 0,
-    phoneClicks: metrics?.clicks_phone ?? 0,
-    routeClicks: metrics?.clicks_directions ?? 0,
-    favorites: metrics?.favorites_added ?? 0,
-    shares: metrics?.shares ?? 0,
+    views: provenCounter(metrics.total_views),
+    whatsappClicks: provenCounter(metrics.clicks_whatsapp),
+    phoneClicks: provenCounter(metrics.clicks_phone),
+    routeClicks: provenCounter(metrics.clicks_directions),
+    favorites: provenCounter(metrics.favorites_added),
+    shares: provenCounter(metrics.shares),
   };
 }
 

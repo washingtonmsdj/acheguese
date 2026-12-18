@@ -13,11 +13,16 @@ import type {
   BusinessDataRecord,
   BusinessDataWithProfiles,
   BusinessMetadata,
+  BusinessStatus,
   CreateBusinessInput,
   Review,
   ReviewWithUser,
   UpdateBusinessInput,
 } from "../types";
+import {
+  getServiceModeById,
+  normalizeServiceModeSelection,
+} from "../constants/serviceModes";
 
 function setIfDefined<T extends object, K extends keyof T>(
   target: T,
@@ -37,6 +42,24 @@ function toStringArray(value: unknown): string[] {
   return value
     .map((item) => (typeof item === "string" ? item.trim() : ""))
     .filter(Boolean);
+}
+
+/**
+ * Modos provados da Central: canoniza id/rotulo conhecido (SSOT
+ * serviceModes), preserva texto declarado e deduplica. Ausencia nunca
+ * vira "presencial" inventado; o flag legado `tem_delivery` so prova
+ * "delivery" (estrito, sem presencial junto) quando nenhum modo
+ * canonico foi declarado. Com modo canonico declarado, a lista e a
+ * fonte e o flag conflitante nao promete nem nega delivery.
+ */
+function resolveServiceModes(metadata: BusinessMetadata): string[] {
+  const declared = normalizeServiceModeSelection(
+    toStringArray(metadata.modos_atendimento),
+  );
+  const hasCanonicalMode = declared.some((mode) => getServiceModeById(mode));
+  return !hasCanonicalMode && metadata.tem_delivery === true
+    ? [...declared, "delivery"]
+    : declared;
 }
 
 function buildBusinessAddressSummary(
@@ -68,7 +91,9 @@ function buildMetadata(
   input: CreateBusinessInput | UpdateBusinessInput,
 ): BusinessMetadata | undefined {
   const paymentMethods = input.formas_pagamento ?? [];
-  const serviceModes = input.modos_atendimento ?? [];
+  const serviceModes = normalizeServiceModeSelection(
+    input.modos_atendimento ?? [],
+  );
   const flags = normalizePaymentFlags(paymentMethods);
 
   const metadata: BusinessMetadata = {};
@@ -77,7 +102,12 @@ function buildMetadata(
   if (input.banner_url !== undefined) metadata.banner_url = input.banner_url;
   if (input.modos_atendimento !== undefined) metadata.modos_atendimento = serviceModes;
   if (input.tem_delivery !== undefined || input.modos_atendimento !== undefined) {
-    metadata.tem_delivery = input.tem_delivery ?? serviceModes.includes("delivery");
+    // Com modos declarados, a lista e a fonte: flag solto nao grava
+    // delivery contradizendo os modos que o gestor selecionou.
+    metadata.tem_delivery =
+      input.modos_atendimento !== undefined
+        ? serviceModes.includes("delivery")
+        : input.tem_delivery;
   }
   if (input.aceita_cartao !== undefined || input.formas_pagamento !== undefined) {
     metadata.aceita_cartao = input.aceita_cartao ?? flags.acceptsCard;
@@ -102,7 +132,9 @@ export function toBusinessData(
   input: CreateBusinessInput | UpdateBusinessInput,
 ): Partial<BusinessDataRecord> {
   const paymentMethods = input.formas_pagamento ?? [];
-  const serviceModes = input.modos_atendimento ?? [];
+  const serviceModes = normalizeServiceModeSelection(
+    input.modos_atendimento ?? [],
+  );
   const metadata = buildMetadata(input);
   const metadataRecord: Record<string, unknown> | undefined = metadata
     ? { ...metadata }
@@ -156,6 +188,28 @@ export function toBusinessData(
   return result;
 }
 
+const KNOWN_BUSINESS_STATUSES: ReadonlySet<string> = new Set([
+  "active",
+  "inactive",
+  "pending",
+  "suspended",
+  "deleted",
+]);
+
+/**
+ * Status do registro, fail-closed: somente valor conhecido passa.
+ * Ausente, em branco ou desconhecido vira "unknown" declarado — nunca
+ * "active" inventado, que liberava link publico e rotulo "Ativa" na
+ * Central sem prova de que a empresa esta ativa.
+ */
+export function normalizeBusinessStatus(value: unknown): BusinessStatus {
+  if (typeof value !== "string") return "unknown";
+  const normalized = value.trim().toLowerCase();
+  return KNOWN_BUSINESS_STATUSES.has(normalized)
+    ? (normalized as BusinessStatus)
+    : "unknown";
+}
+
 /**
  * Mapper: BusinessDataWithProfiles -> Business
  */
@@ -184,6 +238,7 @@ export function mapBusinessDataToBusiness(
       ? {
           name: data.location.name,
           full_name: data.location.full_name,
+          type: data.location.type ?? undefined,
           geographic_path: data.location.geographic_path ?? undefined,
           canonical_lat: data.location.canonical_lat ?? undefined,
           canonical_lng: data.location.canonical_lng ?? undefined,
@@ -194,15 +249,8 @@ export function mapBusinessDataToBusiness(
   const paymentMethods = toStringArray(data.payment_methods);
   const specialties = toStringArray(data.specialties);
   const facilities = toStringArray(data.facilities);
-  const serviceModes = toStringArray(metadata.modos_atendimento);
   const paymentFlags = normalizePaymentFlags(paymentMethods);
-
-  const resolvedServiceModes =
-    serviceModes.length > 0
-      ? serviceModes
-      : metadata.tem_delivery
-        ? ["presencial", "delivery"]
-        : ["presencial"];
+  const resolvedServiceModes = resolveServiceModes(metadata);
 
   return {
     id: data.profile_id || data.id || "",
@@ -242,20 +290,22 @@ export function mapBusinessDataToBusiness(
     geographic_path: canonicalLocation?.geographic_path || undefined,
 
     horario_funcionamento: (data.opening_hours || data.business_hours || undefined) as Business["horario_funcionamento"],
-    tem_delivery: metadata.tem_delivery ?? resolvedServiceModes.includes("delivery"),
+    tem_delivery: resolvedServiceModes.includes("delivery"),
     aceita_cartao: metadata.aceita_cartao ?? paymentFlags.acceptsCard,
     aceita_pix: metadata.aceita_pix ?? paymentFlags.acceptsPix,
     logo_url: metadata.logo_url,
     banner_url: metadata.banner_url,
     fotos: [],
-    status: (data.status as Business["status"]) || "active",
+    status: normalizeBusinessStatus(data.status),
     rating: data.rating || 0,
     total_reviews: data.total_reviews || 0,
     favorites_count: data.favorites_count || 0,
     recommendations_count: data.recommendations_count || 0,
     total_products: data.total_products || 0,
-    is_premium: data.is_premium || false,
-    is_verified: data.is_verified || false,
+    // Selo/premium só com true provado: valor fora do contrato ("false", 1)
+    // nunca atravessa como truthy para gates da Central (slug/premium).
+    is_premium: data.is_premium === true,
+    is_verified: data.is_verified === true,
     metadata: data.metadata ?? undefined,
     can_post_vagas: data.can_post_vagas ?? true,
     slug: data.slug || undefined,

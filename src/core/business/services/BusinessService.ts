@@ -17,6 +17,7 @@ export {
 export {
   getBusinessesList,
   BusinessNotFoundError,
+  BusinessInvalidIdError,
   getBusinessById,
   getBusinessDataIdByProfileId,
   isBusinessCommunityLinkEligibleByDataId,
