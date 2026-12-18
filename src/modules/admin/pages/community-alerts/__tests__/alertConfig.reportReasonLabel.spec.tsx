@@ -30,7 +30,7 @@ import { describe, expect, it, vi } from "vitest";
 // resto do barrel — o helper sob teste é o de produção.
 vi.mock("@/core/community/alerts", async () => {
   const config =
-    await vi.importActual<typeof import("./alertConfig")>("./alertConfig");
+    await vi.importActual<typeof import("@/core/community/alerts/config/alertConfig")>("@/core/community/alerts/config/alertConfig");
   return {
     ALERT_CATEGORY_LABELS: config.ALERT_CATEGORY_LABELS,
     ALERT_REPORT_REASON_LABELS: config.ALERT_REPORT_REASON_LABELS,
