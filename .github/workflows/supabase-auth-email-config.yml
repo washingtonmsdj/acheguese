@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: supabase-auth-email-config-production
-  cancel-in-progress: true
+  group: supabase-auth-config-production
+  cancel-in-progress: false
 
 env:
   SUPABASE_PROJECT_REF: "xhdowzacfujckjelqhtd"
