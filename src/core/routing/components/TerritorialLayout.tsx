@@ -92,6 +92,28 @@ function PartialCoverageBanner({ activeCount, totalCount }: { activeCount: numbe
   );
 }
 
+function AvailabilityErrorBanner() {
+  return (
+    <div
+      role="alert"
+      className="flex items-center gap-2 px-4 py-3 bg-destructive/10 border-b border-destructive/20 text-xs text-destructive"
+    >
+      <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
+      <span>
+        Não foi possível confirmar a disponibilidade deste módulo neste
+        território.{" "}
+        <button
+          type="button"
+          className="underline underline-offset-2"
+          onClick={() => window.location.reload()}
+        >
+          Tentar novamente
+        </button>
+      </span>
+    </div>
+  );
+}
+
 function UnavailableModuleBanner() {
   return (
     <div className="flex items-center gap-2 px-4 py-3 bg-muted/60 border-b border-border text-xs text-muted-foreground">
@@ -201,7 +223,7 @@ export function TerritorialLayout({
   );
   const hasTerritorialRollout = currentModuleKeys.length > 0;
   const groupId = resolved?.kind === "group" ? resolved.group.id : null;
-  const { availability, active_member_ids, result: availabilityResult, isLoading: availabilityLoading } =
+  const { availability, active_member_ids, result: availabilityResult, isLoading: availabilityLoading, isError: availabilityError } =
     useGroupSurfaceAvailability(groupId, currentModuleKeys);
   const baseUrl = resolveBaseUrl(resolved, { state, city, slug });
   // Shell TerritoryVivo/portal nao declara marco: o transitorio declara.
@@ -323,13 +345,31 @@ export function TerritorialLayout({
     );
   }
 
+  if (
+    resolved.kind === "group" &&
+    hasTerritorialRollout &&
+    availabilityError &&
+    !availabilityLoading
+  ) {
+    return (
+      <>
+        <TerritorialSEO resolved={resolved} baseUrl={baseUrl} />
+        <TransientElement>
+          <AvailabilityErrorBanner />
+        </TransientElement>
+      </>
+    );
+  }
+
   const isPreservingModuleOutlet =
     preserveOutletDuringModuleLoading && availabilityLoading;
+  // Sem módulo dono (portal) não há restrição a afirmar; com rollout,
+  // carga/erro já foram interceptados acima e availability é provada.
   const effectiveAvailability: GroupModuleAvailability =
-    resolved.kind === "group"
+    resolved.kind === "group" && hasTerritorialRollout
       ? isPreservingModuleOutlet
         ? "full"
-        : availability
+        : (availability ?? "none")
       : "full";
 
   if (

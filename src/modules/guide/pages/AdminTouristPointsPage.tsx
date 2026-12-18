@@ -31,6 +31,7 @@ import {
 import { TOURIST_POINT_STATUS_LABELS, PRICE_TYPE_LABELS } from '@/core/guide/tourist-points/types';
 import type { TouristPoint, TouristPointStatus } from '@/core/guide/tourist-points/types';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { matchesAdminTouristPointSearch } from './adminTouristPointSearch';
 
 // Empty list means "all territories"; scoped filtering must come from the
 // location selector, not from a launch-city constant.
@@ -52,10 +53,7 @@ export default function AdminTouristPointsPage() {
   const featuredMutation = useSetTouristPointFeatured(user?.id);
 
   const filtered = points.filter((p) => {
-    const matchSearch =
-      !search ||
-      p.title.toLowerCase().includes(search.toLowerCase()) ||
-      p.summary.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = matchesAdminTouristPointSearch(p, search);
     const matchStatus = !filterStatus || p.status === filterStatus;
     return matchSearch && matchStatus;
   });

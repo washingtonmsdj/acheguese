@@ -214,12 +214,50 @@ function withoutLayerError(
  * });
  * ```
  */
+const DEFAULT_DEBOUNCE_MS = 400;
+const DEFAULT_MIN_ZOOM = 10;
+
+/**
+ * Bounds só são território provado dentro do WGS84, finitos e ordenados
+ * (onda 321B): NaN/Infinity, latitude 999, west>=east ou string coagida
+ * nunca chegam ao fetcher como se fossem a área visível.
+ */
+function isProvenBounds(bounds: unknown): bounds is BoundingBox {
+  if (!Array.isArray(bounds) || bounds.length !== 4) return false;
+  const [west, south, east, north] = bounds as unknown[];
+  const proven = (value: unknown, min: number, max: number): value is number =>
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max;
+  return (
+    proven(west, -180, 180) &&
+    proven(east, -180, 180) &&
+    proven(south, -90, 90) &&
+    proven(north, -90, 90) &&
+    west < east &&
+    south < north
+  );
+}
+
 export function useMapViewportFetch({
   fetchers,
-  debounceMs = 400,
-  minZoom = 10,
+  debounceMs: debounceMsOption = DEFAULT_DEBOUNCE_MS,
+  minZoom: minZoomOption = DEFAULT_MIN_ZOOM,
   onError,
 }: UseMapViewportFetchOptions): UseMapViewportFetchReturn {
+  // Config inválida não desativa o portão: NaN em minZoom fazia
+  // `zoom < minZoom` ser sempre falso e qualquer zoom buscava.
+  const debounceMs =
+    typeof debounceMsOption === 'number' &&
+    Number.isFinite(debounceMsOption) &&
+    debounceMsOption >= 0
+      ? debounceMsOption
+      : DEFAULT_DEBOUNCE_MS;
+  const minZoom =
+    typeof minZoomOption === 'number' && Number.isFinite(minZoomOption)
+      ? minZoomOption
+      : DEFAULT_MIN_ZOOM;
   const [layerData, setLayerData] = useState<Partial<Record<MapLayerKey, MapMarker[]>>>({});
   const [loadingLayers, setLoadingLayers] = useState<Set<MapLayerKey>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<MapLayerKey, string>>>({});
@@ -233,6 +271,9 @@ export function useMapViewportFetch({
   // registrado e o tipo LayerFetcher nem aceita `signal`, então a
   // resposta lenta dos bounds anteriores sobrescrevia a dos atuais.
   const layerGatesRef = useRef<Map<MapLayerKey, SearchRequestGate>>(new Map());
+  // Camadas limpas com debounce ainda pendente: o disparo agendado não
+  // pode repovoar a camada que o usuário acabou de desligar (onda 321B).
+  const pendingClearedRef = useRef<Set<MapLayerKey>>(new Set());
   // Keep fetchers in a ref so callbacks don't need to re-create when fetchers object identity changes
   const fetchersRef = useRef(fetchers);
   fetchersRef.current = fetchers;
@@ -264,6 +305,10 @@ export function useMapViewportFetch({
         const { markers, truncated } = await fetcher(bounds);
         // Resposta de bounds anteriores: não sobrescreve a camada.
         if (!gate.isCurrent(token)) return;
+        // Payload não-array é falha do provider, nunca dado da camada.
+        if (!Array.isArray(markers)) {
+          throw new Error('Resposta inválida ao buscar dados do mapa');
+        }
         setLayerData((prev) => withLayerMarkers(prev, key, markers));
         setTruncatedLayers((prev) => {
           const next = new Set(prev);
@@ -272,8 +317,10 @@ export function useMapViewportFetch({
         });
       } catch (err) {
         if (!gate.isCurrent(token)) return;
-        if (err instanceof Error && err.name === 'AbortError') return;
         const message = extractErrorMessage(err, 'Erro ao buscar dados');
+        // Erro não mantém marcadores do território anterior como se
+        // fossem dos bounds atuais (erro ≠ dado stale apresentado).
+        setLayerData((prev) => withoutLayerData(prev, key));
         setErrors((prev) => withLayerError(prev, key, message));
         onErrorRef.current?.(key, err instanceof Error ? err : new Error(message));
       } finally {
@@ -294,16 +341,38 @@ export function useMapViewportFetch({
   // Fetch de todas as camadas com fetcher registrado
   const fetchByBounds = useCallback(
     (bounds: BoundingBox, zoom: number) => {
-      lastViewportRef.current = { bounds, zoom };
-      if (zoom < minZoom) return;
+      const cancelPending = () => {
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
+        }
+        pendingClearedRef.current.clear();
+      };
 
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
+      // Zoom inválido (NaN furava a comparação) ou abaixo do mínimo e
+      // bounds não provados: nenhuma busca — e o debounce agendado dos
+      // bounds anteriores não dispara depois do zoom-out.
+      if (
+        typeof zoom !== 'number' ||
+        !Number.isFinite(zoom) ||
+        zoom < minZoom ||
+        !isProvenBounds(bounds)
+      ) {
+        cancelPending();
+        return;
       }
 
+      cancelPending();
+      lastViewportRef.current = { bounds, zoom };
+
       debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null;
+        const cleared = pendingClearedRef.current;
+        pendingClearedRef.current = new Set();
         const layerKeys = MAP_LAYER_KEYS.filter(
-          (layerKey) => getFetcherByKey(fetchersRef.current, layerKey) !== undefined,
+          (layerKey) =>
+            !cleared.has(layerKey) &&
+            getFetcherByKey(fetchersRef.current, layerKey) !== undefined,
         );
         layerKeys.forEach((key) => fetchLayer(key, bounds));
       }, debounceMs);
@@ -312,17 +381,28 @@ export function useMapViewportFetch({
   );
 
   // Limpar dados de uma camada: invalida a busca em voo pra resposta
-  // tardia não repovoar a camada que acabou de ser limpa.
-  // Refetch de uma camada nos últimos bounds: reativar a camada ou
-  // tentar de novo após erro não depende de o usuário mover o mapa.
+  // tardia não repovoar a camada que acabou de ser limpa, exclui a
+  // camada do debounce pendente e limpa o erro stale.
+  // Refetch de uma camada nos últimos bounds provados: reativar a camada
+  // ou tentar de novo após erro não depende de o usuário mover o mapa.
   const refetchLayer = useCallback((key: MapLayerKey) => {
     const last = lastViewportRef.current;
-    if (!last || last.zoom < minZoom) return;
+    if (
+      !last ||
+      !Number.isFinite(last.zoom) ||
+      last.zoom < minZoom ||
+      !isProvenBounds(last.bounds)
+    ) {
+      return;
+    }
     void fetchLayer(key, last.bounds);
   }, [fetchLayer, minZoom]);
 
   const clearLayer = useCallback((key: MapLayerKey) => {
     getLayerGate(key).invalidate();
+    if (debounceTimerRef.current) {
+      pendingClearedRef.current.add(key);
+    }
     setLayerData((prev) => withoutLayerData(prev, key));
     setErrors((prev) => withoutLayerError(prev, key));
     setTruncatedLayers((prev) => {

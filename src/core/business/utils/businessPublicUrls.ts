@@ -69,10 +69,12 @@ export function buildBusinessCityListingUrl(state: string, city: string): string
 
 export function buildBusinessPublicUrlPreview(slug: string): string {
   if (!slug) return '';
-  return buildBusinessPublicUrlFromSegments({
-    ...BUSINESS_PUBLIC_URL_PREVIEW_TERRITORY,
-    slug,
-  });
+  // Preview é molde de exibição com placeholders (:uf/:cidade/:territorio),
+  // não um território real: montar direto dos placeholders centralizados
+  // sem passar pela prova territorial (que rejeita placeholder como UF).
+  const { state, city, territorySlug } = BUSINESS_PUBLIC_URL_PREVIEW_TERRITORY;
+  const cleanSlug = cleanPublicRouteSegment(slug, 'slug de entidade');
+  return `/${state}/${city}/${territorySlug}/${APP_MODULE_SLUGS.business}/${cleanSlug}`;
 }
 
 export function buildBusinessPremiumUrl(slug: string): string {

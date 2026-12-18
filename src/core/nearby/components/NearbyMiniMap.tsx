@@ -3,12 +3,16 @@ import { MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { mapEntityProjection } from "@/core/maps";
 import { MapLibreAdapter } from "@/core/maps/components/v3/MapLibreAdapter";
-import { MAP_DEFAULT_COORDINATES } from "@/core/maps/config/defaultCoordinates";
 import { DEFAULT_TILE_STYLE } from "@/core/maps/providers/MapProvider";
 import type { MapMarker } from "@/core/maps/types";
 import { EntityStatus } from "@/shared/types/enums";
 import type { NearbyBusiness } from "../domain/types";
 import { NEARBY_MINI_MAP_MARKER_LIMIT } from "../config/nearbyConfig";
+import {
+  proveNearbyMiniMapBusinesses,
+  proveNearbyMiniMapCenter,
+  proveNearbyMiniMapRadiusKm,
+} from "../utils/nearbyMiniMapProof";
 
 interface NearbyMiniMapProps {
   userLocation: { latitude: number; longitude: number } | null;
@@ -28,9 +32,23 @@ export function NearbyMiniMap({
   const adapterRef = useRef(null);
   const navigate = useNavigate();
 
+  // Fronteira fail-closed: centro/raio/empresa só afirmados com prova
+  // (nearbyMiniMapProof). Sem centro ou raio provado, estado honesto.
+  const center = useMemo(
+    () => proveNearbyMiniMapCenter(userLocation),
+    [userLocation],
+  );
+  const provenRadiusKm = useMemo(
+    () => proveNearbyMiniMapRadiusKm(radiusKm),
+    [radiusKm],
+  );
+  const provenBusinesses = useMemo(
+    () => proveNearbyMiniMapBusinesses(businesses),
+    [businesses],
+  );
+
   const markers = useMemo<MapMarker[]>(() => {
-    return businesses
-      .slice(0, NEARBY_MINI_MAP_MARKER_LIMIT)
+    return provenBusinesses
       .map((business) =>
         mapEntityProjection.projectBusiness(
           {
@@ -54,41 +72,36 @@ export function NearbyMiniMap({
         ),
       )
       .filter((marker): marker is MapMarker => marker !== null);
-  }, [businesses, showProximity]);
+  }, [provenBusinesses, showProximity]);
 
   const handleMarkerClick = (businessId: string) => {
-    const business = businesses.find((item) => item.id === businessId);
+    const business = provenBusinesses.find((item) => item.id === businessId);
     if (business) {
       navigate(business.canonicalUrl);
     }
   };
 
-  const center = useMemo(() => {
-    if (userLocation) {
-      return {
-        latitude: userLocation.latitude,
-        longitude: userLocation.longitude,
-      };
-    }
-    return MAP_DEFAULT_COORDINATES;
-  }, [userLocation]);
-
   const zoom = useMemo(() => {
-    if (radiusKm <= 1) return 15;
-    if (radiusKm <= 2) return 14;
-    if (radiusKm <= 5) return 13;
-    if (radiusKm <= 10) return 12;
+    if (provenRadiusKm === null) return 11;
+    if (provenRadiusKm <= 1) return 15;
+    if (provenRadiusKm <= 2) return 14;
+    if (provenRadiusKm <= 5) return 13;
+    if (provenRadiusKm <= 10) return 12;
     return 11;
-  }, [radiusKm]);
+  }, [provenRadiusKm]);
 
-  if (!userLocation) {
+  if (!center || provenRadiusKm === null) {
     return (
       <div
         className={`flex h-64 items-center justify-center rounded-2xl border border-territory-border/50 bg-territory-raised/30 ${className}`}
       >
         <div className="text-center text-territory-muted">
           <MapPin className="mx-auto mb-2 h-8 w-8 opacity-50" />
-          <p className="text-sm">Ative a localização para ver o mapa</p>
+          <p className="text-sm">
+            {!center
+              ? "Ative a localização para ver o mapa"
+              : "Raio de busca inválido para exibir o mapa"}
+          </p>
         </div>
       </div>
     );

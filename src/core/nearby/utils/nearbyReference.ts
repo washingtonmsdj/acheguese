@@ -30,6 +30,8 @@ function isNearbyReference(value: unknown): value is NearbyReference {
     (candidate.type === "address" || candidate.type === "gps") &&
     typeof candidate.label === "string" &&
     candidate.label.trim().length > 0 &&
+    // Rótulo sentinela de serialização quebrada não é lugar provado.
+    !/^(undefined|null|nan)$/i.test(candidate.label.trim()) &&
     isValidCoordinates(candidate.latitude, candidate.longitude) &&
     // (0, 0) é o sentinela de coordenada ausente, não um ponto de busca.
     !(candidate.latitude === 0 && candidate.longitude === 0) &&

@@ -6,7 +6,7 @@ import { createLocationRepository } from '@/core/location/repositories/createLoc
 import { LocationStatus } from '@/core/location/types';
 import { LocationType } from '@/shared/types/enums';
 import { PAGINATION } from '@/shared/constants';
-import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import { buildSafeOrILikeFilter } from '@/shared/utils/sqlSanitization';
 import { isValidUUID } from '@/shared/utils/validation';
 import type {
   TouristPoint,
@@ -280,6 +280,18 @@ export class TouristPointService {
     try {
       const dbStatus = normalizeTouristPointStatus(filters.status ?? DEFAULT_PUBLIC_STATUS);
 
+      // Mesmo SSOT acento-insensível/multi-termo dos buckets federados
+      // (buildSafeOrILikeFilter): "sao francisco" acha "São Francisco".
+      // Busca informada mas impesquisável ("%%%") falha fechado, sem
+      // consultar — nunca lista todos os pontos como se tivessem casado.
+      const searchFilter = filters.search?.trim()
+        ? buildSafeOrILikeFilter(
+            ['title', 'name', 'summary', 'description'],
+            filters.search,
+          )
+        : null;
+      if (filters.search?.trim() && !searchFilter) return [];
+
       let query = supabase
         .from('tourist_points')
         .select(TOURIST_POINT_SELECT)
@@ -301,14 +313,7 @@ export class TouristPointService {
 
       if (filters.category) query = query.eq('category', filters.category);
       if (filters.is_featured !== undefined) query = query.eq('is_featured', filters.is_featured);
-      if (filters.search) {
-        const search = sanitizeForILike(filters.search);
-        if (search) {
-          query = query.or(
-            `title.ilike.%${search}%,name.ilike.%${search}%,summary.ilike.%${search}%,description.ilike.%${search}%`,
-          );
-        }
-      }
+      if (searchFilter) query = query.or(searchFilter);
       if (filters.limit) query = query.limit(filters.limit);
       if (filters.offset) query = query.range(filters.offset, filters.offset + (filters.limit ?? 20) - 1);
 

@@ -3,14 +3,24 @@
  *
  * Public reads stay on the Data API with the reviewed projection/RLS boundary.
  * Complete admin reads and every mutation go through admin-highlights-rpc.
+ *
+ * Fail-closed: erro de leitura propaga (nunca vira lista vazia), território
+ * sem prova não consulta (ref vazio listava todos os territórios), linha de
+ * outro território/inativa/expirada/duplicada reprova a leitura e a lista
+ * pública pagina até o total provado (sem truncamento silencioso).
  */
-import { logger } from '@/shared/utils/logger';
 import { supabase } from '@/integrations/supabase';
 import {
   invokeNullableSupabaseBroker,
   invokeSupabaseBroker,
 } from '@/core/infrastructure/edge-functions/edgeFunctionBroker';
 import type { ITerritorialHighlightRepository } from './ITerritorialHighlightRepository';
+import {
+  isProvenId,
+  proveHighlight,
+  proveHighlightList,
+  proveHighlightQuery,
+} from './highlightProof';
 import type {
   TerritorialHighlight,
   CreateHighlightInput,
@@ -19,6 +29,7 @@ import type {
 
 const ADMIN_HIGHLIGHTS_FUNCTION = 'admin-highlights-rpc';
 const SERVICE_NAME = 'TerritorialHighlightRepositorySupabase';
+const PAGE_SIZE = 500;
 const PUBLIC_HIGHLIGHT_COLUMNS = [
   'id',
   'territory_type',
@@ -42,13 +53,13 @@ export class TerritorialHighlightRepositorySupabase
   implements ITerritorialHighlightRepository
 {
   async listForTerritory(query: HighlightQuery): Promise<TerritorialHighlight[]> {
+    proveHighlightQuery(query);
     const onlyValid = query.only_valid !== false;
 
     if (!onlyValid) {
-      // Leitura administrativa completa: erro propaga. Devolver [] aqui
-      // afirmaria "nenhum destaque" sem ter lido nada (erro ≠ vazio) e o
-      // admin criaria duplicados às cegas. Só a leitura pública degrada.
-      return await invokeSupabaseBroker<TerritorialHighlight[], 'listAll'>({
+      // Leitura administrativa completa: erro propaga e payload é provado.
+      // Devolver [] afirmaria "nenhum destaque" sem ter lido nada.
+      const result = await invokeSupabaseBroker<unknown, 'listAll'>({
         action: 'listAll',
         functionName: ADMIN_HIGHLIGHTS_FUNCTION,
         params: {
@@ -57,51 +68,72 @@ export class TerritorialHighlightRepositorySupabase
         },
         serviceName: SERVICE_NAME,
       });
+      return proveHighlightList(result, query);
     }
 
-    const now = new Date().toISOString();
-    let q = supabase
-      .from('territorial_highlights')
-      .select(PUBLIC_HIGHLIGHT_COLUMNS)
-      .eq('territory_type', query.territory_type);
+    const now = new Date();
+    const rows: unknown[] = [];
+    let total: number | null = null;
+    for (let from = 0; total === null || rows.length < total; from += PAGE_SIZE) {
+      const { data, error, count } = await supabase
+        .from('territorial_highlights')
+        .select(PUBLIC_HIGHLIGHT_COLUMNS, { count: 'exact' })
+        .eq('territory_type', query.territory_type)
+        .eq('territory_ref_id', query.territory_ref_id)
+        .eq('status', 'active')
+        .or(`starts_at.is.null,starts_at.lte.${now.toISOString()}`)
+        .or(`ends_at.is.null,ends_at.gt.${now.toISOString()}`)
+        .order('position', { ascending: true })
+        .order('starts_at', { ascending: false })
+        .range(from, from + PAGE_SIZE - 1);
 
-    if (query.territory_ref_id) {
-      q = q.eq('territory_ref_id', query.territory_ref_id);
+      if (error) {
+        throw new Error(
+          `Não foi possível carregar os destaques territoriais: ${error.message}`,
+        );
+      }
+      if (
+        !Array.isArray(data) ||
+        typeof count !== 'number' ||
+        !Number.isInteger(count) ||
+        count < 0 ||
+        (total !== null && count !== total) ||
+        data.length > PAGE_SIZE ||
+        rows.length + data.length > count ||
+        (data.length === 0 && rows.length < count)
+      ) {
+        throw new Error('Lista de destaques territoriais não provada');
+      }
+      total = count;
+      rows.push(...data);
     }
-
-    const { data, error } = await q
-      .eq('status', 'active')
-      .or(`starts_at.is.null,starts_at.lte.${now}`)
-      .or(`ends_at.is.null,ends_at.gt.${now}`)
-      .order('position', { ascending: true })
-      .order('starts_at', { ascending: false });
-
-    if (error) {
-      logger.warn(
-        '[TerritorialHighlightRepositorySupabase] public list failed',
-        error.message,
-      );
-      return [];
-    }
-
-    return (data ?? []) as unknown as TerritorialHighlight[];
+    return proveHighlightList(rows, query, now.getTime());
   }
 
   async findById(id: string): Promise<TerritorialHighlight | null> {
-    return await invokeNullableSupabaseBroker<TerritorialHighlight, 'getById'>({
+    if (!isProvenId(id)) throw new Error('Destaque territorial não provado');
+    const result = await invokeNullableSupabaseBroker<unknown, 'getById'>({
       action: 'getById',
       functionName: ADMIN_HIGHLIGHTS_FUNCTION,
       params: { id },
       serviceName: SERVICE_NAME,
     });
+    if (result === null) return null;
+    const highlight = proveHighlight(result);
+    if (highlight.id !== id) throw new Error('Destaque territorial não provado');
+    return highlight;
   }
 
   async create(input: CreateHighlightInput): Promise<TerritorialHighlight> {
-    return await invokeSupabaseBroker<TerritorialHighlight, 'create'>({
+    const result = await invokeSupabaseBroker<unknown, 'create'>({
       action: 'create',
       functionName: ADMIN_HIGHLIGHTS_FUNCTION,
       params: input,
       serviceName: SERVICE_NAME,
+    });
+    return proveHighlight(result, {
+      territory_type: input.territory_type,
+      territory_ref_id: input.territory_ref_id,
     });
   }
 
@@ -109,20 +141,28 @@ export class TerritorialHighlightRepositorySupabase
     id: string,
     input: Partial<CreateHighlightInput>,
   ): Promise<TerritorialHighlight> {
-    return await invokeSupabaseBroker<TerritorialHighlight, 'update'>({
+    if (!isProvenId(id)) throw new Error('Destaque territorial não provado');
+    const result = await invokeSupabaseBroker<unknown, 'update'>({
       action: 'update',
       functionName: ADMIN_HIGHLIGHTS_FUNCTION,
       params: { id, ...input },
       serviceName: SERVICE_NAME,
     });
+    const highlight = proveHighlight(result);
+    if (highlight.id !== id) throw new Error('Destaque territorial não provado');
+    return highlight;
   }
 
   async delete(id: string): Promise<void> {
-    await invokeSupabaseBroker<{ removed: boolean }, 'delete'>({
+    if (!isProvenId(id)) throw new Error('Destaque territorial não provado');
+    const result = await invokeSupabaseBroker<{ removed: boolean }, 'delete'>({
       action: 'delete',
       functionName: ADMIN_HIGHLIGHTS_FUNCTION,
       params: { id },
       serviceName: SERVICE_NAME,
     });
+    if (result?.removed !== true) {
+      throw new Error('Remoção do destaque territorial não provada');
+    }
   }
 }

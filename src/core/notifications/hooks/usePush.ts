@@ -244,8 +244,10 @@ export function usePush(userId?: string) {
   });
 
   const unsubscribeMutation = useMutation({
-    mutationFn: async ({ id, endpoint }: SubscriptionTarget) =>
-      PushService.unsubscribe(id, endpoint),
+    mutationFn: async ({ id, endpoint }: SubscriptionTarget) => {
+      if (!userId) throw new Error('User ID is required');
+      return PushService.unsubscribe(userId, id, endpoint);
+    },
     onSuccess: async (result, target) => {
       const isActiveOwner = activeUserIdRef.current === target.userId;
       if (result.success) {

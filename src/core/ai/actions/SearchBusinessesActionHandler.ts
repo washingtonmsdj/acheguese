@@ -7,6 +7,7 @@ import { isOpenNow } from "@/core/business/utils/openingHoursHelpers";
 import { spatialSearchService, type SpatialSearchResult } from "@/core/geospatial";
 import { PUBLIC_READ_LIMITS } from "@/shared/config/publicReadLimits";
 import { logger } from "@/shared/utils/logger";
+import { resolveBusinessCategoryId } from "@/shared/taxonomy/businessCategories";
 import type {
   AIActionContext,
   AIActionHandlerResult,
@@ -16,6 +17,18 @@ import type {
 import type { IActionHandler } from "./IActionHandler";
 
 type BusinessByIdResult = Awaited<ReturnType<typeof BusinessService.getBusinessesByIds>>[number];
+
+function hasValidCoordinates(
+  coordinates: AIActionContext["coordinates"],
+): boolean {
+  return Boolean(
+    coordinates &&
+      Number.isFinite(coordinates.latitude) &&
+      Number.isFinite(coordinates.longitude) &&
+      Math.abs(coordinates.latitude) <= 90 &&
+      Math.abs(coordinates.longitude) <= 180,
+  );
+}
 
 /** Nearest matches shown from the spatial pool; excess is signalled, not hidden. */
 const SPATIAL_DISPLAY_LIMIT = 30;
@@ -117,6 +130,15 @@ export class SearchBusinessesActionHandler implements IActionHandler {
   readonly type = "business_search" as const;
 
   async execute(intent: AIIntent, context: AIActionContext): Promise<AIActionHandlerResult> {
+    // Raio explícito (onda 315B) sem coordenadas válidas: o caminho servidor
+    // ignora radiusKm e devolveria empresa longe como se estivesse no raio
+    // pedido. Falhar fechado (erro != busca sem raio), mesma semântica do
+    // handler de serviços (303B); com coordenadas o espacial honra o raio.
+    if (intent.filters.radiusKm != null && !hasValidCoordinates(context.coordinates)) {
+      throw new Error(
+        "Não foi possível aplicar o raio pedido sem a sua localização.",
+      );
+    }
     const requiresOpenNow = intent.filters.tags?.includes("aberto_agora") ?? false;
     // Filtro honesto (onda 293B): "com delivery" era parseado
     // (filters.delivery/tag) e ignorado — empresa sem delivery voltava
@@ -139,9 +161,38 @@ export class SearchBusinessesActionHandler implements IActionHandler {
       if (spatial.items.length > 0 || intent.filters.radiusKm != null) return spatial;
     }
 
+    // Aberto agora (313B) ou delivery (316B) + raio explicito ("a 2 km"):
+    // o espacial e autoritativo para o raio e o servidor para o
+    // horario/tem_delivery. Sem a intersecao, o caminho servidor ignorava
+    // o raio e devolvia empresa longe como se estivesse dentro dele.
+    // Vazio espacial = vazio (sem fallback sem raio) e erro espacial
+    // propaga (erro != vazio).
+    let distanceById: Map<string, number | undefined> | undefined;
+    if (
+      (requiresOpenNow || requiresDelivery) &&
+      context.coordinates &&
+      intent.filters.radiusKm != null
+    ) {
+      const spatialResults = await spatialSearchService.searchHybrid({
+        center: context.coordinates,
+        radiusKm: intent.filters.radiusKm,
+        entityType: "business",
+        // Sem locationIds: o escopo territorial e do filtro servidor abaixo;
+        // aqui o espacial responde so pelo raio (sem segunda autoridade).
+        limit: 100,
+      });
+      if (spatialResults.length === 0) return { items: [], truncated: false };
+      distanceById = new Map(
+        spatialResults.map((item) => [item.id, item.distance_meters]),
+      );
+    }
+
     const { businesses, nextPage } = await BusinessService.getBusinessesList({
       searchQuery: intent.normalizedQuery,
-      category: intent.filters.category,
+      // Idem servicos: categoria livre do provider ("Pizzaria",
+      // "Gastronomia") resolve p/ o id canonico ou e omitida, nunca
+      // eq impossivel nem "outros" inventado.
+      category: resolveBusinessCategoryId(intent.filters.category),
       filter: context.territoryFilter,
       // Pool completo (teto valido da query) antes de filtrar no cliente:
       // cortar no teto de exibicao esconderia matches e afirmaria vazio.
@@ -157,13 +208,27 @@ export class SearchBusinessesActionHandler implements IActionHandler {
         (!requiresDelivery || business.tem_delivery),
     );
 
-    const finalBusinesses = requiresOpenNow
-      ? await this.excludeTemporarilyClosed(filteredBusinesses)
+    const inRadiusBusinesses = distanceById
+      ? filteredBusinesses
+          .filter((business) => distanceById.has(business.id))
+          .sort(
+            (left, right) =>
+              (distanceById.get(left.id) ?? Number.POSITIVE_INFINITY) -
+              (distanceById.get(right.id) ?? Number.POSITIVE_INFINITY),
+          )
       : filteredBusinesses;
+
+    const finalBusinesses = requiresOpenNow
+      ? await this.excludeTemporarilyClosed(inRadiusBusinesses)
+      : inRadiusBusinesses;
 
     return {
       items: await Promise.all(
-        finalBusinesses.slice(0, 20).map((business) => toBusinessResult(business)),
+        finalBusinesses
+          .slice(0, 20)
+          .map((business) =>
+            toBusinessResult(business, distanceById?.get(business.id)),
+          ),
       ),
       // Corte conhecido: pool cheio/nextPage ou filtro sobre pool cortado.
       truncated:
@@ -221,27 +286,33 @@ export class SearchBusinessesActionHandler implements IActionHandler {
         spatialResults.map((item) => item.id),
       );
 
-      const query = foldSearchText(intent.normalizedQuery);
-      // Same category semantics as the server-filtered path
-      // (business.queries: eq, with "todos" meaning no filter). The spatial
-      // RPC has no category parameter, so it must be honoured here instead
-      // of returning other categories as if filtered.
-      const category = intent.filters.category;
+      // Multi-termo (317B, mesmo contrato do federado 308B): todos os
+      // termos precisam aparecer, em qualquer campo. Como frase exata
+      // num campo só, "salao de beleza" nunca casava "Salão Beleza
+      // Pura"/categoria "beleza" dentro do raio — vazio falso, sem
+      // fallback honesto quando o raio é explícito. Termo impesquisável
+      // ("%%%") não casa nada: nunca lista tudo.
+      const terms = [
+        ...new Set(foldSearchText(intent.normalizedQuery).split(/\s+/)),
+      ].filter(Boolean);
+      // Same category semantics as the server-filtered path (eq, with
+      // "todos" meaning no filter; livre resolve p/ o id canônico como
+      // na 314B). The spatial RPC has no category parameter, so it must
+      // be honoured here instead of returning other categories.
+      const category = resolveBusinessCategoryId(intent.filters.category);
       const matches = businesses
         .filter((business) => {
           if (
             category &&
-            category !== "todos" &&
             foldSearchText(business.category) !== foldSearchText(category)
           ) {
             return false;
           }
-          if (!query) return true;
-          return (
-            foldSearchText(business.name).includes(query) ||
-            foldSearchText(business.category).includes(query) ||
-            foldSearchText(business.description ?? "").includes(query)
+          if (terms.length === 0) return true;
+          const haystack = foldSearchText(
+            `${business.name} ${business.category} ${business.description ?? ""}`,
           );
+          return terms.every((term) => haystack.includes(term));
         })
         // getBusinessesByIds order is not proximity order; nearest first,
         // unknown distance last.

@@ -20,6 +20,7 @@ import {
 import { isValidUUID } from '@/shared/utils/validation';
 import { SessionService } from '@/core/session/services/SessionService';
 import { decodeVapidPublicKey } from '../utils/vapidPublicKey';
+import { isSessionOwner } from '../utils/sessionOwner';
 
 export interface PushSubscription {
   endpoint: string;
@@ -45,17 +46,19 @@ export interface PushNotificationPayload {
   requireInteraction?: boolean;
 }
 
+/**
+ * Projeção da lista de dispositivos: só o que a UI usa. As chaves da
+ * inscrição (p256dh/auth) nunca descem para o navegador — endpoint +
+ * chaves é a capacidade de enviar push ao aparelho, inclusive aos
+ * outros dispositivos da conta.
+ */
 export interface StoredPushSubscription {
   id: string;
   user_id: string;
   endpoint: string;
-  p256dh: string;
-  auth: string;
-  user_agent: string | null;
   device_name: string | null;
   is_active: boolean;
   created_at: string;
-  last_used_at: string | null;
 }
 
 type OperationResult = {
@@ -307,6 +310,10 @@ export class PushService {
   /** Subscribe the current user/device to push notifications. */
   static async subscribe(userId: string): Promise<OperationResult> {
     try {
+      if (!(await isSessionOwner(userId))) {
+        return { success: false, error: 'Push subscription owner mismatch' };
+      }
+
       if (!this.isSupported()) {
         return { success: false, error: 'Push notifications not supported' };
       }
@@ -444,10 +451,22 @@ export class PushService {
    * another device must never silently unsubscribe the current device.
    */
   static async unsubscribe(
+    userId: string,
     subscriptionId: string,
     subscriptionEndpoint: string,
   ): Promise<OperationResult> {
     try {
+      // Amarra de dono: alvo capturado antes da troca de conta na mesma aba
+      // não dispara remoção com o token da conta atual nem limpa a inscrição
+      // do navegador em nome da anterior.
+      const sessionUser = await SessionService.getCurrentUser();
+      if (
+        !sessionUser ||
+        sessionUser.id.toLowerCase() !== userId.trim().toLowerCase()
+      ) {
+        return { success: false, error: 'Push unsubscribe owner mismatch' };
+      }
+
       const { data, error } = await supabase.functions.invoke('unsubscribe-push', {
         body: { subscriptionId },
       });
@@ -492,7 +511,7 @@ export class PushService {
   static async getSubscriptions(userId: string): Promise<StoredPushSubscription[]> {
     const { data, error } = await supabase
       .from('push_subscriptions')
-      .select('*')
+      .select('id, user_id, endpoint, device_name, is_active, created_at')
       .eq('user_id', userId)
       .eq('is_active', true)
       .order('created_at', { ascending: false });
@@ -509,7 +528,32 @@ export class PushService {
       logger.error('Error fetching push subscriptions:', invalid);
       throw invalid;
     }
-    return data;
+    // Amarra de dono (onda 312B): dispositivo de outra conta, inativo ou
+    // sem endpoint/id válido não é listado (nem removível) nesta conta.
+    if (
+      !data.every(
+        (row) =>
+          typeof row.user_id === 'string' &&
+          row.user_id.toLowerCase() === userId.toLowerCase() &&
+          row.is_active === true &&
+          typeof row.endpoint === 'string' &&
+          row.endpoint.trim() !== '' &&
+          isValidUUID(row.id),
+      )
+    ) {
+      logger.error('Push subscription list owner binding mismatch');
+      throw new Error('Resposta inválida ao carregar dispositivos push.');
+    }
+    // Projeção explícita na fronteira: mesmo que a resposta traga colunas
+    // a mais, só os campos da lista chegam ao estado/cache do cliente.
+    return data.map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      endpoint: row.endpoint,
+      device_name: row.device_name,
+      is_active: row.is_active,
+      created_at: row.created_at,
+    }));
   }
 
   /**
@@ -521,6 +565,10 @@ export class PushService {
     notification: PushNotificationPayload,
   ): Promise<OperationResult> {
     try {
+      if (!(await isSessionOwner(userId))) {
+        return { success: false, error: 'Push delivery owner mismatch' };
+      }
+
       const { data, error } = await supabase.functions.invoke('send-push', {
         body: { userId, notification },
       });

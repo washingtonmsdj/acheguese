@@ -5,7 +5,7 @@ import {
   sanitizeCouponCount,
 } from "@/core/business/services/couponDiscount";
 import { logger } from "@/shared/utils/logger";
-import { buildSafeILikePattern } from "@/shared/utils/sqlSanitization";
+import { buildSafeOrILikeFilters } from "@/shared/utils/sqlSanitization";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -122,12 +122,19 @@ class AdminCouponsServiceClass {
       ) {
         throw new Error("Filtro de status invalido.");
       }
-      let searchPattern: string | null = null;
-      if (options.search !== undefined && options.search.trim().length > 0) {
-        searchPattern = buildSafeILikePattern(options.search);
-        if (!searchPattern) {
-          throw new Error("Busca invalida: use letras ou numeros.");
-        }
+      // Busca pelo SSOT (348B): codigo + titulo/descricao + empresa,
+      // um .or() por termo com variante sem acento. Busca informada
+      // mas impesquisavel falha fechado antes de consultar.
+      const searchFilters = options.search?.trim()
+        ? buildSafeOrILikeFilters(
+            ["codigo", "titulo", "description", "business_name"],
+            options.search,
+          )
+        : [];
+      if (options.search?.trim() && searchFilters.length === 0) {
+        // Busca só com curingas recusa (onda 286): listar todos ou
+        // fingir vazio seriam os dois desonestos.
+        throw new Error("Busca invalida.");
       }
 
       let query = db.from<CouponRow>("coupons").select("*", { count: "exact" });
@@ -145,8 +152,8 @@ class AdminCouponsServiceClass {
         }
       }
 
-      if (searchPattern) {
-        query = query.ilike("codigo", searchPattern);
+      for (const searchFilter of searchFilters) {
+        query = query.or(searchFilter);
       }
 
       const { data, error, count } = await query

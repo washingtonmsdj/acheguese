@@ -84,6 +84,7 @@ export default function EmailLogsPage() {
   const { user } = useAuth();
   const {
     emailLogs,
+    hasMoreEmailLogs,
     isLoadingLogs,
     logsError,
     refetchLogs,
@@ -101,7 +102,16 @@ export default function EmailLogsPage() {
   const bouncedCount = emailLogs.filter((log) => log.status === "bounced").length;
 
   const stats = [
-    { label: "Total", value: hasLoadError ? "—" : emailLogs.length, className: "text-territory-ink" },
+    {
+      label: "Total",
+      // Com truncamento, a janela não é o total: "50+", nunca "50" fechado.
+      value: hasLoadError
+        ? "—"
+        : hasMoreEmailLogs
+          ? `${emailLogs.length}+`
+          : emailLogs.length,
+      className: "text-territory-ink",
+    },
     { label: "Enviados", value: hasLoadError ? "—" : sentCount, className: "text-territory-success" },
     { label: "Falharam", value: hasLoadError ? "—" : failedCount, className: "text-territory-error" },
     { label: "Devolvidos", value: hasLoadError ? "—" : bouncedCount, className: "text-territory-warning" },
@@ -207,6 +217,20 @@ export default function EmailLogsPage() {
         ))}
       </section>
 
+      {hasMoreEmailLogs && !isLoadingLogs ? (
+        <div
+          role="status"
+          className="mb-6 flex items-center gap-3 rounded-2xl border border-territory-warning/30 bg-territory-warning/10 p-4 text-sm text-territory-ink"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0 text-territory-warning" aria-hidden="true" />
+          <p>
+            Mostrando os {emailLogs.length} registros mais recentes — há
+            registros anteriores não exibidos. Os números acima contam só
+            esta janela.
+          </p>
+        </div>
+      ) : null}
+
       <Card className={surfaceClass}>
         <CardHeader>
           <CardTitle>E-mails enviados</CardTitle>
@@ -226,10 +250,12 @@ export default function EmailLogsPage() {
               <p>Histórico indisponível no momento.</p>
             </div>
           ) : emailLogs.length === 0 ? (
-            <div className="py-10 text-center text-territory-muted">
-              <Mail className="mx-auto mb-3 h-10 w-10 opacity-60" aria-hidden="true" />
-              <p>Nenhum e-mail registrado ainda.</p>
-            </div>
+            logsError ? null : (
+              <div className="py-10 text-center text-territory-muted">
+                <Mail className="mx-auto mb-3 h-10 w-10 opacity-60" aria-hidden="true" />
+                <p>Nenhum e-mail registrado ainda.</p>
+              </div>
+            )
           ) : (
             <div className="space-y-3">
               {emailLogs.map((log) => (
@@ -260,12 +286,14 @@ export default function EmailLogsPage() {
                       </div>
                     ) : null}
 
-                    <p className="mt-2 text-xs text-territory-muted">
-                      {formatDistanceToNow(new Date(log.created_at), {
-                        addSuffix: true,
-                        locale: ptBR,
-                      })}
-                    </p>
+                    {log.created_at && !Number.isNaN(Date.parse(log.created_at)) ? (
+                      <p className="mt-2 text-xs text-territory-muted">
+                        {formatDistanceToNow(new Date(log.created_at), {
+                          addSuffix: true,
+                          locale: ptBR,
+                        })}
+                      </p>
+                    ) : null}
                   </div>
                 </article>
               ))}

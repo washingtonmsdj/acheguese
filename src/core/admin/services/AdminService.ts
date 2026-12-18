@@ -15,7 +15,7 @@ import { parseFareMoney } from '@/core/mobility/services/fareMoney';
 import { logger } from '@/shared/utils/logger';
 import { extractErrorMessage } from '@/shared/utils/friendlyError';
 import { supabase } from '@/integrations/supabase';
-import { buildSafeILikePattern } from '@/shared/utils/sqlSanitization';
+import { buildSafeOrILikeFilters } from '@/shared/utils/sqlSanitization';
 import { profileService } from '@/core/profiles/services/ProfileService';
 import type { Tables } from '@/integrations/supabase';
 import { AdminMotoboyReadService } from '@/core/admin/services/AdminMotoboyReadService';
@@ -41,7 +41,6 @@ type SingleQueryPayload<TRow> = {
 type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   select(columns?: string, options?: { count?: 'exact'; head?: boolean }): TableClient<TRow>;
   eq(column: string, value: unknown): TableClient<TRow>;
-  ilike(column: string, value: string): TableClient<TRow>;
   in(column: string, values: readonly unknown[]): TableClient<TRow>;
   or(filters: string): TableClient<TRow>;
   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
@@ -159,6 +158,14 @@ export const AdminService = {
       if (filters?.plan_tier !== undefined && !Object.values(PlanTier).includes(filters.plan_tier)) {
         return { data: null, error: `Plano invalido: ${String(filters.plan_tier)}` };
       }
+      // Busca pelo SSOT (349B): nome + slug exibido, um .or() por
+      // termo com variante sem acento; impesquisavel falha fechado.
+      const searchFilters = filters?.search?.trim()
+        ? buildSafeOrILikeFilters(["business_name", "slug"], filters.search)
+        : [];
+      if (filters?.search?.trim() && searchFilters.length === 0) {
+        return { data: [], error: null };
+      }
 
       let query = db
         .from<BusinessDataListRow>('business_data')
@@ -176,11 +183,8 @@ export const AdminService = {
         query = query.eq('status', filters.is_active ? 'active' : 'inactive');
       }
 
-      if (filters?.search) {
-        const searchPattern = buildSafeILikePattern(filters.search);
-        if (searchPattern) {
-          query = query.ilike('business_name', searchPattern);
-        }
+      for (const searchFilter of searchFilters) {
+        query = query.or(searchFilter);
       }
 
       // O plano exibido e derivado da assinatura ativa (plan_code, ou

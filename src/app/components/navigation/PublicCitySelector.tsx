@@ -20,9 +20,12 @@ import {
 import type { PlatformCapabilityKey } from "@/shared/config/platformCapabilityRegistry";
 import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 import { useLocations } from "@/core/location/hooks/useLocations";
+import { getStateByCode } from "@/core/location/data/brazilianStates";
 import { usePublicBrowsingCity } from "@/core/location/hooks/usePublicBrowsingCity";
 import { useCityMetadataList } from "@/core/city/hooks/useCityMetadataList";
 import { resolveFallbackCityStatus, type CityStatus } from "@/core/city/services/CityService";
+import { matchesNearbySearch } from "@/core/nearby/utils/nearbySearch";
+import { isValidSlug } from "@/shared/validation/validators/common.validators";
 
 type PublicCityLifecycleSurface =
   | { kind: "product"; surface: ProductModuleKey }
@@ -118,6 +121,35 @@ function getCityOperationalLabel(status: CityStatus): "Ativa" | "Em implantaçã
   return status === "active" ? "Ativa" : "Em implantação";
 }
 
+interface ValidatedCity {
+  id: string;
+  name: string;
+  state: string;
+  citySlug: string;
+}
+
+
+/**
+ * Cidade só entra no seletor com território provado: path canônico
+ * /br/<UF real>/<slug>. Linha malformada (path nulo/curto, UF inventada,
+ * nome em branco) era renderizada e navegava para /undefined/undefined —
+ * ou derrubava o render em state.toLowerCase(). Fail-closed: fora da lista.
+ */
+function parseValidatedCity(loc: unknown): ValidatedCity | null {
+  if (!loc || typeof loc !== "object") return null;
+  const row = loc as Record<string, unknown>;
+  if (row.type !== "city" || row.status !== "active") return null;
+  if (typeof row.id !== "string" || !row.id.trim()) return null;
+  if (typeof row.name !== "string" || !row.name.trim()) return null;
+  if (typeof row.geographic_path !== "string") return null;
+  const parts = row.geographic_path.split("/").filter(Boolean);
+  if (parts.length !== 3 || parts[0] !== "br") return null;
+  const state = parts[1].toLowerCase();
+  const citySlug = parts[2].toLowerCase();
+  if (!getStateByCode(state) || !isValidSlug(citySlug)) return null;
+  return { id: row.id, name: row.name.trim(), state, citySlug };
+}
+
 interface PublicCitySelectorProps {
   compact?: boolean;
 }
@@ -126,39 +158,59 @@ export function PublicCitySelector({ compact = false }: PublicCitySelectorProps)
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { active, setSelectedCity } = usePublicBrowsingCity();
-  const { data: locations = [] } = useLocations();
-  const { data: cityMetadata = [] } = useCityMetadataList();
+  const {
+    data: locations,
+    isLoading: locationsLoading,
+    isError: locationsError,
+    refetch: refetchLocations,
+  } = useLocations();
+  const { data: cityMetadata } = useCityMetadataList();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
   const cityStatusMap = useMemo(() => {
     const map = new Map<string, CityStatus>();
-    for (const city of cityMetadata) {
-      const state = city.state.toLowerCase();
+    for (const city of Array.isArray(cityMetadata) ? cityMetadata : []) {
+      if (!city || typeof city.state !== "string" || typeof city.city !== "string") continue;
+      const state = city.state.trim().toLowerCase();
       const slug = normalizeCitySlug(city.city);
+      if (!getStateByCode(state) || !slug) continue;
       map.set(`${state}:${slug}`, city.city_status ?? "coming_soon");
     }
     return map;
   }, [cityMetadata]);
 
-  const cities = useMemo(
-    () => locations.filter((loc) => loc.type === "city" && loc.status === "active"),
-    [locations],
-  );
+  // Payload que não é array é leitura não provada (erro), nunca "zero cidades".
+  const locationsInvalid = locations !== undefined && !Array.isArray(locations);
+  const cities = useMemo<ValidatedCity[]>(() => {
+    if (!Array.isArray(locations)) return [];
+    const byTerritory = new Map<string, ValidatedCity | null>();
+    for (const loc of locations) {
+      const city = parseValidatedCity(loc);
+      if (!city) continue;
+      const key = `${city.state}:${city.citySlug}`;
+      // Duplicata do mesmo território é ambígua: nenhuma das duas é afirmada.
+      byTerritory.set(key, byTerritory.has(key) ? null : city);
+    }
+    return [...byTerritory.values()].filter((c): c is ValidatedCity => c !== null);
+  }, [locations]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return cities;
-    return cities.filter((city) => city.name.toLowerCase().includes(q));
+    if (!query.trim()) return cities;
+    // SSOT acento/multi-termo (Perto de mim/mapa): "sao paulo" e
+    // "campos jose" acham a cidade; frase crua sensivel a acento nao.
+    return cities.filter((city) => matchesNearbySearch(city.name, query));
   }, [cities, query]);
 
   const currentLabel = useMemo(() => {
-    const current = cities.find((city) => {
-      const parts = city.geographic_path.split("/").filter(Boolean);
-      return parts[1] === active.state && parts[2] === active.city;
-    });
+    const current = cities.find(
+      (city) => city.state === active.state && city.citySlug === active.city,
+    );
     return current?.name ?? active.city;
   }, [cities, active.city, active.state]);
+
+  const showError = locationsError || locationsInvalid;
+  const showLoading = !showError && (locationsLoading || locations === undefined);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -191,10 +243,31 @@ export function PublicCitySelector({ compact = false }: PublicCitySelectorProps)
             className="border-territory-border bg-territory-surface text-territory-ink placeholder:text-territory-muted"
           />
           <div className="max-h-72 overflow-y-auto rounded-xl border border-territory-border">
-            {filtered.map((city) => {
-              const parts = city.geographic_path.split("/").filter(Boolean);
-              const state = parts[1];
-              const citySlug = parts[2];
+            {showError ? (
+              <div role="alert" className="space-y-2 px-3 py-3 text-sm text-territory-ink">
+                <p>Não foi possível carregar as cidades.</p>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => void refetchLocations?.()}
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            ) : showLoading ? (
+              <p className="px-3 py-3 text-sm text-territory-muted">Carregando cidades…</p>
+            ) : cities.length === 0 ? (
+              <p className="px-3 py-3 text-sm text-territory-muted">
+                Nenhuma cidade disponível no momento.
+              </p>
+            ) : filtered.length === 0 ? (
+              <p className="px-3 py-3 text-sm text-territory-muted">
+                Nenhuma cidade encontrada para essa busca.
+              </p>
+            ) : null}
+            {!showError && !showLoading && filtered.map((city) => {
+              const state = city.state;
+              const citySlug = city.citySlug;
               const isActive = state === active.state && citySlug === active.city;
               const statusKey = `${state.toLowerCase()}:${citySlug.toLowerCase()}`;
               const cityStatus = getCityOperationalLabel(

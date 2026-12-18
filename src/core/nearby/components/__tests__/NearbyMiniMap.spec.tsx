@@ -115,6 +115,52 @@ describe("NearbyMiniMap", () => {
     );
   }
 
+  it("centro fora da faixa WGS84 não vira mapa; estado honesto", () => {
+    render(
+      <MemoryRouter>
+        <NearbyMiniMap
+          userLocation={{ latitude: 999, longitude: -38.458 }}
+          businesses={[]}
+          radiusKm={5}
+          showProximity
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByText("Ative a localização para ver o mapa"),
+    ).toBeInTheDocument();
+  });
+
+  it("empresa com canonicalUrl externa não vira marcador clicável", () => {
+    render(
+      <MemoryRouter>
+        <NearbyMiniMap
+          userLocation={{ latitude: -13.003, longitude: -38.458 }}
+          businesses={[
+            {
+              id: "business-evil",
+              name: "Loja Externa",
+              category: "restaurant",
+              distanceMeters: 120,
+              latitude: -13.004,
+              longitude: -38.459,
+              canonicalUrl: "//evil.example/ba/salvador",
+              rating: 4.8,
+              verified: true,
+            },
+          ]}
+          radiusKm={5}
+          showProximity
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Abrir empresa business-evil" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("sinaliza o teto de marcadores sem inventar total além do recebido", () => {
     renderMap(
       Array.from({ length: 35 }, (_, index) => business(index + 1)),

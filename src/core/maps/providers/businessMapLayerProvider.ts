@@ -51,6 +51,9 @@ function createBusinessFetcher(territoryFilter?: TerritoryFilter) {
         territoryFilter,
         limit: PUBLIC_READ_LIMITS.MAP_MAX,
       });
+    if (!Array.isArray(businesses)) {
+      throw new Error("businessMapLayerProvider received a non-array payload");
+    }
 
     const markers = mapEntityProjection.projectEntities(
       businesses.map((business) => ({

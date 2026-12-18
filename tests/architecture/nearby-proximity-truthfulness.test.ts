@@ -74,7 +74,7 @@ describe("nearby MVP boundary", () => {
     expect(territorialLayout).toContain("useGroupSurfaceAvailability");
     expect(surfaceAvailabilityHook).toContain('queryKey: ["group-availability"');
     expect(surfaceAvailability).toContain(
-      "new Set(results.flatMap((result) => result.active_member_ids))",
+      "matching.flatMap((result) =>",
     );
     expect(hook).not.toContain('entityType: "event"');
     expect(hook).not.toContain('entityType: "alert"');

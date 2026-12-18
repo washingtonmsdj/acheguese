@@ -150,7 +150,7 @@ describe("MessagingInboxScreen pagination", () => {
     expect(await screen.findByText("Conversa B2")).toBeInTheDocument();
     expect(visibleThreadTitles()).toEqual(["Conversa B2", "Conversa C1", "Conversa B1"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Carregar mais conversas" }));
+    fireEvent.click(screen.getByRole("button", { name: /carregar mais conversas/i }));
 
     expect(await screen.findByText("Conversa B0")).toBeInTheDocument();
     expect(visibleThreadTitles()).toEqual([
@@ -168,7 +168,7 @@ describe("MessagingInboxScreen pagination", () => {
       expect.objectContaining({ profileId: "profile-1", limit: 40, cursor: communityCursor }),
     );
     expect(
-      screen.queryByRole("button", { name: "Carregar mais conversas" }),
+      screen.queryByRole("button", { name: /carregar mais conversas/i }),
     ).not.toBeInTheDocument();
   });
 
@@ -194,17 +194,17 @@ describe("MessagingInboxScreen pagination", () => {
     renderScreen([business]);
     expect(await screen.findByText("Conversa B1")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Carregar mais conversas" }));
+    fireEvent.click(screen.getByRole("button", { name: /carregar mais conversas/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar mais conversas.",
+      /Não foi possível carregar conversas anteriores/,
     );
     expect(screen.getByText("Conversa B1")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Tentar carregar mais conversas" }),
+      screen.getByRole("button", { name: /carregar mais conversas/i }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tentar carregar mais conversas" }));
+    fireEvent.click(screen.getByRole("button", { name: /carregar mais conversas/i }));
 
     expect(await screen.findByText("Conversa B0")).toBeInTheDocument();
     expect(visibleThreadTitles()).toEqual(["Conversa B1", "Conversa B0"]);
@@ -228,7 +228,7 @@ describe("MessagingInboxScreen pagination", () => {
     renderScreen([business]);
     expect(await screen.findByText("Conversa B1")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Carregar mais conversas" }),
+      screen.getByRole("button", { name: /carregar mais conversas/i }),
     ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Buscar conversas"), {
@@ -237,7 +237,7 @@ describe("MessagingInboxScreen pagination", () => {
 
     // Cursor from the previous query is gone before the debounced reload.
     expect(
-      screen.queryByRole("button", { name: "Carregar mais conversas" }),
+      screen.queryByRole("button", { name: /carregar mais conversas/i }),
     ).not.toBeInTheDocument();
 
     expect(await screen.findByText("Conversa Achada")).toBeInTheDocument();

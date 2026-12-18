@@ -6,6 +6,7 @@ import {
   type TrustAdminAction,
   type TrustAdminCursor,
 } from "@/core/trust";
+import { trustAdminActionLabel } from "./TrustAdminActionsLog.search";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
@@ -25,19 +26,6 @@ function formatDate(dateIso: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function actionLabel(actionType: TrustAdminAction["action_type"]) {
-  switch (actionType) {
-    case "warning":
-      return "Aviso";
-    case "temporary_restriction":
-      return "Restricao temporaria";
-    case "clear_restriction":
-      return "Desbloqueio";
-    default:
-      return actionType;
-  }
 }
 
 export function TrustAdminActionsLog() {
@@ -142,7 +130,7 @@ export function TrustAdminActionsLog() {
             {filtered.map((item) => (
               <div key={item.id} className="rounded-lg border p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">{actionLabel(item.action_type)}</Badge>
+                  <Badge variant="outline">{trustAdminActionLabel(item.action_type)}</Badge>
                   <Badge variant="secondary">{item.subject_role}</Badge>
                   <span className="text-xs text-muted-foreground">{formatDate(item.created_at)}</span>
                 </div>

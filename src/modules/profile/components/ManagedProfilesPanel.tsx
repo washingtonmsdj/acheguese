@@ -39,6 +39,7 @@ import {
 } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
+import { matchesManagedProfileSearch } from "./ManagedProfilesPanel.search";
 
 type ProfileFilter =
   | "all"
@@ -83,14 +84,6 @@ const PROFILE_ACTIVATION_OPTIONS = [
     href: centralRoutes.motoboy.cadastro,
   },
 ] as const;
-
-function normalizeSearch(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("pt-BR")
-    .trim();
-}
 
 function getInitials(name?: string | null): string {
   if (!name) return "U";
@@ -261,31 +254,15 @@ export function ManagedProfilesPanel() {
   const [filter, setFilter] = useState<ProfileFilter>("all");
   const [switchingProfileId, setSwitchingProfileId] = useState<string | null>(null);
 
-  const filteredProfiles = useMemo(() => {
-    const normalizedQuery = normalizeSearch(search);
-
-    return allProfiles.filter((profile) => {
-      const matchesFilter = filter === "all" || profile.profile_type === filter;
-      if (!matchesFilter) return false;
-      if (!normalizedQuery) return true;
-
-      const haystack = normalizeSearch(
-        [
-          profile.display_name,
-          profile.handle,
-          profile.short_bio,
-          profile.bio,
-          profile.neighborhood,
-          profile.city,
-          getProfileTypeLabel(profile),
-        ]
-          .filter(Boolean)
-          .join(" "),
-      );
-
-      return haystack.includes(normalizedQuery);
-    });
-  }, [allProfiles, filter, search]);
+  const filteredProfiles = useMemo(
+    () =>
+      allProfiles.filter(
+        (profile) =>
+          (filter === "all" || profile.profile_type === filter) &&
+          matchesManagedProfileSearch(profile, search),
+      ),
+    [allProfiles, filter, search],
+  );
 
   const handleSwitch = async (profile: Profile) => {
     if (switchingProfileId || profile.id === activeProfile?.id) return;

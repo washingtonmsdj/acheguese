@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertCircle, Bell, CheckCheck, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -14,33 +14,83 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/shared/components/ui/tabs";
+import { useAuth } from "@/core/auth/hooks/useAuth";
 import { useUnifiedNotifications } from "@/core/notifications/useUnifiedNotifications";
 import { NotificationItem } from "./NotificationItem";
 
+interface MutationState {
+  ownerUserId: string | null;
+  // Contagem por id: ações concorrentes em itens distintos (ou repetidas
+  // no mesmo item) não reabilitam botões ainda em voo ao concluir.
+  pendingNotificationCounts: ReadonlyMap<string, number>;
+  isMarkingAll: boolean;
+  mutationError: string | null;
+  markAllNotice: string | null;
+}
+
+const emptyMutationState = (ownerUserId: string | null): MutationState => ({
+  ownerUserId,
+  pendingNotificationCounts: new Map(),
+  isMarkingAll: false,
+  mutationError: null,
+  markAllNotice: null,
+});
+
 export function NotificationCenter() {
+  const { user } = useAuth();
+  const ownerUserId = user?.id ?? null;
   const [filter, setFilter] = useState<"all" | "unread">("all");
-  // Contagem por id: ações concorrentes em itens distintos (ou repetidas no
-  // mesmo item) não podem reabilitar botões ainda em voo ao concluir.
-  const [pendingNotificationCounts, setPendingNotificationCounts] = useState<
-    ReadonlyMap<string, number>
-  >(new Map());
-  const beginPending = (notificationId: string) =>
-    setPendingNotificationCounts((current) => {
-      const next = new Map(current);
-      next.set(notificationId, (next.get(notificationId) ?? 0) + 1);
-      return next;
+  // Estado de mutação amarrado ao dono (325B): pendente/erro de uma conta
+  // nunca aparece na caixa da conta seguinte na mesma aba.
+  const [mutationState, setMutationState] = useState<MutationState>(() =>
+    emptyMutationState(null),
+  );
+  const activeOwnerRef = useRef(ownerUserId);
+  activeOwnerRef.current = ownerUserId;
+  const {
+    pendingNotificationCounts,
+    isMarkingAll,
+    mutationError,
+    markAllNotice,
+  } =
+    mutationState.ownerUserId === ownerUserId
+      ? mutationState
+      : emptyMutationState(ownerUserId);
+  // Conclusão de ação da conta anterior é descartada, não aplicada à nova.
+  const applyMutation = (
+    actionOwnerUserId: string | null,
+    patch:
+      | Partial<Omit<MutationState, "ownerUserId">>
+      | ((
+          current: MutationState,
+        ) => Partial<Omit<MutationState, "ownerUserId">>),
+  ) => {
+    if (actionOwnerUserId !== activeOwnerRef.current) return;
+    setMutationState((current) => {
+      const base =
+        current.ownerUserId === actionOwnerUserId
+          ? current
+          : emptyMutationState(actionOwnerUserId);
+      return {
+        ...base,
+        ...(typeof patch === "function" ? patch(base) : patch),
+      };
     });
-  const endPending = (notificationId: string) =>
-    setPendingNotificationCounts((current) => {
-      const next = new Map(current);
+  };
+  const beginPending = (actionOwnerUserId: string | null, notificationId: string) =>
+    applyMutation(actionOwnerUserId, (current) => {
+      const next = new Map(current.pendingNotificationCounts);
+      next.set(notificationId, (next.get(notificationId) ?? 0) + 1);
+      return { pendingNotificationCounts: next };
+    });
+  const endPending = (actionOwnerUserId: string | null, notificationId: string) =>
+    applyMutation(actionOwnerUserId, (current) => {
+      const next = new Map(current.pendingNotificationCounts);
       const remaining = (next.get(notificationId) ?? 0) - 1;
       if (remaining > 0) next.set(notificationId, remaining);
       else next.delete(notificationId);
-      return next;
+      return { pendingNotificationCounts: next };
     });
-  const [isMarkingAll, setIsMarkingAll] = useState(false);
-  const [mutationError, setMutationError] = useState<string | null>(null);
-  const [markAllNotice, setMarkAllNotice] = useState<string | null>(null);
   const {
     notifications,
     unreadCount,
@@ -50,6 +100,7 @@ export function NotificationCenter() {
     loadingMore,
     loadMoreError,
     loadMore,
+    statsError,
     markAsRead,
     markAllAsRead,
     deleteNotification,
@@ -63,60 +114,69 @@ export function NotificationCenter() {
   });
 
   const handleMarkAllAsRead = async () => {
-    setMutationError(null);
-    setMarkAllNotice(null);
-    setIsMarkingAll(true);
+    const actionOwnerUserId = ownerUserId;
+    applyMutation(actionOwnerUserId, {
+      mutationError: null,
+      markAllNotice: null,
+      isMarkingAll: true,
+    });
     const unreadBefore = unreadCount;
     try {
       const updatedCount = await markAllAsRead();
       if (updatedCount === null) {
         // Falha: badge/lista preservados pelo hook; botão continua
         // visível como retry.
-        setMutationError(
-          "Não foi possível marcar todas as notificações como lidas. Tente novamente.",
-        );
+        applyMutation(actionOwnerUserId, {
+          mutationError:
+            "Não foi possível marcar todas as notificações como lidas. Tente novamente.",
+        });
       } else if (updatedCount < unreadBefore) {
         // Ack parcial: o servidor confirmou menos do que o contador
         // mostrava. O badge já foi atualizado só pelo confirmado e o
         // restante continua não lido — sem fingir que zerou.
-        setMarkAllNotice(
-          updatedCount === 0
-            ? "O servidor não confirmou nenhuma notificação como lida. O contador foi mantido — tente novamente."
-            : `O servidor confirmou ${updatedCount} notificação(ões) como lida(s); ainda há não lidas no contador. Tente novamente para reconciliar.`,
-        );
+        applyMutation(actionOwnerUserId, {
+          markAllNotice:
+            updatedCount === 0
+              ? "O servidor não confirmou nenhuma notificação como lida. O contador foi mantido — tente novamente."
+              : `O servidor confirmou ${updatedCount} notificação(ões) como lida(s); ainda há não lidas no contador. Tente novamente para reconciliar.`,
+        });
       }
     } finally {
-      setIsMarkingAll(false);
+      applyMutation(actionOwnerUserId, { isMarkingAll: false });
     }
   };
 
   const handleMarkAsRead = async (notificationId: string) => {
-    setMutationError(null);
-    beginPending(notificationId);
+    const actionOwnerUserId = ownerUserId;
+    applyMutation(actionOwnerUserId, { mutationError: null });
+    beginPending(actionOwnerUserId, notificationId);
     try {
       const marked = await markAsRead(notificationId);
       if (!marked) {
-        setMutationError(
-          "Não foi possível marcar a notificação como lida. Tente novamente.",
-        );
+        applyMutation(actionOwnerUserId, {
+          mutationError:
+            "Não foi possível marcar a notificação como lida. Tente novamente.",
+        });
       }
     } finally {
-      endPending(notificationId);
+      endPending(actionOwnerUserId, notificationId);
     }
   };
 
   const handleDelete = async (notificationId: string) => {
-    setMutationError(null);
-    beginPending(notificationId);
+    const actionOwnerUserId = ownerUserId;
+    applyMutation(actionOwnerUserId, { mutationError: null });
+    beginPending(actionOwnerUserId, notificationId);
     try {
       const deleted = await deleteNotification(notificationId);
       if (!deleted) {
-        setMutationError(
-          "Não foi possível remover a notificação. Tente novamente.",
-        );
+        applyMutation(actionOwnerUserId, {
+          mutationError:
+            "Não foi possível remover a notificação. Tente novamente.",
+        });
       }
     } finally {
-      endPending(notificationId);
+      endPending(actionOwnerUserId, notificationId);
     }
   };
 
@@ -169,7 +229,10 @@ export function NotificationCenter() {
     );
   }
 
-  const hasUnread = (unreadCount || 0) > 0;
+  // Sem contadores confirmados, o que está visível na caixa ainda
+  // autoriza "marcar todas"; o número do badge só aparece confirmado.
+  const hasUnread =
+    (unreadCount || 0) > 0 || notifications.some((notification) => !notification.read);
 
   return (
     <Card className="border-territory-border bg-territory-surface text-territory-ink shadow-sm">
@@ -179,7 +242,7 @@ export function NotificationCenter() {
             <CardTitle className="flex flex-wrap items-center gap-2">
               <Bell className="h-5 w-5 text-territory-brand" />
               Notificações
-              {hasUnread && (
+              {hasUnread && !statsError && (
                 <span className="rounded-full bg-territory-sun px-2 py-0.5 text-xs text-territory-ink">
                   {unreadCount}
                 </span>
@@ -214,6 +277,26 @@ export function NotificationCenter() {
         </div>
       </CardHeader>
       <CardContent>
+        {statsError ? (
+          <div
+            className="mb-4 flex items-start gap-2 rounded-xl border border-territory-error/30 bg-territory-error/10 px-3 py-2.5 text-sm text-territory-error"
+            role="alert"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>
+              Não foi possível confirmar os contadores de não lidas. Suas
+              notificações abaixo continuam disponíveis.
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                className="ml-1 inline-flex min-h-8 items-center gap-1 font-semibold underline underline-offset-2"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Tentar novamente
+              </button>
+            </p>
+          </div>
+        ) : null}
         {markAllNotice ? (
           <div
             className="mb-4 flex items-start gap-2 rounded-xl border border-territory-border bg-territory-raised px-3 py-2.5 text-sm text-territory-ink"
@@ -236,7 +319,7 @@ export function NotificationCenter() {
         <Tabs
           value={filter}
           onValueChange={(value) => {
-            setMutationError(null);
+            applyMutation(ownerUserId, { mutationError: null });
             setFilter(value as "all" | "unread");
           }}
         >
@@ -251,7 +334,7 @@ export function NotificationCenter() {
               value="unread"
               className="data-[state=active]:bg-territory-surface data-[state=active]:text-territory-ink"
             >
-              Não lidas {hasUnread && `(${unreadCount})`}
+              Não lidas {hasUnread && !statsError && `(${unreadCount})`}
             </TabsTrigger>
           </TabsList>
 

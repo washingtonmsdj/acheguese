@@ -51,7 +51,9 @@ describe("TerritorialResolver query path", () => {
         );
       }
       if (path === "/br/ba/salvador") {
-        return Promise.resolve(location({}));
+        return Promise.resolve(
+          location({ parent_id: "00000000-0000-0000-0000-000000000002" }),
+        );
       }
       return Promise.resolve(null);
     });

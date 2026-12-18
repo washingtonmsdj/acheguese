@@ -6,7 +6,7 @@
  * @module core/maps/components/v3/controls
  */
 import { logger } from '@/shared/utils/logger';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Label } from '@/shared/components/ui/label';
 import { Card } from '@/shared/components/ui/card';
 export interface MapRadiusControlProps {
@@ -70,39 +70,87 @@ export function MapRadiusControl({
   counts,
   className = '',
 }: MapRadiusControlProps) {
-  const [selectedRadius, setSelectedRadius] = useState(initialRadius);
+  // Fail-closed (onda 319B): min/max eram ignorados e qualquer
+  // initialRadius (NaN, negativo, acima do máximo, string de config)
+  // era aplicado e afirmado como busca ativa. Raio só existe se
+  // provado: número finito > 0 dentro de limites coerentes.
+  const isValidBound = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const boundsValid =
+    isValidBound(minRadius) && isValidBound(maxRadius) && minRadius <= maxRadius;
+  const provenRadius = (v: unknown): number | null =>
+    boundsValid && isValidBound(v) && v >= minRadius && v <= maxRadius ? v : null;
 
-  // Opções de raio predefinidas (estilo Facebook)
-  const radiusOptions = [1, 2, 5, 10, 15, 20, 30, 50];
+  const [selectedRadius, setSelectedRadius] = useState<number | null>(() =>
+    provenRadius(initialRadius),
+  );
 
-  if (!visible) {
+  // O pai é a fonte do raio inicial/ativo: se ele muda, o controle
+  // acompanha — nunca afirma como ativo um raio stale.
+  const parentRadiusRef = useRef({ initialRadius, minRadius, maxRadius });
+  useEffect(() => {
+    const prev = parentRadiusRef.current;
+    if (
+      prev.initialRadius !== initialRadius ||
+      prev.minRadius !== minRadius ||
+      prev.maxRadius !== maxRadius
+    ) {
+      parentRadiusRef.current = { initialRadius, minRadius, maxRadius };
+      setSelectedRadius(provenRadius(initialRadius));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRadius, minRadius, maxRadius]);
+
+  // Opções predefinidas, só as dentro dos limites provados.
+  const radiusOptions = boundsValid
+    ? [1, 2, 5, 10, 15, 20, 30, 50].filter((o) => o >= minRadius && o <= maxRadius)
+    : [];
+  const controlValid = boundsValid;
+  const active = isActive === true;
+  const safeClassName = typeof className === 'string' ? className : '';
+  const provenCount = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isInteger(v) && v >= 0;
+  const safeCounts =
+    counts && typeof counts === 'object' && !Array.isArray(counts) ? counts : undefined;
+
+  if (visible === false) {
     return null;
   }
 
   const handleRadiusSelect = (radius: number) => {
+    if (provenRadius(radius) === null) return;
     setSelectedRadius(radius);
-    // Mostrar preview do círculo imediatamente (sem buscar)
-    onRadiusPreview?.(radius);
+    if (typeof onRadiusPreview === 'function') onRadiusPreview(radius);
   };
 
   const handleApply = () => {
-    // Aplicar busca com o raio selecionado
-    onRadiusChange?.(selectedRadius);
+    if (selectedRadius === null || typeof onRadiusChange !== 'function') return;
+    onRadiusChange(selectedRadius);
   };
 
   const handleDisable = () => {
-    onDisable?.();
+    if (typeof onDisable === 'function') onDisable();
   };
 
+  if (!controlValid || visible !== true || (isActive !== undefined && typeof isActive !== 'boolean')) {
+    return (
+      <Card className={`p-4 bg-white shadow-lg ${safeClassName}`}>
+        <p role="alert" className="text-sm text-gray-700">
+          Raio de busca indisponível.
+        </p>
+      </Card>
+    );
+  }
+
   return (
-    <Card className={`p-4 bg-white shadow-lg ${className}`}>
+    <Card className={`p-4 bg-white shadow-lg ${safeClassName}`}>
       <div className="space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between gap-4">
           <Label className="text-sm font-medium text-gray-700">
             Raio de busca
           </Label>
-          {isActive && (
+          {active && selectedRadius !== null && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 border border-blue-200">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
               Ativo
@@ -111,7 +159,7 @@ export function MapRadiusControl({
         </div>
 
         {/* Seletor de raio (estilo Facebook) */}
-        {!isActive && (
+        {!active && (
           <div className="space-y-3">
             <div className="grid grid-cols-4 gap-2">
               {radiusOptions.map((option) => (
@@ -134,42 +182,56 @@ export function MapRadiusControl({
             {/* Botão de aplicar */}
             <button
               onClick={handleApply}
-              className="w-full px-4 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-sm"
+              disabled={selectedRadius === null || typeof onRadiusChange !== 'function'}
+              className="w-full px-4 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
             >
-              Aplicar busca em {selectedRadius} km
+              {selectedRadius === null
+                ? 'Aplicar busca: selecione um raio'
+                : `Aplicar busca em ${selectedRadius} km`}
             </button>
           </div>
         )}
 
         {/* Informações quando ativo */}
-        {isActive && (
+        {active && (
           <div className="space-y-3">
             <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 space-y-2">
-              <p className="text-xs text-blue-700">
-                📍 Mostrando resultados em <strong>{selectedRadius} km</strong>
-              </p>
+              {selectedRadius === null ? (
+                <p role="alert" className="text-xs text-blue-700">
+                  Raio de busca indisponível.
+                </p>
+              ) : (
+                <p className="text-xs text-blue-700">
+                  📍 Mostrando resultados em <strong>{selectedRadius} km</strong>
+                </p>
+              )}
               
               {/* Contadores por tipo */}
-              {counts && (
+              {safeCounts && selectedRadius !== null && (
                 <div className="flex flex-wrap gap-2">
-                  {counts.businesses !== undefined && (
+                  {provenCount(safeCounts.businesses) && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-white text-gray-700 border border-gray-200">
-                      🏢 {counts.businesses}
+                      🏢 {safeCounts.businesses}
                     </span>
                   )}
-                  {counts.events !== undefined && (
+                  {provenCount(safeCounts.events) && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-white text-gray-700 border border-gray-200">
-                      📅 {counts.events}
+                      📅 {safeCounts.events}
                     </span>
                   )}
-                  {counts.alerts !== undefined && (
+                  {provenCount(safeCounts.alerts) && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-white text-gray-700 border border-gray-200">
-                      ⚠️ {counts.alerts}
+                      ⚠️ {safeCounts.alerts}
                     </span>
                   )}
-                  {counts.touristPoints !== undefined && counts.touristPoints > 0 && (
+                  {provenCount(safeCounts.touristPoints) && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-white text-gray-700 border border-gray-200">
-                      🏛️ {counts.touristPoints}
+                      🏛️ {safeCounts.touristPoints}
+                    </span>
+                  )}
+                  {provenCount(safeCounts.classifieds) && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-white text-gray-700 border border-gray-200">
+                      🛒 {safeCounts.classifieds}
                     </span>
                   )}
                 </div>
@@ -179,6 +241,7 @@ export function MapRadiusControl({
             {/* Botão de desativar */}
             <button
               onClick={handleDisable}
+              disabled={typeof onDisable !== 'function'}
               className="w-full px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
             >
               Desativar filtro

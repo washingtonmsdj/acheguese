@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 17,
-  "src/core": 213,
+  "src/core": 211,
   "src/modules/business": 68,
   "src/modules/mobility": 120,
   "src/resto": 19,
@@ -969,14 +969,6 @@
   },
   {
    "path": "src/core/social/services/groupMessageWriteGate.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/territorial/groupSurfaceAvailability.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/territorial/services/territorial.queries.test.ts",
    "reason": "diagnostics-only"
   },
   {

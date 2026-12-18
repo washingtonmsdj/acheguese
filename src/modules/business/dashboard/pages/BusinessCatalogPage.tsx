@@ -60,6 +60,11 @@ import {
   formatCatalogPriceInput,
   parseCatalogPriceInput,
 } from "@/core/business/utils/catalogPrice";
+import {
+  catalogActiveLabel,
+  catalogKindLabel,
+  matchesBusinessCatalogSearch,
+} from "./BusinessCatalogPage.search";
 
 const EMPTY_ITEM: CatalogInput = {
   kind: "product",
@@ -166,9 +171,7 @@ export function BusinessCatalogView({
     .filter(
       (item) =>
         (kind === "all" || item.kind === kind) &&
-        `${item.name} ${item.description} ${item.category}`
-          .toLocaleLowerCase("pt-BR")
-          .includes(search.trim().toLocaleLowerCase("pt-BR")),
+        matchesBusinessCatalogSearch(item, search),
     )
     .sort((a, b) =>
       sort === "name"
@@ -317,7 +320,7 @@ export function BusinessCatalogView({
                   <CatalogImage item={item} />
                   <div className="business-catalog__copy">
                     <span>
-                      {item.kind === "product" ? "Produto" : "Serviço"}
+                      {catalogKindLabel(item.kind)}
                       {item.category ? ` · ${item.category}` : ""}
                     </span>
                     <div className="business-catalog__item-heading">
@@ -342,7 +345,7 @@ export function BusinessCatalogView({
                     <span
                       className={`business-catalog__status${item.active ? " business-catalog__status--active" : ""}`}
                     >
-                      {item.active ? "Ativo" : "Inativo"}
+                      {catalogActiveLabel(item.active)}
                     </span>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -385,7 +388,7 @@ export function BusinessCatalogView({
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <label>
-                      <span>{item.active ? "Ativo" : "Inativo"}</span>
+                      <span>{catalogActiveLabel(item.active)}</span>
                       <Switch
                         checked={item.active}
                         disabled={pending}
@@ -528,8 +531,8 @@ export function BusinessCatalogView({
                   })
                 }
               >
-                <option value="product">Produto</option>
-                <option value="service">Serviço</option>
+                <option value="product">{catalogKindLabel("product")}</option>
+                <option value="service">{catalogKindLabel("service")}</option>
               </select>
             </label>
             <label>

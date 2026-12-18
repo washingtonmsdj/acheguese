@@ -117,10 +117,12 @@ const UnifiedFeedWithMessages = React.forwardRef<
       isOpen,
       selectedPost,
       recipientProfile,
+      conversationId,
       handleOpen,
       handleClose,
       handleSend,
       handleReport,
+      openError,
       messages,
       loadOlderMessages,
       hasOlderMessages,
@@ -147,6 +149,14 @@ const UnifiedFeedWithMessages = React.forwardRef<
 
     return (
       <>
+        {openError ? (
+          <p
+            role="alert"
+            className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          >
+            {openError}
+          </p>
+        ) : null}
         <div className="space-y-5">
           {sortedPosts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border/60 bg-card px-4 py-10 text-center">
@@ -185,10 +195,11 @@ const UnifiedFeedWithMessages = React.forwardRef<
           )}
         </div>
 
-        {selectedPost && recipientProfile && (
+        {selectedPost && recipientProfile && conversationId && (
           <DirectMessageModal
             isOpen={isOpen}
             onClose={handleClose}
+            conversationId={conversationId}
             postContext={{
               id: selectedPost.id,
               title: getPublicPostPreview(selectedPost.content, 53),

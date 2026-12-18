@@ -24,7 +24,7 @@ function location(id: string): Location {
     slug: id,
     name: id,
     full_name: id,
-    geographic_path: `/br/${id}`,
+    geographic_path: `/br/ba/${id}`,
     status: "active",
     metadata: {},
     created_at: "2026-01-01T00:00:00.000Z",

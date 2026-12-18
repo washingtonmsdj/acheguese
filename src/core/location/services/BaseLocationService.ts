@@ -33,9 +33,10 @@ export abstract class BaseLocationService {
     return locationContextStore.subscribe(listener);
   }
 
-  /** location_id bruto do contexto */
+  /** location_id do contexto, trimado; id malformado nunca é identidade provada */
   getActiveLocationId(): string | null {
-    return this.getActiveLocation()?.id || null;
+    const id = this.getActiveLocation()?.id;
+    return typeof id === 'string' && id.trim() ? id.trim() : null;
   }
 
   /** Verifica se há localização ativa */
@@ -45,7 +46,8 @@ export abstract class BaseLocationService {
 
   /** Nome da localização ativa para exibição */
   getActiveLocationName(): string | null {
-    return this.getActiveLocation()?.name || null;
+    const name = this.getActiveLocation()?.name;
+    return typeof name === 'string' && name.trim() ? name.trim() : null;
   }
 
   /** Verifica se localização ativa é cidade */
@@ -93,7 +95,9 @@ export abstract class BaseLocationService {
     if (!location) return 'none';
     if (location.type === LocationType.DISTRICT || location.type === LocationType.NEIGHBORHOOD) return 'district';
     if (location.type === LocationType.CITY) return 'city';
-    return 'city';
+    // Estado/país/tipo desconhecido não é cidade: sem escopo cidade/distrito
+    // comprovado, o honesto é 'none' — nunca promover a 'city'.
+    return 'none';
   }
 
   /**
@@ -119,7 +123,13 @@ export abstract class BaseLocationService {
   getTerritoryFilter(): TerritoryFilter {
     const location = this.getActiveLocation();
     if (!location) return { scope: 'none' };
-    return { scope: 'location', location_id: location.id };
+    const locationId = this.getActiveLocationId();
+    if (!locationId) {
+      // Localização ativa com id malformado não vira filtro vazio nem
+      // 'none' (sem filtro = vazamento de todos os territórios).
+      throw new Error('Filtro territorial inválido: localização ativa sem location_id válido');
+    }
+    return { scope: 'location', location_id: locationId };
   }
 
 }

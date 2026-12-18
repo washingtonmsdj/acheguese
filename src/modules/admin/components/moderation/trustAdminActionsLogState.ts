@@ -1,4 +1,5 @@
 import type { TrustAdminAction, TrustAdminCursor } from "@/core/trust";
+import { matchesTrustAdminActionSearch } from "./TrustAdminActionsLog.search";
 
 /** Página do audit log; a RPC aceita 1–200 e ordena (created_at, id) desc. */
 export const TRUST_ADMIN_ACTIONS_PAGE_SIZE = 50;
@@ -52,19 +53,8 @@ export function filterTrustAdminActions(
   actions: readonly TrustAdminAction[],
   search: string,
 ): TrustAdminAction[] {
-  const term = search.trim().toLowerCase();
-  if (!term) return [...actions];
-  return actions.filter((item) =>
-    [
-      item.action_type,
-      item.reason,
-      item.notes ?? "",
-      item.subject_role,
-      item.subject_profile_id,
-      item.applied_by_profile_id,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(term),
-  );
+  // SSOT de busca (342B): acento dobrado, multi-termo AND entre rótulo,
+  // tipo, motivo, notas, papel e ids; impesquisável não casa nada.
+  if (!search.trim()) return [...actions];
+  return actions.filter((item) => matchesTrustAdminActionSearch(item, search));
 }

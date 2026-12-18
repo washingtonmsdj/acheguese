@@ -53,6 +53,7 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { logger } from "@/shared/utils/logger";
 import { AdminMotoboyOperationsService } from "@/core/admin/services/AdminMotoboyOperationsService";
+import { matchesMotoboyDeliverySearch } from "./AdminMotoboyOperations.search";
 import {
   Package,
   RefreshCw,
@@ -115,35 +116,40 @@ type SourceTypeFilter = "all" | "passenger" | "business" | "gastronomy" | "servi
 // HELPERS
 // ============================================
 
+const STATUS_BADGE_MAP: Record<
+  string,
+  { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
+> = {
+  searching_driver: { label: "Buscando motoboy", variant: "secondary" },
+  driver_assigned: { label: "Motoboy atribuído", variant: "secondary" },
+  driver_accepted: { label: "Motoboy a caminho", variant: "default" },
+  pickup_confirmed: { label: "Coleta confirmada", variant: "default" },
+  in_delivery: { label: "Em entrega", variant: "default" },
+  delivered: { label: "Entregue", variant: "default" },
+  completed: { label: "Concluída", variant: "default" },
+  failed_delivery: { label: "Falha na entrega", variant: "destructive" },
+  cancelled_by_passenger: { label: "Cancelada (solicitante)", variant: "outline" },
+  cancelled_by_driver: { label: "Cancelada (motoboy)", variant: "outline" },
+};
+
+const SOURCE_TYPE_LABELS: Record<string, string> = {
+  passenger: "Passageiro",
+  business: "Empresa",
+  gastronomy: "Gastronomia",
+  service: "Serviço",
+};
+
 function statusBadge(status: string) {
-  const map: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-    searching_driver: { label: "Buscando motoboy", variant: "secondary" },
-    driver_assigned: { label: "Motoboy atribuído", variant: "secondary" },
-    driver_accepted: { label: "Motoboy a caminho", variant: "default" },
-    pickup_confirmed: { label: "Coleta confirmada", variant: "default" },
-    in_delivery: { label: "Em entrega", variant: "default" },
-    delivered: { label: "Entregue", variant: "default" },
-    completed: { label: "Concluída", variant: "default" },
-    failed_delivery: { label: "Falha na entrega", variant: "destructive" },
-    cancelled_by_passenger: { label: "Cancelada (solicitante)", variant: "outline" },
-    cancelled_by_driver: { label: "Cancelada (motoboy)", variant: "outline" },
-  };
   const config =
-    Object.entries(map).find(([key]) => key === status)?.[1] ??
+    Object.entries(STATUS_BADGE_MAP).find(([key]) => key === status)?.[1] ??
     { label: status, variant: "outline" as const };
   return <Badge variant={config.variant}>{config.label}</Badge>;
 }
 
 function sourceTypeBadge(sourceType: string | null) {
-  const map: Record<string, string> = {
-    passenger: "Passageiro",
-    business: "Empresa",
-    gastronomy: "Gastronomia",
-    service: "Serviço",
-  };
   return (
     <Badge variant="outline" className="text-xs">
-      {map[sourceType ?? ""] ?? sourceType ?? "—"}
+      {SOURCE_TYPE_LABELS[sourceType ?? ""] ?? sourceType ?? "—"}
     </Badge>
   );
 }
@@ -258,17 +264,18 @@ export default function AdminMotoboyOperations() {
 
   // ── Filtro local por busca ──────────────────────────────────────────────────
 
-  const filteredDeliveries = useMemo(() => {
-    if (!searchQuery.trim()) return deliveries;
-    const q = searchQuery.toLowerCase();
-    return deliveries.filter(
-      (d) =>
-        d.id.toLowerCase().includes(q) ||
-        d.recipient_name?.toLowerCase().includes(q) ||
-        d.source_id?.toLowerCase().includes(q) ||
-        d.driver_profile_id?.toLowerCase().includes(q),
-    );
-  }, [deliveries, searchQuery]);
+  const filteredDeliveries = useMemo(
+    () =>
+      deliveries.filter((d) =>
+        matchesMotoboyDeliverySearch(
+          d,
+          STATUS_BADGE_MAP[d.status]?.label ?? d.status,
+          d.source_type ? (SOURCE_TYPE_LABELS[d.source_type] ?? d.source_type) : null,
+          searchQuery,
+        ),
+      ),
+    [deliveries, searchQuery],
+  );
 
   // ── Ação: cancelar operacional ──────────────────────────────────────────────
 

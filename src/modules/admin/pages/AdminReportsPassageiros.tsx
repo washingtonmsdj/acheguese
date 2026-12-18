@@ -52,6 +52,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import { resolveAdminReportsState } from "./adminReportsPassageirosState";
+import { matchesRideReportSearch } from "./AdminReportsPassageiros.search";
 
 const REPORT_TYPE_LABELS: Record<string, string> = {
   safety_concern: "Seguranca",
@@ -177,15 +178,13 @@ export default function AdminReportsPassageiros() {
   };
 
   // Filtrar por busca
-  const filteredReports = reports.filter((report) => {
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    return (
-      report.title.toLowerCase().includes(query) ||
-      report.description.toLowerCase().includes(query) ||
-      report.id.toLowerCase().includes(query)
-    );
-  });
+  const filteredReports = reports.filter((report) =>
+    matchesRideReportSearch(
+      report,
+      REPORT_TYPE_LABELS[report.report_type],
+      searchQuery,
+    ),
+  );
 
   // Erro != vazio (onda296a): sem isto, falha de leitura afirmava
   // "Nenhum report encontrado" e as estatisticas sumiam sem aviso.

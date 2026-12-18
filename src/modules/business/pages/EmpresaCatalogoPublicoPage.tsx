@@ -31,6 +31,7 @@ import { ALERT_STATUS } from "@/shared/types/constants";
 import { BusinessService } from "@/core/business";
 import { businessCatalogQueryKeys } from "@/core/business/services/businessCatalogQueryKeys";
 import { logger } from "@/shared/utils/logger";
+import { matchesCatalogProductSearch } from "./catalogProductSearch";
 type Biz = {
   id: string;
   name: string;
@@ -168,20 +169,13 @@ export default function EmpresaCatalogoPublicoPage() {
     : "todas";
 
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return products
       .filter(
         (p) =>
           selectedCategory === "todas" ||
           (p.category || "geral").trim() === selectedCategory,
       )
-      .filter(
-        (p) =>
-          !q ||
-          p.name.toLowerCase().includes(q) ||
-          (p.description || "").toLowerCase().includes(q) ||
-          (p.category || "").toLowerCase().includes(q),
-      );
+      .filter((p) => matchesCatalogProductSearch(p, search));
   }, [products, search, selectedCategory]);
 
   const setCategory = (cat: string) => {

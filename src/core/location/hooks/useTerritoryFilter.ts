@@ -40,6 +40,38 @@ import { useLocationContext } from "./useLocationContext";
 import { useUserTerritory } from "./useUserTerritory";
 
 /**
+ * Fail-closed na fronteira do produtor: id ausente/vazio/só espaços nunca
+ * vira filtro "pronto" (o aplicador SSOT rejeita esse filtro; aqui ele
+ * viraria query habilitada para território nenhum/errado). Território
+ * explícito corrompido resolve para `scope: 'none'` — nunca cai em
+ * silêncio para casa/store, que é outro território.
+ */
+function normalizeLocationId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/** Qualquer membro inválido invalida o grupo inteiro (nunca estreita em silêncio). */
+function normalizeLocationIds(values: unknown): string[] | null {
+  if (!Array.isArray(values) || values.length === 0) return null;
+  const ids: string[] = [];
+  for (const value of values) {
+    const id = normalizeLocationId(value);
+    if (id === null) return null;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+function locationFilter(value: unknown): TerritoryFilter {
+  const locationId = normalizeLocationId(value);
+  return locationId === null
+    ? { scope: "none" }
+    : { scope: "location", location_id: locationId };
+}
+
+/**
  * Hook principal - resolve o filtro territorial ativo.
  *
  * Regra atual:
@@ -66,30 +98,38 @@ export function useTerritoryFilter(
   const { hasHome, homeDistrict, homeCity } = useUserTerritory();
 
   return useMemo((): TerritoryFilter => {
-    if (routeResolved?.kind === "group") {
-      const ids =
-        activeMemberIds !== undefined
-          ? activeMemberIds
-          : routeResolved.group.members.map((member) => member.id);
+    if (routeResolved != null) {
+      if (routeResolved.kind === "group") {
+        const rawIds =
+          activeMemberIds !== undefined
+            ? activeMemberIds
+            : Array.isArray(routeResolved.group?.members)
+              ? routeResolved.group.members.map((member) => member?.id)
+              : null;
+        const ids = normalizeLocationIds(rawIds);
+        return ids === null
+          ? { scope: "none" }
+          : { scope: "group", location_ids: ids };
+      }
 
-      if (ids.length === 0) return { scope: "none" };
-      return { scope: "group", location_ids: ids };
-    }
+      if (routeResolved.kind === "location") {
+        return locationFilter(routeResolved.location?.id);
+      }
 
-    if (routeResolved?.kind === "location") {
-      return { scope: "location", location_id: routeResolved.location.id };
+      // Rota explícita malformada: não trocar de território em silêncio.
+      return { scope: "none" };
     }
 
     if (hasHome && territoryMode === "bairro" && homeDistrict) {
-      return { scope: "location", location_id: homeDistrict.id };
+      return locationFilter(homeDistrict.id);
     }
 
     if (hasHome && territoryMode === "cidade" && homeCity) {
-      return { scope: "location", location_id: homeCity.id };
+      return locationFilter(homeCity.id);
     }
 
     if (activeTerritory?.type === "location") {
-      return { scope: "location", location_id: activeTerritory.location.id };
+      return locationFilter(activeTerritory.location?.id);
     }
 
     return { scope: "none" };
@@ -109,17 +149,38 @@ export function useTerritoryFilter(
  * Usar como `enabled` no TanStack Query.
  */
 export function isTerritoryFilterReady(filter: TerritoryFilter): boolean {
-  return filter.scope !== "none";
+  if (!filter || typeof filter !== "object") return false;
+  if (filter.scope === "location") {
+    return normalizeLocationId(filter.location_id) !== null;
+  }
+  if (filter.scope === "group") {
+    return normalizeLocationIds(filter.location_ids) !== null;
+  }
+  return false;
 }
 
 /**
  * Retorna uma chave estavel para uso em queryKey do TanStack Query.
  * Garante invalidacao correta ao trocar de territorio.
+ * Codificação JSON: `["a,b"]` e `["a","b"]` nunca colidem na mesma
+ * chave (cache de um território servido para outro), e filtro inválido
+ * nunca colide com `none` nem com um filtro válido.
  */
 export function territoryFilterKey(filter: TerritoryFilter): string {
-  if (filter.scope === "location") return `loc:${filter.location_id}`;
-  if (filter.scope === "group") {
-    return `grp:${filter.location_ids.slice().sort().join(",")}`;
+  if (filter?.scope === "location") {
+    const locationId = normalizeLocationId(filter.location_id);
+    if (locationId !== null) return `loc:${JSON.stringify(locationId)}`;
+  } else if (filter?.scope === "group") {
+    const ids = normalizeLocationIds(filter.location_ids);
+    if (ids !== null) return `grp:${JSON.stringify(ids.slice().sort())}`;
+  } else if (filter?.scope === "none") {
+    return "none";
   }
-  return "none";
+  let raw: string;
+  try {
+    raw = JSON.stringify(filter) ?? String(filter);
+  } catch {
+    raw = String(filter);
+  }
+  return `invalid:${raw}`;
 }

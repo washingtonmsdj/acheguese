@@ -52,6 +52,10 @@ import {
 } from "@/shared/components/ui/tabs";
 import { useToast } from "@/shared/hooks/use-toast";
 import { ptBR } from "@/shared/utils/dateLocale";
+import {
+  availabilityLabel,
+  matchesAdminProfessionalSearch,
+} from "./AdminServicos.search";
 
 interface Review {
   id: string;
@@ -65,13 +69,6 @@ interface Review {
 type ProfessionalSimple = { id: string; name: string };
 type AvailabilityFilter = "all" | "active" | "inactive";
 type AvailabilityStatus = Extract<ProfessionalStatus, "active" | "inactive">;
-
-function availabilityLabel(status: ProfessionalStatus): string {
-  if (status === "active") return "Ativo";
-  if (status === "inactive") return "Pausado";
-  if (status === "suspended") return "Suspenso";
-  return "Pendente";
-}
 
 export default function AdminServicos() {
   const { canModerate, isChecking } = useAdminGuard();
@@ -238,18 +235,11 @@ export default function AdminServicos() {
     setDeleteTarget(null);
   };
 
-  const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
   const filteredProfessionals = professionals.filter((professional) => {
     if (filterStatus !== "all" && professional.status !== filterStatus) {
       return false;
     }
-    if (!normalizedSearch) return true;
-
-    return [professional.name, professional.category, professional.neighborhood]
-      .filter((value): value is string => Boolean(value))
-      .some((value) =>
-        value.toLocaleLowerCase("pt-BR").includes(normalizedSearch),
-      );
+    return matchesAdminProfessionalSearch(professional, search);
   });
 
   return (

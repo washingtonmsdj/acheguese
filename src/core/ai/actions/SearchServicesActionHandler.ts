@@ -3,6 +3,7 @@ import { ProfessionalService } from "@/core/professional";
 import { ProfessionalUrlService } from "@/core/professional/services/ProfessionalUrlService";
 import { logger } from "@/shared/utils/logger";
 import { calculateDistance } from "@/shared/utils/geolocation";
+import { resolveProfessionalCategory } from "@/core/professional/categories";
 import type { Professional } from "@/core/professional/types";
 import type { AIActionContext, AIActionHandlerResult, AIIntent } from "../domain/types";
 import type { IActionHandler } from "./IActionHandler";
@@ -69,7 +70,10 @@ export class SearchServicesActionHandler implements IActionHandler {
     // useAISearch exibe erro. Quem chama decide a degradacao.
     const professionals = await ProfessionalService.getProfessionals({
       search: intent.normalizedQuery,
-      category: intent.filters.category,
+      // Categoria fora do dominio ("advogado", "Eletricista") viraria
+      // eq impossivel em service_category: resolve p/ o id canonico
+      // ou omite o filtro e deixa o texto da busca casar (314B).
+      category: resolveProfessionalCategory(intent.filters.category),
       territoryFilter: context.territoryFilter,
       sortBy: "rating",
       ...spatial,

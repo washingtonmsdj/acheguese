@@ -12,7 +12,7 @@ import type { PlanEntitlements } from '@/core/billing/types';
 import { planTierFromPlanCode } from '@/core/billing/planTier';
 import { isMediaAssetReference, resolveMediaAssetSource } from '@/core/media';
 import { PAGINATION } from '@/shared/constants';
-import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
+import { buildSafeOrILikeFilter } from '@/shared/utils/sqlSanitization';
 import { chunkIds, fetchAllRows, fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
 import {
   parseMenuPrice,
@@ -745,6 +745,26 @@ export const MenuService = {
     options?: MenuItemsListOptions,
   ): Promise<ServiceResult<MenuItem[]>> {
     try {
+      // Mesmo SSOT acento-insensível/multi-termo dos buckets federados
+      // (buildSafeOrILikeFilter): "maracuja" acha "Suco de maracujá".
+      // Busca informada mas impesquisável ("%%%") falha fechado, sem
+      // consultar — nunca lista todos os itens como se tivessem casado.
+      const searchFilter = options?.searchQuery?.trim()
+        ? buildSafeOrILikeFilter(['name', 'description'], options.searchQuery)
+        : null;
+      if (options?.searchQuery?.trim() && !searchFilter) {
+        const page = Math.max(1, Math.floor(options.page ?? 1));
+        const pageSize = Math.min(
+          Math.max(1, Math.floor(options.pageSize ?? PAGINATION.MEDIUM_LIMIT)),
+          PAGINATION.LARGE_LIMIT,
+        );
+        return {
+          data: [],
+          error: null,
+          meta: { page, pageSize, totalCount: 0, hasMore: false },
+        };
+      }
+
       const categoryIds = categoryId ? [categoryId] : await listCategoryIds(menuId);
       if (categoryIds.length === 0) {
         if (!options) return { data: [], error: null };
@@ -767,13 +787,8 @@ export const MenuService = {
           .select('*', options ? { count: 'exact' } : undefined)
           .in('category_id', chunk);
 
-        if (options?.searchQuery) {
-          const sanitizedSearch = sanitizeForILike(options.searchQuery);
-          if (sanitizedSearch) {
-            query = query.or(
-              `name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`,
-            );
-          }
+        if (searchFilter) {
+          query = query.or(searchFilter);
         }
 
         if (options?.status === 'available') {

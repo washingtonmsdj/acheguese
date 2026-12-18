@@ -12,6 +12,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { territorialHighlightService } from './TerritorialHighlightService';
 import { getFriendlyErrorMessage } from '@/shared/utils/friendlyError';
+import { isProvenHighlightQuery } from './highlightProof';
 import type {
   HighlightQuery,
   CreateHighlightInput,
@@ -27,9 +28,9 @@ export function useHighlightsAdmin(query: HighlightQuery, enabled = true) {
   const list = useQuery({
     queryKey: QK(query),
     queryFn: () => territorialHighlightService.listAllForTerritory(query),
-    // Sem territorio selecionado nao ha o que listar: nao disparar query
-    // com ref vazio (erro/vazio falso na tela).
-    enabled: enabled && Boolean(query.territory_ref_id),
+    // Território sem prova (ex.: nenhum selecionado) não consulta:
+    // ref vazio nunca lista destaques de todos os territórios.
+    enabled: enabled && isProvenHighlightQuery(query),
     staleTime: 0, // admin sempre fresco
   });
 
@@ -83,6 +84,7 @@ export function useHighlightsAdmin(query: HighlightQuery, enabled = true) {
     hasData: list.data !== undefined,
     isLoading: list.isLoading,
     error: list.error,
+    isError: list.isError,
     refetch: list.refetch,
     create,
     update,
