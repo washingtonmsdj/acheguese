@@ -51,7 +51,7 @@ export function TerritoryCityEntry({
             <AchegueMark className="h-7 w-7 fill-territory-brand" />
             achegue-se
           </Link>
-          <h1 className="mt-6 text-balance text-[2rem] font-semibold leading-[1.12] tracking-[-0.02em]">
+          <h1 className="mt-6 text-balance text-territory-ink text-[2rem] font-semibold leading-[1.12] tracking-[-0.02em]">
             Por enquanto, {communityTarget}.
           </h1>
           <p className="text-territory-muted-strong">

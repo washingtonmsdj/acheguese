@@ -9,8 +9,10 @@ import { useFriendlyModuleUrls } from "@/core/routing/hooks/useFriendlyModuleUrl
 import { useTerritorialContextOptional } from "@/core/routing/components/TerritorialLayout";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
+import { useLaunchTerritory } from "@/core/routing/hooks/useLaunchTerritory";
 import { useModuleTerritoryFilter } from "@/core/location/hooks/useModuleTerritoryFilter";
 import { normalizeBusinessCategoryId } from "@/shared/taxonomy/businessCategories";
+import { areaPath } from "@/app/pages/nordeste/areas";
 import { PublicModuleFrame } from "@/app/components/territorial";
 import { TerritoryBusinessDirectory } from "@/app/features/business-landing/pages/TerritoryBusinessDirectory";
 import {
@@ -42,7 +44,11 @@ export default function EmpresasLandingPage({
   const { user } = useAuth();
   const territorialContext = useTerritorialContextOptional();
 
-  const resolved = territorialContext?.resolved ?? resolvedProp;
+  const routeResolved = territorialContext?.resolved ?? resolvedProp;
+  const launchTerritory = useLaunchTerritory({
+    enabled: !embedded && !routeResolved,
+  });
+  const resolved = routeResolved ?? launchTerritory.resolved;
   const activeMemberIds = territorialContext?.activeMemberIds ?? activeMemberIdsProp;
   const appUrls = useAppUrls(resolved);
   const moduleUrls = useFriendlyModuleUrls();
@@ -50,6 +56,7 @@ export default function EmpresasLandingPage({
   const moduleTerritory = useModuleTerritoryFilter({
     routeResolved: resolved,
     activeMemberIds,
+    nearbyEnabled: false,
   });
   const territoryName = useMemo(
     () => (resolved ? getTerritoryName(resolved) : moduleTerritory.displayLabel),
@@ -188,9 +195,16 @@ export default function EmpresasLandingPage({
       searchQuery={searchQuery}
       sortBy={sortBy}
       savedBusinesses={savedBusinesses}
-      isLoading={isBusinessesLoading}
-      isError={isBusinessesError}
+      // Enquanto o território não resolve, a consulta fica parada: isso é
+      // "procurando", nunca "0 empresas".
+      isLoading={
+        isBusinessesLoading ||
+        launchTerritory.isLoading ||
+        moduleTerritory.isLoading
+      }
+      isError={isBusinessesError || launchTerritory.isError}
       createHref={createBusinessHref}
+      guideHref={areaPath("comercio", { q: searchQuery.trim() || undefined })}
       mapHref={moduleUrls.map}
       onSearchChange={setSearchQuery}
       onSelectCategory={setActiveCategory}
@@ -205,7 +219,7 @@ export default function EmpresasLandingPage({
 
   return (
     <>
-      {!resolved ? (
+      {!routeResolved ? (
         <Helmet>
           <title>Empresas locais | Achegue-se</title>
           <meta

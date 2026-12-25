@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 22,
-  "src/core": 267,
+  "src/core": 268,
   "src/resto": 21,
   "src/modules/business": 87,
   "src/modules/mobility": 128,
@@ -1142,6 +1142,10 @@
   },
   {
    "path": "src/core/routing/hooks/__tests__/useHomeCommunityHref.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/core/routing/hooks/useLaunchTerritory.spec.tsx",
    "reason": "diagnostics-only"
   },
   {

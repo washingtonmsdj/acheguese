@@ -17,6 +17,9 @@ export function getMapMarkerCategoryLabel(marker: MapMarker): string {
     return getMapCategoryLabel(category);
   }
 
+  // Ponto vindo da URL (?lat=&lng=): não é categoria, é o lugar que a pessoa abriu.
+  if (!category && marker.type === "user_location") return "Lugar marcado";
+
   const label = category ?? marker.type.replace(/_/g, " ");
   return label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1);
 }

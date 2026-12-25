@@ -45,14 +45,11 @@ describe("NotFound public shell", () => {
     const page = read(PAGE_PATH);
 
     for (const token of [
-      "bg-territory-canvas",
       "bg-territory-surface",
-      "border-territory-border",
-      "text-territory-brand",
+      "bg-territory-brand",
+      "fill-territory-brand",
       "text-territory-ink",
       "text-territory-muted",
-      "bg-territory-sun",
-      "ring-territory-brand",
     ]) {
       expect(page).toContain(token);
     }

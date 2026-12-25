@@ -78,17 +78,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
     return (
       <div
-        className="min-h-screen flex items-center justify-center bg-background p-4"
+        className="community-scope flex min-h-screen items-center justify-center bg-background p-4"
         role="alert"
         aria-live="assertive"
         aria-describedby="error-boundary-hint"
       >
-        <div className="max-w-md w-full bg-card border border-border rounded-2xl p-8 text-center space-y-6">
-          <div className="flex justify-center">
-            <div className="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center">
-              <AlertTriangle className="w-8 h-8 text-destructive" aria-hidden="true" />
-            </div>
-          </div>
+        <div className="w-full max-w-md space-y-6">
+          <AlertTriangle className="h-10 w-10 text-destructive" aria-hidden="true" />
 
           <div className="space-y-2">
             <h1
@@ -96,11 +92,11 @@ export class ErrorBoundary extends Component<Props, State> {
                 this.headingRef = node;
               }}
               tabIndex={-1}
-              className="text-2xl font-bold text-foreground focus-visible:outline-none"
+              className="text-[1.75rem] font-semibold text-foreground focus-visible:outline-none"
             >
               Algo deu errado
             </h1>
-            <p id="error-boundary-hint" className="text-sm text-muted-foreground">
+            <p id="error-boundary-hint" className="text-base text-muted-foreground">
               Encontramos um erro inesperado nesta tela. Não presuma que ele
               já foi registrado: tente novamente ou volte para o início e, se
               persistir, relate pelo canal de contato.
@@ -122,12 +118,12 @@ export class ErrorBoundary extends Component<Props, State> {
             <Button
               onClick={this.handleReset}
               variant="outline"
-              className="min-h-11 flex-1 gap-2"
+              className="min-h-12 flex-1 gap-2 rounded-full"
             >
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
               Tentar novamente
             </Button>
-            <Button onClick={this.handleGoHome} className="min-h-11 flex-1 gap-2">
+            <Button onClick={this.handleGoHome} className="min-h-12 flex-1 gap-2 rounded-full">
               <Home className="w-4 h-4" aria-hidden="true" />
               Ir para início
             </Button>

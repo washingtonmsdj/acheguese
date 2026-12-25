@@ -37,7 +37,7 @@ describe("porta de erro: fail-closed declarado", () => {
   it("ícones decorativos e alvos a 44px", () => {
     const boundary = read(BOUNDARY);
     expect(boundary).toContain(
-      '<AlertTriangle className="w-8 h-8 text-destructive" aria-hidden="true" />',
+      '<AlertTriangle className="h-10 w-10 text-destructive" aria-hidden="true" />',
     );
     expect(boundary).toContain(
       '<RefreshCw className="w-4 h-4" aria-hidden="true" />',
@@ -45,7 +45,7 @@ describe("porta de erro: fail-closed declarado", () => {
     expect(boundary).toContain(
       '<Home className="w-4 h-4" aria-hidden="true" />',
     );
-    expect(boundary).toContain('className="min-h-11 flex-1 gap-2"');
+    expect(boundary).toContain('className="min-h-12 flex-1 gap-2 rounded-full"');
     expect(boundary).toContain("flex min-h-11 cursor-pointer items-center");
     expect(boundary).toContain("focus-visible:ring-2");
   });

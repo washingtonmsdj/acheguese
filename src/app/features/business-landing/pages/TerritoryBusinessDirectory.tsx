@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
-import { BadgeCheck, Bookmark, ChevronDown, Map, Search, Star, X } from "lucide-react";
+import { BadgeCheck, Bookmark, ChevronDown, ChevronRight, Map, Search, Star, X } from "lucide-react";
 
 import type {
   Business,
@@ -39,6 +39,8 @@ interface TerritoryBusinessDirectoryProps {
   isLoading: boolean;
   isError: boolean;
   createHref: string;
+  /** Guia do bairro: comércios conferidos que ainda não têm página própria. */
+  guideHref: string;
   mapHref: string;
   onSearchChange: (value: string) => void;
   onSelectCategory: (value: string) => void;
@@ -122,6 +124,7 @@ export function TerritoryBusinessDirectory({
   isLoading,
   isError,
   createHref,
+  guideHref,
   mapHref,
   onSearchChange,
   onSelectCategory,
@@ -250,6 +253,20 @@ export function TerritoryBusinessDirectory({
           </ul>
         ) : null}
       </section>
+
+      {!isLoading ? (
+        <Link className="tbd-guide" to={guideHref}>
+          <span>
+            <strong>
+              {searchQuery.trim()
+                ? `Procurar "${searchQuery.trim()}" no guia do bairro`
+                : "Tem mais comércio no guia do bairro"}
+            </strong>
+            <span>Telefone e endereço de quem ainda não tem página aqui.</span>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      ) : null}
 
       <section className="tbd-register">
         <div>

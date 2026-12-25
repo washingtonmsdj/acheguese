@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import {
   getActiveMapLayerProviderIds,
 } from "@/app/config/mapLayerProviderScope";
@@ -14,6 +15,7 @@ import type {
   MapLayerProviderRuntime,
 } from "@/core/maps/providers/types";
 import { PublicModuleFrame } from "@/app/components/territorial";
+import { useLaunchTerritory } from "@/core/routing/hooks/useLaunchTerritory";
 import { ModulePageLoader } from "@/shared/components/loading/PageLoader";
 import { SEO } from "@/shared/components/seo/SEO";
 import {
@@ -33,6 +35,12 @@ export default function MapaPage({
   embedded = false,
   ...props
 }: MapaPageV4Props & { embedded?: boolean }) {
+  const [searchParams] = useSearchParams();
+  // Um ponto na URL (?lat=&lng=) manda no mapa; sem ele, abre no território
+  // que está no ar, e não na cidade inteira.
+  const launchTerritory = useLaunchTerritory({
+    enabled: !embedded && !props.resolved && !searchParams.has("lat"),
+  });
   const providerIds = getActiveMapLayerProviderIds();
   const providerKey = providerIds.join(",");
 
@@ -60,7 +68,7 @@ export default function MapaPage({
   const frame = (content: ReactNode) =>
     embedded ? content : <PublicModuleFrame view="map">{content}</PublicModuleFrame>;
 
-  if (providerIds.length > 0 && isLoading) {
+  if ((providerIds.length > 0 && isLoading) || launchTerritory.isLoading) {
     return (
       <>
         {head}
@@ -75,6 +83,7 @@ export default function MapaPage({
       {frame(
         <MapaPageV4
           {...props}
+          resolved={props.resolved ?? launchTerritory.resolved}
           providers={providers}
           nearbyEnabled={isPlatformCapabilityEnabled("nearby")}
         />,

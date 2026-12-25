@@ -105,6 +105,26 @@ export function useResolveTerritoryFromUrl(): TerritoryResolveResult {
   const city = params.city ?? parsedPath.city;
   const territorySlug = params.territorySlug ?? parsedPath.territorySlug;
 
+  return useResolvedTerritory({ country, state, city, territorySlug });
+}
+
+export interface TerritoryAddress {
+  country?: string;
+  state?: string;
+  city?: string;
+  territorySlug?: string;
+  /** false: não consulta nada e fica em `idle`. */
+  enabled?: boolean;
+}
+
+/** A mesma resolução, para quem conhece o território sem depender da URL. */
+export function useResolvedTerritory({
+  country,
+  state,
+  city,
+  territorySlug,
+  enabled = true,
+}: TerritoryAddress): TerritoryResolveResult {
   const [result, setResult] = useState<TerritoryResolveResult>({
     status: TERRITORY_RESOLVE_STATUS.IDLE,
     resolved: null,
@@ -112,6 +132,8 @@ export function useResolveTerritoryFromUrl(): TerritoryResolveResult {
   });
 
   useEffect(() => {
+    if (!enabled) return;
+
     const fallback = resolvePublicTerritoryFallback({
       state,
       city,
@@ -309,7 +331,7 @@ export function useResolveTerritoryFromUrl(): TerritoryResolveResult {
     return () => {
       cancelled = true;
     };
-  }, [city, country, state, territorySlug]);
+  }, [city, country, enabled, state, territorySlug]);
 
   return result;
 }
