@@ -27,7 +27,6 @@ import {
   Trash2,
   Clock,
   Trophy,
-  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -35,6 +34,7 @@ import { ptBR } from "@/shared/utils/dateLocale";
 import { formatBrl } from "@/shared/utils/currency";
 import {
   AdminStatsCard,
+  AdminErrorState,
   AdminFiltersBar,
   AdminPagination,
   type FilterOption,
@@ -57,13 +57,13 @@ export default function AdminPromocoes() {
   const [page, setPage] = useState(1);
 
   // Buscar estatísticas
-  const { data: stats, isLoading: loadingStats } = useQuery({
+  const { data: stats, isLoading: loadingStats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ["admin-promotions-stats"],
     queryFn: () => adminPromotionsService.getStats(),
   });
 
   // Buscar promoções
-  const { data: promotionsData, isLoading } = useQuery({
+  const { data: promotionsData, isLoading, isError: listError, refetch: refetchList } = useQuery({
     queryKey: ["admin-promotions", page, search, typeFilter, statusFilter, activeTab],
     queryFn: () =>
       adminPromotionsService.getAllPromotions({
@@ -76,14 +76,14 @@ export default function AdminPromocoes() {
   });
 
   // Buscar promoções expirando
-  const { data: expiringPromotions } = useQuery({
+  const { data: expiringPromotions, isLoading: loadingExpiring, isError: expiringError, refetch: refetchExpiring } = useQuery({
     queryKey: ["admin-promotions-expiring"],
     queryFn: () => adminPromotionsService.getExpiringPromotions(7),
     enabled: activeTab === "expiring",
   });
 
   // Buscar top promoções
-  const { data: topPromotions } = useQuery({
+  const { data: topPromotions, isLoading: loadingTop, isError: topError, refetch: refetchTop } = useQuery({
     queryKey: ["admin-promotions-top"],
     queryFn: () => adminPromotionsService.getTopPromotions(10),
     enabled: activeTab === "top",
@@ -91,8 +91,10 @@ export default function AdminPromocoes() {
 
   // Mutations
   const toggleMutation = useMutation({
-    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
-      adminPromotionsService.toggleActive(id, isActive),
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      const ok = await adminPromotionsService.toggleActive(id, isActive);
+      if (!ok) throw new Error("Promocao nao encontrada ou sem permissao.");
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-promotions"] });
       queryClient.invalidateQueries({ queryKey: ["admin-promotions-stats"] });
@@ -104,7 +106,10 @@ export default function AdminPromocoes() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => adminPromotionsService.deletePromotion(id),
+    mutationFn: async (id: string) => {
+      const ok = await adminPromotionsService.deletePromotion(id);
+      if (!ok) throw new Error("Promocao nao encontrada ou sem permissao.");
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-promotions"] });
       queryClient.invalidateQueries({ queryKey: ["admin-promotions-stats"] });
@@ -194,18 +199,26 @@ export default function AdminPromocoes() {
         </p>
       </div>
 
+      {statsError && (
+        <AdminErrorState
+          title="Falha ao carregar estatísticas de promoções"
+          description="Os números abaixo não foram carregados; não representam zero promoções."
+          onRetry={() => void refetchStats()}
+        />
+      )}
+
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <AdminStatsCard
           title="Total de Promoções"
-          value={stats?.total || 0}
-          subtitle={`${stats?.active || 0} ativas`}
+          value={statsError ? "—" : stats?.total ?? 0}
+          subtitle={statsError ? "indisponivel" : `${stats?.active ?? 0} ativas`}
           icon={Ticket}
           loading={loadingStats}
         />
         <AdminStatsCard
           title="Expiradas"
-          value={stats?.expired || 0}
+          value={statsError ? "—" : stats?.expired ?? 0}
           subtitle={`${stats?.total ? Math.round((stats.expired / stats.total) * 100) : 0}% do total`}
           icon={Clock}
           iconColor="text-red-600"
@@ -213,7 +226,7 @@ export default function AdminPromocoes() {
         />
         <AdminStatsCard
           title="Total de Uso"
-          value={stats?.totalUsage || 0}
+          value={statsError ? "—" : stats?.totalUsage ?? 0}
           subtitle="Vezes utilizadas"
           icon={TrendingUp}
           iconColor="text-green-600"
@@ -221,8 +234,8 @@ export default function AdminPromocoes() {
         />
         <AdminStatsCard
           title="Valor Total"
-          value={formatBrl(stats?.totalDiscountValue || 0)}
-          subtitle="Em descontos"
+          value={statsError ? "—" : formatBrl(stats?.totalDiscountValue ?? 0)}
+          subtitle="Em descontos fixos"
           icon={Trophy}
           iconColor="text-yellow-600"
           loading={loadingStats}
@@ -260,27 +273,24 @@ export default function AdminPromocoes() {
           {/* Filtros */}
           <AdminFiltersBar
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(value) => { setSearch(value); setPage(1); }}
             searchPlaceholder="Buscar por código ou título..."
             filters={filters}
             filterValues={{ type: typeFilter, status: statusFilter }}
             onFilterChange={(key, value) => {
+              setPage(1);
               if (key === "type") setTypeFilter(value);
               if (key === "status") {
                 setStatusFilter(value as "" | "active" | "expired" | "scheduled");
               }
+              setPage(1);
             }}
             onClear={() => {
               setSearch("");
               setTypeFilter("");
               setStatusFilter("");
+              setPage(1);
             }}
-            actions={
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Nova Promoção
-              </Button>
-            }
           />
 
           {/* Tabela de Promoções */}
@@ -288,6 +298,16 @@ export default function AdminPromocoes() {
             <CardContent className="pt-6">
               {isLoading ? (
                 <div className="text-center py-8">Carregando...</div>
+              ) : listError ? (
+                <AdminErrorState
+                  title="Falha ao carregar promoções"
+                  description="A lista não foi carregada; isso não significa que não há promoções."
+                  onRetry={() => void refetchList()}
+                />
+              ) : promotionsData && promotionsData.data.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Nenhuma promoção encontrada para os filtros atuais
+                </div>
               ) : (
                 <>
                   <Table>
@@ -313,9 +333,13 @@ export default function AdminPromocoes() {
                           <TableCell>{getTypeBadge(promo.type)}</TableCell>
                           <TableCell>
                             {promo.type === "percentage"
-                              ? `${promo.discount_value}%`
+                              ? promo.discount_value !== undefined
+                                ? `${promo.discount_value}%`
+                                : "—"
                               : promo.type === "fixed"
-                              ? formatBrl(promo.discount_value)
+                              ? promo.discount_value !== undefined
+                                ? formatBrl(promo.discount_value)
+                                : "—"
                               : "Brinde"}
                           </TableCell>
                           <TableCell>
@@ -382,7 +406,15 @@ export default function AdminPromocoes() {
         <TabsContent value="expiring">
           <Card>
             <CardContent className="pt-6">
-              {expiringPromotions && expiringPromotions.length > 0 ? (
+              {loadingExpiring ? (
+                <div className="text-center py-8">Carregando...</div>
+              ) : expiringError ? (
+                <AdminErrorState
+                  title="Falha ao carregar promoções expirando"
+                  description="Não foi possível verificar vencimentos; isso não significa que nenhuma expira."
+                  onRetry={() => void refetchExpiring()}
+                />
+              ) : expiringPromotions && expiringPromotions.length > 0 ? (
                 <div className="space-y-4">
                   {expiringPromotions.map((promo: Promotion) => (
                     <div key={promo.id} className="border rounded-lg p-4">
@@ -435,7 +467,15 @@ export default function AdminPromocoes() {
         <TabsContent value="top">
           <Card>
             <CardContent className="pt-6">
-              {topPromotions && topPromotions.length > 0 ? (
+              {loadingTop ? (
+                <div className="text-center py-8">Carregando...</div>
+              ) : topError ? (
+                <AdminErrorState
+                  title="Falha ao carregar promoções mais usadas"
+                  description="O ranking não foi carregado; isso não significa que nenhuma foi utilizada."
+                  onRetry={() => void refetchTop()}
+                />
+              ) : topPromotions && topPromotions.length > 0 ? (
                 <div className="space-y-4">
                   {topPromotions.map((promo: Promotion, index: number) => (
                     <div key={promo.id} className="border rounded-lg p-4">
@@ -468,13 +508,20 @@ export default function AdminPromocoes() {
 
         {/* Analytics Tab */}
         <TabsContent value="analytics">
+          {statsError ? (
+            <AdminErrorState
+              title="Falha ao carregar analytics de promoções"
+              description="Os indicadores não foram carregados; não representam zero."
+              onRetry={() => void refetchStats()}
+            />
+          ) : (
           <div className="grid gap-4 md:grid-cols-3">
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">Uso acumulado</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-bold">{stats?.totalUsage ?? 0}</p>
+                <p className="text-3xl font-bold">{statsError ? "—" : stats?.totalUsage ?? 0}</p>
                 <p className="text-sm text-muted-foreground">resgates registrados</p>
               </CardContent>
             </Card>
@@ -484,9 +531,9 @@ export default function AdminPromocoes() {
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold">
-                  {formatBrl(stats?.totalDiscountValue ?? 0)}
+                  {statsError ? "—" : formatBrl(stats?.totalDiscountValue ?? 0)}
                 </p>
-                <p className="text-sm text-muted-foreground">em descontos aplicados</p>
+                <p className="text-sm text-muted-foreground">em descontos fixos aplicados</p>
               </CardContent>
             </Card>
             <Card>
@@ -501,11 +548,14 @@ export default function AdminPromocoes() {
                   </div>
                 ))}
                 {Object.keys(stats?.byType ?? {}).length === 0 && (
-                  <p className="text-muted-foreground">Sem dados por tipo</p>
+                  <p className="text-muted-foreground">
+                    {statsError ? "Erro ao carregar dados por tipo" : "Sem dados por tipo"}
+                  </p>
                 )}
               </CardContent>
             </Card>
           </div>
+          )}
         </TabsContent>
       </Tabs>
       <ConfirmDialog />

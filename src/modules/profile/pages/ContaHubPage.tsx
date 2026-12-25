@@ -1,4 +1,5 @@
-import { useProfileHub } from "@/modules/profile/hooks/useProfileHub";
+import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
+import { resolvePersonalProfile } from "@/core/profiles/utils/profileDomainRules";
 import type { Profile as RuntimeProfile } from "@/core/profiles/services/multi-profile/types";
 import {
   NoticeLoading,
@@ -9,10 +10,12 @@ import { ContaHubLayout } from "./ContaHubLayout";
 export default function ContaHubPage() {
   const data = useProfileHub();
   const resolvedProfile = data.profile ?? data.activeProfile ?? null;
-  const personalProfile: RuntimeProfile | null =
-    data.allProfiles.find((profile) => profile.profile_type === "personal") ??
-    data.activeProfile ??
-    null;
+  // Identidade do hub é o perfil pessoal. Sem fallback para o perfil ativo
+  // da sessão: empresa ativa não vira "pessoal" no cabeçalho nem no editor.
+  const personalProfile: RuntimeProfile | null = resolvePersonalProfile(
+    data.allProfiles,
+  );
+  const personalHandle = personalProfile?.handle ?? "";
 
   if (data.loading && !resolvedProfile) {
     return <NoticeLoading label="Abrindo sua conta…" />;
@@ -54,10 +57,9 @@ export default function ContaHubPage() {
   return (
     <ContaHubLayout
       personalProfile={personalProfile}
-      profile={resolvedProfile}
-      isVerified={data.isVerified}
-      canOpenPublicProfile={data.canOpenPublicProfile}
-      handle={data.handle}
+      isVerified={Boolean(personalProfile?.verified)}
+      canOpenPublicProfile={Boolean(personalHandle)}
+      handle={personalHandle}
       territoryLabel={data.territoryLabel}
       userEmail={data.user?.email || ""}
       profileCount={data.allProfiles.length}

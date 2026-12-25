@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase';
 import type { Json, Tables, TablesInsert, TablesUpdate } from '@/integrations/supabase';
 import { createLocationRepository } from '../repositories/createLocationRepository';
 import type { Location, LocationMetadata, LocationType } from '../types';
+import { assertValidCenterCoordinates } from './locationCenterCoordinates';
 
 type ErrorLike = {
   message?: string | null;
@@ -110,6 +111,7 @@ export class LocationAdminService {
   }
 
   static async createLocation(input: CreateAdminLocationInput): Promise<void> {
+    assertValidCenterCoordinates(input.metadata);
     const payload: LocationInsert = {
       ...input,
       metadata: toJsonMetadata(input.metadata),
@@ -127,6 +129,7 @@ export class LocationAdminService {
     let expectedMetadata: LocationMetadata | undefined;
 
     if (updates.metadata !== undefined) {
+      assertValidCenterCoordinates(updates.metadata);
       const repository = createLocationRepository();
       const currentLocation = await repository.findById(locationId);
 

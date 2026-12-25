@@ -145,7 +145,11 @@ function BusinessModuleRow({
           <Button variant="ghost" className={QUIET_ACTION} onClick={() => onNavigate(publicUrl)}>
             Ver página pública
           </Button>
-        ) : null}
+        ) : (
+          <span className="self-center text-[0.9375rem] text-territory-muted">
+            Página pública ainda não disponível.
+          </span>
+        )}
         {billingEnabled ? (
           <Button
             variant="ghost"

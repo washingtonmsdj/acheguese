@@ -4,6 +4,11 @@ interface RideRouteProps {
 }
 
 export const RideRoute = ({ origin, destination }: RideRouteProps) => {
+  // Só espaços é ausência, não endereço em branco exibido como fato.
+  const originLabel = origin?.trim() ? origin.trim() : "Origem não informada";
+  const destinationLabel = destination?.trim()
+    ? destination.trim()
+    : "Destino não informado";
   return (
     <div className="mb-4 flex items-start gap-3">
       <div className="mt-1 flex flex-col items-center" aria-hidden="true">
@@ -17,7 +22,7 @@ export const RideRoute = ({ origin, destination }: RideRouteProps) => {
             Origem
           </p>
           <p className="break-words text-sm font-medium text-foreground">
-            {origin || "Origem não informada"}
+            {originLabel}
           </p>
         </div>
         <div>
@@ -25,7 +30,7 @@ export const RideRoute = ({ origin, destination }: RideRouteProps) => {
             Destino
           </p>
           <p className="break-words text-sm font-medium text-foreground">
-            {destination || "Destino não informado"}
+            {destinationLabel}
           </p>
         </div>
       </div>

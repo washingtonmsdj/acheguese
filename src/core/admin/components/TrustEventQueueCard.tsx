@@ -113,7 +113,7 @@ function ClassifiedContextActions({ event }: { event: TrustEvent }) {
       </Button>
       {event.reason_code.startsWith("classified_comment_") && (
         <Button size="sm" variant="outline" asChild>
-          <a href="/admin/classificados/denuncias" target="_blank" rel="noreferrer">
+          <a href="/admin/classificados/denuncias#denuncias-comentarios" target="_blank" rel="noreferrer">
             Abrir fila de denuncias
           </a>
         </Button>

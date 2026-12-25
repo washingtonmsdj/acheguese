@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
@@ -66,17 +66,40 @@ export function DriverRegistrationForm({
   const [form, setForm] = useState<DriverRegistrationFormValues>(() =>
     createDriverRegistrationFormValues(defaultValues),
   );
+  // Campos que o usuario ja editou: defaults tardios (perfil da sessao
+  // carregando, troca motorista<->motoboy) semeiam apenas campo intocado
+  // e nunca apagam o que ja foi digitado (CNH, placa, ano...).
+  const dirtyFieldsRef = useRef<Set<keyof DriverRegistrationFormValues>>(
+    new Set(),
+  );
 
   useEffect(() => {
-    setForm(
-      createDriverRegistrationFormValues({
-        name: defaultName,
-        city: defaultCity,
-        avatarUrl: defaultAvatarUrl,
-        state: defaultState,
-        vehicleType: defaultVehicleType,
-      }),
-    );
+    const seeded = createDriverRegistrationFormValues({
+      name: defaultName,
+      city: defaultCity,
+      avatarUrl: defaultAvatarUrl,
+      state: defaultState,
+      vehicleType: defaultVehicleType,
+    });
+    setForm((current) => {
+      const dirty = dirtyFieldsRef.current;
+      const next = { ...current };
+      if (!dirty.has("name")) next.name = seeded.name;
+      if (!dirty.has("licenseState")) next.licenseState = seeded.licenseState;
+      if (!dirty.has("vehicleType")) {
+        next.vehicleType = seeded.vehicleType;
+        if (!dirty.has("licenseCategory")) {
+          next.licenseCategory = seeded.licenseCategory;
+        }
+      }
+      return Object.keys(next).every(
+        (key) =>
+          next[key as keyof DriverRegistrationFormValues] ===
+          current[key as keyof DriverRegistrationFormValues],
+      )
+        ? current
+        : next;
+    });
   }, [defaultAvatarUrl, defaultCity, defaultName, defaultState, defaultVehicleType]);
 
   const [documents, setDocuments] = useState<
@@ -90,13 +113,26 @@ export function DriverRegistrationForm({
     field: K,
     value: DriverRegistrationFormValues[K],
   ) => {
+    dirtyFieldsRef.current.add(field);
     setForm((current) => ({ ...current, [field]: value }));
   };
+
+  // Ultima selecao de cada documento vence: a leitura do cabecalho e
+  // assincrona e uma validacao antiga nao pode ressuscitar arquivo/erro
+  // de uma selecao ja substituida.
+  const documentGenerationRef = useRef<Record<DriverDocumentKind, number>>({
+    cnh: 0,
+    crlv: 0,
+  });
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const busy = loading || submitting;
 
   const handleDocumentChange = async (
     kind: DriverDocumentKind,
     file: File | null,
   ) => {
+    const generation = ++documentGenerationRef.current[kind];
     if (!file) {
       setDocuments((current) => ({ ...current, [kind]: undefined }));
       setDocumentErrors((current) => ({
@@ -108,6 +144,7 @@ export function DriverRegistrationForm({
     const header = driverDocumentSizeOutOfRange(file.size)
       ? new Uint8Array(0)
       : await readDriverDocumentHeader(file);
+    if (documentGenerationRef.current[kind] !== generation) return;
     const validation = validateDriverDocumentFile({
       size: file.size,
       declaredType: file.type,
@@ -128,6 +165,7 @@ export function DriverRegistrationForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     const { cnh, crlv } = documents;
     if (!cnh || !crlv) {
       setDocumentErrors((current) => ({
@@ -137,10 +175,17 @@ export function DriverRegistrationForm({
       }));
       return;
     }
-    await onSubmit(parseDriverRegistrationForm(form, defaultValues), {
-      cnhFile: cnh,
-      crlvFile: crlv,
-    });
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onSubmit(parseDriverRegistrationForm(form, defaultValues), {
+        cnhFile: cnh,
+        crlvFile: crlv,
+      });
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -152,7 +197,7 @@ export function DriverRegistrationForm({
           onChange={(event) => updateField("name", event.target.value)}
           placeholder="Seu nome completo"
           required
-          disabled={loading}
+          disabled={busy}
         />
       </div>
 
@@ -165,7 +210,7 @@ export function DriverRegistrationForm({
             placeholder="12345678900"
             maxLength={11}
             required
-            disabled={loading}
+            disabled={busy}
           />
         </div>
         <div className="space-y-1.5">
@@ -177,7 +222,7 @@ export function DriverRegistrationForm({
             }
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             required
-            disabled={loading}
+            disabled={busy}
           >
             {DRIVER_LICENSE_CATEGORIES.map((category) => (
               <option key={category} value={category}>
@@ -196,7 +241,7 @@ export function DriverRegistrationForm({
             value={form.licenseExpiry}
             onChange={(event) => updateField("licenseExpiry", event.target.value)}
             required
-            disabled={loading}
+            disabled={busy}
           />
         </div>
         <div className="space-y-1.5">
@@ -206,7 +251,7 @@ export function DriverRegistrationForm({
             onChange={(event) => updateField("licenseState", event.target.value)}
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             required
-            disabled={loading}
+            disabled={busy}
           >
             <option value="">Selecione</option>
             {BRAZIL_STATE_OPTIONS.map((state) => (
@@ -228,7 +273,7 @@ export function DriverRegistrationForm({
             }
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             required
-            disabled={loading}
+            disabled={busy}
           >
             {allowedVehicleTypes.map((vehicleType) => (
               <option key={vehicleType} value={vehicleType}>
@@ -251,7 +296,7 @@ export function DriverRegistrationForm({
             maxLength={8}
             className="uppercase"
             required
-            disabled={loading}
+            disabled={busy}
           />
         </div>
       </div>
@@ -267,7 +312,7 @@ export function DriverRegistrationForm({
             onChange={(event) => updateField("vehicleYear", event.target.value)}
             placeholder={String(new Date().getFullYear())}
             required
-            disabled={loading}
+            disabled={busy}
           />
         </div>
         <div className="space-y-1.5">
@@ -277,7 +322,7 @@ export function DriverRegistrationForm({
             onChange={(event) => updateField("vehicleColor", event.target.value)}
             placeholder="Ex: Preto"
             required
-            disabled={loading}
+            disabled={busy}
           />
         </div>
       </div>
@@ -289,7 +334,7 @@ export function DriverRegistrationForm({
           onChange={(event) => updateField("vehicleModel", event.target.value)}
           placeholder="Ex: Honda Civic"
           required
-          disabled={loading}
+          disabled={busy}
         />
       </div>
 
@@ -312,7 +357,7 @@ export function DriverRegistrationForm({
                   )
                 }
                 required
-                disabled={loading}
+                disabled={busy}
                 aria-invalid={documentErrors[kind] ? true : undefined}
               />
               {documents[kind] ? (
@@ -337,7 +382,7 @@ export function DriverRegistrationForm({
         </p>
       </div>
 
-      <Button type="submit" className="w-full" disabled={loading}>
+      <Button type="submit" className="w-full" disabled={busy}>
         {submitLabel}
       </Button>
     </form>

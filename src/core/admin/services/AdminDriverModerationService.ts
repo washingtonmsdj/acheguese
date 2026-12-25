@@ -1,7 +1,6 @@
-import { supabase } from "@/integrations/supabase";
-import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { DriverModerationEventsService } from "@/core/mobility/services/runtime";
+import { logger } from "@/shared/utils/logger";
 
 export interface DriverModerationRow {
   id: string;
@@ -62,7 +61,9 @@ export class AdminDriverModerationService {
               : null,
             verification_rejection_reason:
               decision?.action === "rejected" ? decision.reason : null,
-            is_suspended: profile?.is_suspended ?? false,
+            // Profile absent from the read is unknown suspension state, never
+            // proof of "not suspended".
+            is_suspended: profile ? (profile.is_suspended ?? null) : null,
             suspended_at: profile?.suspended_at ?? null,
             suspended_until: profile?.suspended_until ?? null,
             suspension_reason: profile?.suspension_reason ?? null,
@@ -72,8 +73,11 @@ export class AdminDriverModerationService {
         }),
       );
     } catch (error) {
-      logger.warn("AdminDriverModerationService.getModerationRows", error);
-      return new Map<string, DriverModerationRow>();
+      // A failed moderation read is not an empty moderation state: returning
+      // an empty map made every driver look unsuspended/undecided (fail-open
+      // in the admin directory, cancellation metrics and reputation stats).
+      logger.error("AdminDriverModerationService.getModerationRows", error as Error);
+      throw error;
     }
   }
 
@@ -92,11 +96,18 @@ export class AdminDriverModerationService {
     try {
       data = (await profileService.getAccessibleProfileById(driverProfileId)) as FallbackProfileRow | null;
     } catch (error) {
-      logger.warn("AdminDriverModerationService.getFallbackSuspensionHistory", error);
-      return [];
+      // A failed read is not a clean suspension history.
+      logger.error(
+        "AdminDriverModerationService.getFallbackSuspensionHistory",
+        error as Error,
+      );
+      throw error;
     }
     if (!data) {
-      return [];
+      // Missing profile is not proof the driver was never suspended.
+      throw new Error(
+        `AdminDriverModerationService.getFallbackSuspensionHistory: perfil do motorista nao encontrado (${driverProfileId})`,
+      );
     }
 
     const history: SuspensionHistoryEntry[] = [];

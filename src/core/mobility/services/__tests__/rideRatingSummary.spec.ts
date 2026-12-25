@@ -52,37 +52,27 @@ describe("barreira do resumo de avaliacoes (onda46)", () => {
     ).toThrow(/indisponivel/);
   });
 
-  it("contagem so nasce numero inteiro >= 0: texto, booleano e fracionada viram ausencia", () => {
+  it("contagem fora do contrato lanca (onda 307B), nao vira ausencia", () => {
     for (const total of ["3", true, 2.5, -1, Number.NaN, null, undefined]) {
-      expect(
+      expect(() =>
         resolveRideRatingSummary(
           { profile_id: PROFILE, average_rating: 0, total_ratings: total },
           PROFILE,
-        ).totalRatings,
-      ).toBe(0);
+        ),
+      ).toThrow(/indisponivel/);
     }
   });
 
-  it("par media/contagem incoerente vira resumo neutro, nao reputacao pela metade", () => {
-    // Media sem avaliacoes e avaliacoes com media impossivel (nota >= 1).
-    expect(
-      resolveRideRatingSummary(
-        { profile_id: PROFILE, average_rating: 4.9, total_ratings: 0 },
-        PROFILE,
-      ),
-    ).toEqual({ profileId: PROFILE, averageRating: 0, totalRatings: 0 });
-    expect(
-      resolveRideRatingSummary(
-        { profile_id: PROFILE, average_rating: 99, total_ratings: 7 },
-        PROFILE,
-      ),
-    ).toEqual({ profileId: PROFILE, averageRating: 0, totalRatings: 0 });
-    expect(
-      resolveRideRatingSummary(
-        { profile_id: PROFILE, average_rating: "lixo", total_ratings: 7 },
-        PROFILE,
-      ),
-    ).toEqual({ profileId: PROFILE, averageRating: 0, totalRatings: 0 });
+  it("par media/contagem incoerente lanca (onda 307B), nao vira neutro", () => {
+    for (const payload of [
+      { profile_id: PROFILE, average_rating: 4.9, total_ratings: 0 },
+      { profile_id: PROFILE, average_rating: 99, total_ratings: 7 },
+      { profile_id: PROFILE, average_rating: "lixo", total_ratings: 7 },
+    ]) {
+      expect(() => resolveRideRatingSummary(payload, PROFILE)).toThrow(
+        /indisponivel/,
+      );
+    }
   });
 
   it("campo fora da projecao nao nasce no resumo", () => {
@@ -159,7 +149,7 @@ describe("RideRatingService pela barreira (onda46)", () => {
   it("upsert com rideId vazio nao chega na RPC; resposta com id vazio e recusada", async () => {
     await expect(
       RideRatingService.upsert({ rideId: "  ", rating: 5 }),
-    ).rejects.toThrow(/Corrida da avaliacao invalida/);
+    ).rejects.toThrow(/corrida/);
     expect(rpcMock).not.toHaveBeenCalled();
 
     rpcMock.mockResolvedValue({

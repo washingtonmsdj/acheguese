@@ -69,13 +69,6 @@ export const GROUP_GOVERNANCE_PRESETS = [
     postingPolicy: "members",
   },
   {
-    id: "moderated",
-    label: "Moderado",
-    description: "Entrada livre, com regras e moderacao ativa.",
-    joinPolicy: "open",
-    postingPolicy: "members",
-  },
-  {
     id: "restricted",
     label: "Restrito",
     description: "Entrada por aprovacao ou convite.",

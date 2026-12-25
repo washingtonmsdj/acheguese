@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Car, Loader2, Star } from "lucide-react";
 
+import { RIDE_RATING_COMMENT_MAX_LENGTH } from "@/core/mobility/services/rideRating";
 import type { RideRequest } from "@/core/mobility/types";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -38,28 +39,70 @@ export function RateDriverModal({
   onClose,
   onRate,
 }: RateDriverModalProps) {
-  const [rating, setRating] = useState(5);
+  // Nota comeca sem escolha (0): pre-marcar 5 inventava uma avaliacao que o
+  // passageiro nunca fez e permitia enviar sem tocar nas estrelas.
+  const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Geracao por corrida/abertura + token do envio em voo: resultado tardio
+  // de outra corrida nao fecha este modal nem apaga o envio da nova.
+  const generationRef = useRef(0);
+  const pendingGenerationRef = useRef<number | null>(null);
+  const currentRideIdRef = useRef<string | null>(null);
+  currentRideIdRef.current =
+    typeof ride?.id === "string" && ride.id.trim() ? ride.id : null;
 
   useEffect(() => {
-    setRating(5);
+    generationRef.current += 1;
+    setRating(0);
     setHoveredRating(0);
     setComment("");
     setSubmitting(false);
+    setSubmitError(null);
   }, [ride?.id]);
 
+  const rideId = currentRideIdRef.current;
+  const canSubmit = Boolean(rideId) && rating >= 1 && rating <= 5 && !submitting;
+
   const handleSubmit = async () => {
-    if (!ride || submitting) return;
+    if (!rideId || rating < 1 || rating > 5) return;
+    const generation = generationRef.current;
+    if (pendingGenerationRef.current === generation) return;
+    pendingGenerationRef.current = generation;
 
     setSubmitting(true);
+    setSubmitError(null);
     try {
-      const result = await onRate(ride.id, rating, comment.trim());
-      if (!result || result.success !== true) return;
+      const result = await onRate(rideId, rating, comment.trim());
+      const isCurrent =
+        generation === generationRef.current &&
+        currentRideIdRef.current === rideId;
+      if (!isCurrent) return;
+      if (!result || result.success !== true) {
+        setSubmitError(
+          "Não foi possível enviar a avaliação. Sua nota e comentário foram mantidos — tente novamente.",
+        );
+        return;
+      }
       onClose();
+    } catch {
+      if (
+        generation === generationRef.current &&
+        currentRideIdRef.current === rideId
+      ) {
+        setSubmitError(
+          "Não foi possível enviar a avaliação. Sua nota e comentário foram mantidos — tente novamente.",
+        );
+      }
     } finally {
-      setSubmitting(false);
+      if (pendingGenerationRef.current === generation) {
+        pendingGenerationRef.current = null;
+      }
+      if (generation === generationRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -67,7 +110,9 @@ export function RateDriverModal({
   const vehicleDetails = [
     ride?.driver?.vehicle_model,
     ride?.driver?.vehicle_plate,
-  ].filter(Boolean);
+  ]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter(Boolean);
 
   return (
     <Dialog
@@ -138,6 +183,7 @@ export function RateDriverModal({
             ))}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
+            {rating === 0 && "Selecione uma nota"}
             {rating === 1 && "Péssimo"}
             {rating === 2 && "Ruim"}
             {rating === 3 && "Regular"}
@@ -151,10 +197,21 @@ export function RateDriverModal({
           onChange={(event) => setComment(event.target.value)}
           placeholder="Deixe um comentário (opcional)..."
           className="h-20 resize-none border-border bg-secondary/50 text-foreground placeholder:text-muted-foreground"
-          maxLength={200}
+          maxLength={RIDE_RATING_COMMENT_MAX_LENGTH}
           disabled={submitting}
           aria-label="Comentário da avaliação"
         />
+
+        {submitError ? (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            {submitError}
+          </p>
+        ) : null}
+        {ride && !rideId ? (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            Corrida não identificada: não é possível enviar a avaliação.
+          </p>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-3">
           <Button
@@ -169,7 +226,7 @@ export function RateDriverModal({
           <Button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={submitting}
+            disabled={!canSubmit}
             aria-busy={submitting}
             className="rounded-xl bg-warning font-semibold text-warning-foreground hover:bg-warning/90"
           >

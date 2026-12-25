@@ -7,6 +7,7 @@ import type { TerritoryFilter } from "@/core/location/types";
 
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { postService } from "@/core/posts/services";
+import { useSessionContext } from "@/core/session";
 import type { CommunityPostView } from "@/core/posts/views/CommunityPostView";
 import { resolvePostCounts } from "@/shared/utils/postCounts";
 
@@ -36,12 +37,26 @@ export function usePostById(
   postId: string | null,
   territoryFilter: TerritoryFilter,
 ) {
+  const { activeProfile } = useSessionContext();
+  // O detalhe carrega estado do viewer (is_liked/is_saved/confirmação e o
+  // voto da enquete): o perfil ativo entra na chave e é a fonte das
+  // interações. Sem isso, trocar de perfil ou deslogar com o detalhe aberto
+  // (ou reabri-lo do cache) mostrava o estado do perfil anterior, e o
+  // clique seguinte invertia a ação na tela. Resolver o perfil dentro do
+  // queryFn (fonte não-reativa) também podia divergir da chave.
+  const viewerProfileId = activeProfile?.id ?? null;
+  const viewerUserId = activeProfile?.userId ?? null;
+
   return useQuery({
-    queryKey: ["community-post", territoryFilterKey(territoryFilter), postId],
+    queryKey: [
+      "community-post",
+      territoryFilterKey(territoryFilter),
+      postId,
+      viewerProfileId ?? "anon",
+    ],
     queryFn: async (): Promise<CommunityPostView | null> => {
       if (!postId || !isTerritoryFilterReady(territoryFilter)) return null;
 
-      const activeProfile = await profileService.getActiveProfile();
       const post = (await postService.getPublicPostById(
         postId,
         territoryFilter,
@@ -54,10 +69,10 @@ export function usePostById(
       ]);
       const authorProfile = authorProfiles[0];
 
-      const interactions: CommunityPostInteractions = activeProfile
+      const interactions: CommunityPostInteractions = viewerUserId
         ? await postService.getPostUserInteractions(
             postId,
-            activeProfile.user_id,
+            viewerUserId,
             post.type,
           )
         : {
@@ -69,9 +84,19 @@ export function usePostById(
       const pollData = await postService.getPollByPostId(post.id);
       const enrichedPoll: CommunityPostView["poll"] = pollData
         ? {
-            ...pollData,
+            id: pollData.id,
+            question: pollData.question,
+            options: pollData.options.map((option) => ({
+              id: option.id,
+              text: option.text,
+              votes: option.votes,
+            })),
+            total_votes: pollData.total_votes,
+            expires_at: pollData.expires_at,
             user_voted: pollData.user_voted,
             user_vote_option_id: pollData.user_vote_option_id,
+            allow_multiple_choice: pollData.allow_multiple_choice,
+            allow_comments: pollData.allow_comments,
           }
         : undefined;
 

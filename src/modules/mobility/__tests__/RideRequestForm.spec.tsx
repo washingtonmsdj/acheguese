@@ -99,6 +99,57 @@ describe("pedido de corrida", () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ origin_lat: -13.009, origin_lng: -38.009 });
   });
 
+  it.each(["99", "0", "-1", "2.5", ""])(
+    "recusa %j lugares para dividir antes de qualquer escrita",
+    async (seats) => {
+      const onSubmit = vi.fn();
+      render(<RideRequestForm onSubmit={onSubmit} />);
+      await fill("Saindo de", "Rua A");
+      await fill("Indo para", "Rua B");
+      fireEvent.click(screen.getByRole("button", { name: /^Viagem/ }));
+      fireEvent.click(screen.getByRole("radio", { name: /Dividir a viagem/ }));
+      fireEvent.change(screen.getByLabelText("Lugares para dividir"), {
+        target: { value: seats },
+      });
+      submit();
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(createAddress).not.toHaveBeenCalled();
+    },
+  );
+
+  it("recusa horário que já passou", async () => {
+    const onSubmit = vi.fn();
+    render(<RideRequestForm onSubmit={onSubmit} />);
+    await fill("Saindo de", "Rua A");
+    await fill("Indo para", "Rua B");
+    fireEvent.click(screen.getByRole("button", { name: /^Quando/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Agendar/ }));
+    fireEvent.change(screen.getByLabelText("Dia e hora"), {
+      target: { value: "2020-01-01T10:00" },
+    });
+    submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(createAddress).not.toHaveBeenCalled();
+  });
+
+  it("dois toques no mesmo instante criam um pedido só", async () => {
+    let release!: (accepted: boolean) => void;
+    const onSubmit = vi.fn(
+      () => new Promise<boolean>((resolve) => { release = resolve; }),
+    );
+    const { container } = render(<RideRequestForm onSubmit={onSubmit} />);
+    await fill("Saindo de", "Rua A");
+    await fill("Indo para", "Rua B");
+    const form = container.querySelector("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(createAddress).toHaveBeenCalledTimes(2);
+    release(false);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ver o valor" })).toBeEnabled());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("mantém o pedido quando a pessoa não aceita o valor", async () => {
     render(<RideRequestForm onSubmit={vi.fn().mockResolvedValue(false)} />);
     await fill("Saindo de", "Rua A");

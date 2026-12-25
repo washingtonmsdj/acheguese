@@ -41,8 +41,19 @@ export interface ClusterOptions {
   minPoints?: number;
 }
 
-function hasFiniteCoordinates(marker: MapMarker): boolean {
-  return Number.isFinite(marker.coordinates?.latitude) && Number.isFinite(marker.coordinates?.longitude);
+/**
+ * SSOT de coordenada de marcador: finita E dentro de WGS84.
+ * Finita fora do intervalo (ex.: lat/lng trocados ou 999) projetava o
+ * marcador para fora do mapa em silêncio.
+ */
+export function hasValidMarkerCoordinates(marker: MapMarker): boolean {
+  const { latitude, longitude } = marker.coordinates ?? {};
+  return (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 &&
+    Math.abs(longitude) <= 180
+  );
 }
 
 // ============================================
@@ -57,7 +68,9 @@ export class ClusteringService {
    * Inicializa o clustering com marcadores
    */
   load(markers: MapMarker[], options: ClusterOptions = {}): void {
-    this.markers = markers;
+    // Só marcadores válidos contam: hasMarkers() não pode afirmar sucesso
+    // quando todos foram descartados por coordenada inválida.
+    this.markers = markers.filter(hasValidMarkerCoordinates);
 
     // Configuração padrão
     const config = {
@@ -71,20 +84,18 @@ export class ClusteringService {
     this.supercluster = new Supercluster(config);
 
     // Converter marcadores para formato GeoJSON
-    const points: ClusterPoint[] = markers
-      .filter(hasFiniteCoordinates)
-      .map((marker, index) => ({
-        type: 'Feature',
-        id: index,
-        properties: {
-          cluster: false,
-          marker,
-        },
-        geometry: {
-          type: 'Point',
-          coordinates: [marker.coordinates.longitude, marker.coordinates.latitude],
-        },
-      }));
+    const points: ClusterPoint[] = this.markers.map((marker, index) => ({
+      type: 'Feature',
+      id: index,
+      properties: {
+        cluster: false,
+        marker,
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [marker.coordinates.longitude, marker.coordinates.latitude],
+      },
+    }));
 
     // Carregar pontos no Supercluster
     this.supercluster.load(points);
@@ -151,8 +162,3 @@ export class ClusteringService {
   }
 }
 
-// ============================================
-// SINGLETON EXPORT
-// ============================================
-
-export const clusteringService = new ClusteringService();

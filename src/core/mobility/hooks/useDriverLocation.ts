@@ -6,11 +6,25 @@
  * realtime subscription is opened.
  */
 import { logger } from '@/shared/utils/logger';
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { routingService } from '@/core/routing';
 import { trackingService } from '@/core/tracking';
 import type { TrackingPosition } from '@/core/tracking';
 import { RideTrackingAccessService } from '@/core/mobility/services/RideTrackingAccessService';
+import {
+  RIDE_ETA_ERROR_MESSAGE,
+  RIDE_ETA_MAX_AGE_MS,
+  driverEtaFromRoutingResponse,
+  isValidRideEtaCoordinates,
+  rideEtaDestinationKey,
+  type RideEtaState,
+} from '@/core/mobility/hooks/rideEta';
+import {
+  assessDriverLocationFreshness,
+  type DriverLocationFreshness,
+} from '@/core/mobility/hooks/driverLocationFreshness';
+
+export type { DriverEtaData, RideEtaState } from '@/core/mobility/hooks/rideEta';
 
 export interface DriverLocationData {
   latitude: number;
@@ -20,13 +34,6 @@ export interface DriverLocationData {
   accuracy: number;
   updated_at: string;
   timestamp: string;
-}
-
-interface DriverEtaData {
-  eta_minutes: number;
-  distance_km: number;
-  duration_seconds: number;
-  distance_meters: number;
 }
 
 function toDriverLocation(position: TrackingPosition): DriverLocationData {
@@ -60,13 +67,52 @@ export function useDriverLocation(
   const [location, setLocation] = useState<DriverLocationData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [eta, setEta] = useState<DriverEtaData | null>(null);
-  const [hasLiveUpdate, setHasLiveUpdate] = useState(false);
+  const [etaState, setEtaState] = useState<RideEtaState>({ kind: 'idle' });
+  // Só a requisição de ETA mais recente pode publicar resultado: resposta
+  // fora de ordem (posição/destino antigos) nunca sobrescreve a atual.
+  const etaRequestRef = useRef(0);
+  const resetEta = useCallback(() => {
+    etaRequestRef.current += 1;
+    setEtaState({ kind: 'idle' });
+  }, []);
+  // Evidência live = carimbo da última posição recebida via realtime.
+  // `hasLiveUpdate` é derivado do frescor dela (onda288B): expira sozinho
+  // quando a posição envelhece, em vez de ficar `true` para sempre após o
+  // primeiro evento. Assinatura criada/canal conectado não é evidência.
+  const [lastLivePositionTimestamp, setLastLivePositionTimestamp] =
+    useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const locationTimestampRef = useRef<string | null>(null);
+
+  const applyLocation = useCallback((next: DriverLocationData | null) => {
+    locationTimestampRef.current = next?.timestamp ?? null;
+    setLocation(next);
+    setNowMs(Date.now());
+  }, []);
+
+  const freshness: DriverLocationFreshness = location
+    ? assessDriverLocationFreshness(location.timestamp, nowMs)
+    : { state: 'unknown', ageMs: null };
+  const hasLiveUpdate =
+    lastLivePositionTimestamp !== null &&
+    assessDriverLocationFreshness(lastLivePositionTimestamp, nowMs).state ===
+      'fresh' &&
+    freshness.state === 'fresh';
+
+  // O relógio anda mesmo sem evento novo: idade/frescor precisam expirar
+  // na tela, não só quando outra posição chega.
+  useEffect(() => {
+    if (!enabled || !driverProfileId) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 5_000);
+    return () => clearInterval(timer);
+  }, [driverProfileId, enabled]);
 
   useEffect(() => {
     if (!driverProfileId || !enabled) {
+      resetEta();
       setLoading(false);
-      setHasLiveUpdate(false);
+      setLastLivePositionTimestamp(null);
+      applyLocation(null);
       return;
     }
 
@@ -74,9 +120,12 @@ export function useDriverLocation(
     let subscription: { unsubscribe: () => void } | null = null;
 
     const init = async () => {
+      resetEta();
       setLoading(true);
       setError(null);
-      setHasLiveUpdate(false);
+      setLastLivePositionTimestamp(null);
+      // Troca de motorista/corrida nunca exibe a posição do escopo anterior.
+      applyLocation(null);
 
       let initialPosition: TrackingPosition | null = null;
 
@@ -85,7 +134,8 @@ export function useDriverLocation(
         if (!active) return;
 
         if (!access.success || !access.data) {
-          setLocation(null);
+          resetEta();
+          applyLocation(null);
           setError("Não foi possível autorizar o rastreamento desta corrida.");
           setLoading(false);
           return;
@@ -95,7 +145,8 @@ export function useDriverLocation(
           !access.data.trackingAllowed ||
           access.data.driverProfileId !== driverProfileId
         ) {
-          setLocation(null);
+          resetEta();
+          applyLocation(null);
           setLoading(false);
           return;
         }
@@ -110,7 +161,7 @@ export function useDriverLocation(
         if (!active) return;
       }
 
-      setLocation(initialPosition ? toDriverLocation(initialPosition) : null);
+      applyLocation(initialPosition ? toDriverLocation(initialPosition) : null);
 
       // Postgres Realtime remains a second security layer: driver_locations RLS
       // filters every row delivered to this authenticated subscription. For a
@@ -120,16 +171,30 @@ export function useDriverLocation(
         return;
       }
 
-      // TrackingService currently exposes event delivery, not transport health.
-      // Therefore live state becomes true only after a realtime position is
-      // actually received. Creating a subscription alone must not imply a
-      // successful connection.
+      // Evidência de canal/conexão (core/tracking) prova transporte, não
+      // que a posição deste motorista esteja atual. Live aqui exige uma
+      // posição realtime efetivamente recebida E ainda fresca pelo carimbo
+      // dela (driverLocationFreshness); assinatura criada, canal conectado
+      // ou posição velha/repetida nunca afirmam "ao vivo".
       subscription = trackingService.subscribeToPosition(
         driverProfileId,
         (position: TrackingPosition) => {
           if (!active) return;
-          setLocation(toDriverLocation(position));
-          setHasLiveUpdate(true);
+          const next = toDriverLocation(position);
+          const currentMs = locationTimestampRef.current
+            ? Date.parse(locationTimestampRef.current)
+            : Number.NaN;
+          const nextMs = Date.parse(next.timestamp);
+          // Replay/fora de ordem não move o pin para trás nem renova o live.
+          if (
+            Number.isFinite(currentMs) &&
+            Number.isFinite(nextMs) &&
+            nextMs < currentMs
+          ) {
+            return;
+          }
+          applyLocation(next);
+          setLastLivePositionTimestamp(next.timestamp);
         },
         'driver',
       );
@@ -140,9 +205,10 @@ export function useDriverLocation(
     void init().catch((initError) => {
       if (!active) return;
       logger.error('[useDriverLocation] Tracking initialization failed', initError);
-      setLocation(null);
+      resetEta();
+      applyLocation(null);
       setError("Não foi possível iniciar o rastreamento desta corrida.");
-      setHasLiveUpdate(false);
+      setLastLivePositionTimestamp(null);
       setLoading(false);
     });
 
@@ -150,11 +216,28 @@ export function useDriverLocation(
       active = false;
       subscription?.unsubscribe();
     };
-  }, [driverProfileId, enabled, rideId, subscribe]);
+  }, [applyLocation, driverProfileId, enabled, rideId, subscribe, resetEta]);
 
   const calculateETA = useCallback(
     async (destLat: number, destLng: number) => {
-      if (!location) return;
+      if (!location) {
+        resetEta();
+        return;
+      }
+      const destinationKey = rideEtaDestinationKey(destLat, destLng);
+      if (!isValidRideEtaCoordinates(destLat, destLng)) {
+        etaRequestRef.current += 1;
+        setEtaState({
+          kind: 'error',
+          destinationKey,
+          message: RIDE_ETA_ERROR_MESSAGE,
+        });
+        return;
+      }
+
+      const requestId = ++etaRequestRef.current;
+      const originPositionMs = Date.parse(location.timestamp);
+      setEtaState({ kind: 'loading', destinationKey });
 
       try {
         const response = await routingService.calculateSimpleETA(
@@ -162,26 +245,63 @@ export function useDriverLocation(
           { latitude: destLat, longitude: destLng },
           'car',
         );
+        if (etaRequestRef.current !== requestId) return;
 
-        if (response) {
-          const minutes = Math.round(response.durationSeconds / 60);
-          const distanceKm = (response.distanceMeters / 1000).toFixed(1);
-
-          setEta({
-            eta_minutes: minutes,
-            distance_km: parseFloat(distanceKm),
-            duration_seconds: response.durationSeconds,
-            distance_meters: response.distanceMeters,
+        const eta = driverEtaFromRoutingResponse(response);
+        if (!eta || !Number.isFinite(originPositionMs)) {
+          // Resposta ausente/inválida é erro — não reaproveita ETA anterior
+          // nem inventa minutos (erro != vazio).
+          setEtaState({
+            kind: 'error',
+            destinationKey,
+            message: RIDE_ETA_ERROR_MESSAGE,
           });
+          return;
         }
+
+        setEtaState({
+          kind: 'ready',
+          eta,
+          destinationKey,
+          computedAtMs: Date.now(),
+          originPositionMs,
+        });
       } catch (routingError) {
+        if (etaRequestRef.current !== requestId) return;
         logger.error('[useDriverLocation] Erro ao calcular ETA via routing real:', routingError);
-        // ETA is never estimated locally when authoritative routing fails.
-        setEta(null);
+        // ETA is never estimated locally when authoritative routing fails,
+        // and the failure stays visible instead of looking like "no ETA".
+        setEtaState({
+          kind: 'error',
+          destinationKey,
+          message: RIDE_ETA_ERROR_MESSAGE,
+        });
       }
     },
-    [location],
+    [location, resetEta],
   );
+
+  // ETA pronto expira sozinho: sem posição/cálculo novos ele vira `stale`
+  // em vez de seguir afirmado como atual indefinidamente.
+  useEffect(() => {
+    if (etaState.kind !== 'ready') return;
+    const expiresAtMs =
+      Math.min(etaState.computedAtMs, etaState.originPositionMs) +
+      RIDE_ETA_MAX_AGE_MS;
+    const timer = setTimeout(
+      () => {
+        setEtaState((current) =>
+          current.kind === 'ready' &&
+          current.computedAtMs === etaState.computedAtMs &&
+          current.destinationKey === etaState.destinationKey
+            ? { kind: 'stale', destinationKey: current.destinationKey }
+            : current,
+        );
+      },
+      Math.max(0, expiresAtMs - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [etaState]);
 
   const refetch = useCallback(async () => {
     setError(null);
@@ -195,15 +315,22 @@ export function useDriverLocation(
           !access.data.trackingAllowed ||
           access.data.driverProfileId !== driverProfileId
         ) {
-          setLocation(null);
-          setHasLiveUpdate(false);
+          resetEta();
+          applyLocation(null);
+          setLastLivePositionTimestamp(null);
           if (!access.success) {
             setError("Não foi possível autorizar o rastreamento desta corrida.");
           }
           return;
         }
 
-        setLocation(
+        // Posição nova (ou ausente) invalida o ETA da posição anterior;
+        // o recálculo é disparado pela mudança de localização. Leitura
+        // REST é snapshot: não cria evidência live; sem posição, a
+        // evidência anterior também cai (ausente ≠ ao vivo).
+        resetEta();
+        if (!access.data.position) setLastLivePositionTimestamp(null);
+        applyLocation(
           access.data.position ? toDriverLocation(access.data.position) : null,
         );
         return;
@@ -213,19 +340,25 @@ export function useDriverLocation(
         driverProfileId,
         'driver',
       );
-      setLocation(position ? toDriverLocation(position) : null);
+      resetEta();
+      if (!position) setLastLivePositionTimestamp(null);
+      applyLocation(position ? toDriverLocation(position) : null);
     } catch (refreshError) {
+      resetEta();
       logger.error('[useDriverLocation] Tracking refresh failed', refreshError);
+      setLastLivePositionTimestamp(null);
       setError("Não foi possível atualizar a localização agora.");
     }
-  }, [driverProfileId, rideId]);
+  }, [applyLocation, driverProfileId, rideId, resetEta]);
 
   return {
     location,
     loading,
     error,
-    eta,
+    etaState,
     hasLiveUpdate,
+    freshness,
+    locationAgeMs: freshness.ageMs,
     calculateETA,
     refetch,
   };

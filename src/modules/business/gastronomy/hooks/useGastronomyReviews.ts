@@ -2,7 +2,12 @@
  * useGastronomyReviews — Hooks para gerenciar avaliações de gastronomia
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -49,6 +54,8 @@ const QUERY_KEYS = {
 /**
  * Hook para obter avaliações de um negócio
  */
+export const BUSINESS_REVIEWS_PAGE_SIZE = 20;
+
 export function useBusinessReviews(params: {
   businessProfileId: string;
   limit?: number;
@@ -56,7 +63,13 @@ export function useBusinessReviews(params: {
   enabled?: boolean;
 }) {
   return useQuery({
-    queryKey: QUERY_KEYS.businessReviews(params.businessProfileId),
+    // limit/offset na chave: sem eles, paginas diferentes colidiam no
+    // mesmo cache e a pagina pedida nunca era buscada.
+    queryKey: [
+      ...QUERY_KEYS.businessReviews(params.businessProfileId),
+      params.limit ?? null,
+      params.offset ?? null,
+    ],
     queryFn: () => ReviewQueryService.getBusinessReviews(params),
     enabled: params.enabled !== false,
     staleTime: 5 * 60 * 1000, // 5 minutos
@@ -266,13 +279,37 @@ export function useUserReviewVote(params: {
   });
 }
 
+const REVIEWS_PAGE_SIZE = 20;
+
 /**
  * Hook completo para gerenciar reviews de um negócio
  */
 export function useReviewsManager(businessProfileId: string) {
   const { user, activeProfile } = useSessionContext();
 
-  const reviews = useBusinessReviews({ businessProfileId });
+  // Paginacao real: antes so as 20 primeiras avaliacoes eram alcancaveis.
+  // Pagina cheia => pode haver mais; pagina parcial encerra de verdade.
+  const reviewsQuery = useInfiniteQuery({
+    queryKey: [...QUERY_KEYS.businessReviews(businessProfileId), "paged"],
+    queryFn: ({ pageParam }) =>
+      ReviewQueryService.getBusinessReviews({
+        businessProfileId,
+        limit: REVIEWS_PAGE_SIZE,
+        offset: pageParam,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length === REVIEWS_PAGE_SIZE
+        ? allPages.reduce((total, page) => total + page.length, 0)
+        : undefined,
+    staleTime: 5 * 60 * 1000,
+  });
+  // isError aqui e falha da primeira pagina (sem nada para mostrar);
+  // falha ao carregar mais mantem as paginas ja lidas e tem sinal proprio.
+  const reviews = {
+    ...reviewsQuery,
+    isError: reviewsQuery.isError && !reviewsQuery.data,
+  };
   const stats = useBusinessReviewStats(businessProfileId);
   const canReview = useCanUserReview({
     userId: user?.id || "",
@@ -288,14 +325,27 @@ export function useReviewsManager(businessProfileId: string) {
 
   return {
     // Data
-    reviews: reviews.data || [],
+    reviews: reviews.data?.pages.flat() ?? [],
     stats: stats.data,
     canReview: canReview.data || false,
+
+    // Paginacao da lista (erro ao carregar mais != fim da lista)
+    hasMoreReviews: reviews.hasNextPage,
+    loadMoreReviews: reviews.fetchNextPage,
+    isLoadingMoreReviews: reviews.isFetchingNextPage,
+    isLoadMoreReviewsError: reviews.isFetchNextPageError,
 
     // Loading states
     isLoadingReviews: reviews.isLoading,
     isLoadingStats: stats.isLoading,
     isCheckingCanReview: canReview.isLoading,
+
+    // Erro != vazio: quem consome precisa distinguir falha de leitura
+    // de "nenhuma avaliacao" e poder tentar de novo.
+    isReviewsError: reviews.isError,
+    isStatsError: stats.isError,
+    refetchReviews: reviews.refetch,
+    refetchStats: stats.refetch,
 
     // Mutations
     createReview: createReview.mutateAsync,
@@ -314,5 +364,10 @@ export function useReviewsManager(businessProfileId: string) {
     // User context
     user,
     activeProfile,
+
+    // Erro na verificacao de elegibilidade != nao elegivel: a UI precisa
+    // distinguir a falha (e poder tentar de novo) do false legitimo.
+    isCanReviewError: canReview.isError,
+    refetchCanReview: canReview.refetch,
   };
 }

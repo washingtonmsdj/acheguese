@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,7 +67,6 @@ describe('OrderDetailsPage', () => {
         delivery_area_id: null,
         change_for: null,
         notes: null,
-        internal_notes: null,
         estimated_preparation_time: null,
         estimated_delivery_time: null,
         scheduled_for: null,
@@ -101,8 +100,6 @@ describe('OrderDetailsPage', () => {
       isRealtimeConnected: true,
       error: null,
       refetch: vi.fn(),
-      updateNotes: vi.fn(),
-      isUpdatingNotes: false,
     } as never);
   });
 
@@ -128,5 +125,39 @@ describe('OrderDetailsPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Em preparo')).toBeInTheDocument();
     expect(screen.getByText('Saiu para entrega')).toBeInTheDocument();
+  });
+
+  it('erro de leitura nao vira pedido inexistente e oferece retry', () => {
+    const refetch = vi.fn();
+    mockedUseOrderDetails.mockReturnValue({
+      order: undefined,
+      isLoading: false,
+      isRealtimeConnected: false,
+      error: new Error('falha de leitura'),
+      refetch,
+      updateNotes: vi.fn(),
+      isUpdatingNotes: false,
+    } as never);
+
+    render(
+      <HelmetProvider>
+        <MemoryRouter initialEntries={['/gastronomia/pedidos/order-1']}>
+          <Routes>
+            <Route
+              path="/gastronomia/pedidos/:orderId"
+              element={<OrderDetailsPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </HelmetProvider>,
+    );
+
+    expect(
+      screen.getByText('Não foi possível carregar o pedido'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Pedido não encontrado')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /tentar novamente/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

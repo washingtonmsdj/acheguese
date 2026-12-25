@@ -97,8 +97,10 @@ describe("AlertModerationService.reportAlert — escrita julgada antes do insert
       { alert_id: "nao-e-uuid", reason: "spam" },
       { alert_id: "", reason: "spam" },
     ]) {
-      const ok = await alertModerationService.reportAlert(payload as never);
-      expect(ok).toBe(false);
+      // Onda 291B: payload inválido rejeita (erro ≠ já-denunciado).
+      await expect(
+        alertModerationService.reportAlert(payload as never),
+      ).rejects.toThrow();
     }
     expect(insertCalls).toHaveLength(0);
   });

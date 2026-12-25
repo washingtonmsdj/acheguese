@@ -119,12 +119,6 @@ describe("Mobility driver coverage authority", () => {
     const professionalSchema = readProjectFile(
       "src/shared/schemas/professional/professionalSchemas.ts",
     );
-    const professionalDetail = readProjectFile(
-      "src/modules/professionals/services/hooks/useProfessionalDetail.ts",
-    );
-    const centralProfessional = readProjectFile(
-      "src/modules/central/pages/CentralProfissionalPageSections.tsx",
-    );
     expect(professionalTypes).not.toContain("service_radius_km");
     expect(professionalTypes).not.toMatch(/\bservice_areas\??:/);
     expect(professionalMapper).not.toContain("row.service_areas");
@@ -135,10 +129,6 @@ describe("Mobility driver coverage authority", () => {
     expect(professionalLifecycle).not.toContain("input.service_radius_km");
     expect(professionalSchema).not.toMatch(/\bservice_areas\s*:/);
     expect(professionalSchema).not.toMatch(/\bservice_radius_km\s*:/);
-    expect(professionalDetail).toContain('useServiceAreas(professional?.profile_id');
-    expect(centralProfessional).toContain("useServiceAreas(service.profile_id)");
-    expect(centralProfessional).not.toContain("service.service_radius_km");
-    expect(centralProfessional).not.toContain("service.service_areas");
     expect(service).not.toContain("findSingleIdByProfile");
     expect(service).not.toContain("ProfileEntityDbClient");
     expect(service).not.toMatch(/\.from(?:<[^>]+>)?\(\s*table\s*\)/);

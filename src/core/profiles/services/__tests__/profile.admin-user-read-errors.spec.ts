@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   lte: vi.fn(),
   order: vi.fn(),
   limit: vi.fn(),
+  range: vi.fn(),
   then: vi.fn(),
   trackError: vi.fn(),
   getAccessibleProfiles: vi.fn(),
@@ -52,10 +53,11 @@ describe("Profile admin-user: erro de leitura nao vira vazio (onda 29)", () => {
       lte: mocks.lte,
       order: mocks.order,
       limit: mocks.limit,
+      range: mocks.range,
       then: mocks.then,
     };
     mocks.from.mockReturnValue(chain);
-    for (const method of [mocks.select, mocks.eq, mocks.gte, mocks.lte, mocks.order, mocks.limit]) {
+    for (const method of [mocks.select, mocks.eq, mocks.gte, mocks.lte, mocks.order, mocks.limit, mocks.range]) {
       method.mockReturnValue(chain);
     }
     mocks.then.mockImplementation((resolve, reject) => {
@@ -155,7 +157,10 @@ describe("Profile admin-user: erro de leitura nao vira vazio (onda 29)", () => {
   it("getPassengerRatings: erro PostgREST => rejeita", async () => {
     const error = { code: "PGRST301", message: "credential unavailable" };
     mocks.queue = [{ data: null, error }];
-    await expect(getPassengerRatings(ratingsParams)).rejects.toBe(error);
+    // Onda 298: erro de ratings sai embrulhado com o rotulo da leitura.
+    await expect(getPassengerRatings(ratingsParams)).rejects.toThrow(
+      "Failed to load passenger ratings: credential unavailable",
+    );
   });
 
   it("getPassengerRatings: transporte => propaga", async () => {

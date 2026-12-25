@@ -5,7 +5,7 @@
  * The active territorial selector and territorial route are the SSOT.
  * Runtime usa somente dados reais (Supabase/SSOT).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { moduleSeoRobots } from '@/core/routing/seo/territorialSeoPolicy';
@@ -36,6 +36,7 @@ import {
   type BusinessSortKey,
 } from '../hooks';
 import {
+  useExhaustPagesForSort,
   useGastronomyFilters,
   usePagination,
   useBusinessSectionItems,
@@ -51,6 +52,7 @@ import {
   ProximityAlert,
 } from './landing/components';
 import type { DisplayLayout } from './landing/types';
+import { resolveSortOnSearchChange } from './landing/hooks/searchSortPolicy';
 import { INSECURE_CONTEXT_DESTINATION_MESSAGE } from './landing/constants';
 const fadeIn = {
   hidden: { opacity: 0, y: 24 },
@@ -69,6 +71,8 @@ export default function GastronomyLandingPage() {
   // Estado local
   const [displayLayout, setDisplayLayout] = useState<DisplayLayout>('grid');
   const [sortBy, setSortBy] = useState<BusinessSortKey>('relevance');
+  const userChoseSortRef = useRef(false);
+  const previousSearchQueryRef = useRef('');
   // Delivery destination management
   const deliveryDestinationManager = useDeliveryDestination({
     userId: user?.id,
@@ -88,6 +92,9 @@ export default function GastronomyLandingPage() {
     destinationSourceLabel,
     savedResidenceLabel,
     hasSavedResidence,
+    isSavedResidenceError,
+    isSavedResidenceLoading,
+    refetchSavedResidence,
     setShowDestinationEditor,
     setDestinationAddressQuery,
     handleActivateLocation,
@@ -99,6 +106,7 @@ export default function GastronomyLandingPage() {
   const {
     filters,
     searchQuery,
+    searchInputValue,
     showAdvancedFilters,
     hasActiveFilters,
     hasCuisineFilter,
@@ -134,17 +142,24 @@ export default function GastronomyLandingPage() {
   const {
     data: businessesData,
     isLoading: businessesLoading,
+    isError: businessesError,
+    refetch: refetchBusinesses,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
   } = useGastronomyList(activeFilters, {
     enabled: shouldLoadCatalog,
   });
-  const { data: foodCatalog = [] } = useGastronomyFoodCatalog(
+  const {
+    data: foodCatalog = [],
+    isError: foodCatalogError,
+    refetch: refetchFoodCatalog,
+  } = useGastronomyFoodCatalog(
     {
       territoryFilter,
       searchQuery: searchQuery || undefined,
       cuisineType: filters.cuisine_type,
+      priceRange: filters.price_range,
       deliveryEnabled: filters.delivery_enabled,
       isOpenNow: filters.is_open_now,
     },
@@ -177,9 +192,17 @@ export default function GastronomyLandingPage() {
     totalItems: sortedBusinesses.length,
     hasNextPage: Boolean(hasNextPage),
     fetchNextPage,
-    resetTriggers: [searchQuery],
+    resetTriggers: [searchQuery, filters.cuisine_type, filters.price_range, filters.is_open_now],
   });
   const { visibleCount, canLoadMore, handleLoadMore } = paginationManager;
+  // Ordenacao no cliente (tudo exceto relevancia, ordem do servidor)
+  // precisa do conjunto inteiro, nao so das paginas ja carregadas.
+  useExhaustPagesForSort({
+    sortBy,
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+  });
   const displayedBusinesses = sortedBusinesses.slice(0, visibleCount);
   // Section items
   const foodSectionItems = useFoodSectionItems({ foodCatalog: effectiveFoodCatalog });
@@ -187,20 +210,17 @@ export default function GastronomyLandingPage() {
     businesses: effectiveBusinesses,
     distanceMap: businessDistanceMap,
   });
-  // Cuisine counts
-  const cuisineCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    effectiveFoodCatalog.forEach((item) => {
-      counts[item.business_cuisine] = (counts[item.business_cuisine] || 0) + 1;
-    });
-    return counts;
-  }, [effectiveFoodCatalog]);
   // Computed values
   const sectionScopeLabel = hasCuisineFilter
     ? `na categoria ${activeCuisineLabel}`
     : `em ${territoryName}`;
+  // Na busca, as secoes de pratos sao o resultado do termo (o catalogo
+  // ja vem filtrado pelo prato); esconde-las deixava so a lista de
+  // lojas por nome. Com filtro de preco/categoria o catalogo respeita
+  // os mesmos filtros da listagem.
   const shouldShowFoodSections =
-    effectiveFoodCatalog.length > 0 && (!hasActiveFilters || hasCuisineFilter);
+    effectiveFoodCatalog.length > 0 &&
+    (!hasActiveFilters || hasCuisineFilter || Boolean(searchQuery));
   const shouldShowBusinessSections =
     effectiveBusinesses.length > 0 && (!hasActiveFilters || hasCuisineFilter);
   const allStoresSubtitle = hasCuisineFilter
@@ -233,14 +253,22 @@ export default function GastronomyLandingPage() {
     });
   }, [appUrls.auth.login, navigate]);
   const handleSortChange = useCallback((value: string) => {
+    userChoseSortRef.current = true;
     setSortBy(value as BusinessSortKey);
   }, []);
-  // Auto-switch to nearest when searching
+  // Sugestao automatica de "mais proximo" apenas ao iniciar a busca e
+  // sem sobrescrever escolha explicita (ver searchSortPolicy).
   useEffect(() => {
-    if (!searchQuery) {
-      return;
-    }
-    setSortBy((current) => (current === 'relevance' ? 'nearest' : current));
+    const previousSearchQuery = previousSearchQueryRef.current;
+    previousSearchQueryRef.current = searchQuery;
+    setSortBy((current) =>
+      resolveSortOnSearchChange({
+        previousSearchQuery,
+        nextSearchQuery: searchQuery,
+        currentSort: current,
+        userChoseSort: userChoseSortRef.current,
+      }),
+    );
   }, [searchQuery]);
   return (
     <>
@@ -282,7 +310,7 @@ export default function GastronomyLandingPage() {
         data-module-presentation="standalone"
       >
         <GastronomyHeader
-          searchQuery={searchQuery}
+          searchQuery={searchInputValue}
           onSearchChange={setSearchQuery}
         />
         <section className="w-full bg-card/50 border-b border-border py-4">
@@ -325,7 +353,7 @@ export default function GastronomyLandingPage() {
           titleHighlight="Perto de Você"
           subtitle={`Restaurantes e cardápios em ${territoryName}. Defina um destino para calcular entrega e distância com mais precisão.`}
           search={{
-            value: searchQuery,
+            value: searchInputValue,
             onChange: setSearchQuery,
             placeholder: `Buscar em ${territoryName}: pizza, açaí, hambúrguer...`,
           }}
@@ -384,6 +412,9 @@ export default function GastronomyLandingPage() {
                     isLocatingUser={isLocatingUser}
                     hasSavedAddressOption={hasSavedResidence}
                     savedAddressLabel={savedResidenceLabel}
+                    isSavedAddressError={isSavedResidenceError}
+                    isSavedAddressLoading={isSavedResidenceLoading}
+                    onRetrySavedAddress={() => void refetchSavedResidence()}
                     isAuthenticated={Boolean(user)}
                     errorMessage={destinationErrorMessage}
                     onAddressQueryChange={setDestinationAddressQuery}
@@ -412,6 +443,26 @@ export default function GastronomyLandingPage() {
                 isLocatingUser={isLocatingUser}
                 onActivateLocation={handleActivateLocation}
               />
+            )}
+            {foodCatalogError && (
+              <section className="container mx-auto px-4 pt-4">
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3"
+                >
+                  <p className="text-sm text-foreground">
+                    Não foi possível carregar os pratos em destaque agora.
+                  </p>
+                  <Button
+                    onClick={() => void refetchFoodCatalog()}
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                  >
+                    Tentar novamente
+                  </Button>
+                </div>
+              </section>
             )}
             {shouldShowFoodSections && (
               <FoodCatalogSections
@@ -452,6 +503,25 @@ export default function GastronomyLandingPage() {
                   onPriceChange={handlePriceFilter}
                 />
               )}
+              {foodCatalogError && !businessesError && (
+                <div
+                  role="alert"
+                  className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+                >
+                  <span>
+                    Nao foi possivel carregar os pratos agora; os restaurantes
+                    abaixo seguem disponiveis.
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => void refetchFoodCatalog()}
+                  >
+                    Tentar novamente
+                  </Button>
+                </div>
+              )}
               <BusinessListSection
                 businesses={displayedBusinesses}
                 displayLayout={displayLayout}
@@ -459,6 +529,11 @@ export default function GastronomyLandingPage() {
                 totalCount={sortedBusinesses.length}
                 subtitle={allStoresSubtitle}
                 isLoading={isLoading}
+                isError={businessesError}
+                onRetry={() => {
+                  void refetchBusinesses();
+                  if (foodCatalogError) void refetchFoodCatalog();
+                }}
                 canLoadMore={canLoadMore}
                 isFetchingMore={isFetchingNextPage}
                 hasActiveFilters={hasActiveFilters}
@@ -473,6 +548,11 @@ export default function GastronomyLandingPage() {
                     cuisine_type: undefined,
                   }))
                 }
+                hasMore={Boolean(hasNextPage)}
+                priceRange={filters.price_range}
+                isOpenNow={Boolean(filters.is_open_now)}
+                onRemovePriceFilter={() => handlePriceFilter('todos')}
+                onRemoveOpenNowFilter={handleOpenNowFilter}
               />
             </section>
             <section className="border-t border-border/50">

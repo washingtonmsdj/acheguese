@@ -5,6 +5,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Badge } from "@/shared/components/ui/badge";
 import { MenuItemDetailDrawer } from "@/modules/business/gastronomy/components";
+import { isMenuItemOrderable, orderableMenuCategories } from "@/modules/business/gastronomy/types";
 import { formatBrl } from "@/modules/business/gastronomy/utils/currency";
 import { usePremiumBusinessSiteContext } from "@/modules/business/premium/context/PremiumBusinessSiteContext";
 import { toProductSlug } from "@/modules/business/premium/utils/productSlug";
@@ -18,9 +19,10 @@ export default function PremiumBusinessProductPage() {
   const menu = gastronomySnapshot?.gastronomy.menu ?? null;
   const menuItems = useMemo(
     () =>
-      (menu?.categories ?? [])
-        .flatMap((category) => category.items)
-        .filter((item) => item.is_available),
+      orderableMenuCategories(menu)
+        .flatMap((category) =>
+          category.items.filter((item) => isMenuItemOrderable(item, category)),
+        ),
     [menu],
   );
 

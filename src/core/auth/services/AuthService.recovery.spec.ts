@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
+  supabaseSignOut: vi.fn(),
   isCurrentSessionRecovery: vi.fn(),
   checkPasswordCompromise: vi.fn(),
 }));
@@ -10,6 +11,7 @@ vi.mock("@/integrations/supabase", () => ({
   supabase: {
     auth: {
       updateUser: mocks.updateUser,
+      signOut: mocks.supabaseSignOut,
     },
   },
 }));
@@ -33,19 +35,30 @@ vi.mock("@/shared/config/publicSupabase", () => ({
     `https://recovery-contract.invalid/functions/v1/${name}`,
 }));
 
+import { SessionState } from "@/core/session/state/SessionState";
 import { AuthService } from "./AuthService";
 
 describe("AuthService recovery password authority", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    SessionState.setState({
+      user: {
+        id: "user-a",
+        email: "user-a@example.com",
+        emailConfirmed: true,
+        createdAt: "2026-12-18T00:00:00.000Z",
+      },
+    });
     mocks.checkPasswordCompromise.mockResolvedValue({
       blocked: false,
       count: 0,
       unavailable: false,
     });
+    mocks.supabaseSignOut.mockResolvedValue({ error: null });
   });
 
   afterEach(() => {
+    SessionState.clear();
     vi.restoreAllMocks();
   });
 
@@ -138,7 +151,7 @@ describe("AuthService recovery password authority", () => {
     await expect(
       AuthService.updateRecoveredPassword("NovaSenha@2026"),
     ).rejects.toMatchObject({
-      code: "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED",
+      code: "PASSWORD_CHANGED_SESSION_REVOKE_FAILED",
       status: 500,
     });
 
@@ -161,7 +174,7 @@ describe("AuthService recovery password authority", () => {
     await expect(
       AuthService.updateRecoveredPassword("NovaSenha@2026"),
     ).rejects.toMatchObject({
-      code: "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED",
+      code: "PASSWORD_CHANGED_SESSION_REVOKE_FAILED",
       status: 500,
     });
     expect(signOut).toHaveBeenCalledTimes(1);
@@ -213,7 +226,10 @@ describe("AuthService recovery password authority", () => {
   });
 
   it("checks leaked-password authority before an ordinary account password mutation", async () => {
-    mocks.updateUser.mockResolvedValue({ error: null });
+    mocks.updateUser.mockResolvedValue({
+      data: { user: { id: "user-a" } },
+      error: null,
+    });
     const signOut = vi
       .spyOn(AuthService, "signOut")
       .mockResolvedValue(undefined);
@@ -229,6 +245,7 @@ describe("AuthService recovery password authority", () => {
       password: "NovaSenha@2026",
       nonce: "123456",
     });
+    expect(mocks.supabaseSignOut).toHaveBeenCalledWith({ scope: "others" });
     expect(signOut).not.toHaveBeenCalled();
   });
 
@@ -252,5 +269,47 @@ describe("AuthService recovery password authority", () => {
       "SenhaVazada@2026",
     );
     expect(mocks.updateUser).not.toHaveBeenCalled();
+    expect(mocks.supabaseSignOut).not.toHaveBeenCalled();
+  });
+
+  it("reports honest partial success when an account password change cannot revoke other sessions", async () => {
+    mocks.updateUser.mockResolvedValue({
+      data: { user: { id: "user-a" } },
+      error: null,
+    });
+    mocks.supabaseSignOut.mockResolvedValue({
+      error: new Error("revoke unavailable"),
+    });
+
+    await expect(
+      AuthService.updatePassword("NovaSenha@2026"),
+    ).rejects.toMatchObject({
+      code: "PASSWORD_CHANGED_SESSION_REVOKE_FAILED",
+      status: 500,
+    });
+
+    expect(mocks.updateUser).toHaveBeenCalledTimes(1);
+    expect(mocks.supabaseSignOut).toHaveBeenCalledWith({ scope: "others" });
+  });
+
+  it("still disposes the recovery session and reports partial success when revoking other sessions fails", async () => {
+    mocks.isCurrentSessionRecovery.mockResolvedValue(true);
+    mocks.updateUser.mockResolvedValue({ error: null });
+    mocks.supabaseSignOut.mockResolvedValue({
+      error: new Error("revoke unavailable"),
+    });
+    const signOut = vi
+      .spyOn(AuthService, "signOut")
+      .mockResolvedValue(undefined);
+
+    await expect(
+      AuthService.updateRecoveredPassword("NovaSenha@2026"),
+    ).rejects.toMatchObject({
+      code: "PASSWORD_CHANGED_SESSION_REVOKE_FAILED",
+      status: 500,
+    });
+
+    expect(mocks.supabaseSignOut).toHaveBeenCalledWith({ scope: "others" });
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

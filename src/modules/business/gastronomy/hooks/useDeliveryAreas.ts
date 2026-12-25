@@ -13,7 +13,7 @@ export function useDeliveryAreas(businessId: string) {
   const queryClient = useQueryClient();
 
   // Query: Listar áreas
-  const { data: areas, isLoading, error } = useQuery({
+  const { data: areas, isLoading, error, isError, refetch } = useQuery({
     queryKey: ['delivery-areas', businessId],
     queryFn: async () => {
       const result = await DeliveryAreaService.listAreas(businessId);
@@ -106,6 +106,8 @@ export function useDeliveryAreas(businessId: string) {
     areas,
     isLoading,
     error,
+    isError,
+    refetch,
     createArea: createAreaMutation.mutate,
     createAreaAsync: createAreaMutation.mutateAsync,
     updateArea: updateAreaMutation.mutate,

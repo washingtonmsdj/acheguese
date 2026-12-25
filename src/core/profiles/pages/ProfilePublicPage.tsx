@@ -20,6 +20,10 @@ import {
 } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { buildPublicProfileUrl } from "@/core/profiles/utils/publicProfileUrl";
+import {
+  resolvePublicLocationVisibility,
+  resolveSafeProfileAvatarUrl,
+} from "@/core/profiles/utils/profileVisibility";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 
 import type { ProfileRow as Profile } from "@/core/profiles/services/types";
@@ -56,7 +60,9 @@ function formatMemberSince(date?: string | null): string | null {
 }
 
 function buildLocationLabel(profile: ProfileWithPublicLocation): string | null {
-  const visibility = profile.public_location_visibility ?? "city_only";
+  const visibility = resolvePublicLocationVisibility(
+    profile.public_location_visibility,
+  );
   if (visibility === "hidden") return null;
 
   const cityState = [profile.public_city, profile.public_state]
@@ -94,6 +100,7 @@ export function ProfilePublicPage({ profile }: ProfilePublicPageProps) {
   const canonicalUrl = profile.username
     ? buildPublicAbsoluteUrl(buildPublicProfileUrl(profile.username))
     : null;
+  const safeAvatarUrl = resolveSafeProfileAvatarUrl(profile.avatar_url);
   const displayName = profile.name || profile.username || "Perfil";
   const publicHandle = profile.username ? `@${profile.username}` : null;
 
@@ -147,8 +154,8 @@ export function ProfilePublicPage({ profile }: ProfilePublicPageProps) {
           property="og:description"
           content={profile.bio || `Perfil público de ${displayName}`}
         />
-        {profile.avatar_url ? (
-          <meta property="og:image" content={profile.avatar_url} />
+        {safeAvatarUrl ? (
+          <meta property="og:image" content={safeAvatarUrl} />
         ) : null}
       </Helmet>
 
@@ -182,7 +189,7 @@ export function ProfilePublicPage({ profile }: ProfilePublicPageProps) {
                 </p>
                 <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end">
                   <Avatar className="h-28 w-28 border border-territory-border bg-territory-surface sm:h-32 sm:w-32">
-                    <AvatarImage src={profile.avatar_url || undefined} alt="" />
+                    <AvatarImage src={safeAvatarUrl} alt="" />
                     <AvatarFallback className="bg-territory-surface text-3xl font-semibold text-territory-ink">
                       {getInitials(displayName)}
                     </AvatarFallback>

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type {
-  MenuItemWithRelations,
-  MenuWithCategories,
+import { matchesSearchQuery } from "@/shared/utils/searchText";
+
+import {
+  orderableMenuCategories,
+  type MenuItemWithRelations,
+  type MenuWithCategories,
 } from "../types";
 
 export type GastronomyMenuViewMode = "list" | "grid";
@@ -69,12 +72,14 @@ export function useGastronomyDetailMenu(menu: MenuWithCategories | null) {
   const [viewMode, setViewMode] =
     useState<GastronomyMenuViewMode>("list");
 
-  const sortedCategories = useMemo(() => {
-    if (!menu) return [];
-    return [...menu.categories].sort(
-      (a, b) => a.display_order - b.display_order,
-    );
-  }, [menu]);
+  const sortedCategories = useMemo(
+    () =>
+      // Categoria inativa/desconhecida nao aparece nem vende.
+      orderableMenuCategories(menu).sort(
+        (a, b) => a.display_order - b.display_order,
+      ),
+    [menu],
+  );
 
   const allMenuItems = useMemo(
     () =>
@@ -130,12 +135,10 @@ export function useGastronomyDetailMenu(menu: MenuWithCategories | null) {
   const activeItems = activeCategoryData?.items ?? EMPTY_MENU_ITEMS;
 
   const filterAndSortItems = (items: MenuItemWithRelations[]) => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
     const filtered = items.filter((item) => {
-      const searchableText =
-        `${item.name} ${item.description ?? ""}`.toLocaleLowerCase();
+      const searchableText = `${item.name} ${item.description ?? ""}`;
       return (
-        (!normalizedQuery || searchableText.includes(normalizedQuery)) &&
+        matchesSearchQuery(searchableText, query) &&
         matchesPriceFilter(item, priceFilter)
       );
     });

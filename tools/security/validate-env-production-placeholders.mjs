@@ -1,9 +1,26 @@
 #!/usr/bin/env node
-// Gate: .env.production é config pública versionada (flags VITE_* lidas pelo
-// build). .gitignore não protege arquivo rastreado, então este gate reprova
-// qualquer segredo não-placeholder preenchido nele. Nunca imprime valores.
+// Gate: todo arquivo .env* versionado é config pública (flags VITE_* lidas
+// pelo build, exemplos copiados para .env.local). .gitignore não protege
+// arquivo rastreado, então este gate reprova qualquer segredo
+// não-placeholder preenchido em qualquer um deles. Nunca imprime valores.
+//
+// SSOT da cobertura: VERSIONED_ENV_FILES. Sem argumentos o gate valida a
+// lista inteira e arquivo listado ausente reprova (remover/renomear env
+// versionado exige atualizar a lista no mesmo commit); o teste do gate
+// confere a lista contra `git ls-files`, então env novo rastreado fora da
+// lista também reprova. Com argumentos, valida só os caminhos dados.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+
+export const VERSIONED_ENV_FILES = [
+  ".env",
+  ".env.production",
+  ".env.example",
+  ".env.local.example",
+  ".env.e2e.network.example",
+  ".env.remote.example",
+  "supabase/functions/territory-ai-content/.env.example",
+];
 
 const FORBIDDEN_VALUE_PATTERNS = [
   { id: "jwt", regex: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/ },
@@ -86,10 +103,8 @@ export function validateEnvProduction(content) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // Sem argumento, cobre os dois env versionados (.env e .env.production);
-  // com argumentos, valida cada caminho dado.
   const paths = process.argv.slice(2);
-  const targets = paths.length > 0 ? paths : [".env.production", ".env"];
+  const targets = paths.length > 0 ? paths : VERSIONED_ENV_FILES;
   let failed = false;
   for (const path of targets) {
     let content;

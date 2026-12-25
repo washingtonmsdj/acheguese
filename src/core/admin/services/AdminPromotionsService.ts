@@ -244,15 +244,20 @@ class AdminPromotionsServiceClass {
       const now = new Date();
       const stats: PromotionStats = {
         total: promotions.length,
+        // SSOT com o badge da pagina: inativa > agendada > expirada > ativa.
+        // Agendada (starts_at futuro) nao conta como ativa.
         active: promotions.filter(
           (promotion) =>
             promotion.is_active &&
+            new Date(promotion.starts_at) <= now &&
             (!promotion.expires_at || new Date(promotion.expires_at) > now),
         ).length,
         expired: promotions.filter(
           (promotion) => Boolean(promotion.expires_at && new Date(promotion.expires_at) < now),
         ).length,
-        scheduled: promotions.filter((promotion) => new Date(promotion.starts_at) > now).length,
+        scheduled: promotions.filter(
+          (promotion) => promotion.is_active && new Date(promotion.starts_at) > now,
+        ).length,
         byType: {},
         totalDiscountValue: 0,
         totalUsage: promotions.reduce(
@@ -267,7 +272,13 @@ class AdminPromotionsServiceClass {
         if (hasInvalidPromotionMoney(promotion)) {
           stats.invalidMoneyRows += 1;
         }
-        const discountValue = sanitizePromotionMoney(promotion.discount_value, promotion.type);
+        // So promocao fixa tem valor em R$ por uso. Percentual somado
+        // como reais (10% x 5 usos = "R$ 50") e metrica inventada;
+        // brinde idem. Sem registro de resgate, nao ha valor real.
+        const discountValue =
+          promotion.type === "fixed"
+            ? sanitizePromotionMoney(promotion.discount_value, promotion.type)
+            : undefined;
         if (discountValue) {
           stats.totalDiscountValue += discountValue * sanitizeUsageCount(promotion.usage_count);
         }
@@ -327,11 +338,14 @@ class AdminPromotionsServiceClass {
 
       const now = new Date().toISOString();
       if (status === "active") {
-        query = query.eq("is_active", true).or(`expires_at.is.null,expires_at.gt.${now}`);
+        query = query
+          .eq("is_active", true)
+          .lte("starts_at", now)
+          .or(`expires_at.is.null,expires_at.gt.${now}`);
       } else if (status === "expired") {
         query = query.lt("expires_at", now);
       } else if (status === "scheduled") {
-        query = query.gt("starts_at", now);
+        query = query.eq("is_active", true).gt("starts_at", now);
       }
 
       const from = (page - 1) * limit;
@@ -393,13 +407,15 @@ class AdminPromotionsServiceClass {
       const payload = toPromotionWrite(data);
       if (Object.keys(payload).length === 0) return true;
 
-      const { error } = await db
+      const { data: rows, error } = await db
         .from<PromotionRow>("promotions")
         .update(payload as PromotionUpdateRow)
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) throw error;
-      return true;
+      // 0 linhas com error=null (id inexistente/RLS) nao e sucesso.
+      return Array.isArray(rows) && rows.length > 0;
     } catch (error) {
       logger.error("AdminPromotionsService.updatePromotion", error as Error, { id, data });
       return false;
@@ -408,13 +424,14 @@ class AdminPromotionsServiceClass {
 
   async toggleActive(promotionId: string, isActive: boolean): Promise<boolean> {
     try {
-      const { error } = await db
+      const { data, error } = await db
         .from<PromotionRow>("promotions")
         .update({ is_active: isActive })
-        .eq("id", promotionId);
+        .eq("id", promotionId)
+        .select("id");
 
       if (error) throw error;
-      return true;
+      return Array.isArray(data) && data.length > 0;
     } catch (error) {
       logger.error("AdminPromotionsService.toggleActive", error as Error, {
         promotionId,
@@ -426,13 +443,14 @@ class AdminPromotionsServiceClass {
 
   async deletePromotion(promotionId: string): Promise<boolean> {
     try {
-      const { error } = await db
+      const { data, error } = await db
         .from<PromotionRow>("promotions")
         .delete()
-        .eq("id", promotionId);
+        .eq("id", promotionId)
+        .select("id");
 
       if (error) throw error;
-      return true;
+      return Array.isArray(data) && data.length > 0;
     } catch (error) {
       logger.error("AdminPromotionsService.deletePromotion", error as Error, {
         promotionId,
@@ -469,7 +487,7 @@ class AdminPromotionsServiceClass {
       logger.error("AdminPromotionsService.getExpiringPromotions", error as Error, {
         daysAhead,
       });
-      return [];
+      throw error;
     }
   }
 
@@ -492,7 +510,7 @@ class AdminPromotionsServiceClass {
       return (data ?? []).map(mapPromotion);
     } catch (error) {
       logger.error("AdminPromotionsService.getTopPromotions", error as Error, { limit });
-      return [];
+      throw error;
     }
   }
 

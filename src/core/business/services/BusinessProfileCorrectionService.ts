@@ -1,5 +1,7 @@
+import { MAX_EXPLANATION_LENGTH, MAX_PROPOSED_VALUE_LENGTH, MAX_SOURCE_URL_LENGTH } from "../constants/profileCorrectionLimits";
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
+import { resolveSafeRedirectUrl } from "@/shared/utils/safeRedirect";
 
 export const BUSINESS_PROFILE_CORRECTION_FIELDS = [
   { id: "name", label: "Nome", autoApply: true },
@@ -129,6 +131,43 @@ function correctionErrorMessage(message: string): string {
   return "Nao foi possivel concluir a correcao de dados.";
 }
 
+// Limites da tela de sugestao; o service e o SSOT da validacao para
+// qualquer chamador nao gravar lixo na fila com sucesso falso.
+
+function normalizeCorrectionSourceUrl(
+  value: string | undefined,
+): string | null {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return null;
+  if (trimmed.length > MAX_SOURCE_URL_LENGTH) {
+    throw new Error("A URL da fonte excede o limite permitido.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(
+      "Informe uma URL de fonte válida, começando com https://.",
+    );
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(
+      "Informe uma URL de fonte válida, sem usuário ou senha embutidos.",
+    );
+  }
+  const safeUrl = resolveSafeRedirectUrl(trimmed, {
+    allowRelative: false,
+    allowAnyHttpOrigin: true,
+    context: "business-profile-correction-source",
+  });
+  if (!safeUrl) {
+    throw new Error(
+      "Informe uma URL de fonte válida, começando com https://.",
+    );
+  }
+  return safeUrl;
+}
+
 export const BusinessProfileCorrectionService = {
   async suggest(input: {
     businessId: string;
@@ -137,14 +176,38 @@ export const BusinessProfileCorrectionService = {
     sourceUrl?: string;
     explanation?: string;
   }): Promise<BusinessProfileCorrectionRecord> {
+    const businessId = input.businessId?.trim() ?? "";
+    if (!businessId) {
+      throw new Error("Não foi possível identificar a empresa.");
+    }
+    if (
+      !BUSINESS_PROFILE_CORRECTION_FIELDS.some(
+        (field) => field.id === input.fieldCode,
+      )
+    ) {
+      throw new Error("Selecione um dado válido para corrigir.");
+    }
+    const proposedValue = input.proposedValue?.trim() ?? "";
+    if (!proposedValue) {
+      throw new Error("Informe o dado correto.");
+    }
+    if (proposedValue.length > MAX_PROPOSED_VALUE_LENGTH) {
+      throw new Error("O dado correto excede o limite permitido.");
+    }
+    const explanation = input.explanation?.trim() ?? "";
+    if (explanation.length > MAX_EXPLANATION_LENGTH) {
+      throw new Error("A explicação excede o limite permitido.");
+    }
+    const sourceUrl = normalizeCorrectionSourceUrl(input.sourceUrl);
+
     const { data, error } = await supabase.rpc(
       "create_business_profile_correction",
       {
-        p_business_id: input.businessId,
+        p_business_id: businessId,
         p_field_code: input.fieldCode,
-        p_proposed_value: input.proposedValue.trim(),
-        p_source_url: input.sourceUrl?.trim() || null,
-        p_explanation: input.explanation?.trim() || null,
+        p_proposed_value: proposedValue,
+        p_source_url: sourceUrl,
+        p_explanation: explanation || null,
       },
     );
 

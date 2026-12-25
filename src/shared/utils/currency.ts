@@ -72,6 +72,50 @@ export function formatBrlCompact(value: number): string {
   return formatBrl(amount);
 }
 
+export interface ResolvedProductPrice {
+  /** Preço regular válido (>= 0 e finito), ou null se ausente/inválido. */
+  regularPrice: number | null;
+  /** Promocional só quando é oferta de verdade (ver abaixo), senão null. */
+  promotionalPrice: number | null;
+  /** Preço a exibir/cobrar na vitrine: promocional válido ou regular. */
+  displayPrice: number | null;
+}
+
+function validProductPrice(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value === 0
+      ? 0
+      : value
+    : null;
+}
+
+/**
+ * SSOT do preço promocional de produto (catálogo público e detalhe da
+ * empresa decidem igual, sem truthiness por componente):
+ * - promocional 0 é oferta válida (grátis), não ausência;
+ * - promocional >= regular não é desconto: não anuncia "Oferta" falsa
+ *   nem eleva o preço exibido acima do regular;
+ * - negativo/NaN/infinito/ausente é ausência declarada (null), nunca
+ *   preço fabricado nem RangeError derrubando o card;
+ * - sem regular válido, promocional válido ainda é o preço exibido.
+ */
+export function resolveProductPrice(
+  price: unknown,
+  promotionalPrice: unknown,
+): ResolvedProductPrice {
+  const regularPrice = validProductPrice(price);
+  const promo = validProductPrice(promotionalPrice);
+  const resolvedPromo =
+    promo !== null && (regularPrice === null || promo < regularPrice)
+      ? promo
+      : null;
+  return {
+    regularPrice,
+    promotionalPrice: resolvedPromo,
+    displayPrice: resolvedPromo ?? regularPrice,
+  };
+}
+
 /**
  * Moeda dinâmica (catálogo/billing/engagement): centavos inteiros
  * seguros + código ISO de 3 letras. Código inválido, centavo
@@ -135,4 +179,52 @@ export function brlAmountToCents(value: number, fieldName = 'value'): number {
 /** Centavos inteiros seguros → reais (inverso exato de brlAmountToCents). */
 export function centsToBrlAmount(valueInCents: number): number {
   return assertCents(valueInCents) / 100;
+}
+
+/**
+ * Parser SSOT de preço digitado em pt-BR (cartão 196): ponto é milhar
+ * em grupos de 3, vírgula é decimal de 1–2 casas, `R$`/espaços ok.
+ * Fail-closed: vazio, ponto-decimal ("25.50"), >2 casas, lixo ou
+ * negativo viram null — nunca um valor 1000× menor em silêncio
+ * ("1.500" é mil e quinhentos, não R$ 1,50). Zero é válido (grátis
+ * ≠ sem preço; ausência quem chama representa antes, ex.: null).
+ */
+export function parseBrlInputToCents(raw: string): number | null {
+  const text = raw.trim().replace(/^R\$\s*/i, '');
+  if (!text) return null;
+  const parts = text.split(',');
+  if (parts.length > 2) return null;
+  const [intPart, decPart] = parts;
+  if (decPart !== undefined && !/^\d{1,2}$/.test(decPart)) return null;
+  const groups = intPart.split('.');
+  const validInt =
+    groups.length === 1
+      ? /^\d+$/.test(groups[0])
+      : /^\d{1,3}$/.test(groups[0]) &&
+        groups.slice(1).every((g) => /^\d{3}$/.test(g));
+  if (!validInt) return null;
+  const cents =
+    Number(groups.join('')) * 100 +
+    Number((decPart ?? '0').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+const BRL_INPUT_FORMATTER = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Valor salvo → texto do campo de preço (round-trip com
+ * parseBrlInputToCents): 1500 → "1.500,00". Reabrir edição com
+ * String(value) gerava ponto-decimal que o parser recusa.
+ */
+export function formatBrlForInput(value: number): string {
+  return BRL_INPUT_FORMATTER.format(assertFiniteAmount(value));
+}
+
+/** Valor em reais a partir de texto pt-BR, ou null se inválido. */
+export function parseBrlInput(raw: string): number | null {
+  const cents = parseBrlInputToCents(raw);
+  return cents === null ? null : cents / 100;
 }

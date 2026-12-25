@@ -615,7 +615,6 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
       "GeocodingService.ts",
       "GeospatialService.ts",
       "BoundaryService.ts",
-      "NeighborhoodBoundaryService.ts",
     ],
     canonicalTypeBasenames: ["core.ts", "types.ts"],
     adminSummary:

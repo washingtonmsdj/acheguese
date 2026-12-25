@@ -6,7 +6,7 @@ Status: **MARCO HISTORICO / NAO E STATUS ATUAL DO PRODUTO**.
 
 Este arquivo preserva o milestone arquitetural observado em julho de 2026 após Territory e Feed Freeze. O estado vigente do MVP está em `docs/08-roadmap/checkpoints/2026-09-21-milestone-zero.md`, `docs/FEATURE-MAP.md`, `docs/SCREEN-MAP.md` e `docs/08-roadmap/EXECUCAO_MAIN_ONLY.md`.
 
-Regra de escopo: este documento não ativa módulos, não define prontidão de release e não pode sobrescrever o lifecycle atual em `src/app/config/productModuleRegistry.ts`.
+Regra de escopo: este documento não ativa módulos, não define prontidão de release e não pode sobrescrever o lifecycle atual em `src/shared/config/productModuleRegistry.ts`.
 
 ## 1. Base do marco
 

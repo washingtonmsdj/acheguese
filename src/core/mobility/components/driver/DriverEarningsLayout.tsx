@@ -16,9 +16,32 @@ export interface DriverEarningsLayoutProps {
   service: "motorista" | "motoboy";
 }
 
-function formatMoney(value?: number | null): string {
-  if (typeof value !== "number" || Number.isNaN(value)) return formatBrlNoCents(0);
-  return formatBrlNoCents(value);
+type DriverEarningsValues = {
+  today: number;
+  week: number;
+  month: number;
+  total: number;
+};
+
+/** Ganho só é fato com os quatro valores provados: finito e não-negativo. */
+function provenEarnings(value: unknown): DriverEarningsValues | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const amounts = [row.today, row.week, row.month, row.total];
+  if (
+    amounts.some(
+      (amount) =>
+        typeof amount !== "number" || !Number.isFinite(amount) || amount < 0,
+    )
+  ) {
+    return null;
+  }
+  return {
+    today: row.today as number,
+    week: row.week as number,
+    month: row.month as number,
+    total: row.total as number,
+  };
 }
 
 /**
@@ -33,12 +56,11 @@ function formatMoney(value?: number | null): string {
 export function DriverEarningsLayout({ service }: DriverEarningsLayoutProps) {
   const navigate = useNavigate();
   const shell = useMotoristaPage();
-  const driverEarnings = shell.driverEarnings as {
-    today?: number | null;
-    week?: number | null;
-    month?: number | null;
-    total?: number | null;
-  } | null;
+  const driverEarnings = provenEarnings(shell.driverEarnings);
+  const driverProfileId =
+    typeof shell.driverProfileId === "string"
+      ? shell.driverProfileId.trim()
+      : "";
 
   const isMotorista = service === "motorista";
   const earningsTitle = isMotorista
@@ -55,13 +77,50 @@ export function DriverEarningsLayout({ service }: DriverEarningsLayoutProps) {
     ? "Revisar configuracoes de corridas"
     : "Revisar configuracoes de entregas";
 
+  // Erro/carregando/sem perfil nunca vira R$ 0: os valores derivam das
+  // corridas lidas pelo shell, então sem leitura provada não há ganho
+  // afirmável (onda311b). Zero só aparece com perfil + valores válidos.
+  if (shell.loading) {
+    return (
+      <Card className="border-border">
+        <CardContent className="p-4 text-sm text-muted-foreground">
+          Carregando ganhos…
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (shell.error || !driverProfileId || !driverEarnings) {
+    return (
+      <Card className="border-border">
+        <CardHeader>
+          <CardTitle>Ganhos indisponíveis</CardTitle>
+          <CardDescription>
+            Não foi possível comprovar os ganhos agora. Nenhum valor foi
+            assumido como zero.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void shell.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-3">
         {[
-          { label: "Hoje", value: formatMoney(driverEarnings?.today ?? 0), icon: Wallet },
-          { label: "Semana", value: formatMoney(driverEarnings?.week ?? 0), icon: CalendarDays },
-          { label: "Mes", value: formatMoney(driverEarnings?.month ?? 0), icon: TrendingUp },
+          { label: "Hoje", value: formatBrlNoCents(driverEarnings.today), icon: Wallet },
+          { label: "Semana", value: formatBrlNoCents(driverEarnings.week), icon: CalendarDays },
+          { label: "Mes", value: formatBrlNoCents(driverEarnings.month), icon: TrendingUp },
         ].map((item) => (
           <Card key={item.label} className="border-border">
             <CardContent className="p-4">
@@ -82,12 +141,7 @@ export function DriverEarningsLayout({ service }: DriverEarningsLayoutProps) {
             <CardDescription>{earningsDescription}</CardDescription>
           </CardHeader>
           <CardContent>
-            <DriverEarningsCard earnings={{
-              today: driverEarnings?.today ?? 0,
-              week: driverEarnings?.week ?? 0,
-              month: driverEarnings?.month ?? 0,
-              total: driverEarnings?.total ?? 0,
-            }} />
+            <DriverEarningsCard earnings={driverEarnings} />
           </CardContent>
         </Card>
 
@@ -97,7 +151,7 @@ export function DriverEarningsLayout({ service }: DriverEarningsLayoutProps) {
             <CardDescription>{weeklyDescription}</CardDescription>
           </CardHeader>
           <CardContent>
-            <WeeklyEarningsChart driverProfileId={shell.driverProfileId || ""} />
+            <WeeklyEarningsChart driverProfileId={driverProfileId} />
           </CardContent>
         </Card>
       </div>

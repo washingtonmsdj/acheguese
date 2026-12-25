@@ -4,6 +4,7 @@ import { uuidSchema } from "@/shared/validation/uuidSchema";
 import { supabase } from "@/integrations/supabase";
 import { realtimeService, type RealtimeSubscription } from "@/core/realtime";
 import { trackError } from "@/shared/utils/errorTracking";
+import { normalizeMessagingPageLimit } from "../pageLimit";
 import type {
   ConversationInboxPort,
   ConversationInboxQuery,
@@ -55,6 +56,21 @@ function requireUuid(value: string, label: string): void {
   if (!isValidUUID(value)) {
     throw new Error(`Invalid Community Direct Messaging ${label}`);
   }
+}
+
+function sameUuid(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+// Formato valido nao basta: a linha precisa pertencer ao dono/conversa
+// pedidos, senao preview/mensagem alheios entram no estado da conta ativa.
+// O preview nao expoe o dono; a amarra possivel e a contraparte nao ser o
+// proprio dono (other_profile_id, por definicao, e o outro participante).
+function previewBelongsToProfile(
+  row: z.infer<typeof threadPreviewSchema>,
+  profileId: string,
+): boolean {
+  return !sameUuid(row.other_profile_id!, profileId);
 }
 
 function toThreadPreview(
@@ -152,7 +168,7 @@ export class CommunityDirectMessagingService
     CursorPage<CommunityDirectThreadPreview, CommunityDirectThreadCursor>
   > {
     requireUuid(query.profileId, "Profile ID");
-    const limit = Math.min(Math.max(query.limit ?? 30, 1), 50);
+    const limit = normalizeMessagingPageLimit(query.limit, 30);
     const search = query.search?.trim() || null;
     if (search && search.length > 100) {
       throw new Error(
@@ -187,12 +203,19 @@ export class CommunityDirectMessagingService
       throw error;
     }
 
-    const parsed = z.array(threadPreviewSchema).safeParse(data ?? []);
-    if (!parsed.success) {
-      trackError(parsed.error, {
-        component: "CommunityDirectMessagingService",
-        action: "validateConversationPreviews",
-      });
+    // Payload nulo nao e caixa vazia: RPC setof legitimo devolve [];
+    // null e resposta invalida e sobe como erro (onda 291B).
+    const parsed = z.array(threadPreviewSchema).safeParse(data);
+    if (
+      !parsed.success ||
+      parsed.data.some((row) => !previewBelongsToProfile(row, query.profileId))
+    ) {
+      if (!parsed.success) {
+        trackError(parsed.error, {
+          component: "CommunityDirectMessagingService",
+          action: "validateConversationPreviews",
+        });
+      }
       throw new Error("Invalid Community Direct Messaging inbox response");
     }
 
@@ -216,7 +239,7 @@ export class CommunityDirectMessagingService
   ): Promise<CursorPage<CommunityDirectMessage, CommunityDirectMessageCursor>> {
     requireUuid(query.profileId, "Profile ID");
     requireUuid(query.threadId, "thread ID");
-    const limit = Math.min(Math.max(query.limit ?? 50, 1), 50);
+    const limit = normalizeMessagingPageLimit(query.limit, 50);
     requireCursor(
       query.cursor
         ? { id: query.cursor.id, timestamp: query.cursor.createdAt }
@@ -242,12 +265,17 @@ export class CommunityDirectMessagingService
       throw error;
     }
 
-    const parsed = z.array(messageSchema).safeParse(data ?? []);
-    if (!parsed.success) {
-      trackError(parsed.error, {
-        component: "CommunityDirectMessagingService",
-        action: "validateMessagePage",
-      });
+    const parsed = z.array(messageSchema).safeParse(data);
+    if (
+      !parsed.success ||
+      parsed.data.some((row) => !sameUuid(row.thread_id!, query.threadId))
+    ) {
+      if (!parsed.success) {
+        trackError(parsed.error, {
+          component: "CommunityDirectMessagingService",
+          action: "validateMessagePage",
+        });
+      }
       throw new Error("Invalid Community Direct Messaging message response");
     }
 
@@ -293,9 +321,15 @@ export class CommunityDirectMessagingService
       throw error;
     }
 
-    const parsed = z.array(messageSchema).safeParse(data ?? []);
+    const parsed = z.array(messageSchema).safeParse(data);
+    const sentRow =
+      parsed.success && parsed.data.length === 1 ? parsed.data[0] : undefined;
     const message =
-      parsed.success && parsed.data[0] ? toMessage(parsed.data[0]) : undefined;
+      sentRow &&
+      sameUuid(sentRow.thread_id!, input.threadId) &&
+      sameUuid(sentRow.sender_profile_id!, input.profileId)
+        ? toMessage(sentRow)
+        : undefined;
     if (!message) {
       if (!parsed.success) {
         trackError(parsed.error, {
@@ -387,7 +421,9 @@ export class CommunityDirectMessagingService
       threadId,
       (row) => {
         const parsed = messageSchema.safeParse(row);
-        if (parsed.success) callback(toMessage(parsed.data));
+        if (parsed.success && sameUuid(parsed.data.thread_id!, threadId)) {
+          callback(toMessage(parsed.data));
+        }
       },
     );
   }

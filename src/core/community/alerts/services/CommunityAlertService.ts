@@ -5,6 +5,8 @@
  * - No direct DB access outside this service
  * - Creation must happen via community-rpc
  * - Hooks should only orchestrate loading/error state
+ * - Reads rethrow on error (erro ≠ vazio/0/não-encontrado); only a
+ *   legitimate empty result or missing territory resolves empty
  */
 
 import { supabase } from "@/integrations/supabase";
@@ -15,6 +17,7 @@ import { CommunityRpcService } from "@/core/community/services/CommunityRpcServi
 import { ALERT_EXPIRY_MINUTES } from "../config/alertConfig";
 import {
   ALERT_CATEGORY_VALUES,
+  ALERT_RPC_ERROR_VALUES,
   ALERT_STATUS_VALUES,
 } from "../domain/types";
 import type {
@@ -46,6 +49,33 @@ type CommunityAlertsRow = Pick<
   | "updated_at"
   | "removed_at"
 >;
+/**
+ * A RPC devolve `{success:true, alert_id}` ou `{error:<codigo>}`.
+ * Qualquer outra forma nao prova persistencia: sucesso sem alert_id
+ * viraria tela de sucesso falsa num alerta de risco real, e codigo
+ * fora do conjunto fechado nao tem mensagem honesta no modal.
+ */
+function parseCreateAlertResult(raw: unknown): AlertRpcResult {
+  if (raw !== null && typeof raw === "object") {
+    const result = raw as Record<string, unknown>;
+    if (
+      result.success === true &&
+      typeof result.alert_id === "string" &&
+      result.alert_id.length > 0
+    ) {
+      return { success: true, alert_id: result.alert_id };
+    }
+    if (
+      typeof result.error === "string" &&
+      (ALERT_RPC_ERROR_VALUES as readonly string[]).includes(result.error)
+    ) {
+      return { error: result.error as AlertRpcResult["error"] };
+    }
+  }
+  logger.error("CommunityAlertService.createAlert malformed RPC result", raw);
+  return { error: "internal_error" };
+}
+
 class CommunityAlertServiceClass {
   private readonly TABLE = "community_alerts";
   private readonly DB_SELECT = `
@@ -86,7 +116,7 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return 0;
+      throw error;
     }
   }
 
@@ -96,14 +126,22 @@ class CommunityAlertServiceClass {
 
   async getAlerts(filters: AlertFeedFilters): Promise<CommunityAlertPublic[]> {
     try {
-      const requestedLimit = filters.limit ?? this.DEFAULT_LIMIT;
-      const fetchLimit = Math.min(requestedLimit * 3, 300);
+      const requestedLimit = Math.min(
+        Math.max(filters.limit ?? this.DEFAULT_LIMIT, 1),
+        100,
+      );
 
+      // Onda 311B: "ativo e não removido" é filtro da consulta, antes
+      // do limit. Filtrar no cliente depois de buscar 3x escondia o
+      // alerta ativo mais antigo atrás de encerrados/removidos
+      // recentes e o feed afirmava vazio havendo alerta ativo.
       let query = supabase
         .from(this.TABLE)
         .select(this.DB_SELECT)
+        .eq("status", "ativo")
+        .is("removed_at", null)
         .order("created_at", { ascending: false })
-        .limit(fetchLimit);
+        .limit(requestedLimit);
 
       if (filters.location_id) {
         query = query.eq("location_id", filters.location_id);
@@ -118,9 +156,11 @@ class CommunityAlertServiceClass {
       const { data, error } = await query;
       if (error) throw error;
 
-      return this._toPublicList(data)
-        .filter((alert) => alert.status === "ativo")
-        .slice(0, requestedLimit);
+      // TTL vencido projeta 'expirado' em _toPublic: fora do feed de
+      // ativos (mesmo filtro do mapa), nunca afirmado como vigente.
+      return this._toPublicList(data).filter(
+        (alert) => alert.status === "ativo",
+      );
     } catch (error) {
       logger.error(
         "CommunityAlertService.getAlerts",
@@ -170,7 +210,7 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return null;
+      throw error;
     }
   }
 
@@ -194,7 +234,7 @@ class CommunityAlertServiceClass {
         error,
         this._errorContext(error)
       );
-      return [];
+      throw error;
     }
   }
 
@@ -204,9 +244,10 @@ class CommunityAlertServiceClass {
 
   async createAlert(payload: CreateAlertPayload): Promise<AlertRpcResult> {
     try {
-      return await CommunityRpcService.createAlert<AlertRpcResult>(
+      const raw = await CommunityRpcService.createAlert<unknown>(
         payload as unknown as Record<string, unknown>,
       );
+      return parseCreateAlertResult(raw);
     } catch (error) {
       logger.error(
         "CommunityAlertService.createAlert",
@@ -256,11 +297,38 @@ class CommunityAlertServiceClass {
     try {
       if (territoryFilter?.scope === "none") return [];
 
+      // Onda 311B: mesmo filtro ativo/não-removido na consulta; a
+      // janela maior segue só pelo filtro de distância no cliente.
+      // Caixa delimitadora do raio na consulta, antes do limit: sem
+      // ela, os alertas recentes longe do centro ocupam a janela
+      // inteira e um alerta dentro do raio some do mapa. O filtro
+      // fino de distância abaixo continua decidindo (cantos da caixa
+      // ficam fora do círculo).
+      const latDelta = radiusMeters / 111_194.93;
+      const cosLat = Math.cos((centerLat * Math.PI) / 180);
+      const lngDelta =
+        Math.abs(cosLat) > 1e-6 ? latDelta / Math.abs(cosLat) : 180;
+
       let query = supabase
         .from(this.TABLE)
         .select(this.DB_SELECT)
+        .eq("status", "ativo")
+        .is("removed_at", null)
         .not("latitude", "is", null)
         .not("longitude", "is", null)
+        .gte("latitude", Math.max(centerLat - latDelta, -90))
+        .lte("latitude", Math.min(centerLat + latDelta, 90));
+
+      // Caixa cruzando o antimeridiano (ou cobrindo o polo): filtro
+      // de longitude com gte/lte esconderia o outro lado — sem ele,
+      // a distância fina no cliente decide.
+      if (centerLng - lngDelta >= -180 && centerLng + lngDelta <= 180) {
+        query = query
+          .gte("longitude", centerLng - lngDelta)
+          .lte("longitude", centerLng + lngDelta);
+      }
+
+      query = query
         .order("created_at", { ascending: false })
         .limit(fetchLimit);
 
@@ -351,13 +419,22 @@ class CommunityAlertServiceClass {
     const expiresAtMs =
       new Date(createdAt).getTime() +
       ALERT_EXPIRY_MINUTES[category] * 60_000;
-    const expiresAt = new Date(expiresAtMs).toISOString();
+    const expiresAt = Number.isFinite(expiresAtMs)
+      ? new Date(expiresAtMs).toISOString()
+      : createdAt;
     const normalizedStatus = this._normalizeStatus(row.status, row.removed_at);
+    // created_at ilegível também não afirma risco vigente (onda 316B).
     const status: AlertStatus =
-      normalizedStatus === "ativo" && Date.now() >= expiresAtMs
+      normalizedStatus === "ativo" &&
+      (!Number.isFinite(expiresAtMs) || Date.now() >= expiresAtMs)
         ? "expirado"
         : normalizedStatus;
-    const endedAt = status === "ativo" ? undefined : updatedAt;
+    const endedAt =
+      status === "ativo"
+        ? undefined
+        : status === "expirado" && Number.isFinite(expiresAtMs)
+          ? expiresAt
+          : updatedAt;
 
     return {
       id: row.id,
@@ -376,8 +453,10 @@ class CommunityAlertServiceClass {
       // alerta declarado encerrado como acontecendo agora (onda 27).
       seen_personally: null,
       started_at_approx: null,
-      is_happening_now: null,
-      still_risky: null,
+      // Ativo: desconhecido (null). Encerrado/expirado/removido: provado
+      // que não está acontecendo agora (false), não desconhecido.
+      is_happening_now: status === "ativo" ? null : false,
+      still_risky: status === "ativo" ? null : false,
       expires_at: expiresAt,
       report_count: sanitizePostCount(row.report_count),
       edit_count: sanitizePostCount(row.edit_count),

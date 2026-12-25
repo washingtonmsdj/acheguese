@@ -15,6 +15,7 @@ const rideShareService = read("src/core/safety/services/SafetyRideShareService.t
 const rideShareHook = read("src/core/safety/hooks/useRideShare.ts");
 const shareRideButton = read("src/modules/mobility/components/ShareRideButton.tsx");
 const emergencyButton = read("src/modules/mobility/components/EmergencyButton.tsx");
+const sosPolicy = read("src/core/safety/config/sosPolicy.ts");
 
 describe("Safety runtime policy contract", () => {
   it("keeps ride-share expiration and refresh policy in one owner", () => {
@@ -61,12 +62,27 @@ describe("Safety runtime policy contract", () => {
   });
 
   it("does not overstate external emergency-contact delivery", () => {
-    expect(emergencyButton).toContain("Alerta de emergência registrado");
-    expect(emergencyButton).toContain("o sistema tentará notificá-los");
+    // SOS busca GPS fresco: cache/IP nunca fingem posição atual.
+    expect(emergencyButton).toContain("useCache: false");
+    expect(emergencyButton).toContain("allowIpFallback: false");
+    expect(emergencyButton).not.toContain("useCache: true");
+    // Resultado honesto vem da política SSOT: zero contatos/falha/erro
+    // não compartilham o sucesso de contato notificado.
+    expect(emergencyButton).toContain("buildSosOutcomeMessage");
+    expect(emergencyButton).toContain("result.delivery");
+    expect(emergencyButton).not.toContain(
+      'toast.success("Alerta de emergência registrado"',
+    );
     expect(emergencyButton).not.toContain(
       "serão enviados para contatos de emergência",
     );
     expect(emergencyButton).not.toContain("foram enviados para contatos");
-    expect(emergencyButton).toContain("accuracy: geoResult.coords.accuracy");
+    expect(sosPolicy).toContain("SOS_FRESH_LOCATION_MAX_AGE_MS");
+    expect(sosPolicy).toContain("no_contacts");
+    expect(sosPolicy).toContain("unknown_error");
+    // Service impõe a proveniência para qualquer chamador e devolve
+    // o resumo da entrega em vez de descartá-lo.
+    expect(safetyService).toContain("assessSosLocation");
+    expect(safetyService).toContain("delivery,");
   });
 });

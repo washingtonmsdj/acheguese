@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { sendEmergencyAlert } = vi.hoisted(() => ({
+const { sendEmergencyAlert, supabaseFrom } = vi.hoisted(() => ({
   sendEmergencyAlert: vi.fn(),
+  supabaseFrom: vi.fn(),
 }));
 
 vi.mock('@/integrations/supabase', () => ({
-  supabase: {},
+  supabase: { from: supabaseFrom },
 }));
 
 vi.mock('@/shared/utils/logger', () => ({
@@ -91,6 +92,7 @@ describe('SafetyEmergencyContactsService emergency delivery summary', () => {
       reconciliationRequired: 1,
       cancelled: 1,
       failed: 1,
+      outcome: 'partial',
     });
   });
 
@@ -114,6 +116,54 @@ describe('SafetyEmergencyContactsService emergency delivery summary', () => {
       reconciliationRequired: 0,
       cancelled: 0,
       failed: 1,
+      outcome: 'none_notified',
     });
+  });
+
+  it('zero configured contacts is no_contacts, not success', async () => {
+    vi.spyOn(SafetyEmergencyContactsService, 'listEmergencyContacts').mockResolvedValue([]);
+
+    await expect(
+      SafetyEmergencyContactsService.notifyEmergencyContacts(
+        '77777777-7777-4777-8777-777777777777',
+        alert,
+      ),
+    ).resolves.toMatchObject({
+      contactsAttempted: 0,
+      contactsNotified: 0,
+      outcome: 'no_contacts',
+    });
+    expect(sendEmergencyAlert).not.toHaveBeenCalled();
+  });
+
+  it('a contacts read failure is unknown_error, distinct from empty', async () => {
+    vi.spyOn(SafetyEmergencyContactsService, 'listEmergencyContacts').mockRejectedValue(
+      new Error('db unavailable'),
+    );
+
+    const summary = await SafetyEmergencyContactsService.notifyEmergencyContacts(
+      '77777777-7777-4777-8777-777777777777',
+      alert,
+    );
+
+    expect(summary.outcome).toBe('unknown_error');
+    expect(summary.error).toContain('db unavailable');
+  });
+
+  it('listEmergencyContacts propagates read errors instead of returning []', async () => {
+    const builder = {
+      select: () => builder,
+      eq: () => builder,
+      order: () => builder,
+      then: (resolve: (value: unknown) => void) =>
+        resolve({ data: null, error: { message: 'db unavailable' } }),
+    };
+    supabaseFrom.mockReturnValue(builder);
+
+    await expect(
+      SafetyEmergencyContactsService.listEmergencyContacts(
+        '77777777-7777-4777-8777-777777777777',
+      ),
+    ).rejects.toMatchObject({ message: 'db unavailable' });
   });
 });

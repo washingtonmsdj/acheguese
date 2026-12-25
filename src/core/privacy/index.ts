@@ -6,5 +6,4 @@ export { PrivacyService } from './services/PrivacyService';
 export type {
   CreateDPORequestParams,
   DPORequestType,
-  ExportDataResponse,
 } from './services/PrivacyService';

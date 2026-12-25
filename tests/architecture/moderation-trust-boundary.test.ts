@@ -23,9 +23,6 @@ const hardeningMigration = read(
 const adminViewGrantMigration = read(
   "supabase/migrations/20260829193636_harden_admin_moderation_view_grants.sql",
 );
-const reportDialogBridge = read(
-  "src/core/moderation/components/ReportReasonDialog.tsx",
-);
 const reportDialogUi = read(
   "src/shared/components/moderation/ReportReasonDialog.tsx",
 );
@@ -75,10 +72,11 @@ describe("Moderation and Trust boundaries", () => {
         resolve(root, "src/shared/components/moderation/ReportReasonDialog.tsx"),
       ),
     ).toBe(true);
-    expect(reportDialogBridge.trim()).toBe(
-      'export { ReportReasonDialog } from "@/shared/components/moderation/ReportReasonDialog";',
-    );
-    expect(reportDialogBridge).not.toMatch(/from ["']react["']/);
+    expect(
+      existsSync(
+        resolve(root, "src/core/moderation/components/ReportReasonDialog.tsx"),
+      ),
+    ).toBe(false);
     expect(reportDialogUi).not.toContain("@/core/");
 
     expect(
@@ -105,10 +103,10 @@ describe("Moderation and Trust boundaries", () => {
       .map((path) => relative(root, path).replace(/\\/g, "/"));
 
     expect(accesses).toEqual([
-      "src/core/community/moderation/CommunityReportService.ts",
+      "src/core/moderation/services/CommunityReportService.ts",
     ]);
 
-    const owner = read("src/core/community/moderation/CommunityReportService.ts");
+    const owner = read("src/core/moderation/services/CommunityReportService.ts");
     expect(owner).toMatch(/from\(["']community_reports["']\)\s*\.insert\(/);
     expect(owner).not.toMatch(/from\(["']community_reports["']\)[\s\S]{0,120}\.(update|delete)\(/);
   });

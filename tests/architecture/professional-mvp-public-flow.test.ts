@@ -13,9 +13,7 @@ describe("MVP Professional public flow", () => {
   );
   const serviceUrls = read("src/core/professional/hooks/useServiceUrls.ts");
   const queries = read("src/core/professional/services/professional.queries.ts");
-  const centralModel = read("src/modules/central/pages/CentralProfissionalPage.model.ts");
   const searchProviders = read("src/core/search/providers/searchProviders.ts");
-  const mapServices = read("src/core/maps/services/MapServicesLayerRuntimeService.ts");
   const mapProjection = read("src/core/maps/services/MapEntityProjectionService.ts");
   const probe = read(
     "tests/security/professional-mvp-public-flow-remote-probe.sql",
@@ -43,7 +41,6 @@ describe("MVP Professional public flow", () => {
     expect(serviceUrls).not.toContain("?? listUrl");
     expect(serviceUrls).not.toContain('typeof target === "string"');
     expect(landing).toContain("if (!detailUrl) return;");
-    expect(centralModel).not.toContain("professionalPublicRoutes.home()");
     // UserServicesSection foi aposentada com o hub legacy
     // (retired-profile-hub-legacy): não volta com fallback para a home.
     expect(
@@ -51,7 +48,8 @@ describe("MVP Professional public flow", () => {
     ).toBe(false);
     expect(searchProviders).toContain("if");
     expect(searchProviders).toContain("target_url: targetUrl");
-    expect(mapServices).toContain("if (!url) return [];");
+    // MapServicesLayerRuntimeService era órfão, aposentado na onda 285B lote 6;
+    // a projeção viva segue travada em mapProjection abaixo.
     expect(mapProjection).toContain("if (!publicUrl) return null;");
     expect(queries).toContain(
       '.from<ProfessionalQueryRow>("public_professional_search")',

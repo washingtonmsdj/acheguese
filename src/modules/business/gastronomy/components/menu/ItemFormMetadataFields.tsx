@@ -1,12 +1,11 @@
-import type { UseFormReturn } from 'react-hook-form';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/shared/components/ui/form';
 import { Input } from '@/shared/components/ui/input';
 import { Switch } from '@/shared/components/ui/switch';
 import { Textarea } from '@/shared/components/ui/textarea';
-import type { ItemFormValues } from './ItemForm.model';
+import type { ItemFormReturn } from './ItemForm.model';
 
 interface BaseSectionProps {
-  form: UseFormReturn<ItemFormValues>;
+  form: ItemFormReturn;
 }
 
 export function DietaryFields({ form }: BaseSectionProps) {

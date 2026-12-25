@@ -24,6 +24,7 @@ import { format } from "date-fns";
 import { ptBR } from "@/shared/utils/dateLocale";
 import { formatBrl } from "@/shared/utils/currency";
 import {
+  AdminErrorState,
   AdminStatsCard,
   AdminFiltersBar,
   AdminPagination,
@@ -37,12 +38,22 @@ export default function AdminAssinaturas() {
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
 
-  const { data: stats, isLoading: loadingStats } = useQuery({
+  const {
+    data: stats,
+    isLoading: loadingStats,
+    isError: statsError,
+    refetch: refetchStats,
+  } = useQuery({
     queryKey: ["admin-subscriptions-stats"],
     queryFn: () => adminSubscriptionsService.getStats(),
   });
 
-  const { data: subscriptionsData, isLoading } = useQuery({
+  const {
+    data: subscriptionsData,
+    isLoading,
+    isError: subscriptionsError,
+    refetch: refetchSubscriptions,
+  } = useQuery({
     queryKey: ["admin-subscriptions", page, search, planFilter, statusFilter],
     queryFn: () =>
       adminSubscriptionsService.getAllSubscriptions({
@@ -54,13 +65,23 @@ export default function AdminAssinaturas() {
       }),
   });
 
-  const { data: expiringSubscriptions } = useQuery({
+  const {
+    data: expiringSubscriptions,
+    isLoading: loadingExpiring,
+    isError: expiringError,
+    refetch: refetchExpiring,
+  } = useQuery({
     queryKey: ["admin-subscriptions-expiring"],
     queryFn: () => adminSubscriptionsService.getExpiringSubscriptions(7),
     enabled: activeTab === "expiring",
   });
 
-  const { data: churnData } = useQuery({
+  const {
+    data: churnData,
+    isLoading: loadingChurn,
+    isError: churnError,
+    refetch: refetchChurn,
+  } = useQuery({
     queryKey: ["admin-subscriptions-churn"],
     queryFn: () => adminSubscriptionsService.getChurnRate(3),
     enabled: activeTab === "analytics",
@@ -142,6 +163,13 @@ export default function AdminAssinaturas() {
         </p>
       </div>
 
+      {statsError ? (
+        <AdminErrorState
+          title="Falha ao carregar as estatísticas de assinaturas"
+          description="Os números não foram carregados; nenhum valor zerado é exibido no lugar. Tente novamente."
+          onRetry={() => void refetchStats()}
+        />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <AdminStatsCard
           title="Total de Assinaturas"
@@ -175,6 +203,7 @@ export default function AdminAssinaturas() {
           loading={loadingStats}
         />
       </div>
+      )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
@@ -216,6 +245,16 @@ export default function AdminAssinaturas() {
             <CardContent className="pt-6">
               {isLoading ? (
                 <div className="text-center py-8">Carregando...</div>
+              ) : subscriptionsError ? (
+                <AdminErrorState
+                  title="Falha ao carregar as assinaturas"
+                  description="A lista não foi carregada; isso não significa que não há assinaturas. Tente novamente."
+                  onRetry={() => void refetchSubscriptions()}
+                />
+              ) : subscriptionsData && subscriptionsData.data.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Nenhuma assinatura encontrada para os filtros atuais
+                </div>
               ) : (
                 <>
                   <Table>
@@ -269,7 +308,15 @@ export default function AdminAssinaturas() {
         <TabsContent value="expiring">
           <Card>
             <CardContent className="pt-6">
-              {expiringSubscriptions && expiringSubscriptions.length > 0 ? (
+              {loadingExpiring ? (
+                <div className="text-center py-8">Carregando...</div>
+              ) : expiringError ? (
+                <AdminErrorState
+                  title="Falha ao carregar assinaturas expirando"
+                  description="A lista de vencimentos não foi carregada; isso não significa que nenhuma assinatura está expirando. Tente novamente."
+                  onRetry={() => void refetchExpiring()}
+                />
+              ) : expiringSubscriptions && expiringSubscriptions.length > 0 ? (
                 <div className="space-y-4">
                   {expiringSubscriptions.map((sub: ExpiringSubscriptionItem) => (
                     <div key={sub.id} className="border rounded-lg p-4">
@@ -307,10 +354,21 @@ export default function AdminAssinaturas() {
             <Card>
               <CardContent className="pt-6">
                 <h3 className="font-semibold mb-4">Taxa de Cancelamento (Churn)</h3>
+                {loadingChurn ? (
+                  <div className="text-center py-8">Carregando...</div>
+                ) : churnError ? (
+                  <AdminErrorState
+                    title="Falha ao carregar o churn"
+                    description="A taxa de cancelamento não foi carregada; nenhum valor zerado é exibido no lugar. Tente novamente."
+                    onRetry={() => void refetchChurn()}
+                  />
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <p className="text-sm text-muted-foreground">Churn Rate</p>
-                    <p className="text-2xl font-bold">{churnData?.churnRate.toFixed(2)}%</p>
+                    <p className="text-2xl font-bold">
+                      {churnData ? `${churnData.churnRate.toFixed(2)}%` : "—"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Total de Assinaturas</p>
@@ -323,6 +381,7 @@ export default function AdminAssinaturas() {
                     </p>
                   </div>
                 </div>
+                )}
               </CardContent>
             </Card>
 
@@ -330,6 +389,17 @@ export default function AdminAssinaturas() {
               <CardContent className="pt-6">
                 <h3 className="font-semibold mb-4">Distribuição por Plano</h3>
                 <div className="space-y-2">
+                  {statsError ? (
+                    <p className="text-sm text-muted-foreground">
+                      Distribuição indisponível: as estatísticas falharam ao carregar.
+                    </p>
+                  ) : loadingStats ? (
+                    <p className="text-sm text-muted-foreground">Carregando...</p>
+                  ) : stats && Object.keys(stats.byPlan).length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      Nenhuma assinatura registrada.
+                    </p>
+                  ) : null}
                   {stats?.byPlan &&
                     Object.entries(stats.byPlan).map(([plan, count]) => (
                       <div key={plan} className="flex items-center justify-between">

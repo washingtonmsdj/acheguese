@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ClassifiedShortRoute - Rota curta de compartilhamento
  *
  * Resolve classificado pela URL curta:
@@ -26,14 +26,16 @@ export default function ClassifiedShortRoute() {
     getActiveMessagingProviderIds().includes("classifieds");
 
   const [resolution, setResolution] = useState<{
-    status: 'loading' | 'found' | 'not-found';
+    status: 'loading' | 'found' | 'not-found' | 'error';
     classifiedId?: string;
   }>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     async function resolve() {
       if (!publicId) {
-        setResolution({ status: 'not-found' });
+        if (!cancelled) setResolution({ status: 'not-found' });
         return;
       }
 
@@ -42,26 +44,58 @@ export default function ClassifiedShortRoute() {
 
         if (!result) {
           logger.warn('[ClassifiedShortRoute] Classificado não encontrado:', publicId);
-          setResolution({ status: 'not-found' });
+          if (!cancelled) setResolution({ status: 'not-found' });
           return;
         }
 
         logger.info('[ClassifiedShortRoute] Classificado resolvido pelo public_id:', publicId);
-        setResolution({
-          status: 'found',
-          classifiedId: result.id,
-        });
+        if (!cancelled) {
+          setResolution({
+            status: 'found',
+            classifiedId: result.id,
+          });
+        }
       } catch (error) {
+        // Onda 289B: erro de leitura nao e 404 — estado proprio com retry.
         logger.error('[ClassifiedShortRoute] Erro ao resolver:', error);
-        setResolution({ status: 'not-found' });
+        if (!cancelled) setResolution({ status: 'error' });
       }
     }
 
     resolve();
-  }, [publicId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [publicId, attempt]);
 
   if (resolution.status === 'loading') {
     return <PassivePageFallback />;
+  }
+
+  if (resolution.status === 'error') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background px-4">
+        <div className="max-w-md text-center">
+          <p className="text-lg font-semibold text-foreground">
+            Não foi possível carregar este classificado
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Houve uma falha ao consultar o anúncio. Isso não significa que ele
+            deixou de existir.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setResolution({ status: 'loading' });
+              setAttempt((value) => value + 1);
+            }}
+            className="mt-4 inline-block text-sm text-primary underline"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (resolution.status === 'not-found') {

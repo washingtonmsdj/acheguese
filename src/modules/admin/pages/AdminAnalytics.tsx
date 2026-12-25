@@ -87,7 +87,7 @@ export default function AdminAnalytics() {
     () =>
       Object.entries(overview?.trends ?? {}) as Array<[
         string,
-        { value: number; direction: TrendDirection },
+        { value: number | null; direction: TrendDirection },
       ]>,
     [overview?.trends],
   );
@@ -244,7 +244,7 @@ export default function AdminAnalytics() {
                     </span>
                   </div>
                   <span className="text-sm text-muted-foreground">
-                    {trend.value}% ({trend.direction})
+                    {trend.value === null ? "N/A" : `${trend.value}%`} ({trend.direction})
                   </span>
                 </div>
               );

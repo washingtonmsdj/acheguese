@@ -21,7 +21,7 @@ const COMMUNITY_ROUTE = "/ba/salvador/pituba/comunidade/feed";
  */
 function isCommunityModuleActive(): boolean {
   const registry = readFileSync(
-    resolve(process.cwd(), "src/app/config/productModuleRegistry.ts"),
+    resolve(process.cwd(), "src/shared/config/productModuleRegistry.ts"),
     "utf8",
   );
   const match = registry.match(/community:\s*\{\s*status:\s*"(\w+)"/);

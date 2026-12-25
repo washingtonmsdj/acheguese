@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -16,22 +16,33 @@ export default function BusinessSettingsPage() {
   } = useActiveBusinessDashboardContext();
   const publicUrl = business.status === "active" ? resolvedPublicUrl : null;
   const status = getBusinessStatusPresentation(business.status);
-  const [copying, setCopying] = useState(false);
+  // O pendente tem dono: cópia iniciada na empresa A não trava o botão da B.
+  const [copyingOwner, setCopyingOwner] = useState<{
+    businessId: string;
+  } | null>(null);
+  const copying = copyingOwner?.businessId === businessId;
+  const currentBusinessIdRef = useRef(businessId);
+  currentBusinessIdRef.current = businessId;
 
   async function copyPublicLink() {
     if (!publicUrl || copying) return;
-    setCopying(true);
+    const pending = { businessId };
+    setCopyingOwner(pending);
     try {
       await navigator.clipboard.writeText(
         new URL(publicUrl, window.location.origin).href,
       );
-      toast.success("Link público copiado.");
+      if (currentBusinessIdRef.current === pending.businessId) {
+        toast.success("Link público copiado.");
+      }
     } catch {
-      toast.error(
-        "Não foi possível copiar. Selecione o link para copiá-lo manualmente.",
-      );
+      if (currentBusinessIdRef.current === pending.businessId) {
+        toast.error(
+          "Não foi possível copiar. Selecione o link para copiá-lo manualmente.",
+        );
+      }
     } finally {
-      setCopying(false);
+      setCopyingOwner((current) => (current === pending ? null : current));
     }
   }
 
@@ -78,11 +89,15 @@ export default function BusinessSettingsPage() {
         </div>
       </section>
 
-      {business.profile_id ? (
-        <section className="business-management-panel" aria-label="Equipe e acessos">
+      <section className="business-management-panel" aria-label="Equipe e acessos">
+        {business.profile_id ? (
           <ProfileMembersManager profileId={business.profile_id} profileType="business" />
-        </section>
-      ) : null}
+        ) : (
+          <p className="biz-hint">
+            Ainda não dá para convidar pessoas: esta empresa não tem um perfil vinculado.
+          </p>
+        )}
+      </section>
       <BusinessSettingsRiskAction />
     </div>
   );

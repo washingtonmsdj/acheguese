@@ -51,6 +51,7 @@ import {
   isStructuredDeliveryDestinationReady,
   normalizeFulfillmentMode,
   requiresDeliveryDestination,
+  resolveCheckoutOpeningGate,
   resolveCheckoutPaymentOptions,
   type CheckoutPaymentOption,
   type GastronomyFulfillmentMode,
@@ -1417,6 +1418,15 @@ function PaymentSection({
           </p>
         </>
       ) : null}
+      {options.length === 0 ? (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+        >
+          Este estabelecimento não configurou formas de pagamento aceitas.
+          O pedido não pode ser concluído até a loja corrigir isso.
+        </p>
+      ) : null}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {options.map((option) => (
           <ChoiceButton
@@ -1914,7 +1924,7 @@ export default function GastronomyCheckoutSurface({
 
   useEffect(() => {
     if (!paymentOptions.some((option) => option.value === paymentMethod)) {
-      setPaymentMethod(paymentOptions[0]?.value ?? "pix");
+      setPaymentMethod(paymentOptions[0]?.value ?? "");
     }
   }, [paymentMethod, paymentOptions]);
 
@@ -1948,7 +1958,9 @@ export default function GastronomyCheckoutSurface({
     setShowDestinationEditor,
   ]);
 
+  const openingGate = resolveCheckoutOpeningGate(business);
   const isSubmitDisabled = isCheckoutSubmitDisabled({
+    openingState: openingGate.state,
     hasCart,
     minimumOrderReached,
     isSubmitting,
@@ -1959,6 +1971,7 @@ export default function GastronomyCheckoutSurface({
     hasDeliveryDestination: Boolean(effectiveDestination),
     structuredDeliveryReady: structuredAddressReady,
     cashChangeValid: isCashChangeForValid({ paymentMethod, cashChangeFor, total: checkoutCart.total }),
+    hasPaymentOption: paymentOptions.length > 0,
   });
   const profileName =
     activeProfile?.displayName || activeProfile?.name || "Perfil ativo";
@@ -2102,6 +2115,12 @@ export default function GastronomyCheckoutSurface({
     setStage("review");
   };
   const handleSubmit = async () => {
+    // Recheca na confirmacao: a loja pode fechar durante a revisao.
+    const gateNow = resolveCheckoutOpeningGate(business);
+    if (!gateNow.canOrder) {
+      toast.error(gateNow.message ?? "Loja fechada agora.");
+      return;
+    }
     if (isSubmitDisabled) return;
     try {
       const order = await checkout({
@@ -2319,6 +2338,12 @@ export default function GastronomyCheckoutSurface({
               />
             </div>
           ) : (
+          <>
+          {openingGate.message ? (
+            <p role="alert" className="mt-5 rounded-xl border border-territory-border bg-territory-surface p-4 text-sm font-medium text-territory-ink">
+              {openingGate.message}
+            </p>
+          ) : null}
           <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
             <div className="space-y-4 sm:space-y-5">
               <AddressSection
@@ -2383,6 +2408,7 @@ export default function GastronomyCheckoutSurface({
               onContactStore={() => navigate(appUrls.messages)}
             />
           </div>
+          </>
           )}
           <p className="mt-6 text-center text-xs text-territory-muted">
             Pedido e pagamento serão registrados no fluxo oficial de Gastronomia.

@@ -5,6 +5,7 @@ import { ReviewsService } from "@/core/reviews/services/ReviewsService";
 import { SessionService } from "@/core/session/services/SessionService";
 import { logger } from "@/shared/utils/logger";
 import { sanitizeString } from "@/shared/utils/sanitization";
+import { canMessageLead, canQuoteLead } from "./professionalLeadNotificationGate";
 import type {
   CreateProfessionalLeadQuoteInput,
   ProfessionalLeadDetails,
@@ -25,6 +26,8 @@ export interface ServiceResult<T> {
   success: boolean;
   data?: T;
   error?: string;
+  /** Escrita ok, mas efeito secundário (aviso) não confirmado. */
+  warning?: string;
 }
 
 interface QueryError {
@@ -295,6 +298,10 @@ export class ProfessionalLeadService {
         throw new Error("Voce nao participa deste orcamento");
       }
 
+      if (!canMessageLead(lead.status)) {
+        throw new Error("Este orcamento foi encerrado e nao aceita novas mensagens");
+      }
+
       const { data, error } = await professionalLeadDb
         .from<ProfessionalLeadMessageRecord>("professional_lead_messages")
         .insert({
@@ -315,9 +322,17 @@ export class ProfessionalLeadService {
         payload: { sender_role: senderRole },
       });
 
-      await ProfessionalNotificationBrokerService.notifyLeadMessage(data.id);
+      const notified = await ProfessionalNotificationBrokerService.notifyLeadMessage(data.id);
 
-      return { success: true, data };
+      // Mensagem gravada: falhar aqui induziria reenvio duplicado. Sucesso
+      // com warning honesto em vez de perda silenciosa do aviso.
+      return notified === null
+        ? {
+            success: true,
+            data,
+            warning: "Mensagem enviada, mas nao foi possivel confirmar o aviso a outra pessoa.",
+          }
+        : { success: true, data };
     } catch (error) {
       logger.error("[ProfessionalLeadService] sendMessage failed:", error);
       return {
@@ -345,6 +360,18 @@ export class ProfessionalLeadService {
         throw new Error("Valor da proposta invalido");
       }
 
+      const leadResult = await this.getLeadWithOwner(input.leadId);
+      if (!leadResult.success || !leadResult.data) {
+        throw new Error(leadResult.error || "Orcamento nao encontrado");
+      }
+      const owner = getJoinedProfessional(leadResult.data);
+      if (firstProfileUserId(owner?.profiles ?? null) !== user.id) {
+        throw new Error("Apenas o profissional deste orcamento pode enviar proposta");
+      }
+      if (!canQuoteLead(leadResult.data.status)) {
+        throw new Error("Este orcamento nao esta mais aceitando propostas");
+      }
+
       const { data, error } = await professionalLeadDb
         .from<ProfessionalLeadQuoteRecord>("professional_lead_quotes")
         .insert({
@@ -368,9 +395,15 @@ export class ProfessionalLeadService {
         payload: { amount_cents: Math.round(input.amountCents) },
       });
 
-      await ProfessionalNotificationBrokerService.notifyLeadQuote(data.id);
+      const notified = await ProfessionalNotificationBrokerService.notifyLeadQuote(data.id);
 
-      return { success: true, data };
+      return notified === null
+        ? {
+            success: true,
+            data,
+            warning: "Proposta enviada, mas nao foi possivel confirmar o aviso ao cliente.",
+          }
+        : { success: true, data };
     } catch (error) {
       logger.error("[ProfessionalLeadService] createQuote failed:", error);
       return {

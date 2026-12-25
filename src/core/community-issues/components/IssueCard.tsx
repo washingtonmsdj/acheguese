@@ -15,16 +15,24 @@ import { cn } from "@/shared/utils/cn";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { ISSUE_CATEGORY_LABELS, ISSUE_STATUS_LABELS } from "../config/issueConfig";
 import { useIssueSupport } from "../hooks/useIssueSupport";
+import { IssueReportDialog } from "./IssueReportDialog";
 import type { CommunityIssuePublic } from "../domain/types";
 
 interface IssueCardProps {
   issue: CommunityIssuePublic;
-  onReport?: (issueId: string) => void;
 }
 
-export function IssueCard({ issue, onReport }: IssueCardProps) {
-  const { canSupport, isSupporting, supportCount, toggleSupport, isPending } =
-    useIssueSupport(issue.id, issue.support_count);
+export function IssueCard({ issue }: IssueCardProps) {
+  const [reportOpen, setReportOpen] = useState(false);
+  const {
+    canSupport,
+    isSupporting,
+    isSupportStateUnknown,
+    retrySupportState,
+    supportCount,
+    toggleSupport,
+    isPending,
+  } = useIssueSupport(issue.id, issue.support_count);
   const categoryLabel = getRecordValue(ISSUE_CATEGORY_LABELS, issue.category) ?? issue.category;
   const statusLabel = getRecordValue(ISSUE_STATUS_LABELS, issue.status) ?? issue.status;
 
@@ -83,27 +91,54 @@ export function IssueCard({ issue, onReport }: IssueCardProps) {
           size="sm"
           className="text-xs gap-1"
           onClick={() => toggleSupport()}
-          disabled={!canSupport || isPending}
-          aria-label={isSupporting ? "Remover apoio" : "Apoiar este problema"}
-          aria-pressed={isSupporting}
+          disabled={!canSupport || isPending || isSupportStateUnknown}
+          aria-label={
+            isSupportStateUnknown
+              ? "Apoio indisponível no momento"
+              : isSupporting
+                ? "Remover apoio"
+                : "Apoiar este problema"
+          }
+          aria-pressed={isSupportStateUnknown ? undefined : isSupporting}
         >
           <ThumbsUp className="h-3 w-3" />
           {supportCount} apoios
         </Button>
 
-        {onReport && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-xs gap-1 text-muted-foreground ml-auto"
-            onClick={() => onReport(issue.id)}
-            aria-label="Reportar abuso"
-          >
-            <Flag className="h-3 w-3" />
-            Reportar
-          </Button>
-        )}
+        {isSupportStateUnknown ? (
+          <span className="flex items-center gap-2" role="alert">
+            <span className="text-xs text-destructive">
+              Não foi possível verificar seu apoio.
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={retrySupportState}
+            >
+              Tentar novamente
+            </Button>
+          </span>
+        ) : null}
+
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs gap-1 text-muted-foreground ml-auto"
+          onClick={() => setReportOpen(true)}
+          aria-label="Reportar abuso"
+        >
+          <Flag className="h-3 w-3" />
+          Reportar
+        </Button>
       </div>
+
+      <IssueReportDialog
+        issueId={issue.id}
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+      />
     </article>
   );
 }

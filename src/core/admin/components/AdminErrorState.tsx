@@ -22,6 +22,7 @@ export function AdminErrorState({
 }: AdminErrorStateProps) {
   return (
     <div
+      role="alert"
       className={cn(
         "rounded-2xl border border-red-500/30 bg-red-500/5 p-6 text-red-900 dark:text-red-100",
         className,

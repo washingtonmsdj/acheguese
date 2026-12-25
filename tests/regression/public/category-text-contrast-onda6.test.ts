@@ -203,14 +203,9 @@ describe("onda 6 — token de texto por categoria", () => {
     }
   });
 
-  it("SSOT contentCategories usa -text em chip e text, e o badge segue solido", () => {
-    const ssot = readFileSync("src/shared/design-system/contentCategories.ts", "utf8");
-    for (const name of CATEGORIES) {
-      expect(ssot).toContain(`text-category-${name}-text`);
-      expect(ssot).toContain(`bg-category-${name} text-category-${name}-foreground`);
-    }
-    expect(ssot).not.toMatch(new RegExp(`text-category-(${CATEGORIES.join("|")})["/\\s]`));
-  });
+  // contentCategories.ts era órfão (zero importador) e foi aposentado na
+  // onda 285B lote 6; tokens vivos seguem travados em index.css/tailwind
+  // pelos testes acima e pela varredura abaixo.
 
   it("nenhum arquivo do app usa text-category-<nome> puro como texto", () => {
     const offenders: string[] = [];

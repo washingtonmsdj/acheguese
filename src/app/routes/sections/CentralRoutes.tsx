@@ -3,7 +3,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import { BrandMark } from "@/app/components/navigation/PublicBrandHeader";
 import { getActiveBusinessManagementNavigation } from "@/app/config/businessManagementSurfaceScope";
 import { getActiveBusinessVerticalKeys } from "@/app/config/businessVerticalScope";
-import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
+import { isProductModuleEnabled } from "@/shared/config/lifecycleRegistry";
 import { getActiveMessagingProviderIds } from "@/app/config/messagingProviderScope";
 import { getActiveTerritoryNavigationModeIds } from "@/app/config/territoryNavigationScope";
 

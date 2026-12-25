@@ -1,4 +1,4 @@
-import { CATEGORY_CONFIGS } from "@/modules/business/config/categoryFilters";
+import { CATEGORY_CONFIGS } from "@/core/business/config/categoryFilters";
 import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
 import "@/core/community-feed/styles/communityIdentity.css";
 import "./BusinessCategoryPicker.css";

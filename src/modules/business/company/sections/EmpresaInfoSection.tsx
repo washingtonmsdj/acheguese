@@ -12,6 +12,10 @@ import {
   HoursCard,
   PaymentCard,
 } from '../components/info';
+import {
+  getEmpresaServiceModeCaption,
+  resolveEmpresaServiceModes,
+} from './empresaServiceModes';
 import type { EmpresaInfoSectionProps } from './types';
 
 export function EmpresaInfoSection({
@@ -30,23 +34,8 @@ export function EmpresaInfoSection({
   onRoute,
   navigate,
 }: EmpresaInfoSectionProps) {
-  const serviceModes =
-    business.modos_atendimento && business.modos_atendimento.length > 0
-      ? business.modos_atendimento
-      : ['presencial'];
-  const getServiceModeCaption = (mode: string) => {
-    switch (mode) {
-      case 'delivery':
-        return 'Taxa e prazo sob consulta';
-      case 'retirada':
-        return 'Retire no local';
-      case 'consumo_local':
-        return 'Ambiente climatizado';
-      case 'presencial':
-      default:
-        return 'Atendimento presencial';
-    }
-  };
+  // Só modo provado do catálogo; ausência é declarada, nunca presencial.
+  const serviceModes = resolveEmpresaServiceModes(business.modos_atendimento);
 
   const content = (
     <div
@@ -83,6 +72,11 @@ export function EmpresaInfoSection({
                 <h2 className="text-base font-semibold text-territory-on-image">Formas de atendimento</h2>
               </div>
               <div className="space-y-2">
+                {serviceModes.length === 0 ? (
+                  <p className="text-[0.92rem] text-territory-on-image/52">
+                    Formas de atendimento não informadas.
+                  </p>
+                ) : null}
                 {serviceModes.slice(0, 3).map((mode) => {
                   const Icon = getServiceModeIcon(mode);
                   if (!Icon) return null;
@@ -94,7 +88,7 @@ export function EmpresaInfoSection({
                       <Icon className="h-[18px] w-[18px] shrink-0" />
                       <div className="min-w-0">
                         <p className="text-[0.92rem] font-medium">{getServiceModeLabel(mode)}</p>
-                        <p className="truncate text-[11px] text-territory-on-image/52">{getServiceModeCaption(mode)}</p>
+                        <p className="truncate text-[11px] text-territory-on-image/52">{getEmpresaServiceModeCaption(mode)}</p>
                       </div>
                     </div>
                   );

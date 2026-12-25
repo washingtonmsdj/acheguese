@@ -25,7 +25,10 @@ export type AvailabilityStatus =
   | 'taken'
   | 'invalid'
   | 'reserved'
-  | 'cooldown_blocked';
+  | 'cooldown_blocked'
+  // Falha de infraestrutura ao verificar: NÃO é 'taken' nem 'available'.
+  // Quem consome não pode ler erro como ocupado nem como livre.
+  | 'error';
 
 export interface AvailabilityResult {
   status: AvailabilityStatus;

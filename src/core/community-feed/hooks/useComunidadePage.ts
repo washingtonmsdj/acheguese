@@ -142,23 +142,27 @@ export function useComunidadePage(territoryFilter: TerritoryFilter) {
   });
   const [deletePostId, setDeletePostId] = useState<string | null>(null);
 
-  const { setTagFilter, immediateFilters, setLocationScope } =
-    useCommunityFilters();
-  const { likePost, savePost, sharePost, deletePost, isDeleting } =
-    usePostActions();
-  const { reportPostAsync } = useModeration();
   const { activeProfile: sessionProfile } = useSessionContext();
   const { effectiveProfile } = useMultiProfileContext();
   const profile = toCommunityActorProfile(effectiveProfile ?? sessionProfile);
+  // Filtros persistidos são do perfil ativo: trocar de conta/perfil não
+  // herda escopo/tag gravados pela conta anterior neste navegador.
+  const { setTagFilter, immediateFilters, setLocationScope } =
+    useCommunityFilters(profile?.id ?? null);
+  const { likePost, savePost, sharePost, deletePost, isDeleting } =
+    usePostActions();
+  const { reportPostAsync } = useModeration();
 
   // Integração com fundação geográfica
   const communityLocation = useCommunityLocation();
 
   const postId = searchParams.get("post");
-  const { data: postData, isLoading: isLoadingPost } = usePostById(
-    postId,
-    territoryFilter,
-  );
+  const {
+    data: postData,
+    isLoading: isLoadingPost,
+    isError: isPostError,
+    refetch: refetchPost,
+  } = usePostById(postId, territoryFilter);
   const openPostDetail = useCallback(
     (nextPostId: string) => {
       setSearchParams((previous) => {
@@ -253,7 +257,25 @@ export function useComunidadePage(territoryFilter: TerritoryFilter) {
   );
 
   const handleTagClick = useCallback(
-    (tag: string) => setTagFilter(tag),
+    (tag: string) => {
+      setTagFilter(tag);
+      // Tag clicada no detalhe: fecha o detalhe para o filtro
+      // aplicado ficar visível no feed (antes só persistia e nada mudava).
+      setSearchParams(
+        (previous) => {
+          if (!previous.has("post")) return previous;
+          const next = new URLSearchParams(previous);
+          next.delete("post");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams, setTagFilter],
+  );
+
+  const handleClearTagFilter = useCallback(
+    () => setTagFilter(null),
     [setTagFilter],
   );
 
@@ -332,6 +354,10 @@ export function useComunidadePage(territoryFilter: TerritoryFilter) {
     postId,
     postData,
     isLoadingPost,
+    // Erro != post inexistente (onda 288B): sem isto o detalhe sumia
+    // em falha como se o post nao existisse/fosse invisivel.
+    isPostError,
+    refetchPost,
     modalState,
     immediateFilters,
     likePost,
@@ -343,6 +369,7 @@ export function useComunidadePage(territoryFilter: TerritoryFilter) {
     handleClosePostDetail,
     handleCommentClick,
     handleTagClick,
+    handleClearTagFilter,
     handleReportPost,
     handleSubmitPostReport,
     handleDeletePost,

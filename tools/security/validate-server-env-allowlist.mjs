@@ -19,6 +19,12 @@
 // 4. Leitura dinamica Deno.env.get(variavel) so nos sites aprovados
 //    (definicoes dos helpers e o seletor genderKey do tryon).
 // 5. VITE_* e process.env sao proibidos em Edge Function (browser/Node).
+// 6. Enumeracao fail-closed de todo acesso a env: literal com aspas,
+//    crase sem interpolacao ou chave minuscula conta como leitura e
+//    precisa estar na allowlist; argumento nao-literal (concatenacao,
+//    interpolacao, expressao), Deno.env.toObject()/set/delete, alias
+//    `const env = Deno.env` e arquivo .js/.mjs/.cjs/.tsx com leitura
+//    reprovam nomeados — nada passa por nao casar o padrao antigo.
 //
 // Uso: node tools/security/validate-server-env-allowlist.mjs [raizDoRepo]
 
@@ -97,19 +103,72 @@ const DYNAMIC_LITERAL_KEYS = [
   "TRYON_REPLICATE_HUMAN_IMAGE_NEUTRAL_URL",
 ];
 
-const READ_LITERAL =
-  /(?:Deno\.env\.(?:get|has)|getRequiredEnv|envOrDefault)\(\s*['"]([A-Z][A-Z0-9_]*)['"]/g;
-const READ_DYNAMIC = /Deno\.env\.(?:get|has)\(\s*([A-Za-z_$][\w$]*)\s*\)/g;
+// Todo acesso a Deno.env, com espacos/quebras entre tokens: o metodo
+// decide o veredito, nao o formato que o autor escolheu escrever.
+const ENV_ACCESS = /\bDeno\s*\.\s*env\b(?:\s*\.\s*([A-Za-z_$][\w$]*))?/g;
+const HELPER_CALL = /\b(getRequiredEnv|envOrDefault)\s*\(/g;
+const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs", ".cjs"];
 
-function listTsFiles(dir) {
+// Classifica o primeiro argumento a partir do indice logo apos "(":
+// literal simples (aspas ou crase sem interpolacao) seguido de ")" ou
+// "," vira chave; identificador sozinho vira leitura dinamica; qualquer
+// outra forma (concatenacao, interpolacao, expressao) e dinamica tambem.
+function classifyEnvArgument(content, start) {
+  let i = start;
+  while (i < content.length && /\s/.test(content[i])) i += 1;
+  const quote = content[i];
+  if (quote === "'" || quote === '"' || quote === "`") {
+    const end = content.indexOf(quote, i + 1);
+    if (end === -1) return { dynamic: true };
+    const literal = content.slice(i + 1, end);
+    if (
+      literal.includes("\\") ||
+      literal.includes("\n") ||
+      literal.includes("${")
+    ) {
+      return { dynamic: true };
+    }
+    let j = end + 1;
+    while (j < content.length && /\s/.test(content[j])) j += 1;
+    if (content[j] === ")" || content[j] === ",") return { key: literal };
+    return { dynamic: true };
+  }
+  const identifier = /^[A-Za-z_$][\w$]*/.exec(content.slice(i));
+  if (identifier) {
+    let j = i + identifier[0].length;
+    while (j < content.length && /\s/.test(content[j])) j += 1;
+    if (content[j] === ")") return { identifier: identifier[0] };
+  }
+  return { dynamic: true };
+}
+
+function listSourceFiles(dir, root, violations) {
   const out = [];
-  for (const entry of readdirSync(dir)) {
+  let entries;
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    violations.push(
+      `${relative(root, dir).split("\\").join("/")}: diretorio de Edge Functions nao legivel`,
+    );
+    return out;
+  }
+  for (const entry of entries) {
     const path = join(dir, entry);
-    if (statSync(path).isDirectory()) {
+    let stat;
+    try {
+      stat = statSync(path);
+    } catch {
+      violations.push(
+        `${relative(root, path).split("\\").join("/")}: arquivo nao legivel em supabase/functions`,
+      );
+      continue;
+    }
+    if (stat.isDirectory()) {
       if (entry !== "__tests__" && entry !== "node_modules") {
-        out.push(...listTsFiles(path));
+        out.push(...listSourceFiles(path, root, violations));
       }
-    } else if (entry.endsWith(".ts")) {
+    } else if (SOURCE_EXTENSIONS.some((ext) => entry.endsWith(ext))) {
       out.push(path);
     }
   }
@@ -120,22 +179,78 @@ export function collectServerEnvReads(root) {
   const used = new Map(); // chave -> Set<arquivo>
   const violations = [];
   const functionsDir = join(root, "supabase", "functions");
-  for (const file of listTsFiles(functionsDir)) {
-    const rel = relative(root, file).split("\\").join("/");
-    const content = readFileSync(file, "utf8");
-    for (const match of content.matchAll(READ_LITERAL)) {
-      const key = match[1];
-      if (!used.has(key)) used.set(key, new Set());
-      used.get(key).add(rel);
+  const recordKey = (key, rel) => {
+    if (!used.has(key)) used.set(key, new Set());
+    used.get(key).add(rel);
+  };
+  const classifyCall = (content, argStart, rel, label) => {
+    const arg = classifyEnvArgument(content, argStart);
+    if (arg.key !== undefined) {
+      recordKey(arg.key, rel);
+    } else if (
+      arg.identifier &&
+      label === "Deno.env.get" &&
+      APPROVED_DYNAMIC_SITES.has(`${rel}:${arg.identifier}`)
+    ) {
+      // Site aprovado: helper/seletor, literais conferidos a parte.
+    } else if (arg.identifier) {
+      violations.push(
+        `${rel}: leitura dinamica Deno.env.get(${arg.identifier}) fora dos sites aprovados`,
+      );
+    } else {
+      violations.push(
+        `${rel}: leitura dinamica ${label}(...) com argumento nao-literal fora dos sites aprovados`,
+      );
     }
-    for (const match of content.matchAll(READ_DYNAMIC)) {
-      if (!APPROVED_DYNAMIC_SITES.has(`${rel}:${match[1]}`)) {
+  };
+  for (const file of listSourceFiles(functionsDir, root, violations)) {
+    const rel = relative(root, file).split("\\").join("/");
+    let content;
+    try {
+      content = readFileSync(file, "utf8");
+    } catch {
+      violations.push(`${rel}: arquivo nao legivel em supabase/functions`);
+      continue;
+    }
+    for (const match of content.matchAll(ENV_ACCESS)) {
+      const method = match[1];
+      if (method === "get" || method === "has") {
+        const openParen = /^\s*\(/.exec(
+          content.slice(match.index + match[0].length),
+        );
+        if (!openParen) {
+          violations.push(
+            `${rel}: Deno.env.${method} sem chamada direta (alias fora da allowlist)`,
+          );
+          continue;
+        }
+        classifyCall(
+          content,
+          match.index + match[0].length + openParen[0].length,
+          rel,
+          "Deno.env.get",
+        );
+      } else if (method === undefined) {
         violations.push(
-          `${rel}: leitura dinamica Deno.env.get(${match[1]}) fora dos sites aprovados`,
+          `${rel}: Deno.env sem metodo get/has (alias ou dump fora da allowlist)`,
+        );
+      } else {
+        violations.push(
+          `${rel}: Deno.env.${method} proibido em Edge Function (fora da allowlist server)`,
         );
       }
     }
-    if (/\bprocess\.env\b/.test(content)) {
+    for (const match of content.matchAll(HELPER_CALL)) {
+      // Definicao do helper nao e leitura: `function getRequiredEnv(`.
+      if (/function\s*$/.test(content.slice(0, match.index))) continue;
+      classifyCall(
+        content,
+        match.index + match[0].length,
+        rel,
+        match[1],
+      );
+    }
+    if (/\bprocess\s*\.\s*env\b/.test(content)) {
       violations.push(`${rel}: process.env proibido em Edge Function`);
     }
   }
@@ -175,9 +290,17 @@ export function validateServerEnvAllowlist(root) {
     }
   }
 
-  const checklist = readFileSync(
+  const readOrViolation = (path, label) => {
+    try {
+      return readFileSync(path, "utf8");
+    } catch {
+      violations.push(`${label}: arquivo nao legivel (gate sem a fonte)`);
+      return "";
+    }
+  };
+  const checklist = readOrViolation(
     join(root, "docs", "09-reference", "EDGE_FUNCTION_SECRETS.md"),
-    "utf8",
+    "docs/09-reference/EDGE_FUNCTION_SECRETS.md",
   );
   // Palavra inteira: BASE_URL nao pode passar so porque
   // MOBILITY_ROUTING_BASE_URL consta no checklist.
@@ -189,7 +312,7 @@ export function validateServerEnvAllowlist(root) {
   const templates = [".env.example", ".env.local.example"].map((name) => ({
     name,
     keys: new Set(
-      [...readFileSync(join(root, name), "utf8").matchAll(
+      [...readOrViolation(join(root, name), name).matchAll(
         /^([A-Z][A-Z0-9_]*)=/gm,
       )].map((m) => m[1]),
     ),

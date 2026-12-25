@@ -12,7 +12,7 @@
 
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { RideReportsService } from "@/core/mobility/services/runtime";
 import type {
   RideReport,
@@ -51,6 +51,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { resolveAdminReportsState } from "./adminReportsPassageirosState";
+import { matchesRideReportSearch } from "./AdminReportsPassageiros.search";
 
 const REPORT_TYPE_LABELS: Record<string, string> = {
   safety_concern: "Seguranca",
@@ -106,7 +108,13 @@ export default function AdminReportsPassageiros() {
   const [adminNotes, setAdminNotes] = useState("");
 
   // Buscar reports
-  const { data: reports = [], isLoading } = useQuery({
+  const {
+    data: reports = [],
+    isLoading,
+    isError: reportsIsError,
+    error: reportsError,
+    refetch: refetchReports,
+  } = useQuery({
     queryKey: ["admin-ride-reports", statusFilter, severityFilter],
     queryFn: async () => {
       const filters: Record<string, unknown> = {};
@@ -119,7 +127,13 @@ export default function AdminReportsPassageiros() {
   });
 
   // Buscar estatisticas
-  const { data: stats } = useQuery({
+  const {
+    data: stats,
+    isLoading: statsIsLoading,
+    isError: statsIsError,
+    error: statsError,
+    refetch: refetchStats,
+  } = useQuery({
     queryKey: ["admin-ride-reports-stats"],
     queryFn: () => RideReportsService.getReportStats(),
     enabled: canModerate && !isChecking,
@@ -152,7 +166,7 @@ export default function AdminReportsPassageiros() {
   };
 
   const handleUpdateStatus = (status: ReportStatus) => {
-    if (!selectedReport) return;
+    if (!selectedReport || updateReportMutation.isPending) return;
     updateReportMutation.mutate({
       reportId: selectedReport.id,
       updates: {
@@ -164,14 +178,24 @@ export default function AdminReportsPassageiros() {
   };
 
   // Filtrar por busca
-  const filteredReports = reports.filter((report) => {
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    return (
-      report.title.toLowerCase().includes(query) ||
-      report.description.toLowerCase().includes(query) ||
-      report.id.toLowerCase().includes(query)
-    );
+  const filteredReports = reports.filter((report) =>
+    matchesRideReportSearch(
+      report,
+      REPORT_TYPE_LABELS[report.report_type],
+      searchQuery,
+    ),
+  );
+
+  // Erro != vazio (onda296a): sem isto, falha de leitura afirmava
+  // "Nenhum report encontrado" e as estatisticas sumiam sem aviso.
+  const reportsState = resolveAdminReportsState({
+    reportsLoading: isLoading,
+    reportsError: reportsIsError,
+    filteredCount: filteredReports.length,
+    hasReports: reports.length > 0,
+    statsLoading: statsIsLoading,
+    statsError: statsIsError,
+    hasStats: stats !== undefined,
   });
 
   if (isChecking) {
@@ -205,6 +229,30 @@ export default function AdminReportsPassageiros() {
       </div>
 
       {/* Estatisticas */}
+      {reportsState.stats === "error" && (
+        <Card>
+          <CardContent className="py-8 text-center space-y-3">
+            <AlertTriangle className="h-10 w-10 text-destructive mx-auto" />
+            <p className="text-muted-foreground">
+              Nao foi possivel carregar as estatisticas dos reports.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {getFriendlyErrorMessage(statsError, "Tente novamente.")}
+            </p>
+            <Button variant="outline" onClick={() => void refetchStats()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {reportsState.statsStaleError && (
+        <p className="text-sm text-destructive">
+          Estatisticas desatualizadas: a atualizacao falhou.{" "}
+          <button type="button" className="underline" onClick={() => void refetchStats()}>
+            Tentar novamente
+          </button>
+        </p>
+      )}
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <Card>
@@ -325,13 +373,37 @@ export default function AdminReportsPassageiros() {
       </Card>
 
       {/* Lista de Reports */}
-      {isLoading ? (
+      {reportsState.listStaleError && (
+        <p className="text-sm text-destructive">
+          Lista desatualizada: a atualizacao falhou.{" "}
+          <button type="button" className="underline" onClick={() => void refetchReports()}>
+            Tentar novamente
+          </button>
+        </p>
+      )}
+      {reportsState.list === "loading" ? (
         <div className="space-y-4">
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
         </div>
-      ) : filteredReports.length === 0 ? (
+      ) : reportsState.list === "error" ? (
+        <Card>
+          <CardContent className="py-12 text-center space-y-3">
+            <AlertTriangle className="h-12 w-12 text-destructive mx-auto" />
+            <p className="text-muted-foreground">
+              Nao foi possivel carregar os reports. A fila nao esta vazia
+              comprovada — a leitura falhou.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {getFriendlyErrorMessage(reportsError, "Tente novamente.")}
+            </p>
+            <Button variant="outline" onClick={() => void refetchReports()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
+      ) : reportsState.list === "empty" ? (
         <Card>
           <CardContent className="py-12 text-center">
             <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -451,17 +523,17 @@ export default function AdminReportsPassageiros() {
 
           <DialogFooter className="gap-2">
             {selectedReport?.status === "pending" && (
-              <Button onClick={() => handleUpdateStatus("under_review")} variant="default">
+              <Button onClick={() => handleUpdateStatus("under_review")} variant="default" disabled={updateReportMutation.isPending}>
                 Iniciar Analise
               </Button>
             )}
             {selectedReport?.status === "under_review" && (
               <>
-                <Button onClick={() => handleUpdateStatus("resolved")} variant="default">
+                <Button onClick={() => handleUpdateStatus("resolved")} variant="default" disabled={updateReportMutation.isPending}>
                   <CheckCircle2 className="h-4 w-4 mr-2" />
                   Resolver
                 </Button>
-                <Button onClick={() => handleUpdateStatus("dismissed")} variant="outline">
+                <Button onClick={() => handleUpdateStatus("dismissed")} variant="outline" disabled={updateReportMutation.isPending}>
                   <XCircle className="h-4 w-4 mr-2" />
                   Descartar
                 </Button>

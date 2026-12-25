@@ -122,7 +122,7 @@ export function InfoStep(props: InfoStepProps) {
       </div>
 
       <div className="space-y-2">
-        <label className="text-sm font-semibold text-foreground">Categoria</label>
+        <label className="text-sm font-semibold text-foreground">Categoria *</label>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {formCategories.map((cat) => (
             <button
@@ -139,9 +139,12 @@ export function InfoStep(props: InfoStepProps) {
             </button>
           ))}
         </div>
+        {errors.categoria && (
+          <p className="text-xs text-destructive">{errors.categoria}</p>
+        )}
       </div>
 
-      <FormField label="Quantidade de vagas" optional>
+      <FormField label="Quantidade de vagas" optional error={errors.vagasQtd}>
         <div className="relative">
           <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -149,7 +152,7 @@ export function InfoStep(props: InfoStepProps) {
             placeholder="Ex: 3"
             value={vagasQtd}
             onChange={(e) => setVagasQtd(e.target.value)}
-            className="pl-10 h-12 text-sm rounded-xl"
+            className={cn("pl-10 h-12 text-sm rounded-xl", errors.vagasQtd && "border-destructive")}
             min={1}
           />
         </div>

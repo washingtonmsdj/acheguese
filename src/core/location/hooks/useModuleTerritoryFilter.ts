@@ -36,6 +36,9 @@ export interface ModuleTerritoryFilterResult {
   location: Location | null;
   centerCoords: { latitude: number; longitude: number } | null;
   isLoading: boolean;
+  /** Erro de resolucao territorial relevante; com erro, ids=[] e scope="none" (fail-closed). */
+  error: Error | null;
+  refetch: () => void;
 }
 
 interface SelectedTerritoryCandidate {
@@ -162,7 +165,12 @@ export function useModuleTerritoryFilter({
   const hasResolvedRouteLocation =
     routeLocation.ids.length > 0 && !isFallbackRouteResolved;
 
-  const { data: filterLocation, isLoading: isFilterLoading } = useQuery({
+  const {
+    data: filterLocation,
+    isLoading: isFilterLoading,
+    error: filterError,
+    refetch: refetchFilter,
+  } = useQuery({
     queryKey: ["module-territory-filter", "filter", effectiveFilterPath],
     queryFn: async () => {
       if (!effectiveFilterPath) return null;
@@ -176,7 +184,12 @@ export function useModuleTerritoryFilter({
     `${TERRITORY_CONFIG.launch.state}/${TERRITORY_CONFIG.launch.city}`,
   );
 
-  const { data: fallbackLocation, isLoading: isFallbackLoading } = useQuery({
+  const {
+    data: fallbackLocation,
+    isLoading: isFallbackLoading,
+    error: fallbackError,
+    refetch: refetchFallback,
+  } = useQuery({
     queryKey: ["module-territory-filter", "fallback", fallbackPath],
     queryFn: () => createLocationRepository().findByPath(fallbackPath),
     enabled: !hasResolvedRouteLocation,
@@ -309,6 +322,8 @@ export function useModuleTerritoryFilter({
   const {
     data: canonicalSelectedLocation,
     isLoading: isCanonicalSelectedLoading,
+    error: canonicalSelectedError,
+    refetch: refetchCanonicalSelected,
   } = useQuery({
     queryKey: [
       "module-territory-filter",
@@ -351,6 +366,8 @@ export function useModuleTerritoryFilter({
   const {
     data: descendantIds = normalizedSelected.ids,
     isLoading: isDescendantsLoading,
+    error: descendantsError,
+    refetch: refetchDescendants,
   } = useQuery({
     queryKey: [
       "module-territory-filter",
@@ -366,9 +383,19 @@ export function useModuleTerritoryFilter({
         include_self: true,
         page_size: 500,
       });
-      return result.locations.length > 0
-        ? result.locations.map((location) => location.id)
-        : normalizedSelected.ids;
+      // include_self: resposta vazia/malformada ou truncada na pagina nao e
+      // "sem descendentes" — degradar p/ exact match apresentaria lista
+      // incompleta como real. Fail-closed.
+      if (
+        !Array.isArray(result.locations) ||
+        result.locations.length === 0 ||
+        result.locations.some((location) => !isValidUUID(location.id)) ||
+        (typeof result.total_count === "number" &&
+          result.total_count > result.locations.length)
+      ) {
+        throw new Error("Resposta invalida ao expandir territorio");
+      }
+      return result.locations.map((location) => location.id);
     },
     enabled:
       hasCanonicalLocationId &&
@@ -377,10 +404,25 @@ export function useModuleTerritoryFilter({
     staleTime: 10 * 60 * 1000,
   });
 
-  const resolvedLocationIds =
+  // Erro relevante = query habilitada cujo resultado decide o territorio.
+  // Fallback so importa se ele foi o selecionado; filtro so importa quando
+  // nao ha rota resolvida (condicao de enabled). Erro nunca degrada em
+  // silencio para outro territorio/exact match: scope "none" + error exposto.
+  const descendantsEnabled =
     hasCanonicalLocationId &&
     !isAwaitingCanonicalSelected &&
-    !isPublicTerritoryFallbackLocation(normalizedSelected.location)
+    !isPublicTerritoryFallbackLocation(normalizedSelected.location);
+  const error =
+    (effectiveFilterPath && !hasResolvedRouteLocation ? filterError : null) ??
+    (canonicalSelectedPath ? canonicalSelectedError : null) ??
+    (descendantsEnabled ? descendantsError : null) ??
+    (normalizedSelected.source === "fallback" && !hasResolvedRouteLocation
+      ? fallbackError
+      : null);
+
+  const resolvedLocationIds = error
+    ? []
+    : descendantsEnabled
       ? descendantIds
       : normalizedSelected.ids;
   const safeResolvedLocationIds = resolvedLocationIds.filter((id) =>
@@ -400,6 +442,13 @@ export function useModuleTerritoryFilter({
     displayLabel: normalizedSelected.label,
     location: normalizedSelected.location,
     centerCoords: normalizedSelected.centerCoords,
+    error: error instanceof Error ? error : error ? new Error(String(error)) : null,
+    refetch: () => {
+      if (effectiveFilterPath && !hasResolvedRouteLocation) void refetchFilter();
+      if (!hasResolvedRouteLocation) void refetchFallback();
+      if (canonicalSelectedPath) void refetchCanonicalSelected();
+      if (descendantsEnabled) void refetchDescendants();
+    },
     isLoading:
       isFilterLoading ||
       isFallbackLoading ||

@@ -147,7 +147,6 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
         // p/ businessIdentity.read em core/business; baseline 28 -> 24.
         "src/core/landing/services/LandingFeaturedService.ts": 4,
         "src/core/landing/services/landing.queries.ts": 1,
-        "src/core/maps/services/MapLayerRuntimeService.ts": 1,
         "src/core/profiles/services/profile.external-data.queries.ts": 3,
         // Mobility pausado.
         "src/core/mobility/services/MotoboyAuthorizationService.ts": 4,
@@ -308,6 +307,8 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
     }
     const allowed = new Set([
       "BusinessNotFoundError",
+      // Onda 325A: tipo de erro (nao leitor) p/ ID malformado fail-closed.
+      "BusinessInvalidIdError",
       // Onda 21 (pos-fusao): legadas getBusinesses/getRecentBusinesses
       // removidas (19A na pilha) e fora do inventario 19 -> 17, com
       // teto zero no teste acima; getBusinessProfile ja tinha saido na
@@ -427,7 +428,6 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
       "src/core/business/services/BusinessUrlService.ts": 3,
       "src/core/business/services/business.queries.ts": 4,
       "src/core/education/services/education.queries.ts": 1,
-      "src/core/maps/services/MapGastronomyLayerRuntimeService.ts": 1,
     });
   });
 });

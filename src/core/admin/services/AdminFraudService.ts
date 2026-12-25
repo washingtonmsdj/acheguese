@@ -63,21 +63,20 @@ export interface FraudStats {
 
 export class AdminFraudService {
   static async getAlerts(limit = 50): Promise<AdminFraudAlertRow[]> {
-    try {
-      const { data, error } = await db
-        .from<FraudAlertReadRow>("fraud_alerts")
-        .select(
-          "id, ride_id, driver_profile_id, status, severity, fraud_type, description, evidence, created_at",
-        )
-        .order("created_at", { ascending: false })
-        .limit(limit);
+    // Erro de leitura NAO e fila limpa: devolver [] fazia o painel afirmar
+    // "Nenhum alerta de fraude / Sistema funcionando normalmente" sem ler nada.
+    const { data, error } = await db
+      .from<FraudAlertReadRow>("fraud_alerts")
+      .select(
+        "id, ride_id, driver_profile_id, status, severity, fraud_type, description, evidence, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(limit);
 
-      if (error) throw error;
-      return data ?? [];
-    } catch (error) {
-      logger.error("AdminFraudService.getAlerts", error as Error, { limit });
-      return [];
-    }
+    if (error) throw error;
+    if (!Array.isArray(data))
+      throw new Error("Resposta invalida ao carregar alertas de fraude.");
+    return data;
   }
 
   static async getRideSummaries(
@@ -107,28 +106,30 @@ export class AdminFraudService {
   }
 
   static async getStats(): Promise<FraudStats> {
-    try {
-      const [{ count: total }, { count: pending }, { count: critical }] = await Promise.all([
-        db.from<FraudAlert>("fraud_alerts").select("id", { count: "exact", head: true }),
-        db
-          .from<FraudAlert>("fraud_alerts")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "pending"),
-        db
-          .from<FraudAlert>("fraud_alerts")
-          .select("id", { count: "exact", head: true })
-          .eq("severity", "critical"),
-      ]);
+    // Cada count carrega seu proprio error: ignorar o campo transformava
+    // falha de leitura em total/pendentes/criticos = 0 (fraude zerada falsa).
+    const results = await Promise.all([
+      db.from<FraudAlert>("fraud_alerts").select("id", { count: "exact", head: true }),
+      db
+        .from<FraudAlert>("fraud_alerts")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
+      db
+        .from<FraudAlert>("fraud_alerts")
+        .select("id", { count: "exact", head: true })
+        .eq("severity", "critical"),
+    ]);
 
-      return {
-        total: total ?? 0,
-        pending: pending ?? 0,
-        critical: critical ?? 0,
-      };
-    } catch (error) {
-      logger.error("AdminFraudService.getStats", error as Error);
-      return { total: 0, pending: 0, critical: 0 };
-    }
+    const counts = results.map(({ count, error }) => {
+      if (error) throw error;
+      if (typeof count !== "number" || !Number.isInteger(count) || count < 0)
+        throw new Error("Contagem invalida de alertas de fraude.");
+      return count;
+    });
+    const [total, pending, critical] = counts as [number, number, number];
+    if (pending > total || critical > total)
+      throw new Error("Contagem inconsistente de alertas de fraude.");
+    return { total, pending, critical };
   }
 
   static async updateAlertStatus(

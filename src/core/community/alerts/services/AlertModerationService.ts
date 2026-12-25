@@ -7,12 +7,17 @@ import {
 } from "../alertReportWriteGate";
 
 class AlertModerationServiceClass {
+  /**
+   * Desfechos honestos (onda 291B): `true` = denúncia gravada;
+   * `false` = já existia denúncia deste usuário para o alerta
+   * (23505, idempotente); qualquer outro erro — payload inválido,
+   * rede, RLS — rejeita. Erro nunca vira `false` silencioso.
+   */
   async reportAlert(payload: CreateAlertReportPayload): Promise<boolean> {
     try {
-      // Onda 23: portão de escrita — forma julgada no app antes do
-      // insert (id UUID, motivo do conjunto fechado); dado sujo cai
-      // no catch e volta false sem chamar o insert. A elegibilidade
-      // segue no banco (comentário abaixo).
+      // Portão de escrita — forma julgada no app antes do insert
+      // (id UUID, motivo do conjunto fechado); dado sujo rejeita sem
+      // chamar o insert. A elegibilidade segue no banco (abaixo).
       const alertId = assertValidAlertReportId(payload.alert_id);
       const reason = assertValidAlertReportReason(payload.reason);
       // The database derives reporter identity, validates local eligibility,
@@ -32,7 +37,7 @@ class AlertModerationServiceClass {
       return true;
     } catch (error) {
       logger.error("AlertModerationService.reportAlert", error);
-      return false;
+      throw error;
     }
   }
 }

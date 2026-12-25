@@ -111,6 +111,11 @@ export class SessionService {
   // initPromise resolve após o INITIAL_SESSION ser processado
   private static initResolve: (() => void) | null = null;
   private static initError: Error | null = null;
+  // Bootstrap pendente até a carga do evento Auth MAIS RECENTE liquidá-lo.
+  // Um INITIAL_SESSION superado (ex.: TOKEN_REFRESHED antes da carga rodar)
+  // é descartado como stale; quem liquida o init é a carga que o substituiu,
+  // com o sucesso/erro dela — nunca um promise pendente para sempre.
+  private static initPending = false;
   private static initPromise: Promise<void> = new Promise(
     (resolve) => { SessionService.initResolve = resolve; }
   );
@@ -154,6 +159,13 @@ export class SessionService {
     SessionService.initResolve = null;
   }
 
+  private static settleInit(error: Error | null): void {
+    if (!SessionService.initPending) return;
+    SessionService.initPending = false;
+    SessionService.initError = error;
+    SessionService.resolveInit();
+  }
+
   // ── cleanup ────────────────────────────────────────────────────────────────
   /**
    * Limpa a subscription do auth listener.
@@ -171,6 +183,7 @@ export class SessionService {
     SessionService.currentSession = null;
     SessionService.currentSessionPromise = null;
     SessionService.initialized = false;
+    SessionService.initPending = false;
     SessionService.resetInitPromise();
   }
 
@@ -201,6 +214,7 @@ export class SessionService {
   static initialize(): void {
     if (SessionService.initialized) return;
     SessionService.resetInitPromise();
+    SessionService.initPending = true;
     SessionService.initialized = true;
 
     // Armazena a subscription do Supabase para cleanup.
@@ -215,21 +229,22 @@ export class SessionService {
       if (event === "SIGNED_OUT") {
         SessionService.cancelPendingLoads();
         SessionService.currentSessionPromise = null;
-        SessionService.initError = null;
         SessionService.clearStoredActiveProfileId();
         SessionState.clear();
         CacheManager.clearAll();
-        SessionService.resolveInit();
+        SessionService.settleInit(null);
         return;
       }
-
-      const isInitEvent = event === "INITIAL_SESSION";
 
       if (
         event === "INITIAL_SESSION" ||
         event === "SIGNED_IN" ||
         event === "TOKEN_REFRESHED" ||
-        event === "USER_UPDATED"
+        event === "USER_UPDATED" ||
+        // Durante o bootstrap, qualquer evento com sessão (ex.:
+        // PASSWORD_RECOVERY) é a autoridade mais recente: sua carga liquida
+        // o init em vez de deixá-lo pendente atrás de um INITIAL stale.
+        SessionService.initPending
       ) {
         // Um evento Auth mais novo invalida tanto resultados de perfil em voo
         // quanto tarefas de sessão ainda enfileiradas por um evento anterior.
@@ -255,25 +270,25 @@ export class SessionService {
                     SessionService.loadFromSession(session)
                       .then(() => {
                         if (
-                          isInitEvent &&
                           eventVersion === SessionService.authEventVersion &&
                           SessionService.ownsSession(session)
                         ) {
+                          // Carga fresca do evento mais recente também
+                          // reabilita um bootstrap que falhou antes.
                           SessionService.initError = null;
-                          SessionService.resolveInit();
+                          SessionService.settleInit(null);
                         }
                       })
                       .catch((error: unknown) => {
                         if (
-                          isInitEvent &&
                           eventVersion === SessionService.authEventVersion &&
                           SessionService.ownsSession(session)
                         ) {
-                          SessionService.initError =
+                          SessionService.settleInit(
                             error instanceof Error
                               ? error
-                              : new Error(String(error));
-                          SessionService.resolveInit();
+                              : new Error(String(error)),
+                          );
                         }
                       })
                       .finally(resolve);
@@ -282,11 +297,8 @@ export class SessionService {
             );
         } else {
           SessionState.setState({ user: null, activeProfile: null, profiles: [] });
-          // INITIAL_SESSION sem sessão = não logado, libera o init.
-          if (isInitEvent) {
-            SessionService.initError = null;
-            SessionService.resolveInit();
-          }
+          // Evento mais recente sem sessão = não logado, libera o init.
+          SessionService.settleInit(null);
         }
       }
     });
@@ -387,11 +399,24 @@ export class SessionService {
     const requestVersion = SessionService.authEventVersion;
     const sessionPromise = (async () => {
       try {
-        const { data } = await supabase.auth.getSession();
+        const { data, error } = await supabase.auth.getSession();
         if (requestVersion !== SessionService.authEventVersion) {
           return SessionService.currentSession;
         }
+        // `getSession` sem sessão armazenada resolve com `error: null`; um
+        // `error` aqui é falha real da autoridade (ex.: refresh do token
+        // expirado falhou). Erro não é vazio: propagar para a operação falhar
+        // fechada, sem fabricar logout nem sucesso de refresh/switch.
+        if (error) throw error;
         SessionService.currentSession = data.session ?? null;
+        if (!SessionService.currentSession) {
+          // Autoridade afirmou "sem sessão": qualquer projeção publicada é
+          // obsoleta e não pode continuar exibindo um usuário fantasma.
+          SessionService.cancelPendingLoads();
+          SessionService.clearStoredActiveProfileId();
+          SessionState.clear();
+          CacheManager.clearAll();
+        }
         return SessionService.currentSession;
       } catch (error) {
         // Em dev (StrictMode/múltiplos listeners), o GoTrue pode disputar o lock
@@ -430,25 +455,28 @@ export class SessionService {
   // ── getCurrentUser ─────────────────────────────────────────────────────────
   /**
    * Lê o usuário da sessão local (localStorage).
-   * Usado por AuthService e leitores de identidade autenticada. Não bloqueia.
+   * Usado por AuthService e leitores de identidade autenticada.
+   *
+   * Contrato: `null` significa somente "autoridade afirmou que não há
+   * sessão" (deslogado confirmado). Falha ao ler/renovar a sessão propaga
+   * como erro — nunca vira deslogado, senão mutações e telas de segurança
+   * (MFA, Empresas, Conta) tratam indisponibilidade transitória como
+   * logout/vazio. Chamador de UI que não pode bloquear deve capturar o
+   * erro explicitamente no seu ponto de uso.
    */
   static async getCurrentUser(): Promise<User | null> {
-    try {
-      const cachedUser = SessionState.getState().user;
-      if (cachedUser) return cachedUser;
+    const cachedUser = SessionState.getState().user;
+    if (cachedUser) return cachedUser;
 
-      const session = await SessionService.getCurrentSession();
-      if (!session?.user) return null;
-      const u = session.user;
-      return {
-        id: u.id,
-        email: u.email!,
-        emailConfirmed: !!u.email_confirmed_at,
-        createdAt: u.created_at,
-      };
-    } catch {
-      return null;
-    }
+    const session = await SessionService.getCurrentSession();
+    if (!session?.user) return null;
+    const u = session.user;
+    return {
+      id: u.id,
+      email: u.email!,
+      emailConfirmed: !!u.email_confirmed_at,
+      createdAt: u.created_at,
+    };
   }
 
   // ── getActiveProfile ───────────────────────────────────────────────────────

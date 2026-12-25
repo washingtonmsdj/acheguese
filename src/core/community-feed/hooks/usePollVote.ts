@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PostsFacade } from "@/core/posts/services"; // ✅ SSOT v2.0
@@ -8,6 +8,7 @@ import { communityFeedQueryKeys } from "@/core/feed";
 import {
   resolvePollExpiry,
   resolvePollResults,
+  resolvePollVoteGate,
   sanitizeVoteCount,
 } from "@/shared/utils/pollMath";
 /**
@@ -25,6 +26,8 @@ interface PollState {
   poll: Poll;
   isVoting: boolean;
   hasVoted: boolean;
+  /** Opções já votadas por este perfil (múltipla escolha: várias). */
+  selectedOptionIds: string[];
 }
 
 interface VoteMutationResult {
@@ -39,25 +42,76 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
 
   // Percentuais sempre derivados dos votos saneados (nunca do valor cru):
   // NaN/negativo/fracionário viram 0 e o total efetivo é max(total, soma).
-  const initialResults = resolvePollResults(
-    initialPoll.options,
-    initialPoll.total_votes,
-  );
-  const initialPollWithPercentages = {
-    ...initialPoll,
-    total_votes: initialResults.totalVotes,
-    options: initialResults.options.map(({ option, votes, percentage }) => ({
-      ...option,
-      votes,
-      percentage,
-    })),
+  const normalizePoll = (poll: Poll): Poll => {
+    const results = resolvePollResults(poll.options, poll.total_votes);
+    return {
+      ...poll,
+      total_votes: results.totalVotes,
+      options: results.options.map(({ option, votes, percentage }) => ({
+        ...option,
+        votes,
+        percentage,
+      })),
+    };
   };
 
   const [state, setState] = useState<PollState>({
-    poll: initialPollWithPercentages,
+    poll: normalizePoll(initialPoll),
     isVoting: false,
     hasVoted: initialPoll.user_voted,
+    selectedOptionIds: initialPoll.user_vote_option_id
+      ? [initialPoll.user_vote_option_id]
+      : [],
   });
+
+  // O PollCard é reutilizado sem `key` (detalhe do post): sem sincronizar,
+  // abrir outro post mostrava a enquete anterior (pergunta/votos/"já votou")
+  // e o voto miraria o pollId novo com a tela velha; refetch da mesma
+  // enquete também nunca refletia. Sincroniza a prop nova, mas nunca
+  // desfaz voto local confirmado com prop atrasada (user_voted=false ou
+  // total menor) nem atropela voto em voo.
+  const propSignature = JSON.stringify([
+    pollId,
+    initialPoll.question,
+    initialPoll.total_votes,
+    initialPoll.expires_at,
+    initialPoll.ends_at ?? null,
+    initialPoll.user_voted,
+    initialPoll.user_vote_option_id ?? null,
+    initialPoll.options.map((o) => [o.id, o.text, o.votes]),
+  ]);
+  const syncedSignatureRef = useRef(propSignature);
+  const syncedPollIdRef = useRef(pollId);
+
+  useEffect(() => {
+    if (syncedSignatureRef.current === propSignature) return;
+    if (state.isVoting && syncedPollIdRef.current === pollId) return;
+    syncedSignatureRef.current = propSignature;
+    const samePoll = syncedPollIdRef.current === pollId;
+    syncedPollIdRef.current = pollId;
+    setState((prev) => {
+      if (
+        samePoll
+        && prev.hasVoted
+        && (!initialPoll.user_voted
+          || normalizePoll(initialPoll).total_votes < prev.poll.total_votes)
+      ) {
+        return prev;
+      }
+      return {
+        poll: normalizePoll(initialPoll),
+        isVoting: false,
+        hasVoted: initialPoll.user_voted,
+        selectedOptionIds: samePoll
+          ? prev.selectedOptionIds
+          : initialPoll.user_vote_option_id
+            ? [initialPoll.user_vote_option_id]
+            : [],
+      };
+    });
+    // normalizePoll/initialPoll são derivados da assinatura acima.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propSignature, pollId, state.isVoting]);
 
   /**
    * Mutation para registrar voto (apenas uma vez)
@@ -116,10 +170,13 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
           })),
           total_votes: results.totalVotes,
           user_voted: true,
-          user_vote_option_id: optionId,
+          user_vote_option_id: state.selectedOptionIds[0] ?? optionId,
         },
         isVoting: true,
         hasVoted: true,
+        selectedOptionIds: state.selectedOptionIds.includes(optionId)
+          ? state.selectedOptionIds
+          : [...state.selectedOptionIds, optionId],
       });
 
       return { previousState };
@@ -139,9 +196,12 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
           })),
           total_votes: results.totalVotes,
           user_voted: true,
-          user_vote_option_id: data.optionId, // Manter opção votada
+          user_vote_option_id: prev.selectedOptionIds[0] ?? data.optionId,
         },
         isVoting: false,
+        selectedOptionIds: prev.selectedOptionIds.includes(data.optionId)
+          ? prev.selectedOptionIds
+          : [...prev.selectedOptionIds, data.optionId],
       }));
 
       // Invalidate cache do feed
@@ -175,24 +235,38 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
   const expiry = resolvePollExpiry(state.poll.expires_at, state.poll.ends_at);
 
   const vote = async (optionId: string) => {
-    // Prevenir voto duplo ou votação durante processamento
-    if (state.hasVoted || state.isVoting) {
-      toast({
-        title: "Você já votou",
-        description: "Não é possível votar mais de uma vez na mesma enquete.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Fail-closed: enquete encerrada (ou com data inválida) não aceita voto,
+    // Gate único (pollMath): múltipla escolha libera opções distintas,
+    // escolha única mantém um voto por perfil, encerrada é fail-closed —
     // mesmo se algum consumidor chamar vote() fora do PollCard.
-    if (expiry.expired) {
-      toast({
-        title: "Enquete encerrada",
-        description: "O prazo de votação desta enquete já terminou.",
-        variant: "destructive",
-      });
+    const gate = resolvePollVoteGate({
+      allowMultipleChoice: state.poll.allow_multiple_choice,
+      selectedOptionIds: state.selectedOptionIds,
+      optionId,
+      expired: expiry.expired,
+      isVoting: state.isVoting,
+    });
+    if (!gate.allowed) {
+      if (gate.reason === "expired") {
+        toast({
+          title: "Enquete encerrada",
+          description: "O prazo de votação desta enquete já terminou.",
+          variant: "destructive",
+        });
+      } else if (gate.reason === "already_voted_option") {
+        toast({
+          title: "Você já votou nesta opção",
+          description: state.poll.allow_multiple_choice
+            ? "Escolha outra opção para votar também nela."
+            : "Não é possível votar mais de uma vez na mesma enquete.",
+          variant: "destructive",
+        });
+      } else if (gate.reason === "already_voted_single_choice") {
+        toast({
+          title: "Você já votou",
+          description: "Não é possível votar mais de uma vez na mesma enquete.",
+          variant: "destructive",
+        });
+      }
       return;
     }
 
@@ -245,6 +319,8 @@ export function usePollVote({ pollId, initialPoll }: UsePollVoteProps) {
     poll: state.poll,
     isVoting: state.isVoting,
     hasVoted: state.hasVoted,
+    selectedOptionIds: state.selectedOptionIds,
+    allowMultipleChoice: state.poll.allow_multiple_choice,
     isExpired: isExpired(),
     timeRemaining: getTimeRemaining(),
     vote,

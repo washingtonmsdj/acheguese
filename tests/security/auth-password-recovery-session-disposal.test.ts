@@ -85,20 +85,23 @@ describe("password recovery session disposal", () => {
     const update = authService.indexOf("await supabase.auth.updateUser({", handler);
     const errorGuard = authService.indexOf("if (error) throw error;", update);
     const revoke = authService.indexOf(
-      "await AuthService.signOutOtherSessions();",
+      "await AuthService.revokeOtherSessionsAfterPasswordChange();",
       errorGuard,
     );
     const signOut = authService.indexOf("await AuthService.signOut();", revoke);
 
     expect(revoke).toBeGreaterThan(errorGuard);
     expect(signOut).toBeGreaterThan(revoke);
-    expect(authService).toContain('"RECOVERY_OTHER_SESSIONS_REVOKE_FAILED"');
+    // Codigo unico de sucesso parcial pos-troca de senha (conta e recuperacao).
+    expect(authService).toContain('"PASSWORD_CHANGED_SESSION_REVOKE_FAILED"');
     expect(authMessages).toContain(
-      'code === "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED"',
+      'code === "PASSWORD_CHANGED_SESSION_REVOKE_FAILED"',
     );
-    expect(recoveryPage).toContain("isRecoveryOtherSessionsRevokeError(error)");
+    expect(recoveryPage).toContain(
+      "isPasswordChangedSessionRevokeError(error)",
+    );
     expect(recoveryPage).toContain('setView("revoke-error")');
-    expect(recoveryPage).toContain("Outras sessões podem continuar abertas.");
+    expect(recoveryPage).toContain("Outras sessões podem seguir ativas.");
   });
 
   it("retries only temporary-session disposal and never repeats the password mutation", () => {

@@ -146,6 +146,57 @@ export interface MenuWithCategories extends Menu {
   })[];
 }
 
+/**
+ * Pedibilidade por categoria (SSOT cliente, fail-closed).
+ *
+ * Categoria inativa (`is_available !== true`) ou desconhecida (sem
+ * categoria provada) nao vende: o item some do cardapio publico/CTA,
+ * nao entra no carrinho e e barrado no recheck do checkout. Quem
+ * monta o menu (snapshot RPC, queries diretas) anexa a categoria ao
+ * item para esta decisao ser a mesma em menu, carrinho e checkout.
+ */
+export function isMenuCategoryOrderable(
+  category: Pick<MenuCategory, 'is_available'> | null | undefined,
+): boolean {
+  return category?.is_available === true;
+}
+
+export function orderableMenuCategories(
+  menu: MenuWithCategories | null | undefined,
+): MenuWithCategories['categories'] {
+  if (!menu) return [];
+  return menu.categories.filter((category) =>
+    isMenuCategoryOrderable(category),
+  );
+}
+
+export function isMenuItemOrderable(
+  item: Pick<MenuItemWithRelations, 'is_available' | 'category'>,
+  category?: Pick<MenuCategory, 'is_available'> | null,
+): boolean {
+  return (
+    item.is_available === true &&
+    isMenuCategoryOrderable(category ?? item.category)
+  );
+}
+
+/** Ids de itens pediveis (item ativo em categoria ativa) dos menus dados. */
+export function orderableMenuItemIds(
+  menus: readonly (MenuWithCategories | null | undefined)[],
+): Set<string> {
+  const ids = new Set<string>();
+  for (const menu of menus) {
+    for (const category of orderableMenuCategories(menu)) {
+      for (const item of category.items ?? []) {
+        if (item.is_available === true && item.category_id === category.id) {
+          ids.add(item.id);
+        }
+      }
+    }
+  }
+  return ids;
+}
+
 export interface PublicGastronomyFoodItem {
   id: string;
   business_data_id: string;

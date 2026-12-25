@@ -6,16 +6,17 @@ const brokerMock = vi.fn();
 vi.mock("@/integrations/supabase", () => ({
   supabase: {
     rpc: vi.fn(),
+    from: vi.fn(),
   },
 }));
 
 vi.mock("@/core/infrastructure/edge-functions/edgeFunctionBroker", () => ({
-  invokeNullableSupabaseBroker: (...args: unknown[]) => brokerMock(...args),
+  invokeSupabaseBroker: (...args: unknown[]) => brokerMock(...args),
 }));
 
 vi.mock("@/core/profiles/services/ProfileService", () => ({
   profileService: {
-    getProfilesByIds: vi.fn(async () => []),
+    getAccessibleProfilesByUserIds: vi.fn(async () => []),
   },
 }));
 
@@ -122,11 +123,19 @@ describe("AdminNotificationsService", () => {
     });
   });
 
-  it("returns safe fallback when RPC fails", async () => {
+  it("propagates RPC failure instead of returning zeroed fallback", async () => {
+    brokerMock.mockRejectedValueOnce(new Error("broker down"));
+
+    await expect(adminNotificationsService.getChannelStats()).rejects.toThrow(
+      "broker down",
+    );
+  });
+
+  it("rejects a null stats payload instead of returning zeros", async () => {
     brokerMock.mockResolvedValueOnce(null);
 
-    const result = await adminNotificationsService.getChannelStats();
-    expect(result.totalPushSubscriptions).toBe(0);
-    expect(result.emailFailed24h).toBe(0);
+    await expect(adminNotificationsService.getChannelStats()).rejects.toThrow(
+      /payload invalido/,
+    );
   });
 });

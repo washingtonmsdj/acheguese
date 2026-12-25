@@ -68,9 +68,50 @@ type PendingCommentReportRow = {
   status: string;
 };
 
-interface PendingPage<TItem> {
+export interface PendingPage<TItem> {
   items: TItem[];
   nextPage?: number;
+  /** Exact queue total from PostgREST count; null = unknown, never invented. */
+  total: number | null;
+  /**
+   * True when more items exist (or may exist) beyond the navigable offset
+   * ceiling. The queue must surface this instead of pretending it ended.
+   */
+  truncated: boolean;
+}
+
+/**
+ * Single judge for queue pagination honesty, shared by posts and comments:
+ * - known exact count drives nextPage/total;
+ * - missing count with a full page still probes the next offset instead of
+ *   silently freezing the queue at the first page;
+ * - hitting the offset ceiling with items left is truncation, not the end.
+ */
+function pendingPageMeta({
+  offset,
+  pageSize,
+  rowCount,
+  count,
+}: {
+  offset: number;
+  pageSize: number;
+  rowCount: number;
+  count: number | null | undefined;
+}): Pick<PendingPage<never>, "nextPage" | "total" | "truncated"> {
+  const total =
+    typeof count === "number" && Number.isFinite(count) && count >= 0
+      ? Math.trunc(count)
+      : null;
+  const nextOffset = offset + rowCount;
+  const hasMore =
+    total !== null ? nextOffset < total : rowCount === pageSize && rowCount > 0;
+  const withinCeiling =
+    nextOffset <= COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX;
+  return {
+    total,
+    truncated: hasMore && !withinCeiling,
+    nextPage: hasMore && withinCeiling ? nextOffset : undefined,
+  };
 }
 
 export type CommunityContentModerationDecision = "dismiss" | "hide" | "remove";
@@ -101,29 +142,41 @@ function boundedInteger(
   return Math.min(Math.max(Math.trunc(value), minimum), maximum);
 }
 
-function asReviewResult(value: unknown): CommunityContentReviewResult {
+function asReviewResult(
+  value: unknown,
+  expected: {
+    targetType: "post" | "comment";
+    targetId: string;
+    decision: CommunityContentModerationDecision;
+  },
+): CommunityContentReviewResult {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Resposta invalida da moderacao comunitaria.");
   }
 
+  // Ack exato: a RPC devolve o eco do pedido (tipo/alvo/decisao),
+  // affected_reports inteiro >= 0 e already_reviewed booleano. Qualquer
+  // divergencia e contrato quebrado — nunca sucesso sobre outro conteudo,
+  // outra decisao, nem contagem/flag inventadas a partir de tipo errado.
   const row = value as Record<string, unknown>;
   if (
-    (row.target_type !== "post" && row.target_type !== "comment") ||
-    (row.decision !== "dismiss" &&
-      row.decision !== "hide" &&
-      row.decision !== "remove") ||
-    typeof row.target_id !== "string"
+    row.target_type !== expected.targetType ||
+    row.target_id !== expected.targetId ||
+    row.decision !== expected.decision ||
+    typeof row.affected_reports !== "number" ||
+    !Number.isInteger(row.affected_reports) ||
+    row.affected_reports < 0 ||
+    typeof row.already_reviewed !== "boolean"
   ) {
     throw new Error("Contrato invalido da moderacao comunitaria.");
   }
 
   return {
-    targetType: row.target_type,
-    targetId: row.target_id,
-    decision: row.decision,
-    affectedReports:
-      typeof row.affected_reports === "number" ? row.affected_reports : 0,
-    alreadyReviewed: row.already_reviewed === true,
+    targetType: expected.targetType,
+    targetId: expected.targetId,
+    decision: expected.decision,
+    affectedReports: row.affected_reports,
+    alreadyReviewed: row.already_reviewed,
   };
 }
 
@@ -219,13 +272,32 @@ class CommunityContentModerationService {
     );
     if (error) throw error;
 
-    const row = (data?.[0] ?? null) as CommunityModerationStatsRow | null;
-    const pendingPosts = row?.pending_posts ?? 0;
-    const pendingComments = row?.pending_comments ?? 0;
-    const approvedReports = row?.approved_reports ?? 0;
-    const rejectedReports = row?.rejected_reports ?? 0;
-    const hiddenTotal = row?.hidden_content ?? 0;
-    const removedTotal = row?.removed_content ?? 0;
+    // Sem linha ou contador inválido não é "fila vazia": inventar 0
+    // afirmava ao moderador que não há nada pendente. Contrato quebrado
+    // propaga como erro (a tela mostra erro + retry, nunca zero falso).
+    const row = (Array.isArray(data) ? data[0] : null) as
+      | CommunityModerationStatsRow
+      | null
+      | undefined;
+    if (!row || typeof row !== "object") {
+      throw new Error("Contrato invalido das estatisticas de moderacao.");
+    }
+    const count = (value: number | null): number => {
+      if (
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 0
+      ) {
+        throw new Error("Contrato invalido das estatisticas de moderacao.");
+      }
+      return Math.trunc(value);
+    };
+    const pendingPosts = count(row.pending_posts);
+    const pendingComments = count(row.pending_comments);
+    const approvedReports = count(row.approved_reports);
+    const rejectedReports = count(row.rejected_reports);
+    const hiddenTotal = count(row.hidden_content);
+    const removedTotal = count(row.removed_content);
 
     const resolvedTotal = approvedReports + rejectedReports;
 
@@ -258,7 +330,8 @@ class CommunityContentModerationService {
     pageSize: number;
   }): Promise<PendingPage<PendingPost>> {
     if (offset > COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX) {
-      return { items: [] };
+      // Beyond the ceiling is truncation, not an empty queue.
+      return { items: [], total: null, truncated: true };
     }
 
     const boundedOffset = boundedInteger(
@@ -277,6 +350,9 @@ class CommunityContentModerationService {
       .select("*", { count: "exact" })
       .order("priority", { ascending: false })
       .order("latest_report_at", { ascending: false })
+      // Deterministic tiebreaker: offset pages must not repeat/skip rows
+      // that share priority and latest_report_at.
+      .order("id", { ascending: true })
       .range(boundedOffset, boundedOffset + boundedPageSize - 1);
 
     if (status) request = request.eq("status", status);
@@ -286,16 +362,15 @@ class CommunityContentModerationService {
     if (error) throw error;
 
     const rows = (data ?? []) as unknown as PendingPostReportRow[];
-    const nextOffset = boundedOffset + rows.length;
 
     return {
       items: rows.map(mapPendingPost),
-      nextPage:
-        count &&
-        nextOffset < count &&
-        nextOffset <= COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX
-          ? nextOffset
-          : undefined,
+      ...pendingPageMeta({
+        offset: boundedOffset,
+        pageSize: boundedPageSize,
+        rowCount: rows.length,
+        count,
+      }),
     };
   }
 
@@ -309,7 +384,8 @@ class CommunityContentModerationService {
     pageSize: number;
   }): Promise<PendingPage<PendingComment>> {
     if (offset > COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX) {
-      return { items: [] };
+      // Beyond the ceiling is truncation, not an empty queue.
+      return { items: [], total: null, truncated: true };
     }
 
     const boundedOffset = boundedInteger(
@@ -328,6 +404,9 @@ class CommunityContentModerationService {
       .select("*", { count: "exact" })
       .order("priority", { ascending: false })
       .order("latest_report_at", { ascending: false })
+      // Deterministic tiebreaker: offset pages must not repeat/skip rows
+      // that share priority and latest_report_at.
+      .order("id", { ascending: true })
       .range(boundedOffset, boundedOffset + boundedPageSize - 1);
 
     if (status) request = request.eq("status", status);
@@ -337,16 +416,15 @@ class CommunityContentModerationService {
     if (error) throw error;
 
     const rows = (data ?? []) as unknown as PendingCommentReportRow[];
-    const nextOffset = boundedOffset + rows.length;
 
     return {
       items: rows.map(mapPendingComment),
-      nextPage:
-        count &&
-        nextOffset < count &&
-        nextOffset <= COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX
-          ? nextOffset
-          : undefined,
+      ...pendingPageMeta({
+        offset: boundedOffset,
+        pageSize: boundedPageSize,
+        rowCount: rows.length,
+        count,
+      }),
     };
   }
 
@@ -372,7 +450,7 @@ class CommunityContentModerationService {
     );
 
     if (error) throw error;
-    return asReviewResult(data);
+    return asReviewResult(data, input);
   }
 }
 

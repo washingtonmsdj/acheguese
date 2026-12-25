@@ -5,7 +5,7 @@ import { extractErrorMessage, getErrorDetails } from "@/shared/utils/friendlyErr
 
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldPath, type FieldPathValue, type SetValueConfig } from "react-hook-form";
 import { zodV3FormResolver } from "@/shared/validation/zodV3FormResolver";
 import { MapPin } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { useSessionContext } from "@/core/session";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useBusinessEdit, useBusinessEditImageUpload } from "@/modules/business/hooks/useBusinessEdit";
 import { shouldHydrateBusinessEditForm } from "@/modules/business/utils/shouldHydrateBusinessEditForm";
+import { useCommaListText } from "@/modules/business/hooks/useCommaListText";
 import { updateBusinessSchema } from "@/shared/schemas/business/businessSchemas";
 import type {
   UpdateBusinessInput,
@@ -29,47 +30,18 @@ import { BusinessTile } from "@/core/business/components/BusinessTile";
 import { EDIT_STEP_PARAM } from "@/modules/business/dashboard/utils/pageCompleteness";
 import { useIdentitySaveLogger } from "@/core/public-identity/hooks/useIdentitySaveLogger";
 import { BusinessCoverageSettings } from "@/modules/business/components/coverage";
-import { CATEGORY_CONFIGS } from "@/modules/business/config/categoryFilters";
 import "./EditarEmpresaPage.css";
 import {
   evaluateBusinessSlugSafety,
   isBusinessSlugSafetyBypassAllowed,
 } from "@/core/public-identity/domain/businessSlugSafety";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
-import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
+import {
+  getBusinessCategoryLabel,
+  normalizeBusinessCategoryId,
+} from "@/shared/taxonomy/businessCategories";
 import { MEDIA_IMAGE_SOURCE_MIME_TYPES, MEDIA_PRESET_CLIENT_CONFIG } from "@/core/media/config/mediaPresets";
-
-function normalizeCategoryValue(rawCategory: unknown): BusinessCategory {
-  const value = String(rawCategory ?? "").trim().toLowerCase();
-  if ((value as BusinessCategory) in CATEGORY_CONFIGS) {
-    return value as BusinessCategory;
-  }
-
-  switch (value) {
-    case "alimentacao":
-    case "alimentação":
-      return "restaurante";
-    case "beleza":
-    case "beleza e estetica":
-    case "beleza e estética":
-      return "servicos";
-    case "construcao":
-    case "construção":
-      return "servicos";
-    case "educacao":
-    case "educação":
-      return "educacao";
-    case "saude":
-    case "saúde":
-      return "saude";
-    case "tecnologia":
-      return "servicos";
-    case "varejo":
-      return "mercado";
-    default:
-      return "outros";
-  }
-}
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 
 const EDIT_STEP_LABELS = ["Identidade", "Contato e local", "Apresentação"] as const;
 
@@ -101,9 +73,13 @@ export default function EditarEmpresaPage() {
     ++capaUploadSequenceRef.current;
   }, [businessId]);
 
-  // Estados para preview de imagens
+  // Estados para preview de imagens: guardam a referência canônica
+  // (storage://media-assets/…) que o formulário salva; a exibição resolve
+  // a fonte pública via SSOT, nunca usa a referência crua como src.
   const [logoPreview, setLogoPreview] = useState<string>("");
   const [capaPreview, setCapaPreview] = useState<string>("");
+  const logoPreviewSource = resolveMediaAssetSource(logoPreview) ?? "";
+  const capaPreviewSource = resolveMediaAssetSource(capaPreview) ?? "";
 
   const { updateBusiness, isLoading: saving } = useBusinessEdit({
     onSuccess: () => {
@@ -140,11 +116,36 @@ export default function EditarEmpresaPage() {
       formas_pagamento: [],
       especialidades: [],
       facilidades: [],
-      modos_atendimento: ["presencial"],
+      modos_atendimento: [],
     },
   });
 
+  // Todo setValue de campo precisa de shouldDirty: sem ele o RHF não
+  // atualiza isDirty e um refetch da mesma empresa re-hidrata o formulário,
+  // apagando a edição em andamento (shouldHydrateBusinessEditForm).
   const formDirty = form.formState.isDirty;
+
+  // Toda edição passa por aqui: setValue sem shouldDirty não marca o form
+  // como sujo e a re-hidratação abaixo sobrescreveria o que foi digitado.
+  const setField = <K extends FieldPath<UpdateBusinessInput>>(
+    name: K,
+    value: FieldPathValue<UpdateBusinessInput, K>,
+    options?: SetValueConfig,
+  ) => form.setValue(name, value, { shouldDirty: true, ...options });
+
+  // Especialidades/Facilidades: texto cru enquanto digita, parse no blur.
+  const especialidadesText = useCommaListText({
+    value: form.watch("especialidades"),
+    onCommit: (items) => setField("especialidades", items),
+    resetKey: businessId,
+  });
+  const facilidadesText = useCommaListText({
+    value: form.watch("facilidades"),
+    onCommit: (items) => setField("facilidades", items),
+    resetKey: businessId,
+  });
+  const hasUncommittedCommaText =
+    especialidadesText.hasUncommittedText || facilidadesText.hasUncommittedText;
 
   useEffect(() => {
     if (
@@ -153,7 +154,7 @@ export default function EditarEmpresaPage() {
         routeProfileId: businessId,
         loadedProfileId: business.profile_id,
         initializedProfileId: initializedBusinessProfileIdRef.current,
-        hasUnsavedFields: formDirty,
+        hasUnsavedFields: formDirty || hasUncommittedCommaText,
         hasUnsavedSlug: slug !== originalSlug,
         hasPendingUploads: pendingMediaUploadsRef.current > 0,
       })
@@ -163,7 +164,9 @@ export default function EditarEmpresaPage() {
     form.reset({
       name: business.name,
       description: business.description,
-      category: normalizeCategoryValue(business.category),
+      // SSOT da taxonomia: o normalizador local divergia (ex.: "gastronomia"
+      // e "Farmácia" viravam "outros") e salvar sobrescrevia a categoria real.
+      category: normalizeBusinessCategoryId(business.category),
       phone: business.phone || "",
       whatsapp: business.whatsapp || "",
       email: business.email || "",
@@ -178,7 +181,7 @@ export default function EditarEmpresaPage() {
       formas_pagamento: business.formas_pagamento || [],
       especialidades: business.especialidades || [],
       facilidades: business.facilidades || [],
-      modos_atendimento: business.modos_atendimento || ["presencial"],
+      modos_atendimento: business.modos_atendimento || [],
       latitude: business.address?.latitude,
       longitude: business.address?.longitude,
     });
@@ -191,7 +194,7 @@ export default function EditarEmpresaPage() {
     const businessSlug = business.slug ?? "";
     setSlug(businessSlug);
     setOriginalSlug(businessSlug);
-  }, [business, businessId, form, formDirty, slug, originalSlug]);
+  }, [business, businessId, form, formDirty, hasUncommittedCommaText, slug, originalSlug]);
 
   const handleNextStep1 = () => {
     form.trigger(["name", "description", "category"]).then((isValid) => {
@@ -200,7 +203,7 @@ export default function EditarEmpresaPage() {
   };
 
   const handleNextStep2 = () => {
-    form.trigger(["phone", "whatsapp", "email", "address"]).then((isValid) => {
+    form.trigger(["phone", "whatsapp", "email", "address", "latitude", "longitude", "modos_atendimento"]).then((isValid) => {
       if (isValid) setCurrentStep(3);
     });
   };
@@ -228,7 +231,7 @@ export default function EditarEmpresaPage() {
     try {
       const url = await uploadBusinessImage(file, "logos");
       if (uploadId !== logoUploadSequenceRef.current) return;
-      form.setValue("logo_url", url, { shouldDirty: true, shouldValidate: true });
+      setField("logo_url", url, { shouldValidate: true });
       setLogoPreview(url);
       toast.success("Logo enviado. Salve as alterações para publicá-lo.");
     } catch {
@@ -261,7 +264,7 @@ export default function EditarEmpresaPage() {
     try {
       const url = await uploadBusinessImage(file, "banners");
       if (uploadId !== capaUploadSequenceRef.current) return;
-      form.setValue("banner_url", url, { shouldDirty: true, shouldValidate: true });
+      setField("banner_url", url, { shouldValidate: true });
       setCapaPreview(url);
       toast.success("Capa enviada. Salve as alterações para publicá-la.");
     } catch {
@@ -270,6 +273,19 @@ export default function EditarEmpresaPage() {
       --pendingMediaUploadsRef.current;
       setPendingMediaUploads(pendingMediaUploadsRef.current);
     }
+  };
+
+  // Erro de validação nunca é silencioso: volta ao passo do primeiro campo
+  // inválido (o erro é renderizado junto ao campo) e avisa o gestor.
+  const handleInvalidSave = (errors: Record<string, unknown>) => {
+    const stepByField: Record<string, number> = {
+      name: 1, description: 1, category: 1, logo_url: 1,
+      phone: 2, whatsapp: 2, email: 2, address: 2,
+      latitude: 2, longitude: 2, modos_atendimento: 2,
+    };
+    const firstField = Object.keys(errors)[0];
+    setCurrentStep(stepByField[firstField] ?? 3);
+    toast.error("Revise os campos destacados antes de salvar.");
   };
 
   const doSave = form.handleSubmit(async (data) => {
@@ -313,13 +329,21 @@ export default function EditarEmpresaPage() {
       }
       throw error;
     }
-  });
+  }, handleInvalidSave);
 
-  const { triggerSave: handleSave, confirmProps: slugConfirmProps } = useBusinessSlugSaveGuard({
-    slug,
-    originalSlug,
-    onSave: () => doSave(),
-  });
+  const { triggerSave: triggerSlugGuardedSave, confirmProps: slugConfirmProps } =
+    useBusinessSlugSaveGuard({
+      slug,
+      originalSlug,
+      onSave: () => doSave(),
+    });
+
+  // Salvar sem blur (Enter/clique) não pode perder o texto cru das listas.
+  const handleSave = () => {
+    especialidadesText.commit();
+    facilidadesText.commit();
+    triggerSlugGuardedSave();
+  };
 
   // Helper to extract error messages
   const getErrors = (): Record<string, string> => {
@@ -345,16 +369,14 @@ export default function EditarEmpresaPage() {
             <>
               <BasicInfoStep
                 name={form.watch("name") || ""}
-                onNameChange={(value) => form.setValue("name", value)}
+                onNameChange={(value) => setField("name", value)}
                 description={form.watch("description") || ""}
-                onDescriptionChange={(value) =>
-                  form.setValue("description", value)
-                }
+                onDescriptionChange={(value) => setField("description", value)}
                 category={form.watch("category") || "outros"}
                 onCategoryChange={(value) =>
-                  form.setValue("category", value as BusinessCategory)
+                  setField("category", value as BusinessCategory)
                 }
-                logoPreview={logoPreview}
+                logoPreview={logoPreviewSource}
                 logoRef={logoRef}
                 onLogoChange={handleLogoChange}
                 uploading={uploading || pendingMediaUploads > 0}
@@ -380,18 +402,16 @@ export default function EditarEmpresaPage() {
             {currentStep === 2 && (
             <ContactStep
               phone={form.watch("phone") || ""}
-              onPhoneChange={(value) => form.setValue("phone", value)}
+              onPhoneChange={(value) => setField("phone", value)}
               whatsapp={form.watch("whatsapp") || ""}
-              onWhatsappChange={(value) => form.setValue("whatsapp", value)}
+              onWhatsappChange={(value) => setField("whatsapp", value)}
               email={form.watch("email") || ""}
-              onEmailChange={(value) => form.setValue("email", value)}
+              onEmailChange={(value) => setField("email", value)}
               address={form.watch("address") || ""}
-              onAddressChange={(value) => form.setValue("address", value)}
+              onAddressChange={(value) => setField("address", value)}
               locationHref={businessManagementRoutes.location(businessId)}
               selectedModos={form.watch("modos_atendimento") || []}
-              onModosChange={(value) =>
-                form.setValue("modos_atendimento", value)
-              }
+              onModosChange={(value) => setField("modos_atendimento", value)}
               errors={getErrors()}
               onBack={() => setCurrentStep(1)}
               onNext={handleNextStep2}
@@ -402,41 +422,28 @@ export default function EditarEmpresaPage() {
             <>
               <ExtrasStep
                 category={form.watch("category")}
-                capaPreview={capaPreview}
+                capaPreview={capaPreviewSource}
                 capaRef={capaRef}
                 onCapaChange={handleCapaChange}
                 uploading={uploading}
                 website={form.watch("website") || ""}
-                onWebsiteChange={(value) => form.setValue("website", value)}
+                onWebsiteChange={(value) => setField("website", value)}
                 instagram={form.watch("instagram") || ""}
-                onInstagramChange={(value) => form.setValue("instagram", value)}
+                onInstagramChange={(value) => setField("instagram", value)}
                 facebook={form.watch("facebook") || ""}
-                onFacebookChange={(value) => form.setValue("facebook", value)}
+                onFacebookChange={(value) => setField("facebook", value)}
                 selectedPagamentos={form.watch("formas_pagamento") || []}
                 onPagamentosChange={(value) =>
-                  form.setValue("formas_pagamento", value)
+                  setField("formas_pagamento", value)
                 }
-                especialidades={(form.watch("especialidades") || []).join(", ")}
-                onEspecialidadesChange={(value) =>
-                  form.setValue(
-                    "especialidades",
-                    value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  )
-                }
-                facilidades={(form.watch("facilidades") || []).join(", ")}
-                onFacilidadesChange={(value) =>
-                  form.setValue(
-                    "facilidades",
-                    value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  )
-                }
+                especialidades={especialidadesText.text}
+                onEspecialidadesChange={especialidadesText.onChange}
+                onEspecialidadesBlur={especialidadesText.onBlur}
+                facilidades={facilidadesText.text}
+                onFacilidadesChange={facilidadesText.onChange}
+                onFacilidadesBlur={facilidadesText.onBlur}
                 saving={saving || pendingMediaUploads > 0}
+                errors={getErrors()}
                 onBack={() => setCurrentStep(2)}
                 onSave={handleSave}
               >
@@ -464,11 +471,11 @@ export default function EditarEmpresaPage() {
           <aside className="business-edit-preview" aria-label="Pré-visualização da empresa">
             <h2 className="biz-heading">Como vai aparecer</h2>
             <div className="business-edit-preview__card">
-              <div className={`business-edit-preview__cover ${capaPreview ? "" : "community-cover"}`.trim()}>
-                {capaPreview ? <img src={capaPreview} alt="" /> : null}
+              <div className={`business-edit-preview__cover ${capaPreviewSource ? "" : "community-cover"}`.trim()}>
+                {capaPreviewSource ? <img src={capaPreviewSource} alt="" /> : null}
               </div>
               <div className="business-edit-preview__body">
-                <BusinessTile category={form.watch("category") || business.category} logoUrl={logoPreview} />
+                <BusinessTile category={form.watch("category") || business.category} logoUrl={logoPreviewSource} />
                 <h3>{form.watch("name") || business.name}</h3>
                 <p className="business-edit-preview__category">
                   {getBusinessCategoryLabel(form.watch("category") || business.category)}

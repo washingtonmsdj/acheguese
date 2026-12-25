@@ -36,6 +36,10 @@ import type {
   OpenBoardSort,
 } from '../types/dispatch.types';
 import { DISPATCH_ATTEMPT_STATUS } from '../constants/dispatchStatus';
+import {
+  resolveDriverEligibilityBlocks,
+  type DriverEligibilityBlock,
+} from '../core/driverEligibilityPolicy';
 
 type AcceptRideAtomicResult = {
   success?: boolean;
@@ -137,11 +141,10 @@ export class MobilityOfferService {
       const ride = offerData.offers[0];
       if (!ride) return null;
       if (!this.hasCoarseLocationContract(ride)) {
-        logger.error('Preaccept offer rejected: missing coarse location contract', {
-          rideId: ride.id,
-          strategy: 'exclusive_offer',
-        });
-        return null;
+        // Resposta malformada do broker e erro (retry), nao "sem oferta".
+        throw new Error(
+          'Preaccept offer rejected: missing coarse location contract',
+        );
       }
 
       const trustGate = await TrustPolicyReadService.canCurrentReceiveOperationalCall(
@@ -230,7 +233,10 @@ export class MobilityOfferService {
       logger.error('MobilityOfferService.getExclusiveOffer', error as Error, {
         driverProfileId,
       });
-      return null;
+      // Erro de leitura != vazio: propaga para o consumidor mostrar
+      // estado de erro com retry (onda 285B). Vazio legitimo continua
+      // sendo null/[] nos retornos acima (sem oferta, trust, capacidade).
+      throw error;
     }
   }
 
@@ -276,11 +282,15 @@ export class MobilityOfferService {
         limit,
       });
 
-      const rides = offerData.offers.filter(
-        (offer) =>
-          offer.offer_kind !== 'failed_delivery_handoff' &&
-          this.hasCoarseLocationContract(offer),
+      const boardOffers = offerData.offers.filter(
+        (offer) => offer.offer_kind !== 'failed_delivery_handoff',
       );
+      if (boardOffers.some((offer) => !this.hasCoarseLocationContract(offer))) {
+        throw new Error(
+          'Preaccept offer rejected: missing coarse location contract',
+        );
+      }
+      const rides = boardOffers;
       if (rides.length === 0) return [];
 
       const driverTrustMultiplier = this.getTrustPriorityMultiplier(
@@ -378,7 +388,10 @@ export class MobilityOfferService {
       logger.error('MobilityOfferService.getOpenBoardOffers', error as Error, {
         driverProfileId,
       });
-      return [];
+      // Erro de leitura != vazio: propaga para o consumidor mostrar
+      // estado de erro com retry (onda 285B). Vazio legitimo continua
+      // sendo null/[] nos retornos acima (sem oferta, trust, capacidade).
+      throw error;
     }
   }
 
@@ -410,8 +423,12 @@ export class MobilityOfferService {
           ride.destination_lat,
           ride.destination_lng,
         );
+        if (!this.hasCoarseLocationContract(ride)) {
+          throw new Error(
+            'Preaccept offer rejected: missing coarse location contract',
+          );
+        }
         if (
-          !this.hasCoarseLocationContract(ride) ||
           !ride.scheduled_for ||
           originCoords.lat == null ||
           originCoords.lng == null ||
@@ -456,7 +473,10 @@ export class MobilityOfferService {
       logger.error('MobilityOfferService.getReservationOffers', error as Error, {
         driverProfileId,
       });
-      return [];
+      // Erro de leitura != vazio: propaga para o consumidor mostrar
+      // estado de erro com retry (onda 285B). Vazio legitimo continua
+      // sendo null/[] nos retornos acima (sem oferta, trust, capacidade).
+      throw error;
     }
   }
 
@@ -493,7 +513,26 @@ export class MobilityOfferService {
           rideId,
           driverProfileId,
           reason: normalizeAcceptOfferReason(data?.reason),
-          error: data?.error,
+          error:
+            data?.error ??
+            'Nao foi possivel confirmar o aceite. Tente novamente.',
+        };
+      }
+
+      if (data.reason && data.reason !== 'accepted') {
+        // Ack contraditorio (success com reason de recusa) nao prova
+        // aceite nem recusa: falha retryavel, sem afirmar o motivo.
+        logger.error('MobilityOfferService.acceptOffer inconsistent ack', {
+          rideId,
+          driverProfileId,
+          reason: data.reason,
+        });
+        return {
+          success: false,
+          rideId,
+          driverProfileId,
+          error:
+            'Nao foi possivel confirmar o aceite. Tente novamente.',
         };
       }
 
@@ -514,11 +553,12 @@ export class MobilityOfferService {
         rideId,
         driverProfileId,
       });
+      // Erro de leitura/RPC nao prova que outro motorista aceitou:
+      // sem reason, o consumidor mostra o erro generico (onda 284B).
       return {
         success: false,
         rideId,
         driverProfileId,
-        reason: 'already_accepted',
         error: extractErrorMessage(error),
       };
     }
@@ -539,25 +579,27 @@ export class MobilityOfferService {
       }
 
       const config = MobilityDispatchConfigService.getConfig(strategy);
-      if (config.requiresVerification && !driverData.is_verified) {
-        reasons.push('Driver not verified');
-      }
-      if (driverData.is_suspended) reasons.push('Driver is suspended');
-      if (!driverData.license_currently_valid) {
-        reasons.push('Driver license expired or missing');
+      // SSOT fail-closed (onda 284B): capacidade/suspensao desconhecidas
+      // bloqueiam igual nos dois modos; config so dispensa o seu item.
+      const blockReasons: Record<DriverEligibilityBlock, string> = {
+        suspended: 'Driver is suspended',
+        suspension_unknown: 'Driver suspension status could not be confirmed',
+        not_verified: 'Driver not verified',
+        license_not_valid: 'Driver license expired or missing',
+        subscription_inactive: 'Driver subscription is not active',
+        cannot_do_delivery: 'Driver cannot do deliveries',
+        cannot_do_rides: 'Driver cannot do rides',
+      };
+      for (const block of resolveDriverEligibilityBlocks(driverData, {
+        mode: strategy === 'open_board' ? 'motoboy' : 'ride',
+        requiresVerification: config.requiresVerification,
+        requiresSubscription: config.requiresSubscription,
+      })) {
+        reasons.push(blockReasons[block]);
       }
       if (!availability.isOnline) reasons.push('Driver is offline');
       if (!availability.isAvailable) reasons.push('Driver is not available');
       if (availability.activeRideId) reasons.push('Driver has active ride');
-      if (config.requiresSubscription && !driverData.subscription_active) {
-        reasons.push('Driver subscription is not active');
-      }
-      if (strategy === 'open_board' && !driverData.can_do_delivery) {
-        reasons.push('Driver cannot do deliveries');
-      }
-      if (strategy !== 'open_board' && driverData.can_do_rides === false) {
-        reasons.push('Driver cannot do rides');
-      }
 
       const trustRole =
         strategy === 'open_board'

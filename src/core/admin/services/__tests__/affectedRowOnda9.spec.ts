@@ -48,7 +48,8 @@ describe("mutacoes onda 9 confirma linha afetada", () => {
   it("pickup/localizacao: atualizar/excluir sem linha lanca erro", async () => {
     await expect(adminPickupPointsService.updatePickupPoint("k1", { name: "Ponto" })).rejects.toThrow(/sem permissao/);
     await expect(adminPickupPointsService.deletePickupPoint("k1")).rejects.toThrow(/sem permissao/);
-    ok();
+    // 304B: sucesso exige a linha do proprio id, nao qualquer linha.
+    state.result = { data: [{ id: "k1" }], error: null };
     await expect(adminPickupPointsService.updatePickupPoint("k1", { name: "Ponto" })).resolves.toBeUndefined();
     await expect(adminPickupPointsService.deletePickupPoint("k1")).resolves.toBeUndefined();
   });

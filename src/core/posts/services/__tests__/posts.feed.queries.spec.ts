@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * (SSOT): findByIds + findActiveChildren paginado, sem leitura direta da
  * tabela; erro de leitura lanca (erro != feed vazio/parcial).
  */
-const repo = { findByIds: vi.fn(), findActiveChildren: vi.fn() };
-const supabaseFrom = vi.fn();
-const warn = vi.fn();
-const calls: Array<[string, ...unknown[]]> = [];
+const { repo, supabaseFrom, warn, calls } = vi.hoisted(() => ({
+  repo: { findByIds: vi.fn(), findActiveChildren: vi.fn() },
+  supabaseFrom: vi.fn(),
+  warn: vi.fn(),
+  calls: [] as Array<[string, ...unknown[]]>,
+}));
 
 function builder() {
   const chain: Record<string, unknown> = {};
@@ -30,6 +32,10 @@ vi.mock("@/core/location/repositories/createLocationRepository", () => ({
 vi.mock("@/integrations/supabase", () => ({
   supabase: { from: (...args: unknown[]) => supabaseFrom(...args) },
 }));
+vi.mock("@/core/profiles/services/ProfileService", () => ({
+  profileService: { getActiveProfile: async () => null },
+}));
+
 vi.mock("@/shared/utils/logger", () => ({
   logger: { error: vi.fn(), warn: (...a: unknown[]) => warn(...a), info: vi.fn() },
 }));

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import {
   isSkippableVercelPath,
   previousCommitFetchArgs,
@@ -96,6 +98,8 @@ describe("Vercel ignored build step", () => {
       "tools/release/generate-release-identity.mjs",
       "tools/release/generate-sitemap.ts",
       "tools/release/validate-production-sitemap.mjs",
+      "tools/release/non-indexable-routes.mjs",
+      "tools/release/generate-robots.mjs",
       "tools/release/validate-vercel-build-inputs.mjs",
       "supabase/migrations/20260831040000_example.sql",
       "supabase/functions/health-check/index.ts",
@@ -152,5 +156,82 @@ describe("Vercel ignored build step", () => {
     expect(source).toContain('gitRemoteAvailable("origin")');
     expect(source).toContain("origin remote is unavailable in this checkout");
     expect(source).not.toContain("HEAD^");
+  });
+});
+
+// Regressao onda 298B: `git diff --name-only` lista so o DESTINO de um
+// rename. Mover arquivo de deploy para pasta pulavel (src/ -> docs/,
+// public/ -> tests/) parecia "so docs mudou" e o build de producao era
+// pulado, servindo o bundle antigo sem o arquivo removido/movido.
+describe("Vercel ignored build step: renames (CLI real em repo temporario)", () => {
+  function runIgnoreStepAfterRename(fromPath, toPath) {
+    const repo = mkdtempSync(join(tmpdir(), "vercel-ignore-rename-"));
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "test",
+      GIT_AUTHOR_EMAIL: "test@example.com",
+      GIT_COMMITTER_NAME: "test",
+      GIT_COMMITTER_EMAIL: "test@example.com",
+    };
+    const git = (...args) => {
+      const result = spawnSync("git", args, { cwd: repo, env: gitEnv, encoding: "utf8" });
+      expect(result.status, `git ${args.join(" ")}: ${result.stderr}`).toBe(0);
+      return result.stdout.trim();
+    };
+    try {
+      git("init", "-q", "-b", "main");
+      const fromAbsolute = join(repo, fromPath);
+      mkdirSync(dirname(fromAbsolute), { recursive: true });
+      writeFileSync(fromAbsolute, "export const x = 1;\n".repeat(5));
+      git("add", "-A");
+      git("commit", "-qm", "base");
+      const previousSha = git("rev-parse", "HEAD");
+      mkdirSync(dirname(join(repo, toPath)), { recursive: true });
+      git("mv", fromPath, toPath);
+      git("commit", "-qm", "rename");
+      const currentSha = git("rev-parse", "HEAD");
+
+      return spawnSync(
+        process.execPath,
+        [join(ROOT, "tools/release/vercel-ignore-build.mjs")],
+        {
+          cwd: repo,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            VERCEL_GIT_COMMIT_REF: "main",
+            VERCEL_GIT_PREVIOUS_SHA: previousSha,
+            VERCEL_GIT_COMMIT_SHA: currentSha,
+          },
+        },
+      );
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  it("forces a build when a deploy file is renamed into a skippable folder", () => {
+    for (const [from, to] of [
+      ["src/main.tsx", "docs/main.md"],
+      ["public/og-image.png", "tests/og-image.png"],
+      ["src/main.tsx", "README.md"],
+    ]) {
+      const result = runIgnoreStepAfterRename(from, to);
+      expect(result.status, `${from} -> ${to}: ${result.stdout}`).toBe(1);
+      expect(result.stdout).toContain("build required");
+      expect(result.stdout).toContain(from);
+    }
+  });
+
+  it("still skips a rename entirely inside skippable folders", () => {
+    const result = runIgnoreStepAfterRename("docs/guia.md", "docs/guia-novo.md");
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("build skipped");
+  });
+
+  it("forces a build when a skippable file is renamed into deploy paths", () => {
+    const result = runIgnoreStepAfterRename("docs/main.md", "src/main.tsx");
+    expect(result.status, result.stdout).toBe(1);
+    expect(result.stdout).toContain("build required");
   });
 });

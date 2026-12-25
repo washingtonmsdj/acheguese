@@ -30,11 +30,27 @@ describe('fetchTerritoryTree Edge boundary', () => {
   it('normalizes group membership object into the domain Map', async () => {
     invoke.mockResolvedValue({
       data: {
-        locations: [],
-        groups: [],
+        locations: [
+          {
+            id: 'location-1', name: 'Um', slug: 'um', type: 'city',
+            parent_id: null, status: 'active', is_selector_active: true,
+            is_landing_enabled: false, is_navigable: true,
+          },
+          {
+            id: 'location-2', name: 'Dois', slug: 'dois', type: 'city',
+            parent_id: null, status: 'active', is_selector_active: true,
+            is_landing_enabled: false, is_navigable: true,
+          },
+        ],
+        groups: [
+          {
+            id: 'group-1', name: 'Grupo', slug: 'grupo', type: 'group',
+            parent_id: null, status: 'active', is_selector_active: true,
+            is_landing_enabled: false, is_navigable: true,
+          },
+        ],
         groupMembers: {
           'group-1': ['location-1', 'location-2'],
-          invalid: ['location-3', 123],
         },
       },
       error: null,
@@ -42,8 +58,8 @@ describe('fetchTerritoryTree Edge boundary', () => {
 
     const result = await fetchTerritoryTree();
 
-    expect(result.locations).toEqual([]);
-    expect(result.groups).toEqual([]);
+    expect(result.locations.map((loc) => loc.id)).toEqual(['location-1', 'location-2']);
+    expect(result.groups.map((grp) => grp.id)).toEqual(['group-1']);
     expect(result.groupMembers).toEqual(
       new Map([['group-1', ['location-1', 'location-2']]]),
     );

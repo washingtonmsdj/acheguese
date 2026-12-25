@@ -32,7 +32,7 @@ import {
 import {
   getAuthErrorMessage,
   isAuthRateLimitError,
-  isRecoveryOtherSessionsRevokeError,
+  isPasswordChangedSessionRevokeError,
   isRecoverySessionDisposalError,
 } from "@/core/auth/utils/authMessages";
 import { checkPasswordCompromise } from "@/core/auth/utils/compromisedPassword";
@@ -205,12 +205,14 @@ export default function ResetPasswordPage() {
       await AuthService.updateRecoveredPassword(data.newPassword);
       setView("success");
     } catch (error) {
-      if (isRecoveryOtherSessionsRevokeError(error)) {
-        setView("revoke-error");
-        return;
-      }
       if (isRecoverySessionDisposalError(error)) {
         setView("dispose-error");
+        return;
+      }
+      if (isPasswordChangedSessionRevokeError(error)) {
+        // Senha salva e sessão temporária encerrada, mas outras sessões
+        // podem seguir ativas: sucesso parcial, não "falha ao salvar".
+        setView("revoke-error");
         return;
       }
       toast({
@@ -264,6 +266,7 @@ export default function ResetPasswordPage() {
       onVerify={requestTurnstile.setToken}
       onExpire={requestTurnstile.reset}
       onError={requestTurnstile.reset}
+      resetSignal={requestTurnstile.resetSignal}
     />
   ) : null;
 
@@ -667,10 +670,10 @@ export default function ResetPasswordPage() {
                   <div>
                     <p className="text-[13px] text-territory-muted">Senha atualizada</p>
                     <h1 className="mt-1 font-heading text-[18px] font-semibold text-territory-ink">
-                      Outras sessões podem continuar abertas.
+                      Outras sessões podem seguir ativas.
                     </h1>
                     <p className="mt-2 text-[13px] leading-5 text-territory-muted">
-                      Sua nova senha já foi salva, mas não conseguimos encerrar as sessões de outros dispositivos. Não repita a troca de senha: entre com a nova senha e use &apos;encerrar outras sessões&apos; em Conta &gt; Segurança.
+                      Sua nova senha já foi salva e esta sessão temporária foi encerrada, mas não conseguimos encerrar as outras sessões. Entre com a nova senha e use “Encerrar outras sessões” em Conta &gt; Segurança. Não repita a troca de senha.
                     </p>
                   </div>
                 </div>

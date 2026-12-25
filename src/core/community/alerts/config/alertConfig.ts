@@ -5,6 +5,8 @@
  * Nenhum valor hardcoded em componentes ou services.
  */
 
+import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
+
 import type {
   AlertCategory,
   AlertStartedApprox,
@@ -13,11 +15,13 @@ import type {
 } from "../domain/types";
 
 // ============================================================================
-// FEATURE FLAG
+// ATIVAÇÃO — deriva do registry de módulos (SSOT: productModuleRegistry via
+// launchScope). Sem flag de env paralela: despausar o módulo no registry é
+// o único caminho de ativação.
 // ============================================================================
 
 export const COMMUNITY_ALERTS_ENABLED =
-  (import.meta.env.VITE_FEATURE_COMMUNITY_ALERTS ?? "false") === "true";
+  isLaunchSurfaceEnabled("communityAlerts");
 
 // ============================================================================
 // EXPIRAÇÃO POR CATEGORIA (em minutos)

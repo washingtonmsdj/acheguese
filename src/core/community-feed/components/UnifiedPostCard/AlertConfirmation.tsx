@@ -5,7 +5,11 @@ import { PostModule, PostModuleButton } from "./PostModule";
 interface AlertConfirmationProps {
   confirmationsCount: number;
   hasUserConfirmed?: boolean;
-  /** Sem ação real, a faixa só informa: nada de botão que não faz nada. */
+  /**
+   * Handler real de confirmação. Sem ele, nenhum botão é exibido:
+   * não existe mutação de confirmação/contestação de post de alerta,
+   * então a UI só mostra a contagem persistida, sem clique morto.
+   */
   onConfirm?: () => void;
 }
 

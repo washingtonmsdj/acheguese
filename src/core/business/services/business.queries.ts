@@ -14,12 +14,14 @@ import { LocationHierarchyReadService } from "@/core/location";
 import { applyTerritoryFilter } from "@/core/location/utils";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { EntityContactService } from "@/core/contact";
-import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeILikePattern,
+  buildSafeOrILikeFilter,
+} from "@/shared/utils/sqlSanitization";
 import {
   isValidBusinessId,
   isValidPageParam,
   isValidPageSize,
-  sanitizeSearchQuery,
   isValidSlug,
 } from "./validators";
 import { mapBusinessDataToBusiness } from "./business.mappers";
@@ -27,8 +29,14 @@ import type {
   Business,
   BusinessFilters,
   BusinessDataWithProfiles,
+  BusinessHours,
   Product,
 } from "../types";
+import { normalizeBusinessHours } from "../utils/openingHoursHelpers";
+
+function parseOpeningHours(value: unknown): BusinessHours | undefined {
+  return normalizeBusinessHours(value);
+}
 import type { TerritoryFilter } from "@/core/location/types";
 import {
   businessCatalogService,
@@ -42,6 +50,7 @@ import {
   PUBLIC_BUSINESS_ROLES,
   PUBLIC_BUSINESS_STATUS,
 } from "../constants/businessVisibility";
+import { normalizeNearbyRating } from "@/core/nearby/utils/nearbyRating";
 
 interface QueryError {
   message?: string | null;
@@ -82,11 +91,25 @@ interface BusinessQueriesDbClient {
 }
 
 export class BusinessNotFoundError extends Error {
-  constructor() {
-    super("Empresa não encontrada");
+  constructor(message = "Empresa não encontrada") {
+    super(message);
     this.name = "BusinessNotFoundError";
   }
 }
+
+/**
+ * ID malformado (não-UUID) prova que a empresa não existe — não é falha
+ * transitória de leitura. Subclasse de BusinessNotFoundError para as
+ * superfícies públicas (catálogo) caírem em "indisponível" sem retry inútil,
+ * mantendo nome/mensagem próprios para quem precisa distinguir.
+ */
+export class BusinessInvalidIdError extends BusinessNotFoundError {
+  constructor() {
+    super("ID de empresa inválido");
+    this.name = "BusinessInvalidIdError";
+  }
+}
+
 
 interface BusinessCommunityLinkEligibilityRow {
   id: string;
@@ -150,6 +173,7 @@ const BUSINESS_CANONICAL_RELATIONS_SELECT = `
   location:locations!location_id(
     name,
     full_name,
+    type,
     geographic_path,
     canonical_lat,
     canonical_lng
@@ -218,6 +242,25 @@ export async function getBusinessesList(
     return { businesses: [], nextPage: undefined };
   }
 
+  // Busca textual pelo SSOT dos buckets federados (onda 305B): variante
+  // sem acento ("farmacia" casa "Farmácia") sobre nome/categoria/
+  // descrição/bairro. Termo presente mas impesquisável ("%%%") falha
+  // fechado sem consultar — nunca lista tudo como se tivesse casado.
+  const searchFilter = searchQuery?.trim()
+    ? buildSafeOrILikeFilter(
+        [
+          "business_name",
+          "category",
+          "description",
+          "metadata->>neighborhood",
+        ],
+        searchQuery,
+      )
+    : null;
+  if (searchQuery?.trim() && !searchFilter) {
+    return { businesses: [], nextPage: undefined };
+  }
+
   try {
     // A consulta real é a única verificação de acesso à view canônica.
     let query = supabase
@@ -234,18 +277,10 @@ export async function getBusinessesList(
       ).eq("category", category);
     }
 
-    if (searchQuery?.trim()) {
-      const sanitized = sanitizeSearchQuery(searchQuery);
-      if (sanitized) {
-        const safeQuery = sanitizeForILike(sanitized);
-        if (safeQuery) {
-          query = (
-            query as unknown as { or: (condition: string) => typeof query }
-          ).or(
-            `business_name.ilike.%${safeQuery}%,category.ilike.%${safeQuery}%,metadata->>neighborhood.ilike.%${safeQuery}%`,
-          );
-        }
-      }
+    if (searchFilter) {
+      query = (
+        query as unknown as { or: (condition: string) => typeof query }
+      ).or(searchFilter);
     }
 
     // Hierárquico - resolve descendentes pelo owner canônico de Location.
@@ -385,7 +420,7 @@ export async function getBusinessesList(
 export async function getBusinessById(id: string): Promise<Business> {
   // Validação
   if (!isValidBusinessId(id)) {
-    throw new Error("ID de empresa inválido");
+    throw new BusinessInvalidIdError();
   }
 
   try {
@@ -472,17 +507,20 @@ export async function isBusinessCommunityLinkEligibleByDataId(
       .maybeSingle();
 
     if (error) {
+      // Erro de leitura NÃO é inelegibilidade: propaga (fail-closed no
+      // consumidor, que não escreve sem verificação). Ausência real
+      // (data null) e id inválido continuam `false`.
       logger.warn("Error checking business community link eligibility", {
         businessDataId,
         error,
       });
-      return false;
+      throw error;
     }
 
     return Boolean(data?.id);
   } catch (error) {
     logger.error("Error in isBusinessCommunityLinkEligibleByDataId:", error);
-    return false;
+    throw error;
   }
 }
 
@@ -553,6 +591,8 @@ export async function getBusinessesByIds(ids: string[]): Promise<
     is_premium?: boolean;
     geographic_path?: string | null;
     description?: string;
+    /** Só presente com expediente provado; ausente = desconhecido. */
+    horario_funcionamento?: BusinessHours;
   }>
 > {
   if (ids.length === 0) return [];
@@ -570,6 +610,7 @@ export async function getBusinessesByIds(ids: string[]): Promise<
         rating,
         is_premium,
         is_verified,
+        opening_hours,
         metadata,
         location:locations!public_business_search_location_id_fkey(
           geographic_path
@@ -580,39 +621,59 @@ export async function getBusinessesByIds(ids: string[]): Promise<
       .in("business_role", [...PUBLIC_BUSINESS_ROLES]);
 
     if (error) throw error;
+    // Payload nulo/não-array sem erro é leitura sem prova, não vazio provado.
+    if (!Array.isArray(data)) {
+      throw new Error("Resposta invalida ao buscar empresas por IDs");
+    }
 
-    return ((data as unknown[]) || []).map((b: unknown) => {
-      const typed = b as {
-        profile_id?: string;
-        business_name?: string;
-        category?: string;
-        slug?: string;
+    const provenText = (value: unknown): string | undefined =>
+      typeof value === "string" && value.trim() ? value : undefined;
+
+    return (data as unknown[]).flatMap((b: unknown) => {
+      const typed = (b ?? {}) as {
+        profile_id?: unknown;
+        business_name?: unknown;
+        category?: unknown;
+        slug?: unknown;
         metadata?: {
-          neighborhood?: string;
-          city?: string;
-          logo_url?: string;
-        };
-        rating?: number;
-        is_verified?: boolean;
-        is_premium?: boolean;
-        location?: { geographic_path?: string | null } | null;
-        description?: string;
+          neighborhood?: unknown;
+          city?: unknown;
+          logo_url?: unknown;
+        } | null;
+        rating?: unknown;
+        is_verified?: unknown;
+        is_premium?: unknown;
+        location?: { geographic_path?: unknown } | null;
+        description?: unknown;
+        opening_hours?: unknown;
       };
 
-      return {
-        id: typed.profile_id || "",
-        name: typed.business_name || "",
-        category: typed.category || "",
-        slug: typed.slug,
-        neighborhood: typed.metadata?.neighborhood,
-        city: typed.metadata?.city,
-        logo: typed.metadata?.logo_url || undefined,
-        rating: typeof typed.rating === "number" ? typed.rating : 0,
-        verified: Boolean(typed.is_verified),
-        is_premium: Boolean(typed.is_premium),
-        geographic_path: typed.location?.geographic_path ?? null,
-        description: typed.description || undefined,
-      };
+      // Sem identidade provada não nasce empresa de id/nome vazios.
+      const id = provenText(typed.profile_id);
+      const name = provenText(typed.business_name);
+      if (!id || !name) return [];
+
+      return [
+        {
+          id,
+          name,
+          category: provenText(typed.category) ?? "",
+          slug: provenText(typed.slug),
+          neighborhood: provenText(typed.metadata?.neighborhood),
+          city: provenText(typed.metadata?.city),
+          logo: provenText(typed.metadata?.logo_url),
+          // SSOT de rating: inválido vira 0 = sem avaliações, nunca cru.
+          rating: normalizeNearbyRating(
+            typeof typed.rating === "number" ? typed.rating : null,
+          ),
+          // Selo/premium só com `true` provado ("false"/1/{} não concedem).
+          verified: typed.is_verified === true,
+          is_premium: typed.is_premium === true,
+          geographic_path: provenText(typed.location?.geographic_path) ?? null,
+          description: provenText(typed.description),
+          horario_funcionamento: parseOpeningHours(typed.opening_hours),
+        },
+      ];
     });
   } catch (error) {
     logger.error("Error getting businesses by IDs", error as Error, { ids });
@@ -630,20 +691,23 @@ export async function searchBusinessesByName(
   if (query.length < 2) return [];
 
   try {
-    const sanitized = sanitizeSearchQuery(query);
-    if (!sanitized) return [];
-
-    const sanitizedQuery = sanitizeForILike(sanitized);
-    if (!sanitizedQuery) return [];
+    // SSOT acento-insensível (onda 310B): ilike cru não casava
+    // "farmacia" com "Farmácia" no autocomplete de menções, ao
+    // contrário do lado profissionais (299B). Impesquisável -> null
+    // -> vazio sem consultar, nunca lista tudo.
+    const searchPattern = buildSafeILikePattern(query);
+    if (!searchPattern) return [];
 
     const { data, error } = await supabase
       .from("business_data")
       .select("profile_id, business_name, category")
       .eq("status", PUBLIC_BUSINESS_STATUS)
-      .ilike("business_name", `%${sanitizedQuery}%`)
+      .ilike("business_name", searchPattern)
       .limit(limit);
 
     if (error) {
+      // Erro != vazio (onda 289B): [] aqui afirmava "nenhuma empresa"
+      // no autocomplete de mencoes em falha real. Quem chama decide.
       logger.error("Error searching businesses by name", error, { query });
       throw error;
     }
@@ -671,8 +735,8 @@ export async function searchBusinessesByName(
 /**
  * Projecao publica pura do item tipado do catalogo (sem remapear coluna
  * de banco: destaque/promocao/preco promocional/estoque ja vem traduzidos
- * da fonte unica). Semantica legada preservada: preco ausente vira 0 no
- * contrato Product e preco promocional 0/ausente vira undefined.
+ * da fonte unica). Preco ausente continua null (null != 0) e preco
+ * promocional 0 provado continua 0; ausente vira undefined.
  */
 export function toPublicProduct(
   item: BusinessCatalogItem,
@@ -683,8 +747,8 @@ export function toPublicProduct(
     profile_id: profileId,
     name: item.name,
     description: item.description,
-    price: item.price ?? 0,
-    promotional_price: item.promotionalPrice || undefined,
+    price: item.price,
+    promotional_price: item.promotionalPrice ?? undefined,
     image_url: item.image || undefined,
     category: item.category,
     stock: item.stock ?? undefined,
@@ -703,7 +767,7 @@ export function toPublicProduct(
  */
 export async function getProducts(businessId: string): Promise<Product[]> {
   if (!isValidBusinessId(businessId)) {
-    throw new Error("ID de empresa inválido");
+    throw new BusinessInvalidIdError();
   }
   try {
     const items = await businessCatalogService.listProducts(businessId);
@@ -725,7 +789,7 @@ export async function getProductsPage(
   pageSize: number,
 ): Promise<Product[]> {
   if (!isValidBusinessId(businessId)) {
-    throw new Error("ID de empresa inválido");
+    throw new BusinessInvalidIdError();
   }
   if (!isValidPageParam(page)) {
     throw new Error("Número de página inválido");
@@ -810,8 +874,8 @@ export async function getSimilarBusinesses(
         name: typed.business_name,
         slug: typed.slug,
         category: typed.category,
-        is_premium: typed.is_premium || false,
-        is_verified: typed.is_verified,
+        is_premium: typed.is_premium === true,
+        is_verified: typed.is_verified === true,
       } as Partial<Business>;
     });
   } catch (error) {

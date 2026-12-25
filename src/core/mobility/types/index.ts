@@ -1,6 +1,7 @@
 /**
  * Public mobility type contracts.
  */
+import { MOBILITY_PASSENGER_COUNT_MAX } from "../core/mobilityLoadCapacity";
 export * from './mobility.generated';
 export * from './types';
 export type { MobilityRide } from './ride';
@@ -56,5 +57,6 @@ export interface RideMigrationResult {
 export const MOBILITY_CONSTANTS = {
   MAX_SEARCH_RADIUS_KM: 50,
   DEFAULT_SEARCH_RADIUS_KM: 10,
-  MAX_PASSENGERS: 4,
+  // SSOT carga x capacidade (core/mobilityLoadCapacity, onda277).
+  MAX_PASSENGERS: MOBILITY_PASSENGER_COUNT_MAX,
 } as const;

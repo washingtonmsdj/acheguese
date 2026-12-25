@@ -44,6 +44,20 @@ import { AdminCommunityIssuesStats } from "./community-issues/AdminCommunityIssu
 import { AdminCommunityIssuesTable } from "./community-issues/AdminCommunityIssuesTable";
 import type { IssueAdminItem } from "./community-issues/AdminCommunityIssues.types";
 
+function IssuesErrorState({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <div className="space-y-3 rounded-lg border border-destructive/40 p-6 text-center">
+      <p className="font-semibold text-destructive">Falha ao carregar {label}</p>
+      <p className="text-sm text-muted-foreground">
+        Isto nao significa que nao ha dados — a leitura falhou.
+      </p>
+      <Button variant="outline" onClick={onRetry}>
+        Tentar novamente
+      </Button>
+    </div>
+  );
+}
+
 export default function AdminCommunityIssues() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("all");
@@ -61,13 +75,13 @@ export default function AdminCommunityIssues() {
   const [newStatus, setNewStatus] = useState<IssueStatus | "">("");
 
   // Buscar estatísticas
-  const { data: stats } = useQuery({
+  const { data: stats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ["admin-community-issues-stats"],
     queryFn: () => adminCommunityIssuesService.getStats(),
   });
 
   // Buscar issues
-  const { data: issuesData, isLoading } = useQuery({
+  const { data: issuesData, isLoading, isError: issuesError, refetch: refetchIssues } = useQuery({
     queryKey: ["admin-community-issues", page, search, statusFilter, categoryFilter, priorityFilter, activeTab],
     queryFn: () =>
       adminCommunityIssuesService.getAllIssues({
@@ -82,14 +96,14 @@ export default function AdminCommunityIssues() {
   });
 
   // Buscar issues sob revisão
-  const { data: reviewIssues } = useQuery({
+  const { data: reviewIssues, isError: reviewError, refetch: refetchReview } = useQuery({
     queryKey: ["admin-community-issues-review"],
     queryFn: () => adminCommunityIssuesService.getIssuesUnderReview(),
     enabled: activeTab === "review",
   });
 
   // Buscar analytics
-  const { data: topSupported } = useQuery({
+  const { data: topSupported, isError: topError, refetch: refetchTop } = useQuery({
     queryKey: ["admin-community-issues-top-supported"],
     queryFn: () => adminCommunityIssuesService.getTopSupportedIssues(10),
     enabled: activeTab === "analytics",
@@ -170,7 +184,11 @@ export default function AdminCommunityIssues() {
         </p>
       </div>
 
-      <AdminCommunityIssuesStats stats={stats} />
+      {statsError ? (
+        <IssuesErrorState label="as estatisticas" onRetry={() => void refetchStats()} />
+      ) : (
+        <AdminCommunityIssuesStats stats={stats} />
+      )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -198,6 +216,9 @@ export default function AdminCommunityIssues() {
             onCategoryFilterChange={setCategoryFilter}
             onPriorityFilterChange={setPriorityFilter}
           />
+          {issuesError ? (
+            <IssuesErrorState label="os issues" onRetry={() => void refetchIssues()} />
+          ) : (
           <AdminCommunityIssuesTable
             issuesData={issuesData}
             isLoading={isLoading}
@@ -214,9 +235,13 @@ export default function AdminCommunityIssues() {
               setShowRemoveDialog(true);
             }}
           />
+          )}
         </TabsContent>
 
         <TabsContent value="review" className="space-y-4">
+          {reviewError ? (
+            <IssuesErrorState label="a fila de revisao" onRetry={() => void refetchReview()} />
+          ) : (
           <AdminCommunityIssuesReviewList
             reviewIssues={reviewIssues}
             isClearingReview={clearReviewMutation.isPending}
@@ -226,14 +251,25 @@ export default function AdminCommunityIssues() {
               setShowRemoveDialog(true);
             }}
           />
+          )}
         </TabsContent>
 
         <TabsContent value="analytics" className="space-y-4">
+          {statsError || topError ? (
+            <IssuesErrorState
+              label="o analytics"
+              onRetry={() => {
+                void refetchStats();
+                void refetchTop();
+              }}
+            />
+          ) : (
           <AdminCommunityIssuesAnalytics
             resolutionRate={resolutionRate}
             topSupported={topSupported}
             categoryStats={categoryStats}
           />
+          )}
         </TabsContent>
       </Tabs>
 

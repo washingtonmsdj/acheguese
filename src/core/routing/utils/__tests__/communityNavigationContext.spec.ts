@@ -46,6 +46,7 @@ describe("communityNavigationContext", () => {
     expect(buildCommunityNavigationModuleUrls(context!).jobs).toBe(
       "/ba/salvador/santa-cruz/vagas",
     );
+    expect(buildCommunityNavigationModuleUrls(context!).events).toBe("/agenda");
     expect(buildCommunityNavigationModuleUrls(context!).map).toBe(
       "/ba/salvador/santa-cruz/mapa",
     );

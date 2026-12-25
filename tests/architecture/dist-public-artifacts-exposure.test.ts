@@ -83,6 +83,43 @@ describe("dist public artifacts exposure gate", () => {
     expect(result.output).toContain("index.html");
   });
 
+  it("rejects an empty directory named index.html as incomplete build", () => {
+    const dir = fixtureDist({ "assets/index-AbCd1234.js": "console.log(1)" });
+    fs.mkdirSync(path.join(dir, "index.html"));
+    const result = runValidator(dir);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("index.html");
+    expect(result.output).toContain("não é arquivo regular");
+    expect(result.output).toContain("pasta vazia");
+  });
+
+  it("rejects empty undeclared directories in an otherwise clean dist", () => {
+    const dir = fixtureDist(CLEAN_DIST);
+    fs.mkdirSync(path.join(dir, "interno"));
+    fs.mkdirSync(path.join(dir, "assets", "oculto"));
+    const result = runValidator(dir);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("interno");
+    expect(result.output).toContain("assets/oculto");
+    expect(result.output).toContain("pasta vazia");
+  });
+
+  it.skipIf(process.platform === "win32")("rejects non-regular entries hiding behind allowed names", () => {
+    const fifoIndex = fixtureDist({ "assets/index-AbCd1234.js": "x" });
+    execFileSync("mkfifo", [path.join(fifoIndex, "index.html")]);
+    const indexResult = runValidator(fifoIndex);
+    expect(indexResult.status).toBe(1);
+    expect(indexResult.output).toContain("não-regular");
+    expect(indexResult.output).toContain("não é arquivo regular");
+
+    const fifoAsset = fixtureDist(CLEAN_DIST);
+    execFileSync("mkfifo", [path.join(fifoAsset, "assets", "pipe.js")]);
+    const assetResult = runValidator(fifoAsset);
+    expect(assetResult.status).toBe(1);
+    expect(assetResult.output).toContain("assets/pipe.js");
+    expect(assetResult.output).toContain("não-regular");
+  });
+
   it("rejects a missing dist by name instead of throwing", () => {
     const result = runValidator(path.join(os.tmpdir(), "acheg-dist-inexistente"));
     expect(result.status).toBe(1);

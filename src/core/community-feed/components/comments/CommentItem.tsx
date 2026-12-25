@@ -17,8 +17,9 @@ import {
   formatPostAge,
   getAvatarTint,
 } from "@/core/community-feed/utils/postPresentation";
-import { INLINE_STYLES } from "@/core/community/components/styles/communityDesignSystem";
+import { INLINE_STYLES } from "@/core/community-feed/styles/communityDesignSystem";
 import { getInitials } from "@/shared/utils/formatters";
+import { UserText } from "@/shared/components/UserText";
 
 interface CommentItemProps {
   comment: {
@@ -134,12 +135,11 @@ export function CommentItem({
           </div>
 
           {/* Comment text */}
-          <p
+          <UserText
+            text={comment.content}
             className="break-words text-base leading-6"
             style={INLINE_STYLES.textPrimary}
-          >
-            {comment.content}
-          </p>
+          />
 
           {/* Actions */}
           <div className="flex items-center gap-2">

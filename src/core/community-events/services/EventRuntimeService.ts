@@ -33,6 +33,11 @@ export class EventRuntimeService {
     return eventsReadService.getEventById(id);
   }
 
+  /** Erro de leitura propaga (erro != nao-encontrado); sem filtro publico. */
+  async getEventByIdStrict(id: string): Promise<Event | null> {
+    return eventsReadService.getEventByIdStrict(id);
+  }
+
   async getPublicEventById(id: string): Promise<Event | null> {
     return eventsReadService.getPublicEventById(id);
   }
@@ -41,6 +46,7 @@ export class EventRuntimeService {
     return eventsReadService.getPublicEventByIdStrict(id);
   }
 
+  /** Erro de leitura propaga (erro != vazio/zero); consumidor trata. */
   async getEvents(filters?: GetEventsFilters): Promise<Event[]> {
     return eventsReadService.getEvents(filters);
   }
@@ -49,10 +55,12 @@ export class EventRuntimeService {
     return eventsReadService.getEventsStrict(filters);
   }
 
+  /** Erro de leitura propaga (erro != página vazia); consumidor trata. */
   async getEventsPage(input: GetEventsPageInput = {}): Promise<GetEventsPageOutput> {
     return eventsReadService.getEventsPage(input);
   }
 
+  /** Erro de leitura propaga (erro != vazio/zero); consumidor trata. */
   async getByBounds(
     bounds: [number, number, number, number],
     options: { limit?: number; status?: string[]; territoryFilter?: TerritoryFilter } = {},
@@ -115,18 +123,22 @@ export class EventRuntimeService {
     return eventMutationService.getCheckInStatus(eventId, profileId);
   }
 
+  /** Erro de leitura propaga (erro != vazio/zero); consumidor trata. */
   async getEventsByOrganizerProfile(profileId: string, limit = 20): Promise<Event[]> {
     return eventsReadService.getEventsByOrganizerProfile(profileId, limit);
   }
 
+  /** Erro de leitura propaga (erro != vazio/zero); consumidor trata. */
   async getTotalEventsCount(): Promise<number> {
     return eventsReadService.getTotalEventsCount();
   }
 
+  /** Erro de leitura propaga (erro != vazio/zero); consumidor trata. */
   async getRecentEvents(limit = 10): Promise<Event[]> {
     return eventsReadService.getRecentEvents(limit);
   }
 
+  /** Erro de leitura propaga (erro != vazio/zero); consumidor trata. */
   async getEventsCreatedInPeriod(startDate: Date, endDate: Date): Promise<number> {
     return eventsReadService.getEventsCreatedInPeriod(startDate, endDate);
   }
@@ -137,6 +149,7 @@ export const eventRuntimeService = new EventRuntimeService();
 export class EventsService {
   static getEvents = eventRuntimeService.getEvents.bind(eventRuntimeService);
   static getEventById = eventRuntimeService.getEventById.bind(eventRuntimeService);
+  static getEventByIdStrict = eventRuntimeService.getEventByIdStrict.bind(eventRuntimeService);
   static getPublicEventById = eventRuntimeService.getPublicEventById.bind(eventRuntimeService);
   static createEvent = eventRuntimeService.createEvent.bind(eventRuntimeService);
   static updateEvent = eventRuntimeService.updateEvent.bind(eventRuntimeService);

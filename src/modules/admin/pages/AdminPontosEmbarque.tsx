@@ -25,7 +25,7 @@ import type { PickupPoint } from "@/core/admin/services/AdminPickupPointsService
 import { useLocationContext } from "@/core/location";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
 import { PICKUP_POINTS_DEFAULTS } from "@/modules/admin/config/pickupPoints.config";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import {

@@ -26,6 +26,7 @@ import { SEO } from "@/shared/components/seo/SEO";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
 import { generateBreadcrumbSchema } from "@/shared/utils/seo/jsonLd";
 import { isLaunchSurfaceEnabled } from "@/app/config/launchScope";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface VendedorPerfilPageProps {
   internalMessagingEnabled?: boolean;
@@ -36,7 +37,7 @@ export default function VendedorPerfilPage({
 }: VendedorPerfilPageProps = {}) {
   const { sellerId } = useParams<{ sellerId: string }>();
   const navigate = useNavigate();
-  const { vendedor, isLoading } = useVendedorPerfil(sellerId);
+  const { vendedor, isLoading, error, refetch } = useVendedorPerfil(sellerId);
 
   const [filters, setFilters] = useState<AdFilters>({
     category: "todos",
@@ -65,6 +66,24 @@ export default function VendedorPerfilPage({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
           {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
+        </div>
+      </div>
+    );
+  }
+
+  // Onda 279: falha de leitura nao e "vendedor nao encontrado".
+  if (error && !vendedor) {
+    return (
+      <div className="container max-w-4xl mx-auto px-4 py-20 text-center">
+        <SEO title="Vendedor" noIndex />
+        <Package className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+        <h2 className="text-xl font-bold mb-2">Não foi possível carregar o vendedor</h2>
+        <p className="text-muted-foreground mb-6">Algo falhou ao buscar este perfil. Tente novamente em alguns instantes.</p>
+        <div className="flex justify-center gap-2">
+          <Button onClick={() => void refetch()}>Tentar novamente</Button>
+          <Button onClick={() => navigate(-1)} variant="outline">
+            <ArrowLeft className="h-4 w-4 mr-2" /> Voltar
+          </Button>
         </div>
       </div>
     );
@@ -99,7 +118,7 @@ export default function VendedorPerfilPage({
       <SEO
         title={`${vendedor.name} — vendedor`}
         description={sellerDescription}
-        image={vendedor.avatar_url || undefined}
+        image={resolveAvatarSource(vendedor.avatar_url) ?? undefined}
         url={sellerUrl}
         type="profile"
         noIndex={!isLaunchSurfaceEnabled("classifieds")}
@@ -110,7 +129,9 @@ export default function VendedorPerfilPage({
           mainEntity: {
             "@type": "Person",
             name: vendedor.name,
-            ...(vendedor.avatar_url ? { image: vendedor.avatar_url } : {}),
+            ...(resolveAvatarSource(vendedor.avatar_url)
+              ? { image: resolveAvatarSource(vendedor.avatar_url)! }
+              : {}),
             ...(vendedor.bio ? { description: vendedor.bio } : {}),
             ...(vendedor.total_reviews > 0 && vendedor.avg_rating > 0
               ? {
@@ -156,8 +177,8 @@ export default function VendedorPerfilPage({
       >
         <div className="flex items-start gap-4">
           <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary shrink-0 overflow-hidden ring-3 ring-primary/20">
-            {vendedor.avatar_url ? (
-              <SafeImage src={vendedor.avatar_url} alt={vendedor.name} className="w-full h-full object-cover" />
+            {resolveAvatarSource(vendedor.avatar_url) ? (
+              <SafeImage src={resolveAvatarSource(vendedor.avatar_url) ?? ""} alt={vendedor.name} className="w-full h-full object-cover" />
             ) : (
               vendedor.name?.[0]?.toUpperCase() || "?"
             )}
@@ -329,8 +350,8 @@ export default function VendedorPerfilPage({
             >
               <div className="flex items-start gap-3">
                 <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0 overflow-hidden">
-                  {review.reviewer_avatar ? (
-                    <SafeImage src={review.reviewer_avatar} alt={review.reviewer_name} className="w-full h-full object-cover" />
+                  {resolveAvatarSource(review.reviewer_avatar) ? (
+                    <SafeImage src={resolveAvatarSource(review.reviewer_avatar) ?? ""} alt={review.reviewer_name} className="w-full h-full object-cover" />
                   ) : (
                     review.reviewer_name[0]
                   )}

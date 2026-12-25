@@ -46,12 +46,13 @@ export function isRecoverySessionDisposalError(error: unknown): boolean {
 }
 
 /**
- * Password already changed, but revoking other sessions failed: partial
- * success that must not be retried as a new password mutation.
+ * A senha já foi alterada, mas a revogação das outras sessões falhou.
+ * Sucesso parcial: a UI não pode dizer que a troca falhou nem que está
+ * tudo encerrado — precisa orientar a revogação manual em Segurança.
  */
-export function isRecoveryOtherSessionsRevokeError(error: unknown): boolean {
+export function isPasswordChangedSessionRevokeError(error: unknown): boolean {
   return (
-    getErrorDetails(error).code === "RECOVERY_OTHER_SESSIONS_REVOKE_FAILED"
+    getErrorDetails(error).code === "PASSWORD_CHANGED_SESSION_REVOKE_FAILED"
   );
 }
 

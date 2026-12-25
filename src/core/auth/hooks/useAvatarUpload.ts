@@ -1,22 +1,27 @@
 import { useState, useCallback } from "react";
 import { profileService } from "@/core/profiles/services/ProfileService";
-import { useSessionContext } from "@/core/session";
 import { useToast } from "@/shared/hooks/use-toast";
 import { trackError } from "@/shared/utils/errorTracking";
 import { AUTH_AVATAR_UPLOAD_LIMITS } from "@/core/auth/constants/avatar";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 export function useAvatarUpload(onSuccess?: (avatarReference: string) => void) {
-  const { activeProfile } = useSessionContext();
   const { toast } = useToast();
   const [uploading, setUploading] = useState(false);
 
   const uploadAvatar = useCallback(
-    async (file: File): Promise<boolean> => {
-      if (!activeProfile) {
+    async (
+      file: File,
+      // Alvo explícito: a superfície que exibe o perfil decide onde a foto
+      // grava. Inferir do perfil ativo da sessão sobrescrevia o avatar de
+      // outro perfil (ex.: empresa) ao trocar a foto no hub da conta, que
+      // exibe o perfil pessoal.
+      profileId: string | null | undefined,
+    ): Promise<boolean> => {
+      if (!profileId) {
         toast({
           title: "Erro",
-          description: "Usuário não autenticado",
+          description: "Não foi possível identificar o perfil da foto.",
           variant: "destructive",
         });
         return false;
@@ -36,7 +41,7 @@ export function useAvatarUpload(onSuccess?: (avatarReference: string) => void) {
       try {
         // Profile owns both the MediaAsset and the persisted avatar reference.
         const avatarReference = await profileService.uploadAvatar(
-          activeProfile.id,
+          profileId,
           file,
         );
 
@@ -48,7 +53,7 @@ export function useAvatarUpload(onSuccess?: (avatarReference: string) => void) {
           component: "useAvatarUpload",
           action: "uploadAvatar",
           metadata: {
-            profileId: activeProfile.id,
+            profileId,
             fileName: file.name,
             fileSize: file.size,
           },
@@ -63,7 +68,7 @@ export function useAvatarUpload(onSuccess?: (avatarReference: string) => void) {
         setUploading(false);
       }
     },
-    [activeProfile, toast, onSuccess],
+    [toast, onSuccess],
   );
 
   return {

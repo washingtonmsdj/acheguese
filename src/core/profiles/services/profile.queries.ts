@@ -7,7 +7,7 @@
 import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
-import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
 import { fetchAllRows, fetchAllRowsInChunks } from "@/shared/utils/exhaustiveRead";
 import { SessionService } from "@/core/session/services/SessionService";
 import { SessionRpcService } from "@/core/session/services/SessionRpcService";
@@ -374,6 +374,13 @@ export async function getProfilesSummaryExtended(
 export async function getAdminProfilesList(
   filters?: AdminFilters,
 ): Promise<AdminProfileListItem[]> {
+  const searchFilter = filters?.search?.trim()
+    ? buildSafeOrILikeFilter(["name", "username"], filters.search)
+    : null;
+  // Termo informado mas impesquisável (ex.: "%%%") falha fechado:
+  // listar todos afirmaria um casamento que não houve.
+  if (filters?.search?.trim() && !searchFilter) return [];
+
   let query = supabase
     .from(TABLE)
     .select(
@@ -392,11 +399,8 @@ export async function getAdminProfilesList(
     query = query.eq("profile_type", filters.profileType);
   }
 
-  if (filters?.search) {
-    const search = sanitizeForILike(filters.search);
-    if (search) {
-      query = query.or(`name.ilike.%${search}%,username.ilike.%${search}%`);
-    }
+  if (searchFilter) {
+    query = query.or(searchFilter);
   }
 
   if (filters?.limit) {
@@ -465,6 +469,16 @@ export async function getProfilesFiltered(filters: {
 }): Promise<{ data: ProfileFilterRow[]; total: number }> {
   const { search, profileType, visibility = "all", page = 1, limit = 20 } = filters;
 
+  const searchFilter = search?.trim()
+    ? buildSafeOrILikeFilter(
+        ["name", "display_name", "username", "user_id"],
+        search,
+      )
+    : null;
+  // Termo informado mas impesquisável (ex.: "%%%") falha fechado:
+  // listar todos afirmaria um casamento que não houve.
+  if (search?.trim() && !searchFilter) return { data: [], total: 0 };
+
   let query = supabase
     .from(TABLE)
     .select(
@@ -476,11 +490,8 @@ export async function getProfilesFiltered(filters: {
   if (profileType) query = query.eq("profile_type", profileType);
   if (visibility !== "all") query = query.eq("is_public", visibility === "public");
 
-  const term = search ? sanitizeForILike(search) : "";
-  if (term) {
-    query = query.or(
-      `name.ilike.%${term}%,display_name.ilike.%${term}%,username.ilike.%${term}%,user_id.ilike.%${term}%`,
-    );
+  if (searchFilter) {
+    query = query.or(searchFilter);
   }
 
   const from = (page - 1) * limit;

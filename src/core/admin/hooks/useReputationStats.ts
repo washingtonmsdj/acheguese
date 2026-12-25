@@ -1,12 +1,13 @@
 /**
  * Hook para estatísticas de reputação
- * 
+ *
  * ✅ SSOT - Usa AdminService
+ * Erro nao vira estatistica zerada: stats fica null e error e exposto
+ * para a superficie mostrar erro honesto + retry.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { getReputationStats } from "@/core/admin/services/admin.queries";
-import { toast } from "sonner";
 import { logger } from "@/shared/utils/logger";
 import type { ReputationStats } from "@/core/admin/services/types";
 
@@ -14,32 +15,28 @@ import type { ReputationStats } from "@/core/admin/services/types";
 export type { ReputationStats };
 
 export function useReputationStats() {
-  const [stats, setStats] = useState<ReputationStats>({
-    totalPassengers: 0,
-    avgPassengerRating: 0,
-    totalDrivers: 0,
-    avgDriverRating: 0,
-    trustedPassengers: 0,
-    suspendedDrivers: 0,
-  });
+  const [stats, setStats] = useState<ReputationStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
-  useEffect(() => {
-    loadStats();
-  }, []);
-
-  async function loadStats() {
+  const loadStats = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      // ✅ SSOT - Usa AdminService
       const data = await getReputationStats();
       setStats(data);
-    } catch (error) {
-      logger.error("useReputationStats: Error loading stats", error);
-      toast.error("Erro ao carregar estatísticas");
+    } catch (err) {
+      logger.error("useReputationStats: Error loading stats", err);
+      setStats(null);
+      setError(err as Error);
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  return { stats, loading };
+  useEffect(() => {
+    void loadStats();
+  }, [loadStats]);
+
+  return { stats, loading, error, refetch: loadStats };
 }

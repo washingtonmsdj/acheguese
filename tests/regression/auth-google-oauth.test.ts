@@ -104,7 +104,7 @@ describe("Google OAuth account/access contract", () => {
     );
 
     const recordConsent = terms.indexOf(
-      "await PrivacySettingsService.recordConsent",
+      "await PrivacyRpcService.recordConsent",
     );
     const recordedSignupCompletion = terms.indexOf(
       "completeExistingGoogleSignupJourney();",
@@ -170,7 +170,7 @@ describe("Google OAuth account/access contract", () => {
 
     const acceptHandler = terms.indexOf("const handleAccept = async () => {");
     const consentWrite = terms.indexOf(
-      "await PrivacySettingsService.recordConsent({",
+      "await PrivacyRpcService.recordConsent({",
       acceptHandler,
     );
     const release = terms.indexOf(

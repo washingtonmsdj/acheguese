@@ -12,6 +12,12 @@ import { ModuleKey, RolloutStatus } from '@/core/rollout/types';
 import type { EffectiveRollout } from '@/core/rollout/types';
 import type { ResolvedTerritory } from '@/core/routing/hooks/useResolveTerritoryFromUrl';
 
+// Onda 292B: erro de leitura do rollout propaga — nunca vira
+// false/null ("inativo"/"sem config"). Quem consome
+// (useCommunityRollout) ja tem estado de erro + refresh e bloqueia
+// com motivo de erro; engolir aqui apresentava falha transitoria
+// como indisponibilidade definitiva na localizacao. Inativo real
+// continua false; sem localizacao continua false/null sem consulta.
 export class CommunityRolloutService {
   private rolloutService: RolloutService;
 
@@ -34,29 +40,21 @@ export class CommunityRolloutService {
     const locationId = this.resolveLocationId(resolved);
     if (!locationId) return false;
 
-    try {
-      const result = await this.rolloutService.isModuleActive({
-        module_key: ModuleKey.COMMUNITY,
-        location_id: locationId,
-      });
-      return result.is_active;
-    } catch {
-      return false;
-    }
+    const result = await this.rolloutService.isModuleActive({
+      module_key: ModuleKey.COMMUNITY,
+      location_id: locationId,
+    });
+    return result.is_active;
   }
 
   async isCommunityActiveForLocation(locationId: string): Promise<boolean> {
     if (!locationId) return false;
 
-    try {
-      const result = await this.rolloutService.isModuleActive({
-        module_key: ModuleKey.COMMUNITY,
-        location_id: locationId,
-      });
-      return result.is_active;
-    } catch {
-      return false;
-    }
+    const result = await this.rolloutService.isModuleActive({
+      module_key: ModuleKey.COMMUNITY,
+      location_id: locationId,
+    });
+    return result.is_active;
   }
 
   async getCommunityRollout(resolved?: ResolvedTerritory): Promise<EffectiveRollout | null> {
@@ -69,15 +67,11 @@ export class CommunityRolloutService {
   async getCommunityRolloutForLocation(locationId: string): Promise<EffectiveRollout | null> {
     if (!locationId) return null;
 
-    try {
-      const result = await this.rolloutService.getEffectiveRollout({
-        module_key: ModuleKey.COMMUNITY,
-        location_id: locationId,
-      });
-      return result.effective_rollout;
-    } catch {
-      return null;
-    }
+    const result = await this.rolloutService.getEffectiveRollout({
+      module_key: ModuleKey.COMMUNITY,
+      location_id: locationId,
+    });
+    return result.effective_rollout;
   }
 
   async checkAccess(resolved?: ResolvedTerritory): Promise<{ blocked: boolean; reason?: string }> {
@@ -115,15 +109,11 @@ export class CommunityRolloutService {
   async getCommunityConfigForLocation(locationId: string): Promise<Record<string, unknown> | null> {
     if (!locationId) return null;
 
-    try {
-      const result = await this.rolloutService.getModuleConfig({
-        module_key: ModuleKey.COMMUNITY,
-        location_id: locationId,
-      });
-      return result.config;
-    } catch {
-      return null;
-    }
+    const result = await this.rolloutService.getModuleConfig({
+      module_key: ModuleKey.COMMUNITY,
+      location_id: locationId,
+    });
+    return result.config;
   }
 
   async setCommunityEnabled(locationId: string, enabled: boolean): Promise<void> {

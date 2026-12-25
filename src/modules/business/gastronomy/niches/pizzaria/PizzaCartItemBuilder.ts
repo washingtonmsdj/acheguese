@@ -1,6 +1,10 @@
 import type { Json } from "@/shared/types/json";
-import type { CartItem, CartItemAddon, MenuItemAddon } from "../../types/menu";
+import { isMenuItemOrderable, type CartItem, type CartItemAddon, type MenuItemAddon } from "../../types/menu";
 import { money } from "../../utils/currency";
+import {
+  isMenuItemSoldOut,
+  menuItemStockRejection,
+} from "@/core/business/services/menuItemAvailability";
 import { PizzaPricingService } from "./PizzaPricingService";
 import { PizzaValidationService } from "./PizzaValidationService";
 import type {
@@ -58,11 +62,18 @@ function buildPizzaName(size: PizzaSize, flavorCount: number): string {
 
 export class PizzaCartItemBuilder {
   static build(selection: PizzaBuildSelection, catalog: PizzaCatalog): CartItem {
-    if (!selection.item.is_available) {
+    if (isMenuItemSoldOut(selection.item)) {
+      throw new Error("Item esgotado: não é possível adicionar ao carrinho.");
+    }
+    if (!isMenuItemOrderable(selection.item)) {
       throw new Error("Não é possível adicionar um item indisponível ao carrinho.");
     }
 
     const quantity = normalizeQuantity(selection.quantity);
+    const stockRejection = menuItemStockRejection(selection.item, quantity);
+    if (stockRejection) {
+      throw new Error(stockRejection);
+    }
     const size = findRequired(catalog.sizes, selection.size_id, "Tamanho de pizza");
     const edge = selection.edge_id
       ? findRequired(catalog.edges, selection.edge_id, "Borda de pizza")
@@ -147,6 +158,7 @@ export class PizzaCartItemBuilder {
     return {
       line_id: crypto.randomUUID(),
       item_id: selection.item.id,
+      category_id: selection.item.category_id,
       name: buildPizzaName(size, flavorSnapshots.length),
       base_price: breakdown.unit_price,
       quantity,

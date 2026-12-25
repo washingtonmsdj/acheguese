@@ -83,7 +83,26 @@ export async function createDeliveryOperation(
     const ride = { id: creation.ride_id };
     logger.info("RideOperationalService.createDelivery - success", { rideId: ride.id });
 
-    await transitionTo(ride.id, RIDE_STATE.SEARCHING_DRIVER, "system");
+    // Mesmo contrato de createRide: transitionTo reporta falha no
+    // resultado (nao lanca). Ignorar o retorno afirmava "buscando
+    // motoboy" para entrega que nunca entrou em searching_driver.
+    const transition = await transitionTo(
+      ride.id,
+      RIDE_STATE.SEARCHING_DRIVER,
+      "system",
+    );
+    if (
+      transition.success !== true ||
+      (transition.newState ?? transition.toState) !== RIDE_STATE.SEARCHING_DRIVER
+    ) {
+      return {
+        success: false,
+        rideId: ride.id,
+        error:
+          transition.error ??
+          "Entrega criada, mas nao entrou em busca de motoboy.",
+      };
+    }
     return { success: true, rideId: ride.id, newState: RIDE_STATE.SEARCHING_DRIVER };
   } catch (error) {
     logger.error("RideOperationalService.createDelivery", error as Error);

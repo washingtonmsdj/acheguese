@@ -200,8 +200,11 @@ export function useRideRequestForm(): UseRideRequestFormReturn {
       state.type === 'agendada' ? getRideScheduleError(state.departureTime) : null;
     if (scheduleError) errors.push(scheduleError);
 
-    if (state.type === 'carona_compartilhada' && (state.seats < 1 || state.seats > 4)) {
-      errors.push('Número de vagas inválido (1-4)');
+    if (
+      state.type === 'carona_compartilhada' &&
+      (!Number.isInteger(state.seats) || state.seats < 1 || state.seats > 4)
+    ) {
+      errors.push('Informe de 1 a 4 lugares para dividir');
     }
 
     const isValid = errors.length === 0;

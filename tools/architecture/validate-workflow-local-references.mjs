@@ -104,19 +104,26 @@ function collectWorkflowContract(filePath, packageScripts) {
 
 function main() {
   const pkg = JSON.parse(readFileSync(PACKAGE_JSON_PATH, "utf8"));
-  const packageScripts = pkg.scripts ?? {};
+  const packageScripts = pkg.scripts;
+  // Fail-closed (onda 288B): sem objeto `scripts` nao-vazio, toda
+  // referencia `npm run` some da conferencia e o gate aprova no vazio.
+  if (
+    !packageScripts ||
+    typeof packageScripts !== "object" ||
+    Array.isArray(packageScripts) ||
+    Object.keys(packageScripts).length === 0
+  ) {
+    console.error(
+      "Workflow local-reference validation failed:\n" +
+        "- package.json must declare a non-empty scripts object",
+    );
+    process.exit(1);
+  }
+
   const reports = workflowFiles().map((filePath) =>
     collectWorkflowContract(filePath, packageScripts),
   );
   const violations = reports.flatMap((report) => report.violations);
-
-  if (violations.length > 0) {
-    console.error("Workflow local-reference validation failed:");
-    for (const violation of violations.sort()) {
-      console.error(`- ${violation}`);
-    }
-    process.exit(1);
-  }
 
   const totals = reports.reduce(
     (acc, report) => ({
@@ -126,6 +133,28 @@ function main() {
     }),
     { localFiles: 0, localActions: 0, npmScripts: 0 },
   );
+
+  // Fail-closed: varredura vazia (0 workflows num checkout parcial/dir
+  // renomeado) ou 0 referencias coletadas (regex sem match apos mudanca
+  // de formato) nao e prova de nada; antes ambos saiam com exit 0.
+  if (reports.length === 0) {
+    violations.push(
+      ".github/workflows contains no workflow files; refusing to approve an empty scan",
+    );
+  }
+  if (totals.localFiles + totals.localActions + totals.npmScripts === 0) {
+    violations.push(
+      "no local file, local action, or npm script references collected from workflows; refusing to approve an empty scan",
+    );
+  }
+
+  if (violations.length > 0) {
+    console.error("Workflow local-reference validation failed:");
+    for (const violation of violations.sort()) {
+      console.error(`- ${violation}`);
+    }
+    process.exit(1);
+  }
 
   console.log(
     `Workflow local references valid: ${reports.length} workflows, ` +

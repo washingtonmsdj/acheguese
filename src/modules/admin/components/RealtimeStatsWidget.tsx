@@ -194,7 +194,7 @@ export function RealtimeStatsWidget() {
               <span className="text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <Star className="h-3 w-3" aria-hidden="true" />
-                  {metrics.avgRating}
+                  {metrics.avgRating ?? "sem avaliação"}
                 </span>
               </span>
             </div>

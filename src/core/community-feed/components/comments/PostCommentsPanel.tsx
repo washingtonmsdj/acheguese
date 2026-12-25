@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +17,9 @@ import {
   type CommunityReportReason,
 } from "@/core/moderation";
 import { ConfirmActionDialog } from "@/shared/components/ConfirmActionDialog";
+
+import { postService } from "@/core/posts/services";
+import { pollCommentsAllowed } from "@/shared/utils/pollMath";
 
 import { CommentsList } from "./CommentsList";
 import { CommentsModalComposer } from "./CommentsModalComposer";
@@ -48,6 +52,20 @@ function countComments(comments: CommunityComment[]): number {
   return count;
 }
 
+/**
+ * Vizinhos que comentaram = autores distintos, não comentários: quem
+ * comenta três vezes (incluindo respostas) continua sendo um vizinho.
+ * Autor sem id não vira vizinho inventado.
+ */
+function countDistinctCommenters(comments: CommunityComment[]): number {
+  const authors = new Set<string>();
+  visitComments(comments, (comment) => {
+    const authorProfileId = comment.author_profile_id?.trim();
+    if (authorProfileId) authors.add(authorProfileId);
+  });
+  return authors.size;
+}
+
 export function PostCommentsPanel({
   postId,
   postAuthorId,
@@ -57,8 +75,33 @@ export function PostCommentsPanel({
   children,
 }: PostCommentsPanelProps) {
   const { user, activeProfile } = useSessionContext();
-  const { comments, loading, fetchComments, addComment, removeComment } =
-    useComments(postId, activeProfile?.id);
+  // Toggle allow_comments da enquete com efeito real em toda superfície de
+  // comentários (feed e detalhe passam por este painel): só bloqueia quando
+  // o servidor confirma allow_comments=false; post comum (sem enquete) e
+  // erro de leitura não fecham a conversa. Enforcement no servidor é
+  // bloqueio de migration à parte.
+  const pollGateQuery = useQuery({
+    queryKey: ["post-poll-comments-gate", postId],
+    queryFn: () => postService.getPollByPostId(postId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const pollAllowsComments = pollCommentsAllowed(pollGateQuery.data);
+  const effectiveCanComment = canComment && pollAllowsComments;
+  const effectiveBlockedMessage = pollAllowsComments
+    ? commentBlockedMessage
+    : "Comentários desativados pelo autor desta enquete.";
+  const {
+    comments,
+    loading,
+    error,
+    loadingMore,
+    hasMore,
+    fetchComments,
+    loadMoreComments,
+    addComment,
+    removeComment,
+  } = useComments(postId, activeProfile?.id);
   const { handleLike, getCommentState, initializeComment, isProcessing } =
     useCommentInteractions(postId);
   const { submitting, submitComment, deleteComment } = useCommentActions(
@@ -75,6 +118,19 @@ export function PostCommentsPanel({
   const [deleteCommentId, setDeleteCommentId] = useState<string | null>(null);
   const [reportCommentId, setReportCommentId] = useState<string | null>(null);
 
+  // O painel é reutilizado ao trocar de post (modal/detalhe sem remontar):
+  // texto, alvo de resposta e diálogos pertencem ao post anterior. Sem este
+  // reset, responder no post B enviava parent_id de comentário do post A e
+  // excluir/denunciar confirmava sobre comentário que nem está na tela.
+  const [composerPostId, setComposerPostId] = useState(postId);
+  if (composerPostId !== postId) {
+    setComposerPostId(postId);
+    setNewComment("");
+    setReplyTo(null);
+    setDeleteCommentId(null);
+    setReportCommentId(null);
+  }
+
   const refreshComments = useCallback(async () => {
     const fetched = await fetchComments();
     visitComments(fetched, (comment) => {
@@ -86,9 +142,16 @@ export function PostCommentsPanel({
     void refreshComments();
   }, [refreshComments]);
 
+  const handleLoadMore = async () => {
+    const fetched = await loadMoreComments();
+    visitComments(fetched, (comment) => {
+      initializeComment(comment.id, comment.is_liked, comment.likes_count);
+    });
+  };
+
   const handleSubmitComment = async () => {
-    if (!canComment) {
-      toast.info(commentBlockedMessage);
+    if (!effectiveCanComment) {
+      toast.info(effectiveBlockedMessage);
       return;
     }
 
@@ -124,8 +187,33 @@ export function PostCommentsPanel({
   };
 
   const commentsCount = countComments(comments);
-  const list = (
-    <CommentsList
+  const neighborsCount = countDistinctCommenters(comments);
+  const errorBlock = error ? (
+    <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+      <p className="font-medium text-foreground">
+        Não foi possível carregar os comentários
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {comments.length > 0
+          ? "Os comentários abaixo podem estar desatualizados."
+          : "Verifique sua conexão e tente de novo."}
+      </p>
+      <button
+        type="button"
+        onClick={() => void refreshComments()}
+        className="min-h-11 rounded-full border border-border px-5 font-semibold text-foreground"
+      >
+        Tentar novamente
+      </button>
+    </div>
+  ) : null;
+
+  const list = error && comments.length === 0 ? (
+    errorBlock
+  ) : (
+    <>
+      {errorBlock}
+      <CommentsList
       comments={comments}
       loading={loading}
       currentUserId={currentUserId ?? activeProfile?.id}
@@ -134,15 +222,16 @@ export function PostCommentsPanel({
       isProcessing={isProcessing}
       onLike={handleLike}
       onReply={(id, name) => {
-        if (!canComment) {
-          toast.info(commentBlockedMessage);
+        if (!effectiveCanComment) {
+          toast.info(effectiveBlockedMessage);
           return;
         }
         setReplyTo({ id, name });
       }}
-      onDelete={setDeleteCommentId}
-      onReport={setReportCommentId}
-    />
+        onDelete={setDeleteCommentId}
+        onReport={setReportCommentId}
+      />
+    </>
   );
 
   return (
@@ -152,11 +241,28 @@ export function PostCommentsPanel({
           {children}
           <section data-post-comments-panel="true" className="scroll-mt-2 pt-5">
             <h3 className="mb-4 text-lg font-medium text-foreground">
-              {commentsCount === 1
-                ? "1 comentário"
-                : `${commentsCount} comentários`}
+              {error && commentsCount === 0
+                ? "Comentários"
+                : loading && commentsCount === 0
+                  ? "Carregando comentários…"
+                  : `${commentsCount}${hasMore ? "+" : ""} ${commentsCount === 1 && !hasMore ? "comentário" : "comentários"}`}
+              {!hasMore && neighborsCount > 1 ? (
+                <span className="block text-sm font-normal text-muted-foreground">
+                  de {neighborsCount} vizinhos
+                </span>
+              ) : null}
             </h3>
             {list}
+            {hasMore ? (
+              <button
+                type="button"
+                onClick={() => void handleLoadMore()}
+                disabled={loadingMore}
+                className="mt-3 min-h-11 w-full rounded-full border border-border px-4 font-medium text-foreground transition hover:bg-muted disabled:opacity-60"
+              >
+                {loadingMore ? "Carregando…" : "Carregar mais comentários"}
+              </button>
+            ) : null}
           </section>
         </div>
 
@@ -170,8 +276,8 @@ export function PostCommentsPanel({
           userAvatar={activeProfile?.avatarUrl}
           userName={activeProfile?.name}
           isLoggedIn={Boolean(user)}
-          canComment={canComment}
-          blockedMessage={commentBlockedMessage}
+          canComment={effectiveCanComment}
+          blockedMessage={effectiveBlockedMessage}
         />
       </div>
 

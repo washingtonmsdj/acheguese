@@ -151,7 +151,7 @@ describe("onda 21 — todo Switch da gestão tem nome acessível", () => {
       [`${BASE}/components/menu/ItemCard.tsx`]: 1,
       [`${BASE}/components/menu/ItemFormFields.tsx`]: 1,
       [`${BASE}/components/menu/ItemFormMetadataFields.tsx`]: 6,
-      [`${BASE}/niches/pizzaria/components/PizzaAdminPanel.tsx`]: 8,
+      [`${BASE}/niches/pizzaria/components/PizzaAdminPanel.tsx`]: 11,
       [`${BASE}/pages/GastronomySetupPage.tsx`]: 3,
     });
   });

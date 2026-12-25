@@ -20,6 +20,10 @@ const publicEnv = ((import.meta as ImportMeta & { env?: PublicEnv }).env ?? {}) 
 const EXPLICIT_PROTOCOL_REGEX = /^[a-z][a-z\d+.-]*:/i;
 const LEADING_NETWORK_PATH_REGEX = /^[\\/]{2}/;
 const ENCODED_PATH_SEPARATOR_REGEX = /%(?:25)*(?:2f|5c)/i;
+// Controle codificado (%00–%1f, %7f), inclusive dupla codificação (%2500):
+// quem decodifica o destino de novo (router, log, header) veria o controle
+// real. Espelha o tratamento do separador codificado acima.
+const ENCODED_CONTROL_CHARACTER_REGEX = /%(?:25)*(?:0[0-9a-f]|1[0-9a-f]|7f)/i;
 const INTERNAL_PATH_DECODE_PASSES = 2;
 
 function normalizeOrigin(origin: string): string {
@@ -45,11 +49,19 @@ function getPathnameCandidate(value: string): string {
 }
 
 function hasUnsafeInternalPathSyntax(value: string): boolean {
+  // Controle cru ou codificado em qualquer parte do destino interno
+  // (pathname, query ou hash) reprova: retorno auth não tem uso legítimo
+  // para NUL/CR/LF/TAB/DEL, e o fallback também passa por aqui.
+  if (hasControlCharacters(value) || ENCODED_CONTROL_CHARACTER_REGEX.test(value)) {
+    return true;
+  }
+
   let pathname = getPathnameCandidate(value);
 
   for (let pass = 0; pass <= INTERNAL_PATH_DECODE_PASSES; pass += 1) {
     if (
       pathname.includes('\\') ||
+      hasControlCharacters(pathname) ||
       LEADING_NETWORK_PATH_REGEX.test(pathname) ||
       ENCODED_PATH_SEPARATOR_REGEX.test(pathname)
     ) {

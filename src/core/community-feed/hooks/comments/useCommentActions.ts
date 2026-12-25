@@ -16,6 +16,7 @@ interface CreatedCommunityComment {
   created_at: string;
   likes_count: number;
   is_liked: boolean;
+  replies: CreatedCommunityComment[];
 }
 
 export function useCommentActions(
@@ -63,6 +64,7 @@ export function useCommentActions(
         created_at: createdComment.created_at,
         likes_count: createdComment.likes_count,
         is_liked: false,
+        replies: [],
       };
     } catch (error) {
       logger.error("Error submitting comment:", error);

@@ -5,7 +5,7 @@ Status de produto: **PAUSED no MVP desde 2026-09-21**
 
 > Este documento preserva o contrato interno do dominio Community para uma futura reativacao.
 > Ele **nao** e autoridade de lifecycle publico. A ativacao pertence exclusivamente a
-> `src/app/config/productModuleRegistry.ts`, onde Community permanece `paused`.
+> `src/shared/config/productModuleRegistry.ts`, onde Community permanece `paused`.
 
 O plano detalhado de implementacao incremental permanece preservado em
 `docs/10-archive/plans/COMMUNITY_FIRST_ARCHITECTURE_PLAN.md`.
@@ -201,7 +201,7 @@ Search é uma capability horizontal ativa e independente de Community:
 - `searchProviders`.
 
 No MVP atual, `search` está `active` no
-`src/app/config/platformCapabilityRegistry.ts`. Search continua sendo um
+`src/shared/config/platformCapabilityRegistry.ts`. Search continua sendo um
 orquestrador: consome ports dos domínios donos e não passa a possuir Business,
 Community, Events, Classifieds, Professional ou Jobs.
 

@@ -27,6 +27,7 @@ type TableClient<TRow> = PromiseLike<QueryPayload<TRow>> & {
   select(columns?: string, options?: { count?: "exact"; head?: boolean }): TableClient<TRow>;
   eq(column: string, value: unknown): TableClient<TRow>;
   order(column: string, options?: { ascending: boolean }): TableClient<TRow>;
+  range(from: number, to: number): TableClient<TRow>;
   maybeSingle(): Promise<SingleQueryPayload<TRow>>;
 };
 
@@ -67,27 +68,46 @@ export async function getChatByRideId(rideId: string): Promise<RideChat | null> 
   }
 }
 
+const CHAT_MESSAGES_PAGE_SIZE = 500;
+
 export async function getMessages(chatId: string): Promise<ChatMessage[]> {
   try {
-    const { data, error } = await chatQueriesDb
-      .from<Record<string, unknown>>("ride_chat_messages")
-      .select(RIDE_CHAT_MESSAGE_SELECT)
-      .eq("chat_id", chatId)
-      .order("created_at", { ascending: true });
+    const messages: ChatMessage[] = [];
+    // Pagina ate esgotar: uma consulta unica e cortada pelo PostgREST
+    // em 1000 linhas e um chat longo perderia as mensagens mais novas
+    // em silencio, afirmando um historico parcial como completo.
+    // Ordem created_at + id (desempate estavel entre paginas).
+    for (let from = 0; ; from += CHAT_MESSAGES_PAGE_SIZE) {
+      const { data, error } = await chatQueriesDb
+        .from<Record<string, unknown>>("ride_chat_messages")
+        .select(RIDE_CHAT_MESSAGE_SELECT)
+        .eq("chat_id", chatId)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + CHAT_MESSAGES_PAGE_SIZE - 1);
 
-    if (error) {
-      logger.error("chat.queries.getMessages", error);
-      throw error;
+      if (error) {
+        logger.error("chat.queries.getMessages", error);
+        throw error;
+      }
+      if (!Array.isArray(data)) {
+        // Payload nulo sem erro nao prova "sem mensagens": erro != vazio.
+        throw new Error(
+          "chat.queries.getMessages: payload nulo sem erro do servidor",
+        );
+      }
+
+      // Every row has to prove the stored contract and its binding to the
+      // requested chat before it becomes an official message — the same
+      // barrier the realtime path applies (onda37). Unproven rows are
+      // dropped, never cast (onda38).
+      for (const row of data) {
+        const message = resolveChatMessageRow(row);
+        if (message && message.chat_id === chatId) messages.push(message);
+      }
+      if (data.length < CHAT_MESSAGES_PAGE_SIZE) break;
     }
-
-    // Every row has to prove the stored contract and its binding to the
-    // requested chat before it becomes an official message — the same
-    // barrier the realtime path applies (onda37). Unproven rows are
-    // dropped, never cast (onda38).
-    return (data ?? []).flatMap((row) => {
-      const message = resolveChatMessageRow(row);
-      return message && message.chat_id === chatId ? [message] : [];
-    });
+    return messages;
   } catch (error) {
     logger.error("chat.queries.getMessages", error);
     throw error;

@@ -3,8 +3,11 @@ import {
   NEARBY_DEFAULT_RADIUS_KM,
   NEARBY_DETAILS_STALE_TIME_MS,
   NEARBY_MIN_ADDRESS_QUERY_LENGTH,
+  NEARBY_MINI_MAP_MARKER_LIMIT,
   NEARBY_QUERY_LIMIT,
+  NEARBY_QUICK_ROUTES_LIMIT,
   NEARBY_RADIUS_OPTIONS_KM,
+  NEARBY_REFERENCE_TTL_MS,
   NEARBY_VISIBLE_RESULTS_LIMIT,
   isPreciseNearbyDistance,
 } from "./nearbyConfig";
@@ -23,6 +26,18 @@ describe("nearbyConfig", () => {
     expect(NEARBY_VISIBLE_RESULTS_LIMIT).toBeLessThanOrEqual(NEARBY_QUERY_LIMIT);
     expect(NEARBY_DETAILS_STALE_TIME_MS).toBeGreaterThan(0);
     expect(NEARBY_MIN_ADDRESS_QUERY_LENGTH).toBeGreaterThan(0);
+    expect(NEARBY_MINI_MAP_MARKER_LIMIT).toBeGreaterThan(0);
+    expect(NEARBY_QUICK_ROUTES_LIMIT).toBeGreaterThan(0);
+    expect(NEARBY_QUICK_ROUTES_LIMIT).toBeLessThanOrEqual(
+      NEARBY_VISIBLE_RESULTS_LIMIT,
+    );
+  });
+
+  it("expires a saved GPS reference sooner than a chosen address", () => {
+    expect(NEARBY_REFERENCE_TTL_MS.gps).toBeGreaterThan(0);
+    expect(NEARBY_REFERENCE_TTL_MS.gps).toBeLessThan(
+      NEARBY_REFERENCE_TTL_MS.address,
+    );
   });
 
   it("accepts only finite positive distances as precise proximity", () => {

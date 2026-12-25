@@ -1,4 +1,5 @@
 export type {
+  AIActionHandlerResult,
   AIActionResult,
   AIActionResultItem,
   AIExecutableIntentType,

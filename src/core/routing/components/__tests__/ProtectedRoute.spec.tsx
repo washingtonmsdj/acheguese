@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
@@ -10,6 +11,10 @@ import { ProtectedRoute } from "../ProtectedRoute";
 
 vi.mock("@/core/session", () => ({
   useSessionContext: vi.fn(),
+}));
+
+vi.mock("@/core/auth/components/MfaStepUpGate", () => ({
+  MfaStepUpGate: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 vi.mock("@/core/privacy/services/PrivacySettingsService", () => ({

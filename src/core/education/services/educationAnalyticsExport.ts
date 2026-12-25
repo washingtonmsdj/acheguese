@@ -1,27 +1,20 @@
 import type { EducationAnalyticsData } from '@/core/education';
-
-type AnalyticsCsvValue = string | number | boolean | null | undefined;
-
-function escapeCsvCell(value: AnalyticsCsvValue): string {
-  const raw = value == null ? '' : String(value);
-  const formulaSafe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return `"${formulaSafe.replace(/"/g, '""')}"`;
-}
+import { buildCsv, type CsvCellValue } from '@/shared/utils/csv';
 
 function row(
   section: string,
   metric: string,
-  value: AnalyticsCsvValue,
+  value: CsvCellValue,
   dimension = '',
-): string {
-  return [section, metric, dimension, value].map(escapeCsvCell).join(',');
+): CsvCellValue[] {
+  return [section, metric, dimension, value];
 }
 
 export function buildEducationAnalyticsCsv(
   data: EducationAnalyticsData,
 ): string {
   const rows = [
-    ['secao', 'metrica', 'dimensao', 'valor'].map(escapeCsvCell).join(','),
+    ['secao', 'metrica', 'dimensao', 'valor'],
     row('leads', 'total', data.leads.total),
     row('leads', 'novos', data.leads.new),
     row('leads', 'contatados', data.leads.contacted),
@@ -81,5 +74,5 @@ export function buildEducationAnalyticsCsv(
     );
   }
 
-  return rows.join('\n');
+  return buildCsv(rows);
 }

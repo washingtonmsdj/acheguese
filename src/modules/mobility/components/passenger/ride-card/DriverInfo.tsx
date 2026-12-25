@@ -8,6 +8,8 @@ import {
 } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { buildTelUrl, openContactUrl } from "@/shared/utils/contactLinks";
+import { parseDriverRatingOrNull } from "@/core/mobility/services/driverRating";
+import { parseRideCountOrNull } from "@/core/mobility/services/driverCount";
 import { EmergencyButton } from "../../EmergencyButton";
 import { ShareRideButton } from "../../ShareRideButton";
 
@@ -36,12 +38,11 @@ export const DriverInfo = ({
   onContact,
   onToggleMap,
 }: DriverInfoProps) => {
-  const hasRating =
-    typeof driver.rating === "number" && Number.isFinite(driver.rating);
-  const hasRideCount =
-    typeof driver.total_rides === "number" &&
-    Number.isFinite(driver.total_rides) &&
-    driver.total_rides >= 0;
+  // Reputacao fail-closed (SSOT driverRating/driverCount): finito nao
+  // basta — 99/-2 nao e nota e 2.5 nao e contagem de corridas. Fora do
+  // contrato a reputacao some (ausencia), nunca vira numero exibido.
+  const rating = parseDriverRatingOrNull(driver.rating);
+  const rideCount = parseRideCountOrNull(driver.total_rides);
   const phoneUrl = buildTelUrl(driver.phone);
 
   const handlePhone = () => {
@@ -74,18 +75,18 @@ export const DriverInfo = ({
             <span aria-hidden="true">•</span>
             <span className="font-mono">{driver.vehicle_plate}</span>
           </div>
-          {hasRating ? (
+          {rating !== null ? (
             <div className="mt-0.5 flex items-center gap-1">
               <Star
                 className="h-3 w-3 fill-warning text-warning"
                 aria-hidden="true"
               />
               <span className="text-xs font-semibold text-warning">
-                {driver.rating!.toFixed(1)}
+                {rating.toFixed(1)}
               </span>
-              {hasRideCount ? (
+              {rideCount !== null ? (
                 <span className="text-[0.6rem] text-muted-foreground">
-                  ({driver.total_rides} corridas)
+                  ({rideCount} corridas)
                 </span>
               ) : null}
             </div>

@@ -177,8 +177,7 @@ describe("CommunityQAService — escrita julgada antes do insert", () => {
       { titulo: "Pergunta?", description: "", category: "categoria-inventada", location_id: "loc1" },
       { titulo: "Pergunta?", description: "x".repeat(501), category: "services", location_id: "loc1" },
     ]) {
-      const created = await CommunityQAService.createQuestion(input);
-      expect(created).toBeNull();
+      await expect(CommunityQAService.createQuestion(input)).rejects.toThrow();
     }
     expect(insertCalls).toHaveLength(0);
   });
@@ -203,8 +202,7 @@ describe("CommunityQAService — escrita julgada antes do insert", () => {
       { question_id: "q1", texto: "x".repeat(501) },
       { question_id: "", texto: "Indico o seu Zé." },
     ]) {
-      const created = await CommunityQAService.createAnswer(input);
-      expect(created).toBeNull();
+      await expect(CommunityQAService.createAnswer(input)).rejects.toThrow();
     }
     expect(insertCalls).toHaveLength(0);
   });

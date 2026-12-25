@@ -73,7 +73,7 @@ export async function getPostUserInteractions(
             .eq("post_id", postId)
             .eq("liker_profile_id", profileId)
             .maybeSingle()
-        : Promise.resolve({ data: null }),
+        : Promise.resolve({ data: null, error: null }),
       profileId
         ? supabase
             .from("saved_posts_new")
@@ -81,8 +81,21 @@ export async function getPostUserInteractions(
             .eq("post_id", postId)
             .eq("saver_profile_id", profileId)
             .maybeSingle()
-        : Promise.resolve({ data: null }),
+        : Promise.resolve({ data: null, error: null }),
     ]);
+
+    // Erro != nao-curtido/nao-salvo (onda 288B): o .error das duas
+    // leituras era ignorado e falha afirmava interacao inexistente,
+    // invertendo o proximo toggle. Sem perfil ativo, false e legitimo.
+    const interactionError =
+      ("error" in likeData ? likeData.error : null) ??
+      ("error" in savedData ? savedData.error : null);
+    if (interactionError) {
+      throw new PostError(
+        interactionError.message,
+        interactionError.code || "FETCH_FAILED",
+      );
+    }
 
     return {
       isLiked: Boolean(likeData.data),
@@ -90,16 +103,18 @@ export async function getPostUserInteractions(
       hasConfirmed: false,
     };
   } catch (error) {
+    if (error instanceof PostError) throw error;
     trackError(error as Error, {
       component: "posts.queries",
       action: "getPostUserInteractions",
       metadata: { postId, userId },
     });
-    return {
-      isLiked: false,
-      isSaved: false,
-      hasConfirmed: false,
-    };
+    throw new PostError(
+      error instanceof Error && error.message
+        ? error.message
+        : "Erro ao buscar interacoes do usuario com o post",
+      "FETCH_ERROR",
+    );
   }
 }
 
@@ -270,12 +285,17 @@ export async function validatePostOwnership(postId: string, userId: string): Pro
 
     return profiles[0].user_id === userId;
   } catch (error) {
+    // Erro != nao-dono (onda 288B): false em falha afirmava falta de
+    // permissao sem retry possivel. Post inexistente/sem dono/perfil
+    // ausente acima continuam false legitimo (fail-closed no dado).
+    if (error instanceof PostError) throw error;
+
     trackError(error as Error, {
       component: "posts.queries",
       action: "validatePostOwnership",
       metadata: { postId, userId },
     });
-    return false;
+    throw new PostError("Erro ao validar propriedade do post", "FETCH_ERROR");
   }
 }
 
@@ -286,40 +306,28 @@ export async function canUserCreatePost(userId: string): Promise<boolean> {
 
     return context.permissions.canPost;
   } catch (error) {
+    // Erro != sem permissao (onda 288B). Contexto ausente/permissao
+    // negada acima continuam false legitimo.
+    if (error instanceof PostError) throw error;
+
     trackError(error as Error, {
       component: "posts.queries",
       action: "canUserCreatePost",
       metadata: { userId },
     });
-    return false;
+    throw new PostError("Erro ao verificar permissao de postar", "FETCH_ERROR");
   }
 }
 
 export async function canUserEditPost(postId: string, userId: string): Promise<boolean> {
-  try {
-    const canCreate = await canUserCreatePost(userId);
-    if (!canCreate) return false;
+  // Propaga erro das leituras (onda 288B): false so quando permissao
+  // ou propriedade foram de fato negadas.
+  const canCreate = await canUserCreatePost(userId);
+  if (!canCreate) return false;
 
-    return validatePostOwnership(postId, userId);
-  } catch (error) {
-    trackError(error as Error, {
-      component: "posts.queries",
-      action: "canUserEditPost",
-      metadata: { postId, userId },
-    });
-    return false;
-  }
+  return validatePostOwnership(postId, userId);
 }
 
 export async function canUserDeletePost(postId: string, userId: string): Promise<boolean> {
-  try {
-    return canUserEditPost(postId, userId);
-  } catch (error) {
-    trackError(error as Error, {
-      component: "posts.queries",
-      action: "canUserDeletePost",
-      metadata: { postId, userId },
-    });
-    return false;
-  }
+  return canUserEditPost(postId, userId);
 }

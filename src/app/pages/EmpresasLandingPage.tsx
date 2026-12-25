@@ -2,9 +2,9 @@ import { useCallback, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/core/auth/hooks/useAuth";
-import { useBusinessList } from "@/modules/business/hooks/useBusinessList";
+import { useBusinessList } from "@/core/business/hooks/useBusinessList";
 import { useCanonicalBusinessFavorites } from "@/modules/business/hooks/useCanonicalBusinessFavorite";
-import { useBusinessUrls } from "@/modules/business/hooks/useBusinessUrls";
+import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { useFriendlyModuleUrls } from "@/core/routing/hooks/useFriendlyModuleUrls";
 import { useTerritorialContextOptional } from "@/core/routing/components/TerritorialLayout";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
@@ -19,8 +19,11 @@ import {
   CATEGORIES,
   QUICK_FILTERS,
   applyBusinessFilterSet,
+  formatLandingCount,
   getBusinessUrl,
   getTerritoryName,
+  isLandingCountProven,
+  matchesBusinessLandingSearch,
   normalizeRealBusinessEntry,
   sortBusinesses,
 } from "@/app/features/business-landing/utils";
@@ -72,6 +75,7 @@ export default function EmpresasLandingPage({
     businesses: realBusinesses,
     isLoading: isBusinessesLoading,
     isError: isBusinessesError,
+    hasNextPage,
   } = useBusinessList({
     searchQuery: searchQuery.trim() || undefined,
     category: activeCategory === "all" ? undefined : normalizeBusinessCategoryId(activeCategory),
@@ -90,13 +94,28 @@ export default function EmpresasLandingPage({
     () =>
       businessesToShow
         .map((business) => business.business_data_id)
-        .filter((id): id is string => Boolean(id))
-        .slice(0, 100),
+        .filter((id): id is string => Boolean(id)),
     [businessesToShow],
   );
-  const { favorites, toggleFavorite } =
+  const { isFavorite, toggleFavorite } =
     useCanonicalBusinessFavorites(favoriteCandidateIds);
-  const savedBusinesses = useMemo(() => new Set(favorites), [favorites]);
+  // Tri-estado do hook: desconhecido (loading/erro/fora da leitura) não vira "não salvo".
+  const savedStateFor = useCallback(
+    (businessDataId: string | undefined) => isFavorite(businessDataId),
+    [isFavorite],
+  );
+
+  // Contagens só são totais com a lista completa e sem filtro de servidor;
+  // página parcial/busca/categoria/erro exibem desconhecido, nunca zero.
+  const countsProven = isLandingCountProven({
+    isLoading: isBusinessesLoading,
+    isError: isBusinessesError,
+    isTerritoryLoading: moduleTerritory.isLoading,
+    // undefined = leitura ainda não provou o fim: desconhecido, não total.
+    hasNextPage: hasNextPage ?? true,
+    searchQuery,
+    activeCategory,
+  });
 
   const categoryCards = useMemo(() => {
     const counts = new Map<string, number>();
@@ -107,19 +126,19 @@ export default function EmpresasLandingPage({
 
     return CATEGORIES.map((category) => ({
       ...category,
-      count: String(counts.get(normalizeBusinessCategoryId(category.slug)) ?? 0),
+      count: formatLandingCount(
+        counts.get(normalizeBusinessCategoryId(category.slug)) ?? 0,
+        countsProven,
+      ),
     }));
-  }, [businessesToShow]);
+  }, [businessesToShow, countsProven]);
 
   const filteredBusinesses = useMemo(() => {
     let result = businessesToShow;
 
     if (searchQuery.trim()) {
-      const query = searchQuery.trim().toLowerCase();
       result = result.filter((business) =>
-        [business.name, business.category, business.description]
-          .filter(Boolean)
-          .some((value) => value.toLowerCase().includes(query)),
+        matchesBusinessLandingSearch(business, searchQuery),
       );
     }
 
@@ -194,7 +213,8 @@ export default function EmpresasLandingPage({
       activeFilters={activeFilters}
       searchQuery={searchQuery}
       sortBy={sortBy}
-      savedBusinesses={savedBusinesses}
+      savedStateFor={savedStateFor}
+      hasNextPage={hasNextPage}
       // Enquanto o território não resolve, a consulta fica parada: isso é
       // "procurando", nunca "0 empresas".
       isLoading={

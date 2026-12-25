@@ -7,6 +7,7 @@
 
 import { cn } from "@/shared/utils/cn";
 import { SafeImage } from "@/shared/components/security/SafeImage";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface BusinessLogoProps {
   name: string;
@@ -50,10 +51,11 @@ export function BusinessLogo({
   const ariaLabel = alt ?? `Logo de ${name}`;
   const decorative = ariaLabel.trim() === "";
 
-  if (logoUrl) {
+  const logoSource = resolveAvatarSource(logoUrl);
+  if (logoSource) {
     return (
       <SafeImage
-        src={logoUrl}
+        src={logoSource}
         alt={ariaLabel}
         className={cn("h-full w-full object-cover", className)}
       />

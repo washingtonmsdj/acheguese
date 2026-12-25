@@ -16,7 +16,12 @@ import { Textarea } from "@/shared/components/ui/textarea";
 interface CancelRideDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (reason: string) => Promise<void>;
+  /**
+   * Cancela exatamente a corrida exibida (`rideId`) e resolve `true` somente
+   * com o cancelamento provado. `false`/exceção = não cancelou: o diálogo
+   * permanece aberto com o motivo preservado para nova tentativa.
+   */
+  onConfirm: (rideId: string, reason: string) => Promise<boolean>;
   rideId: string;
   isDriver?: boolean;
 }
@@ -76,12 +81,17 @@ export const CancelRideDialog = forwardRef<
   HTMLDivElement,
   CancelRideDialogProps
 >(function CancelRideDialog(
-  { open, onOpenChange, onConfirm, isDriver = false },
+  { open, onOpenChange, onConfirm, rideId, isDriver = false },
   ref,
 ) {
   const [selectedReasonCode, setSelectedReasonCode] = useState("");
   const [customReason, setCustomReason] = useState("");
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Sem identidade provada da corrida não há o que cancelar (fail-closed):
+  // nunca delegar ao estado possivelmente obsoleto do pai.
+  const hasRideIdentity = rideId.trim().length > 0;
 
   const reasons = isDriver ? DRIVER_CANCEL_REASONS : PASSENGER_CANCEL_REASONS;
   const selectedReason = reasons.find(
@@ -91,6 +101,7 @@ export const CancelRideDialog = forwardRef<
   const resetForm = () => {
     setSelectedReasonCode("");
     setCustomReason("");
+    setSubmitError(null);
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -100,21 +111,38 @@ export const CancelRideDialog = forwardRef<
   };
 
   const handleConfirm = async () => {
-    if (!selectedReason) return;
+    if (loading) return;
+    if (!hasRideIdentity || !selectedReason) return;
     if (selectedReason.requiresDetail && !customReason.trim()) return;
 
     setLoading(true);
+    setSubmitError(null);
     try {
-      await onConfirm(serializeCancellationReason(selectedReason, customReason));
+      const cancelled = await onConfirm(
+        rideId,
+        serializeCancellationReason(selectedReason, customReason),
+      );
+      if (!cancelled) {
+        // Sucesso nunca falso: falha mantém diálogo e motivo para retentar.
+        setSubmitError(
+          "O cancelamento não foi aplicado. A corrida continua ativa; tente novamente.",
+        );
+        return;
+      }
       onOpenChange(false);
       resetForm();
+    } catch {
+      setSubmitError(
+        "O cancelamento não foi aplicado. A corrida continua ativa; tente novamente.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const isValid = Boolean(
-    selectedReason &&
+    hasRideIdentity &&
+      selectedReason &&
       (!selectedReason.requiresDetail || customReason.trim()),
   );
 
@@ -137,7 +165,10 @@ export const CancelRideDialog = forwardRef<
             <Label>Motivo do cancelamento</Label>
             <RadioGroup
               value={selectedReasonCode}
-              onValueChange={setSelectedReasonCode}
+              onValueChange={(code) => {
+                setSelectedReasonCode(code);
+                setSubmitError(null);
+              }}
             >
               {reasons.map((reason) => (
                 <div key={reason.code} className="flex items-center space-x-2">
@@ -171,6 +202,18 @@ export const CancelRideDialog = forwardRef<
                 {customReason.length}/200 caracteres
               </p>
             </div>
+          ) : null}
+
+          {!hasRideIdentity ? (
+            <p role="alert" className="text-sm text-destructive">
+              Corrida não identificada. Feche e abra o cancelamento a partir da
+              corrida desejada.
+            </p>
+          ) : null}
+          {submitError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {submitError}
+            </p>
           ) : null}
         </div>
 

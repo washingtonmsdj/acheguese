@@ -36,10 +36,12 @@ export function useClassifiedImageUpload() {
    * Faz upload de uma única imagem.
    */
   const uploadImage = useCallback(
-    async (file: File): Promise<UploadedImage | null> => {
+    async (file: File): Promise<UploadedImage> => {
       if (!activeProfile) {
-        toast.error("Você precisa estar logado para fazer upload");
-        return null;
+        const message = "Você precisa estar logado para fazer upload";
+        toast.error(message);
+        setState((prev) => ({ ...prev, error: message }));
+        throw new Error(message);
       }
 
       // Validação
@@ -47,7 +49,7 @@ export function useClassifiedImageUpload() {
       if (!validation.valid) {
         toast.error(validation.error);
         setState((prev) => ({ ...prev, error: validation.error || null }));
-        return null;
+        throw new Error(validation.error || "Arquivo inválido");
       }
 
       setState((prev) => ({
@@ -90,7 +92,7 @@ export function useClassifiedImageUpload() {
         }));
 
         toast.error(errorMessage);
-        return null;
+        throw new Error(errorMessage);
       }
     },
     [activeProfile, validateImage]
@@ -98,12 +100,19 @@ export function useClassifiedImageUpload() {
 
   /**
    * Faz upload de múltiplas imagens.
+   *
+   * Erro de upload LANÇA (onda 290B): antes retornava [] e o
+   * NovoClassificadoPage criava o anúncio sem as fotos com toast de
+   * sucesso — foto escolhida sumia em silêncio. [] só significa
+   * "nenhuma foto pedida", nunca "upload falhou".
    */
   const uploadMultipleImages = useCallback(
     async (files: File[]): Promise<UploadedImage[]> => {
       if (!activeProfile) {
-        toast.error("Você precisa estar logado para fazer upload");
-        return [];
+        const message = "Você precisa estar logado para fazer upload";
+        toast.error(message);
+        setState((prev) => ({ ...prev, error: message }));
+        throw new Error(message);
       }
 
       // Validar todas as imagens primeiro
@@ -114,10 +123,10 @@ export function useClassifiedImageUpload() {
 
       const invalidFiles = validations.filter((v) => !v.validation.valid);
       if (invalidFiles.length > 0) {
-        toast.error(
-          `${invalidFiles.length} arquivo(s) inválido(s): ${invalidFiles[0].validation.error}`
-        );
-        return [];
+        const message = `${invalidFiles.length} arquivo(s) inválido(s): ${invalidFiles[0].validation.error}`;
+        toast.error(message);
+        setState((prev) => ({ ...prev, error: message }));
+        throw new Error(message);
       }
 
       setState((prev) => ({
@@ -160,24 +169,16 @@ export function useClassifiedImageUpload() {
         }));
 
         toast.error(errorMessage);
-        return [];
+        throw new Error(errorMessage);
       }
     },
     [activeProfile, validateImage]
   );
 
-  /**
-   * Deleta uma imagem.
-   */
-  const deleteImage = useCallback(async (imageReference: string) => {
-    setState((prev) => ({
-      ...prev,
-      uploadedImages: prev.uploadedImages.filter(
-        (image) => image.reference !== imageReference,
-      ),
-    }));
-    toast.success("Imagem removida");
-  }, []);
+  // Sem deleteImage (onda 290B): a versão anterior só removia do
+  // estado local e exibia "Imagem removida" sem apagar o asset no
+  // storage — sucesso falso e sem nenhum chamador. Remoção real
+  // exige API de delete no MediaService (servidor), não toast local.
 
   /**
    * Reseta o estado.
@@ -202,7 +203,6 @@ export function useClassifiedImageUpload() {
     validateImage,
     uploadImage,
     uploadMultipleImages,
-    deleteImage,
     reset,
   };
 }

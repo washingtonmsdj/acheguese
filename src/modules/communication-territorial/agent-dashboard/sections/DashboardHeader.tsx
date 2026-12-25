@@ -2,7 +2,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { useNavigate } from "react-router-dom";
-import { Bell, Settings, User, Eye, ExternalLink } from "lucide-react";
+import { Eye, ExternalLink } from "lucide-react";
+import { communicationRoutes } from "@/core/communication-territorial/routes/communicationRoutes";
 import type { DashboardChannelView } from "../../types/agentDashboardViewModels";
 
 interface DashboardHeaderProps {
@@ -63,7 +64,7 @@ export function DashboardHeader({ channels, selectedChannelId, onChannelSelect, 
                 variant="outline" 
                 size="sm"
                 className="gap-1.5 sm:gap-2 hidden lg:flex h-9 px-3 text-xs sm:text-sm"
-                onClick={() => navigate(`/comunicacao/agente/${selectedChannel.slug}`)}
+                onClick={() => navigate(communicationRoutes.agent(selectedChannel.slug))}
               >
                 <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 <span className="hidden xl:inline">Ver Página Pública</span>
@@ -71,19 +72,6 @@ export function DashboardHeader({ channels, selectedChannelId, onChannelSelect, 
                 <ExternalLink className="h-3 w-3" />
               </Button>
             )}
-            
-            <Button variant="ghost" size="icon" className="relative h-9 w-9 sm:h-10 sm:w-10">
-              <Bell className="h-4 w-4 sm:h-5 sm:w-5" />
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-destructive"></span>
-            </Button>
-            
-            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10 hidden sm:flex">
-              <Settings className="h-4 w-4 sm:h-5 sm:w-5" />
-            </Button>
-
-            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10">
-              <User className="h-4 w-4 sm:h-5 sm:w-5" />
-            </Button>
           </div>
 
         </div>

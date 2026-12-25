@@ -6,11 +6,11 @@ import {
   buildProfileEditUrl,
   buildPublicProfileUrl,
 } from "@/core/profiles/utils/publicProfileUrl";
+import { resolveSafeProfileAvatarUrl } from "@/core/profiles/utils/profileVisibility";
 import type {
   MultiProfileRecord,
   Profile as RuntimeProfile,
 } from "@/core/profiles/services/multi-profile/types";
-import type { ProfileRow } from "@/core/profiles/services/types";
 import {
   Avatar,
   AvatarFallback,
@@ -18,13 +18,17 @@ import {
 } from "@/shared/components/ui/avatar";
 
 interface ProfileHeaderCompactProps {
-  activeProfile: MultiProfileRecord | RuntimeProfile | null;
-  profile: MultiProfileRecord | RuntimeProfile | ProfileRow | null;
+  // Único perfil exibido (pessoal no hub). Sem fallback para o perfil
+  // ativo da sessão: nome/foto/handle de outro perfil nunca vazam aqui.
+  displayedProfile: MultiProfileRecord | RuntimeProfile | null;
   userEmail: string;
   isVerified: boolean;
   canOpenPublicProfile: boolean;
   handle: string;
-  onAvatarChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onAvatarChange: (
+    event: ChangeEvent<HTMLInputElement>,
+    profileId: string | null,
+  ) => void;
 }
 
 function getInitials(name: string): string {
@@ -39,8 +43,7 @@ function getInitials(name: string): string {
 
 /** Quem está na conta: foto, nome e os dois caminhos do perfil. */
 export function ProfileHeaderCompact({
-  activeProfile,
-  profile,
+  displayedProfile,
   userEmail,
   isVerified,
   canOpenPublicProfile,
@@ -48,20 +51,20 @@ export function ProfileHeaderCompact({
   onAvatarChange,
 }: ProfileHeaderCompactProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const displayName =
-    activeProfile?.display_name || profile?.display_name || "Minha conta";
-  const avatarUrl = activeProfile?.avatar_url || profile?.avatar_url;
-  const editorProfileId = activeProfile?.id ?? profile?.id;
+  const displayName = displayedProfile?.display_name || "Minha conta";
+  const avatarUrl = resolveSafeProfileAvatarUrl(displayedProfile?.avatar_url);
+  const editorProfileId = displayedProfile?.id;
 
   return (
     <section className="flex items-center gap-4 pb-5" data-account-identity>
       <div className="relative shrink-0">
         <Avatar className="h-[4.5rem] w-[4.5rem]">
-          <AvatarImage src={avatarUrl || undefined} alt="" />
+          <AvatarImage src={avatarUrl} alt="" />
           <AvatarFallback className="bg-accent text-xl font-semibold text-accent-foreground">
             {getInitials(displayName)}
           </AvatarFallback>
         </Avatar>
+        {editorProfileId ? (
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
@@ -72,12 +75,18 @@ export function ProfileHeaderCompact({
             <Camera className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </button>
+        ) : null}
         <input
           ref={fileRef}
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={onAvatarChange}
+          onChange={(event) => {
+            // Alvo = perfil exibido aqui, nunca o perfil ativo da sessão.
+            onAvatarChange(event, editorProfileId ?? null);
+            // Permite escolher o mesmo arquivo de novo.
+            event.target.value = "";
+          }}
           aria-label="Enviar foto de perfil"
         />
       </div>

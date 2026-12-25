@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   useGrupos,
@@ -65,6 +65,9 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
     totalCount,
     hasMore,
     isLoading,
+    isError,
+    refetch,
+    isFetchNextPageError,
     isLoadingMore,
     loadMore,
     searchQuery,
@@ -80,6 +83,7 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
     updateNewGroup,
     handleCreate,
     handleJoin,
+    joiningGroupIds,
   } = useGrupos({
     territoryFilter,
     defaultLocationId,
@@ -99,13 +103,21 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
           ),
     [categoryFilter, groups],
   );
-  const categoryOptions = useMemo(() => {
-    const used = new Set(groups.map((group) => group.category || "geral"));
-    return GROUP_CATEGORIES.filter((category) => used.has(category.id)).slice(
-      0,
-      12,
-    );
-  }, [groups]);
+  // A taxonomia e a fonte das categorias (SSOT): derivar os chips da pagina
+  // carregada escondia categorias que so existem em paginas seguintes.
+  const categoryOptions = GROUP_CATEGORIES;
+  // O filtro de categoria e aplicado no cliente sobre as paginas carregadas
+  // (a RPC nao recebe categoria). Com paginas restantes, o resultado e
+  // parcial: completar a paginacao antes de afirmar vazio/total.
+  const categoryIncomplete = categoryFilter !== "todos" && hasMore;
+  useEffect(() => {
+    if (categoryIncomplete && !isLoading && !isLoadingMore) {
+      loadMore();
+    }
+  }, [categoryIncomplete, isLoading, isLoadingMore, loadMore, groups.length]);
+  // Contadores derivados da pagina carregada sao piso, nao total, enquanto
+  // houver pagina restante.
+  const formatLoadedCount = (count: number) => (hasMore ? `${count}+` : `${count}`);
   const handleOpenCreateGroup = () => {
     if (!communityAccess.can.create_group) {
       toast.info(
@@ -239,16 +251,41 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
           </div>
         ) : null}
 
+        {isError && groups.length > 0 ? (
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">
+            <span>
+              {isFetchNextPageError
+                ? "Não foi possível carregar mais grupos. A lista pode estar incompleta."
+                : "Não foi possível atualizar os grupos. A lista pode estar desatualizada."}
+            </span>
+            <button type="button" onClick={() => void refetch()} className="font-semibold underline underline-offset-4">
+              Tentar novamente
+            </button>
+          </div>
+        ) : null}
+        {categoryIncomplete && visibleGroups.length > 0 ? (
+          <p className="mb-3 text-muted-foreground" role="status">
+            Procurando mais grupos deste assunto…
+          </p>
+        ) : null}
         <GruposList
           groups={visibleGroups.map((group) => ({
             ...group,
             members_count: sanitizePostCount(group.members_count),
           }))}
-          isLoading={isLoading}
+          isLoading={isLoading || (categoryIncomplete && visibleGroups.length === 0)}
+          isError={isError}
+          onRetry={() => void refetch()}
           tab={tab}
           getGroupHref={(groupId) => `${communityHref}/grupos/${groupId}`}
-          onJoin={(_e, groupId) => handleJoin(groupId)}
+          onJoin={(_e, groupId) =>
+            handleJoin(
+              groupId,
+              groups.find((group) => group.id === groupId)?.join_policy,
+            )
+          }
           onTabChange={setTab}
+          joiningGroupIds={joiningGroupIds}
         />
         {hasMore && (
           <div

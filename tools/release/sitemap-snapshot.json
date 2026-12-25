@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "generatedAt": "2026-12-14T00:00:00.000Z",
   "source": "remote",
-  "urlCount": 47,
+  "urlCount": 29,
   "locations": 5,
   "groups": 1,
   "files": [
     {
       "path": "public/sitemap.xml",
-      "sha256": "e2e3d3535287bcf8ddc02fa95e65e78346fcba5a532211aa82388a58c1333bb4",
-      "urlCount": 47
+      "sha256": "24d990c71da3ac4ff54bd0a900503449ac8e8a2e4520e3fa8d0d613f322e3eee",
+      "urlCount": 29
     }
   ],
   "refreshCommand": "npm run refresh:sitemap-snapshot",

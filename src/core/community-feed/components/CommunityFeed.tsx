@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, MessageCirclePlus, Search } from "lucide-react";
+import { AlertCircle, MessageCirclePlus, Search, X } from "lucide-react";
 import { usePostActions } from "@/core/posts/hooks";
 import { useSessionContext } from "@/core/session";
 import { useCommunityFeedSimple } from "@/core/community-feed/hooks/useCommunityFeed";
@@ -11,7 +11,10 @@ import {
   type CommunityFeedSortType,
 } from "@/core/community-feed/utils/communityFeedTab";
 import { isLaunchCommunityPostEnabled } from "@/app/config/launchScope";
-import { filterPostsBySearchText } from "@/core/community-feed/utils/communityFeedSearch";
+import {
+  filterPostsBySearchText,
+  filterPostsByTag,
+} from "@/core/community-feed/utils/communityFeedSearch";
 import {
   ALL_POST_TYPES,
   getPostSubjects,
@@ -75,6 +78,8 @@ interface CommunityFeedProps {
   contentMode?: CommunityFeedContentMode;
   initialSearchText?: string;
   onSearchTextChange?: (searchText: string) => void;
+  tagFilter?: string | null;
+  onClearTagFilter?: () => void;
 }
 
 export function CommunityFeed({
@@ -102,6 +107,8 @@ export function CommunityFeed({
   contentMode = "feed",
   initialSearchText = "",
   onSearchTextChange,
+  tagFilter = null,
+  onClearTagFilter,
 }: CommunityFeedProps) {
   const { activeProfile } = useSessionContext();
   const { likePost, savePost, sharePost } = usePostActions();
@@ -110,9 +117,12 @@ export function CommunityFeed({
     isLoading,
     isError,
     error,
+    isFetchNextPageError,
     hasNextPage,
     isFetchingNextPage,
     loadMore,
+    retryNextPage,
+    refetch,
   } = useCommunityFeedSimple({ locationScope, territoryFilter });
 
   const [searchText, setSearchText] = useState(initialSearchText);
@@ -300,16 +310,20 @@ export function CommunityFeed({
   const activeType = subjects.some(({ id }) => id === typeFilter)
     ? typeFilter
     : ALL_POST_TYPES;
+  const activeTag = tagFilter?.trim() ? tagFilter.trim() : null;
   const searchedPosts = useMemo(
     () =>
-      filterPostsBySearchText(unifiedPosts, searchText).filter(
+      filterPostsBySearchText(
+        filterPostsByTag(unifiedPosts, activeTag),
+        searchText,
+      ).filter(
         // A busca procura no mural todo, não só no assunto aberto.
         (post) =>
           isSearching ||
           activeType === ALL_POST_TYPES ||
           post.type === activeType,
       ),
-    [activeType, isSearching, searchText, unifiedPosts],
+    [activeTag, activeType, isSearching, searchText, unifiedPosts],
   );
 
   const openSubject =
@@ -354,6 +368,17 @@ export function CommunityFeed({
         <p className="text-sm text-muted-foreground">
           Perguntas, recomendações, enquetes e conversas entre vizinhos.
         </p>
+      ) : null}
+      {activeTag ? (
+        <button
+          type="button"
+          onClick={onClearTagFilter}
+          aria-label={`Limpar filtro da tag ${activeTag}`}
+          className="inline-flex min-h-11 max-w-full items-center gap-2 self-start rounded-full bg-accent px-4 font-medium text-accent-foreground"
+        >
+          <span className="truncate">#{activeTag.replace(/^#+/, "")}</span>
+          <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
       ) : null}
 
       {/* Com um filtro só não há o que escolher: a linha some. */}
@@ -403,7 +428,8 @@ export function CommunityFeed({
             <PostCardSkeleton />
             <PostCardSkeleton />
           </div>
-        ) : isError ? (
+        ) : isError && posts.length === 0 ? (
+          // Com posts em cache, a lista fica e o aviso vem embaixo dela.
           <Alert
             variant="destructive"
             className="border-destructive/50 bg-destructive/10"
@@ -411,19 +437,80 @@ export function CommunityFeed({
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
               {COMMUNITY_FEED_COPY.errorLoadingFeedPrefix}{" "}
-              {error?.message || COMMUNITY_FEED_COPY.unknownError}
+              {error?.message || COMMUNITY_FEED_COPY.unknownError}{" "}
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="min-h-11 font-semibold underline underline-offset-4"
+              >
+                {COMMUNITY_FEED_COPY.retry}
+              </button>
             </AlertDescription>
           </Alert>
         ) : searchedPosts.length === 0 ? (
           isSearching ? (
+            // A busca textual filtra só as páginas já carregadas: com
+            // próxima página pendente, vazio aqui não é "não existe" —
+            // o título qualifica o escopo e a ação busca além da página
+            // (limpar a busca continua no botão do campo acima).
             <EmptyState
               icon={Search}
-              title={`Nenhuma publicação encontrada para "${searchText.trim()}".`}
+              title={
+                hasNextPage
+                  ? `Nenhuma publicação encontrada para "${searchText.trim()}" nas publicações já carregadas.`
+                  : `Nenhuma publicação encontrada para "${searchText.trim()}".`
+              }
               description={COMMUNITY_FEED_COPY.searchEmptyDescription}
-              action={{
-                label: COMMUNITY_FEED_COPY.clearSearchLabel,
-                onClick: () => handleSearchTextChange(""),
-              }}
+              action={
+                hasNextPage
+                  ? {
+                      label: isFetchingNextPage
+                        ? "Carregando mais publicações..."
+                        : "Carregar mais publicações",
+                      onClick: loadMore,
+                    }
+                  : {
+                      label: COMMUNITY_FEED_COPY.clearSearchLabel,
+                      onClick: () => handleSearchTextChange(""),
+                    }
+              }
+            />
+          ) : posts.length > 0 || hasNextPage ? (
+            // Há publicações carregadas (filtradas pelo modo) ou páginas
+            // pendentes: afirmar comunidade vazia seria falso.
+            <EmptyState
+              icon={MessageCirclePlus}
+              title={
+                contentMode === "discussions"
+                  ? "Nenhuma conversa nas publicações já carregadas."
+                  : `Nenhuma publicação visível nas já carregadas de ${communityName}.`
+              }
+              description={
+                hasNextPage
+                  ? "Pode haver publicações em páginas ainda não carregadas deste território."
+                  : "As publicações carregadas não entram neste fluxo."
+              }
+              action={
+                hasNextPage
+                  ? {
+                      label: isFetchingNextPage
+                        ? "Carregando mais publicações..."
+                        : "Carregar mais publicações",
+                      onClick: loadMore,
+                    }
+                  : undefined
+              }
+            />
+          ) : activeTag ? (
+            <EmptyState
+              icon={Search}
+              title={`Nenhuma publicação carregada com #${activeTag.replace(/^#+/, "")}.`}
+              description="O filtro vale para as publicações já carregadas neste feed. Limpe a tag para ver tudo de novo."
+              action={
+                onClearTagFilter
+                  ? { label: "Limpar tag", onClick: onClearTagFilter }
+                  : undefined
+              }
             />
           ) : (
             <EmptyState
@@ -464,9 +551,38 @@ export function CommunityFeed({
         )}
       </div>
 
+      {isError && posts.length > 0 ? (
+        <Alert
+          variant="destructive"
+          className="border-destructive/50 bg-destructive/10"
+        >
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            <span>
+              {isFetchNextPageError
+                ? "Não foi possível carregar mais publicações."
+                : "Não foi possível atualizar o feed. Mostrando as publicações já carregadas."}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (isFetchNextPageError) {
+                  retryNextPage();
+                } else {
+                  void refetch();
+                }
+              }}
+              className="min-h-11 rounded-full border border-destructive/50 px-4 text-sm font-semibold"
+            >
+              Tentar novamente
+            </button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <InfiniteScrollTrigger
         onLoadMore={loadMore}
-        hasMore={!!hasNextPage}
+        hasMore={!!hasNextPage && !isFetchNextPageError}
         isLoading={isFetchingNextPage}
       />
     </div>

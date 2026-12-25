@@ -36,6 +36,7 @@ import {
   getItemNutritionalInfo,
   itemSchema,
   type ItemFormProps,
+  type ItemFormSubmitValues,
   type ItemFormValues,
 } from './ItemForm.model';
 import {
@@ -71,7 +72,7 @@ export function ItemForm({
   const [focalPointX, setFocalPointX] = useState(50);
   const [focalPointY, setFocalPointY] = useState(50);
 
-  const form = useForm<ItemFormValues>({
+  const form = useForm<ItemFormValues, unknown, ItemFormSubmitValues>({
     resolver: zodResolver(itemSchema),
     defaultValues: buildItemFormDefaults(item),
   });
@@ -90,7 +91,7 @@ export function ItemForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item?.id]);
 
-  const handleSubmit = async (values: ItemFormValues) => {
+  const handleSubmit = async (values: ItemFormSubmitValues) => {
     const processedValues = buildMenuItemPayload(values, itemNutritionalInfo, {
       allowCategorySelection,
       allowImage,

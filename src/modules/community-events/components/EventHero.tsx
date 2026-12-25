@@ -28,6 +28,7 @@ import { cn } from '@/shared/utils/cn';
 import { format } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
 import type { Event } from '../types';
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface EventHeroProps {
   event: Event;
@@ -245,7 +246,7 @@ export function EventHero({
               className="mt-6 flex items-center gap-3 rounded-xl bg-black/30 p-4 backdrop-blur-sm border border-white/10"
             >
               <img
-                src={event.organizer.avatar_url || '/placeholder.svg'}
+                src={resolveAvatarSource(event.organizer.avatar_url) ?? '/placeholder.svg'}
                 alt={event.organizer.name}
                 className="h-12 w-12 rounded-full border-2 border-white/20 object-cover"
               />

@@ -1,7 +1,7 @@
 import {
   isProductModuleEnabled,
   isPlatformCapabilityEnabled,
-} from "./lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 import { businessManagementNavigation } from "@/modules/business/dashboard/businessManagementNavigation";
 
 /** Only certified Business management surfaces enter the active Central shell. */

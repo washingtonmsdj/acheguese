@@ -25,12 +25,13 @@ const fadeUp = {
 
 export default function HistoricoPage() {
   const navigate = useNavigate();
-  const { myRides, passengerRating = 0 } = useMobilidade();
+  const { myRides, passengerRating = 0, passengerRatingError } = useMobilidade();
 
   const completedRides = myRides.filter((r) => r.status === "completed");
   const totalRides = myRides.length;
-  const passengerRatingLabel =
-    Number.isFinite(passengerRating) && passengerRating > 0
+  const passengerRatingLabel = passengerRatingError
+    ? "Indisponível"
+    : Number.isFinite(passengerRating) && passengerRating > 0
       ? passengerRating.toFixed(1)
       : "Sem avaliações";
 

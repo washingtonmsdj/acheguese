@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
-import { TrendingUp, Eye, Heart, Share2 } from "lucide-react";
+import { FileText, MapPin } from "lucide-react";
 import type {
   DashboardChannelView,
   DashboardPublicationView,
@@ -12,42 +12,32 @@ interface DashboardSidebarStatsProps {
   territories: DashboardTerritoryView[];
 }
 
-export function DashboardSidebarStats({ channel, publications, territories }: DashboardSidebarStatsProps) {
+/** Somente contagens reais dos dados carregados; sem metricas inventadas. */
+export function DashboardSidebarStats({ publications, territories }: DashboardSidebarStatsProps) {
+  const rows = [
+    { label: "Publicações carregadas (máx. 50)", value: publications.length, icon: FileText },
+    { label: "Territórios autorizados", value: territories.length, icon: MapPin },
+  ];
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Estatisticas Rapidas</CardTitle>
+        <CardTitle className="text-base">Estatísticas Rápidas</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Eye className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm">Visualizacoes</span>
-            </div>
-            <span className="text-sm font-bold">45.2k</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Heart className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm">Engajamento</span>
-            </div>
-            <span className="text-sm font-bold">3.8k</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Share2 className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm">Compartilhamentos</span>
-            </div>
-            <span className="text-sm font-bold">1.2k</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm">Crescimento</span>
-            </div>
-            <span className="text-sm font-bold text-primary">+8.2%</span>
-          </div>
+          {rows.map((row) => {
+            const Icon = row.icon;
+            return (
+              <div key={row.label} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Icon className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">{row.label}</span>
+                </div>
+                <span className="text-sm font-bold">{row.value}</span>
+              </div>
+            );
+          })}
         </div>
       </CardContent>
     </Card>

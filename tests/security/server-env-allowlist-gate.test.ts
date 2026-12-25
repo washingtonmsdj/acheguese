@@ -97,6 +97,74 @@ describe("server env allowlist gate", () => {
     );
   });
 
+  it("reprova leitura fora do padrao antigo: crase, minuscula, espacos e .js", () => {
+    const cases: Record<string, string>[] = [
+      {
+        "supabase/functions/demo/index.ts":
+          "const key = Deno.env.get(`NOVA_CHAVE_SECRETA`);\n",
+      },
+      {
+        "supabase/functions/demo/index.ts":
+          'const key = Deno.env.get("nova_chave_secreta");\n',
+      },
+      {
+        "supabase/functions/demo/index.ts":
+          'const key = Deno.env .get("NOVA_CHAVE_SECRETA");\n',
+      },
+      {
+        "supabase/functions/demo/extra.js":
+          'const key = Deno.env.get("NOVA_CHAVE_SECRETA");\n',
+      },
+      {
+        "supabase/functions/demo/index.ts":
+          "const key = getRequiredEnv(`NOVA_CHAVE_SECRETA`);\n",
+      },
+    ];
+    for (const files of cases) {
+      const result = runGateOnFixture(files);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain("fora da allowlist");
+    }
+  });
+
+  it("reprova dump, alias e argumento nao-literal de env", () => {
+    const dump = runGateOnFixture({
+      "supabase/functions/demo/index.ts":
+        "const all = Deno.env.toObject();\nconst s = all.NOVA_CHAVE_SECRETA;\n",
+    });
+    expect(dump.status).toBe(1);
+    expect(dump.output).toContain("Deno.env.toObject proibido");
+
+    const alias = runGateOnFixture({
+      "supabase/functions/demo/index.ts":
+        'const env = Deno.env;\nconst key = env.get("NOVA_CHAVE_SECRETA");\n',
+    });
+    expect(alias.status).toBe(1);
+    expect(alias.output).toContain("alias ou dump");
+
+    const concat = runGateOnFixture({
+      "supabase/functions/demo/index.ts":
+        'const key = Deno.env.get("NOVA_" + "CHAVE_SECRETA");\n',
+    });
+    expect(concat.status).toBe(1);
+    expect(concat.output).toContain("argumento nao-literal");
+
+    const interpolated = runGateOnFixture({
+      "supabase/functions/demo/index.ts":
+        "const key = Deno.env.get(`NOVA_${suffix}`);\n",
+    });
+    expect(interpolated.status).toBe(1);
+    expect(interpolated.output).toContain("argumento nao-literal");
+  });
+
+  it("crase com chave da allowlist nao reprova como fora da allowlist", () => {
+    const result = runGateOnFixture({
+      "supabase/functions/demo/index.ts":
+        "const url = Deno.env.get(`BASE_URL`);\n",
+    });
+    expect(result.output).not.toContain("fora da allowlist");
+  });
+
   it("reprova chave fora do .env.local.example mesmo presente no .env.example", () => {
     const result = runGateOnFixture({
       ".env.example": "BASE_URL=\n",

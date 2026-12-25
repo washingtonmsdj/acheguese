@@ -80,9 +80,17 @@ export function DriverSuspensionAlert() {
         return;
       }
 
-      const driverData = (await mobilityService.getDriverStatsDetailed(
-        driverProfile.id,
-      )) as DriverStatsDetailed | null;
+      // Onda291b: getDriverStatsDetailed agora propaga falha de leitura.
+      // As metricas sao acessorias — a suspensao ja foi provada pela
+      // leitura do perfil acima e nao pode sumir da tela porque a
+      // leitura das estatisticas falhou; metricas ficam null (nao
+      // informadas), nunca zeradas.
+      const driverData = (await mobilityService
+        .getDriverStatsDetailed(driverProfile.id)
+        .catch((error) => {
+          logger.error("Error loading driver suspension metrics", error);
+          return null;
+        })) as DriverStatsDetailed | null;
 
       setStatus({
         is_suspended: true,

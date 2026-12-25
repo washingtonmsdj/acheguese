@@ -12,8 +12,14 @@ interface SSOTViolation {
 interface SSOTMonitoringData {
   violations: SSOTViolation[];
   totalRecords: number;
-  complianceRate: number;
-  lastCheck: string;
+  /**
+   * Percentual de valores efetivamente validados sem violacao.
+   * `null` = nada foi medido ainda (sem analise ou sem valores
+   * validaveis): conformidade desconhecida, nunca 100% inventado.
+   */
+  complianceRate: number | null;
+  /** ISO da ultima analise; `null` = nenhuma analise executada. */
+  lastCheck: string | null;
 }
 
 /**
@@ -24,8 +30,8 @@ export function useSSOTMonitoring() {
   const [data, setData] = useState<SSOTMonitoringData>({
     violations: [],
     totalRecords: 0,
-    complianceRate: 100,
-    lastCheck: new Date().toISOString(),
+    complianceRate: null,
+    lastCheck: null,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,9 +86,21 @@ export function useSSOTMonitoring() {
       try {
         const allViolations: SSOTViolation[] = [];
         let totalRecords = 0;
+        // Denominador honesto: valores que o validador realmente
+        // examinou (string nao vazia). Registro sem o campo nao e
+        // "conforme" — simplesmente nao foi medido. Contar registros
+        // inflava a taxa e permitia taxa negativa quando um registro
+        // violava mais de uma coluna.
+        let checkedValues = 0;
 
         for (const dataset of datasets) {
           totalRecords += dataset.records.length;
+          for (const record of dataset.records) {
+            for (const { column } of dataset.validations) {
+              const value = record[column];
+              if (typeof value === "string" && value) checkedValues += 1;
+            }
+          }
           const violations = validateRecords(
             dataset.records,
             dataset.table,
@@ -92,11 +110,11 @@ export function useSSOTMonitoring() {
         }
 
         const complianceRate =
-          totalRecords > 0
+          checkedValues > 0
             ? Math.round(
-                ((totalRecords - allViolations.length) / totalRecords) * 100,
+                ((checkedValues - allViolations.length) / checkedValues) * 100,
               )
-            : 100;
+            : null;
 
         setData({
           violations: allViolations,

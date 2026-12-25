@@ -4,7 +4,7 @@
  * Permite reordenar categorias arrastando
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
@@ -31,6 +31,15 @@ export function CategoryList({
   createDisabledReason,
 }: CategoryListProps) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  // Ordem local só durante o arrasto. Persistir a cada dragover disparava uma
+  // mutation completa (N updates + toast de sucesso) por posição cruzada, com
+  // corridas entre elas: a ordem final gravada podia divergir da posição do
+  // drop. Agora o dragover só move localmente e o dragEnd comita uma vez.
+  const [orderedCategories, setOrderedCategories] = useState(categories);
+
+  useEffect(() => {
+    if (draggedIndex === null) setOrderedCategories(categories);
+  }, [categories, draggedIndex]);
 
   const handleDragStart = (index: number) => {
     setDraggedIndex(index);
@@ -40,24 +49,29 @@ export function CategoryList({
     e.preventDefault();
     if (draggedIndex === null || draggedIndex === index) return;
 
-    const newCategories = [...categories];
+    const newCategories = [...orderedCategories];
     const draggedItem = newCategories.at(draggedIndex);
     if (!draggedItem) return;
     newCategories.splice(draggedIndex, 1);
     newCategories.splice(index, 0, draggedItem);
 
-    // Atualizar ordem
-    const updates = newCategories.map((cat, idx) => ({
-      id: cat.id,
-      display_order: idx,
-    }));
-
-    onReorder(updates);
+    setOrderedCategories(newCategories);
     setDraggedIndex(index);
   };
 
   const handleDragEnd = () => {
     setDraggedIndex(null);
+    const changed = orderedCategories.some(
+      (category, idx) => categories.at(idx)?.id !== category.id,
+    );
+    if (changed) {
+      onReorder(
+        orderedCategories.map((cat, idx) => ({ id: cat.id, display_order: idx })),
+      );
+    }
+    // Volta à ordem do servidor até o refetch confirmar a nova: se a mutation
+    // falhar, a lista não fica exibindo uma ordem que não foi persistida.
+    setOrderedCategories(categories);
   };
 
   if (categories.length === 0) {
@@ -67,10 +81,13 @@ export function CategoryList({
           <p className="text-muted-foreground mb-4">
             Nenhuma categoria criada ainda
           </p>
-          <Button onClick={onCreate}>
+          <Button onClick={onCreate} disabled={!canCreate}>
             <Plus className="w-4 h-4 mr-2" />
             Criar Primeira Categoria
           </Button>
+          {!canCreate && createDisabledReason && (
+            <p className="mt-3 text-sm text-amber-700">{createDisabledReason}</p>
+          )}
         </CardContent>
       </Card>
     );
@@ -93,7 +110,7 @@ export function CategoryList({
       )}
 
       <div className="space-y-2">
-        {categories.map((category, index) => (
+        {orderedCategories.map((category, index) => (
           <Card
             key={category.id}
             draggable

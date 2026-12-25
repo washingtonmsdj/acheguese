@@ -1,7 +1,7 @@
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "./lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 
 export type LaunchSurfaceKey =
   | "home"

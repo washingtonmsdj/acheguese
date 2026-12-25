@@ -7,7 +7,7 @@
 
 export { useActivityStats } from './useActivityStats';
 export { useEcosystemSummary } from './useEcosystemSummary';
-export { useContaWorkspace } from './usePerfilPageV3';
+export { useContaWorkspace } from '@/core/profiles/hooks/useContaWorkspace';
 export { useProfileCompleteness } from './useProfileCompleteness';
 export { useSavedPosts } from './useSavedPosts';
 export { useUserActivity } from './useUserActivity';

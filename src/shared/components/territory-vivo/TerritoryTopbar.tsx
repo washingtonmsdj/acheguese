@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/shared/utils/cn";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface TerritoryTopbarProps {
   territoryName: string;
@@ -257,9 +258,9 @@ export function TerritoryTopbar({
               )}
               aria-label="Abrir minha conta"
             >
-              {profileAvatarUrl ? (
+              {resolveAvatarSource(profileAvatarUrl) ? (
                 <img
-                  src={profileAvatarUrl}
+                  src={resolveAvatarSource(profileAvatarUrl) ?? undefined}
                   alt=""
                   className="h-8 w-8 rounded-full object-cover"
                 />

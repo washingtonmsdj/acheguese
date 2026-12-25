@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -91,5 +91,98 @@ describe("useModuleTerritoryFilter", () => {
       location_id: loc2,
     });
     expect(result.current.source).toBe("url");
+  });
+
+  const cityId = "44444444-4444-4444-8444-444444444444";
+  const childId = "55555555-5555-4555-8555-555555555555";
+  const routeCity = {
+    kind: "location",
+    location: {
+      id: cityId,
+      name: "Cidade",
+      geographic_path: "/br/ba/cidade",
+      status: "active",
+      metadata: {},
+    },
+  } as never;
+
+  it("erro de descendentes nao degrada para exact match silencioso", async () => {
+    vi.mocked(createLocationRepository).mockReturnValue({
+      findByPath: vi.fn().mockResolvedValue(null),
+      findDescendants: vi.fn().mockRejectedValue(new Error("db down")),
+    } as never);
+    const { result } = renderHook(
+      () => useModuleTerritoryFilter({ routeResolved: routeCity, nearbyEnabled: false }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    expect(result.current.resolvedLocationIds).toEqual([]);
+    expect(result.current.territoryFilter).toEqual({ scope: "none" });
+    expect(typeof result.current.refetch).toBe("function");
+  });
+
+  it("descendentes truncados (total_count > pagina) falham fechado", async () => {
+    vi.mocked(createLocationRepository).mockReturnValue({
+      findByPath: vi.fn().mockResolvedValue(null),
+      findDescendants: vi.fn().mockResolvedValue({
+        locations: [{ id: cityId }],
+        total_count: 501,
+      }),
+    } as never);
+    const { result } = renderHook(
+      () => useModuleTerritoryFilter({ routeResolved: routeCity, nearbyEnabled: false }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    expect(result.current.territoryFilter).toEqual({ scope: "none" });
+  });
+
+  it("descendentes vazios com include_self falham fechado", async () => {
+    vi.mocked(createLocationRepository).mockReturnValue({
+      findByPath: vi.fn().mockResolvedValue(null),
+      findDescendants: vi.fn().mockResolvedValue({ locations: [], total_count: 0 }),
+    } as never);
+    const { result } = renderHook(
+      () => useModuleTerritoryFilter({ routeResolved: routeCity, nearbyEnabled: false }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    expect(result.current.resolvedLocationIds).toEqual([]);
+  });
+
+  it("expansao valida expoe descendentes sem erro", async () => {
+    vi.mocked(createLocationRepository).mockReturnValue({
+      findByPath: vi.fn().mockResolvedValue(null),
+      findDescendants: vi.fn().mockResolvedValue({
+        locations: [{ id: cityId }, { id: childId }],
+        total_count: 2,
+      }),
+    } as never);
+    const { result } = renderHook(
+      () => useModuleTerritoryFilter({ routeResolved: routeCity, nearbyEnabled: false }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() =>
+      expect(result.current.resolvedLocationIds).toEqual([cityId, childId]),
+    );
+    expect(result.current.error).toBeNull();
+  });
+
+  it("erro ao resolver filtro nao cai para fallback silencioso", async () => {
+    vi.mocked(createLocationRepository).mockReturnValue({
+      findByPath: vi.fn().mockRejectedValue(new Error("db down")),
+      findDescendants: vi.fn().mockResolvedValue({ locations: [], total_count: 0 }),
+    } as never);
+    const { result } = renderHook(
+      () =>
+        useModuleTerritoryFilter({
+          uiFilter: { stateSlug: "ba", citySlug: "cidade" },
+          nearbyEnabled: false,
+        }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    expect(result.current.resolvedLocationIds).toEqual([]);
+    expect(result.current.territoryFilter).toEqual({ scope: "none" });
   });
 });

@@ -51,14 +51,16 @@ describe("Auditoria de fluxo /buscar (fase 1)", () => {
     const businessHandler: IActionHandler = {
       type: "business_search",
       async execute(intent) {
-        if (intent.normalizedQuery.includes("restaurante")) return [mockResult("business", "Restaurante Exemplo")];
-        return [];
+        if (intent.normalizedQuery.includes("restaurante")) {
+          return { items: [mockResult("business", "Restaurante Exemplo")], truncated: false };
+        }
+        return { items: [], truncated: false };
       },
     };
     const serviceHandler: IActionHandler = {
       type: "service_search",
       async execute() {
-        return [];
+        return { items: [], truncated: false };
       },
     };
 

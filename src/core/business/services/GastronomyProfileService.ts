@@ -48,6 +48,7 @@ async function ensureOperationalMenuSetup(
     .select('id')
     .eq('business_id', businessId)
     .order('display_order', { ascending: true })
+    .order('id', { ascending: true })
     .limit(1)
     .maybeSingle();
 
@@ -78,7 +79,13 @@ async function ensureOperationalMenuSetup(
       return createMenuError.message;
     }
 
-    menuId = createdMenu.id as string;
+    // Sem id confirmado nao ha cardapio preparado: sucesso nunca falso.
+    if (typeof createdMenu?.id !== 'string' || !createdMenu.id) {
+      logger.error('[GastronomyProfileService] ensure menu create sem id confirmado');
+      return 'Cardapio inicial nao foi confirmado.';
+    }
+
+    menuId = createdMenu.id;
   }
 
   const { data: existingCategory, error: categoryLookupError } = await supabase
@@ -86,6 +93,7 @@ async function ensureOperationalMenuSetup(
     .select('id')
     .eq('menu_id', menuId)
     .order('display_order', { ascending: true })
+    .order('id', { ascending: true })
     .limit(1)
     .maybeSingle();
 
@@ -95,7 +103,7 @@ async function ensureOperationalMenuSetup(
   }
 
   if (!existingCategory?.id) {
-    const { error: createCategoryError } = await supabase
+    const { data: createdCategory, error: createCategoryError } = await supabase
       .from('menu_categories')
       .insert({
         menu_id: menuId,
@@ -103,11 +111,18 @@ async function ensureOperationalMenuSetup(
         description: null,
         display_order: 0,
         is_available: true,
-      });
+      })
+      .select('id')
+      .single();
 
     if (createCategoryError) {
       logger.error('[GastronomyProfileService] ensure category create error', createCategoryError);
       return createCategoryError.message;
+    }
+
+    if (typeof createdCategory?.id !== 'string' || !createdCategory.id) {
+      logger.error('[GastronomyProfileService] ensure category create sem id confirmado');
+      return 'Categoria inicial nao foi confirmada.';
     }
   }
 
@@ -188,11 +203,17 @@ export const GastronomyProfileService = {
       }
 
       const resolvedBusinessId = await resolveGastronomyBusinessId(input.business_id);
-      const { data: existing } = await supabase
+      const { data: existing, error: existingError } = await supabase
         .from('gastronomy_profiles')
         .select('id')
         .eq('business_id', resolvedBusinessId)
         .maybeSingle();
+
+      // Erro de leitura nao e "sem perfil": nao tentar criar duplicado.
+      if (existingError) {
+        logger.error('[GastronomyProfileService] create existing lookup error', existingError);
+        return { data: null, error: existingError.message };
+      }
 
       if (existing) {
         return { data: null, error: 'Este negocio ja possui um perfil gastronomico.' };

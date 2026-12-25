@@ -26,6 +26,21 @@ import zlib from "node:zlib";
 //   initial (preload) 574 -> 492 KiB raw / 125 -> 98 KiB gz
 //     (router/query saem do preload e entram no import dinamico do app)
 //
+// Onda 296B (desenho onda 265): o universo e o dist inteiro, nao so
+// dist/assets. public/ e copiado verbatim para a raiz do dist e servido
+// pela Vercel sem passar pelo bundler: um hero de 5 MiB em
+// public/territory/ ou um sw.js gigante passavam em todos os gates
+// (os vizinhos cobrem exposicao, nao peso). Nao-assets (copia de
+// public/ + index.html gerado) tem tetos proprios, medidos em
+// 2026-12-17 sobre public/: 2387,5 KiB em 46 arquivos, maior arquivo
+// territory/heroes/salvador.jpg 248,6 KiB, JS de raiz 17,7 KiB raw /
+// 5,9 gzip (sw+offline+theme-init+service-worker). Folga ~21% no
+// total/single, teto absoluto baixo no JS fora do bundler. Exclusao
+// declarada: dist/release.json nasce depois deste gate no runner
+// (identidade pequena; exposicao coberta pela allowlist final).
+// .map/stats fora de assets pesam aqui e reprovam nos gates dedicados
+// de exposicao (SSOT, sem duplicar a regra).
+//
 // Tetos com folga de ~15-25% sobre o medido: regressao real reprova,
 // crescimento organico pequeno nao. Subir teto exige justificativa no PR
 // que o altera (ratchet, nao teto decorativo). chunkSizeWarningLimit do
@@ -70,6 +85,14 @@ export const BUNDLE_BUDGETS = {
   totalJsGzipKiB: 2350,
   totalCssRawKiB: 950,
   totalAssetsRawKiB: 10240,
+  // Nao-assets: copia de public/ + index.html (ver cabecalho).
+  totalNonAssetsRawKiB: 2900,
+  maxSingleNonAssetRawKiB: 300,
+  // 2026-12-18 legados: sw.js endurecido (allowlist de cache runtime +
+  // URL de notificacao launch-safe) mediu 24,1 raw / 8,7 gzip no CI;
+  // teto sobe com folga curta, nao decorativo.
+  nonAssetJsRawKiB: 26,
+  nonAssetJsGzipKiB: 10,
 };
 
 function gzipKiB(buffer) {
@@ -82,42 +105,122 @@ function gzipKiB(buffer) {
 const JS_ASSET_PATTERN = /\.(?:js|mjs|cjs)$/i;
 const CSS_ASSET_PATTERN = /\.css$/i;
 
-function listAssets(assetsDir, prefix = "") {
-  const assets = [];
-  for (const entry of fs.readdirSync(assetsDir, { withFileTypes: true })) {
-    const name = prefix ? `${prefix}/${entry.name}` : entry.name;
-    const filePath = path.join(assetsDir, entry.name);
-    // statSync segue symlink: asset linkado tambem e servido e pesa.
-    if (fs.statSync(filePath).isDirectory()) {
-      assets.push(...listAssets(filePath, name));
-      continue;
+// Gzip so para texto: gzip de jpg/webp e ruido e custo a toa. Os
+// tetos gzip existentes incidem sobre JS/CSS, sempre texto.
+const TEXT_ASSET_PATTERN = /\.(?:js|mjs|cjs|css|html|json|xml|txt|svg)$/i;
+
+// Varredura do dist inteiro, nomes relativos POSIX. Fail-closed:
+// diretorio/arquivo ilegivel e symlink quebrado viram falha nomeada,
+// nunca excecao nem skip silencioso; symlink valido segue o alvo e
+// pesa (e servido). Ciclo de symlink de diretorio reprova.
+function listDistFiles(distDir, failures) {
+  const files = [];
+  const visitedDirs = new Set();
+
+  const walk = (dir, prefix) => {
+    let realDir;
+    try {
+      realDir = fs.realpathSync(dir);
+    } catch {
+      failures.push(`diretorio nao legivel no dist: ${prefix || "."}`);
+      return;
     }
-    const buffer = fs.readFileSync(filePath);
-    assets.push({
-      name,
-      rawKiB: buffer.length / KiB,
-      gzipKiB: gzipKiB(buffer),
-    });
-  }
-  return assets;
+    if (visitedDirs.has(realDir)) {
+      failures.push(`ciclo de diretorio no dist: ${prefix || "."}`);
+      return;
+    }
+    visitedDirs.add(realDir);
+
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      failures.push(`diretorio nao legivel no dist: ${prefix || "."}`);
+      return;
+    }
+    for (const entry of entries) {
+      const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const filePath = path.join(dir, entry.name);
+      let stat;
+      try {
+        stat = fs.statSync(filePath);
+      } catch {
+        failures.push(`arquivo nao legivel no dist: ${name}`);
+        continue;
+      }
+      if (stat.isDirectory()) {
+        walk(filePath, name);
+        continue;
+      }
+      if (!stat.isFile()) {
+        failures.push(`arquivo nao legivel no dist: ${name}`);
+        continue;
+      }
+      let buffer;
+      try {
+        buffer = fs.readFileSync(filePath);
+      } catch {
+        failures.push(`arquivo nao legivel no dist: ${name}`);
+        continue;
+      }
+      files.push({
+        name,
+        rawKiB: buffer.length / KiB,
+        gzipKiB: TEXT_ASSET_PATTERN.test(name) ? gzipKiB(buffer) : 0,
+      });
+    }
+  };
+
+  walk(distDir, "");
+  return files;
 }
 
-function initialAssets(distDir, assets) {
+function initialAssets(distDir, distFiles, failures) {
   const indexPath = path.join(distDir, "index.html");
-  if (!fs.existsSync(indexPath)) return null;
-  const html = fs.readFileSync(indexPath, "utf8");
+  if (!fs.existsSync(indexPath)) return [];
+  let html;
+  try {
+    html = fs.readFileSync(indexPath, "utf8");
+  } catch {
+    failures.push("arquivo nao legivel no dist: index.html");
+    return [];
+  }
+  // Referencia local JS/CSS do index (entry, modulepreload, stylesheet
+  // e JS de raiz tipo /theme-init.js): aspas simples/duplas ou sem
+  // aspas. Externo (https://, //) e data: nao pesam no dist.
   const refs = new Set();
   for (const match of html.matchAll(
-    /(?:src|href)=["']\/?assets\/([^"']+?\.(?:js|mjs|cjs|css))(?:[?#][^"']*)?["']/gi,
+    /(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi,
   )) {
-    refs.add(match[1]);
+    const rawRef = match[1] ?? match[2] ?? match[3];
+    const ref = rawRef.split(/[?#]/)[0].replace(/^\/+/, "");
+    if (!/\.(?:js|mjs|cjs|css)$/i.test(ref)) continue;
+    if (/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(rawRef)) continue;
+    refs.add(ref);
   }
-  return assets.filter((asset) => refs.has(asset.name));
+  const byName = new Map(distFiles.map((file) => [file.name, file]));
+  const initial = [];
+  for (const ref of refs) {
+    const file = byName.get(ref);
+    if (!file) {
+      // Referenciado e ausente = deploy quebrado com gate verde.
+      failures.push(`asset inicial referenciado ausente no dist: ${ref}`);
+      continue;
+    }
+    initial.push(file);
+  }
+  return initial;
 }
 
 export function validateBundleBudget(distDir = "dist") {
   const assetsDir = path.join(distDir, "assets");
-  if (!fs.existsSync(assetsDir)) {
+  let distStat;
+  try {
+    distStat = fs.statSync(distDir);
+  } catch {
+    distStat = null;
+  }
+  if (!distStat?.isDirectory() || !fs.existsSync(assetsDir)) {
     return {
       failures: [
         `dist assets nao encontrados em ${assetsDir} (build nao rodou?)`,
@@ -126,10 +229,21 @@ export function validateBundleBudget(distDir = "dist") {
     };
   }
 
-  const assets = listAssets(assetsDir);
+  const failures = [];
+  const distFiles = listDistFiles(distDir, failures);
+  if (distFiles.length === 0 && failures.length === 0) {
+    failures.push(`dist vazio em ${distDir} (build nao rodou?)`);
+  }
+  // Assets mantem o nome relativo a assets/ (labels historicos);
+  // nao-assets mantem o caminho relativo ao dist.
+  const assets = distFiles
+    .filter((file) => file.name.startsWith("assets/"))
+    .map((file) => ({ ...file, name: file.name.slice("assets/".length) }));
+  const nonAssets = distFiles.filter(
+    (file) => !file.name.startsWith("assets/"),
+  );
   const js = assets.filter((asset) => JS_ASSET_PATTERN.test(asset.name));
   const css = assets.filter((asset) => CSS_ASSET_PATTERN.test(asset.name));
-  const failures = [];
   const report = [];
 
   const check = (label, valueKiB, budgetKiB) => {
@@ -143,7 +257,7 @@ export function validateBundleBudget(distDir = "dist") {
     }
   };
 
-  const initial = initialAssets(distDir, assets) ?? [];
+  const initial = initialAssets(distDir, distFiles, failures);
   if (initial.length === 0) {
     failures.push("nenhum asset inicial referenciado no dist/index.html");
   }
@@ -235,6 +349,61 @@ export function validateBundleBudget(distDir = "dist") {
     "total assets raw",
     assets.reduce((sum, asset) => sum + asset.rawKiB, 0),
     BUNDLE_BUDGETS.totalAssetsRawKiB,
+  );
+
+  // Nao-assets (public/ + index.html): total, arquivo unico e JS fora
+  // do bundler. Mover arquivo entre assets/ e public/ bate num dos
+  // dois conjuntos de tetos.
+  const nonAssetJs = nonAssets.filter((file) =>
+    JS_ASSET_PATTERN.test(file.name),
+  );
+  check(
+    "total nao-assets raw",
+    nonAssets.reduce((sum, file) => sum + file.rawKiB, 0),
+    BUNDLE_BUDGETS.totalNonAssetsRawKiB,
+  );
+  check(
+    "JS nao-asset raw",
+    nonAssetJs.reduce((sum, file) => sum + file.rawKiB, 0),
+    BUNDLE_BUDGETS.nonAssetJsRawKiB,
+  );
+  check(
+    "JS nao-asset gzip",
+    nonAssetJs.reduce((sum, file) => sum + file.gzipKiB, 0),
+    BUNDLE_BUDGETS.nonAssetJsGzipKiB,
+  );
+  for (const file of nonAssets) {
+    if (file.rawKiB > BUNDLE_BUDGETS.maxSingleNonAssetRawKiB) {
+      failures.push(
+        `arquivo nao-asset ${file.name} ${file.rawKiB.toFixed(1)} KiB raw acima do teto ${BUNDLE_BUDGETS.maxSingleNonAssetRawKiB} KiB`,
+      );
+    }
+  }
+
+  // Breakdown sem teto por pasta: localiza o crescimento. Total do
+  // dist e a soma dos dois sub-tetos, so relatorio (regra redundante).
+  const byTopFolder = new Map();
+  for (const file of nonAssets) {
+    const folder = file.name.includes("/")
+      ? `${file.name.split("/")[0]}/`
+      : "(raiz)";
+    byTopFolder.set(folder, (byTopFolder.get(folder) ?? 0) + file.rawKiB);
+  }
+  const breakdown = [...byTopFolder.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([folder, kib]) => `${folder} ${kib.toFixed(1)} KiB`)
+    .join(", ");
+  report.push(`  nao-assets por pasta: ${breakdown || "(nenhum)"}`);
+  const topNonAssets = [...nonAssets]
+    .sort((a, b) => b.rawKiB - a.rawKiB)
+    .slice(0, 5)
+    .map((file) => `${file.name} ${file.rawKiB.toFixed(1)} KiB`)
+    .join(", ");
+  report.push(`  maiores nao-assets: ${topNonAssets || "(nenhum)"}`);
+  report.push(
+    `  total dist raw: ${distFiles
+      .reduce((sum, file) => sum + file.rawKiB, 0)
+      .toFixed(1)} KiB (soma dos sub-tetos assets + nao-assets)`,
   );
 
   return { failures, report };

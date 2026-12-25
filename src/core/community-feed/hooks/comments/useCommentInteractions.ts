@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/core/session";
 import { toast } from "sonner";
@@ -56,15 +56,6 @@ function setCommentStateById(
   return Object.fromEntries(entries);
 }
 
-function getProcessingById(source: Record<string, boolean>, commentId: string): boolean {
-  for (const [key, value] of Object.entries(source)) {
-    if (key === commentId) {
-      return value;
-    }
-  }
-  return false;
-}
-
 function setProcessingById(
   source: Record<string, boolean>,
   commentId: string,
@@ -92,18 +83,24 @@ export function useCommentInteractions(postId: string) {
   const [isProcessing, setIsProcessing] = useState<{ [key: string]: boolean }>(
     {},
   );
+  // Trava síncrona por comentário: o estado `isProcessing` só reflete no
+  // próximo render, então duplo clique no mesmo tick passava pela guarda.
+  const processingRef = useRef<Set<string>>(new Set());
 
   /**
-   * Inicializar state de um comentário
+   * Inicializar state de um comentário a partir de uma leitura.
+   * Leitura que resolve durante uma curtida em voo traz o estado anterior
+   * ao clique e não pode desfazer o update otimista já exibido.
    */
   const initializeComment = useCallback((
     commentId: string,
     isLiked: boolean,
     likesCount: number,
   ) => {
+    if (processingRef.current.has(commentId)) return;
     setState((prev) => ({
       ...prev,
-      [commentId]: { isLiked, likesCount },
+      [commentId]: { isLiked, likesCount: Math.max(0, likesCount) },
     }));
   }, []);
 
@@ -111,19 +108,20 @@ export function useCommentInteractions(postId: string) {
    * Curtir/Descurtir comentário
    */
   const handleLike = async (commentId: string) => {
-    if (getProcessingById(isProcessing, commentId) || !user || !activeProfile) {
+    if (processingRef.current.has(commentId) || !user || !activeProfile) {
       if (!user) {
         toast.error("Faça login para curtir comentários");
       }
       return;
     }
+    processingRef.current.add(commentId);
 
     // Otimistic update
     const previousState = getCommentStateById(state, commentId);
     const newIsLiked = !previousState.isLiked;
     const newLikesCount = newIsLiked
       ? previousState.likesCount + 1
-      : previousState.likesCount - 1;
+      : Math.max(0, previousState.likesCount - 1);
 
     setState((prev) =>
       setCommentStateById(prev, commentId, {
@@ -157,6 +155,7 @@ export function useCommentInteractions(postId: string) {
       logger.error("Error curtir comentário:", error);
       toast.error("Não foi possível curtir o comentário. Tente novamente.");
     } finally {
+      processingRef.current.delete(commentId);
       setIsProcessing((prev) => setProcessingById(prev, commentId, false));
     }
   };

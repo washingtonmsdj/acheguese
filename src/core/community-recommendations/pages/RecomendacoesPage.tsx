@@ -8,6 +8,7 @@ import { useAppUrls } from "@/core/routing/hooks";
 import { useRecomendacoes } from "@/core/community-recommendations/hooks/useRecomendacoes";
 import { CategoryFilters } from "@/shared/components/recomendacoes/CategoryFilters";
 import { QuestionsList } from "@/core/community-recommendations/components/QuestionsList";
+import { CommunityReportContentDialog } from "@/core/community/moderation";
 import { CommunityPortalGate, useCommunityAccess } from "@/core/community-experience/access";
 import type { TerritorialLayoutContext } from "@/core/routing/components/TerritorialLayout";
 import { useUserTerritory } from "@/core/location/hooks/useUserTerritory";
@@ -33,6 +34,7 @@ export default function RecomendacoesPage() {
     () => territorialContext?.activeMemberIds ?? [],
     [territorialContext?.activeMemberIds],
   );
+  const [reportQuestionId, setReportQuestionId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("todos");
   const communityAccess = useCommunityAccess({
@@ -54,7 +56,9 @@ export default function RecomendacoesPage() {
     initialLoading,
     sentinelRef,
     isError,
+    isFetchNextPageError,
     refetch,
+    retryNextPage,
   } = useRecomendacoes({
     filter,
     search,
@@ -118,7 +122,7 @@ export default function RecomendacoesPage() {
 
       <CategoryFilters filter={filter} onFilterChange={setFilter} />
 
-      {isError ? (
+      {isError && questions.length === 0 ? (
         <div className="mx-4 my-6 border border-border bg-card p-4 text-center" role="alert">
           <p className="text-sm text-muted-foreground">
             Nao foi possivel carregar as perguntas.
@@ -128,11 +132,52 @@ export default function RecomendacoesPage() {
           </Button>
         </div>
       ) : (
-        <QuestionsList
-          questions={questions}
-          loading={loading}
-          initialLoading={initialLoading}
-          sentinelRef={sentinelRef}
+        <>
+          <QuestionsList
+            questions={questions}
+            loading={loading}
+            initialLoading={initialLoading}
+            hasActiveFilter={search.trim() !== "" || filter !== "todos"}
+            onClearFilters={() => {
+              setSearch("");
+              setFilter("todos");
+            }}
+            sentinelRef={sentinelRef}
+            onReportQuestion={setReportQuestionId}
+          />
+          {isError ? (
+            // Falha de paginação/revalidação com lista já carregada: as
+            // perguntas ficam na tela e a retomada é a página que falhou,
+            // não um refetch de tudo (onda 314B).
+            <div className="mx-4 my-4 border border-border bg-card p-4 text-center" role="alert">
+              <p className="text-sm text-muted-foreground">
+                {isFetchNextPageError
+                  ? "Não foi possível carregar mais perguntas."
+                  : "Não foi possível atualizar as perguntas."}
+              </p>
+              <Button
+                className="mt-3"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  isFetchNextPageError ? retryNextPage() : void refetch()
+                }
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      {reportQuestionId && (
+        <CommunityReportContentDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReportQuestionId(null);
+          }}
+          targetType="question"
+          targetId={reportQuestionId}
         />
       )}
     </div>

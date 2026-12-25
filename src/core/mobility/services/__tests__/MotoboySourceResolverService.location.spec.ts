@@ -91,7 +91,7 @@ describe("getLocationSummaryById delega locations ao owner (SSOT)", () => {
 
     await expect(
       MotoboySourceResolverService.getLocationSummaryById("loc-1"),
-    ).resolves.toBeNull();
+    ).rejects.toThrow(/divergente/);
   });
 
   it("metadata suja vira null e metadata ausente normalizada ({}) passa", async () => {

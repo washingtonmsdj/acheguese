@@ -10,7 +10,10 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
 import type { ClassifiedData, CreateClassifiedInput, UpdateClassifiedInput } from "./types";
-import { CLASSIFIED_STATUS } from "../constants/statuses";
+import {
+  CLASSIFIED_OWNER_STATUSES,
+  CLASSIFIED_STATUS,
+} from "../constants/statuses";
 import { slugify } from "./ClassifiedUrlService";
 import {
   CLASSIFIED_READ_SELECT,
@@ -76,13 +79,29 @@ export async function updateClassified(
   input: UpdateClassifiedInput,
 ): Promise<ClassifiedData> {
   try {
-    const { data, error } = await supabase
+    // Onda 293B: trocar status só a partir de status do dono — anúncio
+    // pending/rejected (moderação) não vira active/inactive/sold pela
+    // edição. Editar conteúdo sem status segue permitido e preserva a
+    // decisão da moderação.
+    let query = supabase
       .from("classifieds")
       .update(toClassifiedUpdate(input))
       .eq("id", id)
-      .eq("seller_id", userId) //  S o vendedor pode atualizar
+      .eq("seller_id", userId); //  S o vendedor pode atualizar
+    if (input.status !== undefined) {
+      query = query.in("status", [...CLASSIFIED_OWNER_STATUSES]);
+    }
+    const { data, error } = await query
       .select(CLASSIFIED_READ_SELECT)
-      .single();
+      .maybeSingle();
+
+    if (!error && !data) {
+      throw new Error(
+        input.status !== undefined
+          ? "Status definido pela moderação não pode ser alterado pelo vendedor."
+          : "Classificado não encontrado ou sem permissão.",
+      );
+    }
 
     if (error) {
       logger.error("Error updating classified:", error);
@@ -110,13 +129,17 @@ export async function deleteClassified(id: string, userId: string): Promise<bool
       .update({ status: CLASSIFIED_STATUS.INACTIVE })
       .eq("id", id)
       .eq("seller_id", userId)
+      // Onda 293B: pending/rejected -> inactive -> reactivate seria
+      // autoaprovação em dois passos; exclusão do dono idem só a
+      // partir de status do dono.
+      .in("status", [...CLASSIFIED_OWNER_STATUSES])
       .select("id");
 
     if (error) {
       logger.error("Error deleting classified:", error);
       throw error;
     }
-    if (!data?.length) throw new Error("Classificado não encontrado ou sem permissão.");
+    if (!data?.length) throw new Error("Classificado não encontrado, sem permissão ou com status definido pela moderação.");
 
     return true;
   } catch (error) {
@@ -141,17 +164,25 @@ export async function markAsSold(
   userId: string,
 ): Promise<ClassifiedData> {
   try {
+    // Onda 293B: transição do dono só a partir de status do dono —
+    // pending/rejected é da moderação, reativar/vender não autoaprova.
     const { data, error } = await supabase
       .from("classifieds")
       .update({ status: CLASSIFIED_STATUS.SOLD })
       .eq("id", id)
       .eq("seller_id", userId)
+      .in("status", [...CLASSIFIED_OWNER_STATUSES])
       .select(CLASSIFIED_READ_SELECT)
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error("Error marking classified as sold:", error);
       throw error;
+    }
+    if (!data) {
+      throw new Error(
+        "Status definido pela moderação não pode ser alterado pelo vendedor.",
+      );
     }
 
     return mapClassifiedReadModel(data as ClassifiedReadRow);
@@ -173,17 +204,25 @@ export async function reactivateClassified(
   userId: string,
 ): Promise<ClassifiedData> {
   try {
+    // Onda 293B: transição do dono só a partir de status do dono —
+    // pending/rejected é da moderação, reativar/vender não autoaprova.
     const { data, error } = await supabase
       .from("classifieds")
       .update({ status: CLASSIFIED_STATUS.ACTIVE })
       .eq("id", id)
       .eq("seller_id", userId)
+      .in("status", [...CLASSIFIED_OWNER_STATUSES])
       .select(CLASSIFIED_READ_SELECT)
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error("Error reactivating classified:", error);
       throw error;
+    }
+    if (!data) {
+      throw new Error(
+        "Status definido pela moderação não pode ser alterado pelo vendedor.",
+      );
     }
 
     return mapClassifiedReadModel(data as ClassifiedReadRow);

@@ -16,19 +16,9 @@ describe("Business public read bounds", () => {
     expect(service).not.toContain("businesses.push(...page.businesses)");
   });
 
-  it("keeps tourist nearby discovery on bounded paginated reads", () => {
-    const nearby = read(
-      "src/core/guide/tourist-points/hooks/useNearbyBusinesses.ts",
-    );
-    const limits = read(
-      "src/core/guide/tourist-points/constants/nearby.ts",
-    );
-
-    expect(nearby).toContain("BusinessService.getBusinessesList");
-    expect(nearby).not.toContain("BusinessService.getBusinesses({");
-    expect(nearby).toContain("TOURIST_POINT_NEARBY_LIMITS.CANDIDATES_PER_CATEGORY");
-    expect(limits).toContain("CANDIDATES_PER_CATEGORY");
-  });
+  // useNearbyBusinesses.ts + constants/nearby.ts eram órfãos (zero
+  // importador; nearby vivo é core/nearby) e foram aposentados na
+  // onda 285B lote 6.
 
   it("does not reintroduce the retired unbounded admin list API", () => {
     const adminPath = resolve(root, "src/core/admin/services/AdminBusinessService.ts");

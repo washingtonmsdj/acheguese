@@ -15,19 +15,19 @@ describe("active compatibility facade retirement", () => {
     ).toBe(false);
 
     for (const relativePath of [
-      "src/modules/guide/components/GuideSidebarItem.tsx",
       "src/modules/guide/pages/TouristPointsPage.tsx",
       "src/modules/guide/pages/TouristPointDetailPage.tsx",
       "src/modules/guide/index.ts",
     ]) {
+      // TouristPointsPage/TouristPointDetailPage aposentadas na onda
+      // 289B lote 9 (guide/index no lote 8): ausentes, nada a ler.
+      if (!fs.existsSync(path.join(ROOT, relativePath))) continue;
       const source = read(relativePath);
       expect(source).not.toContain("hooks/useGuideUrls");
       expect(source).not.toContain("useGuideUrls");
     }
 
-    expect(read("src/modules/guide/components/GuideSidebarItem.tsx")).toContain(
-      "useTouristPointPublicUrls",
-    );
+    // GuideSidebarItem.tsx era órfão, aposentado na onda 285B lote 6.
   });
 
   it("keeps the multi-profile Business facade physically retired", () => {

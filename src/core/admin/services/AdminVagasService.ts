@@ -195,8 +195,9 @@ const vagaSelect = `
 // qualquer numero derivado de uma consulta unica e, na verdade,
 // o numero de uma janela silenciosa. O desenho e o das ondas
 // 9/10b/11: paginar com ordem estavel ate esgotar o conjunto.
-// Erro em qualquer pagina devolve null e cada metodo preserva
-// sua postura (getStats lanca; getVagasExpirando devolve []).
+// Erro em qualquer pagina devolve null e quem chamou lanca
+// (onda 292B: getVagasExpirando devolvia [] e a aba afirmava
+// "nenhuma vaga expirando" numa falha de leitura).
 const AGGREGATE_PAGE_SIZE = 1000;
 
 async function fetchAllVagaRows<TRow>(
@@ -212,7 +213,10 @@ async function fetchAllVagaRows<TRow>(
     );
     if (error) return null;
 
-    const page = data ?? [];
+    // Resposta sem linhas e sem erro nao e conjunto vazio:
+    // stats zeradas / lista vazia seriam numero inventado.
+    if (!Array.isArray(data)) return null;
+    const page = data;
     rows.push(...page);
     if (page.length < AGGREGATE_PAGE_SIZE) return rows;
     from += AGGREGATE_PAGE_SIZE;
@@ -400,13 +404,49 @@ export class AdminVagasService {
         destaque,
       } = params;
 
+      // Paginacao/filtros fora do dominio nao montam consulta
+      // quebrada nem lista vazia disfarcada de "nenhuma vaga":
+      // range negativo/NaN, limite acima do teto do PostgREST
+      // (truncamento silencioso) e filtro nao-canonico (alias
+      // legado no eq nunca casa com o valor gravado) lancam
+      // sem consultar.
+      if (!Number.isInteger(page) || page < 1) {
+        throw new Error("AdminVagasService.getAllVagas: pagina invalida");
+      }
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+        throw new Error("AdminVagasService.getAllVagas: limite invalido");
+      }
+      if (contrato !== undefined && normalizeVagaContrato(contrato) !== contrato) {
+        throw new Error("AdminVagasService.getAllVagas: contrato invalido");
+      }
+      if (modalidade !== undefined && normalizeVagaModalidade(modalidade) !== modalidade) {
+        throw new Error("AdminVagasService.getAllVagas: modalidade invalida");
+      }
+      if (nivel !== undefined && normalizeVagaNivel(nivel) !== nivel) {
+        throw new Error("AdminVagasService.getAllVagas: nivel invalido");
+      }
+      if (status !== undefined && normalizeVagaStatus(status) !== status) {
+        throw new Error("AdminVagasService.getAllVagas: status invalido");
+      }
+      if (urgente !== undefined && typeof urgente !== "boolean") {
+        throw new Error("AdminVagasService.getAllVagas: urgente invalido");
+      }
+      if (destaque !== undefined && typeof destaque !== "boolean") {
+        throw new Error("AdminVagasService.getAllVagas: destaque invalido");
+      }
+
       let query = db.from<VagaRow>("vagas").select(vagaSelect, { count: "exact" });
 
-      if (search) {
+      if (search && search.trim().length > 0) {
         const searchFilter = buildSafeOrILikeFilter(["titulo", "empresa_nome", "descricao"], search);
-        if (searchFilter) {
-          query = query.or(searchFilter);
+        if (!searchFilter) {
+          // Busca sem caractere pesquisavel (___/%%%/;--): sem
+          // filtro, a lista inteira apareceria como resultado
+          // da busca, com acoes sobre vagas fora do termo.
+          // Vazio honesto, sem consultar.
+          return { data: [], count: 0, page, limit, totalPages: 0 };
         }
+        query = query.or(searchFilter);
       }
 
       if (contrato) query = query.eq("contrato", contrato);
@@ -434,13 +474,26 @@ export class AdminVagasService {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
+      // Resposta sem linhas/count exato nao e "nenhuma vaga"/
+      // "Total: 0" com linhas na tela — e falha de leitura.
+      if (!Array.isArray(data)) {
+        throw new Error("AdminVagasService.getAllVagas: resposta sem linhas");
+      }
+      if (
+        typeof count !== "number" ||
+        !Number.isInteger(count) ||
+        count < 0 ||
+        (data.length > 0 && count < from + data.length)
+      ) {
+        throw new Error("AdminVagasService.getAllVagas: count exato ausente ou invalido");
+      }
 
       return {
-        data: (data ?? []).map(mapRowToAdminVaga),
-        count: count ?? 0,
+        data: data.map(mapRowToAdminVaga),
+        count,
         page,
         limit,
-        totalPages: Math.ceil((count ?? 0) / limit),
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("AdminVagasService.getAllVagas", error as Error, params);
@@ -512,6 +565,12 @@ export class AdminVagasService {
 
   static async renovarVaga(vagaId: string, days = 30): Promise<boolean> {
     try {
+      // Dias invalidos (<=0/NaN/fracao) gravariam expires_at no
+      // passado/Invalid Date com status published: renovacao que
+      // nasce expirada fingindo sucesso (onda 292B).
+      if (!Number.isInteger(days) || days <= 0) {
+        throw new Error("Periodo de renovacao da vaga e invalido.");
+      }
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + days);
 
@@ -595,6 +654,9 @@ export class AdminVagasService {
 
   static async getVagasExpirando(days = 7): Promise<AdminVaga[]> {
     try {
+      if (!Number.isInteger(days) || days <= 0) {
+        throw new Error("Janela de vagas expirando e invalida.");
+      }
       const now = new Date();
       const endDate = new Date();
       endDate.setDate(endDate.getDate() + days);
@@ -609,11 +671,16 @@ export class AdminVagasService {
           .order("id", { ascending: true }),
       );
 
-      if (!rows) return [];
+      // Erro != vazio (onda 292B): [] so quando a leitura provou
+      // que nada vence na janela; falha lanca pra aba mostrar
+      // erro com retry, nao "nenhuma vaga expirando".
+      if (!rows) {
+        throw new Error("AdminVagasService.getVagasExpirando: falha ao ler as vagas");
+      }
       return rows.map(mapRowToAdminVaga);
     } catch (error) {
       logger.error("AdminVagasService.getVagasExpirando", error as Error, { days });
-      return [];
+      throw error;
     }
   }
 

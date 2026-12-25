@@ -6,7 +6,7 @@ import type {
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "./lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 
 const MODE_ENABLED_CHECKS: Record<
   TerritoryNavigationModeId,

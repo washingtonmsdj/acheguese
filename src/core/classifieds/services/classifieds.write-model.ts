@@ -1,5 +1,9 @@
 import type { Database } from "@/integrations/supabase";
-import { CLASSIFIED_STATUS } from "../constants/statuses";
+import {
+  CLASSIFIED_STATUS,
+  isClassifiedOwnerStatus,
+  type ClassifiedOwnerStatus,
+} from "../constants/statuses";
 import type { CreateClassifiedInput, UpdateClassifiedInput } from "./types";
 
 type ClassifiedInsert = Database["public"]["Tables"]["classifieds"]["Insert"];
@@ -47,11 +51,31 @@ export const CLASSIFIED_TITLE_MAX_LENGTH = 100;
 export const CLASSIFIED_DESCRIPTION_MAX_LENGTH = 2000;
 export const CLASSIFIED_PHOTOS_MAX_COUNT = 10;
 
-const CLASSIFIED_UPDATE_STATUSES = [
+/**
+ * Criacao (onda 286B): a etapa Visibilidade promete "Desative para
+ * salvar como rascunho", mas o insert forcava ACTIVE e a escolha do
+ * vendedor era descartada em silencio — anuncio nascia publico com
+ * toast de sucesso. O portao aceita so active/inactive na criacao
+ * (sold/pending/rejected sao transicoes posteriores); ausente segue
+ * active para os chamadores que nao declaram visibilidade.
+ */
+const CLASSIFIED_CREATE_STATUSES = [
   CLASSIFIED_STATUS.ACTIVE,
   CLASSIFIED_STATUS.INACTIVE,
-  CLASSIFIED_STATUS.SOLD,
 ] as const;
+
+export function assertValidClassifiedCreateStatus(
+  value: unknown,
+): (typeof CLASSIFIED_CREATE_STATUSES)[number] {
+  if (
+    !CLASSIFIED_CREATE_STATUSES.includes(
+      value as (typeof CLASSIFIED_CREATE_STATUSES)[number],
+    )
+  ) {
+    throw new Error("O status do classificado e invalido.");
+  }
+  return value as (typeof CLASSIFIED_CREATE_STATUSES)[number];
+}
 
 export function assertValidClassifiedTitle(value: unknown): string {
   if (typeof value !== "string") {
@@ -119,16 +143,13 @@ export function assertValidClassifiedPhotos(value: unknown): string[] {
 
 export function assertValidClassifiedUpdateStatus(
   value: unknown,
-): (typeof CLASSIFIED_UPDATE_STATUSES)[number] {
-  if (
-    !CLASSIFIED_UPDATE_STATUSES.includes(
-      value as (typeof CLASSIFIED_UPDATE_STATUSES)[number],
-    )
-  ) {
+): ClassifiedOwnerStatus {
+  if (!isClassifiedOwnerStatus(value)) {
     throw new Error("O status do classificado e invalido.");
   }
-  return value as (typeof CLASSIFIED_UPDATE_STATUSES)[number];
+  return value;
 }
+
 
 export function toClassifiedInsert(
   userId: string,
@@ -147,7 +168,10 @@ export function toClassifiedInsert(
     subcategory_id: input.subcategory_id,
     slug,
     seller_id: userId,
-    status: CLASSIFIED_STATUS.ACTIVE,
+    status:
+      input.status === undefined
+        ? CLASSIFIED_STATUS.ACTIVE
+        : assertValidClassifiedCreateStatus(input.status),
   };
 }
 

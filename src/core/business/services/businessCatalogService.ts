@@ -19,6 +19,13 @@ export interface BusinessCatalogItem {
   featured: boolean;
   promotion: boolean;
   createdAt: string;
+  /**
+   * Estado de vitrine pública do produto (destaque/promoção/preço
+   * promocional gravados): somente leitura no gestor, que não edita
+   * esses campos — mas precisa enxergá-los para a lista e a prévia não
+   * divergirem do que o visitante vê. Serviço não tem vitrine: sempre
+   * `false`/`null`.
+   */
 }
 export type CatalogInput = Omit<
   BusinessCatalogItem,
@@ -30,6 +37,26 @@ export type CatalogInput = Omit<
   | "featured"
   | "promotion"
 >;
+
+/** Limites dos campos do catálogo — SSOT do gestor e desta escrita. */
+export const CATALOG_FIELD_LIMITS = {
+  name: 120,
+  description: 500,
+  category: 80,
+} as const;
+
+function assertCatalogKind(kind: unknown): asserts kind is CatalogKind {
+  if (kind !== "product" && kind !== "service") {
+    throw new Error("Informe um tipo de item válido: produto ou serviço.");
+  }
+}
+
+/**
+ * Teto das colunas de preço do catálogo (`business_products.preco` e
+ * `business_services.price`, ambas DECIMAL(10,2)): acima disso o banco
+ * rejeita com overflow numérico — validar antes, com mensagem acionável.
+ */
+export const CATALOG_PRICE_MAX = 99_999_999.99;
 
 const CATALOG_PAGE_SIZE = 1000;
 
@@ -58,7 +85,12 @@ async function listAllRows<Row>(
       from + CATALOG_PAGE_SIZE - 1,
     );
     if (error) throw error;
-    const page = data ?? [];
+    // Sem erro mas sem lista não é catálogo vazio nem parcial: é leitura
+    // que não provou nada (fail-closed, onda 318A).
+    if (!Array.isArray(data)) {
+      throw new Error("Não foi possível carregar o catálogo. Tente novamente.");
+    }
+    const page = data;
     rows.push(...page);
     if (page.length < CATALOG_PAGE_SIZE) return rows;
   }
@@ -92,21 +124,33 @@ type BusinessProductRow = {
 };
 
 /** Unico mapper linha business_products -> item tipado (gestao e publica). */
-function mapProductRow(item: BusinessProductRow): BusinessCatalogItem {
+export function mapProductRow(item: BusinessProductRow): BusinessCatalogItem {
   return {
     id: item.id,
     kind: "product",
     name: item.nome,
     description: item.descricao ?? "",
-    price: item.preco,
-    active: item.ativo,
+    // Preço inválido gravado (negativo/NaN) não é preço provado: null,
+    // nunca 0 inventado; zero real continua zero (onda 322A).
+    price:
+      typeof item.preco === "number" &&
+      Number.isFinite(item.preco) &&
+      item.preco >= 0
+        ? item.preco
+        : null,
+    active: item.ativo === true,
     category: item.categoria ?? "",
     image: item.imagem,
     duration: null,
-    promotionalPrice: item.preco_promocional,
+    promotionalPrice:
+      typeof item.preco_promocional === "number" &&
+      Number.isFinite(item.preco_promocional) &&
+      item.preco_promocional >= 0
+        ? item.preco_promocional
+        : null,
     stock: item.estoque,
-    featured: item.destaque,
-    promotion: item.promocao,
+    featured: item.destaque === true,
+    promotion: item.promocao === true,
     createdAt: item.created_at,
   };
 }
@@ -150,7 +194,10 @@ async function listProductsPage(
     .order("id", { ascending: true })
     .range(from, to);
   if (error) throw error;
-  return (data ?? []).map(mapProductRow);
+  if (!Array.isArray(data)) {
+    throw new Error("Não foi possível carregar o catálogo. Tente novamente.");
+  }
+  return data.map(mapProductRow);
 }
 
 type BusinessServiceRow = {
@@ -183,7 +230,7 @@ async function listServices(
       name: item.name,
       description: item.description ?? "",
       price: item.price,
-      active: item.is_active,
+      active: item.is_active === true,
       category: "",
       image: null,
       duration: item.duration,
@@ -225,6 +272,15 @@ async function save(
   // Contrato broker (onda 16): campo sem coluna nao e aceito-e-ignorado.
   // business_services nao tem categoria/imagem; a UI ja esconde os campos
   // para servico, entao isto so barra caller programatico que perderia dado.
+  if (input.name.trim().length > CATALOG_FIELD_LIMITS.name) {
+    throw new Error(`O nome deve ter no máximo ${CATALOG_FIELD_LIMITS.name} caracteres.`);
+  }
+  if (input.description.trim().length > CATALOG_FIELD_LIMITS.description) {
+    throw new Error(`A descrição deve ter no máximo ${CATALOG_FIELD_LIMITS.description} caracteres.`);
+  }
+  if (input.category.trim().length > CATALOG_FIELD_LIMITS.category) {
+    throw new Error(`A categoria deve ter no máximo ${CATALOG_FIELD_LIMITS.category} caracteres.`);
+  }
   if (
     input.kind === "service" &&
     (input.category.trim() || input.image?.trim())
@@ -233,10 +289,23 @@ async function save(
   }
   // Dinheiro fail-closed (onda 27): >2 casas arredondaria em silencio no
   // DECIMAL(10,2) e acima do teto estouraria com erro cru do banco.
+  if (input.price !== null && input.price > CATALOG_PRICE_MAX) {
+    throw new Error(
+      "O preço máximo do catálogo é R$ 99.999.999,99. Confira o valor digitado.",
+    );
+  }
   if (input.price !== null && !isValidCatalogPrice(input.price)) {
     throw new Error("Informe um preço válido ou deixe o campo vazio.");
   }
   if (input.kind === "product") {
+    // "todas" é o sentinela do filtro do catálogo público (chip "Todas" =
+    // sem filtro): categoria com esse nome, em qualquer caixa, gera chip
+    // duplicado e nunca pode ser selecionada pelo visitante.
+    if (input.category.trim().toLocaleLowerCase("pt-BR") === "todas") {
+      throw new Error(
+        'A categoria "Todas" é reservada para o filtro do catálogo. Escolha outro nome para a categoria.',
+      );
+    }
     const values = {
       nome: input.name.trim(),
       descricao: input.description.trim() || null,

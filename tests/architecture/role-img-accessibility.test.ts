@@ -30,8 +30,6 @@ const CLASSIFIED_ROLE_IMG: Record<string, number> = {
   "src/core/profiles/components/hub/BusinessModulesSection.tsx": 1,
   // Selo "Morador verificado": informação só no ícone.
   "src/core/community-feed/components/UnifiedPostCard/PostHeader.tsx": 1,
-  // Contorno territorial; decorative remove role e nome juntos.
-  "src/core/maps/components/NeighborhoodTerritoryArt.tsx": 1,
   // Emoji de tipo (profissional/empresa) com nome, não o nome do emoji.
   "src/shared/components/recomendacoes/AnswerCard.tsx": 2,
   "src/shared/components/recomendacoes/AnswerForm.tsx": 1,
@@ -95,8 +93,6 @@ describe("role img accessibility", () => {
     const answerCard = read("src/shared/components/recomendacoes/AnswerCard.tsx");
     expect(answerCard).toContain('aria-label="Profissional"');
     expect(answerCard).toContain('aria-label="Empresa"');
-    const art = read("src/core/maps/components/NeighborhoodTerritoryArt.tsx");
-    expect(art).toContain('role={decorative ? undefined : "img"}');
-    expect(art).toContain("aria-hidden={decorative || undefined}");
+    // NeighborhoodTerritoryArt.tsx era órfão, aposentado na onda 285B lote 6.
   });
 });

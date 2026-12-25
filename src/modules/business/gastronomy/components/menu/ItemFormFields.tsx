@@ -1,5 +1,4 @@
 import { useId, type RefObject } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
 import { Button } from '@/shared/components/ui/button';
 import {
   FormControl,
@@ -21,10 +20,10 @@ import { Textarea } from '@/shared/components/ui/textarea';
 import { Switch } from '@/shared/components/ui/switch';
 import { resolveMediaAssetSource } from '@/core/media';
 import type { MenuCategory } from '@/core/business/services/MenuService';
-import { NO_CATEGORY_VALUE, type ItemFormValues } from './ItemForm.model';
+import { NO_CATEGORY_VALUE, type ItemFormReturn } from './ItemForm.model';
 
 interface BaseSectionProps {
-  form: UseFormReturn<ItemFormValues>;
+  form: ItemFormReturn;
 }
 
 interface PriceCategoryFieldsProps extends BaseSectionProps {
@@ -50,7 +49,11 @@ export function PriceCategoryFields({ form, categories, allowCategorySelection }
                 value={field.value ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
-                  // Vazio é "não informado" (schema exige), nunca R$ 0.
+                  // Vazio é ausência (undefined), nunca 0: quem decide se
+                  // pode salvar é o juiz SSOT parseMenuPrice no schema.
+                  // Zero só entra se o gestor digitar 0 explicitamente;
+                  // inválido (negativo, >2 casas) vai cru para o schema
+                  // recusar com erro no campo, sem conversão silenciosa.
                   field.onChange(val === '' ? undefined : Number(val));
                 }}
               />

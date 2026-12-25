@@ -5,7 +5,7 @@ import { Textarea } from '@/shared/components/ui/textarea';
 import { Label } from '@/shared/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
 import { cn } from '@/shared/utils/cn';
-import { EVENT_CATEGORY_OPTIONS } from '../constants';
+import { EVENT_CATEGORY_OPTIONS } from '@/shared/taxonomy/events';
 import { EventsOrganizerStepSeoExtras } from './EventsOrganizerStepSeoExtras';
 import type {
   EventsOrganizerFaqItem,

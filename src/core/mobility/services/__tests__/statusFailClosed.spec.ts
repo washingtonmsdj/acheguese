@@ -321,7 +321,7 @@ describe("preço/rating/tracking fail-closed (mobilidade corridas/entregas)", ()
     expect(rating).toContain("resolveRideRatingSummary(data, profileId)");
     expect(rating).not.toContain("Number(summary.total_ratings)");
     const judge = readFileSync("src/core/mobility/services/rideRating.ts", "utf8");
-    expect(judge).toContain("normalizeDriverRating(value.average_rating)");
+    expect(judge).toContain("averageRating > RIDE_RATING_MAX");
     const tracking = readFileSync("src/core/mobility/services/RideTrackingAccessService.ts", "utf8");
     expect(tracking).toContain("Math.abs(raw.latitude) > 90");
     expect(tracking).toContain("Math.abs(raw.longitude) > 180");
@@ -370,7 +370,10 @@ describe("currentLocation do motorista fail-closed (onda21)", () => {
     // serviço delega pra ele (antes era inline neste arquivo).
     const availabilityPure = readFileSync(
       "src/core/mobility/services/driverAvailability.ts", "utf8");
-    expect(svc).toContain("return normalizeDriverAvailability(data);");
+    // Fiacao vigente (mais estrita): normaliza, exige o perfil pedido e
+    // linha fora do contrato lanca — nunca volta como presenca inventada.
+    expect(svc).toContain("const status = normalizeDriverAvailability(data);");
+    expect(svc).toContain("status.profileId !== driverProfileId");
     // Guard defasado no tip (onda46): a fiacao vigente e mais estrita —
     // so numero de verdade entra na barreira, o resto vira undefined.
     expect(availabilityPure).toContain(
@@ -575,7 +578,10 @@ describe("presença do motorista fail-closed (onda24)", () => {
   it("fiação: DriverAvailabilityService usa as barreiras, sem cast nem Number cru", () => {
     const svc = readFileSync(
       "src/core/mobility/services/DriverAvailabilityService.ts", "utf8");
-    expect(svc).toContain("return normalizeDriverAvailability(data);");
+    // Fiacao vigente (mais estrita): normaliza, exige o perfil pedido e
+    // linha fora do contrato lanca — nunca volta como presenca inventada.
+    expect(svc).toContain("const status = normalizeDriverAvailability(data);");
+    expect(svc).toContain("status.profileId !== driverProfileId");
     expect(svc).toContain("normalizeAvailableDriver(driver)");
     expect(svc).not.toContain("as 'ride' | 'motoboy' | null");
     expect(svc).not.toContain("rating: Number(driver.rating ?? 0)");
@@ -877,7 +883,7 @@ describe("rotulo de pagamento do passageiro fail-closed (onda29)", () => {
   it("fiação: historico do passageiro so renderiza rotulo provado", () => {
     const history = readFileSync(
       "src/modules/mobility/components/passenger/PassengerRideHistory.tsx", "utf8");
-    expect(history).toContain("const paymentMethodLabel = ride.payment_method");
+    expect(history).toContain("const paymentMethod = provenText(ride.payment_method)");
     expect(history).toContain("{paymentMethodLabel ? (");
     expect(history).not.toContain("{getPaymentMethodLabel(ride.payment_method)}");
   });

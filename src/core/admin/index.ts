@@ -15,6 +15,5 @@ export type {
 export * from './services';
 
 // Hooks
-export { useSiteSettings } from './hooks/useSiteSettings';
 export { useRealtimeMetrics } from './hooks/useRealtimeMetrics';
 export { useReputationStats } from './hooks/useReputationStats';

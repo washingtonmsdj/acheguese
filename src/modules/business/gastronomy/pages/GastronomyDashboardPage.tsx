@@ -42,7 +42,11 @@ export default function GastronomyDashboardPage() {
     subscription_scope: 'business',
   });
   const showBilling = isLaunchSurfaceEnabled('billing');
-  const { data: usageStats } = useQuery({
+  const {
+    data: usageStats,
+    isError: usageError,
+    refetch: refetchUsage,
+  } = useQuery({
     queryKey: ['gastronomy', 'dashboard-usage', businessDataId],
     enabled: !!businessDataId,
     queryFn: async () => getMenuUsageStats(businessDataId),
@@ -65,12 +69,24 @@ export default function GastronomyDashboardPage() {
         </p>
       </div>
 
+      {usageError && (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
+          role="alert"
+        >
+          <span>Não foi possível carregar o uso do cardápio; os números abaixo podem estar desatualizados.</span>
+          <Button variant="outline" size="sm" onClick={() => void refetchUsage()}>
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
       {/* Widget de Status do Plano */}
       <PlanStatusWidget
         businessId={businessId}
         businessDataId={businessDataId}
-        currentMenuItems={usageStats?.currentMenuItems ?? 0}
-        currentImages={usageStats?.currentImages ?? 0}
+        currentMenuItems={usageStats?.currentMenuItems ?? null}
+        currentImages={usageStats?.currentImages ?? null}
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -98,7 +114,7 @@ export default function GastronomyDashboardPage() {
               <>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Itens disponiveis</span>
-                  <span className="font-medium">{usageStats?.currentMenuItems ?? 0}</span>
+                  <span className="font-medium">{usageStats?.currentMenuItems ?? '—'}</span>
                 </div>
                 <Link to={businessManagementRoutes.gastronomyCardapio(businessId)}>
                   <Button className="w-full">

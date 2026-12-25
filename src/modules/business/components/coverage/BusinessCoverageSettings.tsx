@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { CoverageType } from '@/core/coverage';
+import { COVERAGE_VALIDATION, CoverageType } from '@/core/coverage';
 import type { CoverageDefinition } from '@/core/coverage';
 import { Label } from '@/shared/components/ui/label';
 import { Slider } from '@/shared/components/ui/slider';
@@ -19,6 +19,38 @@ interface BusinessCoverageSettingsProps {
   className?: string;
 }
 
+// Contrato do raio (CoverageService): 1–100 km. A lista só afirma o que os
+// dados provam — tipo fora do contrato não vira "Bairro", raio inválido ou
+// ausente não é exibido cru e território sem nome é declarado, nunca em
+// branco. A remoção segue disponível para o gestor limpar a área inválida.
+function coverageAreaLabel(coverage: {
+  coverage_type: string;
+  radius_km: number | null;
+}): string {
+  if (coverage.coverage_type === CoverageType.RADIUS) {
+    const radiusKm = coverage.radius_km;
+    return typeof radiusKm === 'number' &&
+      Number.isFinite(radiusKm) &&
+      radiusKm >= COVERAGE_VALIDATION.MIN_RADIUS_KM &&
+      radiusKm <= COVERAGE_VALIDATION.MAX_RADIUS_KM
+      ? `Até ${String(radiusKm).replace('.', ',')} km`
+      : 'Raio de cobertura inválido';
+  }
+  if (coverage.coverage_type === CoverageType.CITY) return 'Cidade inteira';
+  if (coverage.coverage_type === CoverageType.DISTRICT) return 'Bairro';
+  return 'Tipo de cobertura não reconhecido';
+}
+
+function coverageLocationLabel(locationName: string): string {
+  return locationName.trim() || 'Território não informado';
+}
+// Contrato do raio: SSOT em COVERAGE_VALIDATION (@/core/coverage), o
+// mesmo que o CoverageService valida. Sem raio salvo válido, o slider
+// parte do padrão do contrato — nunca do valor de outra empresa.
+const DEFAULT_RADIUS_KM = COVERAGE_VALIDATION.DEFAULT_RADIUS_KM;
+const MIN_RADIUS_KM = COVERAGE_VALIDATION.MIN_RADIUS_KM;
+const MAX_RADIUS_KM = COVERAGE_VALIDATION.MAX_RADIUS_KM;
+
 export function BusinessCoverageSettings({
   businessDataId,
   locationId,
@@ -27,7 +59,8 @@ export function BusinessCoverageSettings({
   const queryClient = useQueryClient();
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
   const { coverageAreas, isLoading, isError } = useBusinessCoverage(businessDataId);
-  const [radiusKm, setRadiusKm] = useState(10);
+  const currentBusinessDataIdRef = useRef(businessDataId);
+  currentBusinessDataIdRef.current = businessDataId;
 
   const currentRadius = useMemo(
     () =>
@@ -39,29 +72,90 @@ export function BusinessCoverageSettings({
     [coverageAreas, locationId],
   );
 
-  useEffect(() => {
-    if (currentRadius?.coverage.radius_km) {
-      setRadiusKm(currentRadius.coverage.radius_km);
-    }
-  }, [currentRadius]);
+  // A Central troca de empresa sem remontar a tela: o rascunho do raio
+  // tem dono (empresa + território). Sem rascunho do dono atual, vale o
+  // raio salvo dele — ou o padrão, se não houver um válido. Um refetch
+  // das áreas também não descarta a edição ainda não salva.
+  const draftOwner = `${businessDataId}:${locationId ?? ''}`;
+  const [radiusDraft, setRadiusDraft] = useState<{
+    owner: string;
+    value: number;
+  } | null>(null);
+  const savedRadiusKm = currentRadius?.coverage.radius_km;
+  const radiusKm =
+    radiusDraft?.owner === draftOwner
+      ? radiusDraft.value
+      : savedRadiusKm != null &&
+          Number.isFinite(savedRadiusKm) &&
+          savedRadiusKm >= MIN_RADIUS_KM &&
+          savedRadiusKm <= MAX_RADIUS_KM
+        ? savedRadiusKm
+        : DEFAULT_RADIUS_KM;
 
   const refreshCoverage = () =>
     queryClient.invalidateQueries({ queryKey: businessCoverageQueryKeys.all });
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (!locationId) throw new Error('A empresa precisa de um território principal.');
+    mutationFn: (input: {
+      ownerBusinessDataId: string;
+      definitions: CoverageDefinition[];
+    }) =>
+      businessCoverageService.setBusinessCoverage(
+        input.ownerBusinessDataId,
+        input.definitions,
+      ),
+    onSuccess: async (_data, input) => {
+      await refreshCoverage();
+      if (currentBusinessDataIdRef.current === input.ownerBusinessDataId) {
+        toast.success('Área de atendimento atualizada.');
+      }
+    },
+    onError: (_error, input) => {
+      if (currentBusinessDataIdRef.current === input.ownerBusinessDataId) {
+        toast.error('Não foi possível salvar a área de atendimento.');
+      }
+    },
+  });
 
-      const retained: CoverageDefinition[] = coverageAreas
-        .filter(({ coverage }) => coverage.id !== currentRadius?.coverage.id)
-        .map(({ coverage }) => ({
-          coverage_type: coverage.coverage_type,
-          location_id: coverage.location_id,
-          radius_km: coverage.radius_km ?? undefined,
-          is_primary: false,
-        }));
+  const removeMutation = useMutation({
+    mutationFn: (input: { ownerBusinessDataId: string; coverageId: string }) =>
+      businessCoverageService.removeBusinessCoverage(
+        input.ownerBusinessDataId,
+        input.coverageId,
+      ),
+    onSuccess: async (_data, input) => {
+      await refreshCoverage();
+      if (currentBusinessDataIdRef.current === input.ownerBusinessDataId) {
+        toast.success('Área de atendimento removida.');
+      }
+    },
+    onError: (_error, input) => {
+      if (currentBusinessDataIdRef.current === input.ownerBusinessDataId) {
+        toast.error('Não foi possível remover a área de atendimento.');
+      }
+    },
+  });
 
-      return businessCoverageService.setBusinessCoverage(businessDataId, [
+  const savePendingForCurrent =
+    saveMutation.isPending &&
+    saveMutation.variables?.ownerBusinessDataId === businessDataId;
+  const removePendingForCurrent =
+    removeMutation.isPending &&
+    removeMutation.variables?.ownerBusinessDataId === businessDataId;
+
+  const handleSave = () => {
+    if (!locationId) return;
+    const retained: CoverageDefinition[] = coverageAreas
+      .filter(({ coverage }) => coverage.id !== currentRadius?.coverage.id)
+      .map(({ coverage }) => ({
+        coverage_type: coverage.coverage_type,
+        location_id: coverage.location_id,
+        radius_km: coverage.radius_km ?? undefined,
+        is_primary: false,
+      }));
+    saveMutation.mutate({
+      ownerBusinessDataId: businessDataId,
+      definitions: [
         ...retained,
         {
           coverage_type: CoverageType.RADIUS,
@@ -69,26 +163,12 @@ export function BusinessCoverageSettings({
           radius_km: radiusKm,
           is_primary: true,
         },
-      ]);
-    },
-    onSuccess: async () => {
-      await refreshCoverage();
-      toast.success('Área de atendimento atualizada.');
-    },
-    onError: () => toast.error('Não foi possível salvar a área de atendimento.'),
-  });
-
-  const removeMutation = useMutation({
-    mutationFn: (coverageId: string) =>
-      businessCoverageService.removeBusinessCoverage(businessDataId, coverageId),
-    onSuccess: async () => {
-      await refreshCoverage();
-      toast.success('Área de atendimento removida.');
-    },
-    onError: () => toast.error('Não foi possível remover a área de atendimento.'),
-  });
+      ],
+    });
+  };
 
   const handleRemove = async (coverageId: string) => {
+    const ownerBusinessDataId = businessDataId;
     const accepted = await confirm({
       title: 'Remover área de atendimento',
       description: 'A empresa deixa de aparecer para quem está nessa área.',
@@ -96,7 +176,10 @@ export function BusinessCoverageSettings({
       variant: 'destructive',
     });
 
-    if (accepted) removeMutation.mutate(coverageId);
+    // Confirmacao aberta na empresa anterior nao remove nada na atual.
+    if (accepted && currentBusinessDataIdRef.current === ownerBusinessDataId) {
+      removeMutation.mutate({ ownerBusinessDataId, coverageId });
+    }
   };
 
   return (
@@ -117,20 +200,16 @@ export function BusinessCoverageSettings({
                 {coverageAreas.map(({ coverage, location_name }) => (
                   <li key={coverage.id} className="flex min-h-14 items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="break-words font-medium">{location_name}</p>
+                      <p className="break-words font-medium">{coverageLocationLabel(location_name)}</p>
                       <p className="biz-hint">
-                        {coverage.coverage_type === CoverageType.RADIUS
-                          ? `Até ${coverage.radius_km} km`
-                          : coverage.coverage_type === CoverageType.CITY
-                            ? 'Cidade inteira'
-                            : 'Bairro'}
+                        {coverageAreaLabel(coverage)}
                       </p>
                     </div>
                     <button
                       type="button"
                       className="grid h-11 w-11 flex-none place-items-center text-territory-muted hover:text-destructive"
-                      aria-label={`Remover cobertura de ${location_name}`}
-                      disabled={removeMutation.isPending || saveMutation.isPending}
+                      aria-label={`Remover área de ${coverageLocationLabel(location_name)}`}
+                      disabled={removePendingForCurrent || savePendingForCurrent}
                       onClick={() => handleRemove(coverage.id)}
                     >
                       <Trash2 className="h-5 w-5" aria-hidden="true" />
@@ -148,21 +227,23 @@ export function BusinessCoverageSettings({
                 </div>
                 <Slider
                   id="business-coverage-radius"
-                  min={1}
-                  max={100}
+                  min={MIN_RADIUS_KM}
+                  max={MAX_RADIUS_KM}
                   step={1}
                   value={[radiusKm]}
-                  onValueChange={([value]) => setRadiusKm(value)}
+                  onValueChange={([value]) => {
+                    if (value != null) setRadiusDraft({ owner: draftOwner, value });
+                  }}
                   aria-label="Distância de atendimento em quilômetros"
                 />
                 <button
                   type="button"
                   className="biz-button justify-self-start"
                   data-quiet
-                  disabled={saveMutation.isPending || removeMutation.isPending}
-                  onClick={() => saveMutation.mutate()}
+                  disabled={savePendingForCurrent || removePendingForCurrent}
+                  onClick={handleSave}
                 >
-                  {saveMutation.isPending ? 'Salvando…' : 'Salvar distância'}
+                  {savePendingForCurrent ? 'Salvando…' : 'Salvar distância'}
                 </button>
               </div>
             ) : (

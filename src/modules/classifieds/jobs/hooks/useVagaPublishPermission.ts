@@ -2,7 +2,18 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSessionContext } from "@/core/session";
 import { useVagasLocation } from "./useVagasLocation";
-import { VagasPublishPermissionService } from "../services/VagasPublishPermissionService";
+import {
+  VagasPublishPermissionService,
+  type VagaPublishPermission,
+} from "../services/VagasPublishPermissionService";
+
+const UNKNOWN_PERMISSION: VagaPublishPermission = {
+  canPublish: false,
+  isAdmin: false,
+  retryable: true,
+  reason: "UNKNOWN",
+  message: VagasPublishPermissionService.getDeniedMessage("UNKNOWN"),
+};
 
 export function useVagaPublishPermission() {
   const { user, activeProfile } = useSessionContext();
@@ -22,18 +33,23 @@ export function useVagaPublishPermission() {
         activeProfileId: activeProfile?.id,
         activeLocationId,
       }),
-    staleTime: 60_000,
+    // UNKNOWN é falha de leitura, não decisão: nunca fica "fresco" no cache,
+    // senão o erro se congela como bloqueio por 60s sem caminho de retry.
+    staleTime: (q) => (q.state.data?.retryable ? 0 : 60_000),
   });
 
-  const permission = useMemo(() => {
-    return (
-      query.data ?? {
-        canPublish: false,
-        isAdmin: false,
-        message: "Validando permissões...",
-      }
-    );
-  }, [query.data]);
+  const permission = useMemo<VagaPublishPermission>(() => {
+    if (query.data) return query.data;
+    // Erro inesperado da query também é UNKNOWN (fail-closed, com retry),
+    // nunca "validando" para sempre nem negativa definitiva.
+    if (query.isError) return UNKNOWN_PERMISSION;
+    return {
+      canPublish: false,
+      isAdmin: false,
+      retryable: false,
+      message: "Validando permissões...",
+    };
+  }, [query.data, query.isError]);
 
   return {
     permission,

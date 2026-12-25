@@ -97,6 +97,24 @@ function CoverageNotice({ children }: { children: ReactNode }) {
 const UNAVAILABLE_MODULE_COPY =
   "Esta parte ainda não está disponível neste território.";
 
+function AvailabilityErrorBanner() {
+  return (
+    <div
+      role="alert"
+      className="border-b border-territory-border px-4 py-3 text-territory-error"
+    >
+      Não foi possível confirmar se esta parte está disponível neste território.{" "}
+      <button
+        type="button"
+        className="font-semibold underline underline-offset-2"
+        onClick={() => window.location.reload()}
+      >
+        Tentar novamente
+      </button>
+    </div>
+  );
+}
+
 function resolveBaseUrl(
   resolved: ResolvedTerritory | null | undefined,
   params: { state?: string; city?: string; slug?: string },
@@ -152,7 +170,7 @@ export function TerritorialLayout({
   );
   const hasTerritorialRollout = currentModuleKeys.length > 0;
   const groupId = resolved?.kind === "group" ? resolved.group.id : null;
-  const { availability, active_member_ids, result: availabilityResult, isLoading: availabilityLoading } =
+  const { availability, active_member_ids, result: availabilityResult, isLoading: availabilityLoading, isError: availabilityError } =
     useGroupSurfaceAvailability(groupId, currentModuleKeys);
   const baseUrl = resolveBaseUrl(resolved, { state, city, slug });
   const territoryName = resolved ? (resolved.kind === "group" ? resolved.group.name : resolved.location.name) : "";
@@ -252,13 +270,29 @@ export function TerritorialLayout({
     return <NoticeLoading label="Carregando território…" />;
   }
 
+  if (
+    resolved.kind === "group" &&
+    hasTerritorialRollout &&
+    availabilityError &&
+    !availabilityLoading
+  ) {
+    return (
+      <>
+        <TerritorialSEO resolved={resolved} baseUrl={baseUrl} />
+        <AvailabilityErrorBanner />
+      </>
+    );
+  }
+
   const isPreservingModuleOutlet =
     preserveOutletDuringModuleLoading && availabilityLoading;
+  // Sem módulo dono (portal) não há restrição a afirmar; com rollout,
+  // carga/erro já foram interceptados acima e availability é provada.
   const effectiveAvailability: GroupModuleAvailability =
-    resolved.kind === "group"
+    resolved.kind === "group" && hasTerritorialRollout
       ? isPreservingModuleOutlet
         ? "full"
-        : availability
+        : (availability ?? "none")
       : "full";
 
   if (

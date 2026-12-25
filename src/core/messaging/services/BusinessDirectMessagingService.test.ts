@@ -128,7 +128,8 @@ describe("BusinessDirectMessagingService", () => {
   });
 
   it("trims private message content and keeps it out of telemetry", async () => {
-    mocks.rpc.mockResolvedValue({ data: [messageRow(1)], error: null });
+    // messageRow par = remetente PROFILE_ID, quem dispara o envio.
+    mocks.rpc.mockResolvedValue({ data: [messageRow(2)], error: null });
     const service = new BusinessDirectMessagingService();
 
     await service.sendMessage({

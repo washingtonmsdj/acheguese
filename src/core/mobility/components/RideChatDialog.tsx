@@ -36,7 +36,16 @@ export function RideChatDialog({
   const { activeProfile } = useSessionContext();
   const [messageInput, setMessageInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { chat, messages, loading, sending, error, sendMessage, markAsRead } =
+  const {
+    chat,
+    messages,
+    loading,
+    sending,
+    error,
+    sendError,
+    sendMessage,
+    markAsRead,
+  } =
     useRideChat({
       rideId,
       enabled: open && Boolean(activeProfile?.id),
@@ -216,6 +225,15 @@ export function RideChatDialog({
 
         {/* Input de mensagem */}
         <div className="px-6 py-4 border-t border-border">
+          {sendError && (
+            <p
+              role="alert"
+              className="mb-2 flex items-center gap-1.5 text-xs text-destructive"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              {sendError} Sua mensagem continua no campo para tentar de novo.
+            </p>
+          )}
           <div className="flex gap-2">
             <Input
               value={messageInput}

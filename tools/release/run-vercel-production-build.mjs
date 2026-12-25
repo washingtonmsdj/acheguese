@@ -25,6 +25,9 @@ const steps = [
   // `npm run refresh:sitemap-snapshot`. The build must not depend on the
   // territorial data plane (#305); it only validates the snapshot.
   ["node", ["tools/release/validate-production-sitemap.mjs", "public"]],
+  // Grupo especifico de crawler nao herda as regras do "*": um grupo
+  // Googlebot/Bingbot so com Allow liberava os prefixos privados.
+  ["node", ["tools/release/validate-robots-txt.mjs", "public"]],
   ["npm", ["run", "build:vercel"]],
   ["node", ["tools/release/validate-bundle-budget.mjs", "dist"]],
   // Sourcemap e so para upload ao Sentry: se a delecao pos-upload falhar
@@ -39,6 +42,7 @@ const steps = [
   ["node", ["tools/release/validate-no-bundle-analysis-artifacts.mjs", "dist"]],
   ["node", ["tools/release/generate-release-identity.mjs"]],
   ["node", ["tools/release/validate-production-sitemap.mjs", "dist"]],
+  ["node", ["tools/release/validate-robots-txt.mjs", "dist"]],
   // Último gate sobre o estado final do dist (já com release.json): tudo
   // que está ali é servido publicamente, então só artefato declarado passa.
   ["node", ["tools/release/validate-dist-public-artifacts.mjs", "dist"]],

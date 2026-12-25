@@ -16,7 +16,7 @@ import {
   adminClassifiedsService,
   type AdminClassifiedData,
 } from "@/core/admin";
-import { useAdminGuard } from "@/modules/admin/hooks/useAdminGuard";
+import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
 import {
   AdminDataState,
   AdminErrorState,

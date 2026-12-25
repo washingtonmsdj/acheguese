@@ -2,6 +2,8 @@ import { Helmet } from "react-helmet-async";
 
 import { moduleSeoRobots } from "@/core/routing/seo/territorialSeoPolicy";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import { isMenuItemSellable } from "@/core/business/services/menuItemAvailability";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 
 import type { PublicGastronomySnapshot } from "@/core/business/types/publicSnapshots";
 
@@ -63,10 +65,13 @@ export function GastronomyDetailSeo({
     (value): value is string =>
       typeof value === "string" && value.trim().length > 0,
   );
-  const ogImage = imageCandidates[0]
-    ? imageCandidates[0].startsWith("http")
-      ? imageCandidates[0]
-      : buildPublicAbsoluteUrl(imageCandidates[0])
+  const resolvedOgImage = imageCandidates
+    .map((candidate) => resolveMediaAssetSource(candidate))
+    .find((candidate): candidate is string => candidate !== null);
+  const ogImage = resolvedOgImage
+    ? resolvedOgImage.startsWith("http")
+      ? resolvedOgImage
+      : buildPublicAbsoluteUrl(resolvedOgImage)
     : buildPublicAbsoluteUrl("/og-image.png");
   const cuisineValues = [
     profile.cuisine_type,
@@ -80,14 +85,14 @@ export function GastronomyDetailSeo({
       .filter(
         (category) =>
           category.is_available &&
-          category.items.some((item) => item.is_available),
+          category.items.some((item) => isMenuItemSellable(item)),
       )
       .map((category) => ({
         "@type": "MenuSection",
         name: category.name,
         description: category.description,
         hasMenuItem: category.items
-          .filter((item) => item.is_available)
+          .filter((item) => isMenuItemSellable(item))
           .map((item) => ({
             "@type": "MenuItem",
             name: item.name,

@@ -64,7 +64,7 @@ function PanelScope({ service }: { service: MobilityScopeService }) {
 
 /**
  * Lado de quem trabalha, dentro da Central (que já exige sessão). O cadastro
- * fica fora do DriverGuard: quem ainda não é condutor precisa chegar nele.
+ * fica fora do DriverServiceGuard: quem ainda não é condutor precisa chegar nele.
  */
 export function renderCentralMobilityRoutes(): ReactNode {
   if (!isMobilitySurfaceEnabled()) return null;
@@ -73,34 +73,22 @@ export function renderCentralMobilityRoutes(): ReactNode {
     <>
       <Route path="motorista" element={<PanelScope service="carro" />}>
         <Route path="cadastro" element={<M.CadastroCondutorPage service="motorista" />} />
-        <Route element={<M.DriverGuard service="motorista" />}>
-          <Route index element={<M.CentralMotoristaPage />} />
-          <Route
-            path="disponibilidade"
-            element={<M.CentralMotoristaDisponibilidadePage />}
-          />
-          <Route path="corridas" element={<M.CentralMotoristaCorridasPage />} />
-          <Route path="ganhos" element={<M.CentralMotoristaGanhosPage />} />
-          <Route
-            path="configuracoes"
-            element={<M.CentralMotoristaConfiguracoesPage />}
-          />
+        <Route element={<M.DriverServiceGuard service="motorista" />}>
+          <Route index element={<M.PainelCondutorPage service="motorista" />} />
+          <Route path="disponibilidade" element={<M.DriverAvailability service="motorista" />} />
+          <Route path="corridas" element={<M.DriverRides />} />
+          <Route path="ganhos" element={<M.DriverEarnings service="motorista" />} />
+          <Route path="configuracoes" element={<M.DriverSettings service="motorista" />} />
         </Route>
       </Route>
       <Route path="motoboy" element={<PanelScope service="entrega" />}>
         <Route path="cadastro" element={<M.CadastroCondutorPage service="motoboy" />} />
-        <Route element={<M.DriverGuard service="motoboy" />}>
-          <Route index element={<M.CentralMotoboyPage />} />
-          <Route
-            path="disponibilidade"
-            element={<M.CentralMotoboyDisponibilidadePage />}
-          />
-          <Route path="entregas" element={<M.CentralMotoboyEntregasPage />} />
-          <Route path="ganhos" element={<M.CentralMotoboyGanhosPage />} />
-          <Route
-            path="configuracoes"
-            element={<M.CentralMotoboyConfiguracoesPage />}
-          />
+        <Route element={<M.DriverServiceGuard service="motoboy" />}>
+          <Route index element={<M.PainelCondutorPage service="motoboy" />} />
+          <Route path="disponibilidade" element={<M.DriverAvailability service="motoboy" />} />
+          <Route path="entregas" element={<M.DriverDeliveries />} />
+          <Route path="ganhos" element={<M.DriverEarnings service="motoboy" />} />
+          <Route path="configuracoes" element={<M.DriverSettings service="motoboy" />} />
         </Route>
       </Route>
     </>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Crown, Loader2, Shield } from "lucide-react";
 import { toast } from "sonner";
@@ -6,6 +6,7 @@ import { useAuth } from "@/core/auth/hooks/useAuth";
 import { BillingService } from "@/core/billing/services/BillingService";
 import {
   CatalogService,
+  validCatalogPriceCents,
   type CatalogItem,
 } from "@/core/billing/services/CatalogService";
 import { TIMEOUTS } from "@/core/mobility/constants";
@@ -42,16 +43,48 @@ const serviceConfig: Record<
   },
 };
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
 function formatCatalogPrice(item: CatalogItem): string {
-  const priceCents = item.pricing_policy?.price_cents;
-  if (
-    typeof priceCents !== "number" ||
-    !Number.isInteger(priceCents) ||
-    priceCents < 0
-  ) {
-    return "Valor no checkout";
-  }
+  const priceCents = validCatalogPriceCents(item.pricing_policy?.price_cents);
+  if (priceCents === null) return "Valor no checkout";
   return `${formatBrl(priceCents / 100)}/mês`;
+}
+
+/**
+ * Plano comprável só com identidade provada. Item fora do contrato não é
+ * descartado em silêncio (isso afirmaria "nenhum plano" sobre um catálogo
+ * quebrado) nem renderizado com checkout sem código: a leitura inteira
+ * falha e a tela mostra erro com retry.
+ */
+function assertPurchasablePlans(value: unknown): CatalogItem[] {
+  if (!Array.isArray(value)) {
+    throw new Error("Catálogo de planos fora do contrato.");
+  }
+  const seenIds = new Set<string>();
+  const seenCodes = new Set<string>();
+  for (const item of value as CatalogItem[]) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !isNonEmptyString(item.id) ||
+      !isNonEmptyString(item.item_code) ||
+      !isNonEmptyString(item.item_name) ||
+      typeof item.is_featured !== "boolean" ||
+      (item.description !== null && typeof item.description !== "string") ||
+      !Array.isArray(item.features) ||
+      item.features.some((feature) => !isNonEmptyString(feature)) ||
+      seenIds.has(item.id) ||
+      seenCodes.has(item.item_code)
+    ) {
+      throw new Error("Plano do catálogo fora do contrato.");
+    }
+    seenIds.add(item.id);
+    seenCodes.add(item.item_code);
+  }
+  return value as CatalogItem[];
 }
 
 export function DriverSubscriptionCard({
@@ -60,30 +93,55 @@ export function DriverSubscriptionCard({
   const { user } = useAuth();
   const [checkoutPlanCode, setCheckoutPlanCode] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
-  const config = serviceConfig[service];
+  // Trava síncrona: o disabled só vale após o render, então dois cliques no
+  // mesmo tick abririam dois checkouts/portais.
+  const billingActionInFlightRef = useRef(false);
+  const config =
+    service === "motorista" || service === "motoboy"
+      ? serviceConfig[service]
+      : null;
+  const userId = isNonEmptyString(user?.id) ? user.id : null;
 
   const plansQuery = useQuery({
-    queryKey: ["mobility-worker-plans", service, user?.id ?? null],
+    queryKey: ["mobility-worker-plans", service, userId],
     queryFn: async () => {
-      if (!user?.id) return [];
+      if (!userId || !config) {
+        throw new Error("Sessão ou modalidade não confirmada.");
+      }
       const catalog = await CatalogService.getEligibleCatalog({
-        user_id: user.id,
+        user_id: userId,
         entity_family: "worker",
         vertical: config.vertical,
         actor_type: config.actorType,
       });
 
-      return catalog.vertical_packages.filter(
-        (item) =>
-          item.vertical === config.vertical &&
-          item.pricing_model === "subscription",
+      if (
+        !Array.isArray(catalog?.vertical_packages) ||
+        catalog.vertical_packages.some(
+          (item) => item === null || typeof item !== "object",
+        )
+      ) {
+        throw new Error("Catálogo de planos fora do contrato.");
+      }
+      return assertPurchasablePlans(
+        catalog.vertical_packages.filter(
+          (item) =>
+            item.vertical === config.vertical &&
+            item.pricing_model === "subscription",
+        ),
       );
     },
-    enabled: Boolean(user?.id),
+    enabled: Boolean(userId && config),
     staleTime: TIMEOUTS.CACHE_STALE_TIME_VERY_LONG,
   });
 
   const handlePlanChange = async (planCode: string) => {
+    if (!config || !userId || !isNonEmptyString(planCode)) {
+      toast.error("Não foi possível iniciar o checkout da assinatura.");
+      return;
+    }
+    if (billingActionInFlightRef.current) return;
+    billingActionInFlightRef.current = true;
     setCheckoutPlanCode(planCode);
     try {
       await BillingService.redirectToCheckout({
@@ -103,11 +161,18 @@ export function DriverSubscriptionCard({
           : "Não foi possível iniciar o checkout da assinatura.",
       );
     } finally {
+      billingActionInFlightRef.current = false;
       setCheckoutPlanCode(null);
     }
   };
 
   const handleManageSubscription = async () => {
+    if (!config || !userId) {
+      toast.error("Não foi possível abrir o portal de cobrança.");
+      return;
+    }
+    if (billingActionInFlightRef.current) return;
+    billingActionInFlightRef.current = true;
     setOpeningPortal(true);
     try {
       await BillingService.redirectToPortal(
@@ -120,9 +185,20 @@ export function DriverSubscriptionCard({
           : "Não foi possível abrir o portal de cobrança.",
       );
     } finally {
+      billingActionInFlightRef.current = false;
       setOpeningPortal(false);
     }
   };
+
+  // Sem sessão/modalidade provada a query nem roda: isso é indisponível,
+  // nunca "nenhum plano publicado" (vazio afirmado sem leitura).
+  if (!config || !userId) {
+    return (
+      <div className="rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">
+        Planos indisponíveis: sessão ou modalidade não confirmada.
+      </div>
+    );
+  }
 
   if (plansQuery.isLoading) {
     return (

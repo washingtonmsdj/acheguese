@@ -112,10 +112,16 @@ export default function ClassificadosPage({
     viewMode,
     setViewMode,
     classificados,
+    anunciosError,
+    refetchAnuncios,
     vendedores,
+    vendedoresError,
+    refetchVendedores,
     activeCount,
     filters,
     isLoading,
+    classificadosError,
+    refetchClassificados,
     isFetchingNextPage,
     hasNextPage,
     handleCategoryChange,
@@ -232,8 +238,30 @@ export default function ClassificadosPage({
         onCategoryChange={handleCategoryChange}
       />
 
+      {/* Erro de leitura != lista vazia: alerta honesto com retry.
+          Com dados stale preservados, a listagem continua visível. */}
+      {classificadosError && viewMode === "anuncios" && (
+        <div
+          role="alert"
+          className="mx-auto my-6 flex max-w-3xl flex-col items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-6 text-center"
+        >
+          <p className="text-sm text-destructive">
+            {classificados.length > 0
+              ? "Não foi possível atualizar os anúncios agora; exibindo os últimos dados carregados."
+              : "Não foi possível carregar os anúncios agora. Isso não significa que não há anúncios neste território."}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetchClassificados()}
+            className="rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
       {/* Coleções derivadas somente de sinais disponíveis no dado real */}
-      {!isLoading && viewMode === "anuncios" && (
+      {!isLoading && !anunciosError && viewMode === "anuncios" && (
         <ClassifiedsRecentSection
           territoryName={territoryName}
           navigate={navigate}
@@ -242,7 +270,7 @@ export default function ClassificadosPage({
         />
       )}
 
-      {!isLoading && viewMode === "anuncios" && (
+      {!isLoading && !anunciosError && viewMode === "anuncios" && (
         <ClassifiedsCategorySampleSection
           territoryName={territoryName}
           navigate={navigate}
@@ -258,7 +286,10 @@ export default function ClassificadosPage({
         onNewClassificado={handleNewClassificado}
       />
 
-      {/* Listagem Principal */}
+      {/* Erro de vendedores tratado na secao (301B). */}
+
+      {/* Listagem Principal (sem estado vazio falso em erro sem dados) */}
+      {!(classificadosError && viewMode === "anuncios" && classificados.length === 0) && (
       <ClassifiedsListagemSection
         territoryName={territoryName}
         navigate={navigate}
@@ -273,7 +304,12 @@ export default function ClassificadosPage({
         hasNextPage={hasNextPage}
         onLoadMore={handleLoadMore}
         onClassificadoClick={handleClassificadoClick}
+        anunciosError={anunciosError}
+        onRetryAnuncios={() => void refetchAnuncios()}
+        vendedoresError={vendedoresError}
+        onRetryVendedores={() => void refetchVendedores()}
       />
+      )}
     </ClassificadosLayout>
   );
 }

@@ -44,8 +44,21 @@ export function useTerritoryAIContentAdmin(territorySlug: string | null) {
   });
 
   return {
+    /**
+     * Leitura provada vs. não lida:
+     * - `undefined`: ainda não lido (carregando, erro ou sem território);
+     * - `null`: lido com sucesso e comprovadamente inexistente;
+     * - objeto: conteúdo existente.
+     * Nunca trate `undefined`/erro como "conteúdo vazio".
+     */
     content: query.data,
     isLoading: query.isLoading,
+    /** `true` somente quando a leitura foi provada (sucesso). */
+    isSuccess: query.isSuccess,
+    isError: query.isError,
+    error: query.error,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
     generateWithAI,
     updateContent,
   };

@@ -17,7 +17,12 @@ import {
   getOpportunityTypeLabel,
   getOpportunityUrgencyLabel,
 } from "@/core/work-opportunities";
-import { normalizePublicPostContent } from "@/core/posts/utils/publicPostContent";
+import {
+  getPublicPostPreview,
+  stripTechnicalSeedMarker,
+} from "@/core/posts/utils/publicPostContent";
+import { UserText } from "@/shared/components/UserText";
+import { ImageGallery } from "../ImageGallery";
 import { resolveMediaAssetSource } from "@/core/media";
 
 const civicTypeConfigMap = new Map(
@@ -37,9 +42,10 @@ const urgencyConfigMap = new Map(
 );
 
 interface PostContentProps {
-  postType: PostType;
+  postType?: PostType;
   content: string;
   image?: string;
+  images?: string[];
   civicType?: CivicProblemType;
   status?: PostStatus;
   urgency?: PostUrgency;
@@ -55,6 +61,7 @@ export const PostContent = memo<PostContentProps>(
     postType,
     content,
     image,
+    images,
     civicType,
     status,
     urgency,
@@ -64,7 +71,7 @@ export const PostContent = memo<PostContentProps>(
     tags,
     onTagClick,
   }) => {
-    const displayContent = normalizePublicPostContent(content);
+    const displayContent = stripTechnicalSeedMarker(content);
     const resolvedImage = resolveMediaAssetSource(image, "post_image");
     const civicTypeConfig = civicType
       ? civicTypeConfigMap.get(civicType)
@@ -116,9 +123,10 @@ export const PostContent = memo<PostContentProps>(
           </div>
         )}
 
-        <p className="whitespace-pre-wrap break-words text-base leading-6 text-foreground">
-          {displayContent}
-        </p>
+        <UserText
+          text={displayContent}
+          className="text-base leading-6 text-foreground"
+        />
 
         {(postType as string) === "civic_report" &&
           (civicTypeConfig || statusConfig || urgencyConfig) && (
@@ -153,11 +161,15 @@ export const PostContent = memo<PostContentProps>(
             </p>
           )}
 
-        {resolvedImage && (
+        {images && images.length > 0 ? (
+          <div className="mt-2.5">
+            <ImageGallery images={images} />
+          </div>
+        ) : resolvedImage ? (
           <div className="-mx-4 mt-2.5 overflow-hidden bg-muted sm:mx-0 sm:rounded-2xl">
             <img
               src={resolvedImage}
-              alt={`Imagem anexada ao post: ${displayContent.substring(0, 100)}${displayContent.length > 100 ? "..." : ""}`}
+              alt={`Imagem anexada ao post: ${getPublicPostPreview(displayContent, 100, "")}`}
               className="aspect-[6/5] w-full object-cover sm:aspect-[4/3]"
               loading="lazy"
               decoding="async"
@@ -165,7 +177,7 @@ export const PostContent = memo<PostContentProps>(
               height={1280}
             />
           </div>
-        )}
+        ) : null}
 
         {tags && tags.length > 0 && (
           <div

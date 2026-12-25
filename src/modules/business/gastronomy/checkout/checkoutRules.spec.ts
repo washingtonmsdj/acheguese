@@ -8,8 +8,12 @@ import {
   parseCashChangeForCents,
   resolveDeliveryFeeForFulfillment,
   isPlatformCourierUnavailableForCheckout,
+  isCheckoutSubmitDisabled,
   isStructuredDeliveryDestinationReady,
+  resolveCheckoutOpeningGate,
+  resolveAcceptedPaymentMethods,
   resolveCheckoutPaymentOptions,
+  isCheckoutSubmitDisabled,
 } from "./checkoutRules";
 import type { GastronomyBusiness } from "../types/gastronomy";
 import type { DeliveryDestination } from "../utils/deliveryDestination";
@@ -74,6 +78,38 @@ describe("checkoutRules", () => {
       value: "card_on_delivery",
       label: "Cartão na retirada",
     });
+  });
+
+  it("pagamento: ausente usa trio padrao, configurado vazio/invalido e fail-closed", () => {
+    // Nao configurado: comportamento historico do setup.
+    expect([...resolveAcceptedPaymentMethods(businessWithMetadata({}))].sort()).toEqual(
+      ["card_on_delivery", "cash", "pix"],
+    );
+    // Loja desmarcou tudo no setup (array vazio salvo): nenhuma forma inventada.
+    expect(resolveAcceptedPaymentMethods(businessWithMetadata({ accepted_payment_methods: [] })).size).toBe(0);
+    expect(resolveCheckoutPaymentOptions(businessWithMetadata({ accepted_payment_methods: [] }), "delivery")).toEqual([]);
+    // So metodo fora da allowlist / valor corrompido: idem, sem fallback.
+    expect(resolveAcceptedPaymentMethods(businessWithMetadata({ accepted_payment_methods: ["credit_card"] })).size).toBe(0);
+    expect(resolveAcceptedPaymentMethods(businessWithMetadata({ accepted_payment_methods: "pix" })).size).toBe(0);
+    expect(resolveAcceptedPaymentMethods(businessWithMetadata({ accepted_payment_methods: null })).size).toBe(0);
+    // Configurado valido segue respeitado (normalizado).
+    expect([...resolveAcceptedPaymentMethods(businessWithMetadata({ accepted_payment_methods: [" PIX "] }))]).toEqual(["pix"]);
+  });
+
+  it("sem opcao de pagamento o submit fica desabilitado", () => {
+    const base = {
+      hasCart: true,
+      minimumOrderReached: true,
+      isSubmitting: false,
+      hasActiveProfile: true,
+      availableFulfillmentModes: ["takeout"] as const,
+      platformCourierUnavailable: false,
+      requiresDeliveryDestination: false,
+      hasDeliveryDestination: false,
+      structuredDeliveryReady: false,
+    };
+    expect(isCheckoutSubmitDisabled({ ...base, availableFulfillmentModes: [...base.availableFulfillmentModes], hasPaymentOption: false })).toBe(true);
+    expect(isCheckoutSubmitDisabled({ ...base, availableFulfillmentModes: [...base.availableFulfillmentModes], hasPaymentOption: true })).toBe(false);
   });
 
   it("requires structured address fields before delivery checkout", () => {
@@ -149,5 +185,47 @@ describe("checkoutRules", () => {
     expect(isPlatformCourierUnavailableForCheckout(business, "takeout")).toBe(
       false,
     );
+  });
+
+  it("loja fechada pelo horario do Gestor nao vende; sem horario nao bloqueia", () => {
+    const business = businessWithMetadata({});
+    business.horario_funcionamento = {
+      sexta: { open: "18:00", close: "23:00", closed: false },
+    };
+    const fridayNight = new Date(2026, 8, 25, 19, 0);
+    const fridayMorning = new Date(2026, 8, 25, 10, 0);
+
+    expect(resolveCheckoutOpeningGate(business, fridayNight)).toEqual({
+      state: "open",
+      canOrder: true,
+      message: null,
+    });
+    expect(resolveCheckoutOpeningGate(business, fridayMorning)).toEqual({
+      state: "closed",
+      canOrder: false,
+      message: "Loja fechada agora. Abre às 18:00.",
+    });
+
+    business.horario_funcionamento = undefined;
+    expect(resolveCheckoutOpeningGate(business, fridayMorning)).toEqual({
+      state: "unknown",
+      canOrder: true,
+      message: null,
+    });
+
+    const base = {
+      hasCart: true,
+      minimumOrderReached: true,
+      isSubmitting: false,
+      hasActiveProfile: true,
+      availableFulfillmentModes: ["takeout" as const],
+      platformCourierUnavailable: false,
+      requiresDeliveryDestination: false,
+      hasDeliveryDestination: false,
+      structuredDeliveryReady: false,
+    };
+    expect(isCheckoutSubmitDisabled({ ...base, openingState: "closed" })).toBe(true);
+    expect(isCheckoutSubmitDisabled({ ...base, openingState: "open" })).toBe(false);
+    expect(isCheckoutSubmitDisabled({ ...base, openingState: "unknown" })).toBe(false);
   });
 });

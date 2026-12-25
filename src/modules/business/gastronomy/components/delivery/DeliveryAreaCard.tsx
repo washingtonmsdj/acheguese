@@ -29,7 +29,7 @@ export function DeliveryAreaCard({
   onManageNeighborhoods,
   isDragging = false,
 }: DeliveryAreaCardProps) {
-  const { neighborhoods, isLoading } = useDeliveryNeighborhoods(area.id);
+  const { neighborhoods, isLoading, error } = useDeliveryNeighborhoods(area.id);
   const [isExpanded, setIsExpanded] = useState(false);
 
   const neighborhoodCount = neighborhoods?.length ?? 0;
@@ -108,9 +108,19 @@ export function DeliveryAreaCard({
         {/* Bairros */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium">
-              {isLoading ? 'Carregando...' : `${neighborhoodCount} bairro(s)`}
-            </p>
+            {/* Onda 292A: erro de leitura NÃO é "0 bairro(s)". Antes o card
+                ignorava `error` e exibia contagem zero, como se a área não
+                tivesse bairros cadastrados. */}
+            {error ? (
+              <p className="text-sm font-medium text-destructive" role="alert">
+                Não foi possível carregar os bairros
+              </p>
+            ) : (
+              <p className="text-sm font-medium">
+                {isLoading ? 'Carregando...' : `${neighborhoodCount} bairro(s)`}
+              </p>
+            )}
+            {!error && (
             <Button
               variant="ghost"
               size="sm"
@@ -130,9 +140,10 @@ export function DeliveryAreaCard({
                 </>
               )}
             </Button>
+            )}
           </div>
 
-          {isExpanded && neighborhoods && neighborhoods.length > 0 && (
+          {!error && isExpanded && neighborhoods && neighborhoods.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {neighborhoods.slice(0, 10).map((n) => (
                 <Badge key={n.id} variant="outline">
@@ -145,6 +156,9 @@ export function DeliveryAreaCard({
                 </Badge>
               )}
             </div>
+          )}
+          {!error && !isLoading && isExpanded && neighborhoods?.length === 0 && (
+            <p className="text-sm text-muted-foreground">Nenhum bairro cadastrado</p>
           )}
         </div>
 

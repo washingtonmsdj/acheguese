@@ -43,7 +43,11 @@ describe("MapSearchControl usa o portão (onda 10)", () => {
     expect(source).toContain("createSearchRequestGate");
     expect(source).toContain("gate.begin()");
     expect(source).toContain("if (!gate.isCurrent(token)) return;");
-    expect(source).toContain("if (gate.isCurrent(token)) setLoading(false);");
+    // Onda 279: loading virou status derivado ('loading'|'error'|'empty'|
+    // 'results'); erro/resultado só aplicam após o guard de token atual —
+    // comportamento provado em MapSearchControl.spec.tsx.
+    expect(source).toContain("setStatus('error')");
+    expect(source).not.toContain("setLoading");
   });
 
   it("limpar, selecionar e desmontar invalidam a busca em voo", () => {

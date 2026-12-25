@@ -36,7 +36,7 @@ describe("responsive account concept contract", () => {
     expect(notifications).toContain("Frequência dos avisos");
     expect(notifications).toContain("<PushNotificationSettings />");
     expect(notifications).toContain("preferences.push_enabled");
-    expect(notifications).toContain("NotificationPreferencesService.patchAll(prefs)");
+    expect(notifications).toContain("NotificationPreferencesService.patchAll(input.prefs)");
     expect(notifications).toContain("QUIET_DAY_OPTIONS");
     expect(notifications).toContain('aria-pressed={selected}');
   });

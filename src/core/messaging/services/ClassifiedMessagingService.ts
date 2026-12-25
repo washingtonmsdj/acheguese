@@ -30,6 +30,7 @@ import type {
   MessageThreadPort,
 } from "../contracts";
 import { isValidUUID } from "@/shared/utils/validation";
+import { normalizeMessagingPageLimit } from "../pageLimit";
 
 type ClassifiedSummary = {
   id: string;
@@ -67,6 +68,27 @@ const conversationPreviewRowSchema = z.object({
   unread_count: z.number().int().nonnegative(),
 });
 
+const sameUuid = (a: unknown, b: string): boolean =>
+  typeof a === "string" && a.toLowerCase() === b.toLowerCase();
+
+// Amarra de dono/conversa (onda 311B): formato valido nao prova que a
+// resposta pertence a conta/conversa pedida; divergencia e erro, nao dado.
+function previewBelongsToProfile(
+  row: z.infer<typeof conversationPreviewRowSchema>,
+  profileId: string,
+): boolean {
+  const counterpart = sameUuid(row.buyer_id, profileId)
+    ? row.seller_id
+    : sameUuid(row.seller_id, profileId)
+      ? row.buyer_id
+      : null;
+  return (
+    counterpart !== null &&
+    !sameUuid(row.buyer_id, row.seller_id) &&
+    sameUuid(row.other_user_id, counterpart)
+  );
+}
+
 export class ClassifiedMessagingService
   implements
     ConversationInboxPort<
@@ -80,7 +102,7 @@ export class ClassifiedMessagingService
   ): Promise<
     CursorPage<ClassifiedConversationPreview, ClassifiedConversationCursor>
   > {
-    const limit = Math.min(Math.max(query.limit ?? 30, 1), 50);
+    const limit = normalizeMessagingPageLimit(query.limit, 30);
     const search = query.search?.trim() || null;
     if (!isValidUUID(query.profileId)) {
       throw new Error("Invalid classified messaging Profile ID");
@@ -116,12 +138,25 @@ export class ClassifiedMessagingService
       throw error;
     }
 
-    const parsed = z.array(conversationPreviewRowSchema).safeParse(data ?? []);
-    if (!parsed.success) {
-      trackError(parsed.error, {
-        component: "ClassifiedMessagingService",
-        action: "validateConversationPreviews",
-      });
+    // Payload nulo nao e caixa vazia: RPC setof legitimo devolve [];
+    // null e resposta invalida e sobe como erro (onda 291B). Preview
+    // de conversa alheia tambem reprova a leitura (onda 311B).
+    const parsed = z.array(conversationPreviewRowSchema).safeParse(data);
+    if (
+      !parsed.success ||
+      !parsed.data.every((row) =>
+        previewBelongsToProfile(row, query.profileId),
+      )
+    ) {
+      trackError(
+        parsed.success
+          ? new Error("Classified preview owner binding mismatch")
+          : parsed.error,
+        {
+          component: "ClassifiedMessagingService",
+          action: "validateConversationPreviews",
+        },
+      );
       throw new Error("Invalid classified conversation preview response");
     }
 
@@ -209,7 +244,9 @@ export class ClassifiedMessagingService
         action: "getConversationWithDetails",
         metadata: { conversationId, userId, error },
       });
-      return null;
+      // Erro de leitura nao e "conversa inexistente": null fica reservado
+      // ao maybeSingle sem linha; falha (rede/RLS) sobe para o chamador.
+      throw error;
     }
   }
 
@@ -225,14 +262,22 @@ export class ClassifiedMessagingService
         .order("created_at", { ascending: true });
 
       if (error) throw error;
-      return data || [];
+      if (
+        !Array.isArray(data) ||
+        !data.every((row) => sameUuid(row?.conversation_id, conversationId))
+      ) {
+        throw new Error("Invalid classified message response");
+      }
+      return data;
     } catch (error) {
       trackError(new Error("Error fetching messages"), {
         component: "ClassifiedMessagingService",
         action: "listMessages",
         metadata: { conversationId, error },
       });
-      return [];
+      // Erro de leitura nao e conversa vazia (286B; a 311B soma a
+      // amarra de conversa nas linhas, o catch relanca tudo).
+      throw error;
     }
   }
 
@@ -246,7 +291,12 @@ export class ClassifiedMessagingService
     try {
       return realtimeService.subscribeToClassifiedMessages(
         conversationId,
-        (message) => callback(message as unknown as ClassifiedMessage),
+        (message) => {
+          const row = message as unknown as ClassifiedMessage;
+          if (sameUuid(row?.conversation_id, conversationId)) {
+            callback(row);
+          }
+        },
       );
     } catch (error) {
       logger.error("Error subscribing to conversation messages:", error);
@@ -289,6 +339,9 @@ export class ClassifiedMessagingService
         },
       );
       if (error) throw error;
+      if (!data || !sameUuid(data.classified_id, classifiedId)) {
+        throw new Error("Invalid classified conversation response");
+      }
       return data;
     } catch (error) {
       trackError(new Error("Error finding or creating conversation"), {
@@ -313,6 +366,9 @@ export class ClassifiedMessagingService
       });
 
       if (error) throw error;
+      if (!data || !sameUuid(data.conversation_id, input.conversation_id)) {
+        throw new Error("Invalid classified send response");
+      }
       return data;
     } catch (error) {
       trackError(new Error("Error sending message"), {
@@ -437,7 +493,8 @@ export class ClassifiedMessagingService
       return data?.status === "blocked";
     } catch (error) {
       logger.error("Error checking if conversation is blocked:", error);
-      return false;
+      // Fail-closed: falha de leitura nao prova conversa desbloqueada.
+      throw error;
     }
   }
 
@@ -483,7 +540,10 @@ export class ClassifiedMessagingService
       )
       .eq("classified_id", classifiedId);
 
-    if (error || !data) return [];
+    if (error) throw error;
+    if (!data) {
+      throw new Error("Invalid classified conversation participants response");
+    }
 
     return data.map((row) => ({
       conversationId: row.id,

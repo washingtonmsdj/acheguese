@@ -5,8 +5,15 @@
  */
 
 import { supabase } from "@/integrations/supabase";
+import { profileService } from "@/core/profiles/services/ProfileService";
 import { trackError } from "@/shared/utils/errorTracking";
-import type { Comment, CommentWithReplies } from "../types";
+import { NIL_UUID } from "@/shared/constants/identity";
+import type {
+  Comment,
+  CommentsPage,
+  CommentsPageParams,
+  CommentWithReplies,
+} from "../types";
 import type { AdminSupabaseClient } from "@/core/admin/types/adminDatabase.types";
 import { createProfileSummary } from "@/core/profiles/views/ProfileSummary";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
@@ -47,7 +54,10 @@ function firstProfile(
   return value ?? null;
 }
 
-function toComment(row: CommentReadRow): CommentWithReplies {
+function toComment(
+  row: CommentReadRow,
+  viewerProfileId: string | null,
+): CommentWithReplies {
   const profile = firstProfile(row.profile);
   return {
     id: row.id,
@@ -56,7 +66,15 @@ function toComment(row: CommentReadRow): CommentWithReplies {
     content: row.content,
     parent_id: row.parent_id,
     likes_count: sanitizePostCount(row.likes_count),
-    is_liked: Boolean(row.viewer_likes?.length),
+    // is_liked é do viewer: curtida de qualquer outra pessoa não acende o
+    // estado, e sem perfil resolvido é fail-closed (nunca inventa curtida).
+    is_liked:
+      viewerProfileId !== null &&
+      Boolean(
+        row.viewer_likes?.some(
+          (like) => like.liker_profile_id === viewerProfileId,
+        ),
+      ),
     created_at: row.created_at,
     updated_at: row.updated_at,
     profile: profile
@@ -71,23 +89,32 @@ function toComment(row: CommentReadRow): CommentWithReplies {
   };
 }
 
-function buildCommentTree(rows: CommentReadRow[]): CommentWithReplies[] {
-  const commentsById = new Map<string, CommentWithReplies>();
-  rows.forEach((row) => commentsById.set(row.id, toComment(row)));
+interface CommentTreeNode {
+  id: string;
+  parent_id?: string | null;
+  created_at: string;
+  replies: CommentTreeNode[];
+}
 
-  const roots: CommentWithReplies[] = [];
-  rows.forEach((row) => {
+function assembleCommentTree<T extends CommentTreeNode>(flat: T[]): T[] {
+  const commentsById = new Map<string, T>();
+  flat.forEach((comment) =>
+    commentsById.set(comment.id, { ...comment, replies: [] }),
+  );
+
+  const roots: T[] = [];
+  flat.forEach((row) => {
     const comment = commentsById.get(row.id);
     if (!comment) return;
 
     const parent = row.parent_id ? commentsById.get(row.parent_id) : null;
-    if (parent) parent.replies.push(comment);
+    if (parent && parent.id !== comment.id) parent.replies.push(comment);
     else roots.push(comment);
   });
 
-  const oldestFirst = (left: CommentWithReplies, right: CommentWithReplies) =>
+  const oldestFirst = (left: CommentTreeNode, right: CommentTreeNode) =>
     left.created_at.localeCompare(right.created_at);
-  const sortReplies = (items: CommentWithReplies[]) => {
+  const sortReplies = (items: CommentTreeNode[]) => {
     items.sort(oldestFirst);
     items.forEach((item) => sortReplies(item.replies));
   };
@@ -103,15 +130,82 @@ function boundedInteger(value: number, minimum: number, maximum: number): number
   return Math.min(Math.max(Math.trunc(value), minimum), maximum);
 }
 
+function flattenComments<T extends CommentTreeNode>(
+  comments: T[],
+  into: T[] = [],
+): T[] {
+  comments.forEach((comment) => {
+    into.push(comment);
+    flattenComments(comment.replies as T[], into);
+  });
+  return into;
+}
+
 /**
- * Busca comentários de um post
+ * Une a página seguinte à árvore já carregada: deduplica por id (a página
+ * nova vence) e remonta a árvore, para respostas cujo pai veio numa página
+ * anterior voltarem ao lugar certo em vez de virarem raízes soltas.
+ */
+export function mergeCommentPages<T extends CommentTreeNode>(
+  current: T[],
+  incoming: T[],
+): T[] {
+  const byId = new Map<string, T>();
+  flattenComments(current).forEach((comment) => byId.set(comment.id, comment));
+  flattenComments(incoming).forEach((comment) => byId.set(comment.id, comment));
+  return assembleCommentTree([...byId.values()]);
+}
+
+// Cursor (created_at, id): created_at sozinho empata e pularia comentários
+// criados no mesmo instante; o id desempata na mesma ordem da consulta.
+const CURSOR_SEPARATOR = "|";
+const CURSOR_ID_PATTERN = /^[A-Za-z0-9-]+$/;
+
+function encodeCursor(row: CommentReadRow): string {
+  return `${row.created_at}${CURSOR_SEPARATOR}${row.id}`;
+}
+
+function decodeCursor(
+  cursor: string,
+): { createdAt: string; id: string } | null {
+  const [createdAt, id, ...rest] = cursor.split(CURSOR_SEPARATOR);
+  if (rest.length > 0 || !createdAt || !id) return null;
+  if (!CURSOR_ID_PATTERN.test(id)) return null;
+  if (Number.isNaN(Date.parse(createdAt))) return null;
+  return { createdAt, id };
+}
+
+/**
+ * Busca uma página de comentários de um post (mais antigos primeiro, para a
+ * árvore montar pai antes da resposta). Sem cursor é a primeira página;
+ * `nextCursor` diferente de `null` significa que há mais — nada é truncado
+ * em silêncio. Erro de leitura propaga: vazio é só post sem comentários.
  */
 export async function getCommentsByPost(
   postId: string,
-  limit = 50,
-): Promise<CommentWithReplies[]> {
+  params: CommentsPageParams = {},
+): Promise<CommentsPage> {
+  const limit = boundedInteger(params.limit ?? 50, 1, 100);
+  const cursor = params.cursor ? decodeCursor(params.cursor) : null;
+  if (params.cursor && !cursor) {
+    throw new Error("Cursor de comentários inválido");
+  }
+
   try {
-    const { data, error } = await supabaseTyped
+    // Viewer para o is_liked: falha ao resolver o perfil não derruba a
+    // leitura dos comentários — só deixa a curtida fail-closed.
+    let viewerProfileId: string | null = null;
+    try {
+      viewerProfileId = (await profileService.getActiveProfile())?.id ?? null;
+    } catch (profileError) {
+      trackError(profileError as Error, {
+        component: "comments.queries",
+        action: "getCommentsByPost.viewerProfile",
+        metadata: { postId },
+      });
+    }
+
+    let query = supabaseTyped
       .from(TABLE)
       .select(
         `
@@ -129,19 +223,44 @@ export async function getCommentsByPost(
       )
       .eq("post_id", postId)
       .eq("is_removed", false)
-      .eq("is_hidden", false)
+      .eq("is_hidden", false);
+
+    if (cursor) {
+      query = query.or(
+        `created_at.gt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.gt.${cursor.id})`,
+      );
+    }
+
+    // limit + 1: a linha extra só prova que existe página seguinte.
+    const { data, error } = await query
+      // Filtra o embed: sem isto o PostgREST devolve TODAS as curtidoras de
+      // cada comentário. Sem viewer, uuid nulo não casa com ninguém.
+      .eq(
+        "viewer_likes.liker_profile_id",
+        viewerProfileId ?? NIL_UUID,
+      )
       .order("created_at", { ascending: true })
-      .limit(boundedInteger(limit, 1, 100));
+      .order("id", { ascending: true })
+      .limit(limit + 1);
 
     if (error) throw error;
-    return buildCommentTree((data ?? []) as unknown as CommentReadRow[]);
+    const rows = (data ?? []) as unknown as CommentReadRow[];
+    const pageRows = rows.slice(0, limit);
+    const lastRow = pageRows[pageRows.length - 1];
+    return {
+      comments: assembleCommentTree(
+        pageRows.map((row) => toComment(row, viewerProfileId)),
+      ),
+      nextCursor:
+        rows.length > limit && lastRow ? encodeCursor(lastRow) : null,
+    };
   } catch (error) {
     trackError(error as Error, {
       component: "comments.queries",
       action: "getCommentsByPost",
-      metadata: { postId, limit },
+      metadata: { postId, limit, hasCursor: Boolean(cursor) },
     });
-    return [];
+    throw error;
   }
 }
 
@@ -156,7 +275,11 @@ export async function getCommentById(commentId: string): Promise<Comment | null>
       .eq("id", commentId)
       .single();
 
-    if (error) throw error;
+    if (error) {
+      // PGRST116 = nenhuma linha: ausência real, não falha.
+      if (error.code === "PGRST116") return null;
+      throw error;
+    }
     return data;
   } catch (error) {
     trackError(error as Error, {
@@ -164,7 +287,7 @@ export async function getCommentById(commentId: string): Promise<Comment | null>
       action: "getCommentById",
       metadata: { commentId },
     });
-    return null;
+    throw error;
   }
 }
 
@@ -188,7 +311,7 @@ export async function getCommentsCount(postId: string): Promise<number> {
       action: "getCommentsCount",
       metadata: { postId },
     });
-    return 0;
+    throw error;
   }
 }
 
@@ -210,7 +333,7 @@ export async function getCommentCountByAuthor(authorProfileId: string): Promise<
       action: "getCommentCountByAuthor",
       metadata: { authorProfileId },
     });
-    return 0;
+    throw error;
   }
 }
 
@@ -246,7 +369,7 @@ export async function getCommentsByAuthor(
       action: "getCommentsByAuthor",
       metadata: { authorProfileId, options },
     });
-    return [];
+    throw error;
   }
 }
 

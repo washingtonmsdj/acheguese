@@ -24,9 +24,12 @@ interface ExtrasStepProps {
   onPagamentosChange: (pagamentos: string[]) => void;
   especialidades: string;
   onEspecialidadesChange: (value: string) => void;
+  onEspecialidadesBlur: () => void;
   facilidades: string;
   onFacilidadesChange: (value: string) => void;
+  onFacilidadesBlur: () => void;
   saving: boolean;
+  errors?: Record<string, string>;
   onBack: () => void;
   onSave: () => void;
   /** Entra antes dos botões: a área de cobertura. */
@@ -49,9 +52,12 @@ export function ExtrasStep({
   onPagamentosChange,
   especialidades,
   onEspecialidadesChange,
+  onEspecialidadesBlur,
   facilidades,
   onFacilidadesChange,
+  onFacilidadesBlur,
   saving,
+  errors = {},
   onBack,
   onSave,
   children,
@@ -89,14 +95,14 @@ export function ExtrasStep({
       <div className="biz-group">
         <h3>Onde mais te encontram</h3>
         <div className="biz-fields" data-columns="2">
-          <BusinessField id="instagram" label="Instagram">
-            <Input id="instagram" placeholder={copy.instagramPlaceholder} value={instagram} onChange={(e) => onInstagramChange(e.target.value)} />
+          <BusinessField id="instagram" label="Instagram" error={errors.instagram}>
+            <Input id="instagram" aria-invalid={Boolean(errors.instagram)} placeholder={copy.instagramPlaceholder} value={instagram} onChange={(e) => onInstagramChange(e.target.value)} />
           </BusinessField>
-          <BusinessField id="facebook" label="Facebook">
-            <Input id="facebook" placeholder={copy.facebookPlaceholder} value={facebook} onChange={(e) => onFacebookChange(e.target.value)} />
+          <BusinessField id="facebook" label="Facebook" error={errors.facebook}>
+            <Input id="facebook" aria-invalid={Boolean(errors.facebook)} placeholder={copy.facebookPlaceholder} value={facebook} onChange={(e) => onFacebookChange(e.target.value)} />
           </BusinessField>
-          <BusinessField id="website" label="Site" wide>
-            <Input id="website" type="url" inputMode="url" placeholder={copy.websitePlaceholder} value={website} onChange={(e) => onWebsiteChange(e.target.value)} />
+          <BusinessField id="website" label="Site" error={errors.website} wide>
+            <Input id="website" aria-invalid={Boolean(errors.website)} type="url" inputMode="url" placeholder={copy.websitePlaceholder} value={website} onChange={(e) => onWebsiteChange(e.target.value)} />
           </BusinessField>
         </div>
       </div>
@@ -124,15 +130,16 @@ export function ExtrasStep({
             );
           })}
         </div>
+        {errors.formas_pagamento ? <p className="biz-error" role="alert">{errors.formas_pagamento}</p> : null}
       </div>
 
       <div className="biz-group">
         <div className="biz-fields" data-columns="2">
-          <BusinessField id="especialidades" label="Especialidades" hint="Separe por vírgula.">
-            <Input id="especialidades" value={especialidades} onChange={(e) => onEspecialidadesChange(e.target.value)} placeholder={copy.specialtiesPlaceholder} />
+          <BusinessField id="especialidades" label="Especialidades" hint="Separe por vírgula." error={errors.especialidades}>
+            <Input id="especialidades" value={especialidades} onChange={(e) => onEspecialidadesChange(e.target.value)} onBlur={onEspecialidadesBlur} placeholder={copy.specialtiesPlaceholder} />
           </BusinessField>
-          <BusinessField id="facilidades" label="No local" hint="Por exemplo: estacionamento, acessibilidade, Wi-Fi.">
-            <Input id="facilidades" value={facilidades} onChange={(e) => onFacilidadesChange(e.target.value)} placeholder={copy.facilitiesPlaceholder} />
+          <BusinessField id="facilidades" label="No local" hint="Por exemplo: estacionamento, acessibilidade, Wi-Fi." error={errors.facilidades}>
+            <Input id="facilidades" value={facilidades} onChange={(e) => onFacilidadesChange(e.target.value)} onBlur={onFacilidadesBlur} placeholder={copy.facilitiesPlaceholder} />
           </BusinessField>
         </div>
       </div>

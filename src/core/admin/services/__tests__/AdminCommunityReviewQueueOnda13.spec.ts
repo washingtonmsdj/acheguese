@@ -362,14 +362,11 @@ describe("AdminCommunityAlertsService — fila de revisao sem teto (onda 13)", (
     expect(queue[0].reports).toHaveLength(3);
   });
 
-  it("falha numa pagina da fila devolve lista vazia, nao a 1a pagina disfarcada", async () => {
+  it("falha de leitura da fila nao devolve lista vazia: propaga o erro (onda 285)", async () => {
     seedAlerts(1200);
-    // Consulta 1 = 1a pagina da fila (1000); a 2a pagina falha.
-    store.failAfterQueries = 1;
+    store.failAfterQueries = 0;
 
-    const queue = await adminCommunityAlertsService.getAlertsUnderReview();
-
-    expect(queue).toEqual([]);
+    await expect(adminCommunityAlertsService.getAlertsUnderReview()).rejects.toBeTruthy();
   });
 
   it("fila vazia continua honesta: nenhum item inventado", async () => {
@@ -413,13 +410,11 @@ describe("AdminCommunityIssuesService — fila de revisao sem teto (onda 13)", (
     expect(queue.map((issue) => issue.id)).toEqual(["issue-0001"]);
   });
 
-  it("falha numa pagina da fila devolve lista vazia, nao a 1a pagina disfarcada", async () => {
+  it("falha de leitura da fila nao devolve lista vazia: propaga o erro (onda 288)", async () => {
     seedIssues(1200);
-    store.failAfterQueries = 1;
+    store.failAfterQueries = 0;
 
-    const queue = await adminCommunityIssuesService.getIssuesUnderReview();
-
-    expect(queue).toEqual([]);
+    await expect(adminCommunityIssuesService.getIssuesUnderReview()).rejects.toBeTruthy();
   });
 
   it("fila vazia continua honesta: nenhum item inventado", async () => {

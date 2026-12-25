@@ -8,7 +8,6 @@ export type {
   UpdateGastronomyProfileInput,
   GastronomyBusiness,
   GastronomyBusinessFilters,
-  OpeningStatus,
   DeliveryInfo,
   ActivityType,
   GastronomyActivity,
@@ -16,4 +15,4 @@ export type {
 } from '@/core/business/types/gastronomy';
 
 // CuisineType remains a product taxonomy contract of the Gastronomy module.
-export type { CuisineType } from '../../constants/cuisine';
+export type { CuisineType } from '@/core/verticals/gastronomy';

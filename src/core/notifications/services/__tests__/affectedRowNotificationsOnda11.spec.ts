@@ -93,4 +93,18 @@ describe("notificacoes confirmam linha afetada (onda 11)", () => {
     state.updateResult = { data: [{ id: "n-1" }], error: null };
     await expect(NotificationService.deleteNotification("n-1")).resolves.toBeUndefined();
   });
+
+  // Onda 308B: a sonda e o delete também não calam erro.
+  it("markAsRead: erro da sonda de existência propaga", async () => {
+    const boom = new Error("probe down");
+    state.updateResult = { data: [], error: null };
+    state.probeResult = { data: null, error: boom };
+    await expect(NotificationService.markAsRead("n-1")).rejects.toBe(boom);
+  });
+
+  it("deleteNotification: erro do update propaga", async () => {
+    const boom = new Error("db down");
+    state.updateResult = { data: null, error: boom };
+    await expect(NotificationService.deleteNotification("n-1")).rejects.toBe(boom);
+  });
 });

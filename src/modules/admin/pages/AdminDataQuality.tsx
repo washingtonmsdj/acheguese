@@ -303,8 +303,9 @@ function MenuReadinessSection() {
     queryKey: ["admin", "menu-readiness"],
     queryFn: () => BusinessProvenanceService.listMenuReadiness(100),
   });
-  const entries = readiness.data ?? [];
-  const readyCount = entries.filter((entry) => entry.ready).length;
+  const entries = readiness.data?.entries ?? [];
+  const total = readiness.data?.total ?? 0;
+  const readyCount = readiness.data?.readyCount ?? 0;
 
   return (
     <section className="space-y-3" aria-label="Gate do primeiro cardapio real">
@@ -314,8 +315,11 @@ function MenuReadinessSection() {
           Restaurante pronto = pelo menos 1 item disponivel com preco
           confirmado (dono confirmou ou 2 fontes independentes recentes).
           Demo e item sem fonte nao contam.
-          {entries.length > 0
-            ? ` ${readyCount} de ${entries.length} com cardapio ativo ja fecham o gate.`
+          {total > 0 && !readiness.isError
+            ? ` ${readyCount} de ${total} com cardapio ativo ja fecham o gate.`
+            : ""}
+          {entries.length < total && !readiness.isError
+            ? ` Mostrando ${entries.length} de ${total} (prontos primeiro).`
             : ""}
         </p>
       </div>
@@ -340,7 +344,7 @@ function MenuReadinessSection() {
             Tentar novamente
           </Button>
         </div>
-      ) : entries.length === 0 ? (
+      ) : total === 0 ? (
         <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
           Nenhum restaurante com cardapio ativo ainda — o primeiro cardapio
           real nasce de captura com fonte.

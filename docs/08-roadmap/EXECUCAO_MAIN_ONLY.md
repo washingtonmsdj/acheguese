@@ -31,9 +31,9 @@ Código pós-MVP pode permanecer versionado quando possui owner claro e fronteir
 
 ## Autoridades de lifecycle
 
-- `src/app/config/productModuleRegistry.ts`: domínios de produto;
-- `src/app/config/platformCapabilityRegistry.ts`: capabilities horizontais;
-- `src/app/config/lifecycleRegistry.ts`: avaliação de dependências;
+- `src/shared/config/productModuleRegistry.ts`: domínios de produto;
+- `src/shared/config/platformCapabilityRegistry.ts`: capabilities horizontais;
+- `src/shared/config/lifecycleRegistry.ts`: avaliação de dependências;
 - scopes de providers na camada `app/config`: composição entre capability e domínios ativos.
 
 Regra permanente: **vertical de produto não é capability horizontal**. Pausar uma vertical remove seus providers; não transfere ownership e não pausa automaticamente Mapa, Nearby, Search, Messaging ou Notifications.
@@ -57,7 +57,7 @@ Regra permanente: **vertical de produto não é capability horizontal**. Pausar 
 
 O corte estrutural do MVP está consolidado:
 
-- Business é o único domínio público ativo;
+- domínios públicos ativos: `business`, `gastronomy` (depende de `business`), `services` e `events` (decisão do dono de 2026-12-13);
 - Map, Nearby, Search e Messaging usam providers lifecycle-scoped;
 - Notifications mantém histórico horizontal e governa ações pela policy de lifecycle;
 - rotas e prefetch ativos não montam módulos pausados;

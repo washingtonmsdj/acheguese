@@ -62,20 +62,6 @@ describe("public territorial surface audit", () => {
     );
   });
 
-  it("keeps tourist points surfaces URL-first through module territory resolution", () => {
-    const listingSource = readProjectFile("src/modules/guide/pages/TouristPointsPage.tsx");
-    const detailSource = readProjectFile("src/modules/guide/pages/TouristPointDetailPage.tsx");
-
-    expect(listingSource).toContain("useModuleTerritoryFilter(");
-    expect(listingSource).toContain("routeResolved: resolved");
-    expect(listingSource).toContain("const filter = moduleTerritory.territoryFilter");
-    expect(listingSource).not.toContain("useTerritoryFilter(");
-
-    expect(detailSource).toContain("useModuleTerritoryFilter(");
-    expect(detailSource).toContain("routeResolved: resolved");
-    expect(detailSource).toContain("const territoryFilter = moduleTerritory.territoryFilter");
-    expect(detailSource).not.toContain("useTerritoryFilter(");
-  });
 
   it("keeps the canonical territorial home limited to active MVP surfaces", () => {
     const homeSource = readProjectFile("src/app/pages/TerritoryHomePage.tsx");
@@ -138,7 +124,6 @@ describe("public territorial surface audit", () => {
     );
     const classifiedsSource = readProjectFile("src/core/classifieds/hooks/useClassificados.ts");
     const sellersSource = readProjectFile("src/modules/classifieds/hooks/useVendedores.ts");
-    const jobsSource = readProjectFile("src/modules/classifieds/jobs/hooks/useVagas.ts");
     const jobsPublicSource = readProjectFile(
       "src/modules/classifieds/jobs/pages/VagasPublicPage.tsx",
     );
@@ -150,8 +135,6 @@ describe("public territorial surface audit", () => {
     expect(classifiedsSource).toContain("activeMemberIds");
     expect(sellersSource).toContain("const { routeResolved, activeMemberIds, search } = options");
     expect(sellersSource).toContain("useModuleTerritoryFilter({ routeResolved, activeMemberIds })");
-    expect(jobsSource).toContain("const { resolved, activeMemberIds } = params");
-    expect(jobsSource).toContain("useModuleTerritoryFilter({ routeResolved: resolved, activeMemberIds })");
     expect(jobsPublicSource).toContain("activeMemberIds?: string[]");
     expect(jobsPublicSource).toContain(
       "useModuleTerritoryFilter({ routeResolved: resolved, activeMemberIds })",

@@ -21,9 +21,11 @@ import { NearbyBusinessCta } from "../components/NearbyBusinessCta";
 import {
   compareNearbyDistance,
   formatNearbyDistance,
-  formatNearbyTerritoryDistance,
 } from "../utils/nearbyDistance";
+import { resolveNearbyResultsState } from "../utils/nearbyResultsState";
+import { getOpeningStatus } from "@/core/business/utils/openingHoursHelpers";
 import { matchesNearbySearch } from "../utils/nearbySearch";
+import { resolveNearbyAddressFeedback, resolveNearbyTruncationNotice } from "../utils/nearbyAddressFeedback";
 import { compareNearbyRating } from "../utils/nearbyRating";
 import { useNearbyBusinesses } from "../hooks/useNearbyBusinesses";
 import type { NearbyBusiness } from "../domain/types";
@@ -36,19 +38,31 @@ import {
   NEARBY_REFERENCE_STORAGE_KEY,
   NEARBY_VISIBLE_RESULTS_LIMIT,
 } from "../config/nearbyConfig";
+import {
+  createNearbyReference,
+  formatNearbyReferenceAge,
+  isNearbyReferenceExpired,
+  parseNearbyReference,
+  type NearbyReference,
+} from "../utils/nearbyReference";
 import "@/core/community-feed/styles/communityIdentity.css";
 import "./NearbyPage.css";
 
 interface NearbyPageProps { providerIds: readonly NearbyProviderId[]; }
-interface NearbyReference { type: "address" | "gps"; label: string; latitude: number; longitude: number; }
+
+function clearNearbyReference(): void {
+  if (typeof window === "undefined") return;
+  try { window.sessionStorage.removeItem(NEARBY_REFERENCE_STORAGE_KEY); } catch { /* armazenamento pode estar bloqueado */ }
+}
 
 function readNearbyReference(): NearbyReference | null {
   if (typeof window === "undefined") return null;
   try {
     const stored = window.sessionStorage.getItem(NEARBY_REFERENCE_STORAGE_KEY);
-    if (!stored) return null;
-    const reference = JSON.parse(stored) as NearbyReference;
-    return Number.isFinite(reference.latitude) && Number.isFinite(reference.longitude) ? reference : null;
+    const reference = parseNearbyReference(stored, Date.now());
+    // Expirada/inválida/legada: descarta em vez de reutilizar como atual.
+    if (stored && !reference) clearNearbyReference();
+    return reference;
   } catch { return null; }
 }
 
@@ -65,9 +79,10 @@ const SORT_OPTIONS: readonly { value: SortMode; label: string }[] = [
   { value: "name", label: "Ordem alfabética" },
 ];
 
-function NearbyBusinessRow({ business, precise }: { business: NearbyBusiness; precise: boolean }) {
+function NearbyBusinessRow({ business }: { business: NearbyBusiness }) {
   const navigate = useNavigate();
-  const distance = precise ? formatNearbyDistance(business.distanceMeters) : formatNearbyTerritoryDistance(business.distanceMeters);
+  const openingStatus = getOpeningStatus(business.openingHours);
+  const showOpeningStatus = openingStatus.isOpen !== null;
   return (
     <li>
       <button className="nb-row" type="button" onClick={() => navigate(business.canonicalUrl)}>
@@ -79,9 +94,10 @@ function NearbyBusinessRow({ business, precise }: { business: NearbyBusiness; pr
             {business.rating > 0 ? (
               <b><Star aria-hidden="true" /> {business.rating.toFixed(1).replace(".", ",")}</b>
             ) : null}
+            {showOpeningStatus ? <span>{openingStatus.message}</span> : null}
           </span>
         </span>
-        <span className="nb-row-distance">{distance}</span>
+        <span className="nb-row-distance">{formatNearbyDistance(business.distanceMeters)}</span>
       </button>
     </li>
   );
@@ -97,9 +113,11 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
   const hasValidAddressInput = addressInput.trim().length >= NEARBY_MIN_ADDRESS_QUERY_LENGTH;
   const [addressRequest, setAddressRequest] = useState("");
   const [savedReference, setSavedReference] = useState<NearbyReference | null>(readNearbyReference);
+  const [referenceNow, setReferenceNow] = useState(() => Date.now());
   const [locationEditorOpen, setLocationEditorOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NearbyCategoryFilter>("all");
   const [sortMode, setSortMode] = useState<SortMode>("distance");
+  const [referenceError, setReferenceError] = useState<string | null>(null);
   const resolved = useMemo<ResolvedTerritory | null>(
     () =>
       territorialContext?.resolved ??
@@ -113,43 +131,51 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
   const mapUrl = territorialContext ? buildModuleTerritoryUrl(MODULE_SLUGS.map, territorialContext.baseUrl) : activeLocation ? buildLocationModuleUrl(activeLocation, MODULE_SLUGS.map) : buildAppModulePath(APP_MODULE_SLUGS.map);
   const territoryLabels = useTerritoryLabels(resolved);
   const { location: resolvedUserLocation, coords: userLocation, status: locationStatus, isGoodForProximity: hasGpsLocation, resolve: resolveLocation, isLoading: gpsLoading } = useResolvedUserLocation({ autoResolve: false, tryGps: true, territoryLocation: routeFallbackLocation });
-  const { data: geocodedAddress, isFetching: addressLoading, isError: addressError } = useGeocoding({ address: addressRequest, enabled: Boolean(addressRequest) });
+  const { data: geocodedAddress, isFetching: addressLoading, isError: addressError, isSuccess: addressSuccess } = useGeocoding({ address: addressRequest, enabled: Boolean(addressRequest) });
   const userLatitude = userLocation?.latitude;
   const userLongitude = userLocation?.longitude;
   useEffect(() => {
     if (!geocodedAddress) return;
-    const reference: NearbyReference = { type: "address", label: geocodedAddress.address.formatted || addressInput, latitude: geocodedAddress.coordinates.latitude, longitude: geocodedAddress.coordinates.longitude };
+    const reference = createNearbyReference("address", geocodedAddress.address.formatted || addressInput, geocodedAddress.coordinates.latitude, geocodedAddress.coordinates.longitude);
+    if (!reference) { setReferenceError("Endereço sem coordenadas válidas. Revise e tente novamente."); return; }
+    setReferenceError(null);
     setSavedReference(reference);
+    setReferenceNow(reference.savedAt);
     persistNearbyReference(reference);
     setLocationEditorOpen(false);
   }, [addressInput, geocodedAddress]);
   useEffect(() => {
     if (!hasGpsLocation || userLatitude == null || userLongitude == null) return;
-    const reference: NearbyReference = { type: "gps", label: resolvedUserLocation?.locationName || "Sua localização atual", latitude: userLatitude, longitude: userLongitude };
+    const reference = createNearbyReference("gps", resolvedUserLocation?.locationName || "Sua localização atual", userLatitude, userLongitude);
+    if (!reference) { setReferenceError("GPS sem coordenadas válidas. Digite um endereço para continuar."); return; }
+    setReferenceError(null);
     setSavedReference(reference);
+    setReferenceNow(reference.savedAt);
     persistNearbyReference(reference);
     setLocationEditorOpen(false);
   }, [hasGpsLocation, resolvedUserLocation?.locationName, userLatitude, userLongitude]);
-  const territoryCenter = useMemo(() => {
-    const locations = resolved?.kind === "group" ? resolved.group.members : resolved?.kind === "location" ? [resolved.location] : [];
-    const centers = locations.flatMap((location) => {
-      const latitude = Number(location.metadata?.center_latitude);
-      const longitude = Number(location.metadata?.center_longitude);
-      return Number.isFinite(latitude) && Number.isFinite(longitude) ? [{ latitude, longitude }] : [];
-    });
-    if (!centers.length) return null;
-    return {
-      latitude: centers.reduce((sum, center) => sum + center.latitude, 0) / centers.length,
-      longitude: centers.reduce((sum, center) => sum + center.longitude, 0) / centers.length,
-    };
-  }, [resolved]);
-  const addressLocation = savedReference ? { latitude: savedReference.latitude, longitude: savedReference.longitude } : null;
-  const isGoodForProximity = Boolean(savedReference);
+  // TTL também com a página aberta: relógio de 1 min atualiza o rótulo de
+  // idade e descarta a referência vencida em vez de seguir buscando dela.
+  useEffect(() => {
+    if (!savedReference) return;
+    const timer = window.setInterval(() => setReferenceNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [savedReference]);
+  const activeReference = savedReference && !isNearbyReferenceExpired(savedReference, referenceNow) ? savedReference : null;
+  useEffect(() => {
+    if (savedReference && !activeReference) {
+      clearNearbyReference();
+      setSavedReference(null);
+    }
+  }, [activeReference, savedReference]);
+  // Distância só a partir da referência do usuário: sem média de
+  // centros do território nem fallback presumido como origem (278).
+  const spatialCenter = activeReference ? { latitude: activeReference.latitude, longitude: activeReference.longitude } : null;
+  const isGoodForProximity = spatialCenter !== null;
   const gpsUnavailable = !hasGpsLocation && (locationStatus === "territory" || locationStatus === "fallback" || locationStatus === "error");
-  const spatialCenter = addressLocation ?? territoryCenter ?? userLocation;
   const spatialLocationId = territorialContext ? resolved?.kind === "location" ? routeFallbackLocation?.id : undefined : activeLocation?.id;
   const spatialLocationIds = territorialContext && resolved?.kind === "group" ? territorialContext.activeMemberIds : undefined;
-  const { businesses, isLoading: businessesLoading, isError } = useNearbyBusinesses({ enabled: providerIds.includes("business") && isGoodForProximity, radiusKm, center: spatialCenter, locationId: spatialLocationId, locationIds: spatialLocationIds, limit: NEARBY_QUERY_LIMIT });
+  const { businesses, isLoading: businessesLoading, isError, refetch } = useNearbyBusinesses({ enabled: providerIds.includes("business") && isGoodForProximity, radiusKm, center: spatialCenter, locationId: spatialLocationId, locationIds: spatialLocationIds, limit: NEARBY_QUERY_LIMIT });
   const filteredBusinesses = useMemo(() => {
     const matches = businesses.filter((business) => (activeCategory === "all" || business.category === activeCategory) && matchesNearbySearch(`${business.name} ${business.category} ${business.neighborhood || ""}`, query));
     return [...matches].sort((left, right) => {
@@ -159,10 +185,19 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
     });
   }, [activeCategory, businesses, query, sortMode]);
   const visibleBusinesses = filteredBusinesses.slice(0, NEARBY_VISIBLE_RESULTS_LIMIT);
+  // Erro de geocoding ≠ endereço não encontrado ≠ silêncio (onda 282).
+  const addressFeedback = resolveNearbyAddressFeedback({ hasRequest: Boolean(addressRequest), inputMatchesRequest: addressRequest.startsWith(addressInput.trim()), isFetching: addressLoading, isError: addressError, isSuccess: addressSuccess, hasResult: Boolean(geocodedAddress) });
+  const truncationNotice = resolveNearbyTruncationNotice({ visibleCount: visibleBusinesses.length, filteredCount: filteredBusinesses.length, queriedCount: businesses.length, queryLimit: NEARBY_QUERY_LIMIT });
   const locationName = territoryLabels.name || resolvedUserLocation?.locationName || "território selecionado";
-  const proximityLocationName = savedReference?.label || "";
+  const proximityLocationName = activeReference?.label || "";
+  const proximityReferenceAge = activeReference ? formatNearbyReferenceAge(activeReference, referenceNow) : "";
   const isLoading = gpsLoading || addressLoading || businessesLoading;
   const handleRadiusChange = useCallback((value: number) => setRadiusKm(value), []);
+  const resultsState = resolveNearbyResultsState({ hasReference: isGoodForProximity, isLoading: businessesLoading, isError, visibleCount: visibleBusinesses.length });
+  const isAwaitingLocation = resultsState === "awaiting-location";
+  const isResultsLoading = resultsState === "loading";
+  const isResultsError = resultsState === "error";
+  const hasResults = resultsState === "results";
 
   const searchAddress = (event: FormEvent) => {
     event.preventDefault();
@@ -219,9 +254,9 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
               {addressLoading ? "Buscando…" : "Buscar"}
             </button>
           </form>
-          {addressError || gpsUnavailable ? (
+          {referenceError || addressFeedback || gpsUnavailable ? (
             <p className="nb-location-error" role="alert">
-              {addressError ? "Endereço não encontrado. Revise e tente novamente." : "GPS indisponível. Digite um endereço para continuar."}
+              {referenceError ?? (addressFeedback ? addressFeedback.message : "GPS indisponível. Digite um endereço para continuar.")}
             </p>
           ) : null}
         </section>
@@ -277,17 +312,18 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
                   <ChevronDown aria-hidden="true" />
                 </label>
               </header>
-              {isError ? (
+              {isResultsError ? (
                 <div className="nb-no-results" role="alert">
                   <strong>Não foi possível carregar os resultados.</strong>
-                  <p>Você ainda pode explorar a lista completa de empresas.</p>
+                  <p>Isso não quer dizer que não há empresas por perto.</p>
+                  <button type="button" onClick={() => void refetch()}>Tentar novamente</button>
                   <button type="button" onClick={() => navigate(businessUrl)}>Ver empresas</button>
                 </div>
-              ) : isLoading ? (
+              ) : isResultsLoading ? (
                 <div className="nb-no-results" role="status"><p>Procurando o que está perto de você…</p></div>
-              ) : visibleBusinesses.length ? (
+              ) : hasResults ? (
                 <ul className="nb-list">
-                  {visibleBusinesses.map((business) => <NearbyBusinessRow key={business.id} business={business} precise={isGoodForProximity} />)}
+                  {visibleBusinesses.map((business) => <NearbyBusinessRow key={business.id} business={business} />)}
                 </ul>
               ) : (
                 <div className="nb-no-results">
@@ -296,6 +332,7 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
                   {hasFilters ? <button type="button" onClick={() => { setActiveCategory("all"); setQuery(""); }}>Remover filtros</button> : null}
                 </div>
               )}
+              {hasResults && truncationNotice ? <p className="nb-truncation-notice" role="note">{truncationNotice}</p> : null}
             </section>
             <aside className="nb-map" aria-label="Mapa da região">
               <NearbyMiniMap userLocation={spatialCenter} businesses={visibleBusinesses} radiusKm={radiusKm} showProximity />

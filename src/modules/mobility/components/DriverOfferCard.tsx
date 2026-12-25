@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { useDriverProfileIdentity } from "@/core/mobility/hooks/useDriverProfileIdentity";
 import { FailedDeliveryHandoffService } from "@/core/mobility/services/FailedDeliveryHandoffService";
+import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import { Button } from "@/shared/components/ui/button";
 import { formatBrl } from "@/shared/utils/currency";
 
@@ -12,13 +13,20 @@ const HANDOFF_STALE_TIME_MS = 3_000;
 const HANDOFF_REFRESH_INTERVAL_MS = 5_000;
 
 function formatExpiry(expiresAt: string): string {
-  const expiry = new Date(expiresAt);
-  if (Number.isNaN(expiry.getTime())) return "prazo curto";
-
-  return expiry.toLocaleTimeString("pt-BR", {
+  return new Date(expiresAt).toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** Oferta so e aceitavel com prazo provado e ainda vigente (onda 324B). */
+function isHandoffStillValid(expiresAt: string): boolean {
+  const expiry = new Date(expiresAt).getTime();
+  return Number.isFinite(expiry) && expiry > Date.now();
+}
+
+function nonEmptyLabel(value: string, fallback: string): string {
+  return value.trim() ? value.trim() : fallback;
 }
 
 /**
@@ -27,7 +35,12 @@ function formatExpiry(expiresAt: string): string {
  */
 export function DriverOfferCard() {
   const queryClient = useQueryClient();
-  const { driverProfileId } = useDriverProfileIdentity({
+  const {
+    driverProfileId,
+    isLoading: identityLoading,
+    error: identityError,
+    refetch: refetchIdentity,
+  } = useDriverProfileIdentity({
     queryScope: "driver-offer-card",
   });
 
@@ -40,14 +53,35 @@ export function DriverOfferCard() {
     retry: false,
   });
 
-  const handoff = handoffQuery.data?.[0] ?? null;
+  const rawHandoff = handoffQuery.data?.[0] ?? null;
+  // Preco invalido (negativo/NaN/>2 casas) nao e valor: vira ausencia.
+  const handoff = rawHandoff
+    ? { ...rawHandoff, suggestedPrice: parseFareMoney(rawHandoff.suggestedPrice) }
+    : null;
 
   const acceptHandoff = useMutation({
     mutationFn: async () => {
       if (!driverProfileId || !handoff) {
         throw new Error("Solicitação de handoff indisponível.");
       }
-      return FailedDeliveryHandoffService.accept(handoff.rideId, driverProfileId);
+      // O prazo pode vencer entre a leitura e o clique: nao aceitar oferta morta.
+      if (!isHandoffStillValid(handoff.expiresAt)) {
+        throw new Error("Esta solicitação de transferência já expirou.");
+      }
+      const receipt = await FailedDeliveryHandoffService.accept(
+        handoff.rideId,
+        driverProfileId,
+      );
+      // Sucesso so com recibo desta corrida e deste perfil; recibo de outra
+      // corrida/perfil nao prova a custodia desta transferencia.
+      if (
+        receipt.success !== true ||
+        receipt.rideId !== handoff.rideId ||
+        receipt.driverProfileId !== driverProfileId
+      ) {
+        throw new Error("A transferência não foi confirmada para esta entrega.");
+      }
+      return receipt;
     },
     onSuccess: async () => {
       toast.success("Transferência de entrega aceita. Custódia atualizada.");
@@ -66,7 +100,7 @@ export function DriverOfferCard() {
     },
   });
 
-  if (handoffQuery.isError) {
+  if (identityError || handoffQuery.isError) {
     return (
       <div className="flex items-start justify-between gap-3 rounded-xl border border-destructive/25 bg-destructive/5 p-3">
         <div className="flex min-w-0 items-start gap-2">
@@ -79,7 +113,7 @@ export function DriverOfferCard() {
               Não foi possível consultar ofertas direcionadas
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              As demais ofertas continuam disponíveis no painel.
+              Isso não significa que não haja ofertas para você.
             </p>
           </div>
         </div>
@@ -87,9 +121,61 @@ export function DriverOfferCard() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => void handoffQuery.refetch()}
+          onClick={() => {
+            void refetchIdentity();
+            void handoffQuery.refetch();
+          }}
         >
           Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
+  // Carregando ou sem perfil provado nao e vazio provado (erro != vazio):
+  // afirmar "novas ofertas aparecerao aqui" escondia oferta direcionada
+  // atras de identidade ainda nao resolvida ou ausente.
+  if (identityLoading || (driverProfileId && handoffQuery.isLoading)) {
+    return (
+      <div className="rounded-xl border bg-card p-3" aria-busy="true">
+        <p className="text-sm font-semibold text-foreground">Ofertas próximas</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Consultando ofertas direcionadas para você...
+        </p>
+      </div>
+    );
+  }
+
+  if (!driverProfileId) {
+    return (
+      <div className="rounded-xl border bg-card p-3">
+        <p className="text-sm font-semibold text-foreground">Ofertas próximas</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Perfil de motorista não identificado: ofertas direcionadas estão
+          indisponíveis, o que não significa que não haja ofertas.
+        </p>
+      </div>
+    );
+  }
+
+  if (handoff && !isHandoffStillValid(handoff.expiresAt)) {
+    return (
+      <div className="flex items-start justify-between gap-3 rounded-xl border bg-card p-3">
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            Solicitação de transferência expirada
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            O prazo desta oferta já venceu e ela não pode mais ser aceita.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void handoffQuery.refetch()}
+        >
+          Atualizar
         </Button>
       </div>
     );
@@ -128,12 +214,12 @@ export function DriverOfferCard() {
           </div>
 
           <div className="mt-3 flex items-center gap-2 text-sm text-foreground">
-            <span className="truncate">{handoff.origin}</span>
+            <span className="truncate">{nonEmptyLabel(handoff.origin, "Origem não informada")}</span>
             <ArrowRight
               className="h-4 w-4 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
-            <span className="truncate">{handoff.destination}</span>
+            <span className="truncate">{nonEmptyLabel(handoff.destination, "Destino não informado")}</span>
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

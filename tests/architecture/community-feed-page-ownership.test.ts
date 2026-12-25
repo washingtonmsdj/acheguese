@@ -336,12 +336,8 @@ describe("G6 Community feed page ownership", () => {
 
 
   it("does not retain the retired CidadeLanding compatibility shell", () => {
-    const mapArt = read(
-      "src/core/maps/components/NeighborhoodTerritoryArt.tsx",
-    );
-
-    expect(mapArt).toContain("TerritoryPolygon");
-    expect(mapArt).toContain("MapMarker");
+    // NeighborhoodTerritoryArt.tsx era órfão e foi aposentado na onda
+    // 285B lote 6; o shell aposentado segue proibido abaixo.
     expect(
       existsSync(resolve(ROOT, "src/app/pages/CidadeLandingPage.tsx")),
     ).toBe(false);

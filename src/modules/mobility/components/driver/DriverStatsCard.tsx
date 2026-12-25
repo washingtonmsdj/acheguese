@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
+import { Button } from "@/shared/components/ui/button";
 import { Progress } from "@/shared/components/ui/progress";
 import {
   TrendingUp,
@@ -21,62 +22,63 @@ import { useQuery } from "@tanstack/react-query";
 import { mobilityService } from "@/core/mobility/services/MobilityService";
 import { ReviewsService } from "@/core/reviews/services/ReviewsService";
 import { MOBILITY_QUERY_KEYS, TIMEOUTS } from "@/core/mobility/constants";
+import {
+  resolveDriverStatsCardModel,
+  type DriverStatsCardModel,
+} from "./driverStatsCardModel";
 
-interface DriverStats {
-  completed_rides: number;
-  cancelled_rides: number;
-  total_rides: number;
-  completion_rate: number;
-  cancellation_rate: number;
-  rating: number;
-  total_ratings: number;
+function provenId(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== ""
+    ? value.trim()
+    : null;
 }
 
 export function DriverStatsCard() {
   const { activeProfile } = useSessionContext();
+  // Estatística de motorista só existe amarrada ao perfil motorista ativo:
+  // com outro perfil ativo não se consulta nem se exibe dado de motorista.
+  const isDriverProfile = activeProfile?.profileType === "driver";
+  const activeProfileId = provenId(activeProfile?.id);
+  const activeUserId = provenId(activeProfile?.userId);
 
-  const { data: stats, isLoading } = useQuery({
-    queryKey: MOBILITY_QUERY_KEYS.driverStats(activeProfile?.id || ""),
+  const {
+    data: stats,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<DriverStatsCardModel | null>({
+    queryKey: MOBILITY_QUERY_KEYS.driverStats(activeProfileId || ""),
     queryFn: async () => {
-      if (!activeProfile?.id || !activeProfile.userId) return null;
+      if (!isDriverProfile || !activeProfileId || !activeUserId) return null;
 
-      const driverProfileId =
-        (await profileService.getProfileByType(activeProfile.userId, "driver"))?.id ?? null;
-
+      const driverProfileId = provenId(
+        (await profileService.getProfileByType(activeUserId, "driver"))?.id,
+      );
       if (!driverProfileId) return null;
 
-      const driverData = (await mobilityService.getDriverStatsDetailed(
-        driverProfileId,
-      )) as Record<string, unknown> | null;
-
+      const driverData =
+        await mobilityService.getDriverStatsDetailed(driverProfileId);
       if (!driverData) return null;
 
-      const reviewCount = await ReviewsService.getReviewCount(
-        driverProfileId,
-        "driver" as never,
-      );
+      // Contagem de avaliações desconhecida não derruba as estatísticas
+      // provadas nem vira "ainda sem avaliações": fica desconhecida.
+      let reviewCount: unknown = null;
+      try {
+        reviewCount = await ReviewsService.getReviewCount(
+          driverProfileId,
+          "driver" as never,
+        );
+      } catch {
+        reviewCount = null;
+      }
 
-      const totalRides = Number(driverData.total_rides ?? 0);
-      const completedRides = Number(driverData.total_rides_completed ?? 0);
-      const cancelledRides = Number(driverData.total_rides_cancelled ?? 0);
-      const completionRate =
-        totalRides > 0 ? Math.min(100, (completedRides / totalRides) * 100) : 0;
-
-      return {
-        completed_rides: completedRides,
-        cancelled_rides: cancelledRides,
-        total_rides: totalRides,
-        completion_rate: completionRate,
-        cancellation_rate: Number(driverData.cancellation_rate ?? 0),
-        rating: Number(driverData.rating ?? 0),
-        total_ratings: reviewCount ?? 0,
-      } as DriverStats;
+      return resolveDriverStatsCardModel(driverData, reviewCount);
     },
-    enabled: !!activeProfile?.id,
+    enabled: isDriverProfile && !!activeProfileId && !!activeUserId,
     staleTime: TIMEOUTS.CACHE_STALE_TIME_LONG,
   });
 
-  if (isLoading) {
+  if (isDriverProfile && isLoading) {
     return (
       <Card>
         <CardContent className="p-6">
@@ -84,6 +86,26 @@ export function DriverStatsCard() {
             <div className="h-4 bg-gray-200 rounded w-3/4" />
             <div className="h-4 bg-gray-200 rounded w-1/2" />
           </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-6">
+          <p className="text-sm text-destructive">
+            Não foi possível carregar as estatísticas
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+          >
+            Tentar novamente
+          </Button>
         </CardContent>
       </Card>
     );
@@ -110,48 +132,61 @@ export function DriverStatsCard() {
       <CardContent className="space-y-5">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Corridas concluídas</span>
-          <span className="font-semibold">{stats.completed_rides}</span>
+          <span className="font-semibold">{stats.completedRides ?? "—"}</span>
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Taxa de conclusão</span>
-            <span className="font-semibold">{stats.completion_rate.toFixed(0)}%</span>
+            <span className="font-semibold">
+              {stats.completionRate !== null
+                ? `${stats.completionRate.toFixed(0)}%`
+                : "—"}
+            </span>
           </div>
-          <Progress value={stats.completion_rate} />
+          {stats.completionRate !== null ? (
+            <Progress value={stats.completionRate} />
+          ) : null}
         </div>
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Cancelamentos</span>
-          <span className="font-semibold">{stats.cancelled_rides}</span>
+          <span className="font-semibold">{stats.cancelledRides ?? "—"}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Avaliação</span>
           <span className="flex items-center gap-1 font-semibold">
             <Star className="h-4 w-4 fill-current" aria-hidden="true" />
-            {stats.rating.toFixed(1)}
+            {stats.rating !== null ? stats.rating.toFixed(1) : "—"}
           </span>
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          {stats.completion_rate >= 85 ? (
-            <TrendingUp className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <TrendingDown className="h-4 w-4" aria-hidden="true" />
-          )}
-          <span>
-            {stats.completion_rate >= 85
-              ? "Boa taxa de conclusão"
-              : "A taxa de conclusão pode melhorar"}
-          </span>
-        </div>
-        {stats.cancellation_rate > 15 ? (
+        {stats.completionRate !== null ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            {stats.completionRate >= 85 ? (
+              <TrendingUp className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <TrendingDown className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>
+              {stats.completionRate >= 85
+                ? "Boa taxa de conclusão"
+                : "A taxa de conclusão pode melhorar"}
+            </span>
+          </div>
+        ) : null}
+        {stats.cancellationRate !== null && stats.cancellationRate > 15 ? (
           <div className="flex items-center gap-2 text-sm text-destructive">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <span>Taxa de cancelamento elevada</span>
           </div>
         ) : null}
-        {stats.total_ratings > 0 ? (
+        {stats.totalRatings === null ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <XCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Avaliações não informadas</span>
+          </div>
+        ) : stats.totalRatings > 0 ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            <span>{stats.total_ratings} avaliações</span>
+            <span>{stats.totalRatings} avaliações</span>
           </div>
         ) : (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

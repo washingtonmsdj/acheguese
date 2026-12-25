@@ -11,21 +11,19 @@ import type {
 import { BusinessTile } from "@/core/business/components/BusinessTile";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
+import {
+  BUSINESS_SORT_OPTIONS,
+  isBusinessSortOption,
+} from "@/app/features/business-landing/utils/businessSortOptions";
+import {
+  formatBusinessResultCountLabel,
+  formatDistanceLabel,
+  resolveLandingCardRating,
+} from "@/app/features/business-landing/utils/presentation";
 
 import "@/core/community-feed/styles/communityIdentity.css";
 import "./TerritoryBusinessDirectory.css";
 
-// "Mais próximas" fica em Perto de mim: aqui não há de onde medir a distância.
-const BUSINESS_SORT_OPTIONS: readonly { value: BusinessSortOption; label: string }[] = [
-  { value: "relevance", label: "Mais relevantes" },
-  { value: "recommendations", label: "Mais recomendadas" },
-  { value: "rating", label: "Melhor avaliadas" },
-  { value: "recent", label: "Mais recentes" },
-];
-
-function isBusinessSortOption(value: string): value is BusinessSortOption {
-  return BUSINESS_SORT_OPTIONS.some((option) => option.value === value);
-}
 
 interface TerritoryBusinessDirectoryProps {
   businesses: readonly Business[];
@@ -35,9 +33,11 @@ interface TerritoryBusinessDirectoryProps {
   activeFilters: readonly string[];
   searchQuery: string;
   sortBy: BusinessSortOption;
-  savedBusinesses: ReadonlySet<string>;
+  /** Estado de favorito provado por empresa; `null` = leitura desconhecida. */
+  savedStateFor: (businessDataId: string | undefined) => boolean | null;
   isLoading: boolean;
   isError: boolean;
+  hasNextPage?: boolean;
   createHref: string;
   /** Guia do bairro: comércios conferidos que ainda não têm página própria. */
   guideHref: string;
@@ -57,14 +57,15 @@ function BusinessDirectoryRow({
   onToggleSave,
 }: {
   business: Business;
-  isSaved: boolean;
+  isSaved: boolean | null;
   onOpen: () => void;
   onToggleSave: (id: string, event: MouseEvent) => void;
 }) {
-  const favoriteId = business.business_data_id ?? business.id;
-  const hasDistance = Boolean(
-    business.distance && business.distance.trim().toLowerCase() !== "n/a",
-  );
+  // Favorito só pelo business_data_id canônico: sem ele, não oferece
+  // salvar (alternar pelo id errado gravaria favorito de outra entidade).
+  const favoriteId = business.business_data_id?.trim() || undefined;
+  const cardRating = resolveLandingCardRating(business);
+  const distanceLabel = formatDistanceLabel(business);
 
   return (
     <li className="tbd-row">
@@ -79,35 +80,43 @@ function BusinessDirectoryRow({
           </strong>
           <span>
             {getBusinessCategoryLabel(business.category)}
-            {hasDistance ? `, ${business.distance}` : null}
+            {distanceLabel ? `, ${distanceLabel}` : null}
           </span>
           {/* Só o que se sabe: sem horário ou sem nota, a linha não aparece. */}
-          {business.isOpen !== null || business.rating > 0 ? (
+          {business.isOpen !== null || cardRating.kind === "rated" ? (
             <span className="tbd-row-meta">
               {business.isOpen === null ? null : (
                 <span className={business.isOpen ? "is-open" : undefined}>
                   {business.isOpen ? "Aberto agora" : "Fechado agora"}
                 </span>
               )}
-              {business.rating > 0 ? (
+              {cardRating.kind === "rated" ? (
                 <span className="tbd-rating">
-                  <Star aria-hidden="true" /> {business.rating.toFixed(1).replace(".", ",")}
-                  {business.reviews > 0 ? <small>({business.reviews})</small> : null}
+                  <Star aria-hidden="true" /> {cardRating.rating.toFixed(1).replace(".", ",")}
+                  <small>({cardRating.reviews})</small>
                 </span>
               ) : null}
             </span>
           ) : null}
         </span>
       </button>
-      <button
-        className="tbd-save"
-        type="button"
-        aria-label={isSaved ? `Remover ${business.name} dos salvos` : `Salvar ${business.name}`}
-        aria-pressed={isSaved}
-        onClick={(event) => onToggleSave(favoriteId, event)}
-      >
-        <Bookmark aria-hidden="true" />
-      </button>
+      {favoriteId ? (
+        <button
+          className="tbd-save"
+          type="button"
+          aria-label={
+            isSaved === null
+              ? `Favorito de ${business.name} indisponível no momento; toque para tentar novamente`
+              : isSaved
+                ? `Remover ${business.name} dos salvos`
+                : `Salvar ${business.name}`
+          }
+          aria-pressed={isSaved ?? undefined}
+          onClick={(event) => onToggleSave(favoriteId, event)}
+        >
+          <Bookmark aria-hidden="true" />
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -120,9 +129,10 @@ export function TerritoryBusinessDirectory({
   activeFilters,
   searchQuery,
   sortBy,
-  savedBusinesses,
+  savedStateFor,
   isLoading,
   isError,
+  hasNextPage,
   createHref,
   guideHref,
   mapHref,
@@ -211,9 +221,12 @@ export function TerritoryBusinessDirectory({
           <h2 id="tbd-results-title" aria-live="polite">
             {isLoading
               ? "Procurando…"
-              : businesses.length === 1
-                ? "1 empresa"
-                : `${businesses.length} empresas`}
+              : isError
+                ? "Empresas"
+                : formatBusinessResultCountLabel({
+                    count: businesses.length,
+                    hasNextPage,
+                  })}
           </h2>
           {isNarrowed ? <button type="button" onClick={clearAll}>Limpar</button> : null}
           <Link to={mapHref}><Map aria-hidden="true" /> Ver no mapa</Link>
@@ -245,7 +258,7 @@ export function TerritoryBusinessDirectory({
               <BusinessDirectoryRow
                 key={business.id}
                 business={business}
-                isSaved={savedBusinesses.has(business.business_data_id ?? business.id)}
+                isSaved={savedStateFor(business.business_data_id)}
                 onOpen={() => onOpenBusiness(business)}
                 onToggleSave={onToggleSave}
               />

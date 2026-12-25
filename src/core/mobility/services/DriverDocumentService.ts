@@ -59,6 +59,54 @@ function reportFailure(
   });
 }
 
+function assertDriverProfileId(profileId: string): string {
+  const normalized = typeof profileId === "string" ? profileId.trim() : "";
+  if (!normalized) {
+    throw new Error("Perfil do motorista não identificado. Tente novamente.");
+  }
+  return normalized;
+}
+
+/**
+ * Sucesso só é provado quando a solicitação aberta é a deste perfil, do
+ * tipo `document` e está `pending` (aguardando revisão). Linha existente
+ * `approved`/`rejected`, verificação de outro perfil ou resposta
+ * malformada não provam que os documentos enviados entraram em análise —
+ * aceitá-las afirmava "aguarde a validação" sem nada para validar.
+ */
+function assertVerificationOpened(
+  verification: VerificationRequestResult,
+  profileId: string,
+): VerificationRequestResult {
+  const candidate = verification as unknown;
+  const record =
+    candidate && typeof candidate === "object" && !Array.isArray(candidate)
+      ? (candidate as Record<string, unknown>)
+      : null;
+  const submittedAt =
+    typeof record?.submitted_at === "string"
+      ? new Date(record.submitted_at)
+      : null;
+  const proven =
+    record !== null &&
+    typeof record.id === "string" &&
+    record.id.trim().length > 0 &&
+    typeof record.profile_id === "string" &&
+    record.profile_id.trim().toLowerCase() === profileId.toLowerCase() &&
+    record.verification_type === "document" &&
+    record.status === "pending" &&
+    submittedAt !== null &&
+    !Number.isNaN(submittedAt.getTime());
+  if (!proven) {
+    const invalid = new Error("Invalid driver document verification response");
+    reportFailure("submitDriverDocuments", invalid, { profileId });
+    throw new Error(
+      "Resposta inválida ao abrir a verificação dos documentos. Tente novamente.",
+    );
+  }
+  return verification;
+}
+
 async function assertValidDriverDocument(file: File): Promise<void> {
   // Tamanho primeiro: arquivo fora da faixa nem e lido pra memoria.
   const header = driverDocumentSizeOutOfRange(file.size)
@@ -80,6 +128,7 @@ export class DriverDocumentService {
     kind: DriverDocumentKind,
     file: File,
   ): Promise<string> {
+    profileId = assertDriverProfileId(profileId);
     await assertValidDriverDocument(file);
 
     const formData = new FormData();
@@ -119,6 +168,7 @@ export class DriverDocumentService {
     profileId: string,
     files: DriverDocumentFiles,
   ): Promise<DriverDocumentSubmission> {
+    profileId = assertDriverProfileId(profileId);
     // Valida os dois arquivos antes de qualquer upload: formulario nao
     // abre solicitacao de verificacao pela metade.
     await assertValidDriverDocument(files.cnhFile);
@@ -143,7 +193,11 @@ export class DriverDocumentService {
       notes: buildDriverDocumentVerificationNotes(crlvReference),
     });
 
-    return { cnhReference, crlvReference, verification };
+    return {
+      cnhReference,
+      crlvReference,
+      verification: assertVerificationOpened(verification, profileId),
+    };
   }
 
   /** Verificacao `document` atual do perfil (a que a tela de reenvio le). */

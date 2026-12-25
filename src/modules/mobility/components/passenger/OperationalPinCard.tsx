@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   KeyRound,
@@ -33,8 +33,16 @@ export function OperationalPinCard({
   rideStatus,
 }: OperationalPinCardProps) {
   const [summary, setSummary] = useState<VerificationStatusSummary | null>(null);
-  const [pin, setPin] = useState<string | null>(null);
-  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  // PIN emitido fica vinculado a corrida que o pediu: resposta tardia de
+  // outra corrida nunca e exibida nesta (onda322b).
+  const [issuedPin, setIssuedPin] = useState<{
+    rideId: string;
+    pin: string;
+    expiresAt: string;
+  } | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const currentRideIdRef = useRef(rideId);
+  currentRideIdRef.current = rideId;
   const [isLoading, setIsLoading] = useState(true);
   const [isIssuing, setIsIssuing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,10 +79,22 @@ export function OperationalPinCard({
     };
   }, [reloadKey, rideId, rideStatus]);
 
+  // Ao vencer, o codigo sai da tela como utilizavel sem depender de reload.
   useEffect(() => {
-    setPin(null);
-    setExpiresAt(null);
-  }, [rideId]);
+    if (!issuedPin || issuedPin.rideId !== rideId) return;
+    const expiresMs = new Date(issuedPin.expiresAt).getTime();
+    if (!Number.isFinite(expiresMs)) return;
+    const delay = expiresMs - Date.now();
+    if (delay <= 0) {
+      setNowMs(Date.now());
+      return;
+    }
+    const timer = setTimeout(
+      () => setNowMs(Date.now()),
+      Math.min(delay + 1, 2_147_483_647),
+    );
+    return () => clearTimeout(timer);
+  }, [issuedPin, rideId]);
 
   if (isLoading) return null;
 
@@ -130,10 +150,13 @@ export function OperationalPinCard({
   }
 
   const issuePin = async () => {
+    const requestedRideId = rideId;
     setIsIssuing(true);
     try {
       const result =
-        await OperationalVerificationService.refreshRequesterPIN(rideId);
+        await OperationalVerificationService.refreshRequesterPIN(requestedRideId);
+      // Corrida trocou enquanto emitia: recibo e de outra operacao.
+      if (currentRideIdRef.current !== requestedRideId) return;
       if (!result.success || !result.data) {
         const tooFrequent = result.error?.includes("pin_refresh_too_frequent");
         toast.error(
@@ -144,15 +167,44 @@ export function OperationalPinCard({
         return;
       }
 
-      setPin(result.data.pin);
-      setExpiresAt(result.data.expiresAt);
+      // Sucesso so com codigo utilizavel: validade ilegivel ou ja vencida
+      // nao prova PIN algum para informar ao condutor.
+      const expiresMs = new Date(result.data.expiresAt).getTime();
+      if (
+        !result.data.pin.trim() ||
+        !Number.isFinite(expiresMs) ||
+        expiresMs <= Date.now()
+      ) {
+        setIssuedPin(null);
+        toast.error("O PIN gerado já expirou. Gere um novo código.");
+        return;
+      }
+
+      setIssuedPin({
+        rideId: requestedRideId,
+        pin: result.data.pin,
+        expiresAt: result.data.expiresAt,
+      });
+      setNowMs(Date.now());
       toast.success("PIN operacional gerado.");
     } finally {
       setIsIssuing(false);
     }
   };
 
-  const expiryLabel = formatExpiry(expiresAt ?? summary.expiresAt);
+  const currentPin =
+    issuedPin && issuedPin.rideId === rideId ? issuedPin : null;
+  const pinExpiresMs = currentPin
+    ? new Date(currentPin.expiresAt).getTime()
+    : Number.NaN;
+  const pinExpired =
+    currentPin !== null &&
+    (!Number.isFinite(pinExpiresMs) || pinExpiresMs <= nowMs);
+  const pin = currentPin && !pinExpired ? currentPin.pin : null;
+  // Validade exibida e a do codigo exibido, nunca a de um PIN anterior.
+  const expiryLabel = pin ? formatExpiry(currentPin?.expiresAt) : null;
+  const attemptsExhausted =
+    summary.status === "failed" || summary.attemptsRemaining === 0;
 
   return (
     <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
@@ -167,6 +219,18 @@ export function OperationalPinCard({
             Informe o código somente ao motorista ou motoboy desta operação.
             Ele é quem faz a validação.
           </p>
+
+          {attemptsExhausted && !pin ? (
+            <p className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive">
+              Limite de tentativas atingido. Gere um novo PIN para o
+              motorista ou motoboy tentar novamente.
+            </p>
+          ) : pinExpired ? (
+            <p className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive">
+              O PIN anterior expirou. Gere um novo código antes de
+              informá-lo ao condutor.
+            </p>
+          ) : null}
 
           {pin ? (
             <div className="mt-3 rounded-lg border border-border bg-background/80 px-4 py-3">
@@ -202,7 +266,7 @@ export function OperationalPinCard({
             ) : (
               <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
             )}
-            {pin ? "Gerar novo PIN" : "Gerar PIN"}
+            {currentPin ? "Gerar novo PIN" : "Gerar PIN"}
           </Button>
         </div>
       </div>

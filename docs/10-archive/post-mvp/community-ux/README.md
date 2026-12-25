@@ -13,4 +13,4 @@ Autoridades atuais:
 - `docs/README.md` — índice documental;
 - `docs/FEATURE-MAP.md` — escopo funcional;
 - `docs/08-roadmap/EXECUCAO_MAIN_ONLY.md` — execução do MVP;
-- `src/app/config/productModuleRegistry.ts` — lifecycle executável dos domínios.
+- `src/shared/config/productModuleRegistry.ts` — lifecycle executável dos domínios.

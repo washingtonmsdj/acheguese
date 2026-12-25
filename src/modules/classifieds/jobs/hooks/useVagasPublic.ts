@@ -23,6 +23,7 @@ import type {
   VagaSortOption,
   VagasPaginatedResult,
 } from '../types/vagas.types';
+import { deriveVagasPagination } from './vagasPublicPagination';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -42,12 +43,16 @@ interface UseVagasPublicReturn {
   total: number;
   hasMore: boolean;
   page: number;
+  /** Lista parcial (carregado < total): a UI sinaliza, nunca finge inteira. */
+  isTruncated: boolean;
   
   // Estados
   isLoading: boolean;
   isError: boolean;
   error: Error | null;
   isFetchingNextPage: boolean;
+  /** Falha ao buscar a página seguinte: lista carregada fica, retry é dela. */
+  isFetchNextPageError: boolean;
   
   // Filtros
   filters: VagaFilters;
@@ -101,6 +106,7 @@ export function useVagasPublic(params: UseVagasPublicParams): UseVagasPublicRetu
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     isLoading,
     isError,
     error,
@@ -132,15 +138,13 @@ export function useVagasPublic(params: UseVagasPublicParams): UseVagasPublicRetu
     return data?.pages.flatMap(page => page.vagas) ?? [];
   }, [data]);
 
-  // Totais da primeira página
-  const { total, page, hasMore } = useMemo(() => {
-    const firstPage = data?.pages[0];
-    return {
-      total: firstPage?.total ?? 0,
-      page: firstPage?.page ?? 1,
-      hasMore: firstPage?.hasMore ?? false,
-    };
-  }, [data]);
+  // Paginação da ÚLTIMA página carregada (onda 285B): derivar da
+  // primeira mantinha hasMore true para sempre após carregar tudo
+  // (botão "Ver mais" eterno, clique morto) e congelava o total.
+  const { total, page, hasMore, isTruncated } = useMemo(
+    () => deriveVagasPagination(data?.pages),
+    [data],
+  );
 
   // Handlers de filtros
   const setFilters = useCallback((newFilters: VagaFilters) => {
@@ -169,12 +173,17 @@ export function useVagasPublic(params: UseVagasPublicParams): UseVagasPublicRetu
     total,
     hasMore,
     page,
-    
+    isTruncated,
+
     // Estados
     isLoading,
-    isError,
+    // Erro cheio só sem nenhum dado (onda 285B): falha de página
+    // seguinte/refetch com lista na tela não apaga o que carregou —
+    // ela é exposta à parte, com retry próprio, sem fingir fim de lista.
+    isError: isError && !data,
     error: error as Error | null,
     isFetchingNextPage,
+    isFetchNextPageError,
     
     // Filtros
     filters,

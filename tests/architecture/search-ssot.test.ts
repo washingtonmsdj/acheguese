@@ -61,13 +61,14 @@ describe("Federated Search ownership", () => {
       "@/core/work-opportunities",
       "@/core/classifieds/services",
       "@/core/community-events",
-      "@/core/community-events/routes/eventPublicRoutes",
       "@/core/posts/services",
     ]) {
       expect(providers, lazyModule).toContain(lazyModule);
     }
 
     expect(providers).toContain("await import(");
+    // URL de evento na busca e o path publico da agenda (SSOT moduleSlugs).
+    expect(providers).toContain("AGENDA_PUBLIC_PATH");
     expect(providers).toContain("SEARCH_PROVIDER_BUCKET_ORDER");
     expect(providers).toContain("authorizedBuckets.has(provider.bucket)");
     expect(scope).toContain('isPlatformCapabilityEnabled("search")');
@@ -171,11 +172,15 @@ describe("Federated Search ownership", () => {
 
   it("names history scopes instead of sharing one implicit community key", () => {
     const contracts = read("src/core/search/contracts.ts");
-    const service = read("src/core/search/services/SearchService.ts");
+    // Histórico extraído p/ o SSOT searchHistoryStorage (logout apaga
+    // todos os escopos via clearAllSearchHistory).
+    const service = read("src/core/search/services/searchHistoryStorage.ts");
 
     expect(contracts).toContain("`community:${string}`");
     expect(contracts).toContain("`territory:${string}`");
-    expect(service).toContain("historyStorageKey(scope)");
-    expect(service).toContain("search_history:${scope}");
+    expect(service).toContain("historyStorageKey(scope");
+    expect(service).toContain(
+      "`${SEARCH_HISTORY_KEY_PREFIX}:${scope}`",
+    );
   });
 });

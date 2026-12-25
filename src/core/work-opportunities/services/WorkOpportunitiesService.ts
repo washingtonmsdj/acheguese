@@ -6,7 +6,10 @@ import { supabase } from "@/integrations/supabase";
 import type { Database, Json } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
 import { logger } from "@/shared/utils/logger";
-import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeILikePattern,
+  buildSafeOrILikeFilter,
+} from "@/shared/utils/sqlSanitization";
 import type {
   WorkOpportunityCard,
   WorkOpportunityDetail,
@@ -457,7 +460,8 @@ class WorkOpportunitiesServiceClass {
 
       if (error) {
         logger.error("WorkOpportunitiesService.listMyProfessionalProfiles", error);
-        return [];
+        // Erro != vazio (onda 288B): [] afirmava "sem perfis" em falha.
+        throw new Error(error.message);
       }
 
       return (data ?? []).map(toOwnedProfessionalProfileSummary);
@@ -466,7 +470,9 @@ class WorkOpportunitiesServiceClass {
         component: "WorkOpportunitiesService",
         action: "listMyProfessionalProfiles",
       });
-      return [];
+      // Erro != vazio (onda 288B): relancar; quem chama decide
+      // a degradacao (erro+retry/failedBuckets), nunca vazio falso.
+      throw error;
     }
   }
 
@@ -672,13 +678,48 @@ class WorkOpportunitiesServiceClass {
         component: "WorkOpportunitiesService",
         action: "listPublicOpportunities",
       });
-      return [];
+      // Erro != vazio (onda 288B, irmao do listPublicOpportunityCards
+      // da 287B): sem consumidor de UI hoje; relancar para quem chamar
+      // decidir (erro+retry/failedBuckets), nunca "nenhuma oportunidade".
+      throw error;
     }
   }
 
   async listPublicOpportunityCards(filters: WorkOpportunityFilters = {}): Promise<WorkOpportunityCard[]> {
     const startedAt = this.nowMs();
     try {
+      // SSOT de busca textual (mesmo padrao dos outros buckets): termo
+      // informado mas impesquisavel (ex.: "%%%") falha fechado — nunca
+      // lista tudo como se o filtro tivesse casado. Termo ausente ou so
+      // de espacos e listagem, sem filtro de texto.
+      const territoryPattern = filters.territory?.trim()
+        ? buildSafeILikePattern(filters.territory)
+        : undefined;
+      const availabilityPattern = filters.availability?.trim()
+        ? buildSafeILikePattern(filters.availability)
+        : undefined;
+      const searchFilter = filters.search?.trim()
+        ? buildSafeOrILikeFilter(
+            [
+              "headline",
+              "description",
+              "professional_category",
+              "territory_name",
+              "professional_name",
+              "service_category",
+              "availability_notes",
+            ],
+            filters.search,
+          )
+        : undefined;
+      if (
+        territoryPattern === null ||
+        availabilityPattern === null ||
+        searchFilter === null
+      ) {
+        return [];
+      }
+
       let query = workOpportunitiesDb
         .from<PublicOpportunityCardRow>("public_work_opportunity_search")
         .select("*")
@@ -704,35 +745,16 @@ class WorkOpportunitiesServiceClass {
         query = query.eq("urgency", filters.urgency);
       }
 
-      if (filters.territory) {
-        const territoryTerm = sanitizeForILike(filters.territory);
-        if (territoryTerm) {
-          query = query.ilike("territory_name", `%${territoryTerm}%`);
-        }
+      if (territoryPattern) {
+        query = query.ilike("territory_name", territoryPattern);
       }
 
-      if (filters.availability) {
-        const availabilityTerm = sanitizeForILike(filters.availability);
-        if (availabilityTerm) {
-          query = query.ilike("availability_notes", `%${availabilityTerm}%`);
-        }
+      if (availabilityPattern) {
+        query = query.ilike("availability_notes", availabilityPattern);
       }
 
-      if (filters.search) {
-        const searchTerm = sanitizeForILike(filters.search);
-        if (searchTerm) {
-          query = query.or(
-            [
-              `headline.ilike.%${searchTerm}%`,
-              `description.ilike.%${searchTerm}%`,
-              `professional_category.ilike.%${searchTerm}%`,
-              `territory_name.ilike.%${searchTerm}%`,
-              `professional_name.ilike.%${searchTerm}%`,
-              `service_category.ilike.%${searchTerm}%`,
-              `availability_notes.ilike.%${searchTerm}%`,
-            ].join(","),
-          );
-        }
+      if (searchFilter) {
+        query = query.or(searchFilter);
       }
 
       const { data, error } = await query;
@@ -750,7 +772,11 @@ class WorkOpportunitiesServiceClass {
         component: "WorkOpportunitiesService",
         action: "listPublicOpportunityCards",
       });
-      return [];
+      // Erro != vazio (onda 287B): [] aqui fazia o bucket opportunities
+      // da busca federada (e a pagina de oportunidades) afirmar
+      // "nenhuma oportunidade" em falha real, sem failedBuckets (283B)
+      // nem erro/retry. Quem chama decide a degradacao.
+      throw error;
     } finally {
       this.logSlowOperation("listPublicOpportunityCards", startedAt, {
         hasSearch: Boolean(filters.search),
@@ -880,7 +906,19 @@ class WorkOpportunitiesServiceClass {
         }
       }
 
-      const recentOpportunities = await this.listRecentOpportunitiesByAuthorProfile(base.author_profile_id, 4);
+      // Recentes sao enriquecimento secundario do detalhe: falha aqui
+      // degrada so a secao (warn explicito), nao apaga o detalhe nem
+      // finge lista vazia na fonte (listRecent... relanca, onda 288B).
+      const recentOpportunities = await this.listRecentOpportunitiesByAuthorProfile(
+        base.author_profile_id,
+        4,
+      ).catch((error: unknown) => {
+        logger.warn(
+          "WorkOpportunitiesService.getPublicOpportunityDetail.recent",
+          error,
+        );
+        return [] as WorkOpportunityRecentItem[];
+      });
 
       return {
         ...base,
@@ -893,7 +931,9 @@ class WorkOpportunitiesServiceClass {
         action: "getPublicOpportunityDetail",
         metadata: { opportunityId },
       });
-      return null;
+      // Erro != nao-encontrado (onda 288B): null afirmava "oportunidade
+      // nao encontrada" em falha real; a pagina mostra erro+retry.
+      throw error;
     } finally {
       this.logSlowOperation("getPublicOpportunityDetail", startedAt, {
         opportunityId,
@@ -976,7 +1016,9 @@ class WorkOpportunitiesServiceClass {
         action: "listRecentOpportunitiesByAuthorProfile",
         metadata: { authorProfileId },
       });
-      return [];
+      // Erro != vazio (onda 288B): relancar; quem chama decide
+      // a degradacao (erro+retry/failedBuckets), nunca vazio falso.
+      throw error;
     } finally {
       this.logSlowOperation("listRecentOpportunitiesByAuthorProfile", startedAt, {
         authorProfileId,
@@ -1003,7 +1045,8 @@ class WorkOpportunitiesServiceClass {
         component: "WorkOpportunitiesService",
         action: "getOpportunityByPostId",
       });
-      return null;
+      // Erro != nao-encontrado (onda 288B): null so sem linha, sem erro.
+      throw error;
     }
   }
 

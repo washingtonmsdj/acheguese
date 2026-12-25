@@ -242,43 +242,46 @@ export class ClassifiedUrlService {
   /**
    * Resolve um classificado por public_id.
    * Retorna a URL canônica atual sem criar compatibilidade com URLs antigas.
+   *
+   * Onda 289B: null significa SOMENTE "não encontrado". Falha de
+   * leitura ou dado incompleto do anúncio propagam como erro — antes
+   * o catch devolvia null e as rotas curta/canônica exibiam 404
+   * ("não existe mais") para uma falha transitória de rede/banco.
    */
   static async resolveByPublicId(publicId: string): Promise<ClassifiedResolution | null> {
-    try {
-      const classifieds = await getAllClassifieds({ scope: 'none' });
-      const data = classifieds.find((item) => item.public_id === publicId);
-      if (!data) {
-        logger.warn(`[ClassifiedUrlService] Classificado não encontrado: ${publicId}`);
-        return null;
-      }
-      if (!data.category_slug || !data.subcategory_slug) {
-        logger.error(`[ClassifiedUrlService] Dados incompletos para ${publicId}`);
-        return null;
-      }
-
-      const urls = this.buildUrls({
-        id: data.id,
-        public_id: data.public_id,
-        slug: data.slug,
-        geographic_path: data.territory.geographic_path,
-        category_slug: data.category_slug,
-        subcategory_slug: data.subcategory_slug,
-      });
-
-      return {
-        id: data.id,
-        public_id: data.public_id,
-        current_canonical: urls.canonical,
-      };
-    } catch (error) {
-      logger.error('[ClassifiedUrlService] Erro ao resolver public_id:', error);
+    const classifieds = await getAllClassifieds({ scope: 'none' });
+    const data = classifieds.find((item) => item.public_id === publicId);
+    if (!data) {
+      logger.warn(`[ClassifiedUrlService] Classificado não encontrado: ${publicId}`);
       return null;
     }
+    if (!data.category_slug || !data.subcategory_slug) {
+      throw new Error(
+        `[ClassifiedUrlService] Dados incompletos para ${publicId}: categoria/subcategoria ausentes`,
+      );
+    }
+
+    const urls = this.buildUrls({
+      id: data.id,
+      public_id: data.public_id,
+      slug: data.slug,
+      geographic_path: data.territory.geographic_path,
+      category_slug: data.category_slug,
+      subcategory_slug: data.subcategory_slug,
+    });
+
+    return {
+      id: data.id,
+      public_id: data.public_id,
+      current_canonical: urls.canonical,
+    };
   }
 
   /**
    * Resolve um classificado pela URL canônica completa.
    * URLs divergentes são tratadas como 404 para evitar legado e conteúdo duplicado.
+   * Segmento malformado também é 404 legítimo (a URL pedida não pode
+   * existir); erro de leitura propaga (onda 289B, erro != 404).
    */
   static async resolveByCanonicalUrl(
     uf: string,
@@ -289,15 +292,20 @@ export class ClassifiedUrlService {
     slug: string,
     publicId: string
   ): Promise<ClassifiedResolution | null> {
-    const requestedUrl = buildCanonicalClassifiedUrl({
-      uf: normalizeUrlSegment(uf, 'UF'),
-      cidade: normalizeUrlSegment(cidade, 'cidade'),
-      bairro: normalizeUrlSegment(bairro, 'bairro'),
-      categorySlug: normalizeUrlSegment(categoriaSlug, 'categoria'),
-      subcategorySlug: normalizeUrlSegment(subcategoriaSlug, 'subcategoria'),
-      classifiedSlug: normalizeUrlSegment(slug, 'slug'),
-      publicId: normalizePublicId(publicId),
-    });
+    let requestedUrl: string;
+    try {
+      requestedUrl = buildCanonicalClassifiedUrl({
+        uf: normalizeUrlSegment(uf, 'UF'),
+        cidade: normalizeUrlSegment(cidade, 'cidade'),
+        bairro: normalizeUrlSegment(bairro, 'bairro'),
+        categorySlug: normalizeUrlSegment(categoriaSlug, 'categoria'),
+        subcategorySlug: normalizeUrlSegment(subcategoriaSlug, 'subcategoria'),
+        classifiedSlug: normalizeUrlSegment(slug, 'slug'),
+        publicId: normalizePublicId(publicId),
+      });
+    } catch {
+      return null;
+    }
 
     const resolution = await this.resolveByPublicId(publicId);
 
@@ -315,33 +323,6 @@ export class ClassifiedUrlService {
     return slugify(title);
   }
 
-  /**
-   * Busca contexto completo de um classificado para gerar URLs.
-   */
-  static async getUrlContext(classifiedId: string): Promise<ClassifiedUrlContext | null> {
-    try {
-      const classifieds = await getAllClassifieds({ scope: 'none' });
-      const data = classifieds.find((item) => item.id === classifiedId);
-      if (!data) {
-        return null;
-      }
-      if (!data.category_slug || !data.subcategory_slug) {
-        return null;
-      }
-
-      return {
-        id: data.id,
-        public_id: data.public_id,
-        slug: data.slug,
-        geographic_path: data.territory.geographic_path,
-        category_slug: data.category_slug,
-        subcategory_slug: data.subcategory_slug,
-      };
-    } catch (error) {
-      logger.error('[ClassifiedUrlService] Erro ao buscar contexto:', error);
-      return null;
-    }
-  }
 }
 
 export const classifiedUrlService = ClassifiedUrlService;

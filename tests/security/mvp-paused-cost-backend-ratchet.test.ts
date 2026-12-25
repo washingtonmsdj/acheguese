@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 
 const launchScope = read("src/app/config/launchScope.ts");
 const productModuleRegistry = read(
-  "src/app/config/productModuleRegistry.ts",
+  "src/shared/config/productModuleRegistry.ts",
 );
 const billingCheckout = read(
   "supabase/functions/billing-create-checkout/index.ts",

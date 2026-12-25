@@ -22,11 +22,16 @@ describe('hero preload responsivo + sitemap sistemas principais', () => {
       expect(read(p)).toContain('srcSet="/images/home/achegue-se-community-hero-v1-768.webp 768w');
     }
   });
-  it('sitemap inclui gastronomia, mobilidade e comunidade', () => {
+  it('sitemap so anuncia superficies com rota publica real', () => {
     const gen = read('src/core/routing/seo/generateSitemap.ts');
-    for (const s of ['gastronomy', 'mobility', 'community']) {
-      expect(gen).toContain(`surface: '${s}'`);
+    // Areas ativas do portal (top-level) + territoriais com rota real.
+    for (const s of ['business', 'gastronomy', 'services', 'events', 'map', 'nearby']) {
+      expect(gen).toContain(`'${s}'`);
     }
-    expect(read('tools/release/generate-sitemap.ts')).toContain('case "community":');
+    // Pausados sem rota publica nao sao superficie do sitemap.
+    for (const s of ['mobility', 'community', 'classifieds', 'jobs', 'education', 'touristPoints']) {
+      expect(gen).not.toContain(`surface: '${s}'`);
+      expect(read('tools/release/generate-sitemap.ts')).not.toContain(`case "${s}":`);
+    }
   });
 });

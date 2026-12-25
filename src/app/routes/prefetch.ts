@@ -16,7 +16,7 @@ import {
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "@/app/config/lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 
 type PrefetchLifecycleGate = () => boolean;
 

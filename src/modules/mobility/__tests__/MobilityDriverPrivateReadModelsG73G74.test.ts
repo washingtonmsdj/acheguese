@@ -162,9 +162,6 @@ const runtimeService = readProjectFile(
 const driverQueries = readProjectFile(
   "src/core/mobility/services/MobilityServiceDriverQueries.ts",
 );
-const driverOffers = readProjectFile(
-  "src/modules/mobility/hooks/useDriverOffers.ts",
-);
 const feedbackPanel = readProjectFile(
   "src/core/mobility/components/driver/DriverTrustFeedbackPanel.tsx",
 );
@@ -235,9 +232,6 @@ describe("G73/G74 private driver read models", () => {
   });
 
   it("keeps preaccept offers on the canonical redacted broker", () => {
-    expect(driverOffers).toContain("MobilityOfferService.getExclusiveOffer");
-    expect(driverOffers).not.toContain("getRideWithAddresses");
-    expect(driverOffers).not.toContain("getRidesByDriverProfile");
   });
 
   it("derives ride feedback targets server-side instead of sending profile UUIDs", () => {

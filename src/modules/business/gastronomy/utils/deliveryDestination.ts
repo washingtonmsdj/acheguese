@@ -6,8 +6,7 @@
  */
 
 import { isFiniteCoordinate } from './coordinates';
-
-const DELIVERY_DESTINATION_STORAGE_KEY = 'gastronomy.delivery_destination.v1';
+import { DELIVERY_DESTINATION_STORAGE_KEY } from '@/shared/config/sensitiveLocalStorage';
 
 export type DeliveryDestinationSource = 'gps' | 'manual_address' | 'saved_residence';
 

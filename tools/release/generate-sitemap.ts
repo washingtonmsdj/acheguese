@@ -113,7 +113,7 @@ async function main() {
   ] = await Promise.all([
     import("@/core/routing/seo/generateSitemap"),
     import("@/shared/utils/logger"),
-    import("@/app/config/lifecycleRegistry"),
+    import("@/shared/config/lifecycleRegistry"),
   ]);
 
   const isSurfaceEnabled = (surface: SitemapSurfaceKey): boolean => {
@@ -121,13 +121,7 @@ async function main() {
       case "business":
       case "gastronomy":
       case "services":
-      case "classifieds":
-      case "touristPoints":
-      case "mobility":
-      case "community":
       case "events":
-      case "jobs":
-      case "education":
         return isProductModuleEnabled(surface);
       case "map":
       case "nearby":

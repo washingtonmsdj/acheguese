@@ -6,8 +6,8 @@ import {
   QUERYABLE_CLOSED_RIDE_STATUSES,
 } from "@/core/mobility/core/RideLifecycleStatus";
 import { RideOperationalService } from "@/core/mobility/core/RideOperationalService";
-import { useDriverDashboardBase } from "./useDriverDashboardBase";
-import { buildFailedDeliveryMetadata } from "@/modules/mobility/utils/failedDelivery";
+import { useDriverDashboardBase } from "@/core/mobility/hooks/useDriverDashboardBase";
+import { buildFailedDeliveryMetadata } from "@/core/mobility/utils/failedDelivery";
 import type { DeliveryProof } from "./useDelivery";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 

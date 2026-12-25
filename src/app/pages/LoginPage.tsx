@@ -20,6 +20,7 @@ import {
 } from "@/core/auth/constants/authFlow";
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import {
+  decideEmailConfirmationReturn,
   getAuthCallbackError,
   hasPendingAuthCallbackExchange,
 } from "@/core/auth/utils/authCallback";
@@ -87,19 +88,21 @@ export default function LoginPage() {
       typeof window !== "undefined" ? window.location.search : location.search,
       typeof window !== "undefined" ? window.location.hash : location.hash,
     );
+  // `?confirmed=1` é intenção de rota, não prova: sucesso exige sessão com
+  // `emailConfirmed` provado. Sessão com e-mail não confirmado nunca vira
+  // banner "E-mail confirmado" nem primeiro acesso (decisão SSOT).
+  const emailConfirmationDecision = decideEmailConfirmationReturn({
+    hasConfirmationMarker: isEmailConfirmed,
+    callbackFailed: emailConfirmationCallbackFailed,
+    exchangePending: emailConfirmationExchangePending,
+    sessionLoading,
+    user,
+  });
   const emailConfirmationSettling =
-    isEmailConfirmed &&
-    !sessionLoading &&
-    user === null &&
-    !emailConfirmationCallbackFailed;
+    emailConfirmationDecision === "progress" && !sessionLoading && user === null;
   const showEmailConfirmationProgress =
     emailConfirmationExchangePending || emailConfirmationSettling;
-  const showEmailConfirmed =
-    isEmailConfirmed &&
-    !sessionLoading &&
-    user !== null &&
-    !emailConfirmationCallbackFailed &&
-    !emailConfirmationExchangePending;
+  const showEmailConfirmed = emailConfirmationDecision === "confirmed";
 
   const redirectTo = useMemo(() => {
     const stateRedirect = (location.state as LoginLocationState)?.redirectTo;
@@ -147,6 +150,18 @@ export default function LoginPage() {
       return;
     }
 
+    if (emailConfirmationDecision === "unconfirmed-session" && user) {
+      // Sessão existe, mas o e-mail segue não confirmado: o retorno não
+      // provou confirmação. Preserva o contexto de reenvio da conta da
+      // sessão (nunca o de uma jornada antiga) e volta à confirmação.
+      const sessionEmail = user.email.trim().toLowerCase();
+      if (sessionEmail) {
+        prepareUnconfirmedEmailLogin(sessionEmail, redirectTo);
+      }
+      navigate(AUTH_PATHS.signupConfirmation, { replace: true });
+      return;
+    }
+
     if (user && !emailConfirmationExchangePending) return;
 
     // Supabase may consume `code` from the live URL before SessionService has
@@ -165,9 +180,11 @@ export default function LoginPage() {
     return () => window.clearTimeout(timeout);
   }, [
     emailConfirmationCallbackFailed,
+    emailConfirmationDecision,
     emailConfirmationExchangePending,
     isEmailConfirmed,
     navigate,
+    redirectTo,
     sessionLoading,
     user,
   ]);
@@ -176,15 +193,10 @@ export default function LoginPage() {
     if (sessionLoading || !user) return;
 
     if (isEmailConfirmed) {
-      if (
-        emailConfirmationCallbackFailed ||
-        hasPendingAuthCallbackExchange(
-          window.location.search,
-          window.location.hash,
-        )
-      ) {
-        return;
-      }
+      // Só a decisão `confirmed` (emailConfirmed provado, sem troca
+      // pendente) conclui a jornada e entra no primeiro acesso. Os demais
+      // estados pertencem ao efeito de liquidação acima.
+      if (emailConfirmationDecision !== "confirmed") return;
       completeEmailConfirmationJourney();
       navigate(AUTH_PATHS.firstAccess, { replace: true });
       return;
@@ -193,7 +205,7 @@ export default function LoginPage() {
     completeStandardLoginJourney();
     navigate(redirectTo, { replace: true });
   }, [
-    emailConfirmationCallbackFailed,
+    emailConfirmationDecision,
     isEmailConfirmed,
     navigate,
     redirectTo,
@@ -204,7 +216,15 @@ export default function LoginPage() {
   const onValid = async (data: LoginIdentifierInput) => {
     if (sessionLoading || user || authActionInFlightRef.current) return;
     const parsed = parseAuthIdentifier(data.identifier);
-    if (!parsed) return;
+    if (!parsed) {
+      // Identificador inválido é erro de formato, não credencial incorreta:
+      // mostrar sem consumir o captcha de uso único nem chamar o servidor.
+      setError("identifier", {
+        type: "validate",
+        message: "Informe um e-mail válido ou seu @usuário (3–30 caracteres, letras, números e _).",
+      });
+      return;
+    }
     if (!turnstile.isReady) {
       toast({
         title: "Verificação necessária",
@@ -486,6 +506,7 @@ export default function LoginPage() {
                   onVerify={turnstile.setToken}
                   onExpire={turnstile.reset}
                   onError={turnstile.reset}
+                  resetSignal={turnstile.resetSignal}
                 />
               ) : null}
 

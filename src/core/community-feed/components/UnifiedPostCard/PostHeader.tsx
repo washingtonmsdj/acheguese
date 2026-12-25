@@ -24,7 +24,7 @@ interface PostHeaderProps {
   isVerifiedResident?: boolean;
   location: string;
   relativeTime: string;
-  createdAt: string;
+  createdAt?: string;
   isOwnPost: boolean;
   /** Tipo da publicação, antes do bairro. */
   typeTag?: React.ReactNode;

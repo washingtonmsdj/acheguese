@@ -15,6 +15,7 @@ import { getPriceTypeLabel } from "@/modules/classifieds/constants/price-types";
 import { getCategoryFields } from "@/modules/classifieds/constants/category-fields";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { formatBrlNoCents } from "@/shared/utils/currency";
+import { classifiedConditionLabel } from "@/core/classifieds/constants/conditions";
 
 interface PreviewStepProps {
   titulo: string;
@@ -25,7 +26,9 @@ interface PreviewStepProps {
   subcategory?: string;
   condition: string;
   locationName: string;
-  photoPreviews: string[];
+  // Na ordem dos arquivos; null = preview ainda lendo. A capa é
+  // sempre o primeiro item — nunca a segunda foto promovida.
+  photoPreviews: (string | null)[];
   details: Record<string, string>;
   phone: string;
   whatsapp: string;
@@ -99,7 +102,7 @@ export function PreviewStep({
               </span>
             )}
             <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-secondary text-secondary-foreground border border-border">
-              {condition === "novo" ? "Novo" : condition === "seminovo" ? "Seminovo" : "Usado"}
+              {classifiedConditionLabel(condition) ?? "Não informada"}
             </span>
             <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-accent text-accent-foreground border border-border">
               {getPriceTypeLabel(priceType)}
@@ -166,14 +169,22 @@ export function PreviewStep({
       {/* Fotos extras */}
       {photoPreviews.length > 1 && (
         <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-          {photoPreviews.slice(1).map((src, i) => (
-            <img
-              key={i}
-              src={src}
-              alt={`Foto ${i + 2}`}
-              className="h-16 w-16 rounded-xl object-cover border border-border shrink-0"
-            />
-          ))}
+          {photoPreviews.slice(1).map((src, i) =>
+            src ? (
+              <img
+                key={i}
+                src={src}
+                alt={`Foto ${i + 2}`}
+                className="h-16 w-16 rounded-xl object-cover border border-border shrink-0"
+              />
+            ) : (
+              <div
+                key={i}
+                aria-label={`Foto ${i + 2} carregando`}
+                className="h-16 w-16 rounded-xl bg-muted border border-border shrink-0"
+              />
+            ),
+          )}
         </div>
       )}
 

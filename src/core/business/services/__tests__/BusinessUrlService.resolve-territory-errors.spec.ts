@@ -94,4 +94,74 @@ describe("BusinessUrlService: resolucao territorial com erro distinto de 404", (
 
     await expect(resolve()).rejects.toBe(failure);
   });
+
+  // Onda291a: a forma do geographic_path que a URL canonica aceita
+  // (sem /br, com barra final) nao pode virar 404 na resolucao, e a
+  // caixa dos params da URL nao e identidade territorial.
+  it.each([
+    ["sem prefixo /br", "/ba/salvador/pituba"],
+    ["com barra final", "/br/ba/salvador/pituba/"],
+  ])(
+    "empresa real com geographic_path %s resolve no mesmo territorio",
+    async (_forma, geographicPath) => {
+      mocks.maybeSingle.mockResolvedValueOnce({
+        data: {
+          profile_id: "business-1",
+          slug: "padaria-x",
+          is_premium: false,
+          location: { geographic_path: geographicPath },
+        },
+        error: null,
+      });
+
+      await expect(resolve()).resolves.toEqual({
+        id: "business-1",
+        slug: "padaria-x",
+        is_premium: false,
+        geographic_path: geographicPath,
+      });
+    },
+  );
+
+  it("params da URL em caixa alta resolvem a empresa do territorio", async () => {
+    mocks.maybeSingle.mockResolvedValueOnce({
+      data: {
+        profile_id: "business-1",
+        slug: "padaria-x",
+        is_premium: false,
+        location: { geographic_path: "/br/ba/salvador/pituba" },
+      },
+      error: null,
+    });
+
+    await expect(
+      BusinessUrlService.resolveByTerritoryAndSlug(
+        "BA",
+        "Salvador",
+        "Pituba",
+        "padaria-x",
+      ),
+    ).resolves.toMatchObject({ id: "business-1", slug: "padaria-x" });
+  });
+
+  it("segmento territorial invalido na URL retorna null, sem lancar", async () => {
+    mocks.maybeSingle.mockResolvedValueOnce({
+      data: {
+        profile_id: "business-1",
+        slug: "padaria-x",
+        is_premium: false,
+        location: { geographic_path: "/br/ba/salvador/pituba" },
+      },
+      error: null,
+    });
+
+    await expect(
+      BusinessUrlService.resolveByTerritoryAndSlug(
+        "ba",
+        "salvador",
+        "..",
+        "padaria-x",
+      ),
+    ).resolves.toBeNull();
+  });
 });

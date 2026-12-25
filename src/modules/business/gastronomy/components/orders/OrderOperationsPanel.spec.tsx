@@ -61,7 +61,6 @@ function buildOrder(overrides: Partial<OrderWithItems> = {}): OrderWithItems {
     payment_status: "pending_payment",
     change_for: null,
     notes: null,
-    internal_notes: null,
     estimated_preparation_time: null,
     estimated_delivery_time: null,
     scheduled_for: null,
@@ -123,5 +122,17 @@ describe("OrderOperationsPanel", () => {
         "merchant-profile-1",
       );
     });
+  });
+
+  it("pedido cancelado nao expoe confirmar pagamento (onda 286A)", () => {
+    mockedUseSessionContext.mockReturnValue({
+      user: { id: "user-1" },
+      activeProfile: { id: "merchant-profile-1" },
+    } as never);
+    renderPanel(buildOrder({ status: "cancelled" }));
+    expect(
+      screen.queryByRole("button", { name: /marcar pagamento confirmado/i }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^cancelar$/i })).toBeNull();
   });
 });

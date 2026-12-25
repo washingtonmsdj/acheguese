@@ -8,6 +8,13 @@ import { getBusinessStatusPresentation } from "../presentation/businessStatusPre
 
 export default function BusinessDetailsPage() {
   const { businessId, business, publicUrl } = useActiveBusinessDashboardContext();
+  const statusPresentation = getBusinessStatusPresentation(business.status);
+  // Página pública só existe com a empresa ativa (mesmo contrato de
+  // BusinessSettingsPage/BusinessManagementIdentity): apresentar a URL de
+  // empresa pendente/suspensa/inativa como disponível promete link morto.
+  const availablePublicUrl =
+    business.status === "active" ? publicUrl : null;
+  const slug = business.slug?.trim();
 
   return (
     <div>
@@ -23,22 +30,24 @@ export default function BusinessDetailsPage() {
         <Section title="Identidade">
           <Field label="Nome" value={business.name} />
           <Field label="Categoria" value={getBusinessCategoryLabel(business.category)} />
-          <Field label="Situação" value={getBusinessStatusPresentation(business.status).label} />
-          <Field label="Página pública" value={publicUrl || "Ainda não disponível"} />
+          <Field label="Situação" value={statusPresentation.label} />
+          <Field label="Página pública" value={availablePublicUrl ?? undefined}
+            emptyLabel={statusPresentation.unavailablePublicMessage}
+          />
           <Field label="Identificador" value={businessId} />
         </Section>
         <div>
           <Section title="Contato">
-            <Field label="WhatsApp" value={business.whatsapp || "Não informado"} />
-            <Field label="Telefone" value={business.phone || "Não informado"} />
-            <Field label="E-mail" value={business.email || "Não informado"} />
-            <Field label="Site" value={business.website || "Não informado"} />
+            <Field label="WhatsApp" value={business.whatsapp} />
+            <Field label="Telefone" value={business.phone} />
+            <Field label="E-mail" value={business.email} />
+            <Field label="Site" value={business.website} />
           </Section>
           <Section title="Localização">
-            <Field label="Endereço" value={business.business_address || "Não informado"} />
+            <Field label="Endereço" value={business.business_address} />
             <Field
               label="Cidade"
-              value={[business.business_city, business.business_state].filter(Boolean).join(", ") || "Não informado"}
+              value={[business.business_city, business.business_state].filter(Boolean).join(", ")}
             />
           </Section>
         </div>
@@ -56,11 +65,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({
+  label,
+  value,
+  emptyLabel = "Não informado",
+}: {
+  label: string;
+  value?: string | null;
+  emptyLabel?: string;
+}) {
+  // Valor só com espaços é ausência, não dado.
+  const displayValue = value?.trim() || emptyLabel;
+
   return (
     <div>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd>{displayValue}</dd>
     </div>
   );
 }

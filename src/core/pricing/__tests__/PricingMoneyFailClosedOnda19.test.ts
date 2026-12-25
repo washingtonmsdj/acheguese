@@ -12,7 +12,7 @@ const { rowsHolder, fromMock } = vi.hoisted(() => {
   const rowsHolder: { rows: unknown[] } = { rows: [] };
   function makeBuilder() {
     const builder: Record<string, unknown> = {};
-    for (const m of ['select', 'order', 'eq', 'or', 'limit', 'insert', 'update']) {
+    for (const m of ['select', 'order', 'eq', 'or', 'limit', 'range', 'insert', 'update']) {
       builder[m] = () => builder;
     }
     builder['maybeSingle'] = async () => ({ data: rowsHolder.rows[0] ?? null, error: null });

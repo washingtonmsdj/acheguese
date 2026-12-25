@@ -10,7 +10,7 @@ import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOp
 
 export default function EmergencyContactsPage() {
   const { activeProfile } = useSessionContext();
-  const { contacts, loading, createContact, updateContact, deleteContact } = useEmergencyContacts(activeProfile?.id);
+  const { contacts, loading, error, refetch, createContact, updateContact, deleteContact } = useEmergencyContacts(activeProfile?.id);
   type EmergencyContactItem = (typeof contacts)[number];
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -105,6 +105,41 @@ export default function EmergencyContactsPage() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <MobilityOperationalSeo />
         <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // Erro de leitura ou perfil ausente nunca vira "nenhum contato
+  // cadastrado" (onda320b): sem prova da lista, afirmar vazio faria o
+  // usuario acreditar que nao tem contato SOS quando a leitura apenas
+  // falhou (ou nem rodou, sem perfil). Vazio so com leitura provada.
+  if (error || !activeProfile?.id) {
+    return (
+      <div className="min-h-screen bg-background p-4 md:p-6">
+        <MobilityOperationalSeo />
+        <div className="max-w-2xl mx-auto space-y-6">
+          <div>
+            <h1 className="text-2xl font-bold">Contatos de emergencia</h1>
+            <p className="text-sm text-muted-foreground">
+              Gerencie seus contatos para alertas de emergencia.
+            </p>
+          </div>
+          <div className="p-8 text-center rounded-xl bg-card border border-border space-y-3">
+            <Phone className="h-12 w-12 text-muted-foreground mx-auto" />
+            <p className="text-sm text-muted-foreground">
+              Nao foi possivel carregar seus contatos de emergencia.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Isso nao significa que voce nao tenha contatos cadastrados.
+              Tente novamente antes de acionar um alerta SOS.
+            </p>
+            {activeProfile?.id ? (
+              <Button onClick={() => void refetch()} variant="outline">
+                Tentar novamente
+              </Button>
+            ) : null}
+          </div>
+        </div>
       </div>
     );
   }

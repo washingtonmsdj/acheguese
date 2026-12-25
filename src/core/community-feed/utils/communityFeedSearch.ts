@@ -44,6 +44,26 @@ export function buildPostSearchText(post: CommunityFeedSearchablePost): string {
   return normalizeFeedSearchText(parts.join(" "));
 }
 
+/**
+ * Filtro por tag clicada no card/detalhe: casa só a tag exata
+ * (sem acento, caixa ou "#"), nunca substring nem conteúdo.
+ * Tag vazia/nula = sem filtro.
+ */
+export function filterPostsByTag<T extends CommunityFeedSearchablePost>(
+  posts: readonly T[],
+  tag: string | null | undefined,
+): T[] {
+  const wanted = normalizeFeedSearchText(tag).replace(/^#+/, "").trim();
+  if (!wanted) return [...posts];
+  return posts.filter((post) =>
+    (post.tags ?? []).some(
+      (candidate) =>
+        normalizeFeedSearchText(candidate).replace(/^#+/, "").trim() ===
+        wanted,
+    ),
+  );
+}
+
 export function filterPostsBySearchText<T extends CommunityFeedSearchablePost>(
   posts: readonly T[],
   query: string | null | undefined,

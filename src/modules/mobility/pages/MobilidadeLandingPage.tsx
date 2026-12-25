@@ -10,7 +10,7 @@ import {
   ServiceTabs,
   TripPath,
 } from "@/modules/mobility/components/identity";
-import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
+import { useMobilityUrls } from "@/core/mobility/hooks/useMobilityUrls";
 import { SEO } from "@/shared/components/seo/SEO";
 import { Button } from "@/shared/components/ui/button";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";

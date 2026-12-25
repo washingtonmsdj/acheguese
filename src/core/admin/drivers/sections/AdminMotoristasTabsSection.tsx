@@ -24,6 +24,10 @@ import {
   MobilitySettingsPanel,
 } from "@/core/admin/components";
 import type { AdminMotoristasTabsSectionProps } from "./types";
+import {
+  adminMotoristasMetricDrivers,
+  resolveAdminMotoristasTab,
+} from "./adminMotoristasTabs.model";
 
 export function AdminMotoristasTabsSection({
   activeTab,
@@ -31,8 +35,15 @@ export function AdminMotoristasTabsSection({
   drivers,
   children,
 }: AdminMotoristasTabsSectionProps & { children?: React.ReactNode }) {
+  // Aba fora do conjunto provado nunca deixa o admin numa tela em branco:
+  // resolve para a gestão e só devolve ao pai valores válidos.
+  const resolvedTab = resolveAdminMotoristasTab(activeTab);
+
   return (
-    <Tabs value={activeTab} onValueChange={onTabChange}>
+    <Tabs
+      value={resolvedTab}
+      onValueChange={(next) => onTabChange(resolveAdminMotoristasTab(next))}
+    >
       <TabsList className="grid w-full grid-cols-5 lg:w-auto">
         <TabsTrigger value="gestao" className="gap-2">
           <Users className="h-4 w-4" />
@@ -62,7 +73,7 @@ export function AdminMotoristasTabsSection({
 
       <TabsContent value="metricas" className="space-y-6 mt-6">
         <DriverOperationalMetrics
-          drivers={drivers.map((driver) => ({
+          drivers={adminMotoristasMetricDrivers(drivers).map((driver) => ({
             id: driver.id,
             name: driver.name,
             avatar_url: driver.avatar_url,

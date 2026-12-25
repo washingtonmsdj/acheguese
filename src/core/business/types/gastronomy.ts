@@ -90,11 +90,13 @@ export interface GastronomyBusinessFilters {
 }
 
 export interface OpeningStatus {
-  is_open: boolean;
+  state: 'open' | 'closed' | 'unknown';
+  is_open: boolean | null;
   status_text: string;
   next_change?: {
     time: string;
     action: 'opens' | 'closes';
+    day_offset: number;
   };
 }
 

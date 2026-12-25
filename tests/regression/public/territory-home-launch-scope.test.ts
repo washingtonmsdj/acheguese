@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { PRODUCT_MODULE_REGISTRY } from "../../../src/app/config/productModuleRegistry";
-import { PLATFORM_CAPABILITY_REGISTRY } from "../../../src/app/config/platformCapabilityRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "../../../src/shared/config/productModuleRegistry";
+import { PLATFORM_CAPABILITY_REGISTRY } from "../../../src/shared/config/platformCapabilityRegistry";
 import {
   getActivePlatformCapabilities,
   getActiveProductModules,
-} from "../../../src/app/config/lifecycleRegistry";
+} from "../../../src/shared/config/lifecycleRegistry";
 import { isLaunchSurfaceEnabled } from "../../../src/app/config/launchScope";
 import {
   LocationStatus,

@@ -90,20 +90,30 @@ export function useGastronomyBusinessSort(options: UseGastronomyBusinessSortOpti
         break;
 
       case 'delivery_time':
-        items.sort(
-          (left, right) =>
-            (left.gastronomy_profile.delivery_time_min ?? 999) -
-            (right.gastronomy_profile.delivery_time_min ?? 999),
-        );
+      case 'delivery_fee': {
+        // Tempo/taxa so rankeiam quem faz delivery: perfil
+        // somente-retirada (ou valor ausente/invalido) vai para o fim,
+        // nunca a frente por taxa/tempo residual. Taxa 0 de quem entrega
+        // continua sendo o menor valor real.
+        const deliveryKey = (business: GastronomyBusiness): number => {
+          const profile = business.gastronomy_profile;
+          if (!profile.delivery_enabled) return Number.POSITIVE_INFINITY;
+          const value =
+            sortBy === 'delivery_time' ? profile.delivery_time_min : profile.delivery_fee;
+          const valid =
+            typeof value === 'number' &&
+            Number.isFinite(value) &&
+            (sortBy === 'delivery_time' ? value > 0 : value >= 0);
+          return valid ? value : Number.POSITIVE_INFINITY;
+        };
+        items.sort((left, right) => {
+          const leftKey = deliveryKey(left);
+          const rightKey = deliveryKey(right);
+          if (leftKey !== rightKey) return leftKey - rightKey;
+          return right.rating - left.rating;
+        });
         break;
-
-      case 'delivery_fee':
-        items.sort(
-          (left, right) =>
-            (left.gastronomy_profile.delivery_fee ?? 999) -
-            (right.gastronomy_profile.delivery_fee ?? 999),
-        );
-        break;
+      }
 
       case 'relevance':
       default:

@@ -3,11 +3,11 @@
  */
 
 // Re-export de services
-export { BusinessService } from './services/BusinessService';
+export { BusinessService, BusinessNotFoundError, BusinessInvalidIdError } from './services/BusinessService';
 export { BusinessUrlService } from './services/BusinessUrlService';
 export { BusinessOwnershipService } from './services/BusinessOwnershipService';
 export { businessMapQueryService } from './services/BusinessMapQueryService';
-export type { BusinessGeoBounds, BusinessMapEntity } from './services/BusinessMapQueryService';
+export type { BusinessGeoBounds, BusinessMapBoundsResult, BusinessMapEntity } from './services/BusinessMapQueryService';
 export { BusinessHoursService } from './BusinessHoursService';
 export type { BusinessUrlContext, ResolvedBusinessUrl } from './services/BusinessUrlService';
 export type {

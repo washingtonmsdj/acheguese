@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { ConfirmActionDialog } from "@/shared/components/ConfirmActionDialog";
 import {
@@ -18,6 +19,13 @@ import { TrustEventsQueueBulkActions } from "./TrustEventsQueueBulkActions";
 import { TrustEventsQueueFilters } from "./TrustEventsQueueFilters";
 import { TrustEventsQueueSummary } from "./TrustEventsQueueSummary";
 import { getRecordValue } from "@/shared/utils/recordLookup";
+import {
+  mergeTrustEventPages,
+  nextTrustEventsCursor,
+  resolveTrustEventsQueueState,
+  TRUST_EVENTS_QUEUE_PAGE_SIZE,
+  type TrustEventsQueueCursor,
+} from "./trustEventsQueueState";
 
 export interface TrustEventsQueueProps {
   initialContextFilter?: TrustContextFilter;
@@ -44,6 +52,10 @@ export function TrustEventsQueue({
 }: TrustEventsQueueProps = {}) {
   const [events, setEvents] = useState<TrustEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [cursor, setCursor] = useState<TrustEventsQueueCursor | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({});
   const [contextFilter, setContextFilter] = useState<TrustContextFilter>(initialContextFilter);
@@ -164,12 +176,39 @@ export function TrustEventsQueue({
   async function loadEvents() {
     setLoading(true);
     try {
-      setEvents(await TrustAdminService.listEvents({ limit: 120 }));
+      const page = await TrustAdminService.listEvents({
+        limit: TRUST_EVENTS_QUEUE_PAGE_SIZE,
+      });
+      setEvents(page);
+      setCursor(nextTrustEventsCursor(page));
+      setHasLoaded(true);
+      setLoadError(false);
     } catch (error) {
       logger.error("[TrustEventsQueue] loadEvents", error as Error);
+      setLoadError(true);
       toast.error("Erro ao carregar eventos de confianca.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadMoreEvents() {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await TrustAdminService.listEvents({
+        limit: TRUST_EVENTS_QUEUE_PAGE_SIZE,
+        cursor,
+      });
+      setEvents((current) => mergeTrustEventPages(current, page));
+      setCursor(nextTrustEventsCursor(page));
+      setLoadError(false);
+    } catch (error) {
+      logger.error("[TrustEventsQueue] loadMoreEvents", error as Error);
+      setLoadError(true);
+      toast.error("Erro ao carregar eventos mais antigos.");
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -313,8 +352,30 @@ export function TrustEventsQueue({
     setBulkConfirmAction(input);
   }
 
-  if (loading) {
+  const loadState = resolveTrustEventsQueueState({
+    hasLoaded,
+    loading,
+    loadError,
+  });
+
+  if (loadState === "loading") {
     return <div className="p-8 text-center text-muted-foreground">Carregando eventos...</div>;
+  }
+
+  if (loadState === "error") {
+    return (
+      <Card>
+        <CardContent className="space-y-3 py-8 text-center">
+          <p className="text-destructive">
+            Nao foi possivel ler a fila de confianca. Isso nao significa que
+            ela esteja vazia.
+          </p>
+          <Button type="button" variant="outline" onClick={() => void loadEvents()}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
@@ -330,7 +391,7 @@ export function TrustEventsQueue({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldAlert className="h-5 w-5 text-amber-600" />
-            Fila de confianca operacional ({filteredEvents.length})
+            Fila de confianca operacional ({filteredEvents.length}{cursor ? "+" : ""} carregados)
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -363,9 +424,28 @@ export function TrustEventsQueue({
             onToggleSelectAllFiltered={toggleSelectAllFiltered}
           />
 
+          {loadState === "stale" && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-destructive">
+              <span>
+                A ultima leitura falhou; a lista abaixo pode estar
+                desatualizada.
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void loadEvents()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+
           {filteredEvents.length === 0 ? (
             <p className="py-8 text-center text-muted-foreground">
-              Nenhum evento de confianca para o filtro selecionado.
+              {cursor
+                ? "Nenhum evento carregado para o filtro selecionado; eventos mais antigos ainda nao foram carregados."
+                : "Nenhum evento de confianca para o filtro selecionado."}
             </p>
           ) : (
             <div className="space-y-4">
@@ -387,6 +467,23 @@ export function TrustEventsQueue({
                   onApplyAction={applyAction}
                 />
               ))}
+            </div>
+          )}
+
+          {cursor && (
+            <div className="mt-4 space-y-2 text-center">
+              <p className="text-xs text-muted-foreground">
+                Contagens e filtros valem sobre os {events.length} eventos
+                carregados; ha eventos mais antigos nao carregados.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loadingMore}
+                onClick={() => void loadMoreEvents()}
+              >
+                {loadingMore ? "Carregando..." : "Carregar eventos mais antigos"}
+              </Button>
             </div>
           )}
         </CardContent>

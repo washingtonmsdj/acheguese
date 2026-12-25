@@ -32,6 +32,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton';
 import { format } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
 import AdminInstitutionScopes from './AdminInstitutionScopes';
+import { PlanTier } from '@/core/billing/types';
 
 export function AdminBusinessesPage() {
   const [search, setSearch] = useState('');
@@ -40,11 +41,18 @@ export function AdminBusinessesPage() {
 
   const filters = {
     search: search || undefined,
-    plan_tier: planFilter !== 'all' ? planFilter : undefined,
+    plan_tier: planFilter !== 'all' ? (planFilter as PlanTier) : undefined,
     is_active: statusFilter !== 'all' ? statusFilter === 'active' : undefined,
   };
 
-  const { data: businesses, isLoading } = useBusinesses(filters);
+  const {
+    data: businesses,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useBusinesses(filters);
   const toggleStatusMutation = useToggleBusinessStatus();
 
   const handleToggleStatus = (businessId: string, currentStatus: boolean) => {
@@ -89,9 +97,9 @@ export function AdminBusinessesPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos os planos</SelectItem>
-                <SelectItem value="free">Free</SelectItem>
-                <SelectItem value="pro">Pro</SelectItem>
-                <SelectItem value="delivery">Delivery</SelectItem>
+                <SelectItem value={PlanTier.FREE}>Free</SelectItem>
+                <SelectItem value={PlanTier.PRO}>Pro</SelectItem>
+                <SelectItem value={PlanTier.DELIVERY}>Delivery</SelectItem>
               </SelectContent>
             </Select>
 
@@ -116,11 +124,27 @@ export function AdminBusinessesPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            Empresas ({businesses?.length || 0})
+            {isError ? 'Empresas' : `Empresas (${businesses?.length || 0})`}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
+          {isError ? (
+            <div role="alert" className="text-center py-8 space-y-4">
+              <p className="text-muted-foreground">
+                Não foi possível carregar as empresas.
+                {error instanceof Error && error.message
+                  ? ` ${error.message}`
+                  : ''}
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          ) : isLoading ? (
             <div className="space-y-2">
               {[...Array(5)].map((_, i) => (
                 <Skeleton key={i} className="h-16 w-full" />

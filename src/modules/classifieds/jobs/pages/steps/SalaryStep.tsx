@@ -5,6 +5,7 @@ import { Input } from "@/shared/components/ui/input";
 import { FormField } from "./shared";
 
 export interface SalaryStepProps {
+  errors: Record<string, string>;
   ocultarSalario: boolean;
   setOcultarSalario: (value: boolean) => void;
   salarioMin: string;
@@ -17,6 +18,7 @@ export interface SalaryStepProps {
 }
 
 export function SalaryStep({
+  errors,
   ocultarSalario,
   setOcultarSalario,
   salarioMin,
@@ -39,7 +41,7 @@ export function SalaryStep({
 
       {!ocultarSalario && (
         <div className="space-y-4">
-          <FormField label="Faixa Salarial (R$)">
+          <FormField label="Faixa Salarial (R$)" error={errors.salario}>
             <div className="grid grid-cols-2 gap-3">
               <Input
                 type="number"

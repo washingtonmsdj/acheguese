@@ -31,6 +31,8 @@ type AnalyticsRideTableClient = PromiseLike<{
 }> & {
   select(columns: string): AnalyticsRideTableClient;
   or(filters: string): AnalyticsRideTableClient;
+  order(column: string, options?: { ascending: boolean }): AnalyticsRideTableClient;
+  range(from: number, to: number): AnalyticsRideTableClient;
 };
 
 type AnalyticsRideDbClient = {
@@ -65,17 +67,35 @@ export class AdminMobilityAnalyticsReadService {
     assertValidStartIso(startIso);
 
     try {
-      const { data, error } = await analyticsRideDb
-        .from("ride_requests")
-        .select(
-          "status, created_at, updated_at, completed_at, cancelled_at, final_price, actual_fare, driver_profile_id",
-        )
-        .or(
-          `created_at.gte.${startIso},completed_at.gte.${startIso},cancelled_at.gte.${startIso},updated_at.gte.${startIso}`,
-        );
+      // Onda 299B: pagina ate esgotar (ordem estavel por id) — sem range
+      // o teto PostgREST de 1000 truncava a janela e os numeros do
+      // analytics eram calculados sobre um subconjunto arbitrario.
+      // Payload null sem erro lanca, nunca vira janela vazia.
+      const rows: AdminMobilityAnalyticsRide[] = [];
+      const PAGE_SIZE = 1000;
+      for (let page = 0; ; page += 1) {
+        const from = page * PAGE_SIZE;
+        const { data, error } = await analyticsRideDb
+          .from("ride_requests")
+          .select(
+            "status, created_at, updated_at, completed_at, cancelled_at, final_price, actual_fare, driver_profile_id",
+          )
+          .or(
+            `created_at.gte.${startIso},completed_at.gte.${startIso},cancelled_at.gte.${startIso},updated_at.gte.${startIso}`,
+          )
+          .order("id", { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
 
-      if (error) throw error;
-      return (data ?? []).map((row) => ({
+        if (error) throw error;
+        if (!data) {
+          throw new Error(
+            "AdminMobilityAnalyticsReadService.listWindowRides: payload nulo sem erro do servidor",
+          );
+        }
+        rows.push(...data);
+        if (data.length < PAGE_SIZE) break;
+      }
+      return rows.map((row) => ({
         ...row,
         final_price: parseFareMoney(row.final_price),
         actual_fare: parseFareMoney(row.actual_fare),

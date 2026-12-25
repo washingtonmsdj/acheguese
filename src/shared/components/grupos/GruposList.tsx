@@ -24,18 +24,25 @@ interface GroupLike {
 interface GruposListProps {
   groups: GroupLike[];
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   tab: "todos" | "meus";
   getGroupHref: (groupId: string) => string;
   onJoin: (e: React.MouseEvent, groupId: string) => void;
+  /** Grupos com entrada em voo para o perfil atual. */
+  joiningGroupIds?: ReadonlySet<string>;
   onTabChange: (tab: "todos" | "meus") => void;
 }
 
 export function GruposList({
   groups,
   isLoading,
+  isError,
+  onRetry,
   tab,
   getGroupHref,
   onJoin,
+  joiningGroupIds,
   onTabChange,
 }: GruposListProps) {
   const navigate = useNavigate();
@@ -44,6 +51,26 @@ export function GruposList({
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (isError && groups.length === 0) {
+    return (
+      <div className="px-4 py-12 text-center" role="alert">
+        <h3 className="mb-2 text-lg font-semibold text-foreground">
+          Não foi possível carregar os grupos
+        </h3>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Isso não quer dizer que não há grupos no bairro.
+        </p>
+        <Button
+          onClick={onRetry}
+          variant="outline"
+          className="min-h-11 rounded-full px-6 font-semibold"
+        >
+          Tentar novamente
+        </Button>
       </div>
     );
   }
@@ -79,17 +106,28 @@ export function GruposList({
   }
 
   return (
-    <div className="min-w-0 divide-y divide-border border-t border-border">
-      {groups.map((group, index) => (
-        <GrupoCard
-          key={group.id}
-          group={group}
-          variant="row"
-          index={index}
-          onClick={() => navigate(getGroupHref(group.id))}
-          onJoin={onJoin}
-        />
-      ))}
+    <div className="min-w-0">
+      {isError ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-destructive/10 px-4 py-2" role="alert">
+          <p className="text-destructive">Não foi possível atualizar os grupos.</p>
+          <Button onClick={onRetry} variant="outline" className="min-h-11 rounded-full">
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+      <div className="divide-y divide-border border-t border-border">
+        {groups.map((group, index) => (
+          <GrupoCard
+            key={group.id}
+            group={group}
+            variant="row"
+            index={index}
+            onClick={() => navigate(getGroupHref(group.id))}
+            onJoin={onJoin}
+            joinPending={joiningGroupIds?.has(group.id) ?? false}
+          />
+        ))}
+      </div>
     </div>
   );
 }

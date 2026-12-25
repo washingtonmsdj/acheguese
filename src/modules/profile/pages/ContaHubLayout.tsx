@@ -5,6 +5,7 @@ import {
   Accessibility,
   ChevronRight,
   CircleHelp,
+  Heart,
   KeyRound,
   LockKeyhole,
   LogOut,
@@ -18,20 +19,18 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/core/auth/hooks/useAuth";
-import type {
-  MultiProfileRecord,
-  Profile as RuntimeProfile,
-} from "@/core/profiles/services/multi-profile/types";
-import type { ProfileRow } from "@/core/profiles/services/types";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { AccountSettingsShell } from "@/modules/profile/components/AccountSettingsShell";
 import { ManagedProfilesPanel } from "@/modules/profile/components/ManagedProfilesPanel";
 import { ProfileHeaderCompact } from "@/modules/profile/components/hub";
+import type {
+  MultiProfileRecord,
+  Profile as RuntimeProfile,
+} from "@/core/profiles/services/multi-profile/types";
 import { SUPPORT_PATH } from "@/shared/constants/legal";
 
 export interface ContaHubLayoutProps {
   readonly personalProfile: MultiProfileRecord | RuntimeProfile | null;
-  readonly profile: MultiProfileRecord | RuntimeProfile | ProfileRow | null;
   readonly isVerified: boolean;
   readonly canOpenPublicProfile: boolean;
   readonly handle: string;
@@ -40,7 +39,10 @@ export interface ContaHubLayoutProps {
   readonly profileCount: number;
   readonly businessCount: number;
   readonly businessesPath: string;
-  readonly onAvatarChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly onAvatarChange: (
+    event: ChangeEvent<HTMLInputElement>,
+    profileId: string | null,
+  ) => void;
 }
 
 function OverviewRow({
@@ -79,7 +81,6 @@ function countLabel(count: number, one: string, many: string): string {
 
 export function ContaHubLayout({
   personalProfile,
-  profile,
   isVerified,
   canOpenPublicProfile,
   handle,
@@ -129,8 +130,7 @@ export function ContaHubLayout({
         ) : (
           <>
             <ProfileHeaderCompact
-              activeProfile={personalProfile}
-              profile={profile}
+              displayedProfile={personalProfile}
               userEmail={userEmail}
               isVerified={isVerified}
               canOpenPublicProfile={canOpenPublicProfile}
@@ -154,6 +154,12 @@ export function ContaHubLayout({
                     : "Nenhuma empresa vinculada a esta conta."
                 }
                 to={businessesPath}
+              />
+              <OverviewRow
+                icon={Heart}
+                title="Meus favoritos"
+                detail="Empresas que você salvou"
+                to={ACCOUNT_PATHS.favorites}
               />
               <OverviewRow
                 icon={MapPin}

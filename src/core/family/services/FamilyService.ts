@@ -1,6 +1,7 @@
 import { SessionService } from "@/core/session/services/SessionService";
 import { realtimeService } from "@/core/realtime";
 import { supabase } from "@/integrations/supabase";
+import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
 import type {
   FamilyConnection,
   FamilyCoverageSummary,
@@ -437,7 +438,10 @@ export class FamilyService {
     const { data, error } = await client
       .from(FAMILY_TABLES.connections)
       .select("id, parent_id, child_id, status, relationship_type")
-      .or(`parent_id.eq.${userId},child_id.eq.${userId}`);
+      // SSOT tira separadores do .or(): userId cru não injeta cláusula.
+      .or(
+        `parent_id.eq.${sanitizeForILike(userId)},child_id.eq.${sanitizeForILike(userId)}`,
+      );
 
     if (error) throw error;
 

@@ -142,6 +142,39 @@ export function isExpiredPasswordRecoveryError(
   );
 }
 
+export type EmailConfirmationReturnDecision =
+  | "not-confirmation"
+  | "failed"
+  | "progress"
+  | "confirmed"
+  | "unconfirmed-session";
+
+/**
+ * Decisão única do retorno `?confirmed=1` (SSOT, fail-closed).
+ *
+ * O marcador da URL é só intenção de rota: ele nunca prova confirmação.
+ * Sucesso (`confirmed`) exige sessão publicada com `emailConfirmed`
+ * provado — uma sessão preexistente com e-mail ainda não confirmado é
+ * `unconfirmed-session`, jamais "e-mail confirmado". Troca pendente,
+ * sessão carregando ou usuário ainda não publicado são `progress`
+ * (janela de liquidação limitada do chamador), e erro de callback
+ * vence qualquer sessão.
+ */
+export function decideEmailConfirmationReturn(input: {
+  hasConfirmationMarker: boolean;
+  callbackFailed: boolean;
+  exchangePending: boolean;
+  sessionLoading: boolean;
+  user: { emailConfirmed: boolean } | null;
+}): EmailConfirmationReturnDecision {
+  if (!input.hasConfirmationMarker) return "not-confirmation";
+  if (input.callbackFailed) return "failed";
+  if (input.sessionLoading || input.exchangePending || !input.user) {
+    return "progress";
+  }
+  return input.user.emailConfirmed ? "confirmed" : "unconfirmed-session";
+}
+
 export function isOAuthTermsCallbackError(
   pathname: string,
   search: string,

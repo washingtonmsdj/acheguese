@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
 import { sanitizeForILike } from "@/shared/utils/sqlSanitization";
+import { chunkIds, fetchAllRows } from "@/shared/utils/exhaustiveRead";
 import { mapAdminUserList } from "./profile.service.admin-rules";
 import { ProfileRpcService } from "./ProfileRpcService";
 import type { ProfilePermissions, ProfileStatus } from "@/core/profiles/contracts/ProfileRuntimeContracts";
@@ -64,7 +65,12 @@ function throwOnAdminProfileReadError(error: unknown, action: string): void {
   throw error;
 }
 
-export async function getSuspendedUsers(limit = 100): Promise<
+/**
+ * Todos os perfis suspensos (leitura exaustiva, sem teto silencioso).
+ * Falha de leitura lanca: erro nao e "nenhum suspenso" — quem chama
+ * (painel de moderacao) precisa mostrar indisponibilidade, nao vazio.
+ */
+export async function getSuspendedUsers(): Promise<
   Array<{
     id: string;
     name: string;
@@ -75,23 +81,30 @@ export async function getSuspendedUsers(limit = 100): Promise<
     reputation: number;
   }>
 > {
-  const boundedLimit = Math.max(1, Math.min(limit, 100));
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select("id")
-    .eq("is_suspended", true)
-    .order("created_at", { ascending: false })
-    .limit(boundedLimit);
+  const { data, error } = await fetchAllRows<{ id: string }>((from, to) =>
+    supabase
+      .from(TABLE)
+      .select("id")
+      .eq("is_suspended", true)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 
   throwOnAdminProfileReadError(error, "getSuspendedUsers");
 
   const profileIds = (data ?? []).map((profile) => profile.id);
   if (profileIds.length === 0) return [];
 
-  const profiles = await ProfileRpcService.getAccessibleProfiles<UserListRow[]>({
-    profileIds,
-  });
-  return mapAdminUserList(profiles);
+  const users: ReturnType<typeof mapAdminUserList> = [];
+  for (const chunk of chunkIds(profileIds)) {
+    const profiles =
+      await ProfileRpcService.getAccessibleProfiles<UserListRow[]>({
+        profileIds: chunk,
+      });
+    users.push(...mapAdminUserList(profiles));
+  }
+  return users;
 }
 
 export async function resolveOwnedProfileIds(userId: string): Promise<string[]> {
@@ -137,6 +150,7 @@ export async function getPassengerRatings(params: {
     )
     .gte("passenger_completed_rides", params.minRides)
     .order("passenger_rating", { ascending: params.ascending })
+    .order("id", { ascending: true })
     .limit(params.limit);
 
   if (typeof params.maxRating === "number") {
@@ -144,7 +158,11 @@ export async function getPassengerRatings(params: {
   }
 
   const { data, error } = await query;
-  throwOnAdminProfileReadError(error, `getPassengerRatings:${params.errorLabel}`);
+  if (error) {
+    throw new Error(
+      `Failed to load ${params.errorLabel}: ${error.message ?? "unknown error"}`,
+    );
+  }
   return (data as PassengerRatingRow[] | null) || [];
 }
 

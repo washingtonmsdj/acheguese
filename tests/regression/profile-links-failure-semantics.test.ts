@@ -26,7 +26,7 @@ describe("profile links failure semantics", () => {
 
     expect(hook).toContain("catch (error: unknown)");
     expect(hook).toContain(
-      "setError(getFriendlyErrorMessage(error, 'Não foi possível carregar os vínculos.'))",
+      "error: getFriendlyErrorMessage(error, 'Não foi possível carregar os vínculos.'),",
     );
     expect(hook).toContain(
       'import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";',

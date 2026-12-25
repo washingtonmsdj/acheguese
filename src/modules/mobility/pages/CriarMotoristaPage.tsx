@@ -7,8 +7,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { ActiveProfileBadge } from "@/core/profiles/components/ActiveProfileBadge";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import { useSessionContext } from "@/core/session";
-import type { DriverDocumentFiles } from "@/core/mobility/services/DriverDocumentService";
-import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
+import { useMobilityUrls } from "@/core/mobility/hooks/useMobilityUrls";
 import { DriverRegistrationForm } from "@/modules/mobility/components/driver/DriverRegistrationForm";
 import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
 import { useDriverCreateMultiProfile } from "@/modules/mobility/hooks/useDriverCreateMultiProfile";
@@ -89,15 +88,16 @@ export default function CriarMotoristaPage({
 
   const handleSubmit = (
     input: Parameters<typeof createDriver>[0],
-    documents: DriverDocumentFiles,
+    documents: Parameters<typeof createDriver>[1],
   ) => {
-    // ✅ Adicionar capacidades baseadas no tipo
+    // Adicionar capacidades baseadas no tipo. Os documentos (CNH/CRLV)
+    // seguem junto: sem repassá-los o perfil era criado e o sucesso
+    // anunciado sem upload nem solicitação de verificação.
     const enhancedInput = {
       ...input,
       bio: config.bio(input.city),
       capabilities: config.capabilities,
     };
-    // As fotos da CNH e do documento do veículo seguem com o cadastro.
     createDriver(enhancedInput, documents);
   };
 

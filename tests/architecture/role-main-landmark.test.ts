@@ -47,12 +47,6 @@ describe("role main duplicado", () => {
     ).toMatch(/<main\s+className=/);
   });
 
-  it("problemas: pagina e main nativo, nao div com role", () => {
-    const page = read("src/modules/community-issues/pages/ProblemasPage.tsx");
-    expect(page).toContain('<main className="min-h-screen bg-background">');
-    expect(page.match(/<main\b/g)).toHaveLength(1);
-    expect(page.match(/<\/main>/g)).toHaveLength(1);
-  });
 
   it("shell TerritoryVivo segue div sem marco: filho e dono do main", () => {
     // Ratchet do residual: se o shell virar <main>, este teste reprova e

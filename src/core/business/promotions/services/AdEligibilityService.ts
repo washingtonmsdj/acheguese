@@ -4,7 +4,8 @@
  * Priority:
  * 1. Exact local territory target: district or neighborhood.
  * 2. Parent city target.
- * 3. Profile fallback location when there is no active location.
+ * 3. Fallback location when there is no active location: exact target
+ *    first, then its parent city target.
  * 4. Generic platform campaign without targets.
  *
  * Targeting uses canonical location_id values only, never free-form
@@ -73,6 +74,13 @@ export class AdEligibilityService {
       }
     } else if (context.fallback_location_id) {
       ids.push(context.fallback_location_id);
+
+      if (
+        context.fallback_parent_city_id &&
+        context.fallback_parent_city_id !== context.fallback_location_id
+      ) {
+        ids.push(context.fallback_parent_city_id);
+      }
     }
 
     return ids;
@@ -102,6 +110,20 @@ export class AdEligibilityService {
         candidate.targets.some((target) => target.location_id === context.fallback_location_id),
       );
       if (fallbackMatch) return { campaign: fallbackMatch, source: "fallback" };
+
+      // Fallback de bairro/distrito também alcança a campanha da cidade-pai,
+      // no mesmo tier que o território ativo já tinha. Sem cidade-pai
+      // provada, nada é inventado: segue para a genérica.
+      if (context.fallback_parent_city_id) {
+        const fallbackCityMatch = candidates.find((candidate) =>
+          candidate.targets.some(
+            (target) =>
+              target.location_id === context.fallback_parent_city_id &&
+              target.target_scope === "city",
+          ),
+        );
+        if (fallbackCityMatch) return { campaign: fallbackCityMatch, source: "fallback" };
+      }
     }
 
     return null;

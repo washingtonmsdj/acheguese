@@ -47,6 +47,7 @@ import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritory
 
 import heroImg from "@/assets/servicos-hero.jpg";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 // ── Dados estáticos ──────────────────────────────────────────────────
 
@@ -133,9 +134,9 @@ function ProfessionalCard({ pro, index, onClick }: { pro: ProfessionalItem; inde
     >
       {/* Foto ou icone canonico a esquerda */}
       <div className="relative h-auto w-[84px] shrink-0 overflow-hidden sm:w-[88px]">
-        {pro.avatar_url ? (
+        {resolveAvatarSource(pro.avatar_url) ? (
           <img
-            src={pro.avatar_url}
+            src={resolveAvatarSource(pro.avatar_url) ?? undefined}
             alt={pro.name}
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -217,8 +218,8 @@ function TopRatedCard({ pro, rank, onClick }: { pro: ProfessionalItem; rank: num
       className="flex-shrink-0 w-44 bg-card border border-border rounded-2xl p-3 hover:shadow-xl hover:border-warning/30 transition-all text-left group"
     >
       <div className="relative">
-        {pro.avatar_url ? (
-          <img src={pro.avatar_url} alt={pro.name} className="h-24 w-full rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition-transform" loading="lazy" />
+        {resolveAvatarSource(pro.avatar_url) ? (
+          <img src={resolveAvatarSource(pro.avatar_url) ?? undefined} alt={pro.name} className="h-24 w-full rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition-transform" loading="lazy" />
         ) : (
           <div className="h-24 w-full rounded-xl bg-gradient-to-br from-warning/10 to-primary/10 flex items-center justify-center mb-2">
             <CategoryIcon className="h-8 w-8 text-primary" />

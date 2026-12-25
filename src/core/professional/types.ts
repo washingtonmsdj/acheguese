@@ -294,6 +294,8 @@ export interface ProfessionalFilters {
   radius_km?: number;
   /** Filtro territorial canônico — eq ou in por location_id */
   territoryFilter?: import('@/core/location/types').TerritoryFilter;
+  /** Teto de candidatos da query (pool antes de filtro no cliente); padrão PAGINATION.DEFAULT_LIMIT */
+  limit?: number;
 }
 
 // ============================================================================

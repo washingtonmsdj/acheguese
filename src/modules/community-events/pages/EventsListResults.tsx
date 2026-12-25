@@ -2,7 +2,7 @@
 import { AlertTriangle, Calendar, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
-import { EVENTS_ITEMS_PER_PAGE } from '../constants';
+import { EVENTS_ITEMS_PER_PAGE } from '@/shared/taxonomy/events';
 import { EventCard } from '../components/EventCard';
 import { EventSkeleton } from '../components/EventSkeleton';
 import type { Event } from '../types';

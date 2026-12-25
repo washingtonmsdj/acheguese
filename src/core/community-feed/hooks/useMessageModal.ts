@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { profileService } from "@/core/profiles/services/ProfileService"; // SSOT
 import { useCommunityDirectMessages } from "@/core/messaging/hooks/useCommunityDirectMessages";
 import type { UnifiedPost } from "@/shared/types/posts";
@@ -27,6 +28,22 @@ export function useMessageModal(
   const [recipientProfile, setRecipientProfile] =
     useState<DirectMessageRecipientView | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  // Sequência + dono da abertura: resposta de abertura anterior, de conta/
+  // comunidade trocada ou já fechada nunca aplica destinatário/conversa.
+  const openSequenceRef = useRef(0);
+  const ownerRef = useRef({ currentProfileId, communityId });
+  ownerRef.current = { currentProfileId, communityId };
+  const conversationIdRef = useRef<string | null>(null);
+  // Falha de abertura visível, amarrada ao dono (perfil+comunidade): clicar
+  // em "mensagem" e nada acontecer (só logger) deixava o usuário sem saber
+  // se falhou. Erro de outra conta/comunidade nunca é exibido.
+  const [openErrorState, setOpenErrorState] = useState<{
+    ownerKey: string;
+    message: string;
+  } | null>(null);
+  const ownerKey = `${currentProfileId ?? ""}:${communityId ?? ""}`;
+  const openError =
+    openErrorState?.ownerKey === ownerKey ? openErrorState.message : null;
 
   const {
     createOrGetConversation,
@@ -45,19 +62,61 @@ export function useMessageModal(
     sortedPosts: UnifiedPost[],
   ) => {
     if (!currentProfileId || !communityId) return;
+    const sequence = ++openSequenceRef.current;
+    const attemptOwnerKey = ownerKey;
+    setOpenErrorState(null);
+    const isCurrentOpen = () =>
+      openSequenceRef.current === sequence &&
+      ownerRef.current.currentProfileId === currentProfileId &&
+      ownerRef.current.communityId === communityId;
+    const failOpen = () => {
+      // Só a tentativa vigente publica o erro (falha antiga não cobre a nova).
+      if (isCurrentOpen()) {
+        toast.error(
+          "Não foi possível abrir a conversa. Verifique sua conexão e tente novamente.",
+        );
+        setOpenErrorState({
+          ownerKey: attemptOwnerKey,
+          message:
+            "Não foi possível abrir a conversa. Verifique sua conexão e tente novamente.",
+        });
+      }
+    };
 
     try {
-      // SSOT: ProfileService para buscar dados do perfil
-      const profileData =
-        await profileService.getProfileById(recipientProfileId);
+      const post = sortedPosts.find((p) => p.id === postId);
+      if (!post) return;
 
-      if (!profileData) {
-        logger.error("Profile not found:", recipientProfileId);
+      // Destino amarrado: o modal promete mensagem ao autor da publicação.
+      // Destinatário divergente do autor (ou o próprio remetente) nunca
+      // cria conversa — fail-closed antes de qualquer escrita.
+      const sameProfile = (a: unknown, b: unknown) =>
+        typeof a === "string" &&
+        typeof b === "string" &&
+        a.toLowerCase() === b.toLowerCase();
+      if (
+        !sameProfile(recipientProfileId, post.author_profile_id) ||
+        sameProfile(recipientProfileId, currentProfileId)
+      ) {
+        logger.error("Recipient does not match post author:", {
+          postId,
+          recipientProfileId,
+        });
         return;
       }
 
-      const post = sortedPosts.find((p) => p.id === postId);
-      if (!post) return;
+      // SSOT: ProfileService para buscar dados do perfil
+      const profileData =
+        await profileService.getProfileById(recipientProfileId);
+      if (!isCurrentOpen()) return;
+
+      // O perfil exibido tem de ser o destinatário real da conversa;
+      // divergência não abre o modal com uma pessoa e envia para outra.
+      if (!profileData || !sameProfile(profileData.id, recipientProfileId)) {
+        logger.error("Profile not found:", recipientProfileId);
+        failOpen();
+        return;
+      }
 
       const newConversationId = await createOrGetConversation(
         {
@@ -71,12 +130,20 @@ export function useMessageModal(
         recipientProfileId,
       );
 
+      if (!isCurrentOpen()) return;
       if (!newConversationId) {
         logger.error("Error create conversa");
+        failOpen();
         return;
       }
 
-      await fetchMessages(newConversationId);
+      // Histórico que não carregou não abre modal "vazio" (erro ≠ vazio).
+      const historyLoaded = await fetchMessages(newConversationId);
+      if (!isCurrentOpen()) return;
+      if (!historyLoaded) {
+        failOpen();
+        return;
+      }
 
       setSelectedPost(post);
       setRecipientProfile({
@@ -85,14 +152,20 @@ export function useMessageModal(
         avatarUrl: profileData.avatar_url ?? null,
         verified: profileData.verified ?? false,
       });
+      conversationIdRef.current = newConversationId;
       setConversationId(newConversationId);
       setIsOpen(true);
     } catch (error) {
       logger.error("Error iniciar conversa:", error);
+      failOpen();
     }
   };
 
   const handleClose = () => {
+    // Fechar cancela abertura pendente: ela não reabre o modal depois.
+    openSequenceRef.current += 1;
+    conversationIdRef.current = null;
+    setOpenErrorState(null);
     setIsOpen(false);
     setSelectedPost(null);
     setRecipientProfile(null);
@@ -110,13 +183,19 @@ export function useMessageModal(
     return success;
   };
 
-  const handleReport = async () => {
-    if (!conversationId) return;
+  const handleReport = async (): Promise<boolean> => {
+    if (!conversationId) return false;
     const reported = await reportConversation(
       conversationId,
       "inappropriate_content",
     );
-    if (reported) handleClose();
+    // Só fecha se a conversa denunciada ainda for a aberta.
+    if (reported && conversationIdRef.current === conversationId) {
+      handleClose();
+    } else if (!reported) {
+      toast.error("Não foi possível enviar a denúncia. Tente novamente.");
+    }
+    return reported;
   };
 
   return {
@@ -124,6 +203,7 @@ export function useMessageModal(
     selectedPost,
     recipientProfile,
     conversationId,
+    openError,
     messages,
     loadOlderMessages,
     hasOlderMessages,

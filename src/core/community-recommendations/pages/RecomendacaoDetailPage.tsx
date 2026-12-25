@@ -27,8 +27,13 @@ export default function RecomendacaoDetailPage() {
     // Data
     question,
     answers,
+    answersHasMore,
     loading,
     notFound,
+    loadError,
+    answersError,
+    retryLoad,
+    retryAnswers,
 
     // Answer form
     answerText,
@@ -39,6 +44,8 @@ export default function RecomendacaoDetailPage() {
     mentionSearch,
     mentionResults,
     mentionError,
+    mentionSearching,
+    mentionSearchError,
     selectedPro,
     selectedBiz,
     showMention,
@@ -97,6 +104,25 @@ export default function RecomendacaoDetailPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="p-4 text-center" role="alert">
+        <p>Não foi possível carregar esta pergunta.</p>
+        <div className="mt-4 flex justify-center gap-2">
+          <Button variant="outline" onClick={retryLoad}>
+            Tentar novamente
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => navigate(appUrls.community.recommendations)}
+          >
+            Voltar
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (notFound || !question) {
     return (
       <div className="p-4 text-center">
@@ -135,8 +161,22 @@ export default function RecomendacaoDetailPage() {
       </div>
 
       {/* Answers */}
+      {answersError && (
+        <div className="px-4 py-3 text-center" role="alert">
+          <p className="text-sm text-muted-foreground">
+            {answers.length > 0
+              ? "Não foi possível atualizar as respostas; exibindo as já carregadas."
+              : "Não foi possível carregar as respostas."}
+          </p>
+          <Button variant="outline" onClick={() => void retryAnswers()} className="mt-2">
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+      {!(answersError && answers.length === 0) && (
       <AnswersList
         answers={answers}
+        hasMore={answersHasMore}
         isAuthor={isAuthor}
         onToggleLike={toggleLike}
         onMarkBest={markBestAnswer}
@@ -144,6 +184,13 @@ export default function RecomendacaoDetailPage() {
         onNavigateToProfessional={handleNavigateToProfessional}
         onNavigateToBusiness={handleNavigateToBusiness}
       />
+      )}
+
+      {mentionError && (
+        <p className="px-4 py-2 text-sm text-muted-foreground" role="alert">
+          Não foi possível buscar menções agora. Continue escrevendo ou tente de novo.
+        </p>
+      )}
 
       {/* Answer form */}
       <AnswerForm
@@ -153,6 +200,9 @@ export default function RecomendacaoDetailPage() {
         mentionSearch={mentionSearch}
         mentionResults={mentionResults}
         mentionError={mentionError}
+        mentionSearching={mentionSearching}
+        mentionSearchError={mentionSearchError}
+        onRetryMentionSearch={() => void searchMentions(mentionSearch)}
         selectedPro={selectedPro}
         selectedBiz={selectedBiz}
         onAnswerTextChange={setAnswerText}

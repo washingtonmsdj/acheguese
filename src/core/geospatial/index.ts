@@ -32,8 +32,6 @@ export { spatialSearchService } from './services/SpatialSearchService';
 export * from './hooks/useSpatialSearch';
 
 // Components
-export { DistanceBadge } from './components/DistanceBadge';
-export { NearbyToggle } from './components/NearbyToggle';
 
 // Repositories
 export * from './repositories/IGeospatialRepository';

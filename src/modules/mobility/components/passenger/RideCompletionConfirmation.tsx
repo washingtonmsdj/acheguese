@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   AlertTriangle,
@@ -29,6 +29,7 @@ import {
 import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { formatBrl } from "@/shared/utils/currency";
+import { RIDE_STATUS } from "@/shared/types/constants";
 
 type CompletionRide = RideRequest & {
   driver?: {
@@ -66,12 +67,29 @@ export function RideCompletionConfirmation({
   const [showProblemForm, setShowProblemForm] = useState(false);
   const [problemDescription, setProblemDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Guarda síncrona: o estado `submitting` não barra clique duplo no mesmo
+  // tick, e o resultado tardio de uma corrida não pode fechar o diálogo
+  // já reaberto para outra.
+  const submittingRef = useRef(false);
+  const currentRideIdRef = useRef<string | null>(ride?.id ?? null);
+  currentRideIdRef.current = ride?.id ?? null;
 
   useEffect(() => {
     setShowProblemForm(false);
     setProblemDescription("");
-    setSubmitting(false);
+    setSubmitError(null);
+    // Não limpa `submitting`: um envio em voo da corrida anterior continua
+    // bloqueando até assentar (o finally dele é quem libera).
   }, [ride?.id]);
+
+  // Só afirma "finalizada aguardando confirmação" com prova: status
+  // concluído e ainda não confirmado pelo passageiro. Snapshot velho do
+  // pai (corrida cancelada/em andamento/já confirmada) não vira confirmação.
+  const canConfirm =
+    Boolean(ride?.id?.trim()) &&
+    ride?.status === RIDE_STATUS.COMPLETED &&
+    ride?.passenger_confirmed !== true;
 
   const closeAfterSuccess = () => {
     onOpenChange(false);
@@ -80,28 +98,58 @@ export function RideCompletionConfirmation({
   };
 
   const handleConfirm = async () => {
-    if (!ride || submitting) return;
-
+    if (!ride || submittingRef.current || !canConfirm) return;
+    const rideId = ride.id;
+    submittingRef.current = true;
     setSubmitting(true);
+    setSubmitError(null);
     try {
-      const result = await onConfirm(ride.id);
-      if (!result || result.success !== true) return;
+      const result = await onConfirm(rideId);
+      if (currentRideIdRef.current !== rideId) return;
+      if (!result || result.success !== true) {
+        setSubmitError(
+          "Não foi possível registrar a confirmação. Nada foi confirmado — tente novamente.",
+        );
+        return;
+      }
       closeAfterSuccess();
+    } catch {
+      if (currentRideIdRef.current === rideId) {
+        setSubmitError(
+          "Não foi possível registrar a confirmação. Nada foi confirmado — tente novamente.",
+        );
+      }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   const handleReportProblem = async () => {
     const problem = problemDescription.trim();
-    if (!ride || !problem || submitting) return;
-
+    if (!ride || !problem || submittingRef.current || !canConfirm) return;
+    const rideId = ride.id;
+    submittingRef.current = true;
     setSubmitting(true);
+    setSubmitError(null);
     try {
-      const result = await onReportProblem(ride.id, problem);
-      if (!result || result.success !== true) return;
+      const result = await onReportProblem(rideId, problem);
+      if (currentRideIdRef.current !== rideId) return;
+      if (!result || result.success !== true) {
+        setSubmitError(
+          "Não foi possível enviar o relato. Nada foi registrado — seu texto foi mantido, tente novamente.",
+        );
+        return;
+      }
       closeAfterSuccess();
+    } catch {
+      if (currentRideIdRef.current === rideId) {
+        setSubmitError(
+          "Não foi possível enviar o relato. Nada foi registrado — seu texto foi mantido, tente novamente.",
+        );
+      }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -118,9 +166,22 @@ export function RideCompletionConfirmation({
   const driverName = ride.driver?.name?.trim() || "Motorista";
   const hasDriverRating =
     typeof ride.driver?.rating === "number" &&
-    Number.isFinite(ride.driver.rating);
-  const displayedPrice =
-    parseFareMoney(ride.final_price) ?? parseFareMoney(ride.suggested_price);
+    Number.isFinite(ride.driver.rating) &&
+    ride.driver.rating > 0 &&
+    ride.driver.rating <= 5;
+  const finalPrice = parseFareMoney(ride.final_price);
+  const suggestedPrice = parseFareMoney(ride.suggested_price);
+  const displayedPrice = finalPrice ?? suggestedPrice;
+  const originLabel =
+    ride.origin?.trim() || ride.origin_address?.trim() || "Não informado";
+  const destinationLabel =
+    ride.destination?.trim() ||
+    ride.destination_address?.trim() ||
+    "Não informado";
+  const vehicleLabel = ride.driver?.vehicle_model?.trim() || null;
+  const completedAt = ride.completed_at ? new Date(ride.completed_at) : null;
+  const hasValidCompletedAt =
+    completedAt !== null && Number.isFinite(completedAt.getTime());
 
   return (
     <Dialog
@@ -136,11 +197,16 @@ export function RideCompletionConfirmation({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-foreground">
                 <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
-                {isDelivery ? "Entrega finalizada" : "Corrida finalizada"}
+                {canConfirm
+                  ? isDelivery
+                    ? "Entrega finalizada"
+                    : "Corrida finalizada"
+                  : "Confirmação indisponível"}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
-                O condutor marcou esta operação como concluída. Confirme apenas
-                se o atendimento realmente terminou conforme esperado.
+                {canConfirm
+                  ? "O condutor marcou esta operação como concluída. Confirme apenas se o atendimento realmente terminou conforme esperado."
+                  : "Esta operação não está comprovadamente concluída aguardando sua confirmação, então nada pode ser confirmado ou relatado por aqui."}
               </DialogDescription>
             </DialogHeader>
 
@@ -160,8 +226,8 @@ export function RideCompletionConfirmation({
                     {driverName}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {ride.driver?.vehicle_model ? (
-                      <span>{ride.driver.vehicle_model}</span>
+                    {vehicleLabel ? (
+                      <span>{vehicleLabel}</span>
                     ) : null}
                     {hasDriverRating ? (
                       <Badge
@@ -181,16 +247,14 @@ export function RideCompletionConfirmation({
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                   <div className="flex-1">
                     <p className="text-xs text-muted-foreground">Origem</p>
-                    <p className="text-foreground">{ride.origin || ride.origin_address}</p>
+                    <p className="text-foreground">{originLabel}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2 text-sm">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
                   <div className="flex-1">
                     <p className="text-xs text-muted-foreground">Destino</p>
-                    <p className="text-foreground">
-                      {ride.destination || ride.destination_address}
-                    </p>
+<p className="text-foreground">{destinationLabel}</p>
                   </div>
                 </div>
               </div>
@@ -199,7 +263,9 @@ export function RideCompletionConfirmation({
                 <div className="flex items-center justify-between rounded-lg border border-success/20 bg-success/10 p-3">
                   <div className="flex items-center gap-2">
                     <DollarSign className="h-4 w-4 text-success" aria-hidden="true" />
-                    <span className="text-sm text-success">Valor informado</span>
+                    <span className="text-sm text-success">
+                      {finalPrice != null ? "Valor final" : "Valor estimado"}
+                    </span>
                   </div>
                   <span className="text-lg font-bold text-success">
                     {formatBrl(displayedPrice)}
@@ -207,12 +273,12 @@ export function RideCompletionConfirmation({
                 </div>
               ) : null}
 
-              {ride.completed_at ? (
+              {hasValidCompletedAt ? (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     Finalizada em{" "}
-                    {new Date(ride.completed_at).toLocaleString("pt-BR", {
+                    {completedAt!.toLocaleString("pt-BR", {
                       day: "2-digit",
                       month: "2-digit",
                       hour: "2-digit",
@@ -230,11 +296,19 @@ export function RideCompletionConfirmation({
               </div>
             </div>
 
+            {submitError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                {submitError}
+              </div>
+            ) : null}
             <DialogFooter className="flex-col gap-2 sm:flex-col">
               <Button
                 type="button"
                 onClick={() => void handleConfirm()}
-                disabled={submitting || loading}
+                disabled={submitting || loading || !canConfirm}
                 aria-busy={submitting || loading}
                 className="w-full bg-success text-success-foreground hover:bg-success/90"
               >
@@ -254,7 +328,7 @@ export function RideCompletionConfirmation({
                 type="button"
                 variant="outline"
                 onClick={() => setShowProblemForm(true)}
-                disabled={submitting || loading}
+                disabled={submitting || loading || !canConfirm}
                 className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 <AlertTriangle className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -294,11 +368,19 @@ export function RideCompletionConfirmation({
               </div>
             </div>
 
+            {submitError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                {submitError}
+              </div>
+            ) : null}
             <DialogFooter className="flex-col gap-2 sm:flex-col">
               <Button
                 type="button"
                 onClick={() => void handleReportProblem()}
-                disabled={!problemDescription.trim() || submitting}
+                disabled={!problemDescription.trim() || submitting || !canConfirm}
                 aria-busy={submitting}
                 className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >

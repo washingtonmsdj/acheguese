@@ -5,7 +5,7 @@
  * Owner canônico da gestão de pessoas e acessos de perfis delegáveis.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useProfileMembers } from '../hooks/useProfileMembers';
 import { useAuth } from '@/core/auth/hooks/useAuth';
 import { MultiProfileService } from '../services/multi-profile';
@@ -18,6 +18,13 @@ import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { useToast } from '@/shared/hooks/use-toast';
 import { Trash2, Plus, Shield, User, Crown, Loader2 } from 'lucide-react';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  formatProfileMemberJoinedAt,
+  getProfileMemberDisplayName,
+  getProfileMemberEmail,
+  getProfileMemberRoleLabel,
+  isKnownProfileRole,
+} from './profileMemberPresentation';
 
 interface ProfileMembersManagerProps {
   profileId: string;
@@ -32,24 +39,79 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
   const { user } = useAuth();
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
   const { members, loading, error, inviteMemberByEmail, removeMember, updateRole, refetch } = useProfileMembers(profileId);
+  // Membership inativa não concede gestão (mesma invariante de
+  // ProfileMembersService.getActiveRole). is_active é opcional no contrato:
+  // só o `false` provado declara inatividade; ausente não é afirmado inativo.
   const canManageAccess = Boolean(
-    user && members.some((member) => member.user_id === user.id && member.role === 'owner'),
+    user &&
+      members.some(
+        (member) =>
+          member.user_id === user.id &&
+          member.role === 'owner' &&
+          member.is_active !== false,
+      ),
   );
   
-  const [showAdd, setShowAdd] = useState(false);
-  const [addingMember, setAddingMember] = useState(false);
+  const inviteInFlight = useRef(false);
   const [transferringOwnerId, setTransferringOwnerId] = useState<string | null>(null);
+  // Remover/alterar role/transferir são mutações de acesso serializadas:
+  // sem guarda, cliques repetidos abrem confirmações duplicadas e roles
+  // concorrentes concluem fora de ordem. O snapshot do perfil impede que
+  // uma confirmação aberta na empresa A execute na empresa B após a troca.
+  const currentProfileRef = useRef(profileId);
+  currentProfileRef.current = profileId;
+  const accessMutationInFlight = useRef(false);
+  const [pendingAccessUserId, setPendingAccessUserId] = useState<string | null>(null);
+  const accessBusy = pendingAccessUserId !== null || transferringOwnerId !== null;
+  const profileChangedToast = () =>
+    toast({
+      title: 'Ação cancelada',
+      description: 'O perfil mudou durante a confirmação. Abra a ação novamente neste perfil.',
+      variant: 'destructive',
+    });
   const defaultInviteRole: EditableProfileRole =
     profileType === 'business' ? 'admin' : 'member';
-  const [newMember, setNewMember] = useState<{
+  // A shell troca de empresa sem remontar esta tela: o formulário de convite
+  // (aberto, e-mail, nível e pendência) pertence ao perfil onde nasceu.
+  // Perfil diferente do dono do estado = formulário fechado e vazio, nunca
+  // convite digitado para uma empresa enviado para outra.
+  const [inviteForm, setInviteForm] = useState<{
+    profileId: string;
+    showAdd: boolean;
     email: string;
     role: EditableProfileRole;
   }>({
+    profileId,
+    showAdd: false,
     email: '',
     role: defaultInviteRole,
   });
+  const [addingProfileId, setAddingProfileId] = useState<string | null>(null);
+  const isInviteFormOwner = inviteForm.profileId === profileId;
+  const showAdd = isInviteFormOwner && inviteForm.showAdd;
+  const addingMember = addingProfileId === profileId;
+  const newMember = isInviteFormOwner
+    ? { email: inviteForm.email, role: inviteForm.role }
+    : { email: '', role: defaultInviteRole };
+  const updateInviteForm = (
+    patch: Partial<{ showAdd: boolean; email: string; role: EditableProfileRole }>,
+  ) => {
+    setInviteForm((previous) =>
+      previous.profileId === profileId
+        ? { ...previous, ...patch }
+        : {
+            profileId,
+            showAdd: false,
+            email: '',
+            role: defaultInviteRole,
+            ...patch,
+          },
+    );
+  };
+
 
   const handleInviteMember = async () => {
+    if (inviteInFlight.current || addingMember) return;
     if (!newMember.email.trim()) {
       toast({
         title: 'Erro',
@@ -59,9 +121,16 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
       return;
     }
 
-    setAddingMember(true);
+    const ownerProfileId = profileId;
+    inviteInFlight.current = true;
+    const inviteEmail = newMember.email.trim();
+    const inviteRole = newMember.role;
+    setAddingProfileId(ownerProfileId);
     try {
-      const result = await inviteMemberByEmail(newMember.email.trim(), newMember.role);
+      const result = await inviteMemberByEmail(inviteEmail, inviteRole);
+      // Conclusão após troca de empresa não age no formulário da atual nem
+      // anuncia sucesso/erro no contexto dela.
+      if (currentProfileRef.current !== ownerProfileId) return;
 
       if (!result.success) {
         toast({
@@ -76,42 +145,76 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
         title: 'Acesso concedido',
         description: result.data?.message || 'A pessoa foi adicionada com sucesso.',
       });
-      
-      setShowAdd(false);
-      setNewMember({ email: '', role: defaultInviteRole });
+
+      setInviteForm((previous) =>
+        previous.profileId === ownerProfileId
+          ? {
+              profileId: ownerProfileId,
+              showAdd: false,
+              email: '',
+              role: defaultInviteRole,
+            }
+          : previous,
+      );
     } catch (error: unknown) {
+      if (currentProfileRef.current !== ownerProfileId) return;
       toast({
         title: 'Erro ao adicionar membro',
         description: getFriendlyErrorMessage(error, 'Tente novamente.'),
         variant: 'destructive',
       });
     } finally {
-      setAddingMember(false);
+      inviteInFlight.current = false;
+      setAddingProfileId((previous) =>
+        previous === ownerProfileId ? null : previous,
+      );
     }
   };
 
   const handleRemove = async (userId: string) => {
-    const confirmed = await confirm({
-      title: 'Remover membro',
-      description: 'Este usuario perdera acesso a este perfil.',
-      confirmLabel: 'Remover',
-      variant: 'destructive',
-    });
-    if (!confirmed) return;
-
-    const result = await removeMember(userId);
-
-    if (result.success) {
-      toast({
-        title: 'Membro removido',
-        description: 'O membro foi removido com sucesso.',
-      });
-    } else {
-      toast({
-        title: 'Erro ao remover',
-        description: getFriendlyErrorMessage(result.error, 'Não foi possível remover o membro.'),
+    if (accessMutationInFlight.current) return;
+    const ownerProfileId = profileId;
+    accessMutationInFlight.current = true;
+    setPendingAccessUserId(userId);
+    try {
+      const confirmed = await confirm({
+        title: 'Remover membro',
+        description: 'Este usuario perdera acesso a este perfil.',
+        confirmLabel: 'Remover',
         variant: 'destructive',
       });
+      if (!confirmed) return;
+      if (currentProfileRef.current !== ownerProfileId) {
+        profileChangedToast();
+        return;
+      }
+
+      const result = await removeMember(userId);
+      if (currentProfileRef.current !== ownerProfileId) return;
+
+      if (result.success) {
+        toast({
+          title: 'Membro removido',
+          description: 'O membro foi removido com sucesso.',
+        });
+      } else {
+        toast({
+          title: 'Erro ao remover',
+          description: getFriendlyErrorMessage(result.error, 'Não foi possível remover o membro.'),
+          variant: 'destructive',
+        });
+      }
+    } catch (error: unknown) {
+      if (currentProfileRef.current === ownerProfileId) {
+        toast({
+          title: 'Erro ao remover',
+          description: getFriendlyErrorMessage(error, 'Não foi possível remover o membro.'),
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      accessMutationInFlight.current = false;
+      setPendingAccessUserId(null);
     }
   };
 
@@ -119,19 +222,37 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     userId: string,
     newRole: EditableProfileRole,
   ) => {
-    const result = await updateRole(userId, newRole);
+    if (accessMutationInFlight.current) return;
+    const ownerProfileId = profileId;
+    accessMutationInFlight.current = true;
+    setPendingAccessUserId(userId);
+    try {
+      const result = await updateRole(userId, newRole);
+      if (currentProfileRef.current !== ownerProfileId) return;
 
-    if (result.success) {
-      toast({
-        title: 'Role atualizada',
-        description: 'A role do membro foi atualizada.',
-      });
-    } else {
-      toast({
-        title: 'Erro ao atualizar',
-        description: getFriendlyErrorMessage(result.error, 'Não foi possível atualizar a role.'),
-        variant: 'destructive',
-      });
+      if (result.success) {
+        toast({
+          title: 'Role atualizada',
+          description: 'A role do membro foi atualizada.',
+        });
+      } else {
+        toast({
+          title: 'Erro ao atualizar',
+          description: getFriendlyErrorMessage(result.error, 'Não foi possível atualizar a role.'),
+          variant: 'destructive',
+        });
+      }
+    } catch (error: unknown) {
+      if (currentProfileRef.current === ownerProfileId) {
+        toast({
+          title: 'Erro ao atualizar',
+          description: getFriendlyErrorMessage(error, 'Não foi possível atualizar a role.'),
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      accessMutationInFlight.current = false;
+      setPendingAccessUserId(null);
     }
   };
 
@@ -139,17 +260,25 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     userId: string,
     memberName: string,
   ) => {
-    const confirmed = await confirm({
-      title: 'Transferir propriedade',
-      description:
-        `${memberName} passará a ser o Proprietário deste perfil. Você continuará como Gestor e deixará de controlar pessoas e acessos.`,
-      confirmLabel: 'Transferir propriedade',
-      variant: 'destructive',
-    });
-    if (!confirmed) return;
-
-    setTransferringOwnerId(userId);
+    if (accessMutationInFlight.current) return;
+    const ownerProfileId = profileId;
+    accessMutationInFlight.current = true;
+    setPendingAccessUserId(userId);
     try {
+      const confirmed = await confirm({
+        title: 'Transferir propriedade',
+        description:
+          `${memberName} passará a ser o Proprietário deste perfil. Você continuará como Gestor e deixará de controlar pessoas e acessos.`,
+        confirmLabel: 'Transferir propriedade',
+        variant: 'destructive',
+      });
+      if (!confirmed) return;
+      if (currentProfileRef.current !== ownerProfileId) {
+        profileChangedToast();
+        return;
+      }
+
+      setTransferringOwnerId(userId);
       const result = await MultiProfileService.transferOwnership(profileId, userId);
 
       if (!result.success) {
@@ -174,6 +303,8 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
         variant: 'destructive',
       });
     } finally {
+      accessMutationInFlight.current = false;
+      setPendingAccessUserId(null);
       setTransferringOwnerId(null);
     }
   };
@@ -182,15 +313,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
     switch (role) {
       case 'owner': return <Crown className="w-4 h-4 text-yellow-500" />;
       case 'admin': return <Shield className="w-4 h-4 text-blue-500" />;
-      case 'member': return <User className="w-4 h-4 text-gray-500" />;
-    }
-  };
-
-  const getRoleLabel = (role: ProfileRole) => {
-    switch (role) {
-      case 'owner': return 'Proprietário';
-      case 'admin': return 'Gestor';
-      case 'member': return 'Membro';
+      default: return <User className="w-4 h-4 text-muted-foreground" />;
     }
   };
 
@@ -234,7 +357,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
           </p>
         </div>
         {canManageAccess ? (
-          <Button onClick={() => setShowAdd(!showAdd)} className="min-h-11">
+          <Button onClick={() => updateInviteForm({ showAdd: !showAdd })} className="min-h-11">
             <Plus className="w-4 h-4 mr-2" />
             Adicionar pessoa
           </Button>
@@ -263,7 +386,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               type="email"
               placeholder="usuario@exemplo.com"
               value={newMember.email}
-              onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
+              onChange={(e) => updateInviteForm({ email: e.target.value })}
               disabled={addingMember}
             />
             <p className="text-sm text-muted-foreground mt-1">
@@ -275,7 +398,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
             <Label htmlFor="role">Nível de acesso</Label>
             <Select
               value={newMember.role}
-              onValueChange={(value) => setNewMember({ ...newMember, role: value as EditableProfileRole })}
+              onValueChange={(value) => updateInviteForm({ role: value as EditableProfileRole })}
               disabled={addingMember}
             >
               <SelectTrigger id="role">
@@ -301,7 +424,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                 'Adicionar'
               )}
             </Button>
-            <Button onClick={() => setShowAdd(false)} variant="outline" className="min-h-11" disabled={addingMember}>
+            <Button onClick={() => updateInviteForm({ showAdd: false })} variant="outline" className="min-h-11" disabled={addingMember}>
               Cancelar
             </Button>
           </div>
@@ -315,7 +438,12 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
         </div>
       ) : (
         <div className="divide-y">
-          {members.map(member => (
+          {members.map(member => {
+            const knownRole = isKnownProfileRole(member.role);
+            const displayName = getProfileMemberDisplayName(member);
+            const memberEmail = getProfileMemberEmail(member);
+            const joinedAt = formatProfileMemberJoinedAt(member.joined_at);
+            return (
             <div
               key={member.id}
               className="flex min-w-0 flex-wrap items-center gap-3 py-3"
@@ -324,17 +452,18 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               
               <div className="min-w-0 flex-1 basis-36 break-words [overflow-wrap:anywhere]">
                 <p className="font-medium">
-                  {member.display_name || member.email || 'Pessoa da equipe'}
+                  {displayName}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {member.email ? <span className="block">{member.email}</span> : null}
-                  Entrou em {new Date(member.joined_at).toLocaleDateString('pt-BR')}
+                  {memberEmail ? <span className="block">{memberEmail}</span> : null}
+                  {joinedAt ? `Entrou em ${joinedAt}` : 'Data de entrada não informada'}
                 </p>
               </div>
 
-              {canManageAccess && member.role !== 'owner' ? (
+              {canManageAccess && knownRole && member.role !== 'owner' && member.is_active !== false ? (
                 <>
                   <Select
+                    disabled={accessBusy}
                     value={member.role}
                     onValueChange={(value) =>
                       handleUpdateRole(member.user_id, value as EditableProfileRole)
@@ -356,11 +485,11 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                     variant="outline"
                     size="sm"
                     className="min-h-11 whitespace-normal text-left"
-                    disabled={transferringOwnerId !== null}
+                    disabled={accessBusy}
                     onClick={() =>
                       handleTransferOwnership(
                         member.user_id,
-                        member.display_name || member.email || 'Esta pessoa',
+                        displayName,
                       )
                     }
                   >
@@ -377,7 +506,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                   <Button
                     variant="ghost"
                     className="min-h-11 min-w-11"
-                    disabled={transferringOwnerId !== null}
+                    disabled={accessBusy}
                     onClick={() => handleRemove(member.user_id)}
                     aria-label="Remover acesso"
                   >
@@ -386,11 +515,13 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                 </>
               ) : (
                 <span className="text-[0.9375rem] text-muted-foreground">
-                  {getRoleLabel(member.role)}
+                  {getProfileMemberRoleLabel(member.role)}
+                  {member.is_active === false ? ', acesso inativo' : null}
                 </span>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
       <ConfirmDialog />

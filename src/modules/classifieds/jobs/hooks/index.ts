@@ -9,6 +9,5 @@ export { useVagasPublic, useVagasUrgentes, useVagasDestaque, useBairrosComVagas 
 export { useVagaDetail } from './useVagaDetail';
 
 // Hooks operacionais
-export { useVagas } from './useVagas';
 export { useVagasLocation } from './useVagasLocation';
 export { useVagaPublishPermission } from './useVagaPublishPermission';

@@ -137,7 +137,7 @@ export const PostHeader = memo(function PostHeader({
                 )}
                 {onDelete && (
                   <>
-                    <DropdownMenuSeparator />
+                    {onEdit ? <DropdownMenuSeparator /> : null}
                     <DropdownMenuItem
                       onClick={onDelete}
                       className="min-h-11 cursor-pointer gap-2 text-destructive"

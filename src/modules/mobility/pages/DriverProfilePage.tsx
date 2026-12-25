@@ -18,7 +18,7 @@ import { mobilityService } from "@/core/mobility/services/runtime";
 import { ReviewsService } from "@/core/reviews/services/ReviewsService";
 import { useServiceAreas } from "@/core/service-areas";
 import { useDriverProfile } from "@/modules/mobility/hooks/useDriverProfile";
-import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
+import { useMobilityUrls } from "@/core/mobility/hooks/useMobilityUrls";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";

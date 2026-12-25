@@ -6,8 +6,8 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { TouristPointQueryService } from '../services/TouristPointQueryService';
-import { TouristPointService } from '../services/TouristPointService';
+import { TouristPointQueryService } from '@/core/guide/tourist-points/services/TouristPointQueryService';
+import { TouristPointService } from '@/core/guide/tourist-points/services/TouristPointService';
 import type {
   CreateTouristPointInput,
   UpdateTouristPointInput,

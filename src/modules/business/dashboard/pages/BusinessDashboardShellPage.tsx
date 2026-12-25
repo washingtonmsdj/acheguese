@@ -1,6 +1,13 @@
 import { useEffect, useMemo } from "react";
-import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
+import { ArrowLeft, CircleAlert } from "lucide-react";
 
 import { useBusiness } from "@/core/business/hooks/useBusiness";
 import { useResolvedBusinessPublicUrl } from "@/core/business/hooks/useResolvedBusinessPublicUrl";
@@ -8,6 +15,7 @@ import { businessManagementRoutes } from "@/core/business/utils/businessManageme
 import { useDocumentIdentity } from "@/core/community-feed/hooks/useDocumentIdentity";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import type { ActiveBusinessDashboardContextValue } from "@/modules/business/dashboard/businessDashboardContext";
+import { Button } from "@/shared/components/ui/button";
 import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { BusinessDashboardNavigation } from "../components/BusinessDashboardNavigation";
@@ -26,12 +34,25 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     return () => setModuleContext(null);
   }, [setModuleContext]);
 
-  const { business, isLoading } = useBusiness(businessId || "");
+  const { business, isLoading, error, notFound, retry } = useBusiness(
+    businessId || "",
+  );
   const subject = getBusinessCategorySubject(business?.category);
   useDocumentIdentity(subject);
 
+  // SSOT fail-closed: a página pública só existe para empresa `active`
+  // provada. Sem esse gate na fonte, toda superfície da Central que lê
+  // `publicUrl` do contexto (Detalhes, Fotos, CTA de campanha, link
+  // premium) expõe link morto de empresa pending/suspended/inactive ou
+  // de status desconhecido — cada página gatear por conta própria já
+  // deixou resíduo (337A). Não-ativa nem resolve URL.
   const publicUrlContext = useMemo(() => {
-    if (!business?.id || !business.slug || !business.geographic_path)
+    if (
+      business?.status !== "active" ||
+      !business.id ||
+      !business.slug ||
+      !business.geographic_path
+    )
       return null;
     return {
       id: business.id,
@@ -44,8 +65,12 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     business?.id,
     business?.is_premium,
     business?.slug,
+    business?.status,
   ]);
-  const { url: publicUrl } = useResolvedBusinessPublicUrl(publicUrlContext);
+  const { url: resolvedPublicUrl } =
+    useResolvedBusinessPublicUrl(publicUrlContext);
+  const publicUrl =
+    business?.status === "active" ? resolvedPublicUrl : null;
 
   if (isLoading) {
     return (
@@ -57,8 +82,26 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     );
   }
 
-  if (!businessId || !business) {
-    return null;
+  // Erro de carga e empresa inexistente são estados distintos: nunca
+  // renderizar tela em branco (erro ≠ vazio) nem afirmar "não encontrada"
+  // quando a consulta apenas falhou.
+  if (!businessId || notFound) {
+    return (
+      <BusinessDashboardShellNotice
+        title="Empresa não encontrada"
+        description="Esta empresa não existe ou não está mais disponível para a sua conta."
+      />
+    );
+  }
+
+  if (error || !business) {
+    return (
+      <BusinessDashboardShellNotice
+        title="Não foi possível carregar a empresa"
+        description="A consulta falhou agora. Tente novamente; se persistir, volte para a lista de empresas."
+        onRetry={retry}
+      />
+    );
   }
 
   const basePath = businessManagementRoutes.overview(businessId);
@@ -98,8 +141,50 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
       </BusinessDashboardNavigation>
 
       <div className="biz-shell__content">
-        <Outlet context={outletContext} />
+        {/* key por empresa: sem ela, trocar de empresa manteria aberto o
+            rascunho da anterior e ele seria salvo na empresa errada. */}
+        <Outlet key={businessId} context={outletContext} />
       </div>
+    </div>
+  );
+}
+
+function BusinessDashboardShellNotice({
+  title,
+  description,
+  onRetry,
+}: {
+  title: string;
+  description: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 xl:px-8">
+      <section
+        role="alert"
+        className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-5 text-center sm:p-6"
+      >
+        <CircleAlert
+          className="mx-auto h-8 w-8 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <h1 className="mt-3 text-lg font-bold text-foreground">{title}</h1>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+          {description}
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {onRetry ? (
+            <Button type="button" className="min-h-11" onClick={onRetry}>
+              Tentar novamente
+            </Button>
+          ) : null}
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to={businessManagementRoutes.list()}>
+              Voltar para minhas empresas
+            </Link>
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

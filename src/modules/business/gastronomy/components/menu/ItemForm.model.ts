@@ -1,20 +1,40 @@
 import { z } from 'zod/v3';
+import type { UseFormReturn } from 'react-hook-form';
 import type { MenuCategory, MenuItem } from '@/core/business/services/MenuService';
+import { parseMenuPrice } from '@/core/business/services/menuMoney';
 import { isMediaAssetReference } from '@/core/media';
 
 export const NO_CATEGORY_VALUE = '__none__';
 
+const PRICE_REQUIRED_MESSAGE =
+  'Preço é obrigatório: informe um valor (digite 0 para item gratuito)';
+const PRICE_INVALID_MESSAGE =
+  'Preço inválido: informe um valor maior ou igual a 0, com no máximo 2 casas decimais';
+
 export const itemSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório').max(100),
   description: z.string().max(500).optional(),
-  // Preço é obrigatório informar: vazio não pode virar R$ 0 silencioso
-  // (item grátis na vitrine). Zero explícito continua válido.
+  // Onda 288A: preço vazio NÃO é zero. Antes o campo convertia '' em 0
+  // (e item novo já nascia com 0), então limpar/não preencher salvava o
+  // item como gratuito sem o gestor ter digitado zero. Agora ausência é
+  // `undefined` no formulário e o juiz SSOT `parseMenuPrice` (finito,
+  // >= 0, no máximo 2 casas) decide: vazio/inválido bloqueia o salvar
+  // com erro no campo; zero EXPLÍCITO continua válido (item gratuito).
   price: z
-    .number({
-      required_error: 'Informe o preço (zero ou maior)',
-      invalid_type_error: 'Informe o preço (zero ou maior)',
+    .union([z.number(), z.undefined()], {
+      errorMap: () => ({ message: PRICE_INVALID_MESSAGE }),
     })
-    .min(0, 'Preço deve ser maior ou igual a 0'),
+    .transform((value, ctx) => {
+      const price = parseMenuPrice(value);
+      if (price === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: value === undefined ? PRICE_REQUIRED_MESSAGE : PRICE_INVALID_MESSAGE,
+        });
+        return z.NEVER;
+      }
+      return price;
+    }),
   category_id: z.string().optional(),
   image_url: z
     .string()
@@ -40,7 +60,21 @@ export const itemSchema = z.object({
   pizza_diameter_cm: z.number().min(10).max(80).optional(),
 });
 
-export type ItemFormValues = z.infer<typeof itemSchema>;
+/** Valores validados do submit: `price` provado pelo juiz, sempre número. */
+export type ItemFormSubmitValues = z.infer<typeof itemSchema>;
+
+/**
+ * Valores do formulário em edição: `price` pode estar ausente
+ * (`undefined` = campo vazio), que é diferente de zero explícito.
+ */
+export type ItemFormValues = z.input<typeof itemSchema>;
+
+/** Retorno do form: edição com preço opcional, submit com preço provado. */
+export type ItemFormReturn = UseFormReturn<
+  ItemFormValues,
+  unknown,
+  ItemFormSubmitValues
+>;
 
 /** Defaults de abertura: item novo ainda não tem preço informado. */
 export type ItemFormDefaultValues = Omit<ItemFormValues, 'price'> & {
@@ -84,7 +118,10 @@ export function buildItemFormDefaults(item?: MenuItem | null): ItemFormDefaultVa
   return {
     name: item?.name || '',
     description: item?.description || '',
-    price: item?.price,
+    // Item novo nasce sem preço (campo vazio), nunca grátis por padrão;
+    // item existente só mantém o preço se ele passar no juiz SSOT —
+    // inválido vira campo vazio para o gestor corrigir, não zero.
+    price: item ? (parseMenuPrice(item.price) ?? undefined) : undefined,
     category_id: item?.category_id || '',
     image_url: item?.image_reference || '',
     preparation_time_min: item?.preparation_time_min || undefined,
@@ -109,10 +146,16 @@ export function buildItemFormDefaults(item?: MenuItem | null): ItemFormDefaultVa
 }
 
 export function buildMenuItemPayload(
-  values: ItemFormValues,
+  values: ItemFormSubmitValues,
   itemNutritionalInfo: ItemNutritionalInfo,
   options: { allowCategorySelection: boolean; allowImage: boolean },
 ): Record<string, unknown> {
+  // Fail-closed mesmo fora do schema: payload sem preço provado não
+  // existe — ausência/inválido é erro explícito, nunca 0 fingido.
+  const price = parseMenuPrice(values.price);
+  if (price === null) {
+    throw new Error(PRICE_INVALID_MESSAGE);
+  }
   const {
     pizza_size_label: _pizzaSizeLabel,
     pizza_slices: _pizzaSlices,
@@ -138,6 +181,7 @@ export function buildMenuItemPayload(
 
   return {
     ...baseValues,
+    price,
     tags: baseValues.tags || undefined,
     allergens: baseValues.allergens || undefined,
     image_url: options.allowImage ? baseValues.image_url || undefined : undefined,

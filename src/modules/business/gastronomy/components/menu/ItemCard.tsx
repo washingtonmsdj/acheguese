@@ -8,6 +8,10 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Switch } from '@/shared/components/ui/switch';
 import { Pencil, Trash2, Image as ImageIcon, Clock, PackageX } from 'lucide-react';
 import type { MenuItem } from '@/core/business/services/MenuService';
+import {
+  isMenuItemSellable,
+  isMenuItemSoldOut,
+} from '@/core/business/services/menuItemAvailability';
 import { formatBrl } from '../../utils/currency';
 
 interface ItemCardProps {
@@ -38,7 +42,8 @@ export function ItemCard({
   const isLactoseFree = nutritionalInfo.is_lactose_free === true;
   const isSpicy = nutritionalInfo.is_spicy === true;
 
-  const isSoldOut = item.stock_quantity === 0;
+  const isSoldOut = isMenuItemSoldOut(item);
+  const isSellable = isMenuItemSellable(item);
   const hasLowStock =
     typeof item.stock_quantity === 'number' &&
     typeof item.stock_alert_threshold === 'number' &&
@@ -49,7 +54,7 @@ export function ItemCard({
   const statusBadges = (
     <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-wrap items-start gap-1">
       {item.is_featured && <Badge variant="secondary" className="text-[0.625rem]">Destaque</Badge>}
-      {!item.is_available && <Badge variant="outline" className="text-[0.625rem]">Pausado</Badge>}
+      {!item.is_available && !isSoldOut && <Badge variant="outline" className="text-[0.625rem]">Pausado</Badge>}
       {isSoldOut && (
         <Badge variant="outline" className="border-red-200 bg-red-50 text-[0.625rem] text-red-700">
           Esgotado
@@ -133,12 +138,13 @@ export function ItemCard({
               <div className="flex items-center gap-2">
                 <Switch
               className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
-                  aria-label={`${item.is_available ? 'Desativar' : 'Ativar'} disponibilidade de ${item.name}`}
-                  checked={item.is_available}
+                  aria-label={`${isSellable ? 'Desativar' : 'Ativar'} disponibilidade de ${item.name}`}
+                  checked={isSellable}
+                  disabled={isSoldOut}
                   onCheckedChange={(checked) => onToggleAvailability(item.id, checked)}
                 />
                 <span className={isGrid ? 'sr-only lg:not-sr-only lg:text-sm lg:text-muted-foreground' : 'text-sm text-muted-foreground'}>
-                  {item.is_available ? 'Disponível para venda' : 'Pausado no cardápio'}
+                  {isSoldOut ? 'Esgotado — reponha o estoque para vender' : isSellable ? 'Disponível para venda' : 'Pausado no cardápio'}
                 </span>
               </div>
               {!isSoldOut && (

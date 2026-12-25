@@ -14,7 +14,7 @@ const adminRoutes = readFileSync(
   "utf8",
 );
 const adminSurfaceScope = readFileSync(
-  "src/app/config/adminSurfaceScope.ts",
+  "src/shared/config/adminSurfaceScope.ts",
   "utf8",
 );
 const adminNavigation = readFileSync(

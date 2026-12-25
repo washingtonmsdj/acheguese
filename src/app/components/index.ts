@@ -10,4 +10,4 @@ export { Breadcrumbs } from "./Breadcrumbs";
 export { NavLink } from "./NavLink";
 
 // Layout Components
-export { SEO } from "./SEO";
+export { SEO } from "@/shared/components/seo/SEO";

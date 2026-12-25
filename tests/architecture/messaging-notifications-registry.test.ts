@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLATFORM_CAPABILITY_REGISTRY } from "../../src/app/config/platformCapabilityRegistry";
+import { PLATFORM_CAPABILITY_REGISTRY } from "../../src/shared/config/platformCapabilityRegistry";
 import { DOMAIN_REGISTRY } from "../../tools/architecture/architecture-registry";
 
 const root = process.cwd();
@@ -60,11 +60,11 @@ describe("Messaging and Notifications architecture ownership", () => {
 
   it("keeps platform ownership independent from Business", () => {
     const messagingBlock =
-      read("src/app/config/platformCapabilityRegistry.ts").match(
+      read("src/shared/config/platformCapabilityRegistry.ts").match(
         /\n  messaging: \{[\s\S]*?\n  \},/,
       )?.[0] ?? "";
     const notificationsBlock =
-      read("src/app/config/platformCapabilityRegistry.ts").match(
+      read("src/shared/config/platformCapabilityRegistry.ts").match(
         /\n  notifications: \{[\s\S]*?\n  \},/,
       )?.[0] ?? "";
 

@@ -4,8 +4,6 @@
  * @module core/maps/components/v3
  */
 
-export { MapLayerToggle } from './MapLayerToggle';
-export type { MapLayerToggleProps } from './MapLayerToggle';
 
 export { useViewportBridge } from './useViewportBridge';
 

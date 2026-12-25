@@ -25,31 +25,13 @@ import { useEducationNicheBilling } from '../niches/hooks/useEducationNicheBilli
 import { EducationUpgradeBanner } from '../niches/components/EducationUpgradeBanner';
 import { useEducationProfile } from '../hooks/useEducationProfile';
 import { buildEducationAnalyticsCsv } from '@/core/education/services/educationAnalyticsExport';
+import { downloadCsv } from '@/shared/utils/csv';
 import { EducationAdminReadError } from '../components/EducationAdminReadError';
 import type { UpgradeReason } from '../niches/components/EducationUpgradeBanner';
 
 function toUpgradeReason(reason: string): UpgradeReason {
   if (reason === 'plan_denied' || reason === 'niche_denied') return reason;
   return 'feature_unavailable';
-}
-
-function downloadCsv(content: string, businessId: string) {
-  const stamp = new Date().toISOString().slice(0, 10);
-  const blob = new Blob([`\uFEFF${content}`], {
-    type: 'text/csv;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-
-  try {
-    anchor.href = url;
-    anchor.download = `educacao-analytics-${businessId}-${stamp}.csv`;
-    document.body.appendChild(anchor);
-    anchor.click();
-  } finally {
-    anchor.remove();
-    URL.revokeObjectURL(url);
-  }
 }
 
 export function EducationAnalyticsPage() {
@@ -100,7 +82,11 @@ export function EducationAnalyticsPage() {
       return;
     }
 
-    downloadCsv(buildEducationAnalyticsCsv(data), businessId);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(
+      `educacao-analytics-${businessId}-${stamp}.csv`,
+      buildEducationAnalyticsCsv(data),
+    );
     toast({
       title: 'Relatório exportado',
       description: 'O CSV foi gerado com as métricas carregadas desta instituição.',

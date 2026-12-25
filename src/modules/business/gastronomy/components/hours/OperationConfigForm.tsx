@@ -5,7 +5,7 @@
  * SSOT: Usa useOperationConfig hook
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useOperationConfig } from '../../hooks';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { Button } from '@/shared/components/ui/button';
@@ -20,7 +20,8 @@ interface OperationConfigFormProps {
 }
 
 export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
-  const { config, isLoading, updateConfig, isUpdating } = useOperationConfig(businessId);
+  const { config, isLoading, error, refetch, updateConfig, isUpdating } =
+    useOperationConfig(businessId);
 
   const [formData, setFormData] = useState({
     accepts_pickup: true,
@@ -28,16 +29,22 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
     accepts_dine_in: true,
     uses_own_delivery: false,
     uses_platform_delivery: false,
-    preparation_time_min: 30,
+    preparation_time_min: 30 as number | null,
     advance_order_hours: null as number | null,
     is_temporarily_closed: false,
     temporarily_closed_reason: '',
     temporarily_closed_until: '',
   });
 
+  // Hidrata uma vez por empresa: refetch não apaga edição em curso nem
+  // reabre fechamento temporário que o gestor está ajustando.
+  const hydratedForRef = useRef<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   // Atualiza form quando config carrega
   useEffect(() => {
-    if (config) {
+    if (config && hydratedForRef.current !== businessId) {
+      hydratedForRef.current = businessId;
       setFormData({
         accepts_pickup: config.accepts_pickup,
         accepts_delivery: config.accepts_delivery,
@@ -51,11 +58,31 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
         temporarily_closed_until: config.temporarily_closed_until || '',
       });
     }
-  }, [config]);
+  }, [config, businessId]);
 
   const handleSave = () => {
+    // Campo vazio é ausência, não zero: limpar o preparo não pode gravar
+    // "pronto na hora"; fracionário/negativo também não é truncado.
+    if (
+      formData.preparation_time_min === null ||
+      !Number.isInteger(formData.preparation_time_min) ||
+      formData.preparation_time_min < 0
+    ) {
+      setSaveError('Informe o tempo de preparo em minutos inteiros, zero ou maior.');
+      return;
+    }
+    if (
+      formData.advance_order_hours !== null &&
+      (!Number.isInteger(formData.advance_order_hours) ||
+        formData.advance_order_hours < 0)
+    ) {
+      setSaveError('Informe a antecedência em horas inteiras, zero ou maior, ou deixe vazio.');
+      return;
+    }
+    setSaveError(null);
     updateConfig({
       ...formData,
+      preparation_time_min: formData.preparation_time_min,
       uses_own_delivery: formData.accepts_delivery,
       uses_platform_delivery: false,
       temporarily_closed_reason: formData.temporarily_closed_reason || null,
@@ -68,6 +95,24 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
       <Card>
         <CardContent className="py-8">
           <p className="text-center text-muted-foreground">Carregando configurações...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Erro de leitura não vira configuração padrão salvável (reabriria loja
+  // fechada temporariamente e ligaria modos que o gestor desligou).
+  // config null sem erro = ainda não configurado: padrão é ponto de partida.
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="py-8 space-y-4">
+          <p className="text-center text-destructive" role="alert">
+            Não foi possível carregar a configuração operacional. Nada foi alterado.
+          </p>
+          <Button variant="outline" className="w-full" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
         </CardContent>
       </Card>
     );
@@ -191,11 +236,12 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
             type="number"
             min="0"
             step="5"
-            value={formData.preparation_time_min}
+            value={formData.preparation_time_min ?? ''}
             onChange={(e) =>
               setFormData((prev) => ({
                 ...prev,
-                preparation_time_min: parseInt(e.target.value) || 0,
+                preparation_time_min:
+                  e.target.value === '' ? null : Number(e.target.value),
               }))
             }
           />
@@ -213,11 +259,12 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
             min="0"
             step="1"
             placeholder="Ex: 2"
-            value={formData.advance_order_hours || ''}
+            value={formData.advance_order_hours ?? ''}
             onChange={(e) =>
               setFormData((prev) => ({
                 ...prev,
-                advance_order_hours: e.target.value ? parseInt(e.target.value) : null,
+                advance_order_hours:
+                  e.target.value === '' ? null : Number(e.target.value),
               }))
             }
           />
@@ -282,6 +329,12 @@ export function OperationConfigForm({ businessId }: OperationConfigFormProps) {
             </>
           )}
         </div>
+
+        {saveError && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {saveError}
+          </p>
+        )}
 
         <Button
           onClick={handleSave}

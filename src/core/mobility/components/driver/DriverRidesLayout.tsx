@@ -20,8 +20,15 @@ type RideLike = MobilityRide & {
   passenger_trust_risk_level?: string | null;
 };
 
-function isDeliveryRide(ride: RideLike): boolean {
-  return ride?.ride_mode === "motoboy" || ride?.type === "entrega";
+/**
+ * So modo provado de passageiro entra nesta pagina (onda319b): o recorte
+ * por complemento (`!isDeliveryRide`) promovia `ride_mode` nulo/sujo —
+ * que o mapper produz de proposito para modo fora do contrato — a
+ * corrida de passageiro aceitavel, com botao de aceitar e acoes de
+ * embarque. Entrega e modo desconhecido ficam fora; nada e inventado.
+ */
+function isProvenPassengerRide(ride: RideLike): boolean {
+  return ride?.ride_mode === "ride";
 }
 
 const TRUST_RISK_LABELS: Record<string, string> = {
@@ -51,18 +58,65 @@ export function DriverRidesLayout() {
   const navigate = useNavigate();
   const shell = useMotoristaPage();
 
+  const listsProven =
+    Array.isArray(shell.availableRides) &&
+    Array.isArray(shell.activeRides) &&
+    Array.isArray(shell.completedByMe);
   const availableRides = useMemo(
-    () => (shell.availableRides || []).filter((ride: RideLike) => !isDeliveryRide(ride)),
+    () =>
+      Array.isArray(shell.availableRides)
+        ? shell.availableRides.filter((ride: RideLike) => isProvenPassengerRide(ride))
+        : [],
     [shell.availableRides],
   );
   const acceptedRides = useMemo(
-    () => (shell.activeRides || []).filter((ride: RideLike) => !isDeliveryRide(ride)),
+    () =>
+      Array.isArray(shell.activeRides)
+        ? shell.activeRides.filter((ride: RideLike) => isProvenPassengerRide(ride))
+        : [],
     [shell.activeRides],
   );
   const historyRides = useMemo(
-    () => (shell.completedByMe || []).filter((ride: RideLike) => !isDeliveryRide(ride)),
+    () =>
+      Array.isArray(shell.completedByMe)
+        ? shell.completedByMe.filter((ride: RideLike) => isProvenPassengerRide(ride))
+        : [],
     [shell.completedByMe],
   );
+  const driverProfileId =
+    typeof shell.currentDriverId === "string" ? shell.currentDriverId.trim() : "";
+
+  // Erro/carregando/sem perfil nunca vira "0 disponiveis / nenhuma corrida /
+  // offline" (onda319b, mesmo padrao de ganhos 311B e entregas 317B): sem
+  // perfil as consultas do shell ficam desabilitadas e as listas chegam
+  // vazias sem prova. Zero e vazio so com perfil + listas lidas sem erro.
+  if (shell.loading) {
+    return (
+      <Card className="border-border">
+        <CardContent className="p-4 text-sm text-muted-foreground">
+          Carregando corridas…
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (shell.error || !driverProfileId || !listsProven) {
+    return (
+      <Card className="border-border">
+        <CardHeader>
+          <CardTitle>Corridas indisponíveis</CardTitle>
+          <CardDescription>
+            Não foi possível confirmar suas corridas agora. Tente novamente.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" onClick={() => void shell.refetch()}>
+            Tentar novamente
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-4">

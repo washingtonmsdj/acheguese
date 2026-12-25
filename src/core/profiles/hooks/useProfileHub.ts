@@ -13,7 +13,7 @@ import { useAppUrls } from '@/core/routing/hooks/useAppUrls';
 import { BusinessUrlService } from '@/core/business/services/BusinessUrlService';
 import { useContaWorkspace } from './useContaWorkspace';
 import { buildProfileEditUrl, buildPublicProfileUrl } from '@/core/profiles/utils/publicProfileUrl';
-import { canProfileHaveMembers, isProfileVerified } from '@/core/profiles/utils/profileDomainRules';
+import { canProfileHaveMembers, isProfileVerified, resolvePersonalProfile } from '@/core/profiles/utils/profileDomainRules';
 
 import type { ProfileAssociatedBusiness } from '@/core/profiles/services/ProfileBusinessTypes';
 
@@ -64,10 +64,17 @@ export function useProfileHub() {
       ),
     );
 
+  // "Próximos cuidados" da conta são da pessoa, não do perfil ativo:
+  // empresa/profissional ativo não mascara nem inventa pendência pessoal,
+  // e o editor nunca abre outro perfil como se fosse o pessoal.
+  const personalProfile = resolvePersonalProfile(allProfiles, activeProfile);
+  const personalHandle = personalProfile?.handle ?? personalProfile?.username ?? '';
+  const personalHasTerritory = Boolean(personalProfile?.location_id);
+
   const nextActions = useMemo(
     () =>
       [
-        !territoryLabel
+        personalProfile && !personalHasTerritory
           ? {
               title: 'Definir residência ou território',
               description: 'Ainda faltam sinais territoriais para personalização e descoberta local.',
@@ -75,15 +82,12 @@ export function useProfileHub() {
               onClick: () => navigate(appUrls.profile.addresses),
             }
           : null,
-        !canOpenPublicProfile
+        personalProfile && !personalHandle
           ? {
               title: 'Completar identidade pública',
-              description: 'O perfil ativo ainda não tem handle público pronto para compartilhamento.',
+              description: 'Seu perfil pessoal ainda não tem handle público pronto para compartilhamento.',
               actionLabel: 'Editar perfil',
-              onClick: () => {
-                if (!activeProfileId) return;
-                navigate(buildProfileEditUrl(activeProfileId));
-              },
+              onClick: () => navigate(buildProfileEditUrl(personalProfile.id)),
             }
           : null,
         notifications.unread > 0
@@ -109,11 +113,11 @@ export function useProfileHub() {
         onClick: () => void;
       }>,
     [
-      territoryLabel,
-      canOpenPublicProfile,
+      personalProfile,
+      personalHandle,
+      personalHasTerritory,
       notifications.unread,
       showBusinessOnboarding,
-      activeProfileId,
       navigate,
       appUrls,
     ],
@@ -122,7 +126,11 @@ export function useProfileHub() {
   const handleSwitchProfile = async (profileId: string) => {
     if (profileId === activeProfile?.id) return;
     const result = await switchProfile(profileId);
-    if (result) toast.success('Perfil ativo alterado');
+    if (result) {
+      toast.success('Perfil ativo alterado');
+    } else {
+      toast.error('Não foi possível trocar o perfil ativo agora.');
+    }
   };
 
   const handleBusinessClick = async (business: ProfileAssociatedBusiness) => {

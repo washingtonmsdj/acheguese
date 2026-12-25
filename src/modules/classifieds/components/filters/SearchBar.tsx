@@ -33,6 +33,7 @@ import { cn } from "@/shared/utils/cn";
 import { SORT_OPTIONS, CONDITION_OPTIONS } from "../../sections/types";
 import type { ClassifiedsFilters } from "../../sections/types";
 import { useLocationCascade } from "@/core/location/hooks/useLocationCascade";
+import { CascadeLevelError } from "@/core/location/components/CascadeLevelError";
 
 // ============================================
 // Props
@@ -77,17 +78,49 @@ export function SearchBar({
   const [territoryOpen, setTerritoryOpen] = React.useState(false);
   const [selectedStateId, setSelectedStateId] = React.useState<string | null>(null);
   const [selectedCityId, setSelectedCityId] = React.useState<string | null>(null);
-  const { states, cities, neighborhoods } = useLocationCascade(selectedStateId, selectedCityId);
+  const {
+    states,
+    cities,
+    neighborhoods,
+    loadingStates,
+    loadingCities,
+    loadingNeighborhoods,
+    statesError,
+    citiesError,
+    neighborhoodsError,
+    retryStates,
+    retryCities,
+    retryNeighborhoods,
+  } = useLocationCascade(selectedStateId, selectedCityId);
 
+  // Slug -> id: lista carregando/com erro e desconhecida, nao ausente.
+  // Preserva o id ja resolvido em vez de limpar o territorio em silencio;
+  // so limpa quando o slug foi limpo ou a lista ok nao contem o slug.
   React.useEffect(() => {
+    if (!filters.stateSlug) {
+      setSelectedStateId(null);
+      return;
+    }
     const state = states.find((item) => item.slug === filters.stateSlug);
-    setSelectedStateId(state?.id ?? null);
-  }, [filters.stateSlug, states]);
+    if (state) {
+      setSelectedStateId(state.id);
+    } else if (!loadingStates && !statesError) {
+      setSelectedStateId(null);
+    }
+  }, [filters.stateSlug, states, loadingStates, statesError]);
 
   React.useEffect(() => {
+    if (!filters.citySlug) {
+      setSelectedCityId(null);
+      return;
+    }
     const city = cities.find((item) => item.slug === filters.citySlug);
-    setSelectedCityId(city?.id ?? null);
-  }, [filters.citySlug, cities]);
+    if (city) {
+      setSelectedCityId(city.id);
+    } else if (!loadingCities && !citiesError) {
+      setSelectedCityId(null);
+    }
+  }, [filters.citySlug, cities, loadingCities, citiesError]);
 
   React.useEffect(() => {
     const timer = setTimeout(() => onSearchChange(localSearch), 300);
@@ -113,13 +146,24 @@ export function SearchBar({
   const selectedDistrictName =
     neighborhoods.find((district) => district.slug === filters.locationSlug)?.name ?? "";
 
+  const hasManualTerritoryFilter = Boolean(filters.stateSlug || filters.citySlug || filters.locationSlug);
+
+  // Com filtro manual e nome ainda nao resolvido (carregando/erro), o resumo
+  // nao pode afirmar territorio automatico: o filtro continua aplicado.
   const territorySummary = selectedDistrictName
     ? `${selectedDistrictName}, ${selectedCityName || "Cidade"}`
     : selectedCityName
       ? `${selectedCityName}${selectedStateName ? `, ${selectedStateName}` : ""}`
-      : "Perto de você (automático)";
+      : hasManualTerritoryFilter
+        ? "Território selecionado"
+        : "Perto de você (automático)";
 
-  const hasManualTerritoryFilter = Boolean(filters.stateSlug || filters.citySlug || filters.locationSlug);
+  const cascadeError = statesError ?? citiesError ?? neighborhoodsError;
+  const retryCascade = statesError
+    ? retryStates
+    : citiesError
+      ? retryCities
+      : retryNeighborhoods;
 
   return (
     <div className="px-4 mt-3 mb-2">
@@ -321,6 +365,9 @@ export function SearchBar({
             Localização ativa
           </p>
           <p className="text-sm font-bold truncate text-foreground">{territorySummary}</p>
+          {cascadeError && hasManualTerritoryFilter && (
+            <CascadeLevelError message={cascadeError} onRetry={retryCascade} />
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {hasManualTerritoryFilter && (
@@ -363,9 +410,12 @@ export function SearchBar({
               <Select
                 value={filters.stateSlug || "__all__"}
                 onValueChange={(value) => onStateSlugChange(value === "__all__" ? "" : value)}
+                disabled={loadingStates || Boolean(statesError)}
               >
                 <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Todos os estados" />
+                  <SelectValue
+                    placeholder={loadingStates ? "Carregando estados..." : "Todos os estados"}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">Todos os estados</SelectItem>
@@ -376,6 +426,9 @@ export function SearchBar({
                   ))}
                 </SelectContent>
               </Select>
+              {statesError && (
+                <CascadeLevelError message={statesError} onRetry={retryStates} />
+              )}
             </div>
 
             <div className="space-y-2">
@@ -383,10 +436,12 @@ export function SearchBar({
               <Select
                 value={filters.citySlug || "__all__"}
                 onValueChange={(value) => onCitySlugChange(value === "__all__" ? "" : value)}
-                disabled={!filters.stateSlug}
+                disabled={!filters.stateSlug || loadingCities || Boolean(citiesError)}
               >
                 <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Todas as cidades" />
+                  <SelectValue
+                    placeholder={loadingCities ? "Carregando cidades..." : "Todas as cidades"}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">Todas as cidades</SelectItem>
@@ -397,6 +452,9 @@ export function SearchBar({
                   ))}
                 </SelectContent>
               </Select>
+              {citiesError && (
+                <CascadeLevelError message={citiesError} onRetry={retryCities} />
+              )}
             </div>
 
             <div className="space-y-2">
@@ -404,10 +462,14 @@ export function SearchBar({
               <Select
                 value={filters.locationSlug || "__all__"}
                 onValueChange={(value) => onLocationSlugChange(value === "__all__" ? "" : value)}
-                disabled={!filters.citySlug}
+                disabled={!filters.citySlug || loadingNeighborhoods || Boolean(neighborhoodsError)}
               >
                 <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Todos os bairros" />
+                  <SelectValue
+                    placeholder={
+                      loadingNeighborhoods ? "Carregando bairros..." : "Todos os bairros"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">Todos os bairros</SelectItem>
@@ -418,6 +480,12 @@ export function SearchBar({
                   ))}
                 </SelectContent>
               </Select>
+              {neighborhoodsError && (
+                <CascadeLevelError
+                  message={neighborhoodsError}
+                  onRetry={retryNeighborhoods}
+                />
+              )}
             </div>
 
             <div className="flex gap-2 pt-2">

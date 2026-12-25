@@ -63,6 +63,14 @@ export interface SuspensionHistoryEntry {
 
 export type FilterStatus = "all" | "pending" | "approved" | "rejected";
 
+/** SSOT dos rótulos do filtro de verificação (filtros e estado vazio). */
+export const DRIVER_FILTER_LABELS: Readonly<Record<FilterStatus, string>> = {
+  all: "Todos",
+  pending: "Pendentes",
+  approved: "Aprovados",
+  rejected: "Rejeitados",
+};
+
 // ============================================
 // Stats
 // ============================================
@@ -72,7 +80,8 @@ export interface DriverStats {
   readonly pending: number;
   readonly approved: number;
   readonly online: number;
-  readonly totalRides: number;
+  /** null = total não provado (alguma parcela fora do contrato); nunca exibir como número. */
+  readonly totalRides: number | null;
 }
 
 export interface StatItem {
@@ -131,6 +140,9 @@ export interface AdminMotoristasListSectionProps {
 
 export interface AdminMotoristasEmptySectionProps {
   readonly filter: FilterStatus;
+  /** Busca ativa: vazio por busca não é ausência de motoristas no filtro. */
+  readonly search: string;
+  readonly onClearSearch: () => void;
 }
 
 export interface AdminMotoristasTabsSectionProps {

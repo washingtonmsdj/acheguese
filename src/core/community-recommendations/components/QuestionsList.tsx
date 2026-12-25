@@ -13,7 +13,11 @@ interface QuestionsListProps {
   questions: QuestionItem[];
   loading: boolean;
   initialLoading: boolean;
+  /** Busca ou categoria ativa na página: vazio filtrado ≠ nenhuma pergunta. */
+  hasActiveFilter: boolean;
+  onClearFilters: () => void;
   sentinelRef: React.RefObject<HTMLDivElement>;
+  onReportQuestion: (questionId: string) => void;
 }
 
 export function QuestionsList({
@@ -21,6 +25,9 @@ export function QuestionsList({
   loading,
   initialLoading,
   sentinelRef,
+  onReportQuestion,
+  hasActiveFilter,
+  onClearFilters,
 }: QuestionsListProps) {
   const navigate = useNavigate();
   const communityUrls = useCommunityUrls();
@@ -39,15 +46,28 @@ export function QuestionsList({
     return (
       <div className="py-12 text-center">
         <CircleHelp className="mx-auto mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />
-        <p className="mb-3 text-sm text-muted-foreground">
-          Nenhuma pergunta ainda.
-        </p>
-        <Button
-          variant="outline"
-          onClick={() => navigate(communityUrls.newRecommendation)}
-        >
-          Fazer a primeira pergunta
-        </Button>
+        {hasActiveFilter ? (
+          <>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Nenhuma pergunta encontrada para essa busca ou categoria.
+            </p>
+            <Button type="button" variant="outline" onClick={onClearFilters}>
+              Limpar busca e filtros
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Nenhuma pergunta ainda.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => navigate(communityUrls.newRecommendation)}
+            >
+              Fazer a primeira pergunta
+            </Button>
+          </>
+        )}
       </div>
     );
   }
@@ -58,7 +78,7 @@ export function QuestionsList({
         <QuestionCard
           key={question.id}
           question={question}
-          onReport={() => {}}
+          onReport={() => onReportQuestion(question.id)}
         />
       ))}
 

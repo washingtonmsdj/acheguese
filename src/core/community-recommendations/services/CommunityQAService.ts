@@ -9,7 +9,10 @@
 
 import { supabase } from "@/integrations/supabase";
 import { trackError } from "@/shared/utils/errorTracking";
-import { buildSafeOrILikeFilter } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeOrILikeFilter,
+  sanitizeForILike,
+} from "@/shared/utils/sqlSanitization";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { ProfessionalService } from "@/core/professional/services/ProfessionalService";
 import { BusinessService } from "@/core/business/services/BusinessService";
@@ -17,6 +20,7 @@ import type {
   CommunityQuestion,
   CommunityQuestionPage,
   CommunityAnswer,
+  CommunityAnswerPage,
   CreateAnswerInput,
   CreateQuestionInput,
   QuestionFilters,
@@ -81,6 +85,9 @@ interface MentionBusiness {
   neighborhood?: string;
 }
 
+/** Tamanho da página de respostas do detalhe (SSOT do truncamento). */
+export const QA_ANSWERS_PAGE_SIZE = 100;
+
 export class CommunityQAService {
   // ── Perguntas ──────────────────────────────────────────────────────────────
 
@@ -122,13 +129,14 @@ export class CommunityQAService {
         action: "getQuestionById",
         metadata: { questionId, error },
       });
-      return null;
+      // Erro != inexistente: null só quando a pergunta não existe.
+      throw error;
     }
   }
 
   static async createQuestion(
     input: CreateQuestionInput,
-  ): Promise<CommunityQuestion | null> {
+  ): Promise<CommunityQuestion> {
     try {
       if (!input.location_id) {
         throw new Error("location_id é obrigatório para criar uma pergunta");
@@ -172,13 +180,26 @@ export class CommunityQAService {
         metadata: { input, error },
         severity: "high",
       });
-      return null;
+      // Erro de escrita propaga (onda 307B): null mascarava a causa
+      // (validação, RLS, rede) atrás de um genérico no consumidor.
+      throw error;
     }
   }
 
   static async getQuestionsPage(
     filters: QuestionFilters = {},
   ): Promise<CommunityQuestionPage> {
+    // Busca informada mas impesquisável ("%%%") falha fechado: o SSOT
+    // devolve null e omitir o filtro listaria todas as perguntas como
+    // se tivessem casado. Sem busca (ou só espaços): listagem normal.
+    const searchFilter = buildSafeOrILikeFilter(
+      ["title", "description"],
+      filters.search,
+    );
+    if (filters.search?.trim() && !searchFilter) {
+      return { items: [], nextCursor: null };
+    }
+
     try {
       const boundedLimit = Math.min(Math.max(filters.limit ?? 20, 1), 50);
       let query = supabase
@@ -198,16 +219,18 @@ export class CommunityQAService {
         query = query.eq("location_id", filters.location_id);
       }
 
-      const searchFilter = buildSafeOrILikeFilter(
-        ["title", "description"],
-        filters.search,
-      );
       if (searchFilter) query = query.or(searchFilter);
 
       if (filters.cursor) {
-        query = query.or(
-          `created_at.lt.${filters.cursor.createdAt},and(created_at.eq.${filters.cursor.createdAt},id.lt.${filters.cursor.id})`,
-        );
+        // Cursor do cliente cru no .or() injetava cláusula; SSOT
+        // tira vírgula/parênteses dos dois campos (onda 280).
+        const cursorCreatedAt = sanitizeForILike(filters.cursor.createdAt);
+        const cursorId = sanitizeForILike(filters.cursor.id);
+        if (cursorCreatedAt && cursorId) {
+          query = query.or(
+            `created_at.lt.${cursorCreatedAt},and(created_at.eq.${cursorCreatedAt},id.lt.${cursorId})`,
+          );
+        }
       }
 
       query = query.limit(boundedLimit + 1);
@@ -263,23 +286,27 @@ export class CommunityQAService {
   static async getAnswersByQuestionId(
     questionId: string,
     userId?: string,
-  ): Promise<CommunityAnswer[]> {
+  ): Promise<CommunityAnswerPage> {
     try {
       const { data, error } = await supabase
         .from("question_answers")
         .select("*")
         .eq("question_id", questionId)
         .order("created_at", { ascending: true })
-        .limit(100)
+        // Página+1: o item extra prova truncamento (onda 327B) — sem
+        // ele, 150 respostas viravam "100 Respostas" em silêncio.
+        .limit(QA_ANSWERS_PAGE_SIZE + 1)
         .returns<QuestionAnswerRow[]>();
 
       if (error) throw error;
-      if (!data || data.length === 0) return [];
+      if (!data || data.length === 0) return { items: [], hasMore: false };
+      const hasMore = data.length > QA_ANSWERS_PAGE_SIZE;
+      const pageRows = hasMore ? data.slice(0, QA_ANSWERS_PAGE_SIZE) : data;
 
-      const autorIds = [...new Set(data.map((a) => a.author_profile_id))];
-      const proIds = data.filter((a) => a.professional_id).map((a) => a.professional_id);
-      const bizIds = data.filter((a) => a.business_id).map((a) => a.business_id);
-      const answerIds = data.map((a) => a.id);
+      const autorIds = [...new Set(pageRows.map((a) => a.author_profile_id))];
+      const proIds = pageRows.filter((a) => a.professional_id).map((a) => a.professional_id);
+      const bizIds = pageRows.filter((a) => a.business_id).map((a) => a.business_id);
+      const answerIds = pageRows.map((a) => a.id);
 
       const [profiles, professionals, businesses, userLikes] = await Promise.all([
         autorIds.length > 0 ? profileService.getProfilesSummary(autorIds as string[]) : [],
@@ -292,9 +319,11 @@ export class CommunityQAService {
               .eq("user_id", userId)
               .in("answer_id", answerIds)
               .returns<QuestionAnswerLikeRow[]>()
-              .then(({ data: likes }) =>
-                new Set((likes ?? []).map((l) => l.answer_id))
-              )
+              .then(({ data: likes, error: likesError }) => {
+                // Erro != "não curtiu": sem a leitura, liked é desconhecido.
+                if (likesError) throw likesError;
+                return new Set((likes ?? []).map((l) => l.answer_id));
+              })
           : Promise.resolve(new Set<string>()),
       ]);
 
@@ -324,7 +353,7 @@ export class CommunityQAService {
         });
       });
 
-      return data.map((answer) => ({
+      const items = pageRows.map((answer) => ({
         id: answer.id,
         question_id: answer.question_id,
         texto: answer.content,
@@ -339,6 +368,7 @@ export class CommunityQAService {
         business: answer.business_id ? bizMap.get(answer.business_id) || null : null,
         liked: (userLikes as Set<string>).has(answer.id),
       })) as CommunityAnswer[];
+      return { items, hasMore };
     } catch (error) {
       trackError(new Error("Error fetching answers"), {
         component: "CommunityQAService",
@@ -346,13 +376,14 @@ export class CommunityQAService {
         metadata: { questionId, userId, error },
         severity: "medium",
       });
-      return [];
+      // Erro != zero respostas.
+      throw error;
     }
   }
 
   static async createAnswer(
     input: CreateAnswerInput,
-  ): Promise<CommunityAnswer | null> {
+  ): Promise<CommunityAnswer> {
     try {
       // Portão de escrita (onda 21): pergunta presente e texto julgado
       // pelos puros de qaWriteGate antes de qualquer ida ao banco.
@@ -394,21 +425,20 @@ export class CommunityQAService {
         metadata: { input, error },
         severity: "high",
       });
-      return null;
+      throw error;
     }
   }
 
   static async markBestAnswer(
     questionId: string,
     answerId: string,
-  ): Promise<boolean> {
+  ): Promise<void> {
     try {
       const { error } = await supabase.rpc("mark_best_answer", {
         _question_id: questionId,
         _answer_id: answerId,
       });
       if (error) throw error;
-      return true;
     } catch (error) {
       trackError(new Error("Error marking best answer"), {
         component: "CommunityQAService",
@@ -416,13 +446,14 @@ export class CommunityQAService {
         metadata: { questionId, answerId, error },
         severity: "medium",
       });
-      return false;
+      // Sem `false` silencioso (onda 307B): quem chama avisa o usuário.
+      throw error;
     }
   }
 
   static async toggleAnswerLike(
     answerId: string,
-  ): Promise<{ liked: boolean; newCount: number } | null> {
+  ): Promise<{ liked: boolean; newCount: number }> {
     try {
       const { data, error } = await supabase.rpc("toggle_question_answer_like", {
         p_answer_id: answerId,
@@ -448,7 +479,7 @@ export class CommunityQAService {
         metadata: { answerId, error },
         severity: "low",
       });
-      return null;
+      throw error;
     }
   }
 

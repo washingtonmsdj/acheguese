@@ -30,6 +30,26 @@ import { AdminCommunityAlertsStats } from "./community-alerts/AdminCommunityAler
 import { AdminCommunityAlertsTable } from "./community-alerts/AdminCommunityAlertsTable";
 import type { AlertAdminItem } from "./community-alerts/AdminCommunityAlerts.types";
 
+// Servico devolve boolean honesto: false (0 linhas/RLS/erro) nao pode
+// cair no onSuccess com toast de sucesso — vira erro da mutation.
+async function ensureOk(ok: Promise<boolean>, message: string): Promise<void> {
+  if (!(await ok)) throw new Error(message);
+}
+
+function AlertsErrorState({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <div className="space-y-3 rounded-lg border border-destructive/40 p-6 text-center">
+      <p className="font-semibold text-destructive">Falha ao carregar {label}</p>
+      <p className="text-sm text-muted-foreground">
+        Isto nao significa que nao ha dados — a leitura falhou.
+      </p>
+      <Button variant="outline" onClick={onRetry}>
+        Tentar novamente
+      </Button>
+    </div>
+  );
+}
+
 export default function AdminCommunityAlerts() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("all");
@@ -42,12 +62,12 @@ export default function AdminCommunityAlerts() {
   const [removalReason, setRemovalReason] = useState("");
   const [newBlockedTerm, setNewBlockedTerm] = useState("");
 
-  const { data: stats } = useQuery({
+  const { data: stats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ["admin-community-alerts-stats"],
     queryFn: () => adminCommunityAlertsService.getStats(),
   });
 
-  const { data: alertsData, isLoading } = useQuery({
+  const { data: alertsData, isLoading, isError: alertsError, refetch: refetchAlerts } = useQuery({
     queryKey: ["admin-community-alerts", page, search, statusFilter, categoryFilter, activeTab],
     queryFn: () =>
       adminCommunityAlertsService.getAllAlerts({
@@ -60,25 +80,25 @@ export default function AdminCommunityAlerts() {
       }),
   });
 
-  const { data: reviewAlerts } = useQuery({
+  const { data: reviewAlerts, isError: reviewError, refetch: refetchReview } = useQuery({
     queryKey: ["admin-community-alerts-review"],
     queryFn: () => adminCommunityAlertsService.getAlertsUnderReview(),
     enabled: activeTab === "review",
   });
 
-  const { data: topReported } = useQuery({
+  const { data: topReported, isError: topError, refetch: refetchTop } = useQuery({
     queryKey: ["admin-community-alerts-top-reported"],
     queryFn: () => adminCommunityAlertsService.getTopReportedAlerts(10),
     enabled: activeTab === "analytics",
   });
 
-  const { data: categoryStats } = useQuery({
+  const { data: categoryStats, isError: categoryError, refetch: refetchCategory } = useQuery({
     queryKey: ["admin-community-alerts-category-stats"],
     queryFn: () => adminCommunityAlertsService.getStatsByCategory(),
     enabled: activeTab === "analytics",
   });
 
-  const { data: blockedTerms } = useQuery({
+  const { data: blockedTerms, isError: blockedError, refetch: refetchBlocked } = useQuery({
     queryKey: ["admin-community-alerts-blocked-terms"],
     queryFn: () => adminCommunityAlertsService.getBlockedTerms(),
     enabled: activeTab === "blocked-terms",
@@ -86,7 +106,7 @@ export default function AdminCommunityAlerts() {
 
   const removeMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      adminCommunityAlertsService.removeAlert(id, reason),
+      ensureOk(adminCommunityAlertsService.removeAlert(id, reason), "remove_failed"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts"] });
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts-stats"] });
@@ -101,7 +121,8 @@ export default function AdminCommunityAlerts() {
   });
 
   const clearReviewMutation = useMutation({
-    mutationFn: (id: string) => adminCommunityAlertsService.clearUnderReview(id),
+    mutationFn: (id: string) =>
+      ensureOk(adminCommunityAlertsService.clearUnderReview(id), "clear_review_failed"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts"] });
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts-review"] });
@@ -114,7 +135,8 @@ export default function AdminCommunityAlerts() {
   });
 
   const endAlertMutation = useMutation({
-    mutationFn: (id: string) => adminCommunityAlertsService.endAlert(id),
+    mutationFn: (id: string) =>
+      ensureOk(adminCommunityAlertsService.endAlert(id), "end_failed"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts"] });
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts-stats"] });
@@ -126,7 +148,8 @@ export default function AdminCommunityAlerts() {
   });
 
   const addBlockedTermMutation = useMutation({
-    mutationFn: (term: string) => adminCommunityAlertsService.addBlockedTerm(term),
+    mutationFn: (term: string) =>
+      ensureOk(adminCommunityAlertsService.addBlockedTerm(term), "add_term_failed"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts-blocked-terms"] });
       toast.success("Termo bloqueado adicionado");
@@ -138,7 +161,8 @@ export default function AdminCommunityAlerts() {
   });
 
   const removeBlockedTermMutation = useMutation({
-    mutationFn: (termId: string) => adminCommunityAlertsService.removeBlockedTerm(termId),
+    mutationFn: (termId: string) =>
+      ensureOk(adminCommunityAlertsService.removeBlockedTerm(termId), "remove_term_failed"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts-blocked-terms"] });
       toast.success("Termo bloqueado removido");
@@ -150,7 +174,10 @@ export default function AdminCommunityAlerts() {
 
   const toggleBlockedTermMutation = useMutation({
     mutationFn: ({ termId, isActive }: { termId: string; isActive: boolean }) =>
-      adminCommunityAlertsService.toggleBlockedTerm(termId, isActive),
+      ensureOk(
+        adminCommunityAlertsService.toggleBlockedTerm(termId, isActive),
+        "toggle_term_failed",
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-alerts-blocked-terms"] });
       toast.success("Status do termo atualizado");
@@ -180,9 +207,19 @@ export default function AdminCommunityAlerts() {
         </p>
       </div>
 
-      <AdminCommunityAlertsStats stats={stats} />
+      {statsError ? (
+        <AlertsErrorState label="as estatisticas de alertas" onRetry={() => void refetchStats()} />
+      ) : (
+        <AdminCommunityAlertsStats stats={stats} />
+      )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(tab) => {
+          setActiveTab(tab);
+          setPage(1);
+        }}
+      >
         <TabsList>
           <TabsTrigger value="all">Todos os Alertas</TabsTrigger>
           <TabsTrigger value="review">
@@ -202,10 +239,22 @@ export default function AdminCommunityAlerts() {
             search={search}
             statusFilter={statusFilter}
             categoryFilter={categoryFilter}
-            onSearchChange={setSearch}
-            onStatusFilterChange={setStatusFilter}
-            onCategoryFilterChange={setCategoryFilter}
+            onSearchChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            onStatusFilterChange={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
+            onCategoryFilterChange={(value) => {
+              setCategoryFilter(value);
+              setPage(1);
+            }}
           />
+          {alertsError ? (
+            <AlertsErrorState label="os alertas" onRetry={() => void refetchAlerts()} />
+          ) : (
           <AdminCommunityAlertsTable
             alertsData={alertsData}
             isLoading={isLoading}
@@ -220,9 +269,13 @@ export default function AdminCommunityAlerts() {
               setShowRemoveDialog(true);
             }}
           />
+          )}
         </TabsContent>
 
         <TabsContent value="review" className="space-y-4">
+          {reviewError ? (
+            <AlertsErrorState label="a fila de revisao" onRetry={() => void refetchReview()} />
+          ) : (
           <AdminCommunityAlertsReviewList
             reviewAlerts={reviewAlerts}
             isClearingReview={clearReviewMutation.isPending}
@@ -232,16 +285,30 @@ export default function AdminCommunityAlerts() {
               setShowRemoveDialog(true);
             }}
           />
+          )}
         </TabsContent>
 
         <TabsContent value="analytics" className="space-y-4">
-          <AdminCommunityAlertsAnalytics
-            topReported={topReported}
-            categoryStats={categoryStats}
-          />
+          {topError || categoryError ? (
+            <AlertsErrorState
+              label="o analytics de alertas"
+              onRetry={() => {
+                void refetchTop();
+                void refetchCategory();
+              }}
+            />
+          ) : (
+            <AdminCommunityAlertsAnalytics
+              topReported={topReported}
+              categoryStats={categoryStats}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="blocked-terms" className="space-y-4">
+          {blockedError ? (
+            <AlertsErrorState label="os termos bloqueados" onRetry={() => void refetchBlocked()} />
+          ) : (
           <AdminCommunityAlertsBlockedTerms
             blockedTerms={blockedTerms}
             newBlockedTerm={newBlockedTerm}
@@ -257,6 +324,7 @@ export default function AdminCommunityAlerts() {
               toggleBlockedTermMutation.mutate({ termId, isActive })
             }
           />
+          )}
         </TabsContent>
       </Tabs>
 

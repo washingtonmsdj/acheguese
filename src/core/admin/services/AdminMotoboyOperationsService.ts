@@ -28,6 +28,22 @@ function resolveAdminCancellationTarget(currentState: RideState): RideState | nu
   );
 }
 
+/**
+ * Identidade provada da entrega alvo: id em branco nunca vira consulta nem
+ * mutacao, e o valor aparado e o unico usado nas chamadas e nas conferencias
+ * de retorno (sucesso de outra entrega nunca prova esta).
+ */
+function requireRideId(rideId: string): string {
+  if (typeof rideId !== "string" || rideId.trim() === "") {
+    throw new Error("Entrega nao identificada para operacao administrativa");
+  }
+  return rideId.trim();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object";
+}
+
 export class AdminMotoboyOperationsService {
   static canCancelOperational(status: string): boolean {
     return resolveAdminCancellationTarget(status as RideState) !== null;
@@ -58,11 +74,24 @@ export class AdminMotoboyOperationsService {
    * `cancelled_by_passenger`. O estado de destino e derivado das transicoes
    * realmente permitidas e a mutacao passa pelo mesmo owner atomico das
    * operacoes normais, incluindo auditoria e efeitos pos-transicao.
+   *
+   * Fail-closed: a linha de lifecycle precisa ser desta entrega e do modo
+   * motoboy (esta superficie nao cancela corrida de passageiro), e o sucesso
+   * so e afirmado quando a transicao devolve `success: true` estrito para o
+   * mesmo id e o estado de destino pedido. Qualquer retorno fora disso e
+   * erro, nunca "entrega encerrada".
    */
   static async cancelOperational(rideId: string, reason: string): Promise<void> {
-    const ride = await RideOperationalContextReadService.getLifecycle(rideId);
+    const targetRideId = requireRideId(rideId);
+    const ride = await RideOperationalContextReadService.getLifecycle(targetRideId);
     if (!ride?.status) {
       throw new Error("Entrega nao encontrada");
+    }
+    if (ride.id !== targetRideId) {
+      throw new Error("Entrega retornada nao corresponde a entrega solicitada");
+    }
+    if (ride.ride_mode !== "motoboy") {
+      throw new Error("Cancelamento operacional admin exige entrega motoboy");
     }
 
     const currentState = ride.status as RideState;
@@ -73,15 +102,32 @@ export class AdminMotoboyOperationsService {
       );
     }
 
-    const result = await RideOperationalService.transitionTo(
-      rideId,
+    const provenReason =
+      typeof reason === "string" && reason.trim() !== ""
+        ? reason.trim()
+        : "Cancelamento operacional";
+    const result: unknown = await RideOperationalService.transitionTo(
+      targetRideId,
       targetState,
       "system",
-      `Intervencao administrativa: ${reason || "Cancelamento operacional"}`,
+      `Intervencao administrativa: ${provenReason}`,
     );
 
-    if (!result.success) {
-      throw new Error(result.error || "Cancelamento operacional nao aplicado");
+    if (!isRecord(result) || result.success !== true) {
+      const detail =
+        isRecord(result) && typeof result.error === "string" && result.error.trim() !== ""
+          ? result.error
+          : "Cancelamento operacional nao aplicado";
+      throw new Error(detail);
+    }
+    if (
+      result.rideId !== targetRideId ||
+      result.toState !== targetState ||
+      result.newState !== targetState
+    ) {
+      throw new Error(
+        "Cancelamento operacional nao confirmado para a entrega solicitada",
+      );
     }
   }
 
@@ -89,17 +135,34 @@ export class AdminMotoboyOperationsService {
    * Reencaminha uma entrega pelo command admin atomico. A autoridade e
    * revalidada no broker; o banco libera o motorista, encerra ofertas pendentes,
    * restaura searching_driver e grava audit na mesma transacao.
+   *
+   * Fail-closed: o sucesso so e afirmado quando o broker devolve
+   * `success: true` estrito para o mesmo `ride_id`, saindo de um estado
+   * elegivel e chegando em `searching_driver` (contrato do command atomico).
+   * Sucesso de outra entrega ou sem prova de estado e erro, nunca
+   * "reencaminhado".
    */
   static async redispatch(rideId: string): Promise<void> {
-    const result = await MobilityRpcService.adminRedispatch(
-      rideId,
+    const targetRideId = requireRideId(rideId);
+    const result: unknown = await MobilityRpcService.adminRedispatch(
+      targetRideId,
       "Reencaminhamento manual pelo admin",
     );
 
-    if (result.success !== true) {
-      throw new Error(
-        `Redispatch nao aplicado${result.reason ? `: ${result.reason}` : ""}`,
-      );
+    if (!isRecord(result) || result.success !== true) {
+      const detail =
+        isRecord(result) && typeof result.reason === "string" && result.reason.trim() !== ""
+          ? `: ${result.reason}`
+          : "";
+      throw new Error(`Redispatch nao aplicado${detail}`);
+    }
+    if (
+      result.ride_id !== targetRideId ||
+      result.to_state !== RIDE_STATE.SEARCHING_DRIVER ||
+      (result.from_state !== RIDE_STATE.DRIVER_ASSIGNED &&
+        result.from_state !== RIDE_STATE.DRIVER_ACCEPTED)
+    ) {
+      throw new Error("Redispatch nao confirmado para a entrega solicitada");
     }
   }
 }

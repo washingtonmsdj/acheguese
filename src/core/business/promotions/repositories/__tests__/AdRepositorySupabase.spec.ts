@@ -10,6 +10,7 @@ type Builder<T> = PromiseLike<QueryPayload<T>> & {
   in: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
   order: ReturnType<typeof vi.fn>;
+  range: ReturnType<typeof vi.fn>;
   maybeSingle: ReturnType<typeof vi.fn>;
 };
 
@@ -33,6 +34,7 @@ const supabaseMocks = vi.hoisted(() => {
       in: vi.fn(() => builder),
       eq: vi.fn(() => builder),
       order: vi.fn(() => builder),
+      range: vi.fn(() => builder),
       maybeSingle: vi.fn(async () => maybeSinglePayload),
       then: (resolve: (value: QueryPayload<T>) => unknown, reject?: (reason: unknown) => unknown) =>
         Promise.resolve(payload).then(resolve, reject),

@@ -34,8 +34,10 @@ export function QuestionCard({ question, onReport }: QuestionCardProps) {
   const category = getRecommendationCategoryDetails(question.category);
 
   return (
-    <div className="px-4 py-4 border-b">
-      <div className="flex items-center gap-2 mb-3">
+    <div className="relative px-4 py-4 border-b">
+      {/* pr-11 reserva o canto do botão absolute de denúncia: sem isso ele
+          empilha fora do card (lista) e cobre o badge de categoria. */}
+      <div className="flex items-center gap-2 mb-3 pr-11">
         <Avatar className="h-9 w-9">
           <AvatarImage src={question.autor?.avatar_url} />
           <AvatarFallback>{question.autor?.name?.[0] || "?"}</AvatarFallback>

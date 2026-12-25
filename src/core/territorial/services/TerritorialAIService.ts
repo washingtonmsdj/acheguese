@@ -61,6 +61,63 @@ export interface TerritoryAIContentUpdateInput {
   events: TerritoryEvent[];
 }
 
+/** Edição parcial vinda do formulário admin (undefined = não editado). */
+export interface TerritoryContentEdit {
+  description?: string | null;
+  history?: string | null;
+  demographics?: Partial<TerritoryDemographics>;
+  events?: TerritoryEvent[];
+}
+
+function preserveText(
+  edited: string | null | undefined,
+  current: string | null | undefined,
+): string | null {
+  const trimmed = edited?.trim();
+  // Campo em branco preserva o conteúdo atual; nunca apaga texto real.
+  return trimmed ? trimmed : (current ?? null);
+}
+
+/**
+ * Merge da edição parcial sobre o conteúdo carregado.
+ *
+ * O broker faz upsert substituindo description/history/demographics/events
+ * inteiros, então o payload precisa ser completo e derivado do registro
+ * lido com sucesso: campo não editado (density, infrastructure, economy,
+ * população etc.) é preservado, e branco não apaga valor existente.
+ * Events é a exceção: a lista editada (inclusive vazia, via remoção
+ * explícita de cada evento) é a lista final.
+ */
+export function mergeTerritoryContentUpdate(
+  current: TerritoryAIContent | null | undefined,
+  edit: TerritoryContentEdit,
+): TerritoryAIContentUpdateInput {
+  const demographics: TerritoryDemographics = {
+    ...(current?.demographics ?? {}),
+  };
+  for (const [key, value] of Object.entries(edit.demographics ?? {})) {
+    if (value === undefined) continue;
+    if (
+      key === "main_characteristics" &&
+      Array.isArray(value) &&
+      value.length === 0 &&
+      (current?.demographics.main_characteristics?.length ?? 0) > 0
+    ) {
+      continue;
+    }
+    if (typeof value === "string" && !value.trim()) continue;
+    (demographics as Record<string, unknown>)[key] =
+      typeof value === "string" ? value.trim() : value;
+  }
+
+  return {
+    description: preserveText(edit.description, current?.description),
+    history: preserveText(edit.history, current?.history),
+    demographics,
+    events: edit.events ?? current?.events ?? [],
+  };
+}
+
 const TERRITORY_AI_FUNCTION = "territory-ai-content";
 const SERVICE_NAME = "TerritorialAIService";
 

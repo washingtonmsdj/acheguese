@@ -79,7 +79,7 @@ describe("erro != vazio/falso nas leituras publicas restantes (onda 24)", () => 
     mocks.from.mockReturnValue(mapQuery({ data: [], error: null }));
     await expect(
       businessMapQueryService.getBusinessesByBounds(BOUNDS),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ businesses: [], truncated: false });
   });
 
   it("mapa por bounds: bounds invalidos rejeitam em vez de mapa vazio", async () => {
@@ -94,7 +94,7 @@ describe("erro != vazio/falso nas leituras publicas restantes (onda 24)", () => 
       businessMapQueryService.getBusinessesByBounds(BOUNDS, {
         territoryFilter: { scope: "none" } as never,
       }),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ businesses: [], truncated: false });
     expect(mocks.from).not.toHaveBeenCalled();
   });
 });

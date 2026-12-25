@@ -22,6 +22,9 @@ interface AnswerFormProps {
   mentionSearch: string;
   mentionResults: AnswerMentionResult[];
   mentionError?: "erro" | "parcial" | null;
+  mentionSearching?: boolean;
+  mentionSearchError?: boolean;
+  onRetryMentionSearch?: () => void;
   selectedPro: string | null;
   selectedBiz: string | null;
   onAnswerTextChange: (text: string) => void;
@@ -39,6 +42,9 @@ export function AnswerForm({
   mentionSearch,
   mentionResults,
   mentionError = null,
+  mentionSearching = false,
+  mentionSearchError = false,
+  onRetryMentionSearch,
   selectedPro,
   selectedBiz,
   onAnswerTextChange,
@@ -59,12 +65,37 @@ export function AnswerForm({
             onChange={(e) => onMentionSearchChange(e.target.value)}
             className="h-8 text-xs"
           />
-          {mentionError && (
+          {/* Erro ≠ vazio (onda 317B): falha de busca tem estado próprio
+              com nova tentativa; vazio só após busca ok sem resultado. */}
+          {mentionError === "parcial" && !mentionSearchError && (
             <p role="alert" className="text-xs text-destructive">
-              {mentionError === "erro"
-                ? "Não foi possível buscar indicações agora. Tente de novo."
-                : "Parte das indicações pode estar faltando — busca parcialmente indisponível."}
+              Parte das indicações pode estar faltando — busca parcialmente indisponível.
             </p>
+          )}
+          {mentionSearchError ? (
+            <div className="flex items-center gap-2 text-xs text-destructive">
+              <span>Não foi possível buscar indicações agora.</span>
+              {onRetryMentionSearch && (
+                <button
+                  type="button"
+                  onClick={onRetryMentionSearch}
+                  className="font-medium underline"
+                >
+                  Tentar novamente
+                </button>
+              )}
+            </div>
+          ) : mentionSearching ? (
+            <p className="text-xs text-muted-foreground">
+              Buscando indicações…
+            </p>
+          ) : (
+            mentionSearch.trim().length >= 2 &&
+            mentionResults.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Nenhuma indicação encontrada para “{mentionSearch.trim()}”.
+              </p>
+            )
           )}
           {mentionResults.length > 0 && (
             <div className="max-h-32 overflow-y-auto space-y-1">

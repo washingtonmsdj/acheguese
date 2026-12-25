@@ -6,7 +6,55 @@
  * (pelo próprio dono, na Central) e conferido pela equipe. Preços ficam em centavos.
  */
 
+import type { GastronomyProfile } from "@/core/business/types/gastronomy";
 import { DEMO_MENU } from "./dev/demoMenu";
+
+/**
+ * Atributos declarados pelo lojista no motor (setup do Gestor), na forma do
+ * SSOT (`GastronomyProfile`): a ponte copia 1:1, sem segundo vocabulário.
+ * Ausência do objeto = nada declarado; `false` é default de formulário e
+ * nunca vira afirmação pública negativa na vitrine.
+ */
+export type PlaceAttributes = Pick<
+  GastronomyProfile,
+  | "cuisine_type"
+  | "cuisine_subtypes"
+  | "price_range"
+  | "dine_in_enabled"
+  | "accepts_reservations"
+  | "has_parking"
+  | "has_wifi"
+  | "has_accessibility"
+  | "has_kids_area"
+  | "has_live_music"
+  | "seating_capacity"
+>;
+
+/** Rótulos da vitrine para os atributos positivos declarados (mapa único). */
+const ATTRIBUTE_LABELS: ReadonlyArray<readonly [keyof PlaceAttributes, string]> = [
+  ["dine_in_enabled", "Atendimento no local"],
+  ["accepts_reservations", "Aceita reservas"],
+  ["has_parking", "Estacionamento"],
+  ["has_wifi", "Wi-Fi"],
+  ["has_accessibility", "Acessibilidade"],
+  ["has_kids_area", "Área kids"],
+  ["has_live_music", "Música ao vivo"],
+];
+
+/**
+ * Só o positivo declarado aparece: atributo `false`/ausente não gera rótulo
+ * (nem "sem Wi-Fi"). Capacidade só quando informada e maior que zero.
+ */
+export function placeAttributeLabels(attributes: PlaceAttributes): string[] {
+  const labels = ATTRIBUTE_LABELS.filter(([field]) => attributes[field] === true).map(
+    ([, label]) => label,
+  );
+  const capacity = attributes.seating_capacity;
+  if (typeof capacity === "number" && Number.isFinite(capacity) && capacity > 0) {
+    labels.push(`${Math.trunc(capacity)} lugares`);
+  }
+  return labels;
+}
 
 export type MenuOption = { id: string; name: string; priceCents: number };
 
@@ -44,6 +92,8 @@ export type PlaceMenu = {
   pickup: boolean;
   /** Formas de pagamento aceitas, como o estabelecimento informou. */
   payments: string[];
+  /** Atributos declarados no motor; ausente = lugar sem vínculo/sem declaração. */
+  attributes?: PlaceAttributes;
   /** Cardápio fictício de demonstração (só existe em desenvolvimento). */
   demo?: boolean;
 };

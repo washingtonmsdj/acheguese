@@ -3,7 +3,8 @@ export type MobilityServiceStatus =
   | "Cadastro incompleto"
   | "Aguardando aprovação"
   | "Ativo"
-  | "Suspenso";
+  | "Suspenso"
+  | "Status desconhecido";
 
 interface DriverDataLike {
   is_suspended?: boolean | null;
@@ -15,8 +16,21 @@ interface DriverDataLike {
   can_do_delivery?: boolean | null;
 }
 
-function hasCommonRegistrationData(driverData: DriverDataLike | null | undefined): boolean {
-  return Boolean(driverData?.license_number && driverData?.vehicle_plate && driverData?.vehicle_model);
+function hasText(value: unknown): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function hasCommonRegistrationData(driverData: DriverDataLike): boolean {
+  // Documento/veiculo so-espacos nao e fato: nao sustenta "Ativo".
+  return (
+    hasText(driverData.license_number) &&
+    hasText(driverData.vehicle_plate) &&
+    hasText(driverData.vehicle_model)
+  );
+}
+
+function isBooleanOrAbsent(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "boolean";
 }
 
 export function getMobilityServiceStatus(params: {
@@ -26,18 +40,36 @@ export function getMobilityServiceStatus(params: {
 }): MobilityServiceStatus {
   const { driverProfileId, driverData, service } = params;
 
-  if (!driverProfileId) return "Não cadastrado";
-  if (driverData?.is_suspended) return "Suspenso";
+  if (service !== "motorista" && service !== "motoboy") {
+    return "Status desconhecido";
+  }
+  if (!hasText(driverProfileId)) return "Não cadastrado";
+  // Perfil existe mas o registro nao foi comprovado (leitura ausente/erro):
+  // desconhecido, nunca "incompleto" nem "ativo" inventados.
+  if (!driverData || typeof driverData !== "object" || Array.isArray(driverData)) {
+    return "Status desconhecido";
+  }
+  if (
+    !isBooleanOrAbsent(driverData.is_suspended) ||
+    !isBooleanOrAbsent(driverData.is_verified) ||
+    !isBooleanOrAbsent(driverData.can_do_rides) ||
+    !isBooleanOrAbsent(driverData.can_do_delivery)
+  ) {
+    return "Status desconhecido";
+  }
+
+  if (driverData.is_suspended === true) return "Suspenso";
+
+  // Capacidade desligada para o servico e "nao cadastrado" nele, mesmo com
+  // documentos incompletos (completar documento nao habilita o servico).
+  if (service === "motorista" && driverData.can_do_rides === false) {
+    return "Não cadastrado";
+  }
+  if (service === "motoboy" && driverData.can_do_delivery !== true) {
+    return "Não cadastrado";
+  }
+
   if (!hasCommonRegistrationData(driverData)) return "Cadastro incompleto";
-
-  if (service === "motorista" && driverData?.can_do_rides === false) {
-    return "Não cadastrado";
-  }
-
-  if (service === "motoboy" && driverData?.can_do_delivery !== true) {
-    return "Não cadastrado";
-  }
-
-  if (driverData?.is_verified === true) return "Ativo";
+  if (driverData.is_verified === true) return "Ativo";
   return "Aguardando aprovação";
 }

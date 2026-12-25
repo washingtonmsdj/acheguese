@@ -98,7 +98,7 @@ export default function WorkOpportunityDetailPage() {
   const [feedbackSaving, setFeedbackSaving] = useState<OpportunityFeedbackAnswer | null>(null);
   const [feedbackDone, setFeedbackDone] = useState<OpportunityFeedbackAnswer | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["work-opportunity-detail", id],
     queryFn: async () => (id ? workOpportunitiesService.getPublicOpportunityDetail(id) : null),
     enabled: Boolean(id),
@@ -196,6 +196,43 @@ export default function WorkOpportunityDetailPage() {
     );
   }
 
+  // Erro != nao-encontrado (onda 288B): falha de carga nao afirma que a
+  // oportunidade nao existe; oferece retry. Com detalhe anterior em
+  // cache, mantem a pagina e avisa (stale) em vez de apagar.
+  if (isError && !data) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-6 sm:py-8">
+        <Card className="mx-auto max-w-2xl border-destructive/40">
+          <CardContent className="space-y-4 py-10 text-center">
+            <p className="text-sm font-semibold text-foreground">
+              Não foi possível carregar a oportunidade
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Isso não significa que ela não exista. Verifique sua conexão e
+              tente de novo.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                type="button"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                Tentar novamente
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate("/oportunidades")}
+              >
+                Voltar para oportunidades
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (!data) {
     return (
       <div className="min-h-screen bg-background px-4 py-6 sm:py-8">
@@ -216,6 +253,27 @@ export default function WorkOpportunityDetailPage() {
           <ArrowLeft className="h-4 w-4" />
           Voltar
         </Button>
+
+        {isError ? (
+          <div
+            role="alert"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground"
+          >
+            <span>
+              Não foi possível atualizar a oportunidade. Mostrando o último
+              detalhe carregado.
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        ) : null}
 
         <Card className="mb-4 border-primary/20 bg-primary/5 sm:mb-5">
           <CardHeader className="pb-4">

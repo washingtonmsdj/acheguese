@@ -1,5 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
-import { TrendingUp, Eye, Users, MessageSquare, Share2, MapPin } from "lucide-react";
+import { FileText, CalendarClock } from "lucide-react";
 import type { DashboardChannelView, DashboardPublicationView } from "../../types/agentDashboardViewModels";
 
 interface DashboardAnalyticsProps {
@@ -7,111 +7,83 @@ interface DashboardAnalyticsProps {
   publications: DashboardPublicationView[];
 }
 
-export function DashboardAnalytics({ channel, publications }: DashboardAnalyticsProps) {
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Sem fonte de visualizacoes/alcance/engajamento no cliente: exibe somente
+ * agregados reais das publicacoes carregadas (contagem, janela de 30 dias
+ * por created_at e mais recentes). Nada de zeros ou percentuais inventados.
+ */
+export function DashboardAnalytics({ publications }: DashboardAnalyticsProps) {
+  const cutoff = Date.now() - THIRTY_DAYS_MS;
+  const lastThirtyDays = publications.filter(
+    (pub) => new Date(pub.created_at).getTime() >= cutoff,
+  ).length;
+  const recent = publications
+    .slice()
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 5);
+
   return (
     <div className="space-y-6">
-      
-      {/* Header */}
       <div>
         <h2 className="text-2xl font-bold text-foreground">Analytics</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Métricas e insights do canal
+        <p className="mt-1 text-sm text-muted-foreground">
+          Métricas calculadas das publicações carregadas. Visualizações, alcance e
+          engajamento ainda não têm fonte de dados e não são exibidos.
         </p>
       </div>
 
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Visualizações Totais</CardDescription>
-            <CardTitle className="text-3xl">0</CardTitle>
+            <CardDescription>Publicações carregadas (máx. 50)</CardDescription>
+            <CardTitle className="text-3xl">{publications.length}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Eye className="h-4 w-4" />
-              <span>Últimos 30 dias</span>
+              <FileText className="h-4 w-4" />
+              <span>Publicadas no canal</span>
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Alcance Territorial</CardDescription>
-            <CardTitle className="text-3xl">0</CardTitle>
+            <CardDescription>Publicadas nos últimos 30 dias</CardDescription>
+            <CardTitle className="text-3xl">{lastThirtyDays}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <MapPin className="h-4 w-4" />
-              <span>Pessoas alcançadas</span>
+              <CalendarClock className="h-4 w-4" />
+              <span>Por data de publicação</span>
             </div>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription>Engajamento</CardDescription>
-            <CardTitle className="text-3xl">0%</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <TrendingUp className="h-4 w-4" />
-              <span>Taxa de interação</span>
-            </div>
-          </CardContent>
-        </Card>
-
       </div>
 
-      {/* Charts Placeholder */}
       <Card>
         <CardHeader>
-          <CardTitle>Desempenho ao Longo do Tempo</CardTitle>
-          <CardDescription>Visualizações e engajamento nos últimos 30 dias</CardDescription>
+          <CardTitle>Publicações Mais Recentes</CardTitle>
+          <CardDescription>Ordenadas por data de publicação</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-64 flex items-center justify-center bg-muted/30 rounded-lg border-2 border-dashed border-muted-foreground/20">
-            <div className="text-center space-y-2">
-              <TrendingUp className="h-12 w-12 mx-auto text-muted-foreground/50" />
-              <p className="text-sm text-muted-foreground">Gráfico de analytics em desenvolvimento</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Top Publications */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Publicações Mais Populares</CardTitle>
-          <CardDescription>Top 5 publicações por visualizações</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {publications.length === 0 ? (
+          {recent.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
               Nenhuma publicação ainda
             </div>
           ) : (
             <div className="space-y-4">
-              {publications.slice(0, 5).map((pub, index) => (
+              {recent.map((pub, index) => (
                 <div key={pub.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+                  <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                     {index + 1}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">{pub.title}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">{pub.title || "Sem título"}</p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(pub.created_at).toLocaleDateString('pt-BR')}
+                      {new Date(pub.created_at).toLocaleDateString("pt-BR")}
                     </p>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground sm:ml-auto">
-                    <div className="flex items-center gap-1">
-                      <Eye className="h-3 w-3" />
-                      <span>0</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <MessageSquare className="h-3 w-3" />
-                      <span>0</span>
-                    </div>
                   </div>
                 </div>
               ))}
@@ -119,7 +91,6 @@ export function DashboardAnalytics({ channel, publications }: DashboardAnalytics
           )}
         </CardContent>
       </Card>
-
     </div>
   );
 }

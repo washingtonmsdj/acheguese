@@ -77,7 +77,7 @@ describe("MVP Business public flow", () => {
 
   it("labels category-similar businesses as related, not geographically near", () => {
     expect(detailPage).toContain("BusinessService.getSimilarBusinesses(");
-    expect(detailPage).toContain("setNearbyBusinesses(mapped)");
+    expect(detailPage).toContain("setNearbyState({ ownerBusinessId, items: mapped })");
     expect(detailPage).toContain("nearbyBusinesses={displayNearbyBusinesses}");
     expect(territoryBusinessDetail).toContain("Empresas relacionadas");
     expect(territoryBusinessDetail).not.toContain("Empresas proximas");

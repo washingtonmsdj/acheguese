@@ -41,7 +41,7 @@ function getFieldsForStep(step: number): (keyof CreateAlertFormData)[] {
     case 1:
       return ["category"];
     case 2:
-      return ["location_id", "location_reference"];
+      return ["location_id"];
     case 3:
       return ["seen_personally", "started_at_approx", "is_happening_now", "still_risky"];
     case 4:
@@ -91,7 +91,6 @@ export function CreateAlertModal({
     resolver: zodResolver(createAlertSchema),
     defaultValues: {
       location_id: locationId ?? "",
-      location_reference: "",
       seen_personally: false,
       is_happening_now: false,
       still_risky: false,
@@ -102,7 +101,6 @@ export function CreateAlertModal({
     reset({
       category: undefined,
       location_id: locationId ?? "",
-      location_reference: "",
       description: "",
       started_at_approx: undefined,
       seen_personally: false,
@@ -360,30 +358,6 @@ function StepLocation({ control, errors, city, neighborhood, locationId }: StepL
         <p className="text-xs text-territory-error">{errors.location_id.message}</p>
       ) : null}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="location_reference" className="text-territory-ink">
-          Referência aproximada{" "}
-          <span className="font-normal text-territory-muted">(opcional)</span>
-        </Label>
-        <Controller
-          name="location_reference"
-          control={control}
-          render={({ field }) => (
-            <input
-              {...field}
-              id="location_reference"
-              className="w-full rounded-xl border border-territory-border bg-territory-surface px-3 py-2 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/15"
-              placeholder="Ex.: próximo ao parque, na praça central, perto do mercado"
-              maxLength={120}
-            />
-          )}
-        />
-        {errors.location_reference ? (
-          <p className="text-xs text-territory-error">
-            {errors.location_reference.message}
-          </p>
-        ) : null}
-      </div>
     </div>
   );
 }

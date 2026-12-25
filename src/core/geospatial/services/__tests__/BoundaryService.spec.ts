@@ -365,4 +365,38 @@ describe("BoundaryService", () => {
     expect(result.rings).toEqual([]);
     expect(result.center).toEqual([-12.9714, -38.5124]);
   });
+
+  it("propaga erro de leitura em vez de fingir contorno vazio com centro fallback (onda 284B)", async () => {
+    const failingRepository = {
+      findById: vi.fn(async () => {
+        throw new Error("leitura falhou");
+      }),
+      findByPath: vi.fn(),
+      findBySlugWithinParent: vi.fn(),
+      findAncestors: vi.fn(),
+      findDescendants: vi.fn(),
+      findChildren: vi.fn(),
+      findAll: vi.fn(async () => {
+        throw new Error("leitura falhou");
+      }),
+    } as unknown as ILocationRepository;
+
+    const service = new BoundaryServiceClass({
+      locationRepository: failingRepository,
+      supabaseClient: createSupabaseStub() as unknown as BoundaryServiceDeps["supabaseClient"],
+      customBoundariesEnabled: false,
+    });
+
+    await expect(
+      service.getCityBounds({ city: "Salvador", state: "BA" }),
+    ).rejects.toThrow("leitura falhou");
+    await expect(
+      service.getNeighborhoodBounds({
+        neighborhood: "Pituba",
+        city: "Salvador",
+        state: "BA",
+        locationId: "district-pituba",
+      }),
+    ).rejects.toThrow("leitura falhou");
+  });
 });

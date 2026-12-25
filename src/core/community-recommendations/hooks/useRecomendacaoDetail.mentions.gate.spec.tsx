@@ -37,7 +37,7 @@ vi.mock(
   () => ({
     CommunityQAService: {
       getQuestionById: vi.fn().mockResolvedValue(null),
-      getAnswersByQuestionId: vi.fn().mockResolvedValue([]),
+      getAnswersByQuestionId: vi.fn().mockResolvedValue({ items: [], hasMore: false }),
       searchMentions: vi.fn(),
     },
   }),

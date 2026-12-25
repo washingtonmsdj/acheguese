@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { PRODUCT_MODULE_REGISTRY } from "../../src/app/config/productModuleRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "../../src/shared/config/productModuleRegistry";
 
 const PAUSE_MIGRATION = "20261005225000_pause_safety_rpc_client_grants.sql";
 

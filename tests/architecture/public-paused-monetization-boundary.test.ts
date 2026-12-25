@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 describe("public paused monetization boundary", () => {
   const launchScope = readFileSync("src/app/config/launchScope.ts", "utf8");
   const productRegistry = readFileSync(
-    "src/app/config/productModuleRegistry.ts",
+    "src/shared/config/productModuleRegistry.ts",
     "utf8",
   );
   const jobsSalaryStep = readFileSync(

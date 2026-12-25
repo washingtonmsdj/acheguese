@@ -10,7 +10,6 @@ const groupsService = read(
 const surface = read(
   "src/core/community-feed/components/CommunityOverviewSurface.tsx",
 );
-const favorites = read("src/core/community-groups/hooks/useFavoriteGroups.ts");
 const gruposPage = read("src/core/community-groups/pages/GruposPage.tsx");
 const infoPanel = read(
   "src/core/community-groups/pages/GrupoDetailInfoPanel.tsx",
@@ -55,12 +54,6 @@ describe("contadores de grupo: fiação das barreiras (onda 8)", () => {
     expect(surface).not.toContain("return group.members_count;");
   });
 
-  it("favoritos não usa || 0 (negativo passava)", () => {
-    expect(favorites).toContain(
-      "members: String(sanitizePostCount(group.members_count)),",
-    );
-    expect(favorites).not.toContain("group.members_count || 0");
-  });
 
   it("GruposPage saneia o mapa da lista (sem ?? 0 cru)", () => {
     expect(gruposPage).toContain(

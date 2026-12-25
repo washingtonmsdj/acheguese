@@ -1,6 +1,6 @@
 # Empresas — módulo de produto
 
-**Lifecycle do domínio:** consultar `src/app/config/productModuleRegistry.ts`.  
+**Lifecycle do domínio:** consultar `src/shared/config/productModuleRegistry.ts`.  
 **Owner da interface:** `src/modules/business/`.  
 **Owner de domínio e persistência:** `src/core/business/`.  
 **Critérios e gates:** [`VALIDATION.md`](./VALIDATION.md).  

@@ -11,6 +11,7 @@ vi.mock("./postDraftCrypto", () => ({
 
 import {
   loadPostDraft,
+  resolveDraftAutosaveAction,
   savePostDraft,
   type PostDraftPayload,
 } from "./postDraft";
@@ -105,5 +106,28 @@ describe("post draft snapshot cast audit", () => {
     const loaded = await loadPostDraft(PROFILE_ID);
     expect(loaded?.genericDescription).toBe(payload.genericDescription);
     expect(loaded).not.toHaveProperty("injected");
+  });
+});
+
+describe("draft autosave action (onda 319B)", () => {
+  it("conteúdo presente salva", () => {
+    expect(
+      resolveDraftAutosaveAction({ meaningful: true, hadMeaningful: false }),
+    ).toBe("save");
+    expect(
+      resolveDraftAutosaveAction({ meaningful: true, hadMeaningful: true }),
+    ).toBe("save");
+  });
+
+  it("apagar tudo depois de ter conteúdo limpa o rascunho guardado", () => {
+    expect(
+      resolveDraftAutosaveAction({ meaningful: false, hadMeaningful: true }),
+    ).toBe("clear");
+  });
+
+  it("composer que abre vazio preserva o rascunho para restauração", () => {
+    expect(
+      resolveDraftAutosaveAction({ meaningful: false, hadMeaningful: false }),
+    ).toBe("none");
   });
 });

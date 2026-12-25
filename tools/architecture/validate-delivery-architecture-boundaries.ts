@@ -19,12 +19,15 @@ const FORBIDDEN_IMPORT_PATTERNS = [
 ];
 
 const ALLOWED_VERTICAL_HOME = path.join("src", "modules", "mobility", "delivery");
+// Owner canonico pos-legados: core/mobility/delivery (order/logistics/
+// services); modules/mobility/delivery e so superficie pausada.
+const CORE_DELIVERY_HOME = path.join("src", "core", "mobility", "delivery");
 const REQUIRED_DELIVERY_SUBDOMAINS = [
-  path.join(ALLOWED_VERTICAL_HOME, "order"),
-  path.join(ALLOWED_VERTICAL_HOME, "logistics"),
+  path.join(CORE_DELIVERY_HOME, "order"),
+  path.join(CORE_DELIVERY_HOME, "logistics"),
 ];
 const DELIVERY_SERVICE_PATH = path.join(
-  ALLOWED_VERTICAL_HOME,
+  CORE_DELIVERY_HOME,
   "services",
   "OrderDeliverySSOTService.ts",
 );

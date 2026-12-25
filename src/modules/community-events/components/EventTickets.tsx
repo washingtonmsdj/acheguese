@@ -151,7 +151,9 @@ export function EventTickets({
                   ) : (
                     <div className="flex items-baseline gap-2">
                       <span className="text-3xl font-bold text-foreground">
-                        {formatBrl(ticket.price)}
+                        {Number.isFinite(ticket.price) && ticket.price > 0
+                          ? formatBrl(ticket.price)
+                          : 'Preco nao informado'}
                       </span>
                     </div>
                   )}

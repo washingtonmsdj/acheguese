@@ -4,7 +4,7 @@ Este arquivo é apenas o resumo de execução. O SSOT operacional é `EXECUCAO_M
 
 ## Escopo vigente
 
-**Domínio ativo:** Business / Empresas.
+**Domínios ativos:** Business / Empresas, Gastronomia, Serviços e Eventos (decisão do dono de 2026-12-13).
 
 **Capabilities horizontais ativas:** Mapa, Perto de mim, Busca, Mensagens, Notificações, Auth, Perfis/Conta, Território, Localização e Central.
 

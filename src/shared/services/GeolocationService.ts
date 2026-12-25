@@ -71,14 +71,56 @@ export function isGeolocationPermissionDeniedError(error: unknown): boolean {
   );
 }
 
-function hasValidCoordinates(coords: Pick<GeolocationCoords, "latitude" | "longitude">): boolean {
+/**
+ * Coordenada só é posição provada se for número finito em WGS84 e não
+ * for a sentinela 0,0 (oceano, padrão de payload ausente/coagido).
+ * Sem coerção: string/null/boolean nunca viram coordenada.
+ */
+function hasValidCoordinates(
+  coords: { latitude?: unknown; longitude?: unknown } | null | undefined,
+): boolean {
+  if (!coords || typeof coords !== "object") return false;
+  const { latitude, longitude } = coords;
   return (
-    Number.isFinite(coords.latitude) &&
-    Number.isFinite(coords.longitude) &&
-    coords.latitude >= -90 &&
-    coords.latitude <= 90 &&
-    coords.longitude >= -180 &&
-    coords.longitude <= 180
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180 &&
+    !(latitude === 0 && longitude === 0)
+  );
+}
+
+function isFiniteOrNull(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+/** Coords completas provadas: coordenada WGS84 + accuracy/timestamp sãos. */
+function hasValidCoords(coords: unknown): coords is GeolocationCoords {
+  if (!coords || typeof coords !== "object") return false;
+  const c = coords as Record<string, unknown>;
+  return (
+    hasValidCoordinates(c) &&
+    typeof c.accuracy === "number" &&
+    Number.isFinite(c.accuracy) &&
+    c.accuracy >= 0 &&
+    typeof c.timestamp === "number" &&
+    Number.isFinite(c.timestamp) &&
+    c.timestamp >= 0 &&
+    isFiniteOrNull(c.altitude) &&
+    isFiniteOrNull(c.altitudeAccuracy) &&
+    (c.altitudeAccuracy === null ||
+      (typeof c.altitudeAccuracy === "number" && c.altitudeAccuracy >= 0)) &&
+    (c.heading === null ||
+      (typeof c.heading === "number" &&
+        Number.isFinite(c.heading) &&
+        c.heading >= 0 &&
+        c.heading < 360)) &&
+    (c.speed === null ||
+      (typeof c.speed === "number" && Number.isFinite(c.speed) && c.speed >= 0))
   );
 }
 
@@ -125,17 +167,27 @@ class GeolocationServiceClass {
     );
   }
 
-  private positionToCoords(position: GeolocationPosition): GeolocationCoords {
-    return {
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-      accuracy: position.coords.accuracy,
-      altitude: position.coords.altitude,
-      altitudeAccuracy: position.coords.altitudeAccuracy,
-      heading: position.coords.heading,
-      speed: position.coords.speed,
-      timestamp: position.timestamp || Date.now(),
+  private positionToCoords(
+    position: GeolocationPosition,
+  ): GeolocationCoords | null {
+    const raw = position?.coords;
+    if (!raw) return null;
+    const coords: GeolocationCoords = {
+      latitude: raw.latitude,
+      longitude: raw.longitude,
+      accuracy: raw.accuracy,
+      altitude: raw.altitude ?? null,
+      altitudeAccuracy: raw.altitudeAccuracy ?? null,
+      heading: raw.heading ?? null,
+      speed: raw.speed ?? null,
+      timestamp:
+        typeof position.timestamp === "number" &&
+        Number.isFinite(position.timestamp) &&
+        position.timestamp > 0
+          ? position.timestamp
+          : Date.now(),
     };
+    return hasValidCoords(coords) ? coords : null;
   }
 
   getCachedLocation(): GeolocationResult | null {
@@ -147,33 +199,49 @@ class GeolocationServiceClass {
         result?: GeolocationResult;
         timestamp?: number;
       };
-      const result = data.result;
-      const timestamp = data.timestamp;
+      const result = data?.result;
+      const timestamp = data?.timestamp;
 
       if (
         !result ||
-        !hasValidCoordinates(result.coords) ||
-        !Number.isFinite(result.coords.accuracy) ||
+        !hasValidCoords(result.coords) ||
+        (result.source !== "gps" &&
+          result.source !== "ip" &&
+          result.source !== "cache") ||
+        typeof timestamp !== "number" ||
         !Number.isFinite(timestamp)
       ) {
         localStorage.removeItem(GEOLOCATION_RUNTIME.cacheKey);
         return null;
       }
 
-      const ageMs = Date.now() - Number(timestamp);
+      const ageMs = Date.now() - timestamp;
       if (ageMs < 0 || ageMs > GEOLOCATION_RUNTIME.cacheTtlMs) {
         localStorage.removeItem(GEOLOCATION_RUNTIME.cacheKey);
         return null;
       }
 
-      return { ...result, source: "cache" };
+      // isHighAccuracy gravado não é prova: recalcula da accuracy.
+      return {
+        coords: result.coords,
+        source: "cache",
+        isHighAccuracy:
+          result.coords.accuracy <
+          GEOLOCATION_RUNTIME.highAccuracyThresholdMeters,
+      };
     } catch {
+      // Cache ilegível/envenenado não fica para a próxima leitura.
+      try {
+        localStorage.removeItem(GEOLOCATION_RUNTIME.cacheKey);
+      } catch {
+        // storage indisponível: nada a limpar
+      }
       return null;
     }
   }
 
   private setCachedLocation(result: GeolocationResult): void {
-    if (!hasValidCoordinates(result.coords)) return;
+    if (!hasValidCoords(result.coords)) return;
     try {
       localStorage.setItem(
         GEOLOCATION_RUNTIME.cacheKey,
@@ -190,7 +258,7 @@ class GeolocationServiceClass {
     maxAge: number,
   ): Promise<GeolocationCoords> {
     return new Promise((resolve, reject) => {
-      if (!("geolocation" in navigator)) {
+      if (typeof navigator.geolocation?.getCurrentPosition !== "function") {
         reject(this.createGeolocationError("NOT_SUPPORTED", "Geolocation is not supported"));
         return;
       }
@@ -207,7 +275,17 @@ class GeolocationServiceClass {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           window.clearTimeout(safetyTimer);
-          resolve(this.positionToCoords(position));
+          const coords = this.positionToCoords(position);
+          if (!coords) {
+            reject(
+              this.createGeolocationError(
+                "POSITION_UNAVAILABLE",
+                "Browser returned an unproven position.",
+              ),
+            );
+            return;
+          }
+          resolve(coords);
         },
         (error) => {
           window.clearTimeout(safetyTimer);
@@ -315,9 +393,13 @@ class GeolocationServiceClass {
       if (!response.ok || !response.data) throw new Error("IP geolocation failed");
 
       const data = response.data;
-      const latitude = Number(data.latitude);
-      const longitude = Number(data.longitude);
-      if (!hasValidCoordinates({ latitude, longitude })) {
+      // Sem Number(): null/"" virariam 0 e string viraria coordenada.
+      const { latitude, longitude } = data;
+      if (
+        typeof latitude !== "number" ||
+        typeof longitude !== "number" ||
+        !hasValidCoordinates({ latitude, longitude })
+      ) {
         throw new Error("Invalid IP geolocation payload");
       }
 
@@ -366,7 +448,7 @@ class GeolocationServiceClass {
     this.abortController = new AbortController();
 
     try {
-      if (!("geolocation" in navigator)) {
+      if (typeof navigator.geolocation?.getCurrentPosition !== "function") {
         throw this.createGeolocationError(
           "NOT_SUPPORTED",
           "Geolocation is not supported in this browser.",
@@ -404,7 +486,7 @@ class GeolocationServiceClass {
         if (coords) source = "ip";
       }
 
-      if (!coords) {
+      if (!coords || !hasValidCoords(coords)) {
         throw this.createGeolocationError("POSITION_UNAVAILABLE", "Could not determine location.");
       }
 
@@ -427,7 +509,7 @@ class GeolocationServiceClass {
     onError?: (error: unknown) => void,
     options: GeolocationWatchOptions = {},
   ): number | null {
-    if (!("geolocation" in navigator)) {
+    if (typeof navigator.geolocation?.watchPosition !== "function") {
       onError?.(this.createGeolocationError("NOT_SUPPORTED", "Geolocation is not supported"));
       return null;
     }
@@ -435,6 +517,15 @@ class GeolocationServiceClass {
     return navigator.geolocation.watchPosition(
       (position) => {
         const coords = this.positionToCoords(position);
+        if (!coords) {
+          onError?.(
+            this.createGeolocationError(
+              "POSITION_UNAVAILABLE",
+              "Browser returned an unproven position.",
+            ),
+          );
+          return;
+        }
         const result: GeolocationResult = {
           coords,
           source: "gps",
@@ -454,7 +545,11 @@ class GeolocationServiceClass {
   }
 
   clearWatch(watchId: number | null): void {
-    if (watchId == null || !("geolocation" in navigator)) return;
+    if (
+      watchId == null ||
+      typeof navigator.geolocation?.clearWatch !== "function"
+    )
+      return;
     navigator.geolocation.clearWatch(watchId);
   }
 

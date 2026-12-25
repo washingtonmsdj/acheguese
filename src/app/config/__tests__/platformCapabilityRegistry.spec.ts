@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   PLATFORM_CAPABILITY_REGISTRY,
   type PlatformCapabilityKey,
-} from "../platformCapabilityRegistry";
+} from "@/shared/config/platformCapabilityRegistry";
 import {
   getActivePlatformCapabilities,
   isPlatformCapabilityEnabled,
-} from "../lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 
 describe("platformCapabilityRegistry", () => {
   it("keeps certified MVP horizontal platform capabilities active", () => {

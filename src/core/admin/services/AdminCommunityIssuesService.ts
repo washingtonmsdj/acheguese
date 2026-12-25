@@ -144,20 +144,6 @@ export interface IssueFilters {
   limit?: number;
 }
 
-const EMPTY_STATS: IssueStats = {
-  total: 0,
-  aberto: 0,
-  em_analise: 0,
-  em_andamento: 0,
-  resolvido: 0,
-  rejeitado: 0,
-  underReview: 0,
-  totalReports: 0,
-  totalSupports: 0,
-  avgSupportsPerIssue: 0,
-  categories: {} as Record<IssueCategory, number>,
-};
-
 function mapIssueRow(row: CommunityIssueRow): CommunityIssue {
   return {
     id: row.id,
@@ -239,7 +225,8 @@ class AdminCommunityIssuesServiceClass {
       };
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getStats", error);
-      return { ...EMPTY_STATS };
+      // Erro nao e estatistica zerada: propaga p/ pagina mostrar erro+retry.
+      throw error;
     }
   }
 
@@ -312,37 +299,45 @@ class AdminCommunityIssuesServiceClass {
       };
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getAllIssues", error);
-      return { data: [], total: 0, page: 1, totalPages: 0 };
+      throw error;
     }
   }
 
   async getIssuesUnderReview(): Promise<IssueWithDetails[]> {
     try {
-      const { data, error } = await db
-        .from<CommunityIssueWithRelationsRow>(this.tableName)
-        .select(
-          `
-          *,
-          author_profile:profiles!community_issues_author_profile_id_fkey(
-            display_name,
-            avatar_url
+      // Fila completa, sem teto silencioso: pagina com range ate
+      // esgotar (o selo da aba mostra o total exato das stats; a
+      // lista nao pode parar no 100o item sem aviso).
+      const rows: CommunityIssueWithRelationsRow[] = [];
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await db
+          .from<CommunityIssueWithRelationsRow>(this.tableName)
+          .select(
+            `
+            *,
+            author_profile:profiles!community_issues_author_profile_id_fkey(
+              display_name,
+              avatar_url
+            )
+            `,
           )
-          `,
-        )
-        .eq("under_review", true)
-        .order("report_count", { ascending: false })
-        .limit(100);
-
-      if (error) throw error;
-
-      const rows = data ?? [];
+          .eq("under_review", true)
+          .order("report_count", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        const pageRows = data ?? [];
+        rows.push(...pageRows);
+        if (pageRows.length < PAGE) break;
+      }
       const reportsByIssue = await this.getReportsForIssues(rows.map((issue) => issue.id));
       return rows.map((issue) =>
         mapIssueWithDetailsRow(issue, reportsByIssue.get(issue.id) ?? []),
       );
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getIssuesUnderReview", error);
-      return [];
+      throw error;
     }
   }
 
@@ -354,7 +349,7 @@ class AdminCommunityIssuesServiceClass {
       return reports.get(issueId) ?? [];
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getIssueReports", error);
-      return [];
+      throw error;
     }
   }
 
@@ -385,7 +380,7 @@ class AdminCommunityIssuesServiceClass {
       return (data ?? []) as CommunityIssueAuditRow[];
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getAuditLog", error);
-      return [];
+      throw error;
     }
   }
 
@@ -411,7 +406,7 @@ class AdminCommunityIssuesServiceClass {
       return (data ?? []).map((issue) => mapIssueWithDetailsRow(issue));
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getTopSupportedIssues", error);
-      return [];
+      throw error;
     }
   }
 
@@ -442,7 +437,7 @@ class AdminCommunityIssuesServiceClass {
       );
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getTopReportedIssues", error);
-      return [];
+      throw error;
     }
   }
 
@@ -452,7 +447,7 @@ class AdminCommunityIssuesServiceClass {
       return (aggregate.categories ?? {}) as Record<IssueCategory, number>;
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getStatsByCategory", error);
-      return {} as Record<IssueCategory, number>;
+      throw error;
     }
   }
 
@@ -468,7 +463,7 @@ class AdminCommunityIssuesServiceClass {
       };
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getStatsByStatus", error);
-      return {} as Record<IssueStatus, number>;
+      throw error;
     }
   }
 
@@ -484,7 +479,7 @@ class AdminCommunityIssuesServiceClass {
       };
     } catch (error) {
       logger.error("AdminCommunityIssuesService.getResolutionRate", error);
-      return { total: 0, resolved: 0, rate: 0 };
+      throw error;
     }
   }
 
@@ -498,30 +493,40 @@ class AdminCommunityIssuesServiceClass {
     issueIds: string[],
   ): Promise<Map<string, NonNullable<IssueWithDetails["reports"]>>> {
     const result = new Map<string, NonNullable<IssueWithDetails["reports"]>>();
-    const uniqueIssueIds = [...new Set(issueIds)].slice(0, 100);
+    const uniqueIssueIds = [...new Set(issueIds)];
     if (uniqueIssueIds.length === 0) return result;
 
-    const { data, error } = await db
-      .from<CommunityIssueReportWithRelationsRow>(this.reportsTable)
-      .select(
-        `
-        *,
-        reporter_profile:profiles!community_issue_reports_profile_id_fkey(
-          display_name
-        )
-        `,
-      )
-      .in("issue_id", uniqueIssueIds)
-      .order("created_at", { ascending: false })
-      .limit(2000);
-
-    if (error) throw error;
-
-    for (const row of data ?? []) {
-      const reports = result.get(row.issue_id) ?? [];
-      if (reports.length >= 100) continue;
-      reports.push(mapIssueReportRow(row));
-      result.set(row.issue_id, reports);
+    // Sem teto silencioso (antes: 100 issues, 2000 denuncias no
+    // total, 100 por issue): lotes de ids, cada um paginado com
+    // range ate esgotar. Erro em qualquer pagina propaga.
+    const ID_BATCH = 100;
+    const PAGE = 1000;
+    for (let i = 0; i < uniqueIssueIds.length; i += ID_BATCH) {
+      const batch = uniqueIssueIds.slice(i, i + ID_BATCH);
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await db
+          .from<CommunityIssueReportWithRelationsRow>(this.reportsTable)
+          .select(
+            `
+            *,
+            reporter_profile:profiles!community_issue_reports_profile_id_fkey(
+              display_name
+            )
+            `,
+          )
+          .in("issue_id", batch)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        const pageRows = data ?? [];
+        for (const row of pageRows) {
+          const reports = result.get(row.issue_id) ?? [];
+          reports.push(mapIssueReportRow(row));
+          result.set(row.issue_id, reports);
+        }
+        if (pageRows.length < PAGE) break;
+      }
     }
 
     return result;

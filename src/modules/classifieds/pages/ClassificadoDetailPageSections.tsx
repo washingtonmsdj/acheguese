@@ -2,10 +2,18 @@ import { motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { MapPin, MessageCircle, Package, Phone, Shield } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { CLASSIFIED_STATUS, type ClassifiedStatusValue } from "@/core/classifieds/constants/statuses";
+import {
+  CLASSIFIED_STATUS,
+  isClassifiedOwnerStatus,
+  type ClassifiedStatusValue,
+} from "@/core/classifieds/constants/statuses";
 import type { ClassificadoWithVendedor } from "@/core/classifieds/hooks/useClassificados";
 import { cn } from "@/shared/utils/cn";
 import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
+import {
+  classifiedConditionLabel,
+  normalizeClassifiedCondition,
+} from "@/core/classifieds/constants/conditions";
 import { getClassifiedStatusLabel } from "./ClassificadoDetailStatus";
 
 type Seller = NonNullable<ClassificadoWithVendedor["vendedor"]>;
@@ -41,6 +49,9 @@ export function ClassifiedStatusOwnerPanel({
   isPending: boolean;
   onStatusChange: (status: ClassifiedStatusValue) => void;
 }) {
+  // Onda 293B: pending/rejected é decisão da moderação — sem botões de
+  // transição do dono (reativar autoaprovaria o anúncio).
+  const moderationLocked = !isClassifiedOwnerStatus(status);
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -50,6 +61,12 @@ export function ClassifiedStatusOwnerPanel({
             Atual: {getClassifiedStatusLabel(status)}
           </p>
         </div>
+        {moderationLocked ? (
+          <p className="text-xs text-muted-foreground">
+            Status definido pela moderação. Você pode editar o conteúdo,
+            mas não alterar este status.
+          </p>
+        ) : (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -78,6 +95,7 @@ export function ClassifiedStatusOwnerPanel({
             Marcar vendido
           </Button>
         </div>
+        )}
       </div>
     </div>
   );
@@ -163,6 +181,8 @@ export function SafetyTips() {
 
 export function MiniAdCard({ ad, index, onClick }: { ad: MiniAd; index: number; onClick: () => void }) {
   const timeAgo = getRelativeTime(ad.created_at);
+  const conditionId = normalizeClassifiedCondition(ad.condition);
+  const conditionLabel = classifiedConditionLabel(ad.condition);
 
   return (
     <motion.div
@@ -186,16 +206,16 @@ export function MiniAdCard({ ad, index, onClick }: { ad: MiniAd; index: number; 
           {classifiedPriceLabel(ad.preco)}
         </span>
 
-        {ad.condition && (
+        {conditionLabel && (
           <span className={cn(
             "absolute top-1.5 right-1.5 text-[7px] font-bold px-1.5 py-0.5 rounded-full border backdrop-blur-sm",
-            ad.condition === "novo"
+            conditionId === "novo"
               ? "bg-success/20 text-success border-success/30"
-              : ad.condition === "seminovo"
+              : conditionId === "seminovo"
               ? "bg-primary/20 text-primary border-primary/30"
               : "bg-white/20 text-white border-white/30"
           )}>
-            {ad.condition === "novo" ? "Novo" : ad.condition === "seminovo" ? "Semi" : "Usado"}
+            {conditionLabel}
           </span>
         )}
       </div>

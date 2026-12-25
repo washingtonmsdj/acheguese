@@ -49,13 +49,13 @@ A Central usa uma única árvore canônica em `/central/empresas/*` para lista, 
 
 ## Módulos pós-MVP
 
-Permanecem versionados e isolados até certificação individual: Comunidade, Gastronomia, Serviços profissionais, Classificados, Pontos Turísticos, Educação, Vagas/Oportunidades, Eventos, Comunicação territorial, Mobilidade, Cupons, Gamificação, Analytics público, Alertas, Issues, Achados e Perdidos, Safety familiar e Billing.
+Permanecem versionados e isolados até certificação individual: Comunidade, Classificados, Pontos Turísticos, Educação, Vagas/Oportunidades, Comunicação territorial, Mobilidade, Cupons, Gamificação, Analytics público, Alertas, Issues, Achados e Perdidos, Safety familiar e Billing.
 
 Ativar um domínio exige alterar seu lifecycle, satisfazer dependências e conectar seus providers/rotas pelos owners canônicos. Não é permitido reativar criando rota paralela, redirect, item manual de sidebar ou exceção local.
 
 ### Boundary da Central privada
 
-`CentralRoutes.tsx` monta apenas owners ativos. Eventos, Comunicação, Gastronomia, Educação, Serviços/Profissional, Mobilidade, Billing, Cupons e Analytics permanecem fora da árvore ativa enquanto pausados.
+`CentralRoutes.tsx` monta apenas owners ativos da Central (gestão de Business). Gastronomia, Serviços e Eventos são domínios públicos ativos, mas não têm superfície na Central; Comunicação, Educação, Mobilidade, Billing, Cupons e Analytics permanecem fora da árvore ativa enquanto pausados.
 
 ### Boundary do shell público
 

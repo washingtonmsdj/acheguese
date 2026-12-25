@@ -1,3 +1,5 @@
+import type { BusinessHours } from "@/core/business/types/Business";
+
 export interface NearbyBusiness {
   id: string;
   name: string;
@@ -12,4 +14,6 @@ export interface NearbyBusiness {
   logo?: string;
   rating: number;
   verified: boolean;
+  /** Ausente = horário desconhecido; nunca afirmar aberto/fechado. */
+  openingHours?: BusinessHours;
 }

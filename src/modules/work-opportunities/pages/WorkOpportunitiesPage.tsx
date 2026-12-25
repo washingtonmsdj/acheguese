@@ -135,7 +135,13 @@ export default function WorkOpportunitiesPage() {
     [normalizedSearch, type, urgency],
   );
 
-  const { data: opportunities = [], isLoading, isFetching, refetch } = useQuery({
+  const {
+    data: opportunities = [],
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["work-opportunities-public-list", filters],
     queryFn: () => workOpportunitiesService.listPublicOpportunityCards(filters),
   });
@@ -222,7 +228,11 @@ export default function WorkOpportunitiesPage() {
       <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-foreground">{opportunities.length} oportunidades ativas</p>
+            <p className="text-sm font-semibold text-foreground">
+              {isError && opportunities.length === 0
+                ? "Oportunidades indisponíveis no momento"
+                : `${opportunities.length} oportunidades ativas`}
+            </p>
             <p className="text-xs text-muted-foreground">Dados vindos do módulo central de oportunidades.</p>
           </div>
           <Button type="button" onClick={() => navigate(communityHref)} className="w-full sm:w-auto">
@@ -230,10 +240,52 @@ export default function WorkOpportunitiesPage() {
           </Button>
         </div>
 
+        {isError && opportunities.length > 0 ? (
+          <div
+            role="alert"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground"
+          >
+            <span>
+              Não foi possível atualizar as oportunidades.{" "}
+              Mostrando a última lista carregada.
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        ) : null}
+
         {isLoading ? (
           <div className="flex min-h-[280px] items-center justify-center rounded-2xl border border-border bg-card">
             <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
           </div>
+        ) : isError && opportunities.length === 0 ? (
+          <Card className="border-destructive/40">
+            <CardContent className="px-4 py-12 text-center">
+              <ShieldCheck className="mx-auto mb-4 h-12 w-12 text-muted-foreground/70" />
+              <h2 className="text-lg font-bold">
+                Não foi possível carregar as oportunidades
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+                Isso não significa que não há oportunidades. Verifique sua
+                conexão e tente de novo.
+              </p>
+              <Button
+                type="button"
+                className="mt-5"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                Tentar novamente
+              </Button>
+            </CardContent>
+          </Card>
         ) : opportunities.length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-2">
             {opportunities.map((item) => (

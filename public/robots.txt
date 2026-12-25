@@ -1,28 +1,44 @@
-# Achegue-se - Robots.txt
-# Generated: 2026-05-24
-# Version: 1.1.0
-
+# Gerado de tools/release/non-indexable-routes.mjs - nao editar
 User-agent: *
 Allow: /
-
+Disallow: /admin$
 Disallow: /admin/
-Disallow: /conta/
-Disallow: /checkout/
-Disallow: /pagamento/
+Disallow: /central$
 Disallow: /central/
+Disallow: /conta$
+Disallow: /conta/
+Disallow: /settings$
+Disallow: /settings/
+Disallow: /notificacoes$
+Disallow: /notificacoes/
+Disallow: /mensagens$
+Disallow: /mensagens/
+Disallow: /chat$
+Disallow: /chat/
+Disallow: /login$
+Disallow: /login/
+Disallow: /cadastro$
+Disallow: /cadastro/
+Disallow: /onboarding$
+Disallow: /onboarding/
+Disallow: /aceitar-termos$
+Disallow: /aceitar-termos/
+Disallow: /reset-password$
+Disallow: /reset-password/
+Disallow: /checkout$
+Disallow: /checkout/
+Disallow: /planos$
+Disallow: /planos/
+Disallow: /busca$
+Disallow: /busca/
+Disallow: /buscar$
+Disallow: /buscar/
+Disallow: /pagamento$
+Disallow: /pagamento/
+Disallow: /api$
 Disallow: /api/
 
 Sitemap: https://acheguese.com.br/sitemap.xml
-
-Crawl-delay: 1
-
-User-agent: Googlebot
-Allow: /
-Crawl-delay: 0
-
-User-agent: Bingbot
-Allow: /
-Crawl-delay: 1
 
 User-agent: AhrefsBot
 Disallow: /

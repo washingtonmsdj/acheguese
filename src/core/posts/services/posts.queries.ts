@@ -12,7 +12,10 @@ import { sanitizePostCount } from "@/shared/utils/postCounts";
 import { logger } from "@/shared/utils/logger";
 import { trackError } from "@/shared/utils/errorTracking";
 import { PAGINATION } from "@/shared/constants";
-import { buildSafeILikePattern } from "@/shared/utils/sqlSanitization";
+import {
+  buildSafeILikePattern,
+  buildSafeOrILikeFilter,
+} from "@/shared/utils/sqlSanitization";
 import { applyTerritoryFilter } from "@/core/location";
 import type { TerritoryFilter } from "@/core/location/types";
 import type {
@@ -174,8 +177,10 @@ export async function searchPublicPosts(
     limit?: number;
   } = {},
 ): Promise<Post[]> {
-  const searchPattern = buildSafeILikePattern(query);
-  if (!searchPattern) return [];
+  // Mesmo SSOT multi-termo/acento dos outros buckets federados (onda
+  // 308B): ilike de frase fazia "recomendacao encanador" virar vazio falso.
+  const searchFilter = buildSafeOrILikeFilter(["content"], query);
+  if (!searchFilter) return [];
 
   try {
     let dbQuery = postsQueryDb
@@ -190,7 +195,7 @@ export async function searchPublicPosts(
       .eq("is_published", true)
       .eq("is_hidden", false)
       .eq("is_removed", false)
-      .ilike("content", searchPattern)
+      .or(searchFilter)
       .order("created_at", { ascending: false })
       .limit(options.limit ?? 20);
 
@@ -210,7 +215,10 @@ export async function searchPublicPosts(
       component: "posts.queries",
       action: "searchPublicPosts",
     });
-    return [];
+    // Erro != vazio (onda 287B): [] aqui fazia o bucket posts da busca
+    // federada afirmar "nenhum resultado" em falha real, sem o
+    // failedBuckets (283B) sinalizar. Quem chama decide a degradacao.
+    throw error;
   }
 }
 
@@ -263,6 +271,17 @@ export async function getPostsByType(
   type: string,
   filters?: { search?: string; location_id?: string },
 ): Promise<Post[]> {
+  // Mesmo SSOT acento-insensível/multi-termo dos buckets federados
+  // (onda 318B): o ilike de frase crua não casava "carona" em "carôna"
+  // nem termos fora de ordem. Busca informada mas impesquisável
+  // ("%%%") falha fechado sem consultar — antes o padrão null era
+  // ignorado e todos os posts do tipo voltavam como se tivessem
+  // casado. Sem busca/só espaços: listagem idêntica.
+  const searchFilter = filters?.search?.trim()
+    ? buildSafeOrILikeFilter(["content"], filters.search)
+    : null;
+  if (filters?.search?.trim() && !searchFilter) return [];
+
   try {
     let query = postsQueryDb
       .from<Post>("posts")
@@ -288,12 +307,8 @@ export async function getPostsByType(
       query = query.eq("location_id", filters.location_id);
     }
 
-    // Busca textual no conteúdo
-    if (filters?.search) {
-      const pattern = buildSafeILikePattern(filters.search);
-      if (pattern) {
-        query = query.ilike("content", pattern);
-      }
+    if (searchFilter) {
+      query = query.or(searchFilter);
     }
 
     const { data: posts, error } = await query.limit(100);
@@ -553,7 +568,15 @@ export async function getPostBasicInfo(
     if (error instanceof PostError) throw error;
 
     logger.error("[posts.queries] Error fetching post basic info:", error);
-    return null;
+    trackError(error as Error, {
+      component: "posts.queries",
+      action: "getPostBasicInfo",
+      metadata: { postId },
+    });
+    // Erro != inexistente (onda 288B): null aqui afirmava "post nao
+    // existe" (postExists/getPostAuthorId) em falha real. PGRST116
+    // acima continua sendo o unico null legitimo.
+    throw new PostError("Erro ao buscar informacoes do post", "FETCH_ERROR");
   }
 }
 

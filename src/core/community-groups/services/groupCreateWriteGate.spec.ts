@@ -282,11 +282,13 @@ describe("CommunityGroupsService.createGroup — escrita julgada antes do insert
       { location_id: "nao-e-uuid" },
       { location_id: "" },
     ]) {
-      const created = await CommunityGroupsService.createGroup({
-        ...base,
-        ...patch,
-      } as never);
-      expect(created).toBeNull();
+      // Onda 324B: a recusa do portão propaga (não vira null genérico).
+      await expect(
+        CommunityGroupsService.createGroup({
+          ...base,
+          ...patch,
+        } as never),
+      ).rejects.toThrow();
     }
     expect(insertCalls).toHaveLength(0);
   });

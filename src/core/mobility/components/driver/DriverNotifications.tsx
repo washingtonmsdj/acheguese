@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   Bell,
@@ -102,6 +103,47 @@ export function DriverNotifications() {
   });
   const [selectedNotif, setSelectedNotif] = useState<Notification | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  // Ação em andamento ("mark-all" | `delete:${id}`): trava clique duplo e
+  // desabilita o botão até o servidor confirmar. O hook devolve
+  // false/null em falha (só registra log) e esta tela roda com
+  // enableToast=false — ignorar o retorno fazia a falha parecer sucesso
+  // (ex.: o detalhe fechava como se a notificação tivesse sido excluída).
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const pendingRef = useRef<string | null>(null);
+
+  const runAction = async (
+    action: string,
+    run: () => Promise<boolean>,
+    failureMessage: string,
+  ): Promise<boolean> => {
+    if (pendingRef.current !== null) return false;
+    pendingRef.current = action;
+    setPendingAction(action);
+    try {
+      const ok = await run();
+      if (!ok) toast.error(failureMessage);
+      return ok;
+    } finally {
+      pendingRef.current = null;
+      setPendingAction(null);
+    }
+  };
+
+  const handleMarkAllAsRead = () =>
+    void runAction(
+      "mark-all",
+      async () => (await markAllAsRead()) !== null,
+      "Não foi possível marcar as notificações como lidas. Tente novamente.",
+    );
+
+  const handleDelete = (notification: Notification, closeOnSuccess = false) =>
+    void runAction(
+      `delete:${notification.id}`,
+      () => deleteNotification(notification.id),
+      "Não foi possível excluir a notificação. Tente novamente.",
+    ).then((ok) => {
+      if (ok && closeOnSuccess) setSelectedNotif(null);
+    });
 
   const totalPages = Math.max(1, Math.ceil(notifications.length / ITEMS_PER_PAGE));
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -116,7 +158,13 @@ export function DriverNotifications() {
 
   const handleNotificationClick = (notification: Notification) => {
     if (!notification.read) {
-      void markAsRead(notification.id);
+      void markAsRead(notification.id).then((ok) => {
+        if (!ok) {
+          toast.error(
+            "Não foi possível marcar a notificação como lida. Ela continua como não lida.",
+          );
+        }
+      });
     }
     setSelectedNotif(notification);
   };
@@ -130,7 +178,8 @@ export function DriverNotifications() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => void markAllAsRead()}
+              onClick={handleMarkAllAsRead}
+              disabled={pendingAction !== null}
               className="h-7 text-xs"
             >
               Marcar todas como lidas
@@ -220,7 +269,8 @@ export function DriverNotifications() {
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                    onClick={() => void deleteNotification(notification.id)}
+                    onClick={() => handleDelete(notification)}
+                    disabled={pendingAction !== null}
                     aria-label={`Excluir notificação: ${notification.title}`}
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -305,10 +355,8 @@ export function DriverNotifications() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    void deleteNotification(selectedNotif.id);
-                    setSelectedNotif(null);
-                  }}
+                  onClick={() => handleDelete(selectedNotif, true)}
+                  disabled={pendingAction !== null}
                   className="h-7 text-xs text-destructive hover:text-destructive"
                 >
                   Excluir

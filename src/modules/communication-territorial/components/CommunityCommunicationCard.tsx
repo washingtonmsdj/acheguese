@@ -13,7 +13,7 @@ import {
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
-import { cn } from "@/shared/lib/utils";
+import { cn } from "@/shared/utils/cn";
 import {
   COMMUNICATION_CONTENT_FORMAT_LABELS,
   PUBLICATION_TYPE_LABELS,

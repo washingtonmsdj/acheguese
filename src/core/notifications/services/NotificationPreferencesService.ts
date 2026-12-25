@@ -78,10 +78,34 @@ export function isQuietHoursTime(value: unknown): boolean {
   return hour <= 23 && minute <= 59 && second <= 59;
 }
 
+function isValidQuietHoursDays(days: unknown): days is number[] {
+  return (
+    Array.isArray(days) &&
+    days.length >= 1 &&
+    days.length <= 7 &&
+    days.every((day) => Number.isInteger(day) && day >= 1 && day <= 7) &&
+    // Conjunto, não lista: [1, 1] tem cardinalidade 2 mas um dia só —
+    // aceitá-lo gravaria estado que a UI nunca produz nem sabe exibir.
+    new Set(days).size === days.length
+  );
+}
+
+const BOOLEAN_PATCH_FIELDS = [
+  "p_email_enabled",
+  "p_push_enabled",
+  "p_inapp_enabled",
+  "p_social_enabled",
+  "p_system_enabled",
+  "p_marketing_enabled",
+] as const;
+
 // Portão de escrita (onda 9): o contrato já existe no banco (migration
 // 20260714121000) — frequência no conjunto fechado, dias com cardinalidade
 // 1-7 dentro de [1,7] e horários como TIME. Sem este juiz, valor fora do
 // contrato atravessava o app e morria no erro codificado cru da RPC.
+// Onda 289B: o funil é o SSOT — patchQuietHours já exigia o par, mas
+// patchAll (o caminho da página) enviava meio par com p_quiet_hours_set,
+// dias duplicados passavam e booleanos não-booleanos iam crus à RPC.
 export function assertNotificationPreferencesWrite(
   args: PatchPreferencesArgs,
 ): void {
@@ -89,16 +113,28 @@ export function assertNotificationPreferencesWrite(
     throw new Error("Frequência de notificação inválida");
   }
 
-  if (args.p_quiet_hours_days != null) {
-    const days = args.p_quiet_hours_days;
-    const valid =
-      Array.isArray(days) &&
-      days.length >= 1 &&
-      days.length <= 7 &&
-      days.every((day) => Number.isInteger(day) && day >= 1 && day <= 7);
-    if (!valid) {
-      throw new Error("Dias do horário de silêncio inválidos");
+  for (const field of BOOLEAN_PATCH_FIELDS) {
+    if (args[field] != null && typeof args[field] !== "boolean") {
+      throw new Error("Preferência de notificação inválida");
     }
+  }
+
+  if (
+    args.p_quiet_hours_days != null &&
+    !isValidQuietHoursDays(args.p_quiet_hours_days)
+  ) {
+    throw new Error("Dias do horário de silêncio inválidos");
+  }
+
+  // Com p_quiet_hours_set, início/fim são um par: os dois presentes
+  // (ativar) ou os dois ausentes (limpar). Meio par não é estado válido.
+  if (
+    args.p_quiet_hours_set &&
+    (args.p_quiet_hours_start == null) !== (args.p_quiet_hours_end == null)
+  ) {
+    throw new Error(
+      "Horário de silêncio inválido: informe início e fim, ou limpe os dois",
+    );
   }
 
   if (
@@ -116,26 +152,77 @@ export function assertNotificationPreferencesWrite(
   }
 }
 
-function toPreferences(row: NotificationPreferencesRow): NotificationPreferences {
-  if (!isNotificationFrequency(row.frequency)) {
-    throw new Error("Invalid notification preference frequency from database");
+const BOOLEAN_ROW_FIELDS = [
+  "email_enabled",
+  "push_enabled",
+  "inapp_enabled",
+  "social_enabled",
+  "system_enabled",
+  "marketing_enabled",
+] as const;
+
+// Fronteira de leitura (289B + 313B): RPC sem linha (null) ou malformada
+// é erro, nunca preferência fantasma/default — booleano como string ou
+// ausente, silêncio pela metade e dias fora do conjunto não são estado
+// salvo; adotá-los pintava toggles falsos e o salvar seguinte gravava
+// por cima. Consumidores já têm erro/retry e preservam a tela.
+function toPreferences(data: unknown): NotificationPreferences {
+  const invalid = () =>
+    new Error("Invalid notification preferences — Resposta inválida ao carregar preferências de notificação");
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw invalid();
   }
-  if (!row.transactional_enabled) {
-    throw new Error("Transactional notification preference invariant violated");
+  const row = data as Partial<NotificationPreferencesRow>;
+
+  if (
+    typeof row.frequency !== "string" ||
+    !isNotificationFrequency(row.frequency) ||
+    row.transactional_enabled !== true
+  ) {
+    throw invalid();
+  }
+  for (const field of BOOLEAN_ROW_FIELDS) {
+    if (typeof row[field] !== "boolean") throw invalid();
+  }
+  for (const field of ["quiet_hours_start", "quiet_hours_end"] as const) {
+    if (row[field] !== null && !isQuietHoursTime(row[field])) throw invalid();
+  }
+  if (
+    row.quiet_hours_days !== null &&
+    !isValidQuietHoursDays(row.quiet_hours_days)
+  ) {
+    throw invalid();
   }
 
+  const quietStart = row.quiet_hours_start;
+  const quietEnd = row.quiet_hours_end;
+  const quietPairValid =
+    (quietStart === null && quietEnd === null) ||
+    (isQuietHoursTime(quietStart) && isQuietHoursTime(quietEnd));
+  const quietDays = row.quiet_hours_days;
+  const quietDaysValid =
+    quietDays === null ||
+    (Array.isArray(quietDays) &&
+      quietDays.length >= 1 &&
+      quietDays.length <= 7 &&
+      quietDays.every(
+        (day) => Number.isInteger(day) && day >= 1 && day <= 7,
+      ) &&
+      new Set(quietDays).size === quietDays.length);
+  if (!quietPairValid || !quietDaysValid) throw invalid();
+
   return {
-    email_enabled: row.email_enabled,
-    push_enabled: row.push_enabled,
-    inapp_enabled: row.inapp_enabled,
+    email_enabled: row.email_enabled as boolean,
+    push_enabled: row.push_enabled as boolean,
+    inapp_enabled: row.inapp_enabled as boolean,
     transactional_enabled: true,
-    social_enabled: row.social_enabled,
-    system_enabled: row.system_enabled,
-    marketing_enabled: row.marketing_enabled,
+    social_enabled: row.social_enabled as boolean,
+    system_enabled: row.system_enabled as boolean,
+    marketing_enabled: row.marketing_enabled as boolean,
     frequency: row.frequency,
-    quiet_hours_start: row.quiet_hours_start,
-    quiet_hours_end: row.quiet_hours_end,
-    quiet_hours_days: row.quiet_hours_days,
+    quiet_hours_start: row.quiet_hours_start as string | null,
+    quiet_hours_end: row.quiet_hours_end as string | null,
+    quiet_hours_days: row.quiet_hours_days as number[] | null,
   };
 }
 
@@ -210,10 +297,27 @@ class NotificationPreferencesServiceClass {
   private async patch(
     args: PatchPreferencesArgs,
   ): Promise<NotificationPreferences> {
-    assertNotificationPreferencesWrite(args);
+    // Onda 332B: limpar o horário de silêncio (par nulo) com nenhum dia
+    // selecionado é um estado alcançável na página — desmarcar todos os
+    // dias e depois apagar início/fim esconde o seletor de dias, então o
+    // `[]` residual não tem como ser corrigido e derrubava todo salvamento
+    // no portão de escrita. Sem horário ativo os dias não significam nada:
+    // omitir o campo em vez de recusar. Com horário ativo, `[]` continua
+    // inválido no assert abaixo.
+    const clearingQuietHours =
+      args.p_quiet_hours_set === true &&
+      args.p_quiet_hours_start == null &&
+      args.p_quiet_hours_end == null;
+    const normalizedArgs: PatchPreferencesArgs =
+      clearingQuietHours &&
+      Array.isArray(args.p_quiet_hours_days) &&
+      args.p_quiet_hours_days.length === 0
+        ? { ...args, p_quiet_hours_days: undefined }
+        : args;
+    assertNotificationPreferencesWrite(normalizedArgs);
     const { data, error } = await supabase.rpc(
       "patch_current_notification_preferences",
-      args,
+      normalizedArgs,
     );
     if (error) throw error;
     return toPreferences(data);

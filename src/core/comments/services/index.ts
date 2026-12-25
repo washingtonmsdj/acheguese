@@ -4,6 +4,7 @@
 
 export {
   getCommentsByPost,
+  mergeCommentPages,
   getCommentById,
   getCommentsCount,
   getCommentCountByAuthor,
@@ -26,6 +27,9 @@ export { CommentService } from "./CommentService";
 
 export type {
   Comment,
+  CommentsPage,
+  CommentsPageParams,
+  CommentWithReplies,
   CreateCommentData,
   UpdateCommentData,
 } from "../types";

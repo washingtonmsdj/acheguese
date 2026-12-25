@@ -78,6 +78,28 @@ function UnavailableModuleBanner() {
   );
 }
 
+function AvailabilityErrorBanner() {
+  return (
+    <div
+      role="alert"
+      className="flex items-center gap-2 border-b border-destructive/20 bg-destructive/10 px-4 py-3 text-xs text-destructive"
+    >
+      <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
+      <span>
+        Nao foi possivel confirmar a disponibilidade da comunidade neste
+        territorio.{" "}
+        <button
+          type="button"
+          className="underline underline-offset-2"
+          onClick={() => window.location.reload()}
+        >
+          Tentar novamente
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export function CommunityTerritorialShell() {
   const location = useLocation();
   const { resolved, status: territoryStatus } = useResolveTerritoryFromUrl();
@@ -144,6 +166,7 @@ export function CommunityTerritorialShell() {
     active_member_ids,
     result: availabilityResult,
     isLoading: availabilityLoading,
+    isError: availabilityError,
   } = useGroupAvailability(groupId, currentModuleKey);
 
   useEffect(() => {
@@ -208,8 +231,33 @@ export function CommunityTerritorialShell() {
     );
   }
 
+  // Grupo sem disponibilidade provada (carga/erro) não afirma 'none'
+  // nem entrega outlet com membros vazios: erro e carga são explícitos.
+  if (effectiveResolved.kind === "group" && availabilityError) {
+    return (
+      <>
+        <Helmet>
+          <link rel="canonical" href={canonicalHref} />
+          <meta name="robots" content="noindex, follow" />
+        </Helmet>
+        <AvailabilityErrorBanner />
+      </>
+    );
+  }
+  if (effectiveResolved.kind === "group" && availabilityLoading) {
+    return (
+      <PageLoader
+        fullScreen
+        message="Carregando comunidade..."
+        recoveryAfterMs={9000}
+        recoveryTitle="A comunidade esta demorando para abrir"
+        recoveryDescription="A resolucao territorial pode levar alguns segundos. Recarregue se a pagina nao avancar."
+      />
+    );
+  }
+
   const effectiveAvailability: GroupModuleAvailability =
-    effectiveResolved.kind === "group" ? availability : "full";
+    effectiveResolved.kind === "group" ? (availability ?? "none") : "full";
   const outletContext: TerritorialLayoutContext = {
     resolved: effectiveResolved,
     baseUrl: territoryBase,

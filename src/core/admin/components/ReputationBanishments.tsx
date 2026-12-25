@@ -33,6 +33,7 @@ export function ReputationBanishments() {
   const [suspendedDrivers, setSuspendedDrivers] = useState<SuspendedDriver[]>([]);
   const [lowRatedUsers, setLowRatedUsers] = useState<LowRatedUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -67,8 +68,11 @@ export function ReputationBanishments() {
 
       setSuspendedDrivers(suspendedWithData);
       setLowRatedUsers(lowRated || []);
+      setLoadError(false);
     } catch (error) {
       logger.error("Error loading data:", error);
+      // Erro nao e vazio: sem isto as listas afirmavam "nenhum suspenso".
+      setLoadError(true);
       toast.error("Erro ao carregar dados");
     } finally {
       setLoading(false);
@@ -89,6 +93,20 @@ export function ReputationBanishments() {
 
   if (loading) {
     return <div className="text-center p-8">Carregando...</div>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="text-center p-8 space-y-3">
+        <p className="text-sm text-destructive">
+          Não foi possível carregar suspensões e avaliações. Isso não
+          significa que não haja usuários suspensos.
+        </p>
+        <Button variant="outline" size="sm" onClick={() => void loadData()}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -156,7 +174,7 @@ export function ReputationBanishments() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-yellow-500" />
-            Passageiros com Baixo Rating ({lowRatedUsers.length})
+            Passageiros com Baixo Rating (até 20 piores)
           </CardTitle>
         </CardHeader>
         <CardContent>

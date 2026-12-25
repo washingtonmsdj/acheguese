@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -14,6 +14,11 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { PizzaAdminService } from "@/core/business/niches/pizzaria/PizzaAdminService";
+import {
+  parsePizzaIntegerInput,
+  parsePizzaMoneyInput,
+  parsePizzaOptionalIntegerInput,
+} from "@/core/business/niches/pizzaria/pizzaAdminNumbers";
 import { toast } from "sonner";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import type { PizzaCatalog, PizzaSize, PizzaFlavor, PizzaEdge, PizzaDough, PizzaPriceRuleType } from "../types";
@@ -50,10 +55,13 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
     name: "",
     description: "",
     base_price: "",
-    max_flavors: "",
+    max_flavors: "1",
     price: "",
     price_adjustment: "",
     is_available: true,
+    is_vegetarian: false,
+    is_vegan: false,
+    is_spicy: false,
     ingredients: "",
     allergens: "",
     slices: "",
@@ -68,32 +76,40 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
     allow_four_flavors: true,
   });
 
-  const loadCatalog = async () => {
+  // SSOT da carga: "ok" | "error" | "stale" (resposta de negócio anterior).
+  // Erro só vira tela de erro sem catálogo conhecido; com catálogo, quem
+  // chamou decide o aviso — refresh falho não derruba o painel.
+  const catalogRef = useRef<PizzaCatalog | null>(null);
+  const requestSeqRef = useRef(0);
+
+  const loadCatalog = useCallback(async (): Promise<"ok" | "error" | "stale"> => {
+    const seq = ++requestSeqRef.current;
     try {
       const data = await PizzaAdminService.getCatalog(businessId);
+      if (seq !== requestSeqRef.current) return "stale";
+      catalogRef.current = data;
       setCatalog(data);
+      setError(null);
+      return "ok";
     } catch (err) {
-      setError(getFriendlyErrorMessage(err, "Falha ao carregar Pizzaria."));
+      if (seq !== requestSeqRef.current) return "stale";
+      if (!catalogRef.current) {
+        setError(getFriendlyErrorMessage(err, "Falha ao carregar Pizzaria."));
+      }
+      return "error";
     }
-  };
+  }, [businessId]);
 
   useEffect(() => {
-    let mounted = true;
-
-    PizzaAdminService.getCatalog(businessId)
-      .then((data) => {
-        if (mounted) setCatalog(data);
-      })
-      .catch((err) => {
-        if (mounted) {
-          setError(getFriendlyErrorMessage(err, "Falha ao carregar Pizzaria."));
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [businessId]);
+    // Troca de negócio: nada do anterior fica visível/editável nem o erro.
+    catalogRef.current = null;
+    setCatalog(null);
+    setError(null);
+    setDialogOpen(false);
+    setDialogType(null);
+    setEditingItem(null);
+    void loadCatalog();
+  }, [loadCatalog]);
 
   const openDialog = (type: DialogType, item?: PizzaSize | PizzaFlavor | PizzaEdge | PizzaDough) => {
     setDialogType(type);
@@ -107,6 +123,9 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
         price: "price" in item ? String(item.price) : "",
         price_adjustment: "price_adjustment" in item ? String(item.price_adjustment) : "",
         is_available: "is_available" in item ? item.is_available : true,
+        is_vegetarian: "is_vegetarian" in item ? item.is_vegetarian : false,
+        is_vegan: "is_vegan" in item ? item.is_vegan : false,
+        is_spicy: "is_spicy" in item ? item.is_spicy : false,
         ingredients: "ingredients" in item && item.ingredients ? item.ingredients.join(", ") : "",
         allergens: "allergens" in item && item.allergens ? item.allergens.join(", ") : "",
         slices: "slices" in item && item.slices ? String(item.slices) : "",
@@ -118,10 +137,13 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
         name: "",
         description: "",
         base_price: "",
-        max_flavors: "",
+        max_flavors: "1",
         price: "",
         price_adjustment: "",
         is_available: true,
+        is_vegetarian: false,
+        is_vegan: false,
+        is_spicy: false,
         ingredients: "",
         allergens: "",
         slices: "",
@@ -167,71 +189,101 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
 
     setIsSubmitting(true);
     try {
+      let successMessage = "";
       switch (dialogType) {
-        case "size":
+        case "size": {
+          // Vazio/inválido não é zero: sem preço provado não grava
+          // (antes `Number("") || 0` criava tamanho grátis em silêncio).
+          const basePrice = parsePizzaMoneyInput(formData.base_price);
+          const maxFlavors = parsePizzaIntegerInput(formData.max_flavors, 1, 4);
+          const slices = parsePizzaOptionalIntegerInput(formData.slices, 1, 24);
+          const diameterCm = parsePizzaOptionalIntegerInput(formData.diameter_cm, 10, 80);
+          if (basePrice === null) {
+            toast.error("Informe um preço base válido, maior ou igual a zero.");
+            return;
+          }
+          if (maxFlavors === null) {
+            toast.error("O máximo de sabores deve ser um número inteiro entre 1 e 4.");
+            return;
+          }
+          if (slices === undefined) {
+            toast.error("O número de fatias deve ser um número inteiro entre 1 e 24.");
+            return;
+          }
+          if (diameterCm === undefined) {
+            toast.error("O diâmetro deve ser um número inteiro entre 10 e 80 cm.");
+            return;
+          }
           await PizzaAdminService.upsertSize(businessId, {
             id: editingItem?.id,
             name: formData.name,
             slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, "-"),
-            base_price: Number(formData.base_price) || 0,
-            max_flavors: Number(formData.max_flavors) || 1,
-            slices: formData.slices ? Number(formData.slices) : null,
-            diameter_cm: formData.diameter_cm ? Number(formData.diameter_cm) : null,
+            base_price: basePrice,
+            max_flavors: maxFlavors,
+            slices,
+            diameter_cm: diameterCm,
             display_order: editingItem && "display_order" in editingItem ? editingItem.display_order : catalog?.sizes.length || 0,
             is_available: formData.is_available,
           }, userId);
-          toast.success(editingItem ? "Tamanho atualizado" : "Tamanho criado");
+          successMessage = editingItem ? "Tamanho atualizado" : "Tamanho criado";
           break;
-        case "flavor":
+        }
+        case "flavor": {
+          const basePrice = parsePizzaMoneyInput(formData.base_price);
+          if (basePrice === null) {
+            toast.error("Informe um preço base válido, maior ou igual a zero.");
+            return;
+          }
           await PizzaAdminService.upsertFlavor(businessId, {
             id: editingItem?.id,
             name: formData.name,
             description: formData.description || null,
-            base_price: Number(formData.base_price) || 0,
+            base_price: basePrice,
             ingredients: formData.ingredients.split(",").map((i) => i.trim()).filter(Boolean),
             allergens: formData.allergens.split(",").map((a) => a.trim()).filter(Boolean),
             is_available: formData.is_available,
-            // O formulário não edita as flags dietéticas: ao editar,
-            // preservar as do sabor (como display_order); só o sabor
-            // novo nasce com elas desligadas.
-            is_vegetarian:
-              editingItem && "is_vegetarian" in editingItem
-                ? editingItem.is_vegetarian
-                : false,
-            is_vegan:
-              editingItem && "is_vegan" in editingItem
-                ? editingItem.is_vegan
-                : false,
-            is_spicy:
-              editingItem && "is_spicy" in editingItem
-                ? editingItem.is_spicy
-                : false,
+            is_vegetarian: formData.is_vegetarian,
+            is_vegan: formData.is_vegan,
+            is_spicy: formData.is_spicy,
             display_order: editingItem && "display_order" in editingItem ? editingItem.display_order : catalog?.flavors.length || 0,
           }, userId);
-          toast.success(editingItem ? "Sabor atualizado" : "Sabor criado");
+          successMessage = editingItem ? "Sabor atualizado" : "Sabor criado";
           break;
-        case "edge":
+        }
+        case "edge": {
+          const price = parsePizzaMoneyInput(formData.price);
+          if (price === null) {
+            toast.error("Informe um preço válido, maior ou igual a zero.");
+            return;
+          }
           await PizzaAdminService.upsertEdge(businessId, {
             id: editingItem?.id,
             name: formData.name,
             description: formData.description || null,
-            price: Number(formData.price) || 0,
+            price,
             is_available: formData.is_available,
             display_order: editingItem && "display_order" in editingItem ? editingItem.display_order : catalog?.edges.length || 0,
           }, userId);
-          toast.success(editingItem ? "Borda atualizada" : "Borda criada");
+          successMessage = editingItem ? "Borda atualizada" : "Borda criada";
           break;
-        case "dough":
+        }
+        case "dough": {
+          const priceAdjustment = parsePizzaMoneyInput(formData.price_adjustment);
+          if (priceAdjustment === null) {
+            toast.error("Informe um ajuste de preço válido, maior ou igual a zero.");
+            return;
+          }
           await PizzaAdminService.upsertDough(businessId, {
             id: editingItem?.id,
             name: formData.name,
             description: formData.description || null,
-            price_adjustment: Number(formData.price_adjustment) || 0,
+            price_adjustment: priceAdjustment,
             is_available: formData.is_available,
             display_order: editingItem && "display_order" in editingItem ? editingItem.display_order : catalog?.doughs.length || 0,
           }, userId);
-          toast.success(editingItem ? "Massa atualizada" : "Massa criada");
+          successMessage = editingItem ? "Massa atualizada" : "Massa criada";
           break;
+        }
         case "config":
           await PizzaAdminService.upsertConfig(businessId, {
             default_price_rule: configForm.default_price_rule,
@@ -242,11 +294,18 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
             // reativava silenciosamente um nicho desativado.
             is_active: catalog?.config.is_active ?? true,
           }, userId);
-          toast.success("Configuracoes atualizadas");
+          successMessage = "Configuracoes atualizadas";
           break;
       }
-      await loadCatalog();
+      const refreshed = await loadCatalog();
       closeDialog();
+      if (refreshed === "ok" && successMessage) {
+        toast.success(successMessage);
+      } else if (refreshed === "error") {
+        toast.warning(
+          `${successMessage}, mas não foi possível recarregar o catálogo.`,
+        );
+      }
     } catch (err) {
       toast.error(getFriendlyErrorMessage(err, "Erro ao salvar"));
     } finally {
@@ -269,8 +328,14 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
       if (!tableName) return;
 
       await PizzaAdminService.setAvailability(tableName, item.id, !item.is_available, businessId, userId);
-      await loadCatalog();
-      toast.success("Status atualizado");
+      const refreshed = await loadCatalog();
+      if (refreshed === "ok") {
+        toast.success("Status atualizado");
+      } else if (refreshed === "error") {
+        toast.warning(
+          "Status atualizado, mas não foi possível recarregar o catálogo.",
+        );
+      }
     } catch (err) {
       toast.error("Erro ao atualizar status");
     }
@@ -296,7 +361,10 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
           <CardDescription>Configuração do nicho completo de pizzaria</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">{error}</p>
+          <p role="alert" className="text-sm text-destructive">{error}</p>
+          <Button size="sm" variant="outline" className="mt-3 h-11" onClick={() => void loadCatalog()}>
+            Tentar novamente
+          </Button>
         </CardContent>
       </Card>
     );
@@ -656,6 +724,42 @@ export function PizzaAdminPanel({ businessId, userId }: Props) {
                     onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
                     placeholder="Ex: tomate, mussarela, manjericão"
                   />
+                </div>
+                <div className="space-y-3 rounded-lg border p-4">
+                  <p className="text-sm font-medium">Características do sabor</p>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="is_vegetarian" className="text-sm">Vegetariano</Label>
+                    <Switch
+                      className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                      id="is_vegetarian"
+                      checked={formData.is_vegetarian}
+                      onCheckedChange={(checked) =>
+                        setFormData((prev) => ({ ...prev, is_vegetarian: checked }))
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="is_vegan" className="text-sm">Vegano</Label>
+                    <Switch
+                      className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                      id="is_vegan"
+                      checked={formData.is_vegan}
+                      onCheckedChange={(checked) =>
+                        setFormData((prev) => ({ ...prev, is_vegan: checked }))
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="is_spicy" className="text-sm">Picante</Label>
+                    <Switch
+                      className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:rounded-full after:content-['']"
+                      id="is_spicy"
+                      checked={formData.is_spicy}
+                      onCheckedChange={(checked) =>
+                        setFormData((prev) => ({ ...prev, is_spicy: checked }))
+                      }
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="allergens">Alérgenos (separados por vírgula)</Label>

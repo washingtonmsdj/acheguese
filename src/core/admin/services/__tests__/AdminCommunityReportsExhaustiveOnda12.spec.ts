@@ -368,28 +368,21 @@ describe("AdminCommunityAlertsService — denuncias e termos sem teto (onda 12)"
     expect(result[2599].term).toBe("termo-02600");
   });
 
-  it("falha numa pagina de denuncias nao vira lista parcial: a listagem devolve pagina vazia", async () => {
+  it("falha de leitura nao vira lista parcial nem pagina vazia: propaga o erro (onda 285)", async () => {
     store.tables.set("community_alerts", [alertRow(1)]);
     seedAlertReports("alert-0001", 1500, 0);
-    // Consulta 1 = pagina de alertas; 2 = 1a pagina de
-    // denuncias (1000); 3 = 2a pagina de denuncias -> falha.
-    store.failAfterQueries = 2;
+    store.failAfterQueries = 0;
 
-    const page = await adminCommunityAlertsService.getAllAlerts();
-
-    expect(page.data).toEqual([]);
-    expect(page.total).toBe(0);
+    await expect(adminCommunityAlertsService.getAllAlerts()).rejects.toBeTruthy();
   });
 
-  it("falha numa pagina de termos devolve lista vazia, nao os termos da 1a pagina", async () => {
+  it("falha de leitura de termos nao devolve lista vazia: propaga o erro (onda 285)", async () => {
     const terms: Row[] = [];
     for (let i = 1; i <= 1500; i += 1) terms.push(blockedTermRow(i));
     store.tables.set("alert_blocked_terms", terms);
-    store.failAfterQueries = 1;
+    store.failAfterQueries = 0;
 
-    const result = await adminCommunityAlertsService.getBlockedTerms();
-
-    expect(result).toEqual([]);
+    await expect(adminCommunityAlertsService.getBlockedTerms()).rejects.toBeTruthy();
   });
 
   it("conjunto vazio continua honesto: sem denuncia anexada e sem termo inventado", async () => {

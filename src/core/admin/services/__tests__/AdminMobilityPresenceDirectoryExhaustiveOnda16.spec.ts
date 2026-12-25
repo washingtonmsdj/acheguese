@@ -284,21 +284,21 @@ describe("AdminMobility presenca/diretorio — esgotamento (onda 16)", () => {
     expect(new Set(directory.map((row) => row.profile_id)).size).toBe(2600);
   });
 
-  it("listOnlineDirectory preserva o mapeamento de identidade e defaults", async () => {
+  it("listOnlineDirectory preserva identidade sem inventar defaults (302B)", async () => {
     store.tables.set("driver_data", [
       directoryRow(1),
       directoryRow(2, {
         profiles: { name: "Nome Real", display_name: null, avatar_url: "a.png" },
         rating: null,
-        total_rides: null,
         vehicle_model: null,
         vehicle_plate: null,
       }),
-      directoryRow(3, { profiles: null }),
+      directoryRow(3, {
+        profiles: { name: null, display_name: null, avatar_url: null },
+      }),
       directoryRow(4, {
         profiles: [
           { name: "Primeiro", display_name: "Array", avatar_url: null },
-          { name: "Segundo", display_name: "Ignorado", avatar_url: null },
         ],
       }),
     ]);
@@ -316,10 +316,10 @@ describe("AdminMobility presenca/diretorio — esgotamento (onda 16)", () => {
     expect(byId.get(uuid(1))?.name).toBe("Moto 1");
     expect(byId.get(uuid(2))?.name).toBe("Nome Real");
     expect(byId.get(uuid(2))?.avatar_url).toBe("a.png");
-    expect(byId.get(uuid(2))?.rating).toBe(0);
-    expect(byId.get(uuid(2))?.total_rides).toBe(0);
+    expect(byId.get(uuid(2))?.rating).toBeNull();
+    expect(byId.get(uuid(2))?.total_rides).toBe(120);
     expect(byId.get(uuid(2))?.vehicle_model).toBeNull();
-    expect(byId.get(uuid(3))?.name).toBe("Motorista");
+    expect(byId.get(uuid(3))?.name).toBeNull();
     expect(byId.get(uuid(4))?.name).toBe("Array");
   });
 

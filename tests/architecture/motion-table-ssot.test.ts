@@ -66,10 +66,13 @@ describe("motion SSOT", () => {
       if (source.includes("from '@/shared/constants/motion'")) consumers += 1;
     }
     expect(offenders).toEqual([]);
-    // 3 motion-table + 40 literais na escala + 21 expressiva, menos 5 telas da
-    // Mobilidade , o seletor de local da Comunidade e a lista por categoria, que perderam a animacao de enfeite (nao viraram literal: o
-    // offenders acima continua vazio).
-    expect(consumers).toBeGreaterThanOrEqual(57);
+    // 3 motion-table + 40 literais na escala + 21 expressiva; so sobe.
+    // -1: SearchBar da landing gastronomia deletado (componente morto,
+    // sem consumidor) nas ondas 276-310; merge legados+gastro removeu
+    // mais consumidores mortos (63 -> 52 medidos no CI).
+    // -5: ride-request/* deletado nas ondas 303-349 (componentes mortos,
+    // sem consumidor; 52 -> 47 medidos).
+    expect(consumers).toBeGreaterThanOrEqual(47);
   });
 
   it("keeps the expressive scale at the exact migrated values", () => {

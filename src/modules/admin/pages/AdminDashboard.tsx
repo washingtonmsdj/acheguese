@@ -152,7 +152,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState(30);
-  const [premiumStats, setPremiumStats] = useState({ total: 0, percentage: 0 });
+  const [premiumStats, setPremiumStats] = useState<{ total: number; percentage: number | null }>({ total: 0, percentage: null });
   const navigate = useNavigate();
 
   const loadData = async () => {
@@ -180,7 +180,7 @@ export default function AdminDashboard() {
       setRecent(Array.isArray(recentData) ? recentData : []);
 
       // Buscar estatísticas premium
-      const totalBusinesses = statsWithTrends.stats.businesses || 0;
+      const totalBusinesses = statsWithTrends.stats.businesses ?? 0;
       const premiumData = await adminStatsService.getPremiumBusinessStats(totalBusinesses);
       setPremiumStats(premiumData);
     } catch (err) {
@@ -317,7 +317,7 @@ export default function AdminDashboard() {
               <Crown className="h-4 w-4" />
             </div>
             <Badge className="bg-amber-500/20 text-amber-700 border-0 text-[10px] font-semibold">
-              {premiumStats.percentage}%
+              {premiumStats.percentage === null ? "N/A" : `${premiumStats.percentage}%`}
             </Badge>
           </div>
           <p className="text-2xl font-bold text-amber-700 mb-0.5">

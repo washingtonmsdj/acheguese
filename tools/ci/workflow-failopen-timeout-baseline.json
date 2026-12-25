@@ -1090,10 +1090,9 @@
      "main"
     ],
     "paths": [
-     ".env",
-     ".env.production",
+     ".env*",
      ".eslintrc*.json",
-     ".github/workflows/security-check.yml",
+     ".github/workflows/**",
      ".gitignore",
      "eslint.config.js",
      "package-lock.json",

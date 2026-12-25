@@ -117,6 +117,69 @@ describe("PostEngagementService", () => {
     expect(new Set(selectedIds).size).toBe(selectedIds.length);
   });
 
+  it("propagates read failures instead of reporting not-liked/not-saved", async () => {
+    const failure = { code: "57014", message: "statement timeout" };
+    service.db = {
+      from: vi.fn(() => createBuilder({ data: null, error: failure })),
+    };
+
+    await expect(PostEngagementService.hasLikedPost("post-1")).rejects.toEqual(
+      failure,
+    );
+    await expect(PostEngagementService.hasSavedPost("post-1")).rejects.toEqual(
+      failure,
+    );
+  });
+
+  it("still reports not-liked when the row genuinely does not exist", async () => {
+    service.db = {
+      from: vi.fn(() =>
+        createBuilder({
+          data: null,
+          error: { code: "PGRST116", message: "no rows" },
+        }),
+      ),
+    };
+
+    await expect(PostEngagementService.hasLikedPost("post-1")).resolves.toBe(
+      false,
+    );
+    await expect(PostEngagementService.hasSavedPost("post-1")).resolves.toBe(
+      false,
+    );
+  });
+
+  it("propagates batch and saved-list read failures instead of empty sets", async () => {
+    const failure = { code: "42501", message: "permission denied" };
+    service.db = {
+      from: vi.fn(() => createBuilder({ data: null, error: failure })),
+    };
+
+    await expect(
+      PostEngagementService.getLikesForPosts(["post-1"]),
+    ).rejects.toEqual(failure);
+    await expect(
+      PostEngagementService.getSavedForPosts(["post-1"]),
+    ).rejects.toEqual(failure);
+    await expect(PostEngagementService.getSavedPosts(20, 0)).rejects.toEqual(
+      failure,
+    );
+  });
+
+  it("propagates active-profile failures on reads", async () => {
+    vi.spyOn(profileService, "getRequiredActiveProfile").mockRejectedValue(
+      new Error("sem perfil ativo"),
+    );
+    service.db = { from: vi.fn() };
+
+    await expect(PostEngagementService.hasLikedPost("post-1")).rejects.toThrow(
+      "sem perfil ativo",
+    );
+    await expect(PostEngagementService.getSavedPosts(20, 0)).rejects.toThrow(
+      "sem perfil ativo",
+    );
+  });
+
   it("rejects an excessive saved-post offset without issuing a query", async () => {
     const from = vi.fn();
     service.db = { from };

@@ -22,23 +22,94 @@ import { cn } from "@/shared/utils/cn";
 import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { buildTelUrl, buildWhatsAppUrl, openContactUrl } from "@/shared/utils/contactLinks";
 import { useBusinessList } from "@/core/business/hooks/useBusinessList";
+import { hasProvenVerifiedSeal } from "@/core/business/dataProvenance";
 import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
+import {
+  provenReviewCount,
+  resolvePublicCardRating,
+} from "@/core/business/utils/publicCardRating";
 import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { useUserPosition } from "@/core/business/hooks/useUserPosition";
-import { useBusinessDistance, useSortedByDistance } from "@/core/business/hooks/useBusinessDistance";
+import { isProvenDistanceMeters, useBusinessDistance, useSortedByDistance } from "@/core/business/hooks/useBusinessDistance";
 import { getCategoryConfig } from "@/core/business/config/categoryFilters";
-import { resolveOpenNow } from "@/core/business/utils/openingHoursHelpers";
+import { isFacilitySelected } from "@/core/business/constants/facilities";
+import { isServiceModeSelected } from "@/core/business/constants/serviceModes";
+import { isOpen24Hours, resolveOpenNow } from "@/core/business/utils/openingHoursHelpers";
 import { formatDistance } from "@/shared/utils/geolocation";
 import { openSafeExternalUrl } from "@/shared/utils/safeRedirect";
 import { useTerritoryLabels, getCategoryDescription } from "@/core/location/hooks/useTerritoryLabels";
 import type { Business } from "@/core/business/types/Business";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
+import { resolveCategoryResultsDisplay } from "./categoryResultsDisplay";
 
 interface CategoryBusinessPageProps {
   resolved?: ResolvedTerritory;
   activeMemberIds?: string[];
 }
 
+// ── Category filter predicate (onda319a) ─────────────────────────────
+// Todo filterKey de categoryFilters tem semantica aqui: antes is24h/kids/
+// pets caiam no default (chip ativo, lista intacta = filtro falso) e
+// wifi/accessibility/online so casavam o id exato, perdendo a empresa que
+// gravou o rotulo do catalogo ("Wi-Fi Gratis", "Acessibilidade",
+// "Atendimento Online"). Facilidade/modo passam pelo SSOT (id ou rotulo);
+// 24h pelo helper de horario. Chave desconhecida e fail-closed (nada casa),
+// nunca "mantem tudo". "nearby" e ordenacao por distancia (estado proprio
+// da pagina), nao predicado por empresa.
+export function matchesCategoryFilter(business: Business, filterKey: string): boolean {
+  switch (filterKey) {
+    case "openNow":
+      return resolveOpenNow(business.horario_funcionamento) === true;
+    case "verified":
+      return hasProvenVerifiedSeal(business);
+    case "premium":
+      return Boolean(business.is_premium);
+    case "delivery":
+      return Boolean(business.tem_delivery);
+    case "acceptsCard":
+      return Boolean(business.aceita_cartao);
+    case "acceptsPix":
+      return Boolean(business.aceita_pix);
+    case "wifi":
+      return isFacilitySelected(business.facilidades ?? [], "wifi");
+    case "accessibility":
+      return isFacilitySelected(business.facilidades ?? [], "acessibilidade");
+    case "kids":
+      return isFacilitySelected(business.facilidades ?? [], "kids");
+    case "pets":
+      return isFacilitySelected(business.facilidades ?? [], "pet_friendly");
+    case "online":
+      return isServiceModeSelected(business.modos_atendimento ?? [], "online");
+    case "is24h":
+      return isOpen24Hours(business.horario_funcionamento);
+    case "nearby":
+      return true;
+    default:
+      return false;
+  }
+}
+
+function CardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-xl bg-territory-surface border border-territory-border animate-pulse">
+      <div className="h-36 bg-territory-raised/50" />
+      <div className="p-4 space-y-3">
+        <div className="flex gap-3">
+          <div className="w-12 h-12 rounded-xl bg-territory-raised" />
+          <div className="flex-1 space-y-2">
+            <div className="h-4 bg-territory-raised rounded w-3/4" />
+            <div className="h-3 bg-territory-raised rounded w-1/2" />
+          </div>
+        </div>
+        <div className="h-3 bg-territory-raised rounded w-1/3" />
+        <div className="flex gap-2">
+          <div className="h-8 bg-territory-raised rounded flex-1" />
+          <div className="h-8 bg-territory-raised rounded flex-1" />
+        </div>
+      </div>
+    </div>
+  );
+}
 const CHIP_CLASS =
   "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-territory-border bg-territory-surface px-4 text-[0.9375rem] font-medium text-territory-ink aria-pressed:border-transparent aria-pressed:bg-[hsl(var(--accent))] aria-pressed:text-territory-brand disabled:opacity-60";
 const LIST_CLASS = "m-0 mt-1 list-none gap-x-8 p-0 md:grid md:grid-cols-2";
@@ -106,36 +177,10 @@ export default function CategoryBusinessPage({
     // Usa lista ordenada por distância se filtro ativo
     let result = nearbyFilterActive && userPosition ? [...sortedByDistance] : [...businessesWithDistance];
 
-    // Apply active filters
+    // Apply active filters (predicado unico; chave sem semantica nao
+    // mantem a lista intacta fingindo filtro aplicado)
     activeFilterKeys.forEach((key) => {
-      switch (key) {
-        case "openNow":
-          result = result.filter((b) => resolveOpenNow(b.horario_funcionamento) === true);
-          break;
-        case "verified":
-          result = result.filter((b) => b.is_verified);
-          break;
-        case "delivery":
-          result = result.filter((b) => b.tem_delivery);
-          break;
-        case "acceptsCard":
-          result = result.filter((b) => b.aceita_cartao);
-          break;
-        case "acceptsPix":
-          result = result.filter((b) => b.aceita_pix);
-          break;
-        case "wifi":
-          result = result.filter((b) => b.facilidades?.includes("wifi"));
-          break;
-        case "accessibility":
-          result = result.filter((b) => b.facilidades?.includes("acessibilidade"));
-          break;
-        case "online":
-          result = result.filter((b) => b.modos_atendimento?.includes("online"));
-          break;
-        default:
-          break;
-      }
+      result = result.filter((b) => matchesCategoryFilter(b, key));
     });
 
     // Sort (se não estiver usando ordenação por distância)
@@ -151,7 +196,13 @@ export default function CategoryBusinessPage({
           result.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
           break;
         case "reviews":
-          result.sort((a, b) => b.total_reviews - a.total_reviews);
+          // Contagem não provada (NaN/negativa/fracionária) vai para o fim,
+          // nunca envenena o comparador nem ganha a ordenação.
+          result.sort(
+            (a, b) =>
+              (provenReviewCount(b.total_reviews) ?? -1) -
+              (provenReviewCount(a.total_reviews) ?? -1),
+          );
           break;
         default:
           break;
@@ -208,6 +259,15 @@ export default function CategoryBusinessPage({
   const Icon = config.icon;
   const hasActiveFilters =
     activeFilterKeys.size > 0 || searchQuery.trim().length > 0;
+  // Contagem, vazio e fim só afirmam total com a leitura completa.
+  const resultsDisplay = resolveCategoryResultsDisplay({
+    isLoading,
+    isError,
+    filteredCount: filteredBusinesses.length,
+    hasNextPage,
+    hasActiveFilters,
+  });
+  const isPending = isLoading || resultsDisplay.isUnknown;
   const showDistance = nearbyFilterActive && Boolean(userPosition);
 
   return (
@@ -290,7 +350,7 @@ export default function CategoryBusinessPage({
             {positionLoading ? "Localizando…" : "Perto de mim"}
           </button>
         ) : null}
-        {config.filters.map((filter) => {
+        {config.filters.filter((filter) => filter.filterKey !== "nearby").map((filter) => {
           const FilterIcon = filter.icon;
           return (
             <button
@@ -322,11 +382,13 @@ export default function CategoryBusinessPage({
 
       <div className="mt-5 flex items-center justify-between gap-3">
         <h2 className="mb-0 mt-0 text-lg font-semibold" aria-live="polite">
-          {isLoading
+          {isPending
             ? "Procurando…"
-            : filteredBusinesses.length === 1
-              ? "1 empresa"
-              : `${filteredBusinesses.length} empresas`}
+            : isError
+              ? "Empresas"
+              : `${filteredBusinesses.length}${hasNextPage ? "+" : ""} ${
+                  filteredBusinesses.length === 1 && !hasNextPage ? "empresa" : "empresas"
+                }`}
         </h2>
         {hasActiveFilters ? (
           <button
@@ -339,7 +401,7 @@ export default function CategoryBusinessPage({
         ) : null}
       </div>
 
-      {isLoading ? (
+      {isPending ? (
         <ul className={LIST_CLASS} aria-hidden="true">
           {[0, 1, 2, 3].map((row) => (
             <li key={row} className="flex min-h-[5.5rem] items-center gap-3.5">
@@ -364,9 +426,13 @@ export default function CategoryBusinessPage({
         </div>
       ) : filteredBusinesses.length === 0 ? (
         <div className="py-12 text-center">
-          <p className="mb-0 font-semibold">Nada por aqui ainda</p>
+          <p className="mb-0 font-semibold">
+            {resultsDisplay.emptyKind === "partial" ? "Nada nas primeiras empresas" : "Nada por aqui ainda"}
+          </p>
           <p className="mb-0 mt-1 text-territory-muted-strong">
-            {hasActiveFilters
+            {resultsDisplay.emptyKind === "partial"
+              ? "Toque em Ver mais para continuar procurando."
+              : hasActiveFilters
               ? "Tente tirar um filtro ou mudar a busca."
               : `Ainda não há ${config.labelPlural.toLowerCase()} ${territoryLabels.emptyContext}.`}
           </p>
@@ -377,6 +443,7 @@ export default function CategoryBusinessPage({
             const openStatus = config.showOpenStatus
               ? resolveOpenNow(business.horario_funcionamento)
               : null;
+            const rating = resolvePublicCardRating(business.rating, business.total_reviews);
             const phoneUrl = buildTelUrl(business.phone);
             const whatsAppUrl = buildWhatsAppUrl(business.whatsapp);
             return (
@@ -394,7 +461,7 @@ export default function CategoryBusinessPage({
                   <span className="min-w-0 text-[0.9375rem] leading-snug text-territory-muted">
                     <span className="block text-base font-medium text-territory-ink">
                       {business.name}
-                      {business.is_verified ? (
+                      {hasProvenVerifiedSeal(business) ? (
                         <BadgeCheck
                           className="ml-1 inline h-4 w-4 align-[-0.125rem] text-territory-brand"
                           role="img"
@@ -411,7 +478,7 @@ export default function CategoryBusinessPage({
                           {openStatus ? "Aberto agora" : "Fechado agora"}
                         </span>
                       )}
-                      {business.total_reviews > 0 ? (
+                      {rating.kind === "rated" ? (
                         <span className="inline-flex items-center gap-1 font-medium text-territory-ink">
                           <Star className="h-4 w-4 fill-territory-star text-territory-star" aria-hidden="true" />
                           {business.rating.toFixed(1).replace(".", ",")}
@@ -420,7 +487,7 @@ export default function CategoryBusinessPage({
                           </span>
                         </span>
                       ) : null}
-                      {showDistance && business.distance !== null ? (
+                      {showDistance && isProvenDistanceMeters(business.distance) ? (
                         <span>{formatDistance(business.distance)}</span>
                       ) : null}
                       {config.showDeliveryBadge && business.tem_delivery ? (

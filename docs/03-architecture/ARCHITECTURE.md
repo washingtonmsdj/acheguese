@@ -51,8 +51,9 @@ A localização canônica dos diretórios, a revisão de consumidores e o proces
 
 ## Produto territory-first e lifecycle modular
 - Territorio e o contexto geografico raiz.
-- Dominios de produto vivem em `productModuleRegistry.ts`; no MVP, somente
-  `business` esta ativo.
+- Dominios de produto vivem em `productModuleRegistry.ts`; no corte vigente,
+  `business`, `gastronomy` (depende de `business`), `services` e `events`
+  estao ativos (decisao do dono de 2026-12-13: o portal e a verdade publica).
 - Capabilities horizontais vivem em `platformCapabilityRegistry.ts`; no MVP,
   Map, Nearby, Search, Messaging, Auth, Profiles/Account, Territory, Location,
   Notifications e Central estao ativos.
@@ -73,7 +74,7 @@ A localização canônica dos diretórios, a revisão de consumidores e o proces
 - No lifecycle de produto, `business`/`empresas` é um domínio/módulo vertical ativo. Ele não é capability horizontal.
 - Em documentação específica de taxonomia empresarial, o termo "vertical empresarial" pode designar especializações de Business (como Gastronomy/Education); isso não altera a classificação do lifecycle.
 - Verticais empresariais oficiais sao somente as chaves declaradas no contrato `src/core/verticals/config.ts`.
-- Estado atual do contrato executavel: `gastronomy` e `education` sao verticais oficialmente formalizadas; ambas permanecem pausadas no MVP.
+- Estado atual do contrato executavel: `gastronomy` e `education` sao verticais oficialmente formalizadas; `gastronomy` esta ativa no lifecycle de produto e `education` permanece pausada no MVP.
 - Modulo existente em `src/modules/*` nao equivale automaticamente a vertical oficial.
 
 ## Documentacao Relacionada

@@ -9,7 +9,6 @@ describe("G6 Community groups ownership", () => {
     for (const relativePath of [
       "src/core/community-groups/services/CommunityGroupsService.ts",
       "src/core/community-groups/hooks/useGrupos.ts",
-      "src/core/community-groups/hooks/useFavoriteGroups.ts",
       "src/core/community-groups/hooks/useGroups.ts",
       "src/core/community-groups/hooks/useGroupQueries.ts",
     ]) {

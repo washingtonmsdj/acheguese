@@ -12,6 +12,8 @@ import { useIssues } from "../hooks/useIssues";
 import { COMMUNITY_ISSUES_ENABLED } from "../config/issueConfig";
 import type { TerritoryFilter } from "@/core/location/types";
 
+const ISSUE_FEED_PAGE_SIZE = 5;
+
 interface IssueFeedSectionProps {
   territoryFilter: TerritoryFilter;
   city: string;
@@ -32,7 +34,14 @@ export function IssueFeedSection({
   const [modalOpen, setModalOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  const { data: issues = [], isLoading } = useIssues({ territoryFilter, limit: 5 });
+  // Pede um a mais que a página: o badge só afirma o total quando ele
+  // cabe na página; havendo mais, mostra "5+" em vez de um total falso.
+  const { data: fetchedIssues = [], isLoading, isError, refetch } = useIssues({
+    territoryFilter,
+    limit: ISSUE_FEED_PAGE_SIZE + 1,
+  });
+  const issues = fetchedIssues.slice(0, ISSUE_FEED_PAGE_SIZE);
+  const hasMoreIssues = fetchedIssues.length > ISSUE_FEED_PAGE_SIZE;
 
   const handleOpenCreateIssue = () => {
     if (!canCreateIssue) {
@@ -59,6 +68,7 @@ export function IssueFeedSection({
           {issues.length > 0 && (
             <span className="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-xs font-bold px-1.5 py-0.5 rounded-full">
               {issues.length}
+              {hasMoreIssues ? "+" : ""}
             </span>
           )}
           {collapsed ? (
@@ -88,12 +98,37 @@ export function IssueFeedSection({
               <IssueCardSkeleton />
               <IssueCardSkeleton />
             </>
+          ) : isError && issues.length === 0 ? (
+            <div className="space-y-2 py-2" role="alert">
+              <p className="text-xs text-destructive">
+                Não foi possível carregar os problemas desta região.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => void refetch()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
           ) : issues.length === 0 ? (
             <p className="text-xs text-muted-foreground py-2">
               Nenhum problema registrado nesta regiao.
             </p>
           ) : (
-            issues.map((issue) => <IssueCard key={issue.id} issue={issue} />)
+            <>
+              {isError ? (
+                <p className="text-xs text-destructive" role="alert">
+                  Não foi possível atualizar os problemas; mostrando a última
+                  lista carregada.
+                </p>
+              ) : null}
+              {issues.map((issue) => (
+                <IssueCard key={issue.id} issue={issue} />
+              ))}
+            </>
           )}
         </div>
       )}

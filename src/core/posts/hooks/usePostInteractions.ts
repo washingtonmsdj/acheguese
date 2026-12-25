@@ -1,5 +1,5 @@
 import { getErrorDetails } from "@/shared/utils/friendlyError";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/core/session";
 import { postService } from "@/core/posts/services";
@@ -36,31 +36,43 @@ export function usePostInteractions(
   const queryClient = useQueryClient();
   const [state, setState] = useState(initialState);
   const [isProcessing, setIsProcessing] = useState(false);
+  // Trava síncrona single-flight (curtir/salvar): o estado isProcessing só
+  // muda no próximo render, então dois cliques no mesmo tick passavam os
+  // dois. O ref fecha na hora e também guarda o efeito de sincronização.
+  const processingRef = useRef(false);
 
   useEffect(() => {
-    if (isProcessing) return;
+    // Sem isProcessing nas deps: ao terminar uma curtida/salvamento, o
+    // efeito rodava de novo e sobrescrevia o estado confirmado com o
+    // initialState velho (curtida "sumia" até o refetch). Em idle, a
+    // sincronização com initialState novo continua normal.
+    if (processingRef.current) return;
     setState({
       isLiked: initialState.isLiked,
       isSaved: initialState.isSaved,
       likesCount: initialState.likesCount,
     });
-  }, [initialState.isLiked, initialState.isSaved, initialState.likesCount, isProcessing]);
+  }, [initialState.isLiked, initialState.isSaved, initialState.likesCount]);
 
   /**
    * Curtir/Descurtir post
    * Implementa otimistic update com rollback em caso de erro
    */
   const handleLike = async () => {
-    if (isProcessing || !user || !activeProfile) {
-      if (!user) {
-        if (import.meta.env.DEV) {
-          logger.info(" Usuário não autenticado");
-        }
-        toast.error("Faça login para curtir posts");
+    if (processingRef.current) return;
+    if (!user) {
+      if (import.meta.env.DEV) {
+        logger.info(" Usuário não autenticado");
       }
+      toast.error("Faça login para curtir posts");
+      return;
+    }
+    if (!activeProfile) {
+      toast.error("Selecione um perfil ativo para curtir posts");
       return;
     }
 
+    processingRef.current = true;
     setIsProcessing(true);
     const previousState = { ...state };
 
@@ -144,6 +156,7 @@ export function usePostInteractions(
         toast.error("Não foi possível curtir o post. Tente novamente.");
       }
     } finally {
+      processingRef.current = false;
       setIsProcessing(false);
       if (import.meta.env.DEV) {
         logger.info(" handleLike finalizado");
@@ -156,12 +169,18 @@ export function usePostInteractions(
    * Implementa otimistic update com rollback em caso de erro
    */
   const handleSave = async () => {
-    if (isProcessing || !user || !activeProfile) {
-      if (!user) {
-        toast.error("Faça login para save posts");
-      }
+    if (processingRef.current) return;
+    if (!user) {
+      toast.error("Faça login para salvar posts");
       return;
     }
+    if (!activeProfile) {
+      toast.error("Selecione um perfil ativo para salvar posts");
+      return;
+    }
+
+    processingRef.current = true;
+    setIsProcessing(true);
 
     // Otimistic update
     const previousState = { ...state };
@@ -171,8 +190,6 @@ export function usePostInteractions(
       ...state,
       isSaved: newIsSaved,
     });
-
-    setIsProcessing(true);
 
     try {
       if (newIsSaved) {
@@ -207,8 +224,9 @@ export function usePostInteractions(
       setState(previousState);
 
       logger.error("Error save post:", error);
-      toast.error("Não foi possível save o post. Tente novamente.");
+      toast.error("Não foi possível salvar o post. Tente novamente.");
     } finally {
+      processingRef.current = false;
       setIsProcessing(false);
     }
   };

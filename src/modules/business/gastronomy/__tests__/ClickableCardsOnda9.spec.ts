@@ -7,7 +7,6 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 
 const BASE = "src/modules/business/gastronomy";
 const CARD = `${BASE}/components/GastronomyCard.tsx`;
-const SEARCH_BAR = `${BASE}/pages/landing/components/SearchBar.tsx`;
 
 const count = (source: string, needle: string) => source.split(needle).length - 1;
 
@@ -41,12 +40,4 @@ describe("travas de fonte — superfícies clicáveis com teclado (onda 9)", () 
     ).toBe(3);
   });
 
-  it("SearchBar: buscas em alta são acionáveis por teclado e têm 44px", () => {
-    const source = read(SEARCH_BAR);
-    expect(source).toContain('role="button"');
-    expect(source).toContain("tabIndex={0}");
-    expect(source).toContain("min-h-[44px]");
-    expect(source).toContain("handleTrendingClick(term);");
-    expect(source).toContain("aria-label={`Buscar por ${term}`}");
-  });
 });

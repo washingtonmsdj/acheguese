@@ -6,7 +6,7 @@ const root = process.cwd();
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 const routes = read("src/app/routes/sections/AppLayoutRoutes.tsx");
-const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
+const platformRegistry = read("src/shared/config/platformCapabilityRegistry.ts");
 const messagingRoutes = read("src/core/messaging/routes/messagingRoutes.ts");
 const account = read("src/modules/profile/pages/ContaHubPage.tsx");
 const appUrls = read("src/core/routing/hooks/useAppUrls.ts");
@@ -57,7 +57,9 @@ describe("account and horizontal messaging real-data boundary", () => {
     expect(account).toContain(
       "const resolvedProfile = data.profile ?? data.activeProfile ?? null",
     );
-    expect(account).toContain("profile={resolvedProfile}");
+    // Identidade do hub e o perfil pessoal unico, sem fallback p/ ativo.
+    expect(account).toContain("personalProfile={personalProfile}");
+    expect(account).toContain("resolvePersonalProfile(");
     expect(account).toContain("data.allProfiles");
   });
 

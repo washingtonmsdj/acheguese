@@ -24,11 +24,22 @@ async function withCanonicalAvailability(
     driverData.profile_id,
   );
 
+  // getStatus devolve null em erro de leitura, linha ausente ou presença
+  // fora do contrato — nenhum dos três prova offline. Desconhecido fica
+  // null (a linguagem do tipo), nunca false inventado; só o booleano
+  // literal prova presença/disponibilidade.
+  const provenBoolean = (value: unknown): boolean | null =>
+    value === true ? true : value === false ? false : null;
+  const lastLocationUpdate = availability?.lastLocationUpdate;
+
   return {
     ...driverData,
-    is_online: availability?.isOnline ?? false,
-    is_available: availability?.isAvailable ?? false,
-    last_location_update: availability?.lastLocationUpdate ?? null,
+    is_online: provenBoolean(availability?.isOnline),
+    is_available: provenBoolean(availability?.isAvailable),
+    last_location_update:
+      typeof lastLocationUpdate === "string" && lastLocationUpdate.length > 0
+        ? lastLocationUpdate
+        : null,
   };
 }
 

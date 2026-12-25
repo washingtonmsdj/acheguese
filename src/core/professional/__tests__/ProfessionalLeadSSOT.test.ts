@@ -81,9 +81,6 @@ describe("professional lead SSOT", () => {
     const publicPage = readProjectFile(
       "src/modules/professionals/pages/ProfissionalPublicPage.tsx",
     );
-    const actionButtons = readProjectFile(
-      "src/modules/professionals/services/components/ProfessionalActionButtons.tsx",
-    );
     const trackingPage = readProjectFile(
       "src/modules/professionals/pages/ProfessionalLeadTrackingPage.tsx",
     );
@@ -115,8 +112,6 @@ describe("professional lead SSOT", () => {
     expect(notificationBrokerHandler).toContain('"/central/profissional"');
     expect(publicPage).toContain("ProfessionalLeadRequestDialog");
     expectReadableText(publicPage, "Solicitar orçamento");
-    expect(actionButtons).toContain("ProfessionalLeadRequestDialog");
-    expect(actionButtons).toContain('sourceChannel="service_profile"');
     expect(trackingPage).toContain("ProfessionalLeadService.getLeadDetails");
     expect(trackingPage).toContain("ProfessionalLeadService.listMessages");
     expect(trackingPage).toContain("ProfessionalLeadService.listQuotes");
@@ -127,35 +122,7 @@ describe("professional lead SSOT", () => {
     expectReadableText(trackingPage, "Atendimento contratado");
     expectReadableText(trackingPage, "Avaliar atendimento concluído");
     expect(publicPage).not.toContain('.from("professional_leads")');
-    expect(actionButtons).not.toContain('.from("professional_leads")');
     expect(trackingPage).not.toContain('.from("professional_leads")');
   });
 
-  it("shows received leads in the professional central without direct table access", () => {
-    const centralPage = readProjectFile(
-      "src/modules/central/pages/CentralProfissionalPage.tsx",
-    );
-    const centralSections = readProjectFile(
-      "src/modules/central/pages/CentralProfissionalPageSections.tsx",
-    );
-    const centralRuntime = `${centralPage}\n${centralSections}`;
-
-    expect(centralPage).toContain("ProfessionalLeadService.listLeadsForProfessional");
-    expect(centralPage).toContain("ProfessionalLeadService.updateLeadStatus");
-    expect(centralPage).toContain("ProfessionalLeadService.sendMessage");
-    expect(centralPage).toContain("ProfessionalLeadService.createQuote");
-    expect(centralPage).toContain("ProfessionalLeadService.listEngagementsForProfessional");
-    expect(centralPage).toContain("ProfessionalLeadService.updateEngagementStatus");
-    expectReadableText(centralRuntime, "Pedidos de orçamento");
-    expectReadableText(centralRuntime, "Atendimentos contratados");
-    expectReadableText(centralRuntime, "Marcar contatado");
-    expectReadableText(centralRuntime, "Enviar resposta");
-    expectReadableText(centralRuntime, "Enviar proposta");
-    expectReadableText(centralRuntime, "Leads capturados pelo perfil público");
-    expect(centralPage).not.toContain('.from("professional_leads")');
-    expect(centralPage).not.toContain('.from("professional_lead_messages")');
-    expect(centralPage).not.toContain('.from("professional_lead_quotes")');
-    expect(centralPage).not.toContain('.from("professional_service_engagements")');
-    expect(centralPage).not.toContain(".from('professional_leads')");
-  });
 });

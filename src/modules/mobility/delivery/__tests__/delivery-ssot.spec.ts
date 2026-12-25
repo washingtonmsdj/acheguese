@@ -1,63 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { DELIVERY_MODE } from "@/core/mobility/delivery/delivery/types";
+import { FinancialStatusStateMachine } from "@/core/mobility/delivery/logistics/FinancialStatusStateMachine";
 import {
-  DELIVERY_MODE,
   FINANCIAL_STATUS,
-  FinancialStatusStateMachine,
-  LOGISTICS_STATUS,
-  OrderLogisticsStateMachine,
   PAYMENT_MODE,
-  PaymentContextService,
-  SettlementContextService,
-} from "@/modules/mobility/delivery";
+} from "@/core/mobility/delivery/payment-context/types";
+import { PaymentContextService } from "@/core/mobility/delivery/payment-context/PaymentContextService";
+import { SettlementContextService } from "@/core/mobility/delivery/settlement-context/SettlementContextService";
 
 describe("Delivery module SSOT", () => {
-  it("mantem transicoes logisticas validas do fluxo atual", () => {
-    expect(
-      OrderLogisticsStateMachine.canTransition(
-        LOGISTICS_STATUS.PENDING,
-        LOGISTICS_STATUS.ACCEPTED,
-      ),
-    ).toBe(true);
-
-    expect(
-      OrderLogisticsStateMachine.canTransition(
-        LOGISTICS_STATUS.ACCEPTED,
-        LOGISTICS_STATUS.PREPARING,
-      ),
-    ).toBe(true);
-
-    expect(
-      OrderLogisticsStateMachine.canTransition(
-        LOGISTICS_STATUS.PREPARING,
-        LOGISTICS_STATUS.READY_FOR_PICKUP,
-      ),
-    ).toBe(true);
-
-    expect(
-      OrderLogisticsStateMachine.canTransition(
-        LOGISTICS_STATUS.READY_FOR_PICKUP,
-        LOGISTICS_STATUS.PICKED_UP,
-      ),
-    ).toBe(true);
-
-    expect(
-      OrderLogisticsStateMachine.canTransition(
-        LOGISTICS_STATUS.PICKED_UP,
-        LOGISTICS_STATUS.DELIVERED,
-      ),
-    ).toBe(true);
-  });
-
-  it("bloqueia transicao logistica invalida", () => {
-    expect(() =>
-      OrderLogisticsStateMachine.assertCanTransition(
-        LOGISTICS_STATUS.PENDING,
-        LOGISTICS_STATUS.DELIVERED,
-      ),
-    ).toThrow(/inv[aá]lida/i);
-  });
-
   it("mantem transicoes financeiras separadas da logistica", () => {
     expect(
       FinancialStatusStateMachine.canTransition(

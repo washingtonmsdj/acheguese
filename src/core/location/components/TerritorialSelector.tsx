@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
 import { useLocationCascade } from "@/core/location/hooks/useLocationCascade";
 import { LocationType } from "@/core/location/types";
@@ -56,6 +56,17 @@ interface TerritorialSelectorProps {
   preferredNeighborhoodName?: string | null;
 }
 
+function CascadeError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <p role="alert" className="mt-1 text-sm text-destructive">
+      {message}{" "}
+      <button type="button" className="underline" onClick={onRetry}>
+        Tentar novamente
+      </button>
+    </p>
+  );
+}
+
 export function TerritorialSelector({
   initialLocationId,
   onLocationChange,
@@ -85,13 +96,26 @@ export function TerritorialSelector({
     loadingStates,
     loadingCities,
     loadingNeighborhoods,
+    statesError,
+    citiesError,
+    neighborhoodsError,
+    retryStates,
+    retryCities,
+    retryNeighborhoods,
   } = useLocationCascade(selectedStateId, selectedCityId);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveAttempt, setResolveAttempt] = useState(0);
+  // Ref (não o state) guarda a execução: incluir isResolvingLocation nas deps
+  // fazia o cleanup invalidar a própria promessa e travar em "resolvendo".
+  const resolvingRef = useRef(false);
 
   useEffect(() => {
-    if (!initialLocationId || selectedStateId) return;
+    if (!initialLocationId || selectedStateId || resolvingRef.current) return;
 
     let isMounted = true;
+    resolvingRef.current = true;
     setIsResolvingLocation(true);
+    setResolveError(null);
 
     const repository = createLocationRepository();
     Promise.all([
@@ -137,17 +161,22 @@ export function TerritorialSelector({
         }
       })
       .catch((error) => {
+        if (!isMounted) return;
         logger.error("Erro ao resolver localizacao inicial do TerritorialSelector", error);
-        if (isMounted) setIsResolvingLocation(false);
+        setResolveError("Não foi possível carregar a localização salva.");
+      })
+      .finally(() => {
+        resolvingRef.current = false;
+        // Sem guarda de isMounted: o sucesso seta selectedStateId, o cleanup
+        // roda antes do finally e travaria isResolvingLocation em true.
+        setIsResolvingLocation(false);
       });
 
     return () => {
       isMounted = false;
       setIsResolvingLocation(false);
     };
-    // `isResolvingLocation` fica fora: ao mudar, ele cancelaria a própria busca
-    // e o seletor ficaria carregando para sempre.
-  }, [initialLocationId, selectedStateId, cityOnly, allowCityOnly]);
+  }, [initialLocationId, selectedStateId, cityOnly, allowCityOnly, resolveAttempt]);
 
   useEffect(() => {
     if (initialLocationId) return;
@@ -327,6 +356,12 @@ export function TerritorialSelector({
 
   return (
     <div className="space-y-4">
+      {resolveError && (
+        <CascadeError
+          message={resolveError}
+          onRetry={() => setResolveAttempt((n) => n + 1)}
+        />
+      )}
       <div>
         <Label htmlFor="territorial-state">{labels.state || "Estado (UF)"} *</Label>
         {loadingStates || isLoadingInitialState ? (
@@ -351,6 +386,7 @@ export function TerritorialSelector({
             </SelectContent>
           </Select>
         )}
+        {statesError && <CascadeError message={statesError} onRetry={retryStates} />}
       </div>
 
       {(!progressiveReveal || Boolean(selectedStateId)) && (
@@ -386,6 +422,7 @@ export function TerritorialSelector({
               </SelectContent>
             </Select>
           )}
+          {citiesError && <CascadeError message={citiesError} onRetry={retryCities} />}
         </div>
       )}
 
@@ -424,7 +461,10 @@ export function TerritorialSelector({
               </SelectContent>
             </Select>
           )}
-          {selectedCityId && !loadingNeighborhoods && neighborhoods.length === 0 && (
+          {neighborhoodsError && (
+            <CascadeError message={neighborhoodsError} onRetry={retryNeighborhoods} />
+          )}
+          {selectedCityId && !loadingNeighborhoods && !neighborhoodsError && neighborhoods.length === 0 && (
             <p className="mt-1 text-sm text-destructive">
               Nenhum bairro ou distrito ativo encontrado para esta cidade.
             </p>

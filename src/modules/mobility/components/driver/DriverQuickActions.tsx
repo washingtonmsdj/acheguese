@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { mobilityRoutes } from "@/core/mobility/routes/mobilityRoutes";
 import { cn } from "@/shared/utils/cn";
+import { AGENDA_PUBLIC_PATH } from "@/shared/config/moduleSlugs";
 
 const actions = [
   {
@@ -66,7 +67,7 @@ const actions = [
     icon: Calendar,
     label: "Eventos",
     desc: "Do bairro",
-    route: "/eventos",
+    route: AGENDA_PUBLIC_PATH,
     color: "text-category-event-text",
     bg: "bg-category-event/12",
   },

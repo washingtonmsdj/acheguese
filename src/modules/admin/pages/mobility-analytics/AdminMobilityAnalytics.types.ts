@@ -12,10 +12,12 @@ export interface MobilidadeStats {
   verifiedDrivers: number;
   unverifiedDrivers: number;
   completedValue: number;
-  avgRating: number;
-  verificationRate: number;
-  completionRate: number;
-  cancellationRate: number;
+  // null = sem denominador medido (sem avaliacoes/motoristas/resolvidas);
+  // nunca 0, que afirmaria desempenho real inexistente.
+  avgRating: number | null;
+  verificationRate: number | null;
+  completionRate: number | null;
+  cancellationRate: number | null;
 }
 
 export interface DailyData {

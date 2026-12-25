@@ -18,31 +18,101 @@ interface DriverOperationalSnapshotCardProps {
   readonly driverSnapshot: DriverDataRecord;
 }
 
-function formatPercent(value?: number | null): string {
-  if (typeof value !== "number") return "Não informado";
+const UNKNOWN = "Não informado";
+
+function provenCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+function formatPercent(value: unknown): string {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > 100
+  ) {
+    return UNKNOWN;
+  }
   return `${Math.round(value)}%`;
 }
 
-function formatOptionalNumber(value?: number | null): string {
-  if (typeof value !== "number") return "Não informado";
-  return String(value);
+function formatRating(value: unknown): string {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > 5
+  ) {
+    return UNKNOWN;
+  }
+  return value.toFixed(1);
 }
 
 export function DriverOperationalSnapshotCard({
   driverDisplayName,
   driverSnapshot,
 }: DriverOperationalSnapshotCardProps) {
+  if (
+    !driverSnapshot ||
+    typeof driverSnapshot !== "object" ||
+    Array.isArray(driverSnapshot)
+  ) {
+    return (
+      <div className="rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground">
+        Dados operacionais indisponíveis
+      </div>
+    );
+  }
+
+  const displayName =
+    typeof driverDisplayName === "string" && driverDisplayName.trim().length > 0
+      ? driverDisplayName.trim()
+      : "Perfil operacional";
+
+  // Presença/disponibilidade anuláveis: null é desconhecido, não offline.
+  // Só o booleano literal afirma; "false" (string truthy) não afirma nada.
+  const presenceLabel =
+    driverSnapshot.is_online === true
+      ? "Online"
+      : driverSnapshot.is_online === false
+        ? "Offline"
+        : "Presença não informada";
+  const availabilityLabel =
+    driverSnapshot.is_available === true
+      ? "Disponível"
+      : driverSnapshot.is_available === false
+        ? "Indisponível"
+        : "Disponibilidade não informada";
+
+  const total = provenCount(driverSnapshot.total_rides);
+  const completed = provenCount(driverSnapshot.total_rides_completed);
+  const cancelled = provenCount(driverSnapshot.total_rides_cancelled);
+  // Concluídas + canceladas não podem passar do total: conjunto
+  // inconsistente não afirma nenhuma das três contagens.
+  const countsConsistent =
+    total === null ||
+    ((completed === null || completed <= total) &&
+      (cancelled === null || cancelled <= total) &&
+      (completed === null || cancelled === null || completed + cancelled <= total));
+  const formatCount = (value: number | null): string =>
+    countsConsistent && value !== null ? String(value) : UNKNOWN;
+
   return (
     <div className="rounded-2xl border border-border bg-background p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold text-foreground">{driverDisplayName}</h3>
-        <Badge variant={driverSnapshot.is_online ? "default" : "secondary"} className="text-[10px]">
-          {driverSnapshot.is_online ? "Online" : "Offline"}
+        <h3 className="text-sm font-semibold text-foreground">{displayName}</h3>
+        <Badge
+          variant={driverSnapshot.is_online === true ? "default" : "secondary"}
+          className="text-[10px]"
+        >
+          {presenceLabel}
         </Badge>
         <Badge variant="outline" className="text-[10px]">
-          {driverSnapshot.is_available ? "Disponível" : "Indisponível"}
+          {availabilityLabel}
         </Badge>
-        {driverSnapshot.is_verified ? (
+        {driverSnapshot.is_verified === true ? (
           <Badge variant="outline" className="text-[10px]">
             Verificado
           </Badge>
@@ -52,23 +122,19 @@ export function DriverOperationalSnapshotCard({
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MobilityMetricCard
           label="Avaliação"
-          value={
-            typeof driverSnapshot.rating === "number"
-              ? driverSnapshot.rating.toFixed(1)
-              : "Não informado"
-          }
+          value={formatRating(driverSnapshot.rating)}
         />
         <MobilityMetricCard
           label="Corridas totais"
-          value={formatOptionalNumber(driverSnapshot.total_rides)}
+          value={formatCount(total)}
         />
         <MobilityMetricCard
           label="Concluídas"
-          value={formatOptionalNumber(driverSnapshot.total_rides_completed)}
+          value={formatCount(completed)}
         />
         <MobilityMetricCard
           label="Canceladas"
-          value={formatOptionalNumber(driverSnapshot.total_rides_cancelled)}
+          value={formatCount(cancelled)}
         />
         <MobilityMetricCard
           label="Aceitação"

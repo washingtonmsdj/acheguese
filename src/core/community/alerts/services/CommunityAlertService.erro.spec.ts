@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase", () => ({
   supabase: {
     from: () => {
       const chain: Record<string, unknown> = {};
-      for (const m of ["select", "order", "eq", "in", "not"]) {
+      for (const m of ["select", "order", "eq", "in", "not", "is", "gte", "lte"]) {
         chain[m] = () => chain;
       }
       chain.limit = () =>

@@ -38,9 +38,18 @@ async function listCompletedRideSessions(
       .not("started_at", "is", null)
       .not("completed_at", "is", null)
       .order("completed_at", { ascending: false })
+      // Desempate estavel entre paginas: completed_at repetido sem
+      // segundo criterio pode duplicar/pular sessoes no agregado.
+      .order("id", { ascending: false })
       .range(from, from + DRIVER_ACTIVITY_SESSION_PAGE_SIZE - 1);
 
     if (error) throw error;
+    // Payload nulo sem erro nao prova "zero sessoes": e leitura quebrada.
+    if (!data) {
+      throw new Error(
+        "DriverActivityStatsService: payload de sessoes nulo sem erro",
+      );
+    }
     // Forma provada na barreira do agregador (onda48), sem cast
     // integral; a paginação mede a página crua, não a filtrada —
     // linha descartada não encerra a busca antes do histórico antigo.
@@ -65,7 +74,11 @@ async function listCompletedRideSessions(
  * directReadProjections.spec.
  */
 export class DriverActivityStatsService {
-  static async getStats(driverProfileId: string): Promise<DriverActivityStats | null> {
+  // Erro de leitura propaga (antes: catch -> null, indistinguivel de
+  // "sem stats" e o cartao sumia afirmando nada). Presenca ausente
+  // comprovada (getStatus null) segue offline: sem linha de presenca,
+  // offline e o fato provado, nao um palpite sobre falha.
+  static async getStats(driverProfileId: string): Promise<DriverActivityStats> {
     try {
       const [availability, rides] = await Promise.all([
         DriverAvailabilityService.getStatus(driverProfileId),
@@ -90,7 +103,7 @@ export class DriverActivityStatsService {
       logger.error("DriverActivityStatsService.getStats", error as Error, {
         driverProfileId,
       });
-      return null;
+      throw error;
     }
   }
 }

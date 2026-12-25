@@ -7,9 +7,15 @@ import {
   GastronomyCartService,
   type BuildCartItemInput,
 } from "./GastronomyCartService";
+import {
+  bindCartOwner,
+  EMPTY_PERSISTED_CART,
+  GASTRONOMY_CART_PERSIST_VERSION,
+  resolvePersistedCart,
+  type PersistedGastronomyCart,
+} from "./cartPersistence";
 
-interface GastronomyCartStoreState {
-  cart: Cart | null;
+interface GastronomyCartStoreState extends PersistedGastronomyCart {
   addItem: (input: {
     business_id: string;
     delivery_fee: number;
@@ -29,12 +35,13 @@ interface GastronomyCartStoreState {
     delivery_fee: number;
     fulfillment_mode?: GastronomyFulfillmentMode;
   }) => void;
+  bindOwner: (profileId: string | null) => void;
 }
 
 export const useGastronomyCartStore = create<GastronomyCartStoreState>()(
   persist(
     (set) => ({
-      cart: null,
+      ...EMPTY_PERSISTED_CART,
 
       addItem: ({ business_id, delivery_fee, fulfillment_mode, item_input }) => {
         const cartItem = GastronomyCartService.buildCartItem(item_input);
@@ -50,6 +57,7 @@ export const useGastronomyCartStore = create<GastronomyCartStoreState>()(
 
           return {
             cart: nextCart,
+            cart_saved_at: Date.now(),
           };
         });
 
@@ -68,6 +76,7 @@ export const useGastronomyCartStore = create<GastronomyCartStoreState>()(
 
           return {
             cart: nextCart,
+            cart_saved_at: Date.now(),
           };
         });
 
@@ -75,17 +84,25 @@ export const useGastronomyCartStore = create<GastronomyCartStoreState>()(
       },
 
       removeItem: (lineId) =>
-        set((state) => ({
-          cart: GastronomyCartService.removeItem(state.cart, lineId),
-        })),
+        set((state) => {
+          const cart = GastronomyCartService.removeItem(state.cart, lineId);
+          return cart
+            ? { cart, cart_saved_at: Date.now() }
+            : { ...EMPTY_PERSISTED_CART, cart_owner_profile_id: state.cart_owner_profile_id };
+        }),
 
-      clearCart: () => set({ cart: null }),
+      clearCart: () =>
+        set((state) => ({
+          ...EMPTY_PERSISTED_CART,
+          cart_owner_profile_id: state.cart_owner_profile_id,
+        })),
 
       syncBusinessContext: ({ business_id, delivery_fee, fulfillment_mode }) =>
         set((state) => {
           if (!state.cart) return state;
           if (state.cart.business_id !== business_id) return state;
 
+          // Sincronizar contexto nao renova o TTL do snapshot.
           return {
             cart: GastronomyCartService.syncDeliveryFee(
               state.cart,
@@ -94,11 +111,23 @@ export const useGastronomyCartStore = create<GastronomyCartStoreState>()(
             ),
           };
         }),
+
+      bindOwner: (profileId) =>
+        set((state) => bindCartOwner(state, profileId)),
     }),
     {
       name: "gastronomy-cart-store",
+      version: GASTRONOMY_CART_PERSIST_VERSION,
       partialize: (state) => ({
         cart: state.cart,
+        cart_owner_profile_id: state.cart_owner_profile_id,
+        cart_saved_at: state.cart_saved_at,
+      }),
+      // Formato antigo (sem dono/TTL) e descartado: sem legado.
+      migrate: () => EMPTY_PERSISTED_CART,
+      merge: (persisted, current) => ({
+        ...current,
+        ...resolvePersistedCart(persisted),
       }),
     },
   ),

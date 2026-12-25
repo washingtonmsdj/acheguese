@@ -13,7 +13,6 @@ const guardMigrationSql = read(`supabase/migrations/${GUARD_MIGRATION}`);
 const geospatialRepository = read(
   "src/core/geospatial/repositories/GeospatialRepositorySupabase.ts",
 );
-const metricsService = read("src/core/metrics/services/MetricsService.ts");
 
 // Onda 12 — varredura app x banco (geral, mesma classe da onda 11).
 // A onda 11 reconciliou a RPC de detalhe de grupo e registrou a pergunta
@@ -76,12 +75,10 @@ function collectDefinedRpcs(): Map<string, string[]> {
   return defined;
 }
 
-// Dívida declarada: increment_metric é a única RPC chamada sem definição
-// que esta onda NÃO reconcilia — o único alvo provado é metrics_history
-// (série temporal; nenhuma tabela de valor corrente na linhagem nem nos
-// tipos gerados), então a semântica de acúmulo não é inventada. Quando
-// alguém defini-la, este teste falha e a dívida sai da lista.
-const KNOWN_MISSING = ["increment_metric"];
+// Sem dívida declarada: increment_metric era chamada só pelo
+// MetricsService morto (sem consumidor, removido na onda 279), então
+// nenhuma RPC chamada pode ficar sem definição na linhagem.
+const KNOWN_MISSING: string[] = [];
 
 const RECONCILED = [
   "increment_ride_view_count",
@@ -95,7 +92,7 @@ const RECONCILED = [
 
 describe("varredura de RPCs app x banco (onda 12)", () => {
   it(
-    "toda RPC chamada pelo app tem definição na linhagem, exceto a dívida declarada",
+    "toda RPC chamada pelo app tem definição na linhagem, sem dívida declarada",
     () => {
       const called = collectCalledRpcs();
       const defined = collectDefinedRpcs();
@@ -104,16 +101,6 @@ describe("varredura de RPCs app x banco (onda 12)", () => {
         .filter((name) => !defined.has(name))
         .sort();
       expect(missing).toEqual(KNOWN_MISSING);
-    },
-    180_000,
-  );
-
-  it(
-    "a dívida declarada segue real: increment_metric é chamada e não definida",
-    () => {
-      expect(metricsService).toContain('"increment_metric"');
-      const defined = collectDefinedRpcs();
-      expect(defined.has("increment_metric")).toBe(false);
     },
     180_000,
   );

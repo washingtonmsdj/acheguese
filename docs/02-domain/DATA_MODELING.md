@@ -271,7 +271,7 @@ CREATE TABLE moderation_actions (
 O projeto possui regra ESLint que valida nomenclatura:
 
 ```javascript
-// eslint-plugin-ssot.cjs
+// eslint-rules/plugins/eslint-plugin-ssot.cjs
 rules: {
   'no-ambiguous-naming': {
     // Detecta: author_id, owner_id, creator_id
@@ -283,10 +283,7 @@ rules: {
 ### Script de Auditoria
 
 ```bash
-# Auditar nomenclatura em todo o projeto
-npm run audit:naming
-
-# Validar padrão SSOT
+# Auditar nomenclatura/SSOT em todo o projeto (regra no-ambiguous-naming)
 npm run lint
 ```
 
@@ -368,9 +365,9 @@ COMMENT ON COLUMN posts.author_profile_id IS
 
 ## 📚 Referências
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) - Arquitetura geral
-- [MIGRATIONS.md](./MIGRATIONS.md) - Histórico de migrations
-- `eslint-plugin-ssot.cjs` - Regras de validação
+- [ARCHITECTURE.md](../03-architecture/ARCHITECTURE.md) - Arquitetura geral
+- [MIGRATIONS.md](../09-reference/MIGRATIONS.md) - Histórico de migrations
+- `eslint-rules/plugins/eslint-plugin-ssot.cjs` - Regras de validação
 
 ## ❓ FAQ
 

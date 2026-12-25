@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 const pages: Row[][] = [];
+const singles: Array<{ data: Row | null; error: unknown }> = [];
+const results: Array<{ data: unknown; error: unknown; count?: number | null }> = [];
 const calls: Array<[string, ...unknown[]]> = [];
 
 function builder() {
@@ -15,9 +17,12 @@ function builder() {
   // findActiveByTypes/findAll terminam em range; findByIds aguarda a chain.
   chain.range = (...args: unknown[]) => {
     calls.push(["range", ...args]);
-    return Promise.resolve({ data: pages.shift() ?? [], error: null });
+    return Promise.resolve(results.shift() ?? { data: pages.shift() ?? [], error: null });
   };
+  chain.maybeSingle = () =>
+    Promise.resolve(singles.shift() ?? { data: null, error: null });
   chain.then = (resolve: (value: unknown) => unknown) => {
+    if (results.length > 0) return Promise.resolve(results.shift()).then(resolve);
     const page = pages.shift() ?? [];
     // Head counts enfileiram { data, error, count } direto; listas viram data.
     const payload = Array.isArray(page) ? { data: page, error: null } : page;
@@ -34,7 +39,7 @@ vi.mock("@/shared/utils/logger", () => ({
 }));
 
 import { LocationRepositorySupabase } from "./LocationRepositorySupabase";
-import { LocationType } from "../types";
+import { LocationErrorCode, LocationType } from "../types";
 
 const row = (id: string): Row => ({
   id,
@@ -52,6 +57,8 @@ const row = (id: string): Row => ({
 
 beforeEach(() => {
   pages.length = 0;
+  singles.length = 0;
+  results.length = 0;
   calls.length = 0;
 });
 
@@ -177,5 +184,103 @@ describe("LocationRepositorySupabase leitura do seletor (#305)", () => {
     expect(counts.get("ba")).toBe(417);
     expect(counts.get("sp")).toBe(645);
     expect(calls.filter((c) => c[0] === "from")).toHaveLength(2);
+  });
+});
+
+describe("LocationRepositorySupabase ancestrais e payload fail-closed (onda 297B)", () => {
+  const node = (id: string, parent_id: string | null): Row => ({
+    ...row(id),
+    parent_id,
+  });
+  const found = (r: Row) => ({ data: r, error: null });
+
+  it("findAncestors sem include_self NÃO inclui o próprio nó", async () => {
+    singles.push(
+      found(node("bairro", "cidade")),
+      found(node("cidade", "estado")),
+      found(node("estado", null)),
+    );
+    const repo = new LocationRepositorySupabase();
+    const ancestors = await repo.findAncestors("bairro", false);
+    expect(ancestors.map((a) => a.id)).toEqual(["cidade", "estado"]);
+  });
+
+  it("findAncestors com include_self inclui o próprio nó primeiro", async () => {
+    singles.push(
+      found(node("bairro", "cidade")),
+      found(node("cidade", null)),
+    );
+    const repo = new LocationRepositorySupabase();
+    const ancestors = await repo.findAncestors("bairro", true);
+    expect(ancestors.map((a) => a.id)).toEqual(["bairro", "cidade"]);
+  });
+
+  it("findAncestors de location inexistente lança, não devolve []", async () => {
+    singles.push({ data: null, error: null });
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findAncestors("fantasma", true)).rejects.toMatchObject({
+      code: LocationErrorCode.LOCATION_NOT_FOUND,
+    });
+  });
+
+  it("findAncestors com pai pendurado lança, não trunca a cadeia em silêncio", async () => {
+    singles.push(found(node("bairro", "cidade-sumida")), { data: null, error: null });
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findAncestors("bairro", false)).rejects.toMatchObject({
+      code: LocationErrorCode.PARENT_NOT_FOUND,
+    });
+  });
+
+  it("findAncestors com ciclo na hierarquia lança em vez de loop infinito", async () => {
+    singles.push(
+      found(node("a", "b")),
+      found(node("b", "a")),
+      found(node("a", "b")),
+      found(node("b", "a")),
+    );
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findAncestors("a", true)).rejects.toMatchObject({
+      code: LocationErrorCode.CIRCULAR_REFERENCE,
+    });
+  });
+
+  it("findChildren com UUID inválido lança sem consultar o banco", async () => {
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findChildren("salvador", {})).rejects.toMatchObject({
+      code: LocationErrorCode.INVALID_LOCATION_ID,
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("findChildren com data null sem erro lança (erro ≠ vazio)", async () => {
+    results.push({ data: null, error: null, count: null });
+    const repo = new LocationRepositorySupabase();
+    await expect(
+      repo.findChildren("11111111-1111-4111-8111-111111111111", {}),
+    ).rejects.toMatchObject({ code: LocationErrorCode.DATABASE_ERROR });
+  });
+
+  it("findChildren com count null lança em vez de total_count 0 falso", async () => {
+    results.push({ data: [row("cidade")], error: null, count: null });
+    const repo = new LocationRepositorySupabase();
+    await expect(
+      repo.findChildren("11111111-1111-4111-8111-111111111111", {}),
+    ).rejects.toMatchObject({ code: LocationErrorCode.DATABASE_ERROR });
+  });
+
+  it("findAll com página null sem erro lança em vez de truncar o catálogo", async () => {
+    results.push({ data: null, error: null });
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findAll()).rejects.toMatchObject({
+      code: LocationErrorCode.DATABASE_ERROR,
+    });
+  });
+
+  it("findByIds com data null sem erro lança (erro ≠ vazio)", async () => {
+    results.push({ data: null, error: null });
+    const repo = new LocationRepositorySupabase();
+    await expect(repo.findByIds(["anchor"])).rejects.toMatchObject({
+      code: LocationErrorCode.DATABASE_ERROR,
+    });
   });
 });

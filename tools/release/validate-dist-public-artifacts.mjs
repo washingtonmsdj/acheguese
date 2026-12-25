@@ -8,7 +8,7 @@
 // artefatos de análise de bundle: aqui entram docs, fontes, segredos,
 // backups, JSON/XML/HTML fora do contrato e qualquer cópia de public/ que
 // não seja asset público declarado.
-import { existsSync, lstatSync, readdirSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -116,15 +116,48 @@ export function classifyDistArtifact(relativePath) {
 
 export function validateDistPublicArtifacts(distDir) {
   const failures = [];
-  if (!existsSync(distDir) || !lstatSync(distDir).isDirectory()) {
+  let distStat;
+  try {
+    distStat = lstatSync(distDir);
+  } catch {
+    return [`dist ausente ou não é diretório: ${distDir}`];
+  }
+  if (!distStat.isDirectory()) {
     return [`dist ausente ou não é diretório: ${distDir}`];
   }
 
+  // Fail-closed estrutural: o gate só aprova o que enumerou e classificou.
+  // Pasta vazia (inclusive uma pasta chamada index.html), entrada
+  // não-regular (FIFO, socket, device) com nome permitido e diretório
+  // ilegível não podem passar como dist limpo nem quebrar com stack.
   const walk = (absoluteDir, relativeDir) => {
-    for (const entry of readdirSync(absoluteDir).sort()) {
+    let entries;
+    try {
+      entries = readdirSync(absoluteDir).sort();
+    } catch {
+      failures.push(
+        `${relativeDir || distDir}: diretório ilegível no dist (não foi possível enumerar)`,
+      );
+      return;
+    }
+    if (relativeDir && entries.length === 0) {
+      failures.push(
+        `${relativeDir}: pasta vazia no dist (build incompleto ou pasta não declarada)`,
+      );
+      return;
+    }
+    for (const entry of entries) {
       const absolute = join(absoluteDir, entry);
       const relative = relativeDir ? `${relativeDir}/${entry}` : entry;
-      const stat = lstatSync(absolute);
+      let stat;
+      try {
+        stat = lstatSync(absolute);
+      } catch {
+        failures.push(
+          `${relative}: entrada ilegível no dist (não foi possível inspecionar)`,
+        );
+        continue;
+      }
       if (stat.isSymbolicLink()) {
         failures.push(`${relative}: symlink no dist não é permitido`);
         continue;
@@ -133,14 +166,32 @@ export function validateDistPublicArtifacts(distDir) {
         walk(absolute, relative);
         continue;
       }
+      if (!stat.isFile()) {
+        failures.push(
+          `${relative}: entrada não-regular no dist (não é arquivo regular)`,
+        );
+        continue;
+      }
       const reason = classifyDistArtifact(relative);
       if (reason) failures.push(`${relative}: ${reason}`);
     }
   };
 
   walk(distDir, "");
-  if (!existsSync(join(distDir, "index.html"))) {
+  // existsSync aceita pasta/FIFO/symlink chamado index.html: o build só
+  // está completo com um arquivo regular nesse caminho.
+  let indexStat = null;
+  try {
+    indexStat = lstatSync(join(distDir, "index.html"));
+  } catch {
+    indexStat = null;
+  }
+  if (!indexStat) {
     failures.push("index.html: ausente no dist (build incompleto)");
+  } else if (!indexStat.isFile()) {
+    failures.push(
+      "index.html: não é arquivo regular no dist (build incompleto)",
+    );
   }
   return failures;
 }

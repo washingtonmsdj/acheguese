@@ -235,6 +235,9 @@ export default function AdminNotifications() {
           settingsError={settingsStatsQuery.isError}
           channelError={channelStatsQuery.isError}
           templateError={templateStatsQuery.isError}
+          statsLoading={statsQuery.isLoading}
+          settingsLoading={settingsStatsQuery.isLoading}
+          channelLoading={channelStatsQuery.isLoading}
           templateLoading={templateStatsQuery.isLoading}
           onRetryStats={() => {
             void statsQuery.refetch();

@@ -11,6 +11,17 @@ export const POST_LIMITS = {
   MAX_CONTENT_PAYLOAD_BYTES: 16_384,
 } as const;
 
+/** Espelho de `create_post_with_poll` (migration 20260810151941). */
+export const POLL_LIMITS = {
+  MIN_QUESTION_LENGTH: 8,
+  MAX_QUESTION_LENGTH: 500,
+  MIN_OPTIONS: 2,
+  MAX_OPTIONS: 6,
+  MAX_OPTION_LENGTH: 200,
+  MIN_DURATION_DAYS: 1,
+  MAX_DURATION_DAYS: 30,
+} as const;
+
 export const COMMENT_LIMITS = {
   MIN_CONTENT_LENGTH: 1,
   MAX_CONTENT_LENGTH: 2000,

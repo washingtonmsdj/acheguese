@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCommunityEventInput,
   buildEventsOrganizerFormData,
+  canPersistEventsOrganizerForm,
   getEventsOrganizerValidationIssues,
+  resolveEventsOrganizerLoadState,
   type EventsOrganizerField,
   type EventsOrganizerFormData,
 } from './EventsOrganizerForm.model';
@@ -71,5 +73,31 @@ describe('buildCommunityEventInput — capacidade', () => {
   it('capacidade fracionaria nao vira max_participants', () => {
     expect(buildCommunityEventInput(validForm({ capacity: 2.5 })).max_participants).toBeUndefined();
     expect(buildCommunityEventInput(validForm({ capacity: 10 })).max_participants).toBe(10);
+  });
+});
+
+
+describe('resolveEventsOrganizerLoadState — editar: erro != vazio (onda286b)', () => {
+  const base = { isEditingRoute: true, isPending: false, isError: false, hasEvent: false };
+
+  it('criacao nao depende de carga e pode salvar', () => {
+    const state = resolveEventsOrganizerLoadState({ ...base, isEditingRoute: false, isPending: true });
+    expect(state).toBe('create');
+    expect(canPersistEventsOrganizerForm(state)).toBe(true);
+  });
+
+  it('edicao carregando/erro/nao-encontrado bloqueia salvar o form vazio', () => {
+    expect(resolveEventsOrganizerLoadState({ ...base, isPending: true })).toBe('loading');
+    expect(resolveEventsOrganizerLoadState({ ...base, isError: true })).toBe('error');
+    expect(resolveEventsOrganizerLoadState(base)).toBe('not-found');
+    for (const state of ['loading', 'error', 'not-found'] as const) {
+      expect(canPersistEventsOrganizerForm(state)).toBe(false);
+    }
+  });
+
+  it('evento carregado libera; erro de refetch nao bloqueia form ja carregado', () => {
+    expect(resolveEventsOrganizerLoadState({ ...base, hasEvent: true })).toBe('ready');
+    expect(resolveEventsOrganizerLoadState({ ...base, hasEvent: true, isError: true })).toBe('ready');
+    expect(canPersistEventsOrganizerForm('ready')).toBe(true);
   });
 });

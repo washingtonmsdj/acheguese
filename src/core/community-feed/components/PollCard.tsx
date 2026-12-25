@@ -31,13 +31,21 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
     poll: currentPoll,
     isVoting,
     hasVoted,
+    selectedOptionIds,
+    allowMultipleChoice,
     isExpired,
     timeRemaining,
     vote,
   } = usePollVote({ pollId, initialPoll: poll });
 
-  const canVote = !hasVoted && !isExpired && !isVoting;
   const showResults = hasVoted || isExpired;
+  // Múltipla escolha: opções ainda não votadas seguem votáveis após o
+  // primeiro voto; escolha única fecha tudo no primeiro voto.
+  const canVoteOption = (optionId: string) =>
+    !isExpired &&
+    !isVoting &&
+    !selectedOptionIds.includes(optionId) &&
+    (allowMultipleChoice || !hasVoted);
 
   return (
     <div
@@ -66,7 +74,7 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
       {/* Opções da enquete */}
       <div className={SPACING.itemGapCompact}>
         {currentPoll.options.map((option) => {
-          const isSelected = currentPoll.user_vote_option_id === option.id;
+          const isSelected = selectedOptionIds.includes(option.id);
           const isWinning =
             showResults &&
             option.votes ===
@@ -75,14 +83,21 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
           return (
             <div key={option.id} className="relative">
               {/* Botão de opção (quando pode votar) */}
-              {canVote ? (
+              {canVoteOption(option.id) ? (
                 <Button
                   onClick={() => vote(option.id)}
                   disabled={isVoting}
                   className="w-full h-auto py-3 px-4 text-left justify-start min-h-12 text-base font-medium rounded-xl border bg-card text-foreground whitespace-normal hover:border-primary/40 hover:bg-accent"
                   variant="outline"
                 >
-                  {option.text}
+                  <span className="flex w-full items-center justify-between gap-3">
+                    <span className="truncate">{option.text}</span>
+                    {showResults ? (
+                      <span className="flex-shrink-0 text-xs font-bold">
+                        {option.percentage}% ({option.votes})
+                      </span>
+                    ) : null}
+                  </span>
                 </Button>
               ) : (
                 /* Resultado da opção (quando já votou ou encerrou) */
@@ -157,15 +172,18 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
           {currentPoll.total_votes !== 1 ? "s" : ""}
         </span>
 
-        {hasVoted && !isExpired && (
-          <span
-            className="inline-flex items-center gap-1"
-            style={INLINE_STYLES.textCyan}
-          >
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            Você votou
+        {allowMultipleChoice && !isExpired ? (
+          <span style={INLINE_STYLES.textCyan}>
+            Múltipla escolha: você pode votar em mais de uma opção
           </span>
-        )}
+        ) : hasVoted && !isExpired ? (
+          <span className="inline-flex items-center gap-1" style={INLINE_STYLES.textCyan}>
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {allowMultipleChoice
+              ? "Você votou — pode votar em outras opções"
+              : "Você votou"}
+          </span>
+        ) : null}
 
         {isExpired && (
           <span style={INLINE_STYLES.textMuted}>Enquete encerrada</span>

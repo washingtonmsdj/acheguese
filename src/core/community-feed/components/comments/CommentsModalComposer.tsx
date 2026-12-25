@@ -10,7 +10,7 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import { COMMENT_LIMITS } from "@/shared/constants/socialContent";
 import { getInitials } from "@/shared/utils/formatters";
 import { getAvatarTint } from "@/core/community-feed/utils/postPresentation";
-import { INLINE_STYLES } from "@/core/community/components/styles/communityDesignSystem";
+import { INLINE_STYLES } from "@/core/community-feed/styles/communityDesignSystem";
 
 interface CommentsModalComposerProps {
   value: string;

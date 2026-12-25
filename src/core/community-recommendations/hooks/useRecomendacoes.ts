@@ -90,8 +90,11 @@ export function useRecomendacoes({
     }
   }, [query]);
 
+  // Erro de paginação não pode virar loop: com a próxima página em erro,
+  // o sentinel para de disparar sozinho e a retomada é manual
+  // (retryNextPage), sem martelar o backend a cada interseção.
   const { sentinelRef } = useInfiniteScroll({
-    hasMore: Boolean(query.hasNextPage),
+    hasMore: Boolean(query.hasNextPage) && !query.isFetchNextPageError,
     loading: query.isFetchingNextPage,
     onLoadMore: loadMore,
   });
@@ -103,7 +106,9 @@ export function useRecomendacoes({
     hasMore: Boolean(query.hasNextPage),
     sentinelRef,
     isError: query.isError,
+    isFetchNextPageError: query.isFetchNextPageError,
     error: query.error,
     refetch: query.refetch,
+    retryNextPage: loadMore,
   };
 }

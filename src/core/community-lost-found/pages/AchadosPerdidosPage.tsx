@@ -51,6 +51,7 @@ import {
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { SafeImage } from "@/shared/components/security/SafeImage";
 import { resolveMediaAssetSource } from "@/core/media";
+import { resolveLostFoundEmptyState } from "@/core/community-lost-found/lostFoundEmptyState";
 type LostFoundTipoFilter = "todos" | "perdido" | "achado";
 const LOST_FOUND_PAGE_SIZE = 20;
 
@@ -72,6 +73,15 @@ export default function AchadosPerdidosPage() {
   const navigate = useNavigate();
   const appUrls = useAppUrls(); // ✅ SSOT URLs
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(
+      () => setDebouncedSearch(search.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
   const [filterTipo, setFilterTipo] = useState<LostFoundTipoFilter>("todos");
   const [filterCategoria, setFilterCategoria] = useState("todos");
   const [locationLabels, setLocationLabels] = useState<Record<string, string>>(
@@ -109,6 +119,7 @@ export default function AchadosPerdidosPage() {
     queryKey: QUERY_KEYS.community.lostFound({
       tipo: filterTipo,
       categoria: filterCategoria,
+      search: debouncedSearch,
       territoryFilter,
     }),
     queryFn: ({ pageParam }) =>
@@ -116,6 +127,7 @@ export default function AchadosPerdidosPage() {
         {
           tipo: filterTipo,
           categoria: filterCategoria,
+          search: debouncedSearch || undefined,
           territoryFilter,
         },
         pageParam as LostFoundPageCursor | null,
@@ -214,14 +226,14 @@ export default function AchadosPerdidosPage() {
     return item.bairro_publico || "Território não informado";
   };
 
-  const searchLower = search.toLowerCase();
-  const filtered = items.filter(
-    (p) =>
-      !search ||
-      p.titulo.toLowerCase().includes(searchLower) ||
-      p.descricao.toLowerCase().includes(searchLower) ||
-      resolveItemTerritoryLabel(p).toLowerCase().includes(searchLower),
-  );
+  // Busca/filtros são do servidor (308B): items já é a página filtrada;
+  // refiltrar no cliente só enxergaria a página carregada.
+  const filtered = items;
+  const filteredEmptyState = resolveLostFoundEmptyState({
+    tipo: filterTipo,
+    categoria: filterCategoria,
+    search: debouncedSearch,
+  });
   const handleOpenCreateLostFound = () => {
     if (!communityAccess.can.create_post) {
       toast.info(
@@ -330,24 +342,66 @@ export default function AchadosPerdidosPage() {
           Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-28 w-full rounded-xl" />
           ))
-        ) : filtered.length === 0 ? (
+        ) : lostFoundQuery.isError && items.length === 0 ? (
+          // Erro ≠ vazio: falha inicial não é "nenhum item" (onda 286B).
           <div className="text-center py-12">
             <Search
               className="h-10 w-10 mx-auto mb-3 text-muted-foreground"
               aria-hidden="true"
             />
             <p className="text-sm text-muted-foreground mb-3">
-              Nenhum item publicado ainda.
+              Não foi possível carregar os itens desta comunidade.
             </p>
             <Button
               variant="outline"
-              onClick={handleOpenCreateLostFound} // ✅ SSOT
+              onClick={() => void lostFoundQuery.refetch()}
             >
-              Publicar item
+              Tentar novamente
             </Button>
           </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-12">
+            <Search
+              className="h-10 w-10 mx-auto mb-3 text-muted-foreground"
+              aria-hidden="true"
+            />
+            {filteredEmptyState ? (
+              // Vazio filtrado não é "nenhum item publicado" (onda 325B).
+              <>
+                <p className="text-sm text-muted-foreground mb-3">
+                  {filteredEmptyState.message}
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setFilterTipo("todos");
+                    setFilterCategoria("todos");
+                    setSearch("");
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              </>
+            ) : debouncedSearch ? (
+              <p className="text-sm text-muted-foreground mb-3">
+                Nenhum item corresponde à busca.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Nenhum item publicado ainda.
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={handleOpenCreateLostFound} // ✅ SSOT
+                >
+                  Publicar item
+                </Button>
+              </>
+            )}
+          </div>
         ) : (
-          filtered.map((item, i) => (
+          items.map((item, i) => (
             <motion.div
               key={item.id}
               initial={{ opacity: 0, y: 12 }}
@@ -418,6 +472,17 @@ export default function AchadosPerdidosPage() {
         {loading && !initialLoading && (
           <div className="flex justify-center py-4">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+        {lostFoundQuery.isFetchNextPageError && items.length > 0 && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
+            <p className="text-sm text-destructive mb-2">
+              Não foi possível carregar mais itens. Exibindo os já
+              carregados.
+            </p>
+            <Button variant="outline" size="sm" onClick={loadMore}>
+              Tentar novamente
+            </Button>
           </div>
         )}
         <div ref={sentinelRef} className="h-1" />

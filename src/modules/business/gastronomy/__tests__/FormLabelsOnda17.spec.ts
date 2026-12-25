@@ -9,7 +9,6 @@ const BASE = "src/modules/business/gastronomy";
 const CHECKOUT_SURFACE = `${BASE}/pages/GastronomyCheckoutSurface.tsx`;
 const DRAWER = `${BASE}/components/MenuItemDetailDrawer.tsx`;
 const FAVORITES = `${BASE}/pages/MyFavoritesPage.tsx`;
-const SEARCH_BAR = `${BASE}/pages/landing/components/SearchBar.tsx`;
 const SHARE_DIALOG = `${BASE}/components/GastronomyShareDialog.tsx`;
 const PREMIUM = `${BASE}/pages/GastronomyPremiumDetailPage.tsx`;
 const PIZZA_BUILDER = `${BASE}/niches/pizzaria/components/PizzaBuilder.tsx`;
@@ -91,7 +90,7 @@ const AUDITED_EXCEPTIONS: Record<string, Partial<Record<string, number>>> = {
  * ignoram. Oito campos só tinham placeholder (ou nada):
  * - As duas caixas de "Observações do pedido" do checkout (celular e desktop);
  * - A caixa de observações do drawer do item;
- * - As buscas de favoritos, da landing (SearchBar), da página premium e de
+ * - As buscas de favoritos, da página premium e de
  *   sabores da pizzaria do cliente;
  * - O campo de link somente-leitura do diálogo de compartilhar;
  * - Resíduo de gestão achado na mesma varredura: busca e os dois
@@ -125,13 +124,9 @@ describe("gastronomia onda17 — campos de formulário com nome acessível", () 
     expect(tags[0]).toContain('aria-label="Observações (opcional)"');
   });
 
-  it("buscas do cliente têm nome (favoritos, landing, premium, pizzaria)", () => {
+  it("buscas do cliente têm nome (favoritos, premium, pizzaria)", () => {
     const favorites = findOpenTags(read(FAVORITES), "Input").find((tag) => tag.includes("Buscar nos favoritos..."));
     expect(favorites).toContain('aria-label="Buscar nos favoritos"');
-
-    const searchBar = findOpenTags(read(SEARCH_BAR), "Input");
-    expect(searchBar).toHaveLength(1);
-    expect(searchBar[0]).toContain("aria-label={placeholder}");
 
     const premium = findOpenTags(read(PREMIUM), "Input").find((tag) => tag.includes("Buscar pratos, bebidas e combos"));
     expect(premium).toContain('aria-label="Buscar no cardápio"');

@@ -229,6 +229,25 @@ export function clearPostDraft(profileId: string): void {
   void purgeCryptoKey(cryptoScopeFor(profileId));
 }
 
+export type DraftAutosaveAction = "save" | "clear" | "none";
+
+/**
+ * Decisão única do autosave do composer (onda 319B).
+ *
+ * Apagar todo o texto depois de ter conteúdo é uma edição como outra:
+ * sem o `clear`, o snapshot antigo continuava no dispositivo e a próxima
+ * abertura oferecia "Continuar rascunho" com o texto que a pessoa apagou.
+ * Composer que já abre vazio (`hadMeaningful` falso) nunca apaga o
+ * rascunho guardado — ele ainda pode ser restaurado pelo banner.
+ */
+export function resolveDraftAutosaveAction(input: {
+  meaningful: boolean;
+  hadMeaningful: boolean;
+}): DraftAutosaveAction {
+  if (input.meaningful) return "save";
+  return input.hadMeaningful ? "clear" : "none";
+}
+
 export function hasMeaningfulDraft(
   snapshot: PostDraftPayload | PostDraftSnapshot,
 ): boolean {

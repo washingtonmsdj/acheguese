@@ -46,12 +46,16 @@ export class CommunityMembershipRepository {
       .eq("profile_id", profileId)
       .maybeSingle();
 
+    // Erro != nao-membro (onda 289B, irmao do CommunityExperienceRepository
+    // 287B/288B): null aqui afirmava "sem participacao" em falha real e o
+    // useCommunityAccess oferecia "Pedir entrada" a quem ja era membro
+    // (fail-open). Quem chama (react-query) decide a degradacao.
     if (error) {
       logger.error(
         "CommunityMembershipRepository.findByCommunityAndProfile",
         error,
       );
-      return null;
+      throw error;
     }
     if (!data) return null;
     return data as CommunityMembershipRecord;
@@ -82,10 +86,14 @@ export class CommunityMembershipRepository {
       }
 
       logger.error("CommunityMembershipRepository.requestMembership", error);
-      return null;
+      throw error;
     }
 
-    if (!data) return null;
+    // Insert sem linha e sem erro (RLS filtrando o retorno) nao e
+    // sucesso nem "sem participacao": e falha, nunca null silencioso.
+    if (!data) {
+      throw new Error("community_membership_request_not_persisted");
+    }
     return data as CommunityMembershipRecord;
   }
 
@@ -96,11 +104,13 @@ export class CommunityMembershipRepository {
       .eq("id", membershipId)
       .select("id");
 
-    if (!error && !(data as unknown[] | null)?.length) return false;
+    // Erro != nada-apagado (onda 289B): false fica reservado ao delete
+    // que rodou e nao atingiu linha alguma; falha real relanca.
     if (error) {
       logger.error("CommunityMembershipRepository.deleteOwnMembership", error);
-      return false;
+      throw error;
     }
+    if (!(data as unknown[] | null)?.length) return false;
     return true;
   }
 }

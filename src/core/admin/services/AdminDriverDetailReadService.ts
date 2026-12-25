@@ -89,6 +89,143 @@ const DRIVER_DETAIL_SELECT = [
   "updated_at",
 ].join(",");
 
+// Identidade e contrato sao provados antes de afirmar qualquer campo:
+// linha de outro profile_id nao vira CNH/placa/nota do motorista
+// aberto, presenca de outro motorista nao e sobreposta, e valores fora
+// do tipo (documents_verified "false", is_online "false", lat string)
+// nao viram fato na tela. Fora do contrato lanca, como o erro
+// explicito; ausencia provada (data null, presenca []) continua
+// ausencia. Sem coercao e sem legado.
+function invalid(field: string): Error {
+  return new Error(
+    `AdminDriverDetailReadService.get: campo ${field} fora do contrato`,
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function requireNullableString(row: Record<string, unknown>, field: string) {
+  const value = row[field];
+  if (value !== null && typeof value !== "string") throw invalid(field);
+}
+
+function requireNullableBoolean(row: Record<string, unknown>, field: string) {
+  const value = row[field];
+  if (value !== null && typeof value !== "boolean") throw invalid(field);
+}
+
+function requireNullableCount(row: Record<string, unknown>, field: string) {
+  const value = row[field];
+  if (
+    value !== null &&
+    (typeof value !== "number" || !Number.isInteger(value) || value < 0)
+  ) {
+    throw invalid(field);
+  }
+}
+
+function requireNullableRate(
+  row: Record<string, unknown>,
+  field: string,
+  max?: number,
+) {
+  const value = row[field];
+  if (
+    value !== null &&
+    (typeof value !== "number" ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      (max !== undefined && value > max))
+  ) {
+    throw invalid(field);
+  }
+}
+
+function requireDetailRow(
+  data: unknown,
+  profileId: string,
+): DriverRegistrationAndStatsRow {
+  if (!isRecord(data)) throw invalid("driver_data");
+  if (data.profile_id !== profileId) throw invalid("profile_id");
+
+  for (const field of [
+    "license_number",
+    "license_category",
+    "license_expiry",
+    "license_state",
+    "vehicle_type",
+    "vehicle_plate",
+    "vehicle_model",
+    "vehicle_color",
+    "documents_verified_at",
+    "background_check_status",
+    "background_check_date",
+  ]) {
+    requireNullableString(data, field);
+  }
+  for (const field of ["documents_verified", "can_do_rides", "can_do_delivery"]) {
+    requireNullableBoolean(data, field);
+  }
+  for (const field of [
+    "total_rides",
+    "total_rides_completed",
+    "total_rides_cancelled",
+  ]) {
+    requireNullableCount(data, field);
+  }
+  requireNullableCount(data, "vehicle_year");
+  requireNullableRate(data, "rating", 5);
+  requireNullableRate(data, "acceptance_rate");
+  requireNullableRate(data, "cancellation_rate");
+  for (const field of ["created_at", "updated_at"]) {
+    if (typeof data[field] !== "string" || !data[field]) throw invalid(field);
+  }
+
+  return data as unknown as DriverRegistrationAndStatsRow;
+}
+
+function requirePresence(
+  presenceRows: unknown,
+  profileId: string,
+): AdminDriverPresenceRow | null {
+  if (!Array.isArray(presenceRows)) throw invalid("presenca");
+  if (presenceRows.length === 0) return null;
+  if (presenceRows.length > 1) throw invalid("presenca duplicada");
+
+  const row: unknown = presenceRows[0];
+  if (!isRecord(row)) throw invalid("presenca");
+  if (row.profile_id !== profileId) throw invalid("presenca.profile_id");
+  for (const field of ["is_online", "is_available"]) {
+    if (typeof row[field] !== "boolean") throw invalid(field);
+  }
+  const coordinates: Array<[string, number]> = [
+    ["current_lat", 90],
+    ["current_lng", 180],
+  ];
+  for (const [field, limit] of coordinates) {
+    const value = row[field];
+    if (
+      value !== null &&
+      (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > limit)
+    ) {
+      throw invalid(field);
+    }
+  }
+  for (const field of [
+    "last_location_update",
+    "last_seen_at",
+    "active_ride_id",
+    "active_ride_mode",
+  ]) {
+    requireNullableString(row, field);
+    if (row[field] === "") throw invalid(field);
+  }
+
+  return row as unknown as AdminDriverPresenceRow;
+}
+
 function emptyPresence(profileId: string): AdminDriverPresenceRow {
   return {
     profile_id: profileId,
@@ -113,6 +250,9 @@ function emptyPresence(profileId: string): AdminDriverPresenceRow {
  */
 export class AdminDriverDetailReadService {
   static async get(profileId: string): Promise<AdminDriverDetail | null> {
+    if (typeof profileId !== "string" || !profileId.trim()) {
+      throw invalid("profileId");
+    }
     try {
       const [{ data, error }, presenceRows] = await Promise.all([
         driverDetailDb
@@ -124,11 +264,13 @@ export class AdminDriverDetailReadService {
       ]);
 
       if (error) throw error;
-      if (!data) return null;
+      if (data === null) return null;
 
-      const presence = presenceRows[0] ?? emptyPresence(profileId);
+      const row = requireDetailRow(data, profileId);
+      const presence =
+        requirePresence(presenceRows, profileId) ?? emptyPresence(profileId);
       return {
-        ...data,
+        ...row,
         is_online: presence.is_online,
         is_available: presence.is_available,
         current_lat: presence.current_lat,

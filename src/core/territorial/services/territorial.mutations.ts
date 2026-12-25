@@ -14,6 +14,43 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const VISIBILITY_FLAGS: ReadonlySet<string> = new Set<VisibilityFlag>([
+  'is_selector_active',
+  'is_landing_enabled',
+  'is_navigable',
+]);
+
+/**
+ * Escrita territorial só com alvo provado: tabela desconhecida nunca cai
+ * no ramo de grupo, flag fora do SSOT e valor não-booleano nunca chegam
+ * ao Edge, e id em branco/sentinela/não-canônico não muta território algum.
+ */
+function assertProvenMutationTarget(
+  table: unknown,
+  id: unknown,
+  flag: unknown,
+  value: unknown,
+): void {
+  const provenId =
+    typeof id === 'string' &&
+    id.length > 0 &&
+    id.trim() === id &&
+    !/\s/.test(id) &&
+    id.toLowerCase() !== 'undefined' &&
+    id.toLowerCase() !== 'null';
+  if (
+    (table !== 'locations' && table !== 'territorial_groups') ||
+    !provenId ||
+    typeof flag !== 'string' ||
+    !VISIBILITY_FLAGS.has(flag) ||
+    typeof value !== 'boolean'
+  ) {
+    throw new Error(
+      'Parametros invalidos para atualizar a visibilidade territorial.',
+    );
+  }
+}
+
 /**
  * Atualizar flag canônica em location ou territorial group.
  *
@@ -26,6 +63,7 @@ export async function updateMetadataFlag(
   flag: VisibilityFlag,
   value: boolean,
 ): Promise<Record<string, unknown>> {
+  assertProvenMutationTarget(table, id, flag, value);
   const functionName =
     table === 'locations'
       ? 'territorial-update-location-visibility'

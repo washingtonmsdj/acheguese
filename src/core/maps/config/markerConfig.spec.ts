@@ -11,10 +11,10 @@ describe("markerConfig SSOT", () => {
     expect(getLayerConfig("tourist_points").label).toBe("Ponto Turístico");
   });
 
-  it("falls back to default layer config for unknown key", () => {
+  it("boundaries is a contract layer with its own human label", () => {
     const cfg = getLayerConfig("boundaries");
-    expect(cfg.label).toBe("boundaries");
-    expect(cfg.color).toBe("#6b7280");
+    expect(cfg.label).toBe("Limites territoriais");
+    expect(cfg.color).toBe("#475569");
   });
 
   it("returns marker config for mapped entity type", () => {

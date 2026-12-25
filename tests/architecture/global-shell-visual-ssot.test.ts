@@ -5,10 +5,6 @@ const appLayout = readFileSync(
   "src/app/components/AppLayoutSidebar.tsx",
   "utf8",
 );
-const bootstrapLoader = readFileSync(
-  "src/app/components/AppBootstrapLoader.tsx",
-  "utf8",
-);
 const breadcrumbs = readFileSync(
   "src/app/components/Breadcrumbs.tsx",
   "utf8",
@@ -22,18 +18,10 @@ describe("global shell visual SSOT", () => {
   it("keeps the global app shell on territorial canvas tokens", () => {
     expect(appLayout).toContain("bg-territory-canvas");
     expect(appLayout).not.toContain("bg-background");
-    expect(appLayout).not.toContain("@/app/config/lifecycleRegistry");
+    expect(appLayout).not.toContain("@/shared/config/lifecycleRegistry");
   });
 
-  it("keeps bootstrap loading on territorial presentation tokens", () => {
-    expect(bootstrapLoader).toContain("bg-territory-canvas");
-    expect(bootstrapLoader).toContain("border-territory-brand/30");
-    expect(bootstrapLoader).toContain("border-t-territory-brand");
-    expect(bootstrapLoader).toContain("text-territory-muted");
-    expect(bootstrapLoader).not.toContain("bg-background");
-    expect(bootstrapLoader).not.toContain("border-primary");
-    expect(bootstrapLoader).not.toContain("text-muted-foreground");
-  });
+  // AppBootstrapLoader.tsx era órfão, aposentado na onda 285B lote 6.
 
   it("keeps breadcrumbs on territorial text tokens", () => {
     expect(breadcrumbs).toContain("text-territory-muted");

@@ -10,7 +10,7 @@ export { useBusinessAd } from './useBusinessAd';
 
 // Business hooks
 export { useBusiness } from "@/core/business/hooks/useBusiness";
-export * from "./useBusinessById";
+export * from "@/core/business/hooks/useBusinessById";
 export { useBusinessEdit } from "./useBusinessEdit";
 export {
   useCanonicalBusinessFavorite,
@@ -20,10 +20,10 @@ export { useBusinessRecommendation } from "./useBusinessRecommendation";
 export * from "./useBusinessForm";
 export * from "./useBusinessFormSteps";
 export * from "./useBusinessGallery";
-export * from "./useBusinessList";
+export * from "@/core/business/hooks/useBusinessList";
 export * from "./useBusinessMetrics";
-export * from "./useBusinessNavigation";
+export * from "@/core/business/hooks/useBusinessNavigation";
 export * from "./useBusinessProducts";
 export * from "./useBusinessReviews";
 export * from "./useBusinessServices";
-export * from "./useBusinessUrls";
+export * from "@/core/business/hooks/useBusinessUrls";

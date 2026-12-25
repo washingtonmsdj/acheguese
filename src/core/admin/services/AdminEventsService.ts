@@ -183,9 +183,42 @@ class AdminEventsServiceClass {
     category?: string;
   }): Promise<EventsListResult> {
     try {
-      const page = options.page || 1;
-      const limit = options.limit || 20;
+      // Onda 297B: pagina/limite presentes precisam ser inteiros
+      // validos — `||` resgatava 0/NaN em silencio e negativo/fracao
+      // montava range invalido; limite acima do teto do PostgREST
+      // (1000) truncava a pagina com totalPages calculado sobre o
+      // limite pedido, escondendo linhas.
+      const page = options.page ?? 1;
+      const limit = options.limit ?? 20;
+      if (!Number.isInteger(page) || page < 1) {
+        throw new Error("AdminEventsService.getAllEvents: pagina invalida");
+      }
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+        throw new Error("AdminEventsService.getAllEvents: limite invalido");
+      }
       const offset = (page - 1) * limit;
+
+      // Status fora do dominio nao e "nenhum evento": e filtro
+      // invalido, e a lista vazia afirmaria ausencia falsa.
+      const status = options.status?.trim();
+      if (
+        status &&
+        !["upcoming", "ongoing", "completed", "cancelled"].includes(status)
+      ) {
+        throw new Error("AdminEventsService.getAllEvents: status invalido");
+      }
+
+      // Busca presente sem nenhum caractere pesquisavel (ex.: ";--",
+      // "%") saneia para padrao nulo. Sem este corte a consulta saia
+      // SEM filtro e o admin via a lista inteira como se fosse o
+      // resultado da busca — podendo cancelar/excluir o evento
+      // errado. Termo impesquisavel nao casa titulo nenhum: vazio
+      // honesto, sem consultar.
+      const search = options.search?.trim();
+      const searchPattern = search ? buildSafeILikePattern(search) : null;
+      if (search && !searchPattern) {
+        return { data: [], total: 0, page, totalPages: 0 };
+      }
 
       let query = this.db.from<EventListRow>("events").select(
         `
@@ -200,19 +233,17 @@ class AdminEventsServiceClass {
         { count: "exact" },
       );
 
-      if (options.status) {
-        query = query.eq("status", options.status);
+      if (status) {
+        query = query.eq("status", status);
       }
 
-      if (options.category) {
-        query = query.eq("category", options.category);
+      const category = options.category?.trim();
+      if (category) {
+        query = query.eq("category", category);
       }
 
-      if (options.search) {
-        const searchPattern = buildSafeILikePattern(options.search);
-        if (searchPattern) {
-          query = query.ilike("title", searchPattern);
-        }
+      if (searchPattern) {
+        query = query.ilike("title", searchPattern);
       }
 
       query = query.order("date", { ascending: true }).range(offset, offset + limit - 1);
@@ -223,14 +254,22 @@ class AdminEventsServiceClass {
         throw error;
       }
 
+      // count exato foi pedido: ausente nao e total zero — com
+      // linhas na pagina, `count || 0` afirmava "Total: 0".
+      if (count === null || count === undefined) {
+        throw new Error(
+          "AdminEventsService.getAllEvents: total nao retornado pelo servidor",
+        );
+      }
+
       const rows = (data || []) as EventListRow[];
       const events = rows.map((row) => mapAdminEvent(row, row.organizer));
 
       return {
         data: events,
-        total: count || 0,
+        total: count,
         page,
-        totalPages: Math.ceil((count || 0) / limit),
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("Error in getAllEvents:", error);
@@ -251,11 +290,18 @@ class AdminEventsServiceClass {
       }
       if (!event) return null;
 
-      const { data: organizer } = await this.db
+      // Erro ao ler o organizador nao e "sem organizador": o erro
+      // era descartado e o detalhe exibia "-" como ausencia.
+      // maybeSingle: ausencia real segue null, falha lanca.
+      const { data: organizer, error: organizerError } = await this.db
         .from<OrganizerSummaryRow>("profiles")
         .select("name, avatar_url")
         .eq("id", event.organizer_profile_id)
-        .single();
+        .maybeSingle();
+      if (organizerError) {
+        logger.error("Error fetching event organizer:", organizerError);
+        throw organizerError;
+      }
 
       return mapAdminEvent(event as EventRow, organizer as OrganizerSummaryRow | null);
     } catch (error) {

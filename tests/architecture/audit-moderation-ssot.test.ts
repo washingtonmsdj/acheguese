@@ -174,8 +174,8 @@ describe("Audit and Moderation SSOT", () => {
         ({ name }) => name === "community_reports",
       ),
     ).toMatchObject({
-      currentOwner: "src/core/community/moderation/CommunityReportService.ts",
-      targetOwner: "src/core/community/moderation/CommunityReportService.ts",
+      currentOwner: "src/core/moderation/services/CommunityReportService.ts",
+      targetOwner: "src/core/moderation/services/CommunityReportService.ts",
     });
     expect(
       ownershipManifest.controlledTables.find(

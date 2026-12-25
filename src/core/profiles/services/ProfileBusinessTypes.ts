@@ -25,6 +25,7 @@ export interface ProfileAssociatedBusiness {
   verified?: boolean;
   verificado?: boolean;
   slug?: string;
+  status?: string | null;
   geographic_path?: string | null;
   is_premium?: boolean;
   aberto?: boolean;
@@ -91,6 +92,8 @@ export interface ProfileBusinessModuleSnapshot {
   city?: string;
   verified: boolean;
   isPremium: boolean;
+  /** Status canônico da empresa; ausente = desconhecido (fail-closed). */
+  status?: string | null;
   publicUrl?: string;
   shareUrl?: string;
   dashboardUrl: string;

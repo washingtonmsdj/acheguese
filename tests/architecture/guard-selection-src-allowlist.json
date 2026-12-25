@@ -1,11 +1,11 @@
 {
  "ceilings": {
-  "src/app": 21,
-  "src/core": 268,
-  "src/resto": 21,
-  "src/modules/business": 87,
-  "src/modules/mobility": 128,
-  "src/shared": 41
+  "src/app": 17,
+  "src/core": 211,
+  "src/modules/business": 68,
+  "src/modules/mobility": 120,
+  "src/resto": 19,
+  "src/shared": 33
  },
  "entries": [
   {
@@ -57,14 +57,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/app/pages/__tests__/territorialPublicSurfaceAudit.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/app/pages/nordeste/agendaData.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/app/routes/__tests__/appLayoutRouteRegistry.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -101,14 +93,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/admin/services/AdminUserService.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminBusinessCommunityPickupPointsExhaustiveOnda20.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/admin/services/__tests__/AdminClassifiedsWriteModelOnda17.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -121,26 +105,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/admin/services/__tests__/AdminCommunityReportsExhaustiveOnda12.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminCommunityReviewQueueOnda13.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminCouponsMoneyFailClosedOnda24.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminEventsMessagingRolesUserDetailExhaustiveOnda19.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminFraudModerationMotoboyMobilityExhaustiveOnda21.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/admin/services/__tests__/AdminMapGovernanceService.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -149,15 +113,7 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/admin/services/__tests__/AdminMobilityPresenceDirectoryExhaustiveOnda16.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/admin/services/__tests__/AdminMobilityRealtimeExhaustiveOnda15.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminNotificationsService.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -169,27 +125,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/admin/services/__tests__/AdminSubscriptionsExhaustiveOnda11.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/AdminVagasStatsExhaustiveOnda18.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/admin/services/__tests__/CommunityRpcOperationsService.spec.ts",
    "reason": "diagnostics-only"
   },
   {
    "path": "src/core/admin/services/__tests__/affectedRowAdminRestante.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/admin/services/__tests__/affectedRowOnda9.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/ai/__tests__/buscarFlow.audit.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -201,31 +141,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/ai/__tests__/orchestrator.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/ai/__tests__/searchBusinessesActionHandler.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/ai/__tests__/searchServicesActionHandler.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/ai/__tests__/security.spec.ts",
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/ai/actions/__tests__/SearchBusinessesActionHandler.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/ai/components/__tests__/AISearchBox.spec.tsx",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/ai/hooks/useAISearch.gate.spec.tsx",
    "reason": "diagnostics-only"
   },
   {
@@ -377,10 +297,6 @@
    "reason": "modulo-pausado"
   },
   {
-   "path": "src/core/classifieds/services/__tests__/classifieds.persistence.spec.ts",
-   "reason": "modulo-pausado"
-  },
-  {
    "path": "src/core/classifieds/services/__tests__/classifieds.write-model.spec.ts",
    "reason": "modulo-pausado"
   },
@@ -403,11 +319,6 @@
   {
    "path": "src/core/communication-territorial/domain/requestChannelSchema.test.ts",
    "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/community-events/eventFreshness.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
   },
   {
    "path": "src/core/community-events/eventValidation.spec.ts",
@@ -435,11 +346,6 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/core/community-experience/access/__tests__/CommunityPortalGate.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/core/community-experience/constants/__tests__/statuses.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
@@ -456,11 +362,6 @@
   },
   {
    "path": "src/core/community-experience/policies/CommunitySurfacePolicy.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-experience/services/__tests__/CommunityEntityLinkDomainEligibility.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -490,11 +391,6 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/core/community-feed/components/CreatePostModal.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/core/community-feed/components/UnifiedPostCard/PostContent.security.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "comunidade"
@@ -506,11 +402,6 @@
   },
   {
    "path": "src/core/community-feed/components/imageDownload.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-feed/drafts/postDraft.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -640,27 +531,7 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/core/community-groups/services/groupCreateWriteGate.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/core/community-issues/services/issueReportWriteGate.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-lost-found/services/lostFoundWriteGate.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-recommendations/hooks/useRecomendacaoDetail.mentions.gate.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-recommendations/services/qaWriteGate.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -675,27 +546,12 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/core/community/access/__tests__/CommunitySupabaseSecurityAudit.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/core/community/audit/CommunitySocialAuditReader.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
   {
    "path": "src/core/community/config/communityLaunch.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community/moderation/CommunityContentModerationService.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community/moderation/CommunityReportService.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -708,10 +564,6 @@
    "reason": "modulo-pausado"
   },
   {
-   "path": "src/core/engagement/services/PostEngagementService.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/family/utils/__tests__/familyLocationStatus.spec.ts",
    "reason": "modulo-pausado"
   },
@@ -721,14 +573,6 @@
   },
   {
    "path": "src/core/favorites/services/favoritesBusinessContract.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/geospatial/components/distanceBadgeFormat.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/geospatial/services/__tests__/BoundaryService.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -751,11 +595,6 @@
   },
   {
    "path": "src/core/messaging/services/ClassifiedMessagingService.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "notificacoes"
-  },
-  {
-   "path": "src/core/messaging/services/CommunityDirectMessagingService.test.ts",
    "reason": "aguarda-tema",
    "theme": "notificacoes"
   },
@@ -915,11 +754,6 @@
    "theme": "mobilidade"
   },
   {
-   "path": "src/core/mobility/services/__tests__/orderSsotReadMoney.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
    "path": "src/core/mobility/services/__tests__/rideHistoryProjection.spec.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -949,11 +783,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/notifications/services/__tests__/affectedRowNotificationsOnda11.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "notificacoes"
-  },
-  {
    "path": "src/core/notifications/services/__tests__/notificationPreferencesWriteGate.spec.ts",
    "reason": "aguarda-tema",
    "theme": "notificacoes"
@@ -979,11 +808,6 @@
    "theme": "notificacoes"
   },
   {
-   "path": "src/core/notifications/utils/__tests__/retryPersistenceUi.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "notificacoes"
-  },
-  {
    "path": "src/core/posts/adapters/__tests__/PostAdapter.fromCivicReport.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -994,15 +818,6 @@
   {
    "path": "src/core/posts/services/__tests__/postFeedCursor.spec.ts",
    "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/posts/utils/__tests__/publicPostContent.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/pricing/__tests__/PricingMoneyFailClosedOnda19.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
   },
   {
    "path": "src/core/professional/__tests__/ProfessionalLeadSSOT.test.ts",
@@ -1058,10 +873,6 @@
   },
   {
    "path": "src/core/profiles/services/__tests__/profile.roles-read-errors.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/profiles/services/__tests__/profile.workspace.business-modules.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -1177,10 +988,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/routing/utils/__tests__/communityNavigationContext.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/routing/utils/__tests__/homeCommunityHref.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -1213,35 +1020,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/safety/services/SafetyEmergencyContactsService.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/social/services/groupMessageWriteGate.spec.ts",
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/core/territorial/groupSurfaceAvailability.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/territorial/services/TerritorialAIService.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/territorial/services/territorial.queries.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/core/trust/services/ActiveBanReader.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/verification/services/VerificationAdminService.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/core/verification/services/VerificationService.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -1399,11 +1182,6 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/__tests__/ClickableCardsOnda9.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/__tests__/CurrentStateOnda19.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
@@ -1424,16 +1202,6 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/__tests__/FormLabelsOnda17.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/GastronomyCartService.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/__tests__/GastronomyCheckoutConsistencyAudit.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
@@ -1445,16 +1213,6 @@
   },
   {
    "path": "src/modules/business/gastronomy/__tests__/GastronomyMicrocopyEncodingAudit.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/GastronomyOnboardingAudit.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/GastronomyOperationalSSOT.test.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1539,22 +1297,7 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/__tests__/SwitchNamesOnda21.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda10.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda11.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/__tests__/TouchTargetsOnda12.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1589,27 +1332,12 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/checkout/checkoutRules.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/components/GastronomyCheckoutSheet.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
   {
    "path": "src/modules/business/gastronomy/components/menu/ItemForm.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/components/orders/OrderOperationsPanel.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/niches/pizzaria/__tests__/PizzaNicheService.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1629,27 +1357,7 @@
    "theme": "gastronomia"
   },
   {
-   "path": "src/modules/business/gastronomy/pages/OrderDetailsPage.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/pages/OrderTrackingSurface.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/services/GastronomyCheckoutService.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
    "path": "src/modules/business/gastronomy/services/OrderService.confirmOrderPayment.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "gastronomia"
-  },
-  {
-   "path": "src/modules/business/gastronomy/services/OrderService.updateInternalNotes.spec.ts",
    "reason": "aguarda-tema",
    "theme": "gastronomia"
   },
@@ -1675,10 +1383,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/modules/business/public/__tests__/PublicGastronomySnapshotService.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/modules/business/utils/__tests__/shouldHydrateBusinessEditForm.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -1701,17 +1405,7 @@
    "theme": "comunidade"
   },
   {
-   "path": "src/modules/community-events/pages/EventsOrganizerForm.model.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
    "path": "src/modules/community-events/utils/checkinQr.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/modules/community-events/utils/eventAdapters.test.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -1762,11 +1456,6 @@
   },
   {
    "path": "src/modules/mobility/__tests__/AdminDriverDetailAuthorityG85.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
-   "path": "src/modules/mobility/__tests__/AdminDriverDirectoryAuthorityG106.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },
@@ -1947,11 +1636,6 @@
   },
   {
    "path": "src/modules/mobility/__tests__/FareDisplayFailClosed.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
-   "path": "src/modules/mobility/__tests__/FareDisplayFailClosedOnda14.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },
@@ -2161,11 +1845,6 @@
    "theme": "mobilidade"
   },
   {
-   "path": "src/modules/mobility/__tests__/MobilityRideScopedTrackingPrivacyG68.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
    "path": "src/modules/mobility/__tests__/MobilityRideTrackingMapG66.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -2301,11 +1980,6 @@
    "theme": "mobilidade"
   },
   {
-   "path": "src/modules/mobility/__tests__/WeeklyEarningsReadModelG128.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
    "path": "src/modules/mobility/__tests__/WorkerPlanCatalogAuthorityG129.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -2332,11 +2006,6 @@
   },
   {
    "path": "src/modules/mobility/delivery/__tests__/delivery-ssot.spec.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
-   "path": "src/modules/mobility/delivery/order/adapters/BusinessServiceOrderOriginAdapter.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },
@@ -2461,14 +2130,6 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/shared/utils/__tests__/featureFlags.education.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/utils/__tests__/feedCache.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/shared/utils/__tests__/groupCounts.spec.ts",
    "reason": "diagnostics-only"
   },
@@ -2485,15 +2146,7 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/shared/utils/__tests__/safeRedirect.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/shared/utils/__tests__/secureRandom.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/utils/__tests__/sqlSanitization.spec.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -2502,10 +2155,6 @@
   },
   {
    "path": "src/shared/utils/currency.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/utils/dateUtils.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -2545,19 +2194,11 @@
    "reason": "diagnostics-only"
   },
   {
-   "path": "src/shared/utils/monitoring/__tests__/monitoringTotalsOnda7.spec.ts",
-   "reason": "diagnostics-only"
-  },
-  {
    "path": "src/shared/utils/textEncodingRepair.spec.ts",
    "reason": "diagnostics-only"
   },
   {
    "path": "src/shared/utils/validationUtils.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/shared/validation/schemas/__tests__/dpo.schema.test.ts",
    "reason": "diagnostics-only"
   },
   {

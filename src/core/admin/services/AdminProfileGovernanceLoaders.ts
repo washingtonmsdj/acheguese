@@ -40,11 +40,13 @@ export async function loadRolesByUserId(userIds: string[]): Promise<Map<string, 
           }
         } catch (error) {
           logger.error(`AdminProfileGovernanceService.loadRolesByUserId for ${userId}`, error);
+          throw error;
         }
       }),
     );
   } catch (error) {
     logger.error("AdminProfileGovernanceService.loadRolesByUserId", error);
+    throw error;
   }
 
   return map;
@@ -64,7 +66,7 @@ export async function loadActiveSubscriptionsByUserId(
 
   if (error) {
     logger.error("AdminProfileGovernanceService.loadActiveSubscriptionsByUserId", error);
-    return new Map();
+    throw error;
   }
 
   const map = new Map<string, RawRecord>();
@@ -92,12 +94,13 @@ export async function loadUserProfileCountMap(userIds: string[]): Promise<Map<st
           map.set(userId, profiles.length);
         } catch (error) {
           logger.error(`AdminProfileGovernanceService.loadUserProfileCountMap for ${userId}`, error);
-          map.set(userId, 0);
+          throw error;
         }
       }),
     );
   } catch (error) {
     logger.error("AdminProfileGovernanceService.loadUserProfileCountMap", error);
+    throw error;
   }
 
   return map;
@@ -115,7 +118,7 @@ export async function loadUsernameHistoryCountMap(
 
   if (error) {
     logger.error("AdminProfileGovernanceService.loadUsernameHistoryCountMap", error);
-    return new Map();
+    throw error;
   }
 
   return createCountMap(data as RawRecord[]);
@@ -136,7 +139,7 @@ export async function loadProfileMembersCountMap(
       "AdminProfileGovernanceService.loadProfileMembersCountMap",
       result.error,
     );
-    return new Map();
+    throw new Error(result.error ?? "Falha ao ler contagem de membros");
   }
 
   return result.data ?? new Map();
@@ -170,18 +173,21 @@ export async function loadEntityMaps(profileIds: string[]): Promise<{
         }
       } catch (error) {
         logger.error(`AdminProfileGovernanceService.loadEntityMaps.driver for ${profileId}`, error);
+        throw error;
       }
     }),
   );
 
   if (businessResult.error) {
     logger.error("AdminProfileGovernanceService.loadEntityMaps.business", businessResult.error);
+    throw businessResult.error;
   }
   if (professionalResult.error) {
     logger.error(
       "AdminProfileGovernanceService.loadEntityMaps.professional",
       professionalResult.error,
     );
+    throw professionalResult.error;
   }
 
   return {
@@ -211,7 +217,7 @@ export async function loadDriverReputationMap(
 
   if (error) {
     logger.error("AdminProfileGovernanceService.loadDriverReputationMap", error);
-    return new Map();
+    throw error;
   }
 
   return new Map(
@@ -243,7 +249,7 @@ export async function loadReviewAggregateMap(
       reviewType,
       error,
     });
-    return new Map();
+    throw error;
   }
 }
 
@@ -294,7 +300,7 @@ export async function loadPrimaryResidenceMap(
 
   if (error) {
     logger.error("AdminProfileGovernanceService.loadPrimaryResidenceMap", error);
-    return new Map();
+    throw error;
   }
 
   const map = new Map<string, RawRecord>();

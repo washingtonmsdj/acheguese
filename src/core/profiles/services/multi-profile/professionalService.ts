@@ -7,7 +7,6 @@
 import { ProfessionalCredentialsService } from "@/core/professional/services/ProfessionalCredentialsService";
 import { ProfileRpcService } from "@/core/profiles/services/ProfileRpcService";
 import { supabase } from "@/integrations/supabase";
-import { logger } from "@/shared/utils/logger";
 import type { ProfessionalData, ServiceResponse } from "./types";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
@@ -40,29 +39,28 @@ function withoutInternalId(row: ProfessionalExtensionRow): ProfessionalData {
 }
 
 export class ProfessionalService {
+  /**
+   * Leitura do editor: `null` significa somente extensão ausente.
+   * Erro de leitura (rede/RLS/broker de credenciais) propaga — colapsar
+   * erro em `null` abria o editor com formulário vazio (erro ≠ vazio),
+   * mesmo contrato de getBusinessProfileExtension.
+   */
   static async getProfessionalData(profileId: string): Promise<ProfessionalData | null> {
-    try {
-      const { data, error } = await supabase
-        .from("professional_data")
-        .select(PROFESSIONAL_EXTENSION_SELECT)
-        .eq("profile_id", profileId)
-        .single();
+    const { data, error } = await supabase
+      .from("professional_data")
+      .select(PROFESSIONAL_EXTENSION_SELECT)
+      .eq("profile_id", profileId)
+      .maybeSingle();
 
-      if (error) throw error;
+    if (error) throw error;
+    if (!data) return null;
 
-      const credentials = await ProfessionalCredentialsService.getOwned(profileId);
-      return {
-        ...withoutInternalId(data as unknown as ProfessionalExtensionRow),
-        license_number: credentials.license_number ?? undefined,
-        license_state: credentials.license_state ?? undefined,
-      };
-    } catch (error: unknown) {
-      logger.error(
-        "[ProfessionalService] getProfessionalData:",
-        getFriendlyErrorMessage(error, "unknown_error"),
-      );
-      return null;
-    }
+    const credentials = await ProfessionalCredentialsService.getOwned(profileId);
+    return {
+      ...withoutInternalId(data as unknown as ProfessionalExtensionRow),
+      license_number: credentials.license_number ?? undefined,
+      license_state: credentials.license_state ?? undefined,
+    };
   }
 
   static async updateProfessionalData(

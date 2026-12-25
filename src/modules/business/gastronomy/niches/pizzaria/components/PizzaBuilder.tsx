@@ -11,6 +11,7 @@ import { PizzaSliceVisualizer } from "./PizzaSliceVisualizer";
 import { findFlavorByMenuItemName } from "../utils/flavorMatch";
 import { resolvePizzaRenderSize, textHasPizzaCrustHint } from "../utils/pizzaVisualRules";
 import { formatBrl } from "../../../utils/currency";
+import { matchesMenuSearch } from "../../../utils/menuSearch";
 
 interface Props {
   businessId: string;
@@ -118,14 +119,10 @@ export function PizzaBuilder({ businessId, item, catalog, onAddToCart, defaultEd
     [catalog.flavors, flavorIds],
   );
   const filteredFlavors = useMemo(() => {
-    const normalizedSearch = flavorSearch.trim().toLowerCase();
     const available = catalog.flavors.filter((entry) => entry.is_available);
-    if (!normalizedSearch) return available;
-    return available.filter((flavor) => {
-      const name = flavor.name.toLowerCase();
-      const ingredients = flavor.ingredients.join(" ").toLowerCase();
-      return name.includes(normalizedSearch) || ingredients.includes(normalizedSearch);
-    });
+    return available.filter((flavor) =>
+      matchesMenuSearch([flavor.name, ...flavor.ingredients], flavorSearch),
+    );
   }, [catalog.flavors, flavorSearch]);
   const visibleFlavors = useMemo(() => filteredFlavors.slice(0, 200), [filteredFlavors]);
 

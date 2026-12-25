@@ -683,10 +683,9 @@ env var usada, nunca o valor do token.
   nova do Dashboard/Advisor remoto. A data nao foi renovada; fechamento ou
   nova vigencia exige prova remota de `password_hibp_enabled`.
 
-Achados residuais do Supabase Advisor tambem devem continuar registrados no
-relatorio canonico:
-
-- [Advisor remoto Supabase](../../audits/SUPABASE_REMOTE_SECURITY_ADVISOR_2026-07-06.md)
+Achados residuais do Supabase Advisor tambem devem continuar registrados
+neste registro de excecoes (o relatorio avulso de 2026-07-06 nao existe
+mais na arvore; nao recriar link para arquivo ausente).
 
 ## EXC-2026-10-02-BRACES-TAILWIND3-DEV-ONLY
 

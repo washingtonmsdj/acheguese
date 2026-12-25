@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   PRODUCT_MODULE_REGISTRY,
   type ProductModuleKey,
-} from "../productModuleRegistry";
+} from "@/shared/config/productModuleRegistry";
 import {
   getActiveProductModules,
   isProductModuleEnabled,
-} from "../lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 
 describe("productModuleRegistry", () => {
   it("keeps the portal modules active (decisao do dono 2026-12-13: o portal e a verdade)", () => {

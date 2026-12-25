@@ -16,6 +16,7 @@ import {
 
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
+import { getBusinessStatusPresentation } from "../presentation/businessStatusPresentation";
 import { useBusinessGallery } from "@/modules/business/dashboard/hooks/useBusinessGallery";
 import { BusinessPhotoMutationStatus } from "@/modules/business/dashboard/components/BusinessPhotoMutationStatus";
 import type { BusinessGalleryPhoto } from "@/core/business/services/BusinessGalleryService";
@@ -28,6 +29,13 @@ import "./BusinessPhotosPage.css";
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function BusinessPhotosPage() {
+  const { businessId } = useActiveBusinessDashboardContext();
+  // Trocar de empresa remonta a view: foto ampliada/diálogo de remoção e
+  // refs da empresa anterior nunca vazam para a atual.
+  return <BusinessPhotosView key={businessId} />;
+}
+
+function BusinessPhotosView() {
   const { businessId, business } = useActiveBusinessDashboardContext();
   const inputRef = useRef<HTMLInputElement>(null);
   const removalTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -179,7 +187,10 @@ export default function BusinessPhotosPage() {
             <AlertDialogTitle>Remover foto da galeria?</AlertDialogTitle>
             <AlertDialogDescription>
               {removingPhoto?.caption ? `Foto: ${removingPhoto.caption}. ` : ""}
-              A imagem deixará de aparecer na galeria pública. Para adicioná-la novamente, será necessário reenviar o arquivo.
+              {business.status === "active"
+                ? "A imagem deixará de aparecer na galeria pública. "
+                : "A imagem será removida da galeria. "}
+              Para adicioná-la novamente, será necessário reenviar o arquivo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

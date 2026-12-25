@@ -5,7 +5,8 @@ import { Button } from "@/shared/components/ui/button";
 import { SafeLink } from "@/shared/components/security";
 import { AuthService } from "@/core/auth/services/AuthService";
 import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { MultiProfileSwitcher } from "@/core/profiles/components/MultiProfileSwitcher";
 
 /**
@@ -26,9 +27,23 @@ export function CentralHeader({
 }: CentralHeaderProps) {
   const publicHomeUrl = buildPublicAbsoluteUrl("/");
 
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
+
   const handleLogout = async () => {
-    await AuthService.signOut();
-    window.location.replace("/login");
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
+    try {
+      await AuthService.signOut();
+      window.location.replace("/login");
+    } catch {
+      // Fail-closed: a sessão local não foi encerrada com segurança, então
+      // permanecer na tela e avisar — nunca fingir logout nem engolir o erro.
+      signingOutRef.current = false;
+      setSigningOut(false);
+      toast.error("Não foi possível sair da conta agora. Tente novamente.");
+    }
   };
 
   return (
@@ -75,6 +90,7 @@ export function CentralHeader({
           className="h-11 w-11 shrink-0 rounded-full text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
           aria-label="Sair da conta"
           onClick={handleLogout}
+          disabled={signingOut}
         >
           <LogOut className="h-5 w-5" />
         </Button>

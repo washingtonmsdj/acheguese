@@ -26,6 +26,10 @@ import {
   normalizeDriverAvailability,
 } from './driverAvailability';
 import { resolveDriverLicenseExpiryState } from '../utils/driverRegistration';
+import {
+  resolveDriverEligibilityBlocks,
+  type DriverEligibilityBlock,
+} from '../core/driverEligibilityPolicy';
 
 // No browser, sempre usa o cliente público com RLS.
 // Em testes Node, o arquivo de setup deve injetar um cliente com service role
@@ -132,28 +136,31 @@ export class DriverAvailabilityService {
     const capabilities = await getDriverOfferCapabilities(driverProfileId);
 
     if (!capabilities) return 'Perfil de motorista nao encontrado.';
-    if (capabilities.is_suspended) return 'Motorista suspenso.';
-    if (capabilities.is_verified !== true) return 'Motorista nao verificado.';
-    // A aprovacao e um retrato no tempo: a CNH vence depois dela, entao o
-    // portao operacional confere a validade atual, nao so o is_verified.
-    const licenseState = resolveDriverLicenseExpiryState(
-      capabilities.license_expiry,
-    );
-    if (licenseState === 'expired') {
-      return 'CNH vencida. Atualize a validade da CNH para voltar a operar.';
-    }
-    if (licenseState !== 'valid') {
-      return 'Validade da CNH nao confere. Atualize os dados da CNH para operar.';
-    }
-    if (capabilities.subscription_active !== true) return 'Assinatura inativa.';
-    if (rideMode === 'motoboy' && capabilities.can_do_delivery !== true) {
-      return 'Motorista nao habilitado para entregas.';
-    }
-    if (rideMode === 'ride' && capabilities.can_do_rides === false) {
-      return 'Motorista nao habilitado para corridas.';
-    }
 
-    return null;
+    // SSOT fail-closed (onda 284B): capacidade/suspensao desconhecidas
+    // bloqueiam; a mensagem so traduz o primeiro bloqueio.
+    const [block] = resolveDriverEligibilityBlocks(capabilities, {
+      mode: rideMode ?? null,
+    });
+    if (!block) return null;
+
+    const messages: Record<DriverEligibilityBlock, string> = {
+      suspended: 'Motorista suspenso.',
+      suspension_unknown:
+        'Nao foi possivel confirmar a situacao do perfil. Tente novamente.',
+      not_verified: 'Motorista nao verificado.',
+      // A aprovacao e um retrato no tempo: a CNH vence depois dela, entao
+      // o portao confere a validade atual, nao so o is_verified.
+      license_not_valid:
+        resolveDriverLicenseExpiryState(capabilities.license_expiry) ===
+        'expired'
+          ? 'CNH vencida. Atualize a validade da CNH para voltar a operar.'
+          : 'Validade da CNH nao confere. Atualize os dados da CNH para operar.',
+      subscription_inactive: 'Assinatura inativa.',
+      cannot_do_delivery: 'Motorista nao habilitado para entregas.',
+      cannot_do_rides: 'Motorista nao habilitado para corridas.',
+    };
+    return messages[block];
   }
 
   /**
@@ -300,7 +307,15 @@ export class DriverAvailabilityService {
   }
 
   /**
-   * Busca status atual
+   * Busca status atual.
+   *
+   * `null` significa somente ausencia comprovada (consulta concluiu sem
+   * linha). Erro de leitura propaga: antes o catch devolvia `null` e
+   * todos os consumidores afirmavam o fato contrario — motorista online
+   * virava offline/sem localizacao (identidade, perfil, ofertas,
+   * elegibilidade motoboy), sem nenhum sinal de falha para retry.
+   * Linha presente mas fora do contrato (sem perfil/carimbo provaveis,
+   * ou de outro perfil) tambem e erro, nao ausencia de presenca.
    */
   static async getStatus(
     driverProfileId: string
@@ -320,10 +335,16 @@ export class DriverAvailabilityService {
       // Fail-closed presence barrier (driverAvailability.ts): only the
       // literal boolean proves online/available, an active ride wins over
       // availability, and mode/timestamps only survive inside contract.
-      return normalizeDriverAvailability(data);
+      const status = normalizeDriverAvailability(data);
+      if (!status || status.profileId !== driverProfileId) {
+        throw new Error(
+          'DriverAvailabilityService.getStatus: linha de presenca fora do contrato',
+        );
+      }
+      return status;
     } catch (error) {
       logger.error('DriverAvailabilityService.getStatus', error as Error, { driverProfileId });
-      return null;
+      throw error;
     }
   }
 

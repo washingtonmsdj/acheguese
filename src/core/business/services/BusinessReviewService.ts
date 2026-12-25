@@ -1,4 +1,9 @@
 import { invokeSupabaseBroker } from "@/core/infrastructure/edge-functions/edgeFunctionBroker";
+import {
+  assertValidReviewComment,
+  assertValidReviewRating,
+  sanitizeReviewComment,
+} from "@/core/reviews/services/reviewRow";
 
 export interface BusinessReviewCreateInput {
   reviewed_profile_id: string;
@@ -26,31 +31,53 @@ type BusinessReviewAction =
   | "deleteReview"
   | "addBusinessResponse";
 
-interface CanReviewBrokerData {
-  canReview: boolean;
-}
-
-interface ReviewBrokerData {
-  review: { id: string };
-}
-
-interface CreateReviewBrokerData extends ReviewBrokerData {
-  id: string;
-}
-
-interface DeleteReviewBrokerData {
-  deleted: boolean;
-}
-
 const FUNCTION_NAME = "business-reviews-rpc";
 const SERVICE_NAME = "BusinessReviewService";
 
+/**
+ * O broker so garante que a resposta tem a propriedade `data`; o
+ * conteudo pode vir nulo ou malformado. Sem conferir o ack, este
+ * adaptador reportava sucesso falso (create sem id, update/resposta
+ * de outra avaliacao) ou quebrava com TypeError cru. Ack invalido e
+ * erro nomeado, nunca sucesso nem "nao pode avaliar".
+ */
+function ackRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object") {
+    throw new Error("A avaliacao nao foi confirmada pelo servidor.");
+  }
+  return value as Record<string, unknown>;
+}
+
+function ackReviewId(value: unknown): string {
+  const record = ackRecord(value);
+  const review =
+    record.review && typeof record.review === "object"
+      ? (record.review as Record<string, unknown>)
+      : null;
+  const id =
+    typeof record.id === "string" && record.id.trim()
+      ? record.id
+      : review && typeof review.id === "string" && review.id.trim()
+        ? review.id
+        : null;
+  if (!id) {
+    throw new Error("A avaliacao nao foi confirmada pelo servidor.");
+  }
+  return id;
+}
+
+function assertAckForReview(value: unknown, reviewId: string): void {
+  if (ackReviewId(value) !== reviewId) {
+    throw new Error("A avaliacao nao foi confirmada pelo servidor.");
+  }
+}
+
 export class BusinessReviewService {
-  private static invoke<T>(
+  private static invoke(
     action: BusinessReviewAction,
     params: Record<string, unknown> = {},
-  ): Promise<T> {
-    return invokeSupabaseBroker<T, BusinessReviewAction>({
+  ): Promise<unknown> {
+    return invokeSupabaseBroker<unknown, BusinessReviewAction>({
       action,
       functionName: FUNCTION_NAME,
       noDataMessage: "Business reviews broker returned no data",
@@ -63,56 +90,73 @@ export class BusinessReviewService {
     businessProfileId: string,
     reviewerProfileId?: string | null,
   ): Promise<boolean> {
-    const result = await this.invoke<CanReviewBrokerData>(
-      "canUserReviewBusiness",
-      {
+    const result = ackRecord(
+      await this.invoke("canUserReviewBusiness", {
         businessProfileId,
         reviewerProfileId: reviewerProfileId ?? undefined,
-      },
+      }),
     );
-    return result.canReview === true;
+    if (typeof result.canReview !== "boolean") {
+      throw new Error("A avaliacao nao foi confirmada pelo servidor.");
+    }
+    return result.canReview;
   }
 
   static async createReview(
     input: BusinessReviewCreateInput,
   ): Promise<{ id: string }> {
-    const result = await this.invoke<CreateReviewBrokerData>("createReview", {
+    assertValidReviewRating(input.rating);
+    assertValidReviewComment(input.comment);
+    const result = await this.invoke("createReview", {
       reviewedProfileId: input.reviewed_profile_id,
       reviewerProfileId: input.reviewer_profile_id,
       rating: input.rating,
-      comment: input.comment,
+      comment: sanitizeReviewComment(input.comment) ?? undefined,
       photos: input.photos,
       orderId: input.order_id,
     });
-    return { id: result.id || result.review.id };
+    return { id: ackReviewId(result) };
   }
 
   static async updateReview(
     reviewId: string,
     input: BusinessReviewUpdateInput,
   ): Promise<void> {
-    await this.invoke<ReviewBrokerData>("updateReview", {
+    if (input.rating !== undefined) assertValidReviewRating(input.rating);
+    assertValidReviewComment(input.comment);
+    const result = await this.invoke("updateReview", {
       reviewId,
       rating: input.rating,
-      comment: input.comment,
+      // Branco explicito segue como "" (limpar), nao vira "nao altera".
+      comment:
+        input.comment === undefined
+          ? undefined
+          : (sanitizeReviewComment(input.comment) ?? ""),
       photos: input.photos,
     });
+    assertAckForReview(result, reviewId);
   }
 
   static async deleteReview(reviewId: string): Promise<void> {
-    const result = await this.invoke<DeleteReviewBrokerData>("deleteReview", {
-      reviewId,
-    });
-    if (!result.deleted) throw new Error("Review was not deleted");
+    const result = ackRecord(await this.invoke("deleteReview", { reviewId }));
+    if (result.deleted !== true) throw new Error("Review was not deleted");
   }
 
   static async addBusinessResponse(
     reviewId: string,
     input: BusinessReviewResponseInput,
   ): Promise<void> {
-    await this.invoke<ReviewBrokerData>("addBusinessResponse", {
+    const businessResponse =
+      typeof input.business_response === "string"
+        ? input.business_response.trim()
+        : "";
+    if (!businessResponse) {
+      throw new Error("A resposta da empresa nao pode ficar vazia.");
+    }
+    const result = await this.invoke("addBusinessResponse", {
       reviewId,
-      businessResponse: input.business_response,
+      businessResponse,
     });
+    assertAckForReview(result, reviewId);
   }
 }

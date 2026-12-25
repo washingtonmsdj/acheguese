@@ -804,3 +804,8 @@ html:not(.light) .bd-page {
     background: Highlight;
   }
 }
+
+.bd-products-more {
+  margin-top: 0.75rem;
+  color: hsl(var(--territory-muted-strong));
+}

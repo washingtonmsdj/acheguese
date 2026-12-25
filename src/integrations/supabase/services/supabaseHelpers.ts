@@ -106,11 +106,13 @@ export function isSupabaseError(error: unknown): error is {
   );
 }
 
+// Sem op "or" cru (onda 280): expressão PostgREST montada pelo
+// caller era vetor de injeção sem nenhum uso; busca textual usa o
+// SSOT sqlSanitization no serviço dono da query.
 type LooseFilter =
   | { op: "eq"; column: string; value: unknown }
   | { op: "lt"; column: string; value: unknown }
-  | { op: "in"; column: string; values: unknown[] }
-  | { op: "or"; expression: string };
+  | { op: "in"; column: string; values: unknown[] };
 
 interface LooseSelectOptions {
   columns?: string;
@@ -123,7 +125,6 @@ interface LooseBuilder {
   eq: (column: string, value: unknown) => LooseBuilder;
   lt: (column: string, value: unknown) => LooseBuilder;
   in: (column: string, values: unknown[]) => LooseBuilder;
-  or: (expression: string) => LooseBuilder;
   order: (column: string, options?: { ascending?: boolean }) => LooseBuilder;
   limit: (count: number) => LooseBuilder;
   then: PromiseLike<{ data: unknown[] | null; error: unknown }>["then"];
@@ -145,7 +146,6 @@ export async function selectLooseRows<TRow extends Record<string, unknown>>(
     if (filter.op === "eq") query = query.eq(filter.column, filter.value);
     if (filter.op === "lt") query = query.lt(filter.column, filter.value);
     if (filter.op === "in") query = query.in(filter.column, filter.values);
-    if (filter.op === "or") query = query.or(filter.expression);
   }
 
   if (orderBy) query = query.order(orderBy.column, { ascending: orderBy.ascending });

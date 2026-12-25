@@ -5,6 +5,8 @@
  * - No direct database access outside this service.
  * - Writes always go through authenticated database brokers.
  * - Hooks only manage fetch/loading/error state.
+ * - Reads rethrow on error (erro ≠ vazio/0/não-encontrado/não-apoia);
+ *   only a legitimate empty result or missing territory resolves empty.
  * - This service does not depend on alerts or posts.
  */
 
@@ -17,11 +19,13 @@ import {
   assertValidIssueReportId,
   assertValidIssueReportReason,
 } from "../issueReportWriteGate";
+import { ISSUE_RPC_ERRORS } from "../domain/types";
 import type {
   CommunityIssuePublic,
   CreateIssuePayload,
   CreateIssueReportPayload,
   IssueFeedFilters,
+  IssueRpcError,
   IssueRpcResult,
   IssueSupportToggleResult,
   IssuePriority,
@@ -50,6 +54,27 @@ type CommunityIssueRow = Pick<
   | "created_at"
   | "updated_at"
 >;
+
+// A RPC devolve jsonb {success:true, issue_id} ou {error:<codigo>}.
+// Sucesso só com issue_id (prova de persistência); qualquer outra forma
+// — {}, código fora do conjunto, success sem id — é internal_error
+// visível, nunca sucesso falso nem silêncio no modal.
+function parseCreateIssueResult(data: unknown): IssueRpcResult {
+  if (data !== null && typeof data === "object" && !Array.isArray(data)) {
+    const result = data as Record<string, unknown>;
+    if (result.success === true && typeof result.issue_id === "string" && result.issue_id) {
+      return { success: true, issue_id: result.issue_id };
+    }
+    if (
+      typeof result.error === "string" &&
+      (ISSUE_RPC_ERRORS as readonly string[]).includes(result.error)
+    ) {
+      return { error: result.error as IssueRpcError };
+    }
+  }
+  logger.error("CommunityIssueService.createIssue", new Error("invalid_issue_create_response"));
+  return { error: "internal_error" };
+}
 
 class CommunityIssueServiceClass {
   private readonly TABLE = "community_issues" as const;
@@ -86,7 +111,7 @@ class CommunityIssueServiceClass {
       return count ?? 0;
     } catch (error) {
       logger.error("CommunityIssueService.getCountByProfile", error);
-      return 0;
+      throw error;
     }
   }
 
@@ -120,7 +145,7 @@ class CommunityIssueServiceClass {
       return (data ?? []).map((row) => this.normalizeIssue(row));
     } catch (error) {
       logger.error("CommunityIssueService.getIssues", error);
-      return [];
+      throw error;
     }
   }
 
@@ -158,7 +183,7 @@ class CommunityIssueServiceClass {
       return data ? this.normalizeIssue(data) : null;
     } catch (error) {
       logger.error("CommunityIssueService.getIssueById", error);
-      return null;
+      throw error;
     }
   }
 
@@ -176,7 +201,7 @@ class CommunityIssueServiceClass {
       return (data ?? []).map((row) => this.normalizeIssue(row));
     } catch (error) {
       logger.error("CommunityIssueService.getIssuesByProfile", error);
-      return [];
+      throw error;
     }
   }
 
@@ -187,7 +212,7 @@ class CommunityIssueServiceClass {
       });
 
       if (error) throw error;
-      return (data ?? { error: "internal_error" }) as IssueRpcResult;
+      return parseCreateIssueResult(data);
     } catch (error) {
       logger.error("CommunityIssueService.createIssue", error);
       return { error: "internal_error", detail: String(error) };
@@ -258,7 +283,7 @@ class CommunityIssueServiceClass {
       return Boolean(data);
     } catch (error) {
       logger.error("CommunityIssueService.isSupporting", error);
-      return false;
+      throw error;
     }
   }
 

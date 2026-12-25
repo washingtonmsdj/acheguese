@@ -10,12 +10,18 @@ export {
   normalizeBusinessHours,
   isValidOpeningRange,
   isOpeningRangeActiveAt,
+  businessHoursRowsToSchedule,
   getCurrentDayOfWeek,
   isOpenNow,
   resolveOpenNow,
   getTodaySchedule,
   formatSchedule,
   getOpeningStatus,
+  getOpeningStatusDetail,
+  resolveBusinessOpenState,
+  filterOpenNow,
+  type BusinessOpenState,
+  type OpeningStatusDetail,
   isClosedToday,
   getNextOpeningTime,
   hasOpeningHours as hasOpeningHoursSchedule,
@@ -24,5 +30,6 @@ export {
   isOpenEveryDay,
   getOpeningHoursSummary,
 } from './openingHoursHelpers';
+export type { OpeningStatusKind } from './openingHoursHelpers';
 
 export { getPhysicalBusinessCoordinates } from "./physicalBusinessCoordinates";

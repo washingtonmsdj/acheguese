@@ -48,7 +48,7 @@ export async function createComment(
   commentData: CreateCommentData & {
     post_id: string;
   },
-): Promise<Comment | null> {
+): Promise<Comment> {
   try {
     const activeProfile = await profileService.getRequiredActiveProfile();
     // ✅ FUNDAÇÃO 3: Validar dados de entrada
@@ -74,8 +74,15 @@ export async function createComment(
       .single();
 
     if (error) throw error;
+    if (!data) {
+      throw new CommentError(
+        "Comentário não confirmado pelo servidor",
+        "COMMENT_CREATE_UNCONFIRMED",
+      );
+    }
     return data;
   } catch (error) {
+    if (error instanceof CommentError) throw error;
     // ✅ FUNDAÇÃO 3: Tratar erros de validação
     const { handleValidationError } = await import("@/shared/validation");
     const validationMessage = handleValidationError(error);
@@ -88,7 +95,10 @@ export async function createComment(
       action: "createComment",
       metadata: { postId: commentData.post_id },
     });
-    return null;
+    // Erro do servidor (RLS/rate-limit/rede) propaga: devolver null fazia
+    // consumidor que ignora o retorno (commentOnPost) afirmar sucesso e
+    // perdia o motivo da recusa no toast genérico do feed.
+    throw error;
   }
 }
 
@@ -98,7 +108,7 @@ export async function createComment(
 export async function updateComment(
   commentId: string,
   updates: UpdateCommentData,
-): Promise<Comment | null> {
+): Promise<Comment> {
   try {
     // ✅ FUNDAÇÃO 3: Validar dados de entrada
     const { UpdateCommentSchema } =
@@ -115,8 +125,15 @@ export async function updateComment(
       .single();
 
     if (error) throw error;
+    if (!data) {
+      throw new CommentError(
+        "Atualização do comentário não confirmada pelo servidor",
+        "COMMENT_UPDATE_UNCONFIRMED",
+      );
+    }
     return data;
   } catch (error) {
+    if (error instanceof CommentError) throw error;
     // ✅ FUNDAÇÃO 3: Tratar erros de validação
     const { handleValidationError } = await import("@/shared/validation");
     const validationMessage = handleValidationError(error);
@@ -129,7 +146,8 @@ export async function updateComment(
       action: "updateComment",
       metadata: { commentId },
     });
-    return null;
+    // Idem createComment: falha propaga, nunca vira null silencioso.
+    throw error;
   }
 }
 
@@ -145,6 +163,7 @@ export async function deleteComment(commentId: string): Promise<boolean> {
       .select("id");
 
     if (error) throw error;
+    // 0 linhas = nada excluído (inexistente/sem permissão): false honesto.
     if (!data?.length) return false;
     return true;
   } catch (error) {
@@ -153,7 +172,8 @@ export async function deleteComment(commentId: string): Promise<boolean> {
       action: "deleteComment",
       metadata: { commentId },
     });
-    return false;
+    // Falha do servidor não é o mesmo que "não excluído": propaga.
+    throw error;
   }
 }
 

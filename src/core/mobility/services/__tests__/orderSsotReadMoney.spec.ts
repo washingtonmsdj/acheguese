@@ -16,7 +16,19 @@ function makeChain(result: { data: unknown; error: unknown }) {
   const chain: Record<string, unknown> = {};
   chain.select = vi.fn(() => chain);
   chain.eq = vi.fn(() => chain);
-  chain.order = vi.fn(() => Promise.resolve(result));
+  chain.in = vi.fn(() => chain);
+  chain.gte = vi.fn(() => chain);
+  chain.lte = vi.fn(() => chain);
+  chain.order = vi.fn(() => chain);
+  // Leitura paginada por range (onda 296B): devolve a fatia pedida.
+  chain.range = vi.fn((from: number, to: number) =>
+    Promise.resolve({
+      data: Array.isArray(result.data)
+        ? result.data.slice(from, to + 1)
+        : result.data,
+      error: result.error,
+    }),
+  );
   chain.single = vi.fn(() => Promise.resolve(result));
   return chain;
 }

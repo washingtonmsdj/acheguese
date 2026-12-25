@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   Bell,
@@ -28,6 +28,9 @@ import {
 import { useSessionContext } from "@/core/session";
 import type { SessionProfileView } from "@/core/session/types";
 import { cn } from "@/shared/utils/cn";
+import { UserText } from "@/shared/components/UserText";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
+import { matchesConversationSearch } from "./CommunityDirectMessagesPage.search";
 
 type ProfileKind = "personal" | "business" | "professional" | "other";
 
@@ -50,7 +53,25 @@ interface InboxConversation {
   time: string;
   unread?: number;
   closed?: boolean;
+  blockedByMe?: boolean;
+  blockedByOther?: boolean;
   contextTitle?: string;
+}
+
+/**
+ * Motivo pelo qual o envio esta indisponivel nesta conversa, ou null se
+ * pode enviar. Mesma regra/aviso da inbox de empresas: conversa encerrada
+ * ou bloqueada (por mim ou pelo outro lado) nao abre composer — enviar
+ * seria recusado pelo servidor e falharia em silencio.
+ */
+function sendUnavailableReason(
+  conversation: InboxConversation,
+): string | null {
+  if (conversation.closed) return "Esta conversa está encerrada.";
+  if (conversation.blockedByMe || conversation.blockedByOther) {
+    return "O envio está indisponível nesta conversa por bloqueio.";
+  }
+  return null;
 }
 
 type ConversationFilter = "all" | "unread" | "closed";
@@ -110,8 +131,8 @@ function ProfileAvatar({
   size?: "sm" | "md" | "lg";
 }) {
   const sizeClass = size === "lg" ? "h-16 w-16" : size === "sm" ? "h-10 w-10" : "h-12 w-12";
-  return profile.avatarUrl ? (
-    <img src={profile.avatarUrl} alt="" className={cn(sizeClass, "shrink-0 rounded-full object-cover")} />
+  return resolveAvatarSource(profile.avatarUrl) ? (
+    <img src={resolveAvatarSource(profile.avatarUrl) ?? undefined} alt="" className={cn(sizeClass, "shrink-0 rounded-full object-cover")} />
   ) : (
     <span className={cn(sizeClass, "flex shrink-0 items-center justify-center rounded-full bg-territory-raised text-sm font-bold text-territory-brand")}>
       {getInitials(profile.name)}
@@ -259,9 +280,9 @@ function DesktopHeader({
 }
 
 function ProfileStripVisual({ profile }: { profile: InboxProfile }) {
-  return profile.avatarUrl ? (
+  return resolveAvatarSource(profile.avatarUrl) ? (
     <img
-      src={profile.avatarUrl}
+      src={resolveAvatarSource(profile.avatarUrl) ?? undefined}
       alt=""
       className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white"
     />
@@ -358,6 +379,32 @@ function ConversationListItem({
   );
 }
 
+// Erro de leitura nao e caixa vazia: o hook expoe `error`/`isLoading` e a
+// pagina precisa mostrar os dois em vez de afirmar que nao ha conversas.
+function LoadErrorAlert({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-xl border border-territory-border bg-territory-surface px-4 py-3 text-sm text-territory-ink"
+    >
+      <p>{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-2 min-h-11 rounded-full bg-territory-brand px-5 font-semibold text-territory-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+      >
+        Tentar novamente
+      </button>
+    </div>
+  );
+}
+
 function ConversationColumn({
   selectedProfile,
   profiles,
@@ -371,6 +418,13 @@ function ConversationColumn({
   onFilterChange,
   search,
   onSearchChange,
+  loadError,
+  isLoading,
+  onRetry,
+  hasOlderConversations = false,
+  isLoadingOlderConversations = false,
+  olderConversationsError = null,
+  onLoadOlderConversations,
 }: {
   selectedProfile: InboxProfile;
   profiles: InboxProfile[];
@@ -384,9 +438,16 @@ function ConversationColumn({
   onFilterChange: (filter: ConversationFilter) => void;
   search: string;
   onSearchChange: (value: string) => void;
+  loadError: string | null;
+  isLoading: boolean;
+  onRetry: () => void;
+  hasOlderConversations?: boolean;
+  isLoadingOlderConversations?: boolean;
+  olderConversationsError?: string | null;
+  onLoadOlderConversations?: () => void;
 }) {
   const filteredConversations = conversations.filter((conversation) => {
-    const matchesSearch = conversation.name.toLowerCase().includes(search.toLowerCase()) || conversation.preview.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = matchesConversationSearch(conversation, search);
     const matchesFilter = conversationFilter === "all" || (conversationFilter === "unread" ? Boolean(conversation.unread) : Boolean(conversation.closed));
     return matchesSearch && matchesFilter;
   });
@@ -428,6 +489,11 @@ function ConversationColumn({
 
       </div>
       <div className="mt-4">
+        {loadError ? (
+          <div className="mb-3">
+            <LoadErrorAlert message={loadError} onRetry={onRetry} />
+          </div>
+        ) : null}
         {filteredConversations.map((conversation) => (
           <ConversationListItem
             key={conversation.id}
@@ -436,10 +502,24 @@ function ConversationColumn({
             onClick={() => onSelectConversation(conversation.id)}
           />
         ))}
-        {!filteredConversations.length ? (
+        {!filteredConversations.length && !loadError ? (
           <p className="rounded-xl border border-dashed border-territory-border px-4 py-6 text-center text-sm text-territory-muted">
-            Você ainda não tem conversas nesta caixa.
+            {isLoading && !conversations.length
+              ? "Carregando conversas…"
+              : conversations.length
+                ? "Nenhuma conversa corresponde à busca ou ao filtro."
+                : "Você ainda não tem conversas nesta caixa."}
           </p>
+        ) : null}
+        {olderConversationsError ? (
+          <p role="alert" className="mt-3 rounded-xl border border-dashed border-territory-border px-4 py-3 text-center text-sm text-territory-muted">
+            Não foi possível carregar conversas anteriores. Tente novamente.
+          </p>
+        ) : null}
+        {hasOlderConversations && onLoadOlderConversations ? (
+          <button type="button" onClick={onLoadOlderConversations} disabled={isLoadingOlderConversations} className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl border border-territory-border bg-territory-surface px-4 text-sm font-semibold text-territory-brand disabled:opacity-60">
+            {isLoadingOlderConversations ? "Carregando conversas anteriores..." : "Carregar conversas anteriores"}
+          </button>
         ) : null}
       </div>
     </section>
@@ -450,11 +530,63 @@ function MessageBubble({ body, time, mine }: { body: string; time: string; mine:
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
       <div className={cn("max-w-[82%] rounded-2xl border px-4 py-3", mine ? "rounded-br-md border-transparent bg-[hsl(var(--territory-success)/0.18)]" : "rounded-bl-md border-territory-border bg-territory-surface")}>
-        <p className="text-[0.9375rem] leading-6 text-territory-ink">{body}</p>
+        <UserText text={body} className="text-[0.9375rem] leading-6 text-territory-ink" />
         <p className="mt-1 text-right text-xs text-territory-muted">{time}{mine ? "  ✓✓" : ""}</p>
       </div>
     </div>
   );
+}
+
+/**
+ * Composer com dono: rascunho e envio em voo sao amarrados a
+ * perfil+conversa. Trocar de conversa/perfil nunca mostra nem envia o
+ * texto da anterior, envio em voo nao trava outra conversa e, ao
+ * resolver, limpa so o rascunho da conversa que enviou.
+ */
+function useConversationComposer(
+  conversationKey: string,
+  canSend: boolean,
+  onSend: (body: string) => Promise<boolean> | boolean,
+) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sendingKeys, setSendingKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const sendingRef = useRef<Set<string>>(new Set());
+
+  const draft = drafts[conversationKey] ?? "";
+  const sending = sendingKeys.has(conversationKey);
+  const setDraft = (value: string) =>
+    setDrafts((current) => ({ ...current, [conversationKey]: value }));
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const key = conversationKey;
+    const body = draft.trim();
+    if (!body || !canSend || sendingRef.current.has(key)) return;
+
+    sendingRef.current.add(key);
+    setSendingKeys(new Set(sendingRef.current));
+    try {
+      const sent = await onSend(body);
+      // Só `true` limpa, e só se o rascunho da chave não mudou no voo
+      // (nunca sucesso falso, nunca apaga texto novo).
+      if (sent === true) {
+        setDrafts((current) =>
+          (current[key] ?? "").trim() === body
+            ? { ...current, [key]: "" }
+            : current,
+        );
+      }
+    } catch {
+      // Erro mantém o rascunho para tentar de novo.
+    } finally {
+      sendingRef.current.delete(key);
+      setSendingKeys(new Set(sendingRef.current));
+    }
+  };
+
+  return { draft, setDraft, sending, submit };
 }
 
 function ConversationDetail({
@@ -470,22 +602,11 @@ function ConversationDetail({
   onSend: (body: string) => Promise<boolean> | boolean;
   canSend: boolean;
 }) {
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const body = draft.trim();
-    if (!body || !canSend || sending) return;
-
-    setSending(true);
-    try {
-      const sent = await onSend(body);
-      if (sent) setDraft("");
-    } finally {
-      setSending(false);
-    }
-  };
+  const { draft, setDraft, sending, submit } = useConversationComposer(
+    `${selectedProfile.id}:${conversation.id}`,
+    canSend,
+    onSend,
+  );
 
   return (
     <section className="hidden min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-territory-canvas lg:flex">
@@ -505,6 +626,9 @@ function ConversationDetail({
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto pb-5">
           {(messages ?? []).map((message) => <MessageBubble key={message.id} body={message.body} time={message.time} mine={message.mine} />)}
         </div>
+        {sendUnavailableReason(conversation) ? (
+          <p role="status" className="mb-2 text-sm text-territory-muted">{sendUnavailableReason(conversation)}</p>
+        ) : null}
         <form onSubmit={submit} className="rounded-2xl border border-territory-border bg-territory-surface p-3 shadow-territory-subtle">
           <div className="mb-3 flex items-center gap-3 px-1">
             <InboxProfileIcon profile={selectedProfile} size="sm" />
@@ -512,7 +636,7 @@ function ConversationDetail({
           </div>
           <div className="flex items-center gap-2">
 
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canSend} placeholder="Escreva uma mensagem" className="h-11 min-w-0 flex-1 rounded-full border border-territory-border bg-territory-canvas px-4 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 disabled:cursor-not-allowed disabled:opacity-60" />
+            <input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canSend || sending} placeholder="Escreva uma mensagem" className="h-11 min-w-0 flex-1 rounded-full border border-territory-border bg-territory-canvas px-4 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 disabled:cursor-not-allowed disabled:opacity-60" />
             <button type="submit" aria-label="Enviar mensagem" disabled={!draft.trim() || !canSend || sending} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-territory-brand text-territory-on-brand transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"><Send className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </form>
@@ -528,6 +652,8 @@ function MobileConversationDetail({
   onSend,
   canSend,
   onBack,
+  loadError,
+  onRetry,
 }: {
   conversation: InboxConversation;
   selectedProfile: InboxProfile;
@@ -535,23 +661,14 @@ function MobileConversationDetail({
   onSend: (body: string) => Promise<boolean> | boolean;
   canSend: boolean;
   onBack: () => void;
+  loadError: string | null;
+  onRetry: () => void;
 }) {
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const body = draft.trim();
-    if (!body || !canSend || sending) return;
-
-    setSending(true);
-    try {
-      const sent = await onSend(body);
-      if (sent) setDraft("");
-    } finally {
-      setSending(false);
-    }
-  };
+  const { draft, setDraft, sending, submit } = useConversationComposer(
+    `${selectedProfile.id}:${conversation.id}`,
+    canSend,
+    onSend,
+  );
 
   return (
     <section className="flex h-[100dvh] min-h-0 flex-col bg-territory-canvas pt-[env(safe-area-inset-top)]">
@@ -569,14 +686,22 @@ function MobileConversationDetail({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-territory-surface text-territory-brand" aria-hidden="true"><MessageCircle className="h-4 w-4" strokeWidth={2} /></span>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-territory-ink">{conversation.contextTitle ? `Sobre: ${conversation.contextTitle}` : "Conversa direta"}</span>
         </div>
+        {loadError ? (
+          <div className="mt-3">
+            <LoadErrorAlert message={loadError} onRetry={onRetry} />
+          </div>
+        ) : null}
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-y-auto pb-4">
           {(messages ?? []).map((message) => <MessageBubble key={message.id} body={message.body} time={message.time} mine={message.mine} />)}
         </div>
+        {sendUnavailableReason(conversation) ? (
+          <p role="status" className="mt-3 text-sm text-territory-muted">{sendUnavailableReason(conversation)}</p>
+        ) : null}
         <form onSubmit={submit} className="mt-3 shrink-0 rounded-2xl border border-territory-border bg-territory-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-territory-subtle">
           <div className="mb-3 flex items-center gap-3 px-1"><InboxProfileIcon profile={selectedProfile} size="sm" /><span className="min-w-0 truncate text-sm text-territory-muted">Respondendo como <strong className="font-semibold text-territory-ink">{selectedProfile.name}</strong></span></div>
           <div className="flex items-center gap-2">
 
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canSend} placeholder="Escreva uma mensagem" className="h-11 min-w-0 flex-1 rounded-full border border-territory-border bg-territory-canvas px-4 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 disabled:cursor-not-allowed disabled:opacity-60" />
+            <input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canSend || sending} placeholder="Escreva uma mensagem" className="h-11 min-w-0 flex-1 rounded-full border border-territory-border bg-territory-canvas px-4 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 disabled:cursor-not-allowed disabled:opacity-60" />
             <button type="submit" aria-label="Enviar mensagem" disabled={!draft.trim() || !canSend || sending} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-territory-brand text-territory-on-brand disabled:cursor-not-allowed disabled:opacity-50"><Send className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </form>
@@ -637,6 +762,8 @@ function toInboxConversation(thread: CommunityDirectThreadPreview): InboxConvers
     time: formatMessagingTimestamp(thread.last_message_at),
     unread: thread.unread_count || undefined,
     closed: Boolean(thread.closed_at),
+    blockedByMe: thread.blocked_by_me,
+    blockedByOther: thread.blocked_by_other,
     contextTitle: thread.post_title || undefined,
   };
 }
@@ -663,12 +790,37 @@ export default function MensagensPage() {
     useState<ConversationFilter>("all");
   const [mobileConversationOpen, setMobileConversationOpen] = useState(false);
   const [search, setSearch] = useState("");
+  // O detalhe so esta visivel no desktop (lg) ou com a conversa aberta no
+  // mobile. Sem matchMedia, assume nao-visivel: nunca marcar lida no escuro.
+  const [isDesktopViewport, setIsDesktopViewport] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(min-width: 1024px)").matches,
+  );
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(min-width: 1024px)");
+    const onChange = (event: MediaQueryListEvent) =>
+      setIsDesktopViewport(event.matches);
+    setIsDesktopViewport(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   const {
     conversations: liveThreads,
     messages: liveMessages,
+    isLoading,
+    error: loadError,
+    hasOlderConversations,
+    isLoadingOlderConversations,
+    olderConversationsError,
+    loadOlderConversations,
     fetchConversations,
     fetchMessages,
+    clearActiveThread,
     sendMessage,
   } = useCommunityDirectMessages();
   const sessionProfiles = useMemo(
@@ -735,9 +887,17 @@ export default function MensagensPage() {
   }, [liveConversations]);
 
   const activeConversationId = selectedConversation?.id;
+  const conversationVisible = isDesktopViewport || mobileConversationOpen;
   useEffect(() => {
+    // fetchMessages marca a thread como lida: so com a conversa na tela.
+    // Fora dela, limpa a thread ativa para o realtime nao marcar lida
+    // mensagens que o usuario nao esta vendo.
+    if (!conversationVisible) {
+      clearActiveThread();
+      return;
+    }
     if (activeConversationId) void fetchMessages(activeConversationId);
-  }, [activeConversationId, fetchMessages]);
+  }, [activeConversationId, clearActiveThread, conversationVisible, fetchMessages]);
 
   if (!selectedProfile) {
     return (
@@ -776,13 +936,18 @@ export default function MensagensPage() {
   };
 
   const handleSend = async (body: string) => {
-    if (!selectedConversation) return false;
+    if (!selectedConversation || sendUnavailableReason(selectedConversation)) return false;
     return sendMessage(selectedConversation.id, body);
   };
 
   const handleSelectConversation = (id: string) => {
     setSelectedConversationId(id);
     setMobileConversationOpen(true);
+  };
+
+  const handleRetryLoad = () => {
+    void fetchConversations();
+    if (selectedConversation) void fetchMessages(selectedConversation.id);
   };
 
   const mobileList = (
@@ -799,6 +964,13 @@ export default function MensagensPage() {
       onFilterChange={setConversationFilter}
       search={search}
       onSearchChange={setSearch}
+      loadError={loadError}
+      isLoading={isLoading}
+      onRetry={handleRetryLoad}
+      hasOlderConversations={selectedProfile?.id === activeProfile?.id && hasOlderConversations}
+      isLoadingOlderConversations={isLoadingOlderConversations}
+      olderConversationsError={selectedProfile?.id === activeProfile?.id ? olderConversationsError : null}
+      onLoadOlderConversations={() => void loadOlderConversations()}
     />
   );
 
@@ -806,7 +978,7 @@ export default function MensagensPage() {
     <div className="min-h-[100dvh] bg-territory-canvas text-territory-ink">
       <div className="lg:hidden">
         {mobileConversationOpen && selectedConversation ? (
-          <MobileConversationDetail conversation={selectedConversation} selectedProfile={selectedProfile} messages={liveDisplayMessages} onSend={handleSend} canSend={Boolean(selectedConversation)} onBack={() => setMobileConversationOpen(false)} />
+          <MobileConversationDetail conversation={selectedConversation} selectedProfile={selectedProfile} messages={liveDisplayMessages} onSend={handleSend} canSend={!sendUnavailableReason(selectedConversation)} onBack={() => setMobileConversationOpen(false)} loadError={loadError} onRetry={handleRetryLoad} />
         ) : (
           <>
             <main className="min-h-[100dvh] pt-[env(safe-area-inset-top)] pb-[5.25rem]">{mobileList}</main>
@@ -821,7 +993,7 @@ export default function MensagensPage() {
           <div className="flex min-h-0 w-full flex-1 overflow-hidden rounded-2xl border border-territory-border bg-territory-canvas shadow-territory-subtle">
             <DesktopNavigation territoryHref={territoryHref} />
             {mobileList}
-            {selectedConversation ? <ConversationDetail conversation={selectedConversation} selectedProfile={selectedProfile} messages={liveDisplayMessages} onSend={handleSend} canSend={Boolean(selectedConversation)} /> : null}
+            {selectedConversation ? <ConversationDetail conversation={selectedConversation} selectedProfile={selectedProfile} messages={liveDisplayMessages} onSend={handleSend} canSend={!sendUnavailableReason(selectedConversation)} /> : null}
           </div>
         </main>
       </div>

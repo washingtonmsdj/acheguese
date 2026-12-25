@@ -12,7 +12,7 @@ Este arquivo descreve o que precisa permanecer verdadeiro para o domínio Empres
 - criação geral: `BusinessService.createBusiness()`;
 - URLs e identidade pública: `BusinessUrlService` + `PublicIdentityService`;
 - gestão canônica: `/central/empresas/*`;
-- lifecycle de produto: `src/app/config/productModuleRegistry.ts`.
+- lifecycle de produto: `src/shared/config/productModuleRegistry.ts`.
 
 Nenhum writer paralelo de `business_data` deve ser criado fora do owner canônico.
 

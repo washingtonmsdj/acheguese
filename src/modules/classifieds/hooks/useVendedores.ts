@@ -40,26 +40,22 @@ export function useVendedores(options: UseVendedoresOptions = {}) {
   const query = useQuery({
     queryKey: ["vendedores", filterKey, search],
     queryFn: async () => {
-      let result: VendedorWithAds[] = [];
-
-      try {
-        const sellers = await ClassifiedsService.queries.getSellersWithAds(filter);
-        result = sellers.map((s) => ({
-          id: s.id,
-          name: s.name,
-          avatar_url: s.avatar_url,
-          territory_name: s.territory_name,
-          active_ads_count: s.active_ads_count,
-          featured_ads: s.featured_ads.map((ad) => ({
-            id: ad.id,
-            title: ad.title,
-            price: ad.price,
-            photos: ad.photos || [],
-          })),
-        }));
-      } catch {
-        result = [];
-      }
+      // Onda 279: sem catch virando [] — erro sobe pro estado da query
+      // e a pagina distingue falha de "nenhum vendedor".
+      const sellers = await ClassifiedsService.queries.getSellersWithAds(filter);
+      let result: VendedorWithAds[] = sellers.map((s) => ({
+        id: s.id,
+        name: s.name,
+        avatar_url: s.avatar_url,
+        territory_name: s.territory_name,
+        active_ads_count: s.active_ads_count,
+        featured_ads: s.featured_ads.map((ad) => ({
+          id: ad.id,
+          title: ad.title,
+          price: ad.price,
+          photos: ad.photos || [],
+        })),
+      }));
 
       if (search) {
         result = result.filter((v) => matchesSellerSearch(v, search));
@@ -73,5 +69,6 @@ export function useVendedores(options: UseVendedoresOptions = {}) {
     vendedores: query.data || [],
     isLoading: query.isLoading,
     error: query.error,
+    refetch: query.refetch,
   };
 }

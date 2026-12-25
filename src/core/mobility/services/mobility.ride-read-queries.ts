@@ -5,6 +5,7 @@ import {
   type RideSearchSnapshotRow,
 } from "./RideSearchSnapshotReadModel";
 import { parseFareMoney } from "./fareMoney";
+import { parseAvailableSeats } from "@/core/mobility/core/mobilityLoadCapacity";
 
 type ErrorLike = { message?: string | null; code?: string | null } | null;
 
@@ -107,7 +108,7 @@ export async function getRideWithAddresses(
     };
   } catch (error) {
     logger.error("MobilityQueries.getRideWithAddresses", error as Error);
-    return null;
+    throw error;
   }
 }
 
@@ -130,11 +131,15 @@ export async function getRideBasicInfo(
     };
   } catch (error) {
     logger.error("MobilityQueries.getRideBasicInfo", error as Error);
-    return null;
+    throw error;
   }
 }
 
-export async function getRideAvailableSeats(rideId: string): Promise<number> {
+// Capacidade desconhecida (linha ausente ou valor fora do SSOT 1..8)
+// e `null` — nunca 0 inventado (onda277); erro de leitura relanca (297B).
+export async function getRideAvailableSeats(
+  rideId: string,
+): Promise<number | null> {
   try {
     const { data, error } = await mobilityRideReadDb
       .from<RideAvailableSeatsRow>("ride_requests")
@@ -143,10 +148,10 @@ export async function getRideAvailableSeats(rideId: string): Promise<number> {
       .maybeSingle();
 
     if (error) throw error;
-    return data?.available_seats ?? 0;
+    return parseAvailableSeats(data?.available_seats);
   } catch (error) {
     logger.error("MobilityQueries.getRideAvailableSeats", error as Error);
-    return 0;
+    throw error;
   }
 }
 

@@ -51,12 +51,12 @@ import {
   type ResetPasswordFormInput,
 } from "@/shared/validation/schemas/user.schema";
 
-// Fonte única da declaração de escopo do MFA (fase 1): o enforcement
-// server-side é só admin/super_admin (supabase/functions/_shared/mfaPolicy.ts);
-// não há desafio AAL2 no login comum. Toda superfície desta página usa esta
-// constante — não duplicar a promessa em copy solta.
+// Fonte única da declaração de escopo do MFA: o gate do cliente desafia o
+// TOTP no login (MfaChallengeGate, onda 281) e o enforcement server-side é
+// admin/super_admin (supabase/functions/_shared/mfaPolicy.ts). Toda
+// superfície desta página usa esta constante — não duplicar a promessa.
 const MFA_SCOPE_NOTE =
-  "Hoje o código é exigido nas ações administrativas; o desafio no login comum ainda não está ativo.";
+  "O código é pedido ao entrar nesta conta e exigido nas ações administrativas.";
 
 function Surface({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
@@ -167,6 +167,8 @@ export default function ContaSegurancaPage() {
     startEnrollment,
     verifyAndEnable,
     disable,
+    verifyStepUp,
+    needsStepUp,
     listFactors,
   } = useMFA();
 
@@ -178,8 +180,10 @@ export default function ContaSegurancaPage() {
   const [verificationCode, setVerificationCode] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [disablingMfa, setDisablingMfa] = useState(false);
+  const [disableMfaCode, setDisableMfaCode] = useState("");
   const [cancellingEnrollment, setCancellingEnrollment] = useState(false);
   const [revokingSessions, setRevokingSessions] = useState(false);
+  const [revokeSessionsError, setRevokeSessionsError] = useState<string | null>(null);
   const [newEmail, setNewEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [updatingEmail, setUpdatingEmail] = useState(false);
@@ -456,6 +460,18 @@ export default function ContaSegurancaPage() {
   const handleDisableMfa = async () => {
     setDisablingMfa(true);
     try {
+      // Remover fator verificado exige AAL2: fora da sessão do enrollment
+      // (AAL1), confirmar o código antes do unenroll.
+      if (needsStepUp) {
+        const steppedUp = await verifyStepUp(disableMfaCode.trim());
+        if (!steppedUp) {
+          if (mountedRef.current) {
+            toast.error("Código inválido ou expirado. Nenhuma alteração foi feita.");
+          }
+          return;
+        }
+        if (mountedRef.current) setDisableMfaCode("");
+      }
       const factors = await listFactors();
       if (factors === null) {
         if (mountedRef.current) {
@@ -490,6 +506,7 @@ export default function ContaSegurancaPage() {
   };
 
   const handleSignOutOtherSessions = async () => {
+    setRevokeSessionsError(null);
     setRevokingSessions(true);
     try {
       await signOutOtherSessions();
@@ -499,7 +516,9 @@ export default function ContaSegurancaPage() {
       });
     } catch (error) {
       if (!mountedRef.current) return;
-      toast.error(getAuthErrorMessage(error, "Não foi possível encerrar as outras sessões"));
+      const message = getAuthErrorMessage(error, "Não foi possível encerrar as outras sessões");
+      setRevokeSessionsError(message);
+      toast.error(message);
     } finally {
       if (mountedRef.current) setRevokingSessions(false);
     }
@@ -975,9 +994,22 @@ export default function ContaSegurancaPage() {
                       <AlertDialogTitle>Desativar proteção adicional?</AlertDialogTitle>
                       <AlertDialogDescription>Os aplicativos autenticadores cadastrados serão removidos e esta conta voltará a ficar sem a proteção exigida para ações administrativas.</AlertDialogDescription>
                     </AlertDialogHeader>
+                    {needsStepUp ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="disable-mfa-code">Código do aplicativo autenticador</Label>
+                        <Input
+                          id="disable-mfa-code"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          value={disableMfaCode}
+                          onChange={(event) => setDisableMfaCode(event.target.value.replace(/\D/g, ""))}
+                        />
+                      </div>
+                    ) : null}
                     <AlertDialogFooter>
                       <AlertDialogCancel>Manter ativada</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => void handleDisableMfa()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Desativar</AlertDialogAction>
+                      <AlertDialogAction disabled={disablingMfa || (needsStepUp && !/^\d{6}$/.test(disableMfaCode.trim()))} onClick={() => void handleDisableMfa()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Desativar</AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
@@ -1018,6 +1050,11 @@ export default function ContaSegurancaPage() {
               <p className="text-sm leading-5">A lista de dispositivos não está disponível agora.</p>
             </div>
 
+            {revokeSessionsError ? (
+              <div className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                {revokeSessionsError} As outras sessões não foram encerradas.
+              </div>
+            ) : null}
             <Button type="button" variant="outline" className="mt-4 min-h-11 w-full border-territory-brand text-territory-brand hover:bg-territory-brand/5" onClick={handleSignOutOtherSessions} disabled={revokingSessions}>
               {revokingSessions ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {revokingSessions ? "Encerrando..." : "Sair dos outros dispositivos"}

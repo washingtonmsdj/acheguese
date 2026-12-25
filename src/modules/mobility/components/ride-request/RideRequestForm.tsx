@@ -7,7 +7,7 @@
  *
  * @module mobility/components/ride-request/RideRequestForm
  */
-import React, { memo, useCallback, useId, useMemo, useState } from 'react';
+import React, { memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AddressService } from '@/core/address/services/AddressService';
@@ -99,6 +99,9 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
   className,
 }) {
   const { state, actions, validation } = useRideRequestForm();
+  // `isSubmitting` só trava o botão depois do render: sem esta guarda, dois
+  // toques no mesmo instante criariam dois pedidos.
+  const submittingRef = useRef(false);
   const addressService = useMemo(() => new AddressService(), []);
   const formId = useId();
   const originId = `${formId}-origem`;
@@ -168,12 +171,14 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current) return;
 
     if (!validation.canSubmit || !state.origin.coords || !state.destination.coords) {
       if (!state.origin.isValid) document.getElementById(originId)?.focus();
       else if (!state.destination.isValid) {
         document.getElementById(destinationId)?.focus();
       } else if (state.type === 'agendada') setOpenOption('quando');
+      else if (state.type === 'carona_compartilhada') setOpenOption('modo');
       toast.error(validation.errors[0] || 'Falta completar o pedido');
       return;
     }
@@ -181,6 +186,7 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
     const { origin, destination } = state;
     const originCoords = state.origin.coords;
     const destinationCoords = state.destination.coords;
+    submittingRef.current = true;
     actions.setSubmitting(true);
 
     try {
@@ -226,6 +232,7 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
         getFriendlyErrorMessage(error, 'Não deu para pedir a corrida. Tente de novo.'),
       );
     } finally {
+      submittingRef.current = false;
       actions.setSubmitting(false);
     }
   };

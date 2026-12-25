@@ -19,14 +19,17 @@
  * @date 2026-04-15
  */
 
-import { memo, forwardRef, useCallback, useMemo } from 'react';
+import { memo, forwardRef, useCallback, useMemo, useState } from 'react';
 import { ExternalLink, Megaphone, Star, Store, type LucideIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/utils/cn';
-import { openSafeUrlInNewTab } from '@/shared/utils/safeRedirect';
+import {
+  openSafeUrlInNewTab,
+  resolveSafeRedirectUrl,
+} from '@/shared/utils/safeRedirect';
 import type { AdCampaignWithTargets } from '../types';
 
 // ============================================================================
@@ -60,17 +63,63 @@ interface SponsoredAdCardProps {
 // ============================================================================
 
 /**
- * Verifica se o anúncio tem imagem
+ * URL de imagem exibivel, ou null sem imagem. Espacos nao sao imagem:
+ * renderizar `<img src="   ">` so produz icone quebrado e alt duplicado.
  */
-function hasImage(campaign: AdCampaignWithTargets): boolean {
-  return !!campaign.image_url;
+function resolveImageUrl(campaign: AdCampaignWithTargets): string | null {
+  const imageUrl = campaign.image_url?.trim();
+  return imageUrl ? imageUrl : null;
 }
 
 /**
- * Verifica se o anúncio tem CTA
+ * Destino clicavel do CTA, ou null quando nao ha CTA exibivel.
+ *
+ * A solicitacao de campanha aceita caminho interno ou URL http(s) externa
+ * (anunciante pode mandar para o proprio site/WhatsApp); o card precisa
+ * honrar os dois. Sem `allowAnyHttpOrigin`, o safeRedirect bloqueava toda
+ * origem externa e o CTA aprovado era um clique morto silencioso. A forma
+ * explicita (interno ou http(s)://) espelha a validacao da solicitacao:
+ * dominio pelado viraria caminho interno inventado, e credencial embutida
+ * nunca e destino de anuncio. CTA invalido nao e exibido nem rastreado.
  */
-function hasCTA(campaign: AdCampaignWithTargets): boolean {
-  return !!campaign.cta_label && !!campaign.cta_url;
+function resolveCtaUrl(campaign: AdCampaignWithTargets): string | null {
+  const rawUrl = campaign.cta_url?.trim();
+  if (!campaign.cta_label?.trim() || !rawUrl) return null;
+
+  const isInternalPath = rawUrl.startsWith('/') && !rawUrl.startsWith('//');
+  const isHttpUrl = /^https?:\/\//i.test(rawUrl);
+  if (!isInternalPath && !isHttpUrl) return null;
+
+  if (isHttpUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.username || parsed.password) return null;
+    } catch {
+      return null;
+    }
+  }
+
+  return resolveSafeRedirectUrl(rawUrl, {
+    allowRelative: true,
+    allowAnyHttpOrigin: true,
+    context: 'sponsored-ad-cta',
+  });
+}
+
+/**
+ * Cópia provada da campanha: título em branco não ocupa o espaço
+ * patrocinado nem vira nome acessível vazio — cai para o anunciante
+ * gravado; sem nenhum dos dois, o card não é entregue. Descrição em
+ * branco é ausência declarada pela omissão, nunca parágrafo vazio.
+ */
+function resolveCampaignCopy(campaign: AdCampaignWithTargets): {
+  title: string | null;
+  description: string | null;
+} {
+  const title =
+    campaign.title?.trim() || campaign.advertiser_name?.trim() || null;
+  const description = campaign.description?.trim() || null;
+  return { title, description };
 }
 
 /**
@@ -101,8 +150,19 @@ export const SponsoredAdCard = memo(
     // COMPUTED VALUES
     // ========================================================================
 
-    const hasImg = useMemo(() => hasImage(campaign), [campaign]);
-    const hasCta = useMemo(() => hasCTA(campaign), [campaign]);
+    const { title, description } = useMemo(
+      () => resolveCampaignCopy(campaign),
+      [campaign],
+    );
+    const imageUrl = useMemo(() => resolveImageUrl(campaign), [campaign]);
+    // A falha e da URL, nao do card: o mesmo componente pode passar a
+    // exibir a campanha de outra empresa, cuja imagem nao pode herdar
+    // o erro da anterior. URL que falhou sai da tela (sem icone quebrado
+    // nem area vazia); titulo, descricao e CTA seguem entregues.
+    const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+    const hasImg = imageUrl !== null && failedImageUrl !== imageUrl;
+    const ctaUrl = useMemo(() => resolveCtaUrl(campaign), [campaign]);
+    const hasCta = ctaUrl !== null;
     const CampaignIcon = useMemo(() => getCampaignIcon(campaign), [campaign]);
 
     // ========================================================================
@@ -110,14 +170,20 @@ export const SponsoredAdCard = memo(
     // ========================================================================
 
     const handleClick = useCallback(() => {
-      // Track click
-      onAdClick?.(campaign.id, campaign.cta_url ?? undefined);
+      if (!ctaUrl) return;
 
-      // Open URL
-      if (campaign.cta_url) {
-        openSafeUrlInNewTab(campaign.cta_url, { context: 'sponsored-ad-cta' });
+      // So rastreia clique que de fato abriu o destino (nunca sucesso falso).
+      const opened = openSafeUrlInNewTab(ctaUrl, {
+        allowRelative: true,
+        allowAnyHttpOrigin: true,
+        context: 'sponsored-ad-cta',
+      });
+      if (opened) {
+        onAdClick?.(campaign.id, ctaUrl);
       }
-    }, [campaign.id, campaign.cta_url, onAdClick]);
+    }, [campaign.id, ctaUrl, onAdClick]);
+
+    if (!title) return null;
 
     // ========================================================================
     // RENDER VARIANTS
@@ -133,11 +199,12 @@ export const SponsoredAdCard = memo(
           whileTap={{ scale: TAP_SCALE }}
           onClick={handleClick}
           className={cn(
-            'group relative flex items-center gap-2 overflow-hidden rounded-lg border border-primary/20 bg-primary/5 p-2 transition-all duration-200 hover:border-primary/40 hover:shadow-md cursor-pointer',
+            'group relative flex items-center gap-2 overflow-hidden rounded-lg border border-primary/20 bg-primary/5 p-2 transition-all duration-200 hover:border-primary/40 hover:shadow-md',
+            hasCta && 'cursor-pointer',
             className,
           )}
           role="article"
-          aria-label={`Anúncio patrocinado: ${campaign.title}`}
+          aria-label={`Anúncio patrocinado: ${title}`}
         >
           {/* Ícone */}
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-purple-500/20">
@@ -147,9 +214,9 @@ export const SponsoredAdCard = memo(
           {/* Conteúdo */}
           <div className="min-w-0 flex-1">
             <p className="line-clamp-1 text-xs font-bold leading-tight text-foreground transition-colors group-hover:text-primary">
-              {campaign.title}
+              {title}
             </p>
-            <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-1 text-[13px] text-muted-foreground">
               <Megaphone className="h-2.5 w-2.5" />
               Patrocinado
             </div>
@@ -173,15 +240,16 @@ export const SponsoredAdCard = memo(
           whileTap={{ scale: 0.995 }}
           onClick={handleClick}
           className={cn(
-            'group relative flex items-center gap-4 overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 to-purple-500/5 p-4 transition-all duration-300 hover:border-primary/40 hover:shadow-lg cursor-pointer',
+            'group relative flex items-center gap-4 overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10 p-4 transition-all duration-300 hover:border-primary/40 hover:shadow-lg',
+            hasCta && 'cursor-pointer',
             className,
           )}
           role="article"
-          aria-label={`Anúncio patrocinado: ${campaign.title}`}
+          aria-label={`Anúncio patrocinado: ${title}`}
         >
           {/* Badge Patrocinado */}
           <div className="absolute right-3 top-3">
-            <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">
+            <Badge className="bg-primary/10 text-primary border-primary/20 text-[13px] font-bold">
               <Megaphone className="mr-0.5 h-2.5 w-2.5" />
               Patrocinado
             </Badge>
@@ -191,10 +259,11 @@ export const SponsoredAdCard = memo(
           {hasImg && (
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg">
               <img
-                src={campaign.image_url!}
-                alt={campaign.title}
+                src={imageUrl!}
+                alt={title ?? ""}
                 className="h-full w-full object-cover"
                 loading="lazy"
+                onError={() => setFailedImageUrl(imageUrl)}
               />
             </div>
           )}
@@ -202,11 +271,13 @@ export const SponsoredAdCard = memo(
           {/* Conteúdo */}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="line-clamp-1 text-base font-bold text-foreground transition-colors group-hover:text-primary">
-              {campaign.title}
+              {title}
             </h3>
-            <p className="line-clamp-2 text-sm text-muted-foreground">
-              {campaign.description}
-            </p>
+            {description && (
+              <p className="line-clamp-2 text-sm text-muted-foreground">
+                {description}
+              </p>
+            )}
           </div>
 
           {/* CTA */}
@@ -226,7 +297,7 @@ export const SponsoredAdCard = memo(
 
           {/* Hover Glow Effect */}
           <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100">
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-purple-500/5" />
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-primary/10" />
           </div>
         </motion.article>
       );
@@ -245,15 +316,16 @@ export const SponsoredAdCard = memo(
         whileTap={{ scale: TAP_SCALE }}
         onClick={handleClick}
         className={cn(
-          'group relative flex flex-col overflow-hidden rounded-xl border border-primary/20 bg-primary/5 transition-all duration-300 hover:border-primary/40 hover:shadow-xl cursor-pointer',
+          'group relative flex flex-col overflow-hidden rounded-xl border border-primary/20 bg-primary/5 transition-all duration-300 hover:border-primary/40 hover:shadow-xl',
+          hasCta && 'cursor-pointer',
           className,
         )}
         role="article"
-        aria-label={`Anúncio patrocinado: ${campaign.title}`}
+        aria-label={`Anúncio patrocinado: ${title}`}
       >
         {/* Badge Patrocinado */}
         <div className="absolute right-2 top-2 z-10">
-          <Badge className="bg-background/80 text-muted-foreground border-border/50 backdrop-blur-sm text-[10px] font-medium">
+          <Badge className="bg-background/80 text-muted-foreground border-border/50 backdrop-blur-sm text-[13px] font-medium">
             <Megaphone className="mr-0.5 h-2.5 w-2.5" />
             Patrocinado
           </Badge>
@@ -263,10 +335,11 @@ export const SponsoredAdCard = memo(
         {hasImg && (
           <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-primary/10 to-purple-500/10">
             <img
-              src={campaign.image_url!}
-              alt={campaign.title}
+              src={imageUrl!}
+              alt={title ?? ""}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
+              onError={() => setFailedImageUrl(imageUrl)}
             />
           </div>
         )}
@@ -275,13 +348,15 @@ export const SponsoredAdCard = memo(
         <div className="flex flex-col gap-2 p-3">
           {/* Título */}
           <h3 className="line-clamp-2 text-sm font-bold leading-tight text-foreground transition-colors group-hover:text-primary">
-            {campaign.title}
+            {title}
           </h3>
 
           {/* Descrição */}
-          <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
-            {campaign.description}
-          </p>
+          {description && (
+            <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+              {description}
+            </p>
+          )}
 
           {/* CTA */}
           {hasCta && (
@@ -294,7 +369,7 @@ export const SponsoredAdCard = memo(
 
         {/* Hover Glow Effect */}
         <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-purple-500/5" />
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-primary/10" />
         </div>
       </motion.article>
     );

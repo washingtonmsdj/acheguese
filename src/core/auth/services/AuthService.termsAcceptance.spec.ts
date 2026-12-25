@@ -31,7 +31,10 @@ import { AuthService } from "./AuthService";
 describe("AuthService.signUp terms acceptance", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.signUp.mockResolvedValue({ data: { session: null }, error: null });
+    mocks.signUp.mockResolvedValue({
+      data: { user: { id: "user-1" }, session: null },
+      error: null,
+    });
     mocks.refreshSession.mockResolvedValue(undefined);
     mocks.checkPasswordCompromise.mockResolvedValue({
       blocked: false,
@@ -128,7 +131,10 @@ describe("AuthService.signUp terms acceptance", () => {
 
   it("publishes an immediate signup session before reporting first-access readiness", async () => {
     mocks.signUp.mockResolvedValueOnce({
-      data: { session: { access_token: "token" } },
+      data: {
+        user: { id: "user-1" },
+        session: { access_token: "token", user: { id: "user-1" } },
+      },
       error: null,
     });
 
@@ -148,7 +154,10 @@ describe("AuthService.signUp terms acceptance", () => {
 
   it("does not turn a created account into a false signup failure when profile refresh is delayed", async () => {
     mocks.signUp.mockResolvedValueOnce({
-      data: { session: { access_token: "token" } },
+      data: {
+        user: { id: "user-1" },
+        session: { access_token: "token", user: { id: "user-1" } },
+      },
       error: null,
     });
     mocks.refreshSession.mockRejectedValueOnce(new Error("profile not ready"));

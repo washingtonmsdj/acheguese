@@ -6,11 +6,11 @@ Remover verticais pausadas da Conta/Central/gestão Business sem inverter a dire
 
 ## Fronteira de lifecycle
 
-O lifecycle canônico continua pertencendo a `src/app/config/productModuleRegistry.ts`,
+O lifecycle canônico continua pertencendo a `src/shared/config/productModuleRegistry.ts`,
 `platformCapabilityRegistry.ts` e `lifecycleRegistry.ts`.
 
 Arquivos dentro de `src/app` podem consumir esses owners diretamente. Já `core/*` e
-`modules/*` não podem importar `app/config/lifecycleRegistry`: quando ainda precisam
+`modules/*` não podem importar `shared/config/lifecycleRegistry`: quando ainda precisam
 consultar o estado de uma superfície, usam a projeção compatível `launchScope.ts` até que
 o estado seja composto/injetado pela camada `app`. O gate de dependências protege essa direção.
 

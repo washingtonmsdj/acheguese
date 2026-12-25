@@ -74,11 +74,18 @@ export const NovoAchadoPerdidoSchema = z.object({
     uuidSchema("Selecione um território válido").optional(),
   ),
   localizacaoAprox: z.string().trim().optional(),
-  dateOcorrido: z.date({
-    required_error: "Data do ocorrido é obrigatória",
-  }),
-  latitude: z.number().nullable().optional(),
-  longitude: z.number().nullable().optional(),
+  dateOcorrido: z
+    .date({
+      required_error: "Data do ocorrido é obrigatória",
+    })
+    .refine(
+      (value) => {
+        const endOfToday = new Date();
+        endOfToday.setHours(23, 59, 59, 999);
+        return value.getTime() <= endOfToday.getTime();
+      },
+      { message: "A data do ocorrido não pode ser futura" },
+    ),
 });
 
 export type NovoAchadoPerdidoInput = z.infer<typeof NovoAchadoPerdidoSchema>;

@@ -9,13 +9,14 @@
 import { useState } from "react";
 import { Loader2, Shield } from "lucide-react";
 import { useAdminGuard } from "@/core/admin/hooks/useAdminGuard";
-import { RIDE_STATUS } from "@/shared/types/constants";
 import {
   ConfirmationDialog,
   DriverReviewDialog,
   SuspensionHistoryDialog,
 } from "../components/dialogs";
 import { useDriverManagement } from "../hooks";
+import { useToast } from "@/shared/hooks/use-toast";
+import { logger } from "@/shared/utils/logger";
 import {
   AdminMotoristasEmptySection,
   AdminMotoristasFiltersSection,
@@ -35,8 +36,9 @@ import { AdminMotoristasLayout } from "./AdminMotoristasLayout";
 
 export default function AdminMotoristasPage() {
   const { canModerate, isChecking } = useAdminGuard();
+  const { toast } = useToast();
 
-  const [filter, setFilter] = useState<FilterStatus>(RIDE_STATUS.PENDING);
+  const [filter, setFilter] = useState<FilterStatus>("pending");
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("gestao");
   const [selectedDriver, setSelectedDriver] = useState<DriverRequest | null>(null);
@@ -128,9 +130,19 @@ export default function AdminMotoristasPage() {
   const handleViewHistory = async (driverProfileId: string) => {
     setHistoryOpen(true);
     setHistoryLoading(true);
+    // Limpa antes: historico do motorista anterior nunca aparece como deste.
+    setSuspensionHistory([]);
     try {
       const history = await loadSuspensionHistory(driverProfileId);
       setSuspensionHistory(history);
+    } catch (error) {
+      logger.error("AdminMotoristasPage.handleViewHistory", error as Error);
+      setSuspensionHistory([]);
+      toast({
+        title: "Erro ao carregar historico",
+        description: "Nao foi possivel carregar o historico de suspensoes.",
+        variant: "destructive",
+      });
     } finally {
       setHistoryLoading(false);
     }
@@ -191,7 +203,7 @@ export default function AdminMotoristasPage() {
         />
 
         {filteredDrivers.length === 0 ? (
-          <AdminMotoristasEmptySection filter={filter} />
+          <AdminMotoristasEmptySection filter={filter} search={search} onClearSearch={() => setSearch("")} />
         ) : (
           <AdminMotoristasListSection
             drivers={filteredDrivers}

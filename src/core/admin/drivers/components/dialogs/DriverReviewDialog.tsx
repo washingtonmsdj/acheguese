@@ -21,6 +21,13 @@ import {
 import { Car, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import type { DriverReviewDialogProps } from "../../sections/types";
 import { DriverInfoCard } from "../cards";
+import { resolveDriverLicenseExpiryState } from "@/core/mobility/utils/driverRegistration";
+
+const LICENSE_BLOCK_REASON = {
+  expired: "a CNH está vencida",
+  missing: "a validade da CNH não foi informada",
+  invalid: "a validade da CNH está ilegível",
+} as const;
 
 export function DriverReviewDialog({
   open,
@@ -33,6 +40,12 @@ export function DriverReviewDialog({
   processing,
 }: DriverReviewDialogProps) {
   if (!driver) return null;
+
+  // Fail-closed na moderação: os portões operacionais já recusam CNH
+  // vencida/ausente/ilegível (SSOT resolveDriverLicenseExpiryState);
+  // aprovar aqui só criaria um verificado incapaz de operar.
+  const licenseState = resolveDriverLicenseExpiryState(driver.license_expiry);
+  const canApprove = licenseState === "valid";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -64,13 +77,21 @@ export function DriverReviewDialog({
             />
           </div>
 
+          {licenseState !== "valid" && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              Aprovação bloqueada: {LICENSE_BLOCK_REASON[licenseState]}.
+              Rejeite informando o motivo ou aguarde a regularização do
+              cadastro.
+            </p>
+          )}
+
           {/* Action Buttons */}
           <div className="flex gap-3 pt-2">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   onClick={onApprove}
-                  disabled={processing}
+                  disabled={processing || !canApprove}
                   className="flex-1 bg-green-600 hover:bg-green-700"
                 >
                   {processing ? (
@@ -82,7 +103,11 @@ export function DriverReviewDialog({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Aprovar cadastro e permitir que o motorista comece a aceitar corridas</p>
+                <p>
+                  {canApprove
+                    ? "Aprovar cadastro e permitir que o motorista comece a aceitar corridas"
+                    : "Aprovação bloqueada até a CNH estar válida"}
+                </p>
               </TooltipContent>
             </Tooltip>
             <Tooltip>

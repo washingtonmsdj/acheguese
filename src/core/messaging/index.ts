@@ -66,6 +66,9 @@ export type {
 } from "./inboxTypes";
 
 export { messagingRoutes } from "./routes/messagingRoutes";
+export { createDmSendGuard } from "./sendGuard";
+export type { DmSendGuard, DmSendOutcome } from "./sendGuard";
+export { useDmSendGuard } from "./hooks/useDmSendGuard";
 export {
   openBusinessDirectConversation,
 } from "./services/openBusinessDirectConversation";

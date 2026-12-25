@@ -46,8 +46,12 @@ export function DriverAvailabilityLayout({ service }: DriverAvailabilityLayoutPr
 
   const modeLabel = useMemo(
     () => isMotorista
-      ? (driverData?.can_do_rides === false ? "Corridas desabilitadas" : "Corridas habilitadas")
-      : (driverData?.can_do_delivery ? "Entregas habilitadas" : "Entregas desabilitadas"),
+      ? (driverData?.can_do_rides === true
+          ? "Corridas habilitadas"
+          : driverData?.can_do_rides === false
+            ? "Corridas desabilitadas"
+            : "Corridas nao confirmadas")
+      : (driverData?.can_do_delivery === true ? "Entregas habilitadas" : "Entregas desabilitadas"),
     [driverData, isMotorista],
   );
 
@@ -87,7 +91,7 @@ export function DriverAvailabilityLayout({ service }: DriverAvailabilityLayoutPr
     : "Configure corridas apenas na area Motorista.";
   const operationalMode = isMotorista ? "ride" : "motoboy";
   const serviceEnabled = isMotorista
-    ? driverData?.can_do_rides !== false
+    ? driverData?.can_do_rides === true
     : driverData?.can_do_delivery === true;
   const serviceBlockMessage = isMotorista
     ? "Corridas estao desabilitadas para este perfil."

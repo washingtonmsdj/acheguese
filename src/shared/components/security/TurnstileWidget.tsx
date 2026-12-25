@@ -79,6 +79,8 @@ export type TurnstileWidgetProps = {
   onVerify: (token: string) => void;
   onExpire?: () => void;
   onError?: () => void;
+  /** Incrementar re-desafia o widget (token de uso único já consumido). */
+  resetSignal?: number;
   action?: string;
   theme?: "light" | "dark" | "auto";
   className?: string;
@@ -91,6 +93,7 @@ export function TurnstileWidget({
   onVerify,
   onExpire,
   onError,
+  resetSignal = 0,
   action,
   theme = "auto",
   className,
@@ -104,6 +107,25 @@ export function TurnstileWidget({
   // mas token/erro não podem cair no fechamento velho da primeira tela.
   const callbacksRef = useRef({ onVerify, onExpire, onError });
   callbacksRef.current = { onVerify, onExpire, onError };
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  // Sinal já vigente na montagem não é pedido novo: só incrementos contam.
+  const seenResetSignalRef = useRef(resetSignal);
+
+  useEffect(() => {
+    if (resetSignal === seenResetSignalRef.current) return;
+    // Consome sempre: sinal velho não pode resetar um widget recém-criado
+    // pelo retry, e pós-erro não pode virar loop erro->reset->erro.
+    seenResetSignalRef.current = resetSignal;
+    if (statusRef.current === "unavailable") return;
+    if (!widgetIdRef.current || !window.turnstile) return;
+    try {
+      window.turnstile.reset(widgetIdRef.current);
+    } catch {
+      setStatus("unavailable");
+      callbacksRef.current.onError?.();
+    }
+  }, [resetSignal]);
 
   const retry = useCallback(() => {
     setStatus("loading");

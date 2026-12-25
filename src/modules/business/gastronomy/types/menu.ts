@@ -35,6 +35,13 @@ export type {
   MenuItemFilters,
 } from '@/core/business/types/gastronomyMenu';
 
+export {
+  isMenuCategoryOrderable,
+  isMenuItemOrderable,
+  orderableMenuCategories,
+  orderableMenuItemIds,
+} from '@/core/business/types/gastronomyMenu';
+
 export interface CartItemVariant {
   variant_id: string;
   name: string;
@@ -57,6 +64,8 @@ export interface StructuredCartItem {
 export interface CartItem {
   line_id?: string;
   item_id: string;
+  /** Categoria do item ao entrar no carrinho; recheck do checkout usa o menu fresco. */
+  category_id?: string;
   name: string;
   image_url?: string;
   base_price: number;

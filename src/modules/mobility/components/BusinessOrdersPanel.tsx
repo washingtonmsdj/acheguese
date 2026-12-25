@@ -85,12 +85,15 @@ export function BusinessOrderDetail({ order }: { order: BusinessOrderListItem })
 
 export interface BusinessOrdersPanelProps {
   orders: BusinessOrderListItem[];
+  /** Lista provadamente parcial (ha pedidos alem do teto carregado). */
+  isTruncated?: boolean;
   isLoading?: boolean;
   isError?: boolean;
 }
 
 export function BusinessOrdersPanel({
   orders,
+  isTruncated = false,
   isLoading = false,
   isError = false,
 }: BusinessOrdersPanelProps) {
@@ -122,6 +125,13 @@ export function BusinessOrdersPanel({
         ))}
       </div>
 
+      {!isLoading && !isError && isTruncated && orders.length > 0 ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Mostrando os {orders.length} pedidos mais recentes. Há pedidos
+          mais antigos fora desta lista.
+        </p>
+      ) : null}
+
       {isLoading ? (
         <p className="text-sm text-muted-foreground" role="status">
           Carregando pedidos...
@@ -137,7 +147,9 @@ export function BusinessOrdersPanel({
         </p>
       ) : visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nenhum pedido neste filtro.
+          {isTruncated
+            ? `Nenhum pedido neste filtro entre os ${orders.length} mais recentes carregados.`
+            : "Nenhum pedido neste filtro."}
         </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-[1fr_1.2fr]">

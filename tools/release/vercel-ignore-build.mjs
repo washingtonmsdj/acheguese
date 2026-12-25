@@ -68,6 +68,24 @@ export function previousCommitFetchArgs(sha) {
   return ["fetch", "--no-tags", "--depth=1", "origin", sha];
 }
 
+export function changedPathsDiffArgs(previousSha, currentSha) {
+  // --no-renames e obrigatorio: com deteccao de rename, --name-only lista
+  // so o destino. Mover arquivo de deploy para pasta pulavel
+  // (src/main.tsx -> docs/main.md) parecia "so docs mudou" e o build de
+  // producao era pulado, servindo o bundle antigo. Sem rename, o diff vira
+  // delete+add e a origem de deploy forca o build; rename dentro de
+  // pastas pulaveis continua pulavel (origem e destino pulaveis).
+  return [
+    "diff",
+    "--no-renames",
+    "--name-only",
+    "--diff-filter=ACDMRTUXB",
+    previousSha,
+    currentSha,
+    "--",
+  ];
+}
+
 function runGit(args) {
   return spawnSync("git", args, {
     cwd: process.cwd(),
@@ -157,14 +175,7 @@ function main() {
     console.log("[vercel-ignore] fetched previous successful deployment commit");
   }
 
-  const diff = runGit([
-    "diff",
-    "--name-only",
-    "--diff-filter=ACDMRTUXB",
-    previousSha,
-    currentSha,
-    "--",
-  ]);
+  const diff = runGit(changedPathsDiffArgs(previousSha, currentSha));
 
   if (diff.error || diff.status !== 0) {
     const detail = String(

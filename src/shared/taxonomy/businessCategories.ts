@@ -139,23 +139,18 @@ export function isBusinessCategory(category: unknown): category is BusinessCateg
   return typeof category === "string" && BUSINESS_CATEGORIES.includes(category as BusinessCategory);
 }
 
-export function normalizeBusinessCategoryId(category: unknown): BusinessCategory {
-  if (isBusinessCategory(category)) {
-    return category;
-  }
-
-  if (typeof category !== "string") {
-    return "outros";
-  }
-
-  const normalized = category
+function normalizeCategoryText(category: string): string {
+  return category
     .trim()
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, "-");
+    .replace(/[\s_]+/g, "-");
+}
 
+function aliasBusinessCategory(normalized: string): BusinessCategory | undefined {
   switch (normalized) {
+    case "alimentacao":
     case "gastronomia":
     case "restaurantes":
     case "restaurante":
@@ -163,6 +158,7 @@ export function normalizeBusinessCategoryId(category: unknown): BusinessCategory
     case "padaria":
     case "pizzaria":
       return "restaurante";
+    case "varejo":
     case "mercados":
     case "mercado":
     case "supermercado":
@@ -181,6 +177,10 @@ export function normalizeBusinessCategoryId(category: unknown): BusinessCategory
     case "curso":
     case "cursos":
       return "educacao";
+    case "beleza":
+    case "beleza-e-estetica":
+    case "construcao":
+    case "tecnologia":
     case "servicos":
     case "servico":
       return "servicos";
@@ -189,8 +189,46 @@ export function normalizeBusinessCategoryId(category: unknown): BusinessCategory
     case "turismo":
       return "lazer";
     default:
-      return "outros";
+      return undefined;
   }
+}
+
+const SUBCATEGORY_PARENT = new Map<string, BusinessCategory>(
+  BUSINESS_CATEGORIES.flatMap((category) =>
+    BUSINESS_SUBCATEGORIES[category].map(
+      (subcategory) =>
+        [normalizeCategoryText(subcategory), category] as const,
+    ),
+  ),
+);
+
+/**
+ * Resolve texto livre (ex.: categoria vinda do provider de IA) para o id
+ * canonico, ou undefined quando nao ha correspondencia conhecida.
+ * Diferente de normalizeBusinessCategoryId, nunca inventa "outros":
+ * quem filtra por categoria nao pode transformar termo desconhecido
+ * num eq impossivel nem num filtro que o usuario nao pediu.
+ */
+export function resolveBusinessCategoryId(
+  category: unknown,
+): BusinessCategory | undefined {
+  if (isBusinessCategory(category)) return category;
+  if (typeof category !== "string") return undefined;
+  const normalized = normalizeCategoryText(category);
+  if (!normalized) return undefined;
+  return aliasBusinessCategory(normalized) ?? SUBCATEGORY_PARENT.get(normalized);
+}
+
+export function normalizeBusinessCategoryId(category: unknown): BusinessCategory {
+  if (isBusinessCategory(category)) {
+    return category;
+  }
+
+  if (typeof category !== "string") {
+    return "outros";
+  }
+
+  return aliasBusinessCategory(normalizeCategoryText(category)) ?? "outros";
 }
 
 export function getBusinessCategoryLabel(category: BusinessCategory | string): string {
@@ -222,4 +260,50 @@ export function getBusinessSubcategoryOptions(category: BusinessCategory | strin
 
 export function isBusinessSubcategory(category: BusinessCategory | string, subcategory: string): boolean {
   return getBusinessSubcategories(category).includes(subcategory);
+}
+
+function foldCategoryText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Rótulo público de categoria/subcategoria (listagem e detalhe).
+ *
+ * O banco grava o id (`saude`, `farmacia`); exibir o id cru vaza termo
+ * interno sem acento. Subcategoria só é afirmada se for canônica da
+ * categoria declarada (variante sem acento/caixa volta à grafia do
+ * catálogo); subcategoria de outra categoria ou desconhecida cai para o
+ * rótulo da categoria, e categoria ausente é ausência declarada.
+ */
+export function resolvePublicBusinessCategoryLabel(
+  category: string | null | undefined,
+  subcategory?: string | null,
+): string {
+  const declaredCategory = category?.trim() ? category : null;
+  const foldedSubcategory = subcategory?.trim() ? foldCategoryText(subcategory) : null;
+
+  if (foldedSubcategory) {
+    const scopes = declaredCategory
+      ? [getBusinessSubcategories(declaredCategory)]
+      : BUSINESS_CATEGORIES.map((id) => BUSINESS_SUBCATEGORIES[id]);
+    const matches = scopes.flatMap((scope) =>
+      scope.filter((candidate) => foldCategoryText(candidate) === foldedSubcategory),
+    );
+    const [onlyMatch] = matches;
+    if (onlyMatch && matches.length === 1) {
+      return onlyMatch;
+    }
+  }
+
+  if (!declaredCategory) {
+    return "Categoria não informada";
+  }
+
+  return getBusinessCategoryLabel(declaredCategory);
 }

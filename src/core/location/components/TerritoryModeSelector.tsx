@@ -14,6 +14,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
 import { MapPin, ChevronDown, Search, X, Home, Building2 } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
+import { matchesNearbySearch } from '@/core/nearby/utils/nearbySearch';
 import { useSelectorTerritories } from '../hooks/useSelectorTerritories';
 import { useUserTerritory } from '../hooks/useUserTerritory';
 import { useActiveTerritory } from '../hooks/useActiveTerritory';
@@ -48,7 +49,12 @@ export function TerritoryModeSelector({
   const routerLocation = useRouterLocation();
   const { homeDistrict, homeCity, hasHome } = useUserTerritory();
   const { activeLocation, territoryMode, setTerritoryMode } = useActiveTerritory();
-  const { data: selectorTerritories = [] } = useSelectorTerritories();
+  const {
+    data: selectorTerritories = [],
+    isLoading: isLoadingTerritories,
+    isError: isTerritoriesError,
+    refetch: refetchTerritories,
+  } = useSelectorTerritories();
   const formattedLabel = useFormattedTerritoryLabel();
   const urls = useFriendlyModuleUrls();
 
@@ -148,10 +154,11 @@ export function TerritoryModeSelector({
   // Busca unificada
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return null;
-    const q = searchQuery.toLowerCase();
     const all: TerritoryButtonData[] = [];
 
-    if (homeDistrict && homeDistrict.name.toLowerCase().includes(q)) {
+    // SSOT acento/multi-termo (Perto de mim/mapa): "sao cristovao" e
+    // "cristovao sao" acham o territorio; frase crua sensivel a acento nao.
+    if (homeDistrict && matchesNearbySearch(homeDistrict.name, searchQuery)) {
       all.push({
         id: homeDistrict.id,
         name: homeDistrict.name,
@@ -160,7 +167,7 @@ export function TerritoryModeSelector({
         icon: 'home',
       });
     }
-    if (homeCity && homeCity.name.toLowerCase().includes(q)) {
+    if (homeCity && matchesNearbySearch(homeCity.name, searchQuery)) {
       all.push({
         id: homeCity.id,
         name: homeCity.name,
@@ -170,7 +177,7 @@ export function TerritoryModeSelector({
       });
     }
     availableTerritories.forEach(t => {
-      if (t.name.toLowerCase().includes(q)) all.push(t);
+      if (matchesNearbySearch(t.name, searchQuery)) all.push(t);
     });
 
     return all;
@@ -357,6 +364,32 @@ export function TerritoryModeSelector({
         </div>
 
         <ScrollArea className="flex-1 max-h-[60vh]">
+          {/* Erro/carregamento da lista de territórios: erro ≠ vazio.
+              Sem isto, falha da query virava seletor vazio silencioso e a
+              busca afirmava "nenhum resultado" sem dado carregado. */}
+          {isTerritoriesError && (
+            <div role="alert" className="px-4 py-6 text-center space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível carregar os territórios.
+              </p>
+              <button
+                type="button"
+                onClick={() => void refetchTerritories()}
+                className="text-sm font-semibold text-primary hover:underline"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          )}
+
+          {!isTerritoriesError && isLoadingTerritories && (
+            <div role="status" className="px-4 py-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                Carregando territórios…
+              </p>
+            </div>
+          )}
+
           {/* Resultados de Busca */}
           {searchQuery && searchResults && (
             <div className="px-3 pb-4 space-y-2">
@@ -374,7 +407,7 @@ export function TerritoryModeSelector({
                     />
                   ))}
                 </>
-              ) : (
+              ) : isLoadingTerritories || isTerritoriesError ? null : (
                 <div className="py-8 text-center">
                   <p className="text-sm text-muted-foreground">
                     Nenhum resultado para "{searchQuery}"
@@ -411,6 +444,20 @@ export function TerritoryModeSelector({
               </div>
             </div>
           )}
+
+          {/* Vazio comprovado: sucesso sem territórios para explorar. */}
+          {!searchQuery &&
+            !isLoadingTerritories &&
+            !isTerritoriesError &&
+            availableTerritories.length === 0 && (
+              <div className="px-4 py-8 text-center">
+                <p className="text-sm text-muted-foreground">
+                  {hasHome
+                    ? 'Nenhum outro território disponível no momento.'
+                    : 'Nenhum território disponível no momento.'}
+                </p>
+              </div>
+            )}
         </ScrollArea>
       </DialogContent>
     </Dialog>

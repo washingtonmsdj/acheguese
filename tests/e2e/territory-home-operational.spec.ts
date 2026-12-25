@@ -200,7 +200,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
       await expect(page.getByText(paused, { exact: true })).toHaveCount(0);
     }
 
-    for (const activeSuggestion of ["pedreiro pituba", "eventos hoje"]) {
+    for (const activeSuggestion of ["pedreiro pituba"]) {
       await expect(
         page.getByRole("button", { name: activeSuggestion, exact: true }),
       ).toBeVisible();
@@ -236,7 +236,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
 
     await expect(page.getByText(HOME_BUSINESS.business_name).first()).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByRole("heading", { name: "1 empresas encontradas", exact: true }),
+      page.getByRole("heading", { name: "1 empresa encontrada", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const mapLink = page.getByRole("link", { name: /Ver no mapa/i }).first();

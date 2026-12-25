@@ -54,7 +54,10 @@ export async function fetchAllRows<TRow>(
     const { data, error } = await buildPage(from, from + size - 1);
     if (error) return { data: null, error };
 
-    const page = data ?? [];
+    if (!Array.isArray(data)) {
+      return { data: null, error: { message: 'Resposta inválida: esperado array de linhas' } };
+    }
+    const page = data;
     rows.push(...page);
     if (page.length < size) return { data: rows, error: null };
     from += size;

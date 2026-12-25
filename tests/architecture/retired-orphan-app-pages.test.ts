@@ -64,7 +64,7 @@ describe("retired app-level wrappers", () => {
       ),
     ).toBe(true);
 
-    const registry = read("src/app/config/productModuleRegistry.ts");
+    const registry = read("src/shared/config/productModuleRegistry.ts");
     const waitlist = read("src/app/pages/PreLaunchWaitlist.tsx");
     expect(registry).toContain('community: { status: "paused" }');
     expect(registry).toContain('billing: { status: "paused" }');

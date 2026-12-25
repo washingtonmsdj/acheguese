@@ -2,30 +2,32 @@
  * OpeningHoursService - adaptador de status de abertura (Gastronomia/Business)
  *
  * SSOT da regra "aberto agora" no cliente: `openingHoursHelpers`
- * (shape canonico de `business_data.opening_hours`, gravado pelo broker:
+ * (shape canonico de `business_data.opening_hours`, gravado pelo Gestor:
  * `{ segunda: { open, close, closed }, ... }`, com overnight da vespera).
  * Este servico NAO reimplementa a regra: normaliza o shape legado
- * `{ schedules: { monday: { open, close } } }` para o canonico e delega.
- * Shape desconhecido/invalido => "Horario nao informado" com
- * `is_open: null` (tri-estado onda 22: nunca afirma aberto nem fechado
- * sem base; false so com semana declarada).
+ * `{ schedules: { monday: { open, close } } }` para o canonico e delega
+ * a `getOpeningStatusDetail` (onda278: state open/closed/unknown).
+ * Shape desconhecido/invalido => state `unknown`, `is_open: null`
+ * (tri-estado: nunca afirma aberto nem fechado sem base).
  *
- * Fuso: o parametro `timezone` e legado e NAO e aplicado (o helper usa o
- * relogio do aparelho). O fuso do negocio e autoridade do D2/SQL
- * (`business_operation_config.timezone` + RPC), pos-#660; ate la nenhum
- * chamador deve tratar este resultado como avaliado no fuso do negocio.
+ * Fuso: string de timezone legada e aceita e NAO aplicada (o helper usa
+ * o relogio do aparelho); `Date` e o instante de avaliacao (testes).
  */
-
 import { isValidWeekDay } from '../constants/weekDays';
 import type { BusinessHours } from '../types';
-import { getOpeningStatus } from '../utils/openingHoursHelpers';
+import {
+  getOpeningStatusDetail,
+  type BusinessOpenState,
+} from '../utils/openingHoursHelpers';
 
 export interface OpeningStatus {
+  state: BusinessOpenState;
   is_open: boolean | null;
   status_text: string;
   next_change?: {
     time: string;
     action: 'opens' | 'closes';
+    day_offset: number;
   };
 }
 
@@ -86,36 +88,24 @@ function toCanonicalHours(
 export class OpeningHoursService {
   static calculateStatus(
     openingHours: BusinessHours | LegacyOpeningHours | null | undefined,
-    // Legado: aceito por compatibilidade, nao aplicado (ver cabecalho).
-    _timezone: string = 'America/Bahia',
+    nowOrTimezone: Date | string = new Date(),
   ): OpeningStatus {
+    const now = nowOrTimezone instanceof Date ? nowOrTimezone : new Date();
     const canonical = toCanonicalHours(openingHours);
-    if (!canonical) {
-      return { is_open: null, status_text: 'Horário não informado' };
-    }
-
-    const status = getOpeningStatus(canonical);
-    if (status.isOpen === null) {
-      return { is_open: null, status_text: status.message };
-    }
-    const time = status.nextChange?.match(/(\d{2}:\d{2})/)?.[1];
-
-    if (status.isOpen) {
-      return {
-        is_open: true,
-        status_text: status.message,
-        ...(time ? { next_change: { time, action: 'closes' as const } } : {}),
-      };
-    }
-
-    if (status.nextChange?.startsWith('Abre') && time) {
-      return {
-        is_open: false,
-        status_text: status.nextChange,
-        next_change: { time, action: 'opens' },
-      };
-    }
-
-    return { is_open: false, status_text: status.message };
+    const detail = getOpeningStatusDetail(canonical, now);
+    return {
+      state: detail.state,
+      is_open: detail.state === 'unknown' ? null : detail.isOpen,
+      status_text: detail.message,
+      ...(detail.nextChange
+        ? {
+            next_change: {
+              time: detail.nextChange.time,
+              action: detail.nextChange.action,
+              day_offset: detail.nextChange.dayOffset,
+            },
+          }
+        : {}),
+    };
   }
 }

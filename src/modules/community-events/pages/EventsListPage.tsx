@@ -50,7 +50,7 @@ import {
   EVENT_SORT_OPTIONS,
   EVENT_TYPE_FILTER_OPTIONS,
   EVENTS_ITEMS_PER_PAGE,
-} from '../constants';
+} from '@/shared/taxonomy/events';
 import { EventsListResults } from './EventsListResults';
 import {
   filterAndSortEvents,

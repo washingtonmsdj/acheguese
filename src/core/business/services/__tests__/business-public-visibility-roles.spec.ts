@@ -108,7 +108,7 @@ describe("public Business visibility authority (business_role)", () => {
     mocks.from.mockReturnValue(query);
     await expect(
       businessMapQueryService.getBusinessesByBounds([-38.6, -13.1, -38.4, -12.9]),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ businesses: [], truncated: false });
     expect(query.in).toHaveBeenCalledWith("business_role", [
       "standalone",
       "branch",

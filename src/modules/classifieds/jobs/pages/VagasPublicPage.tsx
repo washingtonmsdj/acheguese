@@ -88,6 +88,7 @@ export default function VagasPublicPage({ resolved, activeMemberIds }: VagasPubl
     isLoading,
     isError,
     isFetchingNextPage,
+    isFetchNextPageError,
     filters,
     updateFilter,
     clearFilters,
@@ -95,15 +96,19 @@ export default function VagasPublicPage({ resolved, activeMemberIds }: VagasPubl
     sort,
     setSort,
     fetchNextPage,
+    refetch,
   } = useVagasPublic({
     locationId: locationId || "",
     locationIds,
     initialSort: "relevance",
   });
 
-  const { data: vagasUrgentes = [] } = useVagasUrgentes(locationId || "", 3);
-  const { data: vagasDestaque = [] } = useVagasDestaque(locationId || "", 4);
-  const { data: bairros = [] } = useBairrosComVagas(locationId || "", locationIds);
+  const { data: vagasUrgentes = [], isError: isErrorUrgentes, refetch: refetchUrgentes } =
+    useVagasUrgentes(locationId || "", 3);
+  const { data: vagasDestaque = [], isError: isErrorDestaque, refetch: refetchDestaque } =
+    useVagasDestaque(locationId || "", 4);
+  const { data: bairros = [], isError: isErrorBairros, refetch: refetchBairros } =
+    useBairrosComVagas(locationId || "", locationIds);
 
   const pageTitle = `Vagas de Emprego em ${cityName} | AcheGuese`;
   const pageDescription = isError
@@ -210,6 +215,7 @@ export default function VagasPublicPage({ resolved, activeMemberIds }: VagasPubl
           </div>
         </section>
 
+
         <VagasFiltrosSection
           cityName={cityName}
           locationId={locationId}
@@ -225,6 +231,8 @@ export default function VagasPublicPage({ resolved, activeMemberIds }: VagasPubl
           sort={sort}
           setSort={setSort}
           bairros={bairros}
+          isErrorBairros={isErrorBairros}
+          onRetryBairros={() => void refetchBairros()}
         />
 
         <VagasListagemSection
@@ -236,13 +244,19 @@ export default function VagasPublicPage({ resolved, activeMemberIds }: VagasPubl
           vagas={vagas as never}
           vagasUrgentes={vagasUrgentes as never}
           vagasDestaque={vagasDestaque as never}
+          isErrorUrgentes={isErrorUrgentes}
+          onRetryUrgentes={() => void refetchUrgentes()}
+          isErrorDestaque={isErrorDestaque}
+          onRetryDestaque={() => void refetchDestaque()}
           total={total}
           hasMore={hasMore}
           isLoading={isLoading}
           isError={isError}
           isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={isFetchNextPageError}
           hasActiveFilters={hasActiveFilters}
           clearFilters={clearFilters}
+          onRetry={refetch}
           fetchNextPage={fetchNextPage}
           onVagaClick={handleVagaClick}
         />

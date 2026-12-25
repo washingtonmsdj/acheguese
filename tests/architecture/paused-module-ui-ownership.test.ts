@@ -25,7 +25,7 @@ describe("paused module UI ownership", () => {
   });
 
   it("keeps paused module pages outside the active app route graph", () => {
-    const registry = read("src/app/config/productModuleRegistry.ts");
+    const registry = read("src/shared/config/productModuleRegistry.ts");
     const routes = read("src/app/routes/sections/AppLayoutRoutes.tsx");
     const lazyImports = read("src/app/routes/activeLazyImports.ts");
 

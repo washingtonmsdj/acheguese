@@ -22,12 +22,19 @@ import {
   buildPublicProfileUrl,
 } from "@/core/profiles/utils/publicProfileUrl";
 import { getProfileTypeLabel } from "@/core/profiles/utils/profileDomainRules";
+import {
+  isEffectivelyPublicProfile,
+  resolveSafeProfileAvatarUrl,
+} from "@/core/profiles/utils/profileVisibility";
 import { centralRoutes } from "@/core/routing/config/centralRoutes";
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
 } from "@/shared/components/ui/avatar";
+import { Button } from "@/shared/components/ui/button";
+import { cn } from "@/shared/utils/cn";
+import { matchesManagedProfileSearch } from "./ManagedProfilesPanel.search";
 
 type ProfileFilter =
   | "all"
@@ -48,14 +55,6 @@ const FILTERS: ReadonlyArray<{ value: ProfileFilter; label: string }> = [
 
 /** A busca só ajuda quem tem muitos perfis. */
 const SEARCH_FROM = 4;
-
-function normalizeSearch(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("pt-BR")
-    .trim();
-}
 
 function getInitials(name?: string | null): string {
   if (!name) return "U";
@@ -96,8 +95,9 @@ function ManagedProfileCard({
 }) {
   const navigate = useNavigate();
   const handle = profile.handle?.trim();
+  const effectivelyPublic = isEffectivelyPublicProfile(profile.is_public);
   const canOpenPublicProfile =
-    profile.profile_type === "personal" && profile.is_public === true && Boolean(handle);
+    profile.profile_type === "personal" && effectivelyPublic && Boolean(handle);
   const territory = [profile.neighborhood, profile.city]
     .filter(Boolean)
     .join(", ");
@@ -107,7 +107,7 @@ function ManagedProfileCard({
   return (
     <article className="acc-section flex items-start gap-3" aria-busy={switching || undefined}>
       <Avatar className="h-12 w-12 shrink-0">
-        <AvatarImage src={profile.avatar_url || undefined} alt="" />
+        <AvatarImage src={resolveSafeProfileAvatarUrl(profile.avatar_url)} alt="" />
         <AvatarFallback className="bg-accent font-semibold text-accent-foreground">
           {getInitials(profile.display_name)}
         </AvatarFallback>
@@ -180,36 +180,21 @@ function ManagedProfileCard({
 
 export function ManagedProfilesPanel() {
   const navigate = useNavigate();
-  const { activeProfile, allProfiles, switchProfile } = useMultiProfileContext();
+  const { activeProfile, allProfiles, loading, error, refetch, switchProfile } =
+    useMultiProfileContext();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ProfileFilter>("all");
   const [switchingProfileId, setSwitchingProfileId] = useState<string | null>(null);
 
-  const filteredProfiles = useMemo(() => {
-    const normalizedQuery = normalizeSearch(search);
-
-    return allProfiles.filter((profile) => {
-      const matchesFilter = filter === "all" || profile.profile_type === filter;
-      if (!matchesFilter) return false;
-      if (!normalizedQuery) return true;
-
-      const haystack = normalizeSearch(
-        [
-          profile.display_name,
-          profile.handle,
-          profile.short_bio,
-          profile.bio,
-          profile.neighborhood,
-          profile.city,
-          getProfileTypeLabel(profile),
-        ]
-          .filter(Boolean)
-          .join(" "),
-      );
-
-      return haystack.includes(normalizedQuery);
-    });
-  }, [allProfiles, filter, search]);
+  const filteredProfiles = useMemo(
+    () =>
+      allProfiles.filter(
+        (profile) =>
+          (filter === "all" || profile.profile_type === filter) &&
+          matchesManagedProfileSearch(profile, search),
+      ),
+    [allProfiles, filter, search],
+  );
 
   const handleSwitch = async (profile: Profile) => {
     if (switchingProfileId || profile.id === activeProfile?.id) return;
@@ -270,7 +255,25 @@ export function ManagedProfilesPanel() {
         </div>
       ) : null}
 
-      <div aria-live="polite" aria-busy={switchingProfileId !== null || undefined}>
+      <div aria-live="polite" aria-busy={loading || switchingProfileId !== null || undefined}>
+        {error ? (
+          <div role="alert" className="py-6">
+            <p className="font-semibold">Não foi possível carregar seus perfis.</p>
+            <p className="mt-1 text-territory-muted-strong">
+              {allProfiles.length > 0
+                ? "A última lista carregada continua abaixo."
+                : "Isso não significa que você não tenha perfis."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={loading}
+              className="mt-2 font-semibold text-territory-brand disabled:opacity-60"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : null}
         {filteredProfiles.map((profile) => (
           <ManagedProfileCard
             key={profile.id}
@@ -280,7 +283,12 @@ export function ManagedProfilesPanel() {
             onSwitch={() => handleSwitch(profile)}
           />
         ))}
-        {filteredProfiles.length === 0 ? (
+        {loading && allProfiles.length === 0 ? (
+          <p className="py-10 text-center">Carregando seus perfis…</p>
+        ) : null}
+        {!loading &&
+        filteredProfiles.length === 0 &&
+        (allProfiles.length > 0 || !error) ? (
           <div className="py-10 text-center">
             <p className="font-semibold">Nenhum perfil encontrado</p>
             {search || filter !== "all" ? (

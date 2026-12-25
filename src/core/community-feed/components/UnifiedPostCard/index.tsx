@@ -12,8 +12,8 @@ import {
   type PostStatus,
   type PostUrgency,
 } from "@/shared/constants/statusConfig";
+import { resolvePostRelativeTime } from "./postRelativeTime";
 import {
-  formatPostAge,
   getPostTypeTag,
 } from "@/core/community-feed/utils/postPresentation";
 import { PostHeader } from "./PostHeader";
@@ -166,9 +166,9 @@ const UnifiedPostCardComponent = ({
     return COMMUNITY_POST_CARD_COPY.locationFallback;
   }, [post.location]);
 
-  // Memoizar tempo relativo
+  // Memoizar tempo relativo (timestamp não provado não derruba o feed)
   const relativeTime = useMemo(
-    () => formatPostAge(post.created_at),
+    () => resolvePostRelativeTime(post.created_at),
     [post.created_at],
   );
 
@@ -272,8 +272,8 @@ const UnifiedPostCardComponent = ({
         authorInitials={authorInitials}
         isVerifiedResident={post.is_verified_resident}
         location={formattedLocation}
-        relativeTime={relativeTime}
-        createdAt={post.created_at}
+        relativeTime={relativeTime.label}
+        createdAt={relativeTime.dateTime}
         isOwnPost={isOwnPost}
         typeTag={
           getPostTypeTag(effectiveType) ? (

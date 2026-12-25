@@ -43,16 +43,6 @@ describe("SEO auth/onboarding + JSON-LD guia/serviços (onda 14)", () => {
     );
   });
 
-  it("TouristAttraction gated, sem dado inventado", () => {
-    const page = read("src/modules/guide/pages/TouristPointDetailPage.tsx");
-    expect(page).toContain("buildTouristAttractionSchema");
-    expect(page).toContain("'TouristAttraction'");
-    expect(page).toContain("isLaunchSurfaceEnabled('touristPoints')");
-    expect(page).toContain("point.status !== 'published'");
-    expect(page).toContain("Math.abs(point.latitude) <= 90");
-    expect(page).toContain("rating >= 1 && rating <= 5 && reviewCount > 0");
-    expect(page).toContain('type="application/ld+json"');
-  });
 
   it("Service do catálogo gated com categorias do SSOT", () => {
     const page = read(

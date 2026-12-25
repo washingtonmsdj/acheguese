@@ -1,5 +1,5 @@
 import { ResidenceAddressFormCard } from "./ResidenceAddressFormCard";
-import { ResidenceEmptyState, ResidenceStatus } from "./ResidenceManagerChrome";
+import { ResidenceEmptyState, ResidenceLoadErrorState, ResidenceStatus } from "./ResidenceManagerChrome";
 import { ResidenceSummaryCard } from "./ResidenceSummaryCard";
 import { useResidenceManager } from "../hooks/useResidenceManager";
 
@@ -20,6 +20,10 @@ export function ResidenceManager() {
 
   if (!manager.residence) {
     return <ResidenceEmptyState onCreate={manager.openEditDialog} />;
+  }
+
+  if (manager.loadError && !manager.residence) {
+    return <ResidenceLoadErrorState onRetry={manager.retryLoad} />;
   }
 
   return (

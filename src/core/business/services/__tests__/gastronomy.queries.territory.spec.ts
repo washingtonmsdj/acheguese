@@ -12,7 +12,7 @@ const eqCalls: Array<[string, unknown]> = [];
 
 function builder() {
   const chain: Record<string, unknown> = {};
-  for (const method of ["select", "in"]) {
+  for (const method of ["select", "in", "order"]) {
     chain[method] = () => chain;
   }
   chain.eq = (column: string, value: unknown) => {
@@ -21,6 +21,9 @@ function builder() {
   };
   chain.maybeSingle = () =>
     Promise.resolve(payloads.shift() ?? { data: null, error: null });
+  // Leitura exaustiva de business_hours (fetchAllRowsInChunks): pagina
+  // com order+range; sem linhas = horario nao informado.
+  chain.range = () => Promise.resolve({ data: [], error: null });
   return chain;
 }
 

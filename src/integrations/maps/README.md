@@ -34,4 +34,4 @@ import { RolloutService } from '@/core/rollout';
 
 ## Referências
 
-- [GEOGRAPHIC_FOUNDATION.md](../../../docs/GEOGRAPHIC_FOUNDATION.md)
+- [GEOGRAPHIC_FOUNDATION.md](../../../docs/02-domain/GEOGRAPHIC_FOUNDATION.md)

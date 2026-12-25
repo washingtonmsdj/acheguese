@@ -21,14 +21,16 @@ interface UseDriverCreateOptions {
 
 interface CreateDriverVariables {
   input: CreateDriverInput;
-  documents?: DriverDocumentFiles;
+  documents: DriverDocumentFiles;
 }
 
 interface UseDriverCreateReturn {
-  createDriver: (data: CreateDriverInput, documents?: DriverDocumentFiles) => void;
+  // Documentos obrigatórios: cadastro sem CNH/CRLV não pode virar
+  // sucesso sem verificação (a página já descartou o argumento uma vez).
+  createDriver: (data: CreateDriverInput, documents: DriverDocumentFiles) => void;
   createDriverAsync: (
     data: CreateDriverInput,
-    documents?: DriverDocumentFiles,
+    documents: DriverDocumentFiles,
   ) => Promise<{ profile_id: string; handle: string }>;
   isLoading: boolean;
   isSuccess: boolean;
@@ -48,6 +50,9 @@ export function useDriverCreateMultiProfile(
       variables: CreateDriverVariables,
     ): Promise<{ profile_id: string; handle: string }> => {
       const input = variables.input;
+      if (!variables.documents?.cnhFile || !variables.documents?.crlvFile) {
+        throw new Error("Envie as fotos da CNH e do CRLV para concluir o cadastro");
+      }
       const payload = await buildDriverProfileCreatePayload(input);
 
       const result = await MobilityRpcService.createDriverProfile({
@@ -71,20 +76,18 @@ export function useDriverCreateMultiProfile(
       // concluido depois que as fotos da CNH/CRLV sobem pelo broker e a
       // solicitacao de verificacao e aberta. Se o envio falhar, o perfil
       // ja existe, mas o erro e declarado (nada de sucesso falso).
-      if (variables.documents) {
-        try {
-          await DriverDocumentService.submitDriverDocuments(
-            result.data.profile_id,
-            variables.documents,
-          );
-        } catch (error) {
-          throw new Error(
-            "Perfil criado, mas o envio dos documentos falhou. " +
-              (error instanceof Error
-                ? error.message
-                : "Tente enviar as fotos novamente."),
-          );
-        }
+      try {
+        await DriverDocumentService.submitDriverDocuments(
+          result.data.profile_id,
+          variables.documents,
+        );
+      } catch (error) {
+        throw new Error(
+          "Perfil criado, mas o envio dos documentos falhou. " +
+            (error instanceof Error
+              ? error.message
+              : "Tente enviar as fotos novamente."),
+        );
       }
 
       return {

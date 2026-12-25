@@ -28,6 +28,8 @@
  *     e sugere validate:docs-live-links.
  *  7. Caminho fora das regras conhecidas -> suíte completa (fail-closed);
  *     nunca fecha em "nenhum teste" por desconhecimento.
+ *  Rename/copy conta origem E destino como alterados (diff --name-status
+ *  -z e porcelain -z): só o destino esconderia o arquivo que sumiu.
  *
  * Uso:
  *   node tools/ci/select-impacted-tests.mjs --base origin/main
@@ -374,7 +376,14 @@ export function selectImpacted(changedFiles, testFiles, index) {
 }
 
 function changedFromGit(base) {
-  const diff = spawnSync("git", ["diff", "--name-only", `${base}...HEAD`], { cwd: ROOT, encoding: "utf8" });
+  // --name-status -z (não --name-only): rename/copy lista origem E destino.
+  // Com --name-only só o destino aparece — mover src/x.ts para docs/x.md
+  // parecia "só doc mudou" e a seleção fechava em nenhum teste.
+  const diff = spawnSync(
+    "git",
+    ["diff", "--name-status", "-z", "--find-renames", "--find-copies", `${base}...HEAD`],
+    { cwd: ROOT, encoding: "utf8" },
+  );
   if (diff.status !== 0) {
     throw new Error(`git diff ${base}...HEAD falhou: ${diff.stderr?.trim()}`);
   }
@@ -382,18 +391,65 @@ function changedFromGit(base) {
     cwd: ROOT,
     encoding: "utf8",
   });
+  if (working.status !== 0) {
+    throw new Error(`git status falhou: ${working.stderr?.trim()}`);
+  }
   const dirty = parsePorcelainZ(working.stdout ?? "");
-  return [...new Set([...diff.stdout.split("\n").filter(Boolean), ...dirty])];
+  return [...new Set([...parseNameStatusZ(diff.stdout ?? ""), ...dirty])];
 }
 
-/** `git status --porcelain -z`: caminho cru (espaço ok); rename traz origem no campo seguinte. */
+/**
+ * `git diff --name-status -z`: campos NUL-separados `STATUS\0caminho\0`;
+ * rename/copy (`R100`/`C75`) traz `STATUS\0origem\0destino\0`. Origem e
+ * destino contam como alterados: a origem sumiu do lugar (quem importava/
+ * citava quebra) e o destino nasceu. Saída malformada lança (fail-closed):
+ * adivinhar caminho aqui subseleciona teste em silêncio.
+ */
+export function parseNameStatusZ(stdout) {
+  const fields = stdout.split("\0").filter(Boolean);
+  const paths = [];
+  for (let i = 0; i < fields.length; i += 1) {
+    const status = fields[i];
+    if (!/^[A-Z][0-9]*$/.test(status)) {
+      throw new Error(`git diff --name-status malformado: status "${status}".`);
+    }
+    const first = fields[i + 1];
+    if (!first) throw new Error(`git diff --name-status malformado: ${status} sem caminho.`);
+    paths.push(first);
+    i += 1;
+    if (status.startsWith("R") || status.startsWith("C")) {
+      const second = fields[i + 1];
+      if (!second) {
+        throw new Error(`git diff --name-status malformado: ${status} sem destino.`);
+      }
+      paths.push(second);
+      i += 1;
+    }
+  }
+  return paths;
+}
+
+/**
+ * `git status --porcelain -z`: caminho cru (espaço ok); rename/copy traz a
+ * origem no campo seguinte. Origem E destino contam como alterados (idem
+ * parseNameStatusZ) — descartar a origem escondia o arquivo que sumiu.
+ */
 export function parsePorcelainZ(stdout) {
   const fields = stdout.split("\0").filter(Boolean);
   const paths = [];
   for (let i = 0; i < fields.length; i += 1) {
     const status = fields[i].slice(0, 2);
-    paths.push(fields[i].slice(3));
-    if (status.includes("R") || status.includes("C")) i += 1; // origem do rename/copy
+    const path = fields[i].slice(3);
+    if (!path) throw new Error(`git status --porcelain malformado: "${fields[i]}".`);
+    paths.push(path);
+    if (status.includes("R") || status.includes("C")) {
+      const origin = fields[i + 1];
+      if (!origin) {
+        throw new Error(`git status --porcelain malformado: rename/copy sem origem.`);
+      }
+      paths.push(origin);
+      i += 1;
+    }
   }
   return paths;
 }

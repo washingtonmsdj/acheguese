@@ -13,6 +13,7 @@ export {
 } from "./services/SearchDocumentMapper";
 export type {
   SearchBucket,
+  SearchBucketTruncation,
   SearchCategory,
   SearchDocument,
   SearchDocumentType,

@@ -24,6 +24,7 @@ const PHASE1_COMMANDS = [
       "vitest",
       "run",
       "tests/architecture/reverse-layer-imports.test.ts",
+      "tests/architecture/reverse-layer-validator-fail-closed.test.ts",
       "tests/architecture/g3-owner-facades.test.ts",
       "tests/architecture/business-module-boundary-ratchet.test.ts",
       "tests/architecture/architecture-validator-coverage.test.ts",

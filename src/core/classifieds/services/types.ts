@@ -1,6 +1,9 @@
 /** Canonical domain contracts for Classifieds. */
 
-import type { ClassifiedStatusValue } from "../constants/statuses";
+import type {
+  ClassifiedOwnerStatus,
+  ClassifiedStatusValue,
+} from "../constants/statuses";
 
 export interface ClassifiedTerritory {
   id: string;
@@ -50,10 +53,17 @@ export interface CreateClassifiedInput {
   location_id: string;
   category_id?: string;
   subcategory_id?: string;
+  /**
+   * Visibilidade escolhida na criacao: "inactive" salva como
+   * rascunho. Ausente = "active" (comportamento historico).
+   * "sold"/"pending"/"rejected" nao nascem na criacao.
+   */
+  status?: "active" | "inactive";
 }
 
-export interface UpdateClassifiedInput extends Partial<CreateClassifiedInput> {
-  status?: "active" | "inactive" | "sold";
+export interface UpdateClassifiedInput
+  extends Omit<Partial<CreateClassifiedInput>, "status"> {
+  status?: ClassifiedOwnerStatus;
 }
 
 export interface NeighborhoodWithClassifiedCount {

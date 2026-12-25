@@ -7,8 +7,8 @@ import { ModuleKey } from "@/core/rollout/types";
 import {
   isPlatformCapabilityEnabled,
   isProductModuleEnabled,
-} from "./lifecycleRegistry";
-import type { ProductModuleKey } from "./productModuleRegistry";
+} from "@/shared/config/lifecycleRegistry";
+import type { ProductModuleKey } from "@/shared/config/productModuleRegistry";
 
 const PROVIDER_PRODUCT_MODULE: Record<NearbyProviderId, ProductModuleKey> = {
   business: "business",

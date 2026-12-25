@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CityService, type CityMetadata } from "@/core/city/services/CityService";
+import {
+  CityService,
+  buildCityMetadataPatch,
+  type CityMetadata,
+} from "@/core/city/services/CityService";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
@@ -19,7 +23,13 @@ export default function AdminCityMetadata() {
   const queryClient = useQueryClient();
   const [selectedCityId, setSelectedCityId] = useState<string>("");
 
-  const { data: cities = [], isLoading: isLoadingCities } = useQuery({
+  const {
+    data: cities = [],
+    isLoading: isLoadingCities,
+    isError: isCitiesError,
+    error: citiesError,
+    refetch: refetchCities,
+  } = useQuery({
     queryKey: ["admin-city-metadata-list"],
     queryFn: () => CityService.listCities(),
     staleTime: 5 * 60 * 1000,
@@ -36,7 +46,13 @@ export default function AdminCityMetadata() {
     [cities, selectedCityId],
   );
 
-  const { data: cityData, isLoading: isLoadingCityData } = useQuery({
+  const {
+    data: cityData,
+    isLoading: isLoadingCityData,
+    isError: isCityDataError,
+    error: cityDataError,
+    refetch: refetchCityData,
+  } = useQuery({
     queryKey: ["admin-city-metadata", selectedCityId],
     queryFn: () => CityService.getCityMetadataById(selectedCityId),
     enabled: Boolean(selectedCityId),
@@ -64,20 +80,42 @@ export default function AdminCityMetadata() {
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!selectedCityId) return;
+    // Sem o registro carregado desta cidade não há o que mesclar: salvar
+    // a partir de formulário vazio/velho apagaria os metadados reais.
+    if (!selectedCityId || !cityData || cityData.id !== selectedCityId) {
+      toast({
+        title: "Erro",
+        description: "Dados da cidade não carregados. Recarregue antes de salvar.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     const formData = new FormData(e.currentTarget);
-    const values: Partial<CityMetadata> = {
-      population: Number(formData.get("population") || 0),
-      districts_count: Number(formData.get("districts_count") || 0),
-      active_businesses: Number(formData.get("active_businesses") || 0),
-      schools_count: Number(formData.get("schools_count") || 0),
-      professionals_count: Number(formData.get("professionals_count") || 0),
-      bus_lines_count: Number(formData.get("bus_lines_count") || 0),
-      description: String(formData.get("description") || ""),
-      founded_year: Number(formData.get("founded_year") || 0) || null,
-      area_km2: Number(formData.get("area_km2") || 0) || null,
+    const raw = (name: string) => {
+      const value = formData.get(name);
+      return typeof value === "string" ? value : null;
     };
+    // Merge parcial: só campo alterado entra; branco preserva o atual.
+    const values = buildCityMetadataPatch(cityData, {
+      population: raw("population"),
+      districts_count: raw("districts_count"),
+      active_businesses: raw("active_businesses"),
+      schools_count: raw("schools_count"),
+      professionals_count: raw("professionals_count"),
+      bus_lines_count: raw("bus_lines_count"),
+      description: raw("description"),
+      founded_year: raw("founded_year"),
+      area_km2: raw("area_km2"),
+    });
+
+    if (Object.keys(values).length === 0) {
+      toast({
+        title: "Nenhuma alteração",
+        description: "Nada foi alterado; nenhum dado foi sobrescrito.",
+      });
+      return;
+    }
 
     updateMutation.mutate(values);
   };
@@ -86,6 +124,27 @@ export default function AdminCityMetadata() {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isCitiesError) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-foreground">Metadados da Cidade</h1>
+        <Card>
+          <CardContent className="space-y-3 py-10 text-center text-sm text-muted-foreground">
+            <p>
+              {getFriendlyErrorMessage(
+                citiesError,
+                "Erro ao carregar as cidades. Tente novamente.",
+              )}
+            </p>
+            <Button variant="outline" onClick={() => void refetchCities()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -103,10 +162,33 @@ export default function AdminCityMetadata() {
     );
   }
 
-  if (isLoadingCityData) {
+  if (!selectedCityId || isLoadingCityData) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isCityDataError || !cityData || cityData.id !== selectedCityId) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-foreground">Metadados da Cidade</h1>
+        <Card>
+          <CardContent className="space-y-3 py-10 text-center text-sm text-muted-foreground">
+            <p>
+              {isCityDataError
+                ? getFriendlyErrorMessage(
+                    cityDataError,
+                    "Erro ao carregar os metadados da cidade. A edição foi bloqueada para não apagar os dados atuais.",
+                  )
+                : "Metadados da cidade selecionada não encontrados. A edição foi bloqueada para não apagar os dados atuais."}
+            </p>
+            <Button variant="outline" onClick={() => void refetchCityData()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -151,7 +233,11 @@ export default function AdminCityMetadata() {
           <CardDescription>Atualize os indicadores oficiais da cidade.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form
+            key={`${cityData.id}-${cityData.updated_at ?? ""}`}
+            onSubmit={handleSubmit}
+            className="space-y-6"
+          >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="population" className="flex items-center gap-2">
@@ -226,7 +312,7 @@ export default function AdminCityMetadata() {
             </div>
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={updateMutation.isPending || !selectedCityId} className="gap-2">
+              <Button type="submit" disabled={updateMutation.isPending || !selectedCityId || !cityData} className="gap-2">
                 {updateMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -251,6 +337,7 @@ export default function AdminCityMetadata() {
         <CardContent className="space-y-2 text-xs text-muted-foreground">
           <p>• Os dados sao exibidos nas paginas publicas da cidade.</p>
           <p>• Use valores oficiais para evitar inconsistencias territoriais.</p>
+          <p>• Campo em branco preserva o valor atual; só campos alterados são salvos.</p>
           <p>
             • Ultima atualizacao: {cityData?.updated_at ? new Date(cityData.updated_at).toLocaleString("pt-BR") : "N/A"}
           </p>

@@ -73,6 +73,13 @@ export interface AdEligibilityContext {
   active_location_type: "district" | "neighborhood" | "city" | null;
   parent_city_id: string | null;
   fallback_location_id: string | null;
+  /**
+   * Cidade-pai do fallback quando ele é bairro/distrito. Sem ela, quem só
+   * tem território de fallback nunca alcançava campanha segmentada para a
+   * cidade — caía direto na genérica. `null`/ausente = sem cidade-pai
+   * provada (fallback é a própria cidade ou não há fallback).
+   */
+  fallback_parent_city_id?: string | null;
 }
 
 export interface AdResolutionResult {

@@ -31,13 +31,14 @@ describe("gastronomy operational SSOT flow", () => {
     expect(centralRoutesSource).not.toContain("OrderDetailsPage");
   });
 
-  it("keeps public Gastronomy order owners preserved outside the active AppLayout graph", () => {
+  it("mounts customer Gastronomy favorites/order only at the root route tree", () => {
     const routesSource = readProjectFile(
       "src/app/routes/sections/AppLayoutRoutes.tsx",
     );
     const activeLazySource = readProjectFile(
       "src/app/routes/activeLazyImports.ts",
     );
+    const appRoutesSource = readProjectFile("src/app/routes/AppRoutes.tsx");
     const notificationSource = readProjectFile(
       "supabase/migrations/20260714115000_migrate_mobility_admin_notifications.sql",
     );
@@ -45,12 +46,17 @@ describe("gastronomy operational SSOT flow", () => {
     expect(existsSync(
       resolve(repoRoot, "src/modules/business/gastronomy/pages/OrderDetailsPage.tsx"),
     )).toBe(true);
+    // Mount unico na raiz: AppLayout (/*) perderia /gastronomia/favoritos
+    // para o slug do portal e nao e dono destas telas de conta.
     expect(routesSource).not.toContain("gastronomyPublicRoutes.orderDetails");
     expect(routesSource).not.toContain("OrderDetailsPage");
     expect(activeLazySource).not.toContain("OrderDetailsPage");
+    expect(appRoutesSource).toContain("gastronomyPublicRoutes.favorites()");
+    expect(appRoutesSource).toContain("gastronomyPublicRoutes.orderDetails(");
+    expect(appRoutesSource).toContain('isProductModuleEnabled("gastronomy")');
 
-    // Historical notification migration remains provenance; runtime routing is
-    // governed by the active graph and does not reactivate Gastronomy.
+    // Historical notification migration remains provenance; its customer URL
+    // (/gastronomia/pedidos/:id) now resolves to the mounted detail route.
     expect(notificationSource).toContain("v_customer_url");
     expect(notificationSource).toContain(
       "'/gastronomia/pedidos/' || NEW.id::TEXT",
@@ -111,9 +117,17 @@ describe("gastronomy operational SSOT flow", () => {
     expect(realtimeRegistrySource).toContain('"gastronomy.order-tracking"');
     expect(realtimeRegistrySource).toContain('table: "ride_requests"');
     expect(realtimeRegistrySource).toContain('column: "source_id"');
-    expect(trackingHookSource).toContain("source_type");
+    // Match realtime fail-closed vive na view SSOT compartilhada:
+    // source_id do pedido E source_type de vinculo na mesma linha.
     expect(trackingHookSource).toContain(
-      "newSourceType === 'gastronomy' || oldSourceType === 'gastronomy'",
+      "isOrderTrackingRealtimeMatch(payload, orderId)",
+    );
+    const trackingViewSource = readProjectFile(
+      "src/core/mobility/delivery/services/orderDeliveryTrackingView.ts",
+    );
+    expect(trackingViewSource).toContain("row.source_id === orderId");
+    expect(trackingViewSource).toContain(
+      "isOrderDeliveryLinkSourceType(row.source_type)",
     );
     expect(trackingHookSource).toContain("refetchInterval: (query) => {");
     expect(trackingHookSource).toContain("query.state.data");
@@ -221,10 +235,10 @@ describe("gastronomy operational SSOT flow", () => {
     expect(deliveryNotificationSource).toContain(
       "private.enqueue_notification(",
     );
-    expect(notificationServiceSource).toContain("p_type: input.type");
-    expect(notificationServiceSource).toContain(
-      'p_category: input.category ?? "social"',
-    );
+    // Criacao de notificacao e server-side (outbox); o cliente nao
+    // enfileira com tipo/categoria proprios.
+    expect(notificationServiceSource).not.toContain("p_type:");
+    expect(notificationServiceSource).not.toContain("enqueue_notification");
     expect(deliveryNotificationSource).not.toContain("'system',");
 
     expect(trustSource).toContain("'transactional'");
@@ -565,7 +579,7 @@ describe("gastronomy operational SSOT flow", () => {
     expect(formModelSource).toContain(
       "stock_alert_threshold: item?.stock_alert_threshold ?? undefined",
     );
-    expect(cardSource).toContain("const isSoldOut = item.stock_quantity === 0");
+    expect(cardSource).toContain("const isSoldOut = isMenuItemSoldOut(item)");
     expect(cardSource).toContain("Marcar esgotado");
     expect(cardSource).toContain("onMarkSoldOut");
     expect(pageSource).toContain("handleMarkItemSoldOut");
@@ -581,7 +595,8 @@ describe("gastronomy operational SSOT flow", () => {
     expect(serviceSource).toContain(
       "stockAlertThreshold: input.stock_alert_threshold ?? null",
     );
-    expect(serviceSource).toContain("is_available: input.is_available ?? true");
+    expect(serviceSource).toContain("isMenuItemSoldOut({");
+    expect(serviceSource).toContain(": (input.is_available ?? true)");
     expect(serviceSource).not.toContain(
       "preparation_time_min: input.preparation_time_min || null",
     );

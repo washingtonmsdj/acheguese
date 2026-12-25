@@ -40,6 +40,9 @@ export interface Business {
     string,
     { open: string; close: string; closed?: boolean } | { closed: true; open?: string; close?: string }
   >;
+  /** Flags canônicas do modelo (`tem_delivery`/`aceita_pix`), p/ filtro/tag. */
+  readonly hasDelivery?: boolean;
+  readonly acceptsPix?: boolean;
   readonly formas_pagamento?: readonly string[];
   readonly especialidades?: readonly string[];
   readonly facilidades?: readonly string[];
@@ -63,9 +66,10 @@ export interface QuickFilter {
   readonly icon: LucideIcon;
 }
 
+// Sem "distance": a landing não tem distância provada por empresa
+// (ver businessSortOptions.ts); oferecer "Mais próximas" seria falso.
 export type BusinessSortOption =
   | "relevance"
   | "recommendations"
   | "rating"
-  | "distance"
   | "recent";

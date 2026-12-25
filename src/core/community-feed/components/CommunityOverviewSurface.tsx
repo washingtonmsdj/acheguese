@@ -22,7 +22,6 @@ import {
   X,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import {
   buildBusinessHref,
@@ -62,6 +61,7 @@ import {
   territoryFilterKey,
 } from "@/core/location/hooks/useTerritoryFilter";
 import type { TerritoryFilter } from "@/core/location";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 import { useFriendlyModuleUrls } from "@/core/routing/hooks/useFriendlyModuleUrls";
 import { useCommunityUrls } from "@/core/routing/hooks/useCommunityUrls";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
@@ -88,7 +88,7 @@ import {
   type CommunityOverviewView,
 } from "@/core/community-feed/navigation";
 import { getPublicPostPreview } from "@/core/posts/utils/publicPostContent";
-import { sharePost } from "@/core/posts/utils/postShare";
+import { shareLink, sharePost } from "@/core/posts/utils/postShare";
 import { eventRuntimeService, type PublicEvent } from "@/core/community-events";
 import { Button } from "@/shared/components/ui/button";
 import { SafeImage } from "@/shared/components/security/SafeImage";
@@ -505,11 +505,51 @@ function CommunityFeedContextNavigation({
   );
 }
 
+// Erro != vazio (onda 287B): falha de leitura de uma previa do overview
+// mostra alerta + retry, nunca o estado vazio. Com lista ja carregada,
+// a lista fica (stale) e o alerta avisa que pode estar desatualizada.
+// Unificado na integracao: grupos (285B) usam este mesmo componente.
+function CommunityOverviewErrorState({
+  subject,
+  hasItems,
+  isRetrying,
+  onRetry,
+}: {
+  subject: string;
+  hasItems: boolean;
+  isRetrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-destructive/10 px-4 py-2 text-[0.9375rem] text-destructive"
+    >
+      <span>
+        {hasItems
+          ? `Não foi possível atualizar ${subject}. A lista pode estar desatualizada.`
+          : `Não foi possível carregar ${subject}. Isso não significa que a lista esteja vazia.`}
+      </span>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={isRetrying}
+        className="min-h-11 shrink-0 rounded-full px-3 font-semibold underline underline-offset-4 transition-colors hover:bg-destructive/15 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isRetrying ? "Tentando..." : "Tentar novamente"}
+      </button>
+    </div>
+  );
+}
+
 function CommunityGroupsPreview({
   id,
   className,
   groups,
   loading,
+  error = false,
+  isRetrying = false,
+  onRetry,
   actionHref,
   groupHref,
   itemLimit,
@@ -518,6 +558,9 @@ function CommunityGroupsPreview({
   className?: string;
   groups: GroupRow[];
   loading: boolean;
+  error?: boolean;
+  isRetrying?: boolean;
+  onRetry?: () => void;
   actionHref: string;
   groupHref: (group: GroupRow) => string;
   itemLimit?: number;
@@ -540,20 +583,32 @@ function CommunityGroupsPreview({
             />
           ))}
         </div>
-      ) : visibleGroups.length > 0 ? (
-        <div className="space-y-2">
-          {visibleGroups.map((group) => (
-            <GroupPreviewItem
-              key={group.id}
-              group={group}
-              href={groupHref(group)}
-            />
-          ))}
-        </div>
       ) : (
-        <p className="text-sm leading-5 text-territory-muted">
-          Nenhum grupo ativo neste território.
-        </p>
+        <>
+          {error && onRetry ? (
+            <CommunityOverviewErrorState
+              subject="os grupos"
+              hasItems={visibleGroups.length > 0}
+              isRetrying={isRetrying}
+              onRetry={onRetry}
+            />
+          ) : null}
+          {visibleGroups.length > 0 ? (
+            <div className="space-y-2">
+              {visibleGroups.map((group) => (
+                <GroupPreviewItem
+                  key={group.id}
+                  group={group}
+                  href={groupHref(group)}
+                />
+              ))}
+            </div>
+          ) : error ? null : (
+            <p className="text-sm leading-5 text-territory-muted">
+              Nenhum grupo ativo neste território.
+            </p>
+          )}
+        </>
       )}
     </SurfacePanel>
   );
@@ -565,6 +620,9 @@ function CommunityDiscussionsPreview({
   title = "Discussões em alta",
   posts,
   loading,
+  error = false,
+  isRetrying = false,
+  onRetry,
   itemLimit,
   onSelectPost,
 }: {
@@ -573,6 +631,9 @@ function CommunityDiscussionsPreview({
   title?: string;
   posts: DiscussionPreviewPost[];
   loading: boolean;
+  error?: boolean;
+  isRetrying?: boolean;
+  onRetry?: () => void;
   itemLimit?: number;
   onSelectPost: (postId: string) => void;
 }) {
@@ -590,20 +651,28 @@ function CommunityDiscussionsPreview({
             />
           ))}
         </div>
-      ) : visiblePosts.length > 0 ? (
-        <div className="space-y-2">
-          {visiblePosts.map((post) => (
-            <DiscussionPreviewItem
-              key={post.id}
-              post={post}
-              onSelectPost={onSelectPost}
-            />
-          ))}
-        </div>
       ) : (
-        <p className="text-sm leading-5 text-territory-muted">
-          Nenhuma discussão em alta agora.
-        </p>
+        <>
+          {error && onRetry ? (
+            <CommunityOverviewErrorState
+              subject="as conversas"
+              hasItems={visiblePosts.length > 0}
+              isRetrying={isRetrying}
+              onRetry={onRetry}
+            />
+          ) : null}
+          {visiblePosts.length > 0 ? (
+            <div className="space-y-2">
+              {visiblePosts.map((post) => (
+                <DiscussionPreviewItem key={post.id} post={post} onSelectPost={onSelectPost} />
+              ))}
+            </div>
+          ) : error ? null : (
+            <p className="text-sm leading-5 text-territory-muted">
+              Nenhuma discussão em alta agora.
+            </p>
+          )}
+        </>
       )}
     </SurfacePanel>
   );
@@ -619,6 +688,10 @@ function CommunityModulePreview({
   loading,
   isEmpty,
   emptyMessage,
+  error = false,
+  errorSubject,
+  isRetrying = false,
+  onRetry,
   children,
 }: {
   icon: React.ElementType;
@@ -630,6 +703,10 @@ function CommunityModulePreview({
   loading: boolean;
   isEmpty: boolean;
   emptyMessage: string;
+  error?: boolean;
+  errorSubject: string;
+  isRetrying?: boolean;
+  onRetry?: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -669,12 +746,26 @@ function CommunityModulePreview({
               />
             ))}
           </div>
-        ) : isEmpty ? (
-          <p className="rounded-xl border border-dashed border-territory-border px-3 py-8 text-center text-sm text-territory-muted">
-            {emptyMessage}
-          </p>
         ) : (
-          <div className="space-y-2">{children}</div>
+          <>
+            {error && onRetry ? (
+              <CommunityOverviewErrorState
+                subject={errorSubject}
+                hasItems={!isEmpty}
+                isRetrying={isRetrying}
+                onRetry={onRetry}
+              />
+            ) : null}
+            {isEmpty ? (
+              error ? null : (
+                <p className="rounded-xl border border-dashed border-territory-border px-3 py-8 text-center text-sm text-territory-muted">
+                  {emptyMessage}
+                </p>
+              )
+            ) : (
+              <div className="space-y-2">{children}</div>
+            )}
+          </>
         )}
       </div>
 
@@ -921,12 +1012,14 @@ function EmptyCommunityState({
   description,
   ctaHref,
   ctaLabel,
+  onRetry,
 }: {
   icon: React.ElementType;
   title: string;
   description: string;
   ctaHref?: string;
   ctaLabel?: string;
+  onRetry?: () => void;
 }) {
   return (
     <div className="rounded-xl border border-dashed border-territory-border bg-territory-raised px-3 py-4">
@@ -946,6 +1039,15 @@ function EmptyCommunityState({
             >
               {ctaLabel}
             </Link>
+          ) : null}
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-3 inline-flex min-h-8 items-center rounded-lg border border-territory-border bg-territory-surface px-3 text-xs font-semibold text-territory-brand transition-colors hover:bg-territory-brand/10"
+            >
+              Tentar novamente
+            </button>
           ) : null}
         </div>
       </div>
@@ -1071,10 +1173,11 @@ export function CommunityOverviewSurface({
     posts,
     isLoading,
     isError,
-    error,
     hasNextPage,
     isFetchingNextPage,
+    isRefetching: refetchingFeed,
     loadMore,
+    refetch: refetchFeed,
   } = useCommunityFeedSimple({
     locationScope: "neighborhood",
     territoryFilter,
@@ -1090,14 +1193,24 @@ export function CommunityOverviewSurface({
     [posts],
   );
 
-  const { data: stats } = useQuery({
+  const {
+    data: stats,
+    isLoading: loadingStats,
+    isError: statsError,
+  } = useQuery({
     queryKey: ["community-overview", "territory-stats", filterKey],
     queryFn: () => LandingFeaturedService.getTerritoryStats(territoryFilter),
     enabled: filterReady,
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: businesses = [], isLoading: loadingBusinesses } = useQuery({
+  const {
+    data: businesses = [],
+    isLoading: loadingBusinesses,
+    isError: businessesError,
+    isRefetching: refetchingBusinesses,
+    refetch: refetchBusinesses,
+  } = useQuery({
     queryKey: [
       "community-overview",
       "featured-businesses",
@@ -1113,7 +1226,13 @@ export function CommunityOverviewSurface({
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: services = [], isLoading: loadingServices } = useQuery({
+  const {
+    data: services = [],
+    isLoading: loadingServices,
+    isError: servicesError,
+    isRefetching: refetchingServices,
+    refetch: refetchServices,
+  } = useQuery({
     queryKey: [
       "community-overview",
       "featured-services",
@@ -1133,7 +1252,13 @@ export function CommunityOverviewSurface({
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: classifieds = [], isLoading: loadingClassifieds } = useQuery({
+  const {
+    data: classifieds = [],
+    isLoading: loadingClassifieds,
+    isError: classifiedsError,
+    isRefetching: refetchingClassifieds,
+    refetch: refetchClassifieds,
+  } = useQuery({
     queryKey: [
       "community-overview",
       "featured-classifieds",
@@ -1149,7 +1274,13 @@ export function CommunityOverviewSurface({
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: gastronomy = [], isLoading: loadingGastronomy } = useQuery({
+  const {
+    data: gastronomy = [],
+    isLoading: loadingGastronomy,
+    isError: gastronomyError,
+    isRefetching: refetchingGastronomy,
+    refetch: refetchGastronomy,
+  } = useQuery({
     queryKey: [
       "community-overview",
       "featured-gastronomy",
@@ -1169,7 +1300,13 @@ export function CommunityOverviewSurface({
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: eventsPreviewPage, isLoading: loadingEventsPreview } = useQuery(
+  const {
+    data: eventsPreviewPage,
+    isLoading: loadingEventsPreview,
+    isError: eventsError,
+    isRefetching: refetchingEvents,
+    refetch: refetchEvents,
+  } = useQuery(
     {
       queryKey: ["community-overview", "events-preview", filterKey],
       queryFn: () =>
@@ -1193,7 +1330,13 @@ export function CommunityOverviewSurface({
   const eventsPreviewTotal =
     eventsPreviewPage?.totalCount ?? previewEvents.length;
 
-  const { data: groupsPage, isLoading: loadingGroups } = useQuery({
+  const {
+    data: groupsPage,
+    isLoading: loadingGroups,
+    isError: groupsError,
+    isRefetching: refetchingGroups,
+    refetch: refetchGroups,
+  } = useQuery({
     queryKey: ["community-overview", "groups", filterKey],
     queryFn: () =>
       CommunityGroupsService.getGroupsPage({
@@ -1229,6 +1372,26 @@ export function CommunityOverviewSurface({
   const displayLoadingGastronomy = loadingGastronomy;
   const displayLoadingEvents = loadingEventsPreview;
   const displayLoadingGroups = loadingGroups;
+  const displayGroupsError = groupsError;
+  const displayRetryingGroups = refetchingGroups;
+  const displayRetryGroups = useCallback(() => {
+    void refetchGroups();
+  }, [refetchGroups]);
+  // Erro != vazio (287B): cada previa expoe erro/retry proprios; contagem
+  // de stats desconhecida (carregando ou erro sem dado) vira "—", nunca
+  // 0 nem o tamanho truncado da previa afirmado como total.
+  const displayRetryFeed = useCallback(() => {
+    void refetchFeed();
+  }, [refetchFeed]);
+  const statsCountLabel = useCallback(
+    (value: number | undefined, suffix: string) =>
+      value !== undefined
+        ? `${formatCount(value)} ${suffix}`
+        : loadingStats || statsError
+          ? `— ${suffix}`
+          : null,
+    [loadingStats, statsError],
+  );
   const displayHasNextPage = hasNextPage;
   const displayIsFetchingNextPage = isFetchingNextPage;
   const sortedDisplayPosts = useMemo(() => {
@@ -1416,21 +1579,15 @@ export function CommunityOverviewSurface({
         ? `${window.location.origin}${window.location.pathname}`
         : "";
 
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function"
-    ) {
-      void navigator
-        .share({ title: communityTitle, url: shareUrl })
-        .catch(() => undefined);
-      return;
-    }
-
-    if (typeof navigator !== "undefined" && navigator.clipboard && shareUrl) {
-      void navigator.clipboard
-        .writeText(shareUrl)
-        .then(() => toast.success("Link copiado"));
-    }
+    // SSOT shareLink: falha de share/clipboard avisa (nunca clique morto nem
+    // rejeição não tratada); sem share/clipboard, mostra o link p/ cópia manual.
+    void shareLink({
+      url: shareUrl,
+      title: communityTitle,
+      copiedMessage: "Link copiado",
+      errorMessage: "Não foi possível compartilhar a comunidade",
+      manualCopyMessage: "Copie o link da comunidade",
+    });
   }, [communityTitle]);
 
   const handleSharePost = useCallback(
@@ -1644,18 +1801,22 @@ export function CommunityOverviewSurface({
                                 : undefined
                             }
                           />
+                          {displayFeedError && !displayLoadingFeed ? (
+                            <div className="mt-3">
+                              <CommunityOverviewErrorState
+                                subject="as publicações"
+                                hasItems={displayPosts.length > 0}
+                                isRetrying={refetchingFeed}
+                                onRetry={displayRetryFeed}
+                              />
+                            </div>
+                          ) : null}
                           {displayLoadingFeed ? (
                             <div>
                               <PostCardSkeleton />
                               <PostCardSkeleton />
                             </div>
-                          ) : displayFeedError ? (
-                            <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-4 text-sm text-destructive">
-                              Erro ao carregar feed:{" "}
-                              {error?.message ??
-                                "tente novamente em instantes."}
-                            </p>
-                          ) : displayPosts.length === 0 ? (
+                          ) : displayPosts.length === 0 && displayFeedError ? null : displayPosts.length === 0 ? (
                             <p className="px-3 py-10 text-center text-base text-territory-muted">
                               {isFeedSearching
                                 ? `Nenhuma publicação encontrada para "${feedSearchText.trim()}" nas publicações já carregadas deste território.`
@@ -1697,6 +1858,9 @@ export function CommunityOverviewSurface({
                         className="border-0 p-0"
                         groups={displayGroups}
                         loading={displayLoadingGroups}
+                        error={displayGroupsError}
+                        isRetrying={displayRetryingGroups}
+                        onRetry={displayRetryGroups}
                         actionHref={communityUrls.groups}
                         groupHref={(group) =>
                           communityUrls.groupDetail(group.id)
@@ -1709,6 +1873,9 @@ export function CommunityOverviewSurface({
                         title="Conversas da comunidade"
                         posts={trendingDiscussions}
                         loading={displayLoadingFeed}
+                        error={displayFeedError}
+                        isRetrying={refetchingFeed}
+                        onRetry={displayRetryFeed}
                         onSelectPost={handleSelectDiscussionPost}
                       />
                     )}
@@ -1748,22 +1915,34 @@ export function CommunityOverviewSurface({
                         />
                       ))}
                     </div>
-                  ) : displayGroups.length > 0 ? (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {displayGroups.map((group) => (
-                        <GroupPreviewItem
-                          key={group.id}
-                          group={group}
-                          href={communityUrls.groupDetail(group.id)}
-                        />
-                      ))}
-                    </div>
                   ) : (
-                    <EmptyCommunityState
-                      icon={Users}
-                      title="Nenhum grupo ativo"
-                      description="Os primeiros grupos desta comunidade aparecerão aqui assim que forem publicados."
-                    />
+                    <>
+                      {displayGroupsError ? (
+                        <CommunityOverviewErrorState
+                          subject="os grupos"
+                          hasItems={displayGroups.length > 0}
+                          isRetrying={displayRetryingGroups}
+                          onRetry={displayRetryGroups}
+                        />
+                      ) : null}
+                      {displayGroups.length > 0 ? (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {displayGroups.map((group) => (
+                            <GroupPreviewItem
+                              key={group.id}
+                              group={group}
+                              href={communityUrls.groupDetail(group.id)}
+                            />
+                          ))}
+                        </div>
+                      ) : displayGroupsError ? null : (
+                        <EmptyCommunityState
+                          icon={Users}
+                          title="Nenhum grupo ativo"
+                          description="Os primeiros grupos desta comunidade aparecerão aqui assim que forem publicados."
+                        />
+                      )}
+                    </>
                   )}
                 </SurfacePanel>
               ))
@@ -1795,22 +1974,34 @@ export function CommunityOverviewSurface({
                           />
                         ))}
                       </div>
-                    ) : trendingDiscussions.length > 0 ? (
-                      <div className="space-y-3">
-                        {displayPosts.map((post) => (
-                          <DiscussionPreviewItem
-                            key={post.id}
-                            post={post}
-                            onSelectPost={handleSelectDiscussionPost}
-                          />
-                        ))}
-                      </div>
                     ) : (
-                      <EmptyCommunityState
-                        icon={MessageCircle}
-                        title="Nenhuma conversa publicada"
-                        description="As conversas públicas desta comunidade aparecerão aqui."
-                      />
+                      <>
+                        {displayFeedError ? (
+                          <CommunityOverviewErrorState
+                            subject="as conversas"
+                            hasItems={trendingDiscussions.length > 0}
+                            isRetrying={refetchingFeed}
+                            onRetry={displayRetryFeed}
+                          />
+                        ) : null}
+                        {trendingDiscussions.length > 0 ? (
+                          <div className="divide-y divide-territory-border">
+                            {displayPosts.map((post) => (
+                              <DiscussionPreviewItem
+                                key={post.id}
+                                post={post}
+                                onSelectPost={handleSelectDiscussionPost}
+                              />
+                            ))}
+                          </div>
+                        ) : displayFeedError ? null : (
+                          <EmptyCommunityState
+                            icon={MessageCircle}
+                            title="Nenhuma conversa publicada"
+                            description="As conversas públicas desta comunidade aparecerão aqui."
+                          />
+                        )}
+                      </>
                     )}
                   </SurfacePanel>
                 </div>
@@ -1820,10 +2011,14 @@ export function CommunityOverviewSurface({
                 icon={Building2}
                 title="Empresas da comunidade"
                 description="Negócios ativos e verificados que atendem este território."
-                countLabel={`${formatCount(stats?.businesses ?? displayBusinesses.length)} locais`}
+                countLabel={statsCountLabel(stats?.businesses, "locais") ?? `${formatCount(displayBusinesses.length)} locais`}
                 actionHref={moduleUrls.business}
                 actionLabel="Ver todas as empresas"
                 loading={displayLoadingBusinesses}
+                error={businessesError}
+                errorSubject="as empresas"
+                isRetrying={refetchingBusinesses}
+                onRetry={() => void refetchBusinesses()}
                 isEmpty={displayBusinesses.length === 0}
                 emptyMessage="Nenhuma empresa ativa cadastrada nesta comunidade."
               >
@@ -1840,10 +2035,14 @@ export function CommunityOverviewSurface({
                 icon={Wrench}
                 title="Serviços da comunidade"
                 description="Prestadores disponíveis para necessidades locais e recorrentes."
-                countLabel={`${formatCount(stats?.services ?? displayServices.length)} prestadores`}
+                countLabel={statsCountLabel(stats?.services, "prestadores") ?? `${formatCount(displayServices.length)} prestadores`}
                 actionHref={moduleUrls.services}
                 actionLabel="Ver todos os serviços"
                 loading={displayLoadingServices}
+                error={servicesError}
+                errorSubject="os serviços"
+                isRetrying={refetchingServices}
+                onRetry={() => void refetchServices()}
                 isEmpty={displayServices.length === 0}
                 emptyMessage="Nenhum prestador ativo encontrado nesta comunidade."
               >
@@ -1856,10 +2055,14 @@ export function CommunityOverviewSurface({
                 icon={Tag}
                 title="Classificados da comunidade"
                 description="Itens anunciados por pessoas e negócios deste território."
-                countLabel={`${formatCount(stats?.classifieds ?? displayClassifieds.length)} ativos`}
+                countLabel={statsCountLabel(stats?.classifieds, "ativos") ?? `${formatCount(displayClassifieds.length)} ativos`}
                 actionHref={moduleUrls.classifieds}
                 actionLabel="Ver todos os classificados"
                 loading={displayLoadingClassifieds}
+                error={classifiedsError}
+                errorSubject="os classificados"
+                isRetrying={refetchingClassifieds}
+                onRetry={() => void refetchClassifieds()}
                 isEmpty={displayClassifieds.length === 0}
                 emptyMessage="Nenhum classificado ativo encontrado nesta comunidade."
               >
@@ -1872,10 +2075,14 @@ export function CommunityOverviewSurface({
                 icon={UtensilsCrossed}
                 title="Gastronomia da comunidade"
                 description="Restaurantes, lanchonetes e sabores encontrados perto de você."
-                countLabel={`${formatCount(displayGastronomy.length)} lugares`}
+                countLabel={`${formatCount(displayGastronomy.length)} lugares em destaque`}
                 actionHref={moduleUrls.gastronomy}
                 actionLabel="Ver toda a gastronomia"
                 loading={displayLoadingGastronomy}
+                error={gastronomyError}
+                errorSubject="a gastronomia"
+                isRetrying={refetchingGastronomy}
+                onRetry={() => void refetchGastronomy()}
                 isEmpty={displayGastronomy.length === 0}
                 emptyMessage="Nenhum estabelecimento gastronômico encontrado nesta comunidade."
               >
@@ -1913,6 +2120,13 @@ export function CommunityOverviewSurface({
                   ))}
                 </div>
               </SurfacePanel>
+            ) : eventsError && communityEventsPreviewEnabled ? (
+              <CommunityOverviewErrorState
+                subject="os eventos"
+                hasItems={false}
+                isRetrying={refetchingEvents}
+                onRetry={() => void refetchEvents()}
+              />
             ) : null}
 
             {displayGroups.length > 0 ? (

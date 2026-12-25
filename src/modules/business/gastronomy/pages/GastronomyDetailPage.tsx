@@ -76,9 +76,13 @@ function GastronomyDetailLivePage({
     null;
   const gastronomyHomeUrl = GastronomyUrlService.getHomeUrl();
   const openingStatus = useGastronomyOpeningStatus(business);
-  const { isFavorited, toggleFavorite } = useFavoritesManager(
-    business?.business_data_id,
-  );
+  const {
+    isFavorited,
+    isFavoriteStateError,
+    isFavoriteStateLoading,
+    refetchFavoriteState,
+    toggleFavorite,
+  } = useFavoritesManager(business?.business_data_id);
 
   const menuView = useGastronomyDetailMenu(menu);
 
@@ -175,6 +179,9 @@ function GastronomyDetailLivePage({
           }
           cuisineLabel={getCuisineLabel(profile.cuisine_type)}
           isFavorited={isFavorited}
+          isFavoriteStateError={isFavoriteStateError}
+          isFavoriteStateLoading={isFavoriteStateLoading}
+          onRetryFavoriteState={() => void refetchFavoriteState()}
           onToggleFavorite={toggleFavorite}
           onShare={handleShare}
           onBack={() => navigate(-1)}

@@ -7,7 +7,8 @@
 
 import { useDeliverySummary } from '../../hooks';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card';
-import { MapPin, TrendingUp, Clock } from 'lucide-react';
+import { AlertCircle, MapPin, TrendingUp, Clock } from 'lucide-react';
+import { Button } from '@/shared/components/ui/button';
 import { formatBrl } from '../../utils/currency';
 
 interface DeliverySummaryWidgetProps {
@@ -18,6 +19,8 @@ export function DeliverySummaryWidget({ businessId }: DeliverySummaryWidgetProps
   const {
     summary,
     isLoading,
+    isError,
+    refetch,
     totalAreas,
     totalNeighborhoods,
     activeAreas,
@@ -31,6 +34,32 @@ export function DeliverySummaryWidget({ businessId }: DeliverySummaryWidgetProps
       <Card>
         <CardContent className="py-8">
           <p className="text-center text-muted-foreground">Carregando resumo...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Erro de leitura != nenhuma área: sem isto o resumo afirmava
+  // "Nenhuma área configurada ainda" com o backend fora do ar.
+  if (isError) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5" />
+            Áreas de Entrega
+          </CardTitle>
+          <CardDescription>
+            Não foi possível carregar o resumo das áreas de entrega
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="text-center py-4 space-y-4">
+          <p className="text-sm text-muted-foreground" role="alert">
+            Isso não significa que não existam áreas configuradas.
+          </p>
+          <Button variant="outline" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
         </CardContent>
       </Card>
     );

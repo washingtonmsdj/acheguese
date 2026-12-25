@@ -66,6 +66,8 @@ interface CommunityModalsProps {
   postId: string | null;
   postData: CommunityPostView | null;
   isLoadingPost: boolean;
+  isPostError?: boolean;
+  onRetryPost?: () => void;
   profileId?: string;
   onCloseModal: () => void;
   onClosePostDetail: () => void;
@@ -153,6 +155,8 @@ export function CommunityModals({
   postId,
   postData,
   isLoadingPost,
+  isPostError,
+  onRetryPost,
   profileId,
   onCloseModal,
   onClosePostDetail,
@@ -188,6 +192,37 @@ export function CommunityModals({
             commentBlockedMessage={commentBlockedMessage}
           />
         </Suspense>
+      ) : null}
+
+      {postId && isPostError && !detailPostData && !isLoadingPost ? (
+        <div
+          role="alertdialog"
+          aria-label="Erro ao carregar publicação"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-sm rounded-lg bg-background p-6 text-center shadow-lg">
+            <p className="font-medium">Não foi possível carregar a publicação.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Isso não significa que ela não exista. Tente novamente.
+            </p>
+            <div className="mt-4 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={onRetryPost}
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+              >
+                Tentar novamente
+              </button>
+              <button
+                type="button"
+                onClick={onClosePostDetail}
+                className="rounded-md border px-4 py-2 text-sm font-medium"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {postId && detailPostData && !isLoadingPost ? (

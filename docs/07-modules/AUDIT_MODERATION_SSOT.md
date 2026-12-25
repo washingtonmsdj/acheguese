@@ -25,7 +25,7 @@ uma tabela universal de reports nem um log universal de auditoria.
 | --- | --- |
 | Protocolo/taxonomia de reason options | `src/core/moderation/reportReasons.ts` |
 | Dialog generico de motivo de denuncia | `src/shared/components/moderation/ReportReasonDialog.tsx` |
-| Escrita de reports da Comunidade | `src/core/community/moderation/CommunityReportService.ts` |
+| Escrita de reports da Comunidade | `src/core/moderation/services/CommunityReportService.ts` |
 | Review da fila de conteudo comunitario | `src/core/community/moderation/CommunityContentModerationService.ts` + comando server-owned |
 | Warnings/suspensoes comunitarias | comando server-owned `apply_community_user_moderation_action` |
 | Projecao federada read-only | `src/core/moderation/services/FederatedModerationQueueService.ts` |
@@ -44,8 +44,8 @@ como bridge de compatibilidade, mas a implementacao React nao pode voltar a
 `src/core/trust/components`.
 
 O path historico
-`src/core/moderation/components/ReportReasonDialog.tsx` permanece somente como
-bridge one-way para o owner em `shared`; ele nao pode conter implementacao React.
+`src/core/moderation/components/ReportReasonDialog.tsx` foi removido (onda
+289B, legados lote 9); o owner unico e `shared`.
 
 `community_reports` e o unico agregado de denuncia para conteudo comunitario.
 Seus alvos canonicos sao `post`, `comment`, `profile`, `lost_found_post`,

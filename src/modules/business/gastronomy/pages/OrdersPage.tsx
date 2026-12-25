@@ -6,12 +6,17 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBusinessDashboardContext } from '@/modules/business/dashboard/businessDashboardContext';
 import { Helmet } from 'react-helmet-async';
-import { Package, RefreshCw, Search, Users } from 'lucide-react';
+import { AlertTriangle, Package, RefreshCw, Search, Users } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from '@/shared/utils/dateLocale';
 import { useOrders } from '../hooks';
 import { OrderCard } from '../components/orders/OrderCard';
 import { OrderStatsWidget } from '../components/orders/OrderStatsWidget';
+import { buildCustomerOrderHistory } from '../components/orders/customerOrderHistory';
+import {
+  matchesOrderPaymentFilter,
+  type OrderPaymentFilter,
+} from '../components/orders/orderPaymentFilter';
 import { Button } from '@/shared/components/ui/button';
 import { Skeleton } from '@/shared/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
@@ -33,54 +38,18 @@ export default function OrdersPage() {
   const { businessId, businessDataId } = useBusinessDashboardContext();
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState<'all' | 'pending_payment' | 'paid'>('all');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<OrderPaymentFilter>('all');
   const [customerQuery, setCustomerQuery] = useState('');
 
-  const { orders, isLoading, refetch, isRealtimeConnected, lastRealtimeEventAt } = useOrders(
+  const { orders, isLoading, error, refetch, isRealtimeConnected, lastRealtimeEventAt } = useOrders(
     businessDataId,
     statusFilter !== 'all' ? { status: statusFilter } : undefined,
   );
 
-  const customerRows = useMemo(() => {
-    if (!orders?.length) return [];
-
-    const byCustomer = new Map<
-      string,
-      {
-        key: string;
-        name: string;
-        phone: string;
-        totalOrders: number;
-        totalSpent: number;
-        lastOrderAt: string;
-      }
-    >();
-
-    orders.forEach((order) => {
-      const identity = `${order.customer_name || 'Cliente não informado'}:${order.customer_phone || 'sem-telefone'}`;
-      const existing = byCustomer.get(identity);
-
-      if (existing) {
-        existing.totalOrders += 1;
-        existing.totalSpent += order.total;
-        if (new Date(order.created_at) > new Date(existing.lastOrderAt)) {
-          existing.lastOrderAt = order.created_at;
-        }
-        return;
-      }
-
-      byCustomer.set(identity, {
-        key: identity,
-        name: order.customer_name || 'Cliente não informado',
-        phone: order.customer_phone || 'Não informado',
-        totalOrders: 1,
-        totalSpent: order.total,
-        lastOrderAt: order.created_at,
-      });
-    });
-
-    return Array.from(byCustomer.values()).sort((a, b) => b.totalOrders - a.totalOrders);
-  }, [orders]);
+  const customerRows = useMemo(
+    () => buildCustomerOrderHistory(orders ?? []),
+    [orders],
+  );
 
   const filteredCustomerRows = useMemo(() => {
     const query = customerQuery.trim().toLowerCase();
@@ -95,8 +64,9 @@ export default function OrdersPage() {
 
   const visibleOrders = useMemo(() => {
     if (!orders?.length) return [];
-    if (paymentStatusFilter === 'all') return orders;
-    return orders.filter((order) => order.payment_status === paymentStatusFilter);
+    return orders.filter((order) =>
+      matchesOrderPaymentFilter(order, paymentStatusFilter),
+    );
   }, [orders, paymentStatusFilter]);
 
   const handleViewDetails = (order: Order) => {
@@ -155,6 +125,27 @@ export default function OrdersPage() {
 
         <OrderStatsWidget businessId={businessDataId} />
 
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="flex items-start gap-2 text-sm text-destructive">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Não foi possível carregar os pedidos agora.
+                {orders?.length
+                  ? ' A lista abaixo pode estar desatualizada.'
+                  : ' Isso não significa que não há pedidos — tente novamente.'}
+              </span>
+            </p>
+            <Button variant="outline" onClick={() => refetch()} className="min-h-11 shrink-0">
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -203,7 +194,9 @@ export default function OrdersPage() {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Nenhum cliente encontrado com esse filtro.
+                {error && !orders?.length
+                  ? 'Histórico de clientes indisponível enquanto os pedidos não carregam.'
+                  : 'Nenhum cliente encontrado com esse filtro.'}
               </p>
             )}
           </CardContent>
@@ -231,7 +224,7 @@ export default function OrdersPage() {
           </Select>
           <Select
             value={paymentStatusFilter}
-            onValueChange={(value) => setPaymentStatusFilter(value as 'all' | 'pending_payment' | 'paid')}
+            onValueChange={(value) => setPaymentStatusFilter(value as OrderPaymentFilter)}
           >
             <SelectTrigger className="h-11 w-full sm:max-w-xs" aria-label="Filtrar pedidos por status de pagamento">
               <SelectValue placeholder="Filtrar por pagamento" />
@@ -264,7 +257,7 @@ export default function OrdersPage() {
               </div>
             ))}
           </div>
-        ) : visibleOrders.length > 0 ? (
+        ) : error && !orders?.length ? null : visibleOrders.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2">
             {visibleOrders.map((order) => (
               <OrderCard

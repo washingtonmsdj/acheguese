@@ -25,7 +25,7 @@ vi.mock("@/integrations/supabase", () => ({
   supabase: {
     from: () => {
       const chain: Record<string, unknown> = {};
-      for (const m of ["select", "order", "eq", "in", "not"]) {
+      for (const m of ["select", "order", "eq", "in", "not", "is", "gte", "lte"]) {
         chain[m] = () => chain;
       }
       chain.limit = () =>
@@ -115,8 +115,9 @@ describe("declaração do autor — desconhecido é null, nunca fabricado (onda 
     state.rows = [row({ status: "encerrado" })];
     const [alert] = await communityAlertService.getAlertsByProfile("p1");
     expect(alert.seen_personally).toBeNull();
-    expect(alert.is_happening_now).toBeNull();
-    expect(alert.still_risky).toBeNull();
+    // Encerrado prova false (onda 316), não desconhecido.
+    expect(alert.is_happening_now).toBe(false);
+    expect(alert.still_risky).toBe(false);
   });
 
   it("card com declaração desconhecida não afirma indireto nem encerrado", () => {

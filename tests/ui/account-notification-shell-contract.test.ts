@@ -19,7 +19,7 @@ describe("account notification concept shell", () => {
 
   it("keeps canonical preference reads and writes while polishing presentation", () => {
     expect(source).toContain("NotificationPreferencesService.get()");
-    expect(source).toContain("NotificationPreferencesService.patchAll(prefs)");
+    expect(source).toContain("NotificationPreferencesService.patchAll(input.prefs)");
     expect(source).toContain("Neste dispositivo");
     expect(source).toContain("Permissão e inscrição deste navegador.");
     expect(source).toContain("Preferência de push da conta");

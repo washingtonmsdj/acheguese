@@ -16,8 +16,8 @@ describe("paused Edge runtime rollout", () => {
     // Billing surface now resolves through the lifecycle registry, where
     // the module is paused and any non-active status fails closed.
     expect(launchScope).toContain('billing: isProductModuleEnabled("billing")');
-    const productModules = read("src/app/config/productModuleRegistry.ts");
-    const lifecycle = read("src/app/config/lifecycleRegistry.ts");
+    const productModules = read("src/shared/config/productModuleRegistry.ts");
+    const lifecycle = read("src/shared/config/lifecycleRegistry.ts");
     expect(productModules).toContain('billing: { status: "paused" }');
     expect(lifecycle).toContain('if (config.status !== "active") return false;');
     expect(productionEnv).toMatch(
@@ -37,13 +37,13 @@ describe("paused Edge runtime rollout", () => {
     expect(stripeMutation).toBeGreaterThan(gate);
   });
 
-  it("keeps Virtual Try-On fail-closed on both UI and Edge runtime", () => {
+  it("keeps Virtual Try-On fail-closed on the Edge runtime", () => {
     const productionEnv = read(".env.production");
     const tryOn = read("supabase/functions/tryon-generate/index.ts");
 
-    expect(productionEnv).toMatch(
-      /^VITE_FEATURE_AI_VIRTUAL_TRYON=false$/m,
-    );
+    // No client feature-flag registry exists anymore: the Edge rollout gate
+    // is the single fail-closed source for Virtual Try-On.
+    expect(productionEnv).not.toMatch(/^VITE_FEATURE_AI_VIRTUAL_TRYON=/m);
     expect(productionEnv).toMatch(/^TRYON_ROLLOUT_ENABLED=false$/m);
     expect(tryOn).toContain('Deno.env.get("TRYON_ROLLOUT_ENABLED")');
     expect(tryOn).toContain("if (!TRYON_ROLLOUT_ENABLED)");

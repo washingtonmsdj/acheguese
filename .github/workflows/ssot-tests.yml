@@ -30,6 +30,7 @@ jobs:
   phase-core-gate:
     name: Phase Core Gate (SSOT)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v6
@@ -53,6 +54,7 @@ jobs:
   runtime-tests:
     name: Runtime Tests (Vitest)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v6
@@ -90,6 +92,7 @@ jobs:
   e2e-tests:
     name: E2E Tests (fixture-backed, remote-only)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       CI: true
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:8099
@@ -189,6 +192,7 @@ jobs:
       group: acheguese-authenticated-e2e-fixture
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       CI: true
       PLAYWRIGHT_BASE_URL: https://acheguese.com.br
@@ -314,6 +318,7 @@ jobs:
   regression-check:
     name: Regression Check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [runtime-tests, e2e-tests]
 
     steps:
@@ -362,6 +367,7 @@ jobs:
   status-check:
     name: All Tests Passed
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs:
       [
         phase-core-gate,

@@ -15,6 +15,10 @@ import { SessionService } from '@/core/session/services/SessionService';
 import { SessionState } from '@/core/session/state/SessionState';
 import { ProfileRpcService } from '../ProfileRpcService';
 import {
+  isEffectivelyPublicProfile,
+  resolvePublicLocationVisibility,
+} from '../../utils/profileVisibility';
+import {
   getBusinessProfileExtension,
   updateBusinessProfileExtension,
 } from "@/core/business/services/business.profile-extension";
@@ -64,13 +68,13 @@ export class MultiProfileService {
       main_territory_location_id: profile.main_territory_location_id ?? undefined,
       street: profile.street ?? '',
       state: profile.state ?? '',
-      public_location_visibility: profile.public_location_visibility ?? 'city_only',
-      is_public: profile.is_public,
-      show_contact_email: profile.show_contact_email,
-      show_phone: profile.show_phone,
-      show_linked_profiles: profile.show_linked_profiles,
-      show_business_links: profile.show_business_links,
-      show_professional_links: profile.show_professional_links,
+      // Fail-closed: sem escolha explícita a localização fica oculta;
+      // salvar outro campo nunca publica cidade por padrão. show_* não
+      // têm leitor público e não são mais escritos pelo cliente.
+      public_location_visibility: resolvePublicLocationVisibility(
+        profile.public_location_visibility,
+      ),
+      is_public: isEffectivelyPublicProfile(profile.is_public),
     };
   }
 
@@ -178,34 +182,29 @@ export class MultiProfileService {
    * Listar perfis do usuário autenticado (via RLS)
    */
   static async getMyProfiles(userId?: string): Promise<Profile[]> {
-    try {
-      const cachedUser = SessionState.getState().user;
-      const resolvedUserId =
-        userId ??
-        cachedUser?.id ??
-        (await SessionService.getCurrentUser())?.id;
-      if (!resolvedUserId) return [];
+    // `[]` só para deslogado confirmado; falha de sessão/leitura propaga
+    // (erro ≠ vazio), senão a Conta exibe "sem perfis" em indisponibilidade.
+    const cachedUser = SessionState.getState().user;
+    const resolvedUserId =
+      userId ??
+      cachedUser?.id ??
+      (await SessionService.getCurrentUser())?.id;
+    if (!resolvedUserId) return [];
 
-      return MultiProfileRuntimeService.getMyProfiles(resolvedUserId);
-    } catch (error: unknown) {
-      logger.error('Error fetching my profiles:', error);
-      return [];
-    }
+    return MultiProfileRuntimeService.getMyProfiles(resolvedUserId);
   }
 
   /**
    * Buscar perfil por ID (via RLS)
    */
   static async getProfileById(profileId: string): Promise<Profile | null> {
-    try {
-      const profiles = await ProfileRpcService.getAccessibleProfiles<Profile[]>({
-        profileIds: [profileId],
-      });
-      return profiles[0] ?? null;
-    } catch (error: unknown) {
-      logger.error('Error fetching profile by id:', error);
-      return null;
-    }
+    // Falha de leitura propaga: `null` só para ausência/sem acesso.
+    // Engolir o erro fazia o editor hidratar do snapshot resumido da
+    // sessão e o salvar apagar bio/contato/localização com sucesso.
+    const profiles = await ProfileRpcService.getAccessibleProfiles<Profile[]>({
+      profileIds: [profileId],
+    });
+    return profiles[0] ?? null;
   }
 
   /**
@@ -303,9 +302,20 @@ export class MultiProfileService {
         throw new Error(result.error || 'Profile broker rejected update');
       }
 
-      const refreshed = await this.getProfileById(profileId);
+      // O broker já aplicou: recarga falha/ausente é sucesso parcial
+      // declarado, não falha genérica que convida a salvar de novo.
+      let refreshed: Profile | null;
+      try {
+        refreshed = await this.getProfileById(profileId);
+      } catch {
+        refreshed = null;
+      }
       if (!refreshed) {
-        throw new Error('Updated profile could not be reloaded');
+        return {
+          success: false,
+          error:
+            'Perfil salvo, mas não foi possível recarregar os dados. Recarregue a página antes de editar novamente.',
+        };
       }
 
       return {
@@ -375,11 +385,11 @@ export class MultiProfileService {
 
       // Sempre hidrata o editor com o registro canônico completo da tabela profiles.
       // O snapshot de `availableProfiles` pode ser resumido e omitir campos opcionais
-      // (ex.: bio, contato, localização), causando formulário "vazio" ao reabrir.
-      const profileFromDb = await this.getProfileById(profileId);
-      const profile =
-        profileFromDb ||
-        availableProfiles.find((candidate) => candidate.id === profileId);
+      // (ex.: bio, contato, localização): usá-lo como fallback transformava
+      // esses campos em "" no formulário e o salvar os apagava no servidor.
+      // `availableProfiles` serve só à checagem de ownership acima; erro de
+      // leitura propaga (estado de erro do editor) e ausência é NOT_FOUND.
+      const profile = await this.getProfileById(profileId);
 
       if (!profile) {
         return {
@@ -425,6 +435,24 @@ export class MultiProfileService {
     input: SaveProfileEditorInput,
   ): Promise<ServiceResponse<Profile>> {
     try {
+      const normalizedUsername = input.username?.trim();
+      const originalUsername = input.originalUsername?.trim();
+
+      // Apagar o username não é uma operação suportada: sem esta rejeição o
+      // save retornava sucesso mantendo o handle antigo (sucesso falso).
+      // Rejeitar antes de persistir base/extensão evita salvamento parcial.
+      if (
+        input.profile.profile_type === 'personal' &&
+        originalUsername &&
+        !normalizedUsername
+      ) {
+        return {
+          success: false,
+          error:
+            'O nome de usuário não pode ficar vazio. Informe um nome de usuário para salvar.',
+        };
+      }
+
       const baseResult = await this.updateProfile(input.profile.id, input.baseForm);
       if (!baseResult.success || !baseResult.data) {
         return {
@@ -446,8 +474,6 @@ export class MultiProfileService {
         };
       }
 
-      const normalizedUsername = input.username?.trim();
-      const originalUsername = input.originalUsername?.trim();
       const shouldUpdateHandle =
         input.profile.profile_type === 'personal' &&
         normalizedUsername &&
@@ -458,9 +484,11 @@ export class MultiProfileService {
         if (!handleResult.success) {
           return {
             success: false,
-            error:
-              handleResult.error ||
-              'Profile saved, but failed to update public username',
+            // Base/extensão já persistiram: declarar o sucesso parcial em
+            // vez de sugerir que nada foi salvo.
+            error: handleResult.error
+              ? `Perfil salvo, mas o nome de usuário não foi atualizado: ${handleResult.error}`
+              : 'Perfil salvo, mas não foi possível atualizar o nome de usuário.',
           };
         }
       }

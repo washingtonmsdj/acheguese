@@ -42,9 +42,14 @@ describe("auth journey territory visual SSOT", () => {
   it("preserves the real auth and account contracts while changing presentation", () => {
     expect(read(FILES[0])).toContain("resendConfirmationEmail");
     expect(read(FILES[0])).toContain("AuthTurnstileGate");
-    expect(read(FILES[1])).toContain("PrivacySettingsService.recordConsent");
+    expect(read(FILES[1])).toContain("PrivacyRpcService.recordConsent");
     expect(read(FILES[1])).toContain("TERMS_OF_SERVICE_VERSION");
-    expect(read(FILES[2])).toContain("profileService.getRequiredActiveProfile");
+    // Primeiro acesso resolve o perfil pessoal do dono da sessao com prova
+    // de propriedade, nao o perfil ativo generico.
+    expect(read(FILES[2])).toContain(
+      'profileService.getProfileByType(ownerUserId, "personal")',
+    );
+    expect(read(FILES[2])).toContain("result.user_id !== ownerUserId");
     expect(read(FILES[2])).toContain("profileService.updateProfile");
     expect(read(FILES[3])).toContain("AuthService.updateRecoveredPassword");
     expect(read(FILES[3])).toContain("checkPasswordCompromise");

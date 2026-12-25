@@ -18,30 +18,82 @@ import { fileURLToPath } from "node:url";
 // - `sourcemap: true` ainda deixava `//# sourceMappingURL=` nos chunks,
 //   apontando para o mapa apagado; vite.config.ts usa "hidden".
 //
+// Onda 304B: nome/extensao nao provam ausencia. Um mapa renomeado para
+// nome da allowlist do dist (`assets/x-abc.js`, `manifest.json`) passava
+// neste gate (so `.map` e `sourceMappingURL` em .js/.css eram olhados) e
+// no validate-dist-public-artifacts (nome permitido), servindo o
+// sourcesContent inteiro. Idem `sourceMappingURL` inline no index.html e
+// mapa alcancavel so por diretorio symlinkado (nunca descido). A
+// deteccao passa a ser por conteudo, em todo arquivo do dist: assinatura
+// JSON de sourcemap v3 (chaves citadas, inclusive escapadas dentro de
+// string) e referencia `sourceMappingURL=` em qualquer arquivo. Dist
+// vazio reprova: erro nao e vazio limpo.
+//
 // Este gate roda depois do build no runner de producao
 // (run-vercel-production-build.mjs) e reprova o deploy se qualquer mapa
 // ou referencia a mapa restar em qualquer ponto do dist.
 
 const SOURCE_MAPPING_URL = /sourceMappingURL\s*=/;
-const SCANNED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".css"]);
+// Assinatura de sourcemap v3 serializado (JSON, possivelmente escapado
+// dentro de uma string JS/HTML): chaves citadas sao o que distingue o
+// mapa de um objeto JS comum `{ version: 3, sources: [...] }`.
+const MAP_VERSION = /\\?"version\\?"\s*:\s*3\b/;
+const MAP_SOURCES = /\\?"sources\\?"\s*:/;
+const MAP_BODY = /\\?"(?:sourcesContent|mappings)\\?"\s*:/;
 
-function walkFiles(dir, baseDir, failures) {
+function isSourcemapContent(text) {
+  return MAP_VERSION.test(text) && MAP_SOURCES.test(text) && MAP_BODY.test(text);
+}
+
+function walkFiles(dir, baseDir, failures, visitedDirs) {
+  let realDir;
+  try {
+    realDir = fs.realpathSync(dir);
+  } catch {
+    failures.push(
+      `diretorio nao legivel no dist: ${path.relative(baseDir, dir).replaceAll("\\", "/") || "."}`,
+    );
+    return [];
+  }
+  if (visitedDirs.has(realDir)) {
+    failures.push(
+      `ciclo de symlink no dist: ${path.relative(baseDir, dir).replaceAll("\\", "/") || "."}`,
+    );
+    return [];
+  }
+  visitedDirs.add(realDir);
+
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
-    failures.push(`diretorio nao legivel no dist: ${path.relative(baseDir, dir).replaceAll("\\", "/") || "."}`);
+    failures.push(
+      `diretorio nao legivel no dist: ${path.relative(baseDir, dir).replaceAll("\\", "/") || "."}`,
+    );
     return [];
   }
 
   const files = [];
   for (const entry of entries) {
     const entryPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...walkFiles(entryPath, baseDir, failures));
-    } else if (entry.isFile() || entry.isSymbolicLink()) {
-      // Symlink conta como arquivo servivel: seguir e conferir o alvo.
+    const relativePath = path
+      .relative(baseDir, entryPath)
+      .replaceAll("\\", "/");
+    let stat;
+    try {
+      // stat (nao lstat): symlink conta pelo alvo, que e o que seria
+      // servido; symlink quebrado nao prova ausencia e reprova.
+      stat = fs.statSync(entryPath);
+    } catch {
+      failures.push(`arquivo nao legivel no dist: ${relativePath}`);
+      continue;
+    }
+    if (stat.isDirectory()) {
+      files.push(...walkFiles(entryPath, baseDir, failures, visitedDirs));
+    } else if (stat.isFile()) {
       files.push(entryPath);
+    } else {
+      failures.push(`entrada nao regular no dist: ${relativePath}`);
     }
   }
   return files;
@@ -50,11 +102,22 @@ function walkFiles(dir, baseDir, failures) {
 export function validateNoExposedSourcemaps(distDir) {
   const failures = [];
 
-  if (!fs.existsSync(distDir) || !fs.statSync(distDir).isDirectory()) {
+  let distStat;
+  try {
+    distStat = fs.statSync(distDir);
+  } catch {
+    return { failures: [`dist nao encontrado: ${distDir}`] };
+  }
+  if (!distStat.isDirectory()) {
     return { failures: [`dist nao encontrado: ${distDir}`] };
   }
 
-  for (const filePath of walkFiles(distDir, distDir, failures)) {
+  const files = walkFiles(distDir, distDir, failures, new Set());
+  if (files.length === 0 && failures.length === 0) {
+    failures.push(`dist vazio, build incompleto: ${distDir}`);
+  }
+
+  for (const filePath of files) {
     const relativePath = path
       .relative(distDir, filePath)
       .replaceAll("\\", "/");
@@ -65,19 +128,24 @@ export function validateNoExposedSourcemaps(distDir) {
       continue;
     }
 
-    if (SCANNED_EXTENSIONS.has(extension)) {
-      let content;
-      try {
-        content = fs.readFileSync(filePath, "utf8");
-      } catch {
-        failures.push(`arquivo nao legivel no dist: ${relativePath}`);
-        continue;
-      }
-      if (SOURCE_MAPPING_URL.test(content)) {
-        failures.push(
-          `referencia sourceMappingURL em arquivo publicavel: ${relativePath}`,
-        );
-      }
+    let content;
+    try {
+      // latin1 preserva os bytes ASCII das assinaturas em qualquer
+      // arquivo (html/json/txt/svg/binario), sem falhar em UTF-8 invalido.
+      content = fs.readFileSync(filePath, "latin1");
+    } catch {
+      failures.push(`arquivo nao legivel no dist: ${relativePath}`);
+      continue;
+    }
+    if (isSourcemapContent(content)) {
+      failures.push(
+        `conteudo de sourcemap publicavel no dist: ${relativePath}`,
+      );
+    }
+    if (SOURCE_MAPPING_URL.test(content)) {
+      failures.push(
+        `referencia sourceMappingURL em arquivo publicavel: ${relativePath}`,
+      );
     }
   }
 

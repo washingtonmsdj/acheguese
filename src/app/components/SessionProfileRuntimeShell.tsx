@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { AppRoutes } from "@/app/routes/AppRoutes";
+import { MfaChallengeGate } from "@/core/auth/components/MfaChallengeGate";
 import { AUTH_PATHS, buildLoginPath } from "@/core/auth/constants/authFlow";
 import {
   isPublicRuntimeRoute,
@@ -85,7 +86,11 @@ function SessionAwareRuntimeBranch() {
 export default function SessionProfileRuntimeShell() {
   return (
     <SessionProvider>
-      <SessionAwareRuntimeBranch />
+      {/* Desafio MFA antes de qualquer rota: sessão AAL1 com fator
+          verificado não alcança login, onboarding nem o app sem o TOTP. */}
+      <MfaChallengeGate>
+        <SessionAwareRuntimeBranch />
+      </MfaChallengeGate>
     </SessionProvider>
   );
 }

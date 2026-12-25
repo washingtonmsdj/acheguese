@@ -112,8 +112,12 @@ export function ModuleProfileGate({
             <button
               key={p.id}
               onClick={async () => {
-                await selectProfile(p.id);
-                toast.success(`Operando como ${p.display_name}`);
+                const changed = await selectProfile(p.id);
+                if (changed) {
+                  toast.success(`Operando como ${p.display_name}`);
+                } else {
+                  toast.error('Não foi possível trocar o perfil ativo agora.');
+                }
               }}
               className="flex items-center gap-3 w-full px-4 py-3 rounded-xl border border-border hover:bg-muted/40 transition-all text-left"
             >

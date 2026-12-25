@@ -12,9 +12,11 @@ export interface CommunityPollView {
   question: string;
   options: CommunityPollOptionView[];
   total_votes: number;
-  expires_at?: string;
+  expires_at?: string | null;
   user_voted?: boolean;
   user_vote_option_id?: string;
+  allow_multiple_choice: boolean;
+  allow_comments: boolean;
 }
 
 /**

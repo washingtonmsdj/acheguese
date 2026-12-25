@@ -750,3 +750,43 @@
     color: HighlightText;
   }
 }
+
+/* ── Avisos do mapa ── */
+.map-focus-link-error,
+.map-layer-notice,
+.map-territory-boundary-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  background: hsl(var(--territory-raised));
+  color: hsl(var(--territory-ink));
+  line-height: 1.45;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+.map-territory-boundary-notice {
+  position: absolute;
+  z-index: 5;
+  top: 4.25rem;
+  left: 1rem;
+  max-width: min(calc(100% - 2rem), 26rem);
+  margin: 0;
+  background: hsl(var(--territory-surface));
+  box-shadow: 0 0.25rem 1.125rem hsl(var(--territory-ink) / 0.14);
+}
+:is(.map-layer-notice, .map-territory-boundary-notice) button {
+  min-height: 2.75rem;
+  flex: none;
+  color: hsl(var(--territory-brand));
+  font-weight: 600;
+}
+:is(.map-layer-notice, .map-territory-boundary-notice) button:disabled {
+  opacity: 0.6;
+}
+@media (max-width: 767px) {
+  .map-territory-boundary-notice {
+    top: 11rem;
+  }
+}

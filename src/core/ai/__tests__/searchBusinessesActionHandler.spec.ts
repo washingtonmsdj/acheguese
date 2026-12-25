@@ -9,13 +9,22 @@ const mocks = vi.hoisted(() => ({
   searchHybrid: vi.fn(),
 }));
 
-vi.mock("@/core/business", () => ({
+vi.mock("@/core/business/services/BusinessService", () => ({
   BusinessService: {
     getBusinessesList: mocks.getBusinessesList,
     getBusinessesByIds: mocks.getBusinessesByIds,
   },
+}));
+
+vi.mock("@/core/business/services/BusinessUrlService", () => ({
   BusinessUrlService: {
     getCanonicalUrl: mocks.getCanonicalUrl,
+  },
+}));
+
+vi.mock("@/core/business/BusinessHoursService", () => ({
+  BusinessHoursService: {
+    listTemporarilyClosedBusinessIds: vi.fn(),
   },
 }));
 
@@ -49,8 +58,10 @@ describe("SearchBusinessesActionHandler", () => {
     });
 
     const handler = new SearchBusinessesActionHandler();
-    await handler.execute(baseIntent, {
-      locationId: "loc-1",
+    await handler.execute(
+      { ...baseIntent, filters: { ...baseIntent.filters, radiusKm: undefined } },
+      {
+        locationId: "loc-1",
       territoryFilter: { scope: "location", location_id: "loc-1" },
     });
 
@@ -64,8 +75,10 @@ describe("SearchBusinessesActionHandler", () => {
     });
 
     const handler = new SearchBusinessesActionHandler();
-    await handler.execute(baseIntent, {
-      locationId: "loc-bairro-123",
+    await handler.execute(
+      { ...baseIntent, filters: { ...baseIntent.filters, radiusKm: undefined } },
+      {
+        locationId: "loc-bairro-123",
       territoryFilter: { scope: "location", location_id: "loc-bairro-123" },
     });
 
@@ -106,6 +119,7 @@ describe("SearchBusinessesActionHandler", () => {
         locationIds: ["loc-pituba"],
       }),
     );
-    expect(items.length).toBe(1);
+    expect(items.items.length).toBe(1);
+    expect(items.truncated).toBe(false);
   });
 });

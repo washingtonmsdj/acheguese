@@ -74,6 +74,92 @@ export interface RecordCaptureResult {
   verdict: ProvenanceVerdict;
 }
 
+export interface MenuReadinessPage {
+  /** Primeiras `limit` entradas na ordem do gate (prontas primeiro). */
+  entries: MenuReadinessEntry[];
+  /** Restaurantes com cardapio ativo no total, nao so os exibidos. */
+  total: number;
+  /** Quantos do total ja fecham o gate. */
+  readyCount: number;
+}
+
+const READINESS_PAGE_SIZE = 1000;
+const READINESS_IN_CHUNK = 200;
+
+type ReadinessPageResult = { data: unknown; error: unknown };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function requireString(row: Record<string, unknown>, field: string): string {
+  const value = row[field];
+  if (typeof value !== "string" || !value) {
+    throw new Error(`Linha malformada no gate de cardapio: ${field}.`);
+  }
+  return value;
+}
+
+function optionalString(
+  row: Record<string, unknown>,
+  field: string,
+): string | null {
+  const value = row[field];
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") {
+    throw new Error(`Linha malformada no gate de cardapio: ${field}.`);
+  }
+  return value;
+}
+
+/**
+ * Leitura exaustiva anti-teto-1000: pagina com range ate vir pagina
+ * curta. Erro ou payload malformado em qualquer pagina sobe — nunca
+ * devolve parcial fingindo inventario inteiro.
+ */
+async function fetchAllReadinessRows(
+  fetchPage: (from: number, to: number) => PromiseLike<ReadinessPageResult>,
+): Promise<Record<string, unknown>[]> {
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += READINESS_PAGE_SIZE) {
+    const { data, error } = await fetchPage(
+      from,
+      from + READINESS_PAGE_SIZE - 1,
+    );
+    if (error) throw error;
+    if (!Array.isArray(data)) {
+      throw new Error("Resposta malformada no gate de cardapio.");
+    }
+    for (const row of data) {
+      if (!isRecord(row)) {
+        throw new Error("Linha malformada no gate de cardapio.");
+      }
+      rows.push(row);
+    }
+    if (data.length < READINESS_PAGE_SIZE) return rows;
+  }
+}
+
+async function fetchAllReadinessRowsByIds(
+  ids: readonly string[],
+  fetchChunkPage: (
+    chunk: string[],
+    from: number,
+    to: number,
+  ) => PromiseLike<ReadinessPageResult>,
+): Promise<Record<string, unknown>[]> {
+  const rows: Record<string, unknown>[] = [];
+  for (let start = 0; start < ids.length; start += READINESS_IN_CHUNK) {
+    const chunk = ids.slice(start, start + READINESS_IN_CHUNK);
+    rows.push(
+      ...(await fetchAllReadinessRows((from, to) =>
+        fetchChunkPage(chunk, from, to),
+      )),
+    );
+  }
+  return rows;
+}
+
 export const BusinessProvenanceService = {
   /** Proveniência canônica de um perfil de empresa (gestor ou admin). */
   async getProfileProvenance(
@@ -162,95 +248,131 @@ export const BusinessProvenanceService = {
   /**
    * Gate do primeiro cardápio real por restaurante (admin): menus ativos
    * -> categorias -> itens, nome via business_data. Sem RPC nova: leitura
-   * nas tabelas públicas do cardápio, veredito no contrato puro. Erro de
-   * leitura sobe honesto (não vira lista vazia fingindo "nenhum pronto").
+   * nas tabelas públicas do cardápio, veredito no contrato puro. Todas as
+   * leituras sao exaustivas (range anti-teto-1000, `in` em lotes): antes
+   * menus paravam em 500, categorias no teto do PostgREST e itens em
+   * 1000 apesar do limit(5000) — restaurante fora do corte sumia da
+   * contagem e item cortado rebaixava o veredito em silencio. Erro ou
+   * linha malformada em qualquer pagina sobe honesto; `total`/`readyCount`
+   * cobrem o inventario inteiro, `entries` e so a janela exibida.
    */
   async listMenuReadiness(
     limit = 100,
     now: Date = new Date(),
-  ): Promise<MenuReadinessEntry[]> {
-    const { data: menus, error: menusError } = await supabase
-      .from("menus")
-      .select("id,business_id")
-      .eq("is_active", true)
-      .limit(500);
-    if (menusError) {
-      logger.error("[BusinessProvenanceService] listMenuReadiness menus failed:", menusError);
-      throw new Error("Nao foi possivel carregar os cardapios para o gate.");
+  ): Promise<MenuReadinessPage> {
+    if (!Number.isInteger(limit) || limit < 1) {
+      throw new Error("Limite invalido para o gate de cardapio.");
     }
-    const menuRows = (menus ?? []) as { id: string; business_id: string }[];
-    if (menuRows.length === 0) return [];
-
-    const businessIds = [...new Set(menuRows.map((menu) => menu.business_id))];
-    const [{ data: businesses, error: businessesError }, { data: categories, error: categoriesError }] =
-      await Promise.all([
+    try {
+      const menuRows = await fetchAllReadinessRows((from, to) =>
         supabase
-          .from("business_data")
-          .select("id,business_name")
-          .in("id", businessIds),
-        supabase
-          .from("menu_categories")
-          .select("id,menu_id")
-          .in("menu_id", menuRows.map((menu) => menu.id)),
-      ]);
-    if (businessesError || categoriesError) {
-      logger.error(
-        "[BusinessProvenanceService] listMenuReadiness lookup failed:",
-        businessesError ?? categoriesError,
+          .from("menus")
+          .select("id,business_id")
+          .eq("is_active", true)
+          .order("id")
+          .range(from, to),
       );
-      throw new Error("Nao foi possivel carregar os cardapios para o gate.");
-    }
-    const nameByBusiness = new Map(
-      ((businesses ?? []) as { id: string; business_name: string | null }[]).map(
-        (business) => [business.id, business.business_name],
-      ),
-    );
-    const businessByMenu = new Map(menuRows.map((menu) => [menu.id, menu.business_id]));
-    const categoryRows = (categories ?? []) as { id: string; menu_id: string }[];
-    const businessByCategory = new Map(
-      categoryRows.map((category) => [category.id, businessByMenu.get(category.menu_id)]),
-    );
+      const menus = menuRows.map((row) => ({
+        id: requireString(row, "id"),
+        businessId: requireString(row, "business_id"),
+      }));
+      if (menus.length === 0) return { entries: [], total: 0, readyCount: 0 };
 
-    const itemsByBusiness = new Map<string, MenuReadinessItem[]>(
-      businessIds.map((id) => [id, []]),
-    );
-    if (categoryRows.length > 0) {
-      const { data: items, error: itemsError } = await supabase
-        .from("menu_items")
-        .select("id,name,category_id,is_available,metadata")
-        .in("category_id", categoryRows.map((category) => category.id))
-        .limit(5000);
-      if (itemsError) {
-        logger.error("[BusinessProvenanceService] listMenuReadiness items failed:", itemsError);
-        throw new Error("Nao foi possivel carregar os cardapios para o gate.");
+      const businessIds = [...new Set(menus.map((menu) => menu.businessId))];
+      const [businessRows, categoryRows] = await Promise.all([
+        fetchAllReadinessRowsByIds(businessIds, (chunk, from, to) =>
+          supabase
+            .from("business_data")
+            .select("id,business_name")
+            .in("id", chunk)
+            .order("id")
+            .range(from, to),
+        ),
+        fetchAllReadinessRowsByIds(
+          menus.map((menu) => menu.id),
+          (chunk, from, to) =>
+            supabase
+              .from("menu_categories")
+              .select("id,menu_id")
+              .in("menu_id", chunk)
+              .order("id")
+              .range(from, to),
+        ),
+      ]);
+      const nameByBusiness = new Map(
+        businessRows.map((row) => [
+          requireString(row, "id"),
+          optionalString(row, "business_name"),
+        ]),
+      );
+      const businessByMenu = new Map(menus.map((menu) => [menu.id, menu.businessId]));
+      const categories = categoryRows.map((row) => ({
+        id: requireString(row, "id"),
+        menuId: requireString(row, "menu_id"),
+      }));
+      const businessByCategory = new Map<string, string>();
+      for (const category of categories) {
+        const businessId = businessByMenu.get(category.menuId);
+        if (!businessId) {
+          throw new Error("Categoria orfa no gate de cardapio.");
+        }
+        businessByCategory.set(category.id, businessId);
       }
-      for (const item of (items ?? []) as {
-        id: string;
-        name: string | null;
-        category_id: string;
-        is_available: boolean | null;
-        metadata: unknown;
-      }[]) {
-        const businessId = businessByCategory.get(item.category_id);
-        if (businessId) {
+
+      const itemsByBusiness = new Map<string, MenuReadinessItem[]>(
+        businessIds.map((id) => [id, []]),
+      );
+      if (categories.length > 0) {
+        const itemRows = await fetchAllReadinessRowsByIds(
+          categories.map((category) => category.id),
+          (chunk, from, to) =>
+            supabase
+              .from("menu_items")
+              .select("id,name,category_id,is_available,metadata")
+              .in("category_id", chunk)
+              .order("id")
+              .range(from, to),
+        );
+        for (const row of itemRows) {
+          const categoryId = requireString(row, "category_id");
+          const businessId = businessByCategory.get(categoryId);
+          if (!businessId) {
+            throw new Error("Item orfao no gate de cardapio.");
+          }
+          const isAvailable = row.is_available;
+          if (
+            isAvailable !== null &&
+            isAvailable !== undefined &&
+            typeof isAvailable !== "boolean"
+          ) {
+            throw new Error("Linha malformada no gate de cardapio: is_available.");
+          }
           itemsByBusiness.get(businessId)?.push({
-            id: item.id,
-            name: item.name,
-            is_available: item.is_available,
-            metadata: item.metadata,
+            id: requireString(row, "id"),
+            name: optionalString(row, "name"),
+            is_available: (isAvailable ?? null) as boolean | null,
+            metadata: row.metadata,
           });
         }
       }
-    }
 
-    return buildMenuReadinessByBusiness(
-      businessIds.map((businessId) => ({
-        businessId,
-        businessName: nameByBusiness.get(businessId) ?? null,
-        items: itemsByBusiness.get(businessId) ?? [],
-      })),
-      now,
-    ).slice(0, Math.max(1, Math.min(limit, 500)));
+      const all = buildMenuReadinessByBusiness(
+        businessIds.map((businessId) => ({
+          businessId,
+          businessName: nameByBusiness.get(businessId) ?? null,
+          items: itemsByBusiness.get(businessId) ?? [],
+        })),
+        now,
+      );
+      return {
+        entries: all.slice(0, limit),
+        total: all.length,
+        readyCount: all.filter((entry) => entry.ready).length,
+      };
+    } catch (error) {
+      logger.error("[BusinessProvenanceService] listMenuReadiness failed:", error);
+      throw new Error("Nao foi possivel carregar os cardapios para o gate.");
+    }
   },
 
   /**

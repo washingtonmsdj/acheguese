@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -24,6 +24,12 @@ import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
 import { getPageParts } from "@/modules/business/dashboard/utils/pageCompleteness";
 import { getBusinessStatusPresentation } from "@/modules/business/dashboard/presentation/businessStatusPresentation";
 import "./BusinessOverviewPage.css";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
+import {
+  formatOverviewDaySchedule,
+  formatOverviewRating,
+  resolveOverviewAddress,
+} from "@/modules/business/dashboard/presentation/businessOverviewPresentation";
 
 interface BusinessOverviewPageProps {
   messagingAvailable: boolean;
@@ -35,7 +41,12 @@ export default function BusinessOverviewPage({
   const { businessId, business } = useActiveBusinessDashboardContext();
   const navigate = useNavigate();
   const { activeProfile, profiles, switchProfile } = useSessionContext();
-  const [switchingProfile, setSwitchingProfile] = useState(false);
+  // A shell troca de empresa sem remontar a tela: o pendente tem dono
+  // (profile_id) e o desfecho so age se a empresa atual ainda for a dona.
+  const [switchingProfileId, setSwitchingProfileId] = useState<string | null>(null);
+  const switchingProfile = switchingProfileId === business.profile_id;
+  const currentProfileIdRef = useRef(business.profile_id);
+  currentProfileIdRef.current = business.profile_id;
   const isBusinessProfileActive = activeProfile?.id === business.profile_id;
   const canActivateBusinessProfile = profiles.some((profile) => profile.id === business.profile_id);
   const messagesQuery = useQuery({
@@ -57,19 +68,38 @@ export default function BusinessOverviewPage({
   const openBusinessInbox = async () => {
     if (switchingProfile) return;
     if (!isBusinessProfileActive) {
-      setSwitchingProfile(true);
+      const ownerProfileId = business.profile_id;
+      setSwitchingProfileId(ownerProfileId);
       try {
-        await switchProfile(business.profile_id);
+        await switchProfile(ownerProfileId);
       } catch {
-        toast.error("Não foi possível ativar o perfil da empresa.");
-        setSwitchingProfile(false);
+        if (currentProfileIdRef.current === ownerProfileId) {
+          toast.error("Não foi possível ativar o perfil da empresa.");
+        }
         return;
+      } finally {
+        setSwitchingProfileId((current) =>
+          current === ownerProfileId ? null : current,
+        );
       }
-      setSwitchingProfile(false);
+      // Trocou de empresa com a ativacao em voo: nao arrastar o gestor
+      // para a caixa de entrada da empresa anterior.
+      if (currentProfileIdRef.current !== ownerProfileId) return;
     }
     navigate(messagingRoutes.inbox());
   };
-  const parts = getPageParts(business, businessId);
+  // Capa e logo são referências canônicas (storage://): só contam como prontas
+  // se resolverem para uma imagem de verdade.
+  const overviewAddress = resolveOverviewAddress(business);
+  const parts = getPageParts(
+    {
+      ...business,
+      banner_url: resolveMediaAssetSource(business.banner_url) ?? undefined,
+      logo_url: resolveMediaAssetSource(business.logo_url) ?? undefined,
+      business_address: overviewAddress ?? undefined,
+    },
+    businessId,
+  );
   const missing = parts.filter((part) => !part.done);
   const isActive = business.status === "active";
   const hasReviews = business.total_reviews > 0 && business.rating > 0;
@@ -77,6 +107,7 @@ export default function BusinessOverviewPage({
   // WEEK_DAYS começa na segunda; getDay() começa no domingo.
   const today = WEEK_DAYS[(new Date().getDay() + 6) % 7];
   const todaySchedule = business.horario_funcionamento?.[today];
+
 
   return (
     <div>
@@ -138,7 +169,7 @@ export default function BusinessOverviewPage({
             <OverviewRow
               icon={MapPin}
               label="Endereço"
-              title={business.business_address || "Não informado"}
+              title={overviewAddress || "Não informado"}
               to={businessManagementRoutes.location(businessId)}
             />
           </div>

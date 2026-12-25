@@ -24,19 +24,38 @@ import type { Event } from '../types';
 import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
 import { useTerritorialContextOptional } from '@/core/routing/components/TerritorialLayout';
 import { useCommunityUrls } from '@/core/routing/hooks/useCommunityUrls';
+import {
+  countUnavailableFavorites,
+  resolveEventsFavoritesPageState,
+} from './EventsFavoritesPage.model';
 
 export default function EventsFavoritesPage() {
   const navigate = useNavigate();
   const territorialContext = useTerritorialContextOptional();
   const eventUrls = useCommunityUrls(territorialContext?.resolved);
-  const { favorites, removeFavorite, clearFavorites, isLoading } = useFavorites();
+  const {
+    favorites,
+    removeFavorite,
+    clearFavorites,
+    isLoading,
+    loadError,
+    actionError,
+    reloadFavorites,
+  } = useFavorites();
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
-  const { data: events = [], isLoading: isLoadingEvents } = useQuery({
+  const {
+    data: events = [],
+    isLoading: isLoadingEvents,
+    isError: isEventsError,
+    isSuccess: isEventsSuccess,
+    refetch: refetchEvents,
+  } = useQuery({
     queryKey: ['events-favorites', favorites],
     enabled: favorites.length > 0,
     queryFn: async () => {
+      // Strict: falha de leitura propaga (erro+retry), null é só inexistente.
       const rows = await Promise.all(
-        favorites.map((eventId) => eventRuntimeService.getEventById(eventId)),
+        favorites.map((eventId) => eventRuntimeService.getEventByIdStrict(eventId)),
       );
       return rows.filter(Boolean).map((event) => mapCommunityEventToEvent(event!));
     },
@@ -51,7 +70,18 @@ export default function EventsFavoritesPage() {
     [favoriteEvents],
   );
   // Favorito cujo evento não existe mais: continua salvo e removível, não some preso.
-  const unavailableCount = Math.max(0, favorites.length - favoriteEvents.length);
+  // Só afirma indisponibilidade com a busca concluída com sucesso.
+  const unavailableCount = countUnavailableFavorites({
+    favoritesCount: favorites.length,
+    loadedEventsCount: favoriteEvents.length,
+    eventsQuerySucceeded: isEventsSuccess,
+  });
+  const pageState = resolveEventsFavoritesPageState({
+    isLoadingFavorites: isLoading,
+    isLoadingEvents,
+    loadError,
+    favoritesCount: favorites.length,
+  });
 
   const handleEventClick = (eventId: string) => {
     navigate(eventUrls.eventDetail(eventId));
@@ -127,9 +157,13 @@ export default function EventsFavoritesPage() {
 
               {/* Subtitle */}
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                {favorites.length === 0
-                  ? 'Você ainda não tem eventos favoritos'
-                  : `${activeEvents.length} ${activeEvents.length === 1 ? 'evento ativo salvo' : 'eventos ativos salvos'}${endedEvents.length > 0 ? ` · ${endedEvents.length} encerrado${endedEvents.length === 1 ? '' : 's'}` : ''}`}
+                {pageState === 'load-error'
+                  ? 'Não foi possível carregar seus favoritos'
+                  : favorites.length === 0
+                    ? 'Você ainda não tem eventos favoritos'
+                    : isEventsError
+                      ? `${favorites.length} ${favorites.length === 1 ? 'evento salvo' : 'eventos salvos'}`
+                      : `${activeEvents.length} ${activeEvents.length === 1 ? 'evento ativo salvo' : 'eventos ativos salvos'}${endedEvents.length > 0 ? ` · ${endedEvents.length} encerrado${endedEvents.length === 1 ? '' : 's'}` : ''}`}
               </p>
 
               {/* Clear All Button */}
@@ -158,11 +192,21 @@ export default function EventsFavoritesPage() {
         {/* Content */}
         <section className="py-12">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            {isLoading || isLoadingEvents ? (
+            {pageState === 'loading' ? (
               <div role="status" aria-label="Carregando favoritos" className="flex items-center justify-center py-12">
                 <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
               </div>
-            ) : favorites.length === 0 ? (
+            ) : pageState === 'load-error' ? (
+              <div role="alert" className="flex flex-col items-center justify-center py-12 text-center">
+                <h2 className="mb-2 text-xl font-semibold text-foreground">
+                  Não foi possível carregar seus favoritos
+                </h2>
+                <p className="mb-6 text-muted-foreground">
+                  Isso não significa que você não tem favoritos salvos. Tente novamente.
+                </p>
+                <Button onClick={reloadFavorites}>Tentar novamente</Button>
+              </div>
+            ) : pageState === 'empty' ? (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -184,6 +228,31 @@ export default function EventsFavoritesPage() {
               </motion.div>
             ) : (
               <div className="space-y-12">
+                {loadError && (
+                  <div role="alert" className="flex flex-col items-center gap-3 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      Não foi possível atualizar seus favoritos; mostrando a última lista conhecida.
+                    </p>
+                    <Button variant="outline" size="sm" onClick={reloadFavorites}>
+                      Tentar novamente
+                    </Button>
+                  </div>
+                )}
+                {isEventsError && (
+                  <div role="alert" className="flex flex-col items-center gap-3 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      Não foi possível carregar os eventos favoritos agora. Eles continuam salvos.
+                    </p>
+                    <Button variant="outline" size="sm" onClick={() => void refetchEvents()}>
+                      Tentar novamente
+                    </Button>
+                  </div>
+                )}
+                {actionError && (
+                  <p role="alert" className="text-center text-sm text-destructive">
+                    {actionError}
+                  </p>
+                )}
                 {[
                   { id: 'favoritos-ativos', title: 'Próximos e acontecendo', items: activeEvents },
                   { id: 'favoritos-encerrados', title: 'Encerrados e cancelados', items: endedEvents },

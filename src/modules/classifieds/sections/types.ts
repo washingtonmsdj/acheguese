@@ -8,6 +8,7 @@
 import type { NavigateFunction } from "react-router-dom";
 import type { ClassificadoWithVendedor } from "@/core/classifieds/hooks/useClassificados";
 import type { VendedorWithAds } from "@/modules/classifieds/hooks/useVendedores";
+import { CLASSIFIED_CONDITIONS } from "@/core/classifieds/constants/conditions";
 
 // ============================================
 // Base Props (compartilhadas por todas)
@@ -86,7 +87,6 @@ export const SORT_OPTIONS: readonly SortOption[] = [
   { id: "recente", label: "Mais recentes" },
   { id: "menor_price", label: "Mais baratos" },
   { id: "maior_price", label: "Mais caros" },
-  { id: "relevante", label: "Mais relevantes" },
 ] as const;
 
 // ============================================
@@ -100,10 +100,8 @@ export interface ConditionOption {
 
 export const CONDITION_OPTIONS: readonly ConditionOption[] = [
   { id: "todos", label: "Todos" },
-  { id: "novo", label: "Novo" },
-  { id: "seminovo", label: "Seminovo" },
-  { id: "usado", label: "Usado" },
-] as const;
+  ...CLASSIFIED_CONDITIONS,
+];
 
 // ============================================
 // Highlight Categories
@@ -199,6 +197,12 @@ export interface ClassifiedsListagemSectionProps extends BaseSectionProps {
   readonly hasNextPage: boolean;
   readonly onLoadMore: () => void;
   readonly onClassificadoClick: (ad: Classificado) => void;
+  /** Onda 285B: falha de leitura dos anuncios (erro != lista vazia). */
+  readonly anunciosError?: unknown;
+  readonly onRetryAnuncios?: () => void;
+  /** Onda 301B: falha de leitura dos vendedores (erro != lista vazia). */
+  readonly vendedoresError?: unknown;
+  readonly onRetryVendedores?: () => void;
 }
 
 export interface ClassifiedsFooterSectionProps extends BaseSectionProps {

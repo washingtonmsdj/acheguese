@@ -21,9 +21,18 @@ import {
 
 import { AUTH_PATHS, buildLoginPath } from "@/core/auth/constants/authFlow";
 import { BusinessTile } from "@/core/business/components/BusinessTile";
-import { getFacilityLabel } from "@/core/business/constants/facilities";
-import { getPaymentMethodLabel } from "@/core/business/constants/paymentMethods";
-import { getServiceModeLabel } from "@/core/business/constants/serviceModes";
+import {
+  getFacilityLabel,
+  normalizeFacilitySelection,
+} from "@/core/business/constants/facilities";
+import {
+  getPaymentMethodLabel,
+  normalizePaymentMethodSelection,
+} from "@/core/business/constants/paymentMethods";
+import {
+  getServiceModeById,
+  getServiceModeLabel,
+} from "@/core/business/constants/serviceModes";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
 import { resolveDetailSectionState } from "@/core/business/utils/detailSectionState";
 import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBusinessCoordinates";
@@ -41,8 +50,10 @@ import type {
 import { AchegueMark } from "@/shared/components/branding/AchegueMark";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 import { SafeLink } from "@/shared/components/security/SafeLink";
-import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
+import { resolveRelatedBusinessLocationLabel } from "@/modules/business/company/utils/relatedBusinessMeta";
+import { resolvePublicBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
+import { parseCoordinates } from "@/shared/geo/coordinates";
 import {
   buildFacebookUrl,
   buildInstagramUrl,
@@ -50,7 +61,8 @@ import {
   buildWebsiteUrl,
   buildWhatsAppUrl,
 } from "@/shared/utils/contactLinks";
-import { formatBrl } from "@/shared/utils/currency";
+import { formatBrl, resolveProductPrice } from "@/shared/utils/currency";
+import { resolveDetailProductPriceLabel } from "./detailProductPrice";
 
 import "@/core/community-feed/styles/communityIdentity.css";
 import "./TerritoryBusinessDetail.css";
@@ -59,6 +71,7 @@ interface TerritoryBusinessDetailProps {
   business: BusinessExtended;
   institutional: PublicSnapshotInstitutional;
   products: readonly Product[];
+  productsLoading?: boolean;
   productsError?: boolean;
   onRetryProducts?: () => void;
   nearbyBusinesses: readonly NearbyBusiness[];
@@ -69,9 +82,11 @@ interface TerritoryBusinessDetailProps {
   territoryUrl: string;
   businessDirectoryUrl: string;
   isAuthenticated: boolean;
-  isFavorite: boolean;
-  favoriteLoading: boolean;
-  isRecommended: boolean;
+  // null = leitura desconhecida: a página não afirma "não salvo" nem
+  // "não recomendado" sem prova.
+  isFavorite: boolean | null;
+  isRecommended: boolean | null;
+  favoriteLoading?: boolean;
   recommendationLoading: boolean;
   onToggleFavorite: () => void;
   onToggleRecommendation: () => void;
@@ -132,6 +147,21 @@ function LoadError({
   );
 }
 
+/** Foto que não abre some da linha, em vez de deixar o ícone quebrado. */
+function ProductPhoto({ url }: { url: string | null | undefined }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  if (!url || failedUrl === url) return null;
+  return (
+    <img
+      src={url}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedUrl(url)}
+    />
+  );
+}
+
 function InfoList({ title, items }: { title: string; items: readonly string[] }) {
   if (items.length === 0) return null;
   return (
@@ -146,6 +176,7 @@ export function TerritoryBusinessDetail({
   business,
   institutional,
   products,
+  productsLoading = false,
   productsError = false,
   onRetryProducts,
   nearbyBusinesses,
@@ -157,8 +188,8 @@ export function TerritoryBusinessDetail({
   businessDirectoryUrl,
   isAuthenticated,
   isFavorite,
-  favoriteLoading,
   isRecommended,
+  favoriteLoading = false,
   recommendationLoading,
   onToggleFavorite,
   onToggleRecommendation,
@@ -171,18 +202,30 @@ export function TerritoryBusinessDetail({
   const [photoIndex, setPhotoIndex] = useState(0);
 
   const photos = institutional.photos;
+  // O visualizador é de uma empresa só: ir para outra (sem desmontar) fecha,
+  // e galeria que encolhe não inventa uma foto além das que existem.
+  const [photoViewerOwnerId, setPhotoViewerOwnerId] = useState(business.id);
+  if (photoViewerOwnerId !== business.id) {
+    setPhotoViewerOwnerId(business.id);
+    setPhotoViewerOpen(false);
+    setPhotoIndex(0);
+  }
+  const safePhotoIndex = Math.min(photoIndex, Math.max(photos.length - 1, 0));
   const openPhoto = (index: number) => {
     setPhotoIndex(index);
     setPhotoViewerOpen(true);
   };
 
-  const categoryLabel = business.subcategoria?.trim()
-    ? sentenceCase(business.subcategoria.trim())
-    : getBusinessCategoryLabel(business.category);
+  const categoryLabel = resolvePublicBusinessCategoryLabel(
+    business.category,
+    business.subcategoria,
+  );
   const isFoodBusiness = business.category === "restaurante";
   const primaryContactLabel = isFoodBusiness ? "Fazer pedido" : "Chamar no WhatsApp";
   const cover = business.banner_url || photos[0];
-  const visibleProducts = products.filter((product) => product.active !== false).slice(0, 12);
+  // Só o ativo provado aparece: `active` ausente é desconhecido.
+  const activeProducts = products.filter((product) => product.active === true);
+  const visibleProducts = activeProducts.slice(0, 12);
   const related = nearbyBusinesses.filter((item) => item.id !== business.id).slice(0, 4);
   const neighborhood = business.location?.name || territoryName;
 
@@ -207,13 +250,22 @@ export function TerritoryBusinessDetail({
   const hasReviews = reviewCount > 0 && rating > 0;
   const recommendations = business.recommendations_count ?? 0;
 
-  const payments = uniqueLabels([
-    ...(business.aceita_pix ? ["Pix"] : []),
-    ...(business.aceita_cartao ? ["Cartão"] : []),
-    ...(business.formas_pagamento ?? []).map(getPaymentMethodLabel),
-  ]);
-  const serviceModes = uniqueLabels((business.modos_atendimento ?? []).map(getServiceModeLabel));
-  const facilities = uniqueLabels((business.facilidades ?? []).map(getFacilityLabel));
+  const payments = uniqueLabels(
+    normalizePaymentMethodSelection([
+      ...(business.aceita_pix ? ["pix"] : []),
+      ...(business.aceita_cartao ? ["Cartão"] : []),
+      ...(business.formas_pagamento ?? []),
+    ]).map(getPaymentMethodLabel),
+  );
+  // Só modo de atendimento do catálogo: texto desconhecido não vira promessa.
+  const serviceModes = uniqueLabels(
+    (business.modos_atendimento ?? [])
+      .filter((mode) => Boolean(getServiceModeById(mode)))
+      .map(getServiceModeLabel),
+  );
+  const facilities = uniqueLabels(
+    normalizeFacilitySelection(business.facilidades ?? []).map(getFacilityLabel),
+  );
   const specialties = uniqueLabels(business.especialidades ?? []).filter(
     (item) => item !== categoryLabel,
   );
@@ -224,13 +276,10 @@ export function TerritoryBusinessDetail({
   const statusTone = displayedOpen === true ? "open" : displayedOpen === false ? "closed" : null;
 
   const physicalCoordinates = getPhysicalBusinessCoordinates(business);
-  const territoryLatitude = business.location?.canonical_lat;
-  const territoryLongitude = business.location?.canonical_lng;
-  const territoryCoordinates =
-    typeof territoryLatitude === "number" && Number.isFinite(territoryLatitude) &&
-    typeof territoryLongitude === "number" && Number.isFinite(territoryLongitude)
-      ? { latitude: territoryLatitude, longitude: territoryLongitude }
-      : null;
+  const territoryCoordinates = parseCoordinates(
+    business.location?.canonical_lat,
+    business.location?.canonical_lng,
+  );
   const mapCoordinates = physicalCoordinates || territoryCoordinates;
   const address = institutional.addressText || business.business_address || null;
   const mapHref = physicalCoordinates
@@ -241,15 +290,11 @@ export function TerritoryBusinessDetail({
       })}`
     : `${territoryUrl}/mapa`;
 
-  const productsState = resolveDetailSectionState({
-    itemCount: visibleProducts.length,
-    hasError: productsError,
-  });
   const relatedState = resolveDetailSectionState({
     itemCount: related.length,
     hasError: nearbyError,
   });
-  const showProducts = productsState === "error" || visibleProducts.length > 0;
+  const showProducts = productsError || productsLoading || visibleProducts.length > 0;
   const showInfo = hasHours || Boolean(openStatus.todayHours) || payments.length > 0
     || serviceModes.length > 0 || facilities.length > 0 || Boolean(business.price_band_label);
   const visibleSections = SECTIONS.filter(({ id }) => {
@@ -353,8 +398,8 @@ export function TerritoryBusinessDetail({
             type="button"
             className="bd-icon-button bd-save"
             onClick={onToggleFavorite}
-            aria-pressed={isFavorite}
-            aria-label="Salvar empresa"
+            aria-pressed={isFavorite ?? undefined}
+            aria-label={isFavorite === null ? "Favorito indisponível no momento; toque para tentar novamente" : "Salvar empresa"}
             disabled={favoriteLoading}
           >
             <Heart aria-hidden="true" />
@@ -459,34 +504,44 @@ export function TerritoryBusinessDetail({
             {showProducts ? (
               <section className="bd-section" id="produtos" aria-labelledby="bd-products-title">
                 <h2 id="bd-products-title">{isFoodBusiness ? "O que tem para pedir" : "Produtos e serviços"}</h2>
-                {productsState === "error" ? (
+                {productsError ? (
                   <LoadError
-                    title="Não foi possível carregar o catálogo"
-                    detail="Isso não significa que a empresa não tenha produtos e serviços."
+                    title={visibleProducts.length > 0 ? "Não foi possível atualizar o catálogo" : "Não foi possível carregar o catálogo"}
+                    detail={visibleProducts.length > 0 ? "O que aparece abaixo pode estar desatualizado." : "Isso não significa que a empresa não tenha produtos e serviços."}
                     onRetry={onRetryProducts}
                   />
-                ) : (
+                ) : null}
+                {visibleProducts.length === 0 && productsLoading && !productsError ? (
+                  <p className="bd-about" role="status">Carregando catálogo…</p>
+                ) : null}
+                {visibleProducts.length > 0 ? (
                   <ul className="bd-products">
                     {visibleProducts.map((product) => {
-                      const hasPromotion =
-                        typeof product.promotional_price === "number" &&
-                        product.promotional_price < product.price;
+                      const { promotionalPrice, regularPrice } = resolveProductPrice(
+                        product.price,
+                        product.promotional_price,
+                      );
                       return (
                         <li key={product.id}>
                           <div>
                             <strong>{product.name}</strong>
                             {product.description ? <p>{product.description}</p> : null}
                             <span className="bd-price">
-                              {formatBrl(hasPromotion ? product.promotional_price ?? product.price : product.price)}
-                              {hasPromotion ? <s>{formatBrl(product.price)}</s> : null}
+                              {resolveDetailProductPriceLabel(product)}
+                              {promotionalPrice !== null && regularPrice !== null ? <s>{formatBrl(regularPrice)}</s> : null}
                             </span>
                           </div>
-                          {product.image_url ? <img src={product.image_url} alt="" loading="lazy" decoding="async" /> : null}
+                          <ProductPhoto url={product.image_url} />
                         </li>
                       );
                     })}
                   </ul>
-                )}
+                ) : null}
+                {activeProducts.length > visibleProducts.length ? (
+                  <p className="bd-products-more">
+                    Mostrando {visibleProducts.length} de {activeProducts.length} itens.
+                  </p>
+                ) : null}
               </section>
             ) : null}
 
@@ -527,7 +582,8 @@ export function TerritoryBusinessDetail({
                 <button
                   type="button"
                   onClick={onToggleRecommendation}
-                  aria-pressed={isRecommended}
+                  aria-pressed={isRecommended ?? undefined}
+                  aria-label={isRecommended === null ? "Recomendação indisponível no momento; toque para tentar novamente" : undefined}
                   disabled={recommendationLoading}
                 >
                   <ThumbsUp aria-hidden="true" /> {isRecommended ? "Você recomenda" : "Recomendar"}
@@ -591,19 +647,18 @@ export function TerritoryBusinessDetail({
               ) : (
                 <ul>
                   {related.map((item) => {
+                    const locationLabel = resolveRelatedBusinessLocationLabel(item);
                     const content = (
                       <>
                         <BusinessTile category={item.category} logoUrl={item.imageUrl || item.logoUrl} />
                         <span>
                           <strong>{item.name}</strong>
                           <small>
-                            {getBusinessCategoryLabel(item.category)}
-                            {item.distance || item.locationLabel ? `, ${item.distance || item.locationLabel}` : ""}
+                            {resolvePublicBusinessCategoryLabel(item.category)}
+                            {locationLabel ? `, ${locationLabel}` : ""}
                           </small>
                         </span>
-                        {item.rating > 0 ? (
-                          <span className="bd-score"><Star aria-hidden="true" /> {formatScore(item.rating)}</span>
-                        ) : null}
+
                       </>
                     );
                     // Sem URL canônica, o relacionado não vira link para o
@@ -627,7 +682,7 @@ export function TerritoryBusinessDetail({
         <BusinessPhotoViewer
           businessName={business.name}
           photos={photos}
-          index={photoIndex}
+          index={safePhotoIndex}
           open={photoViewerOpen}
           onOpenChange={setPhotoViewerOpen}
           onIndexChange={setPhotoIndex}

@@ -16,6 +16,9 @@ export type BusinessGalleryPhoto =
 export async function listBusinessGalleryPhotos(
   businessDataId: string,
 ): Promise<BusinessGalleryPhoto[]> {
+  if (!businessDataId?.trim()) {
+    throw new Error("Não foi possível carregar as fotos da empresa.");
+  }
   const { data, error } = await supabase
     .from("business_gallery")
     .select(
@@ -26,7 +29,12 @@ export async function listBusinessGalleryPhotos(
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
   if (error) throw error;
-  return data ?? [];
+  // Payload nulo/não-lista sem erro é leitura desconhecida, não galeria
+  // vazia (onda 327A): [] provado segue vazio.
+  if (!Array.isArray(data)) {
+    throw new Error("Não foi possível carregar as fotos da empresa.");
+  }
+  return data;
 }
 
 /**

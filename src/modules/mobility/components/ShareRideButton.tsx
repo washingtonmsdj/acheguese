@@ -26,6 +26,10 @@ interface ShareRideButtonProps {
 
 interface ShareLink {
   id: string;
+  // Link fica vinculado a corrida e ao perfil que o criaram: link de outra
+  // corrida/perfil, revogado ou vencido nunca e reutilizado (onda323b).
+  rideId: string;
+  createdBy: string;
   shareToken: string;
   shareUrl: string;
   expiresAt: string;
@@ -42,7 +46,41 @@ export function ShareRideButton({
   const [shareLink, setShareLink] = useState<ShareLink | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const creatingRef = useRef(false);
+  const identityRef = useRef({ rideId: ride.id, profileId: activeProfile?.id ?? null });
+  identityRef.current = { rideId: ride.id, profileId: activeProfile?.id ?? null };
+
+  const usableShareLink =
+    shareLink &&
+    shareLink.rideId === ride.id &&
+    activeProfile?.id != null &&
+    shareLink.createdBy === activeProfile.id &&
+    Number.isFinite(new Date(shareLink.expiresAt).getTime()) &&
+    new Date(shareLink.expiresAt).getTime() > nowMs
+      ? shareLink
+      : null;
+
+  // Ao vencer com o dialogo aberto, o link sai de cena como utilizavel.
+  useEffect(() => {
+    if (!shareLink) return;
+    const expiresMs = new Date(shareLink.expiresAt).getTime();
+    if (!Number.isFinite(expiresMs)) return;
+    const delay = expiresMs - Date.now();
+    if (delay <= 0) {
+      setNowMs(Date.now());
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        setNowMs(Date.now());
+        setShareError("O link de acompanhamento expirou. Gere um novo link.");
+      },
+      Math.min(delay + 1, 2_147_483_647),
+    );
+    return () => clearTimeout(timer);
+  }, [shareLink]);
 
   useEffect(
     () => () => {
@@ -56,37 +94,76 @@ export function ShareRideButton({
       toast.error("Usuário não autenticado");
       return;
     }
-
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    const requestedRideId = ride.id;
+    const requestedProfileId = activeProfile.id;
     setShareError(null);
+    setCopied(false);
 
     try {
       const result = await createShare.mutateAsync({
-        rideId: ride.id,
-        createdBy: activeProfile.id,
+        rideId: requestedRideId,
+        createdBy: requestedProfileId,
       });
 
+      // Corrida/perfil trocou enquanto criava: recibo e de outra operacao.
+      if (
+        identityRef.current.rideId !== requestedRideId ||
+        identityRef.current.profileId !== requestedProfileId
+      ) {
+        return;
+      }
+
       if (!result.success || !result.data) {
+        setShareLink(null);
         setShareError(result.error || "Não foi possível criar o compartilhamento.");
         return;
       }
 
+      // Sucesso so com recibo provado desta corrida/perfil, ativo e vigente:
+      // token/url vazios, status revogado/expirado ou validade vencida nao
+      // provam link algum para compartilhar.
+      const data = result.data;
+      const expiresMs = new Date(data.expiresAt).getTime();
+      if (
+        !data.id?.trim() ||
+        data.rideId !== requestedRideId ||
+        data.createdBy !== requestedProfileId ||
+        data.status !== "active" ||
+        !data.shareToken?.trim() ||
+        !data.shareUrl?.trim() ||
+        !Number.isFinite(expiresMs) ||
+        expiresMs <= Date.now()
+      ) {
+        setShareLink(null);
+        setShareError("Não foi possível criar o compartilhamento.");
+        return;
+      }
+
       setShareLink({
-        id: result.data.id,
-        shareToken: result.data.shareToken,
-        shareUrl: result.data.shareUrl,
-        expiresAt: result.data.expiresAt,
+        id: data.id,
+        rideId: data.rideId,
+        createdBy: data.createdBy,
+        shareToken: data.shareToken,
+        shareUrl: data.shareUrl,
+        expiresAt: data.expiresAt,
       });
+      setNowMs(Date.now());
     } catch (error) {
       logger.error("Erro ao criar link de compartilhamento:", error);
+      setShareLink(null);
       setShareError("Não foi possível criar o compartilhamento.");
+    } finally {
+      creatingRef.current = false;
     }
   };
 
   const handleCopyLink = async () => {
-    if (!shareLink) return;
+    if (!usableShareLink || new Date(usableShareLink.expiresAt).getTime() <= Date.now()) return;
 
     try {
-      await navigator.clipboard.writeText(shareLink.shareUrl);
+      await navigator.clipboard.writeText(usableShareLink.shareUrl);
       setCopied(true);
       toast.success("Link copiado");
 
@@ -102,12 +179,12 @@ export function ShareRideButton({
   };
 
   const handleShare = async () => {
-    if (!shareLink) return;
+    if (!usableShareLink || new Date(usableShareLink.expiresAt).getTime() <= Date.now()) return;
 
     const shareData = {
       title: "Acompanhamento de corrida",
-      text: `Acompanhe os dados compartilhados desta corrida:\n${shareLink.shareUrl}`,
-      url: shareLink.shareUrl,
+      text: `Acompanhe os dados compartilhados desta corrida:\n${usableShareLink.shareUrl}`,
+      url: usableShareLink.shareUrl,
     };
 
     if (navigator.share) {
@@ -124,7 +201,14 @@ export function ShareRideButton({
 
   const handleOpen = () => {
     setIsOpen(true);
-    if (!shareLink && !createShare.isPending) {
+    setNowMs(Date.now());
+    // Reabre criando de novo quando o guardado venceu ou e de outra
+    // corrida/perfil, em vez de reapresentar link morto como valido.
+    if (
+      (!usableShareLink ||
+        new Date(usableShareLink.expiresAt).getTime() <= Date.now()) &&
+      !createShare.isPending
+    ) {
       void handleCreateShareLink();
     }
   };
@@ -149,7 +233,7 @@ export function ShareRideButton({
           open={isOpen}
           onOpenChange={setIsOpen}
           ride={ride}
-          shareLink={shareLink}
+          shareLink={usableShareLink}
           loading={createShare.isPending}
           error={shareError}
           copied={copied}
@@ -176,7 +260,7 @@ export function ShareRideButton({
         open={isOpen}
         onOpenChange={setIsOpen}
         ride={ride}
-        shareLink={shareLink}
+        shareLink={usableShareLink}
         loading={createShare.isPending}
         error={shareError}
         copied={copied}

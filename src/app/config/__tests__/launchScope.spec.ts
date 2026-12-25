@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { ACTIVE_MODULES, getContextMessageFromPath } from "../modules";
-import { PRODUCT_MODULE_REGISTRY } from "../productModuleRegistry";
-import { PLATFORM_CAPABILITY_REGISTRY } from "../platformCapabilityRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "@/shared/config/productModuleRegistry";
+import { PLATFORM_CAPABILITY_REGISTRY } from "@/shared/config/platformCapabilityRegistry";
 import {
   getActivePlatformCapabilities,
   getActiveProductModules,
-} from "../lifecycleRegistry";
+} from "@/shared/config/lifecycleRegistry";
 import {
   isLaunchCommunityFeedChannelEnabled,
   isLaunchCommunityPostEnabled,

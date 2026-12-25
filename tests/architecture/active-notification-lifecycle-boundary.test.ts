@@ -10,7 +10,7 @@ const hook = readFileSync(
   "utf8",
 );
 const lifecycle = readFileSync(
-  "src/app/config/productModuleRegistry.ts",
+  "src/shared/config/productModuleRegistry.ts",
   "utf8",
 );
 

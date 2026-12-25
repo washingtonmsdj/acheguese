@@ -55,6 +55,20 @@ export class VagasPublishWorkflowService {
   static async publish(input: PublishWorkflowInput) {
     const { form, context } = input;
 
+    // Onda 293B: sem inventar valor — categoria vazia nao vira "outro"
+    // e quantidade presente invalida nao vira 1 (ausencia = 1 vaga).
+    if (!form.categoria.trim()) {
+      throw new Error("Selecione a categoria da vaga");
+    }
+    const vagasQuantidade = form.vagasQtd.trim()
+      ? Number(form.vagasQtd.trim())
+      : 1;
+    if (!Number.isInteger(vagasQuantidade) || vagasQuantidade < 1) {
+      throw new Error(
+        "Quantidade de vagas deve ser um número inteiro a partir de 1",
+      );
+    }
+
     let applicationChannel: "email" | "whatsapp" | "external_url" | "phone" = "email";
     if (form.linkExterno.trim()) applicationChannel = "external_url";
     else if (form.contatoWhatsapp.trim()) applicationChannel = "whatsapp";
@@ -75,7 +89,7 @@ export class VagasPublishWorkflowService {
       locationId: context.activeLocationId,
       bairroId: context.activeLocation?.type === "district" ? context.activeLocation.id : undefined,
       bairroNome: context.activeLocation?.type === "district" ? context.activeLocation.name : undefined,
-      categoria: form.categoria || "outro",
+      categoria: form.categoria.trim(),
       subcategoria: undefined,
       contrato: form.contrato,
       modalidade: form.modalidade,
@@ -99,7 +113,7 @@ export class VagasPublishWorkflowService {
       status: "pending_review",
       urgencia: form.urgente ? "urgente" : "normal",
       highlightType,
-      vagasQuantidade: Number(form.vagasQtd) > 0 ? Number(form.vagasQtd) : 1,
+      vagasQuantidade,
       publishedAt: undefined,
       expiresAt: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000),
       closedAt: undefined,

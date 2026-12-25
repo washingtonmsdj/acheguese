@@ -5,7 +5,7 @@ import { businessManagementRoutes } from "@/core/business/utils/businessManageme
 import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
 import { useSessionContext } from "@/core/session";
 import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
-import { centralRoutes } from "@/modules/central/routes/centralRoutes";
+import { centralRoutes } from "@/core/routing/config/centralRoutes";
 import "@/modules/business/styles/businessWorkspace.css";
 
 interface CentralHubPageProps {
@@ -23,7 +23,15 @@ export default function CentralHubPage({
     return null;
   }
 
-  const hasBusinesses = businessEnabled && profileHub.businessModules.length > 0;
+  // Erro/loading da leitura do workspace NAO e estado vazio: businessModules
+  // cai para [] no fallback, entao sem este gate o hub oferecia "Cadastre sua
+  // empresa" (vazio falso) para quem ja tem empresa. So decidir vazio vs
+  // lista depois de leitura concluida com sucesso.
+  const workspacePending = profileHub.loading;
+  const workspaceFailed = !workspacePending && Boolean(profileHub.error);
+  const workspaceReady = !workspacePending && !workspaceFailed;
+  const hasBusinesses =
+    businessEnabled && workspaceReady && profileHub.businessModules.length > 0;
   const isAdmin = Boolean(
     (profileHub.identity?.reputation as
       | { is_moderator?: boolean }
@@ -37,7 +45,29 @@ export default function CentralHubPage({
       <h1 className="biz-title">Central</h1>
       <p className="biz-lead">Tudo o que você administra no Achegue-se.</p>
 
-      {hasBusinesses || isAdmin ? (
+      {workspacePending ? (
+        <p role="status" className="mt-6 text-territory-muted-strong">
+          Carregando suas empresas…
+        </p>
+      ) : null}
+
+      {workspaceFailed ? (
+        <div role="alert" className="mt-6 rounded-3xl bg-territory-raised p-6">
+          <h2 className="biz-heading">Não foi possível carregar suas empresas</h2>
+          <p className="mt-1 text-territory-muted-strong">
+            Talvez você já tenha uma. Tente de novo antes de cadastrar outra.
+          </p>
+          <button
+            type="button"
+            className="biz-button mt-4"
+            onClick={() => void profileHub.refreshWorkspace()}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : null}
+
+      {workspaceReady && (hasBusinesses || isAdmin) ? (
         <div className="biz-rows mt-6">
           {hasBusinesses ? (
             <button type="button" onClick={() => navigate(businessManagementRoutes.list())}>
@@ -62,7 +92,7 @@ export default function CentralHubPage({
         </div>
       ) : null}
 
-      {businessEnabled && !hasBusinesses ? (
+      {businessEnabled && workspaceReady && !hasBusinesses ? (
         <section className="mt-6 grid justify-items-start gap-4 rounded-3xl bg-territory-brand/10 p-6">
           <BusinessHouse lit={0} total={4} />
           <div>

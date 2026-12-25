@@ -59,10 +59,12 @@ export type {
 export {
   CLASSIFIED_REPORT_REASON_OPTIONS,
   classifiedReportService,
+  isClassifiedReportDuplicateError,
   isClassifiedReportReason,
 } from "@/core/classifieds/services/ClassifiedReportService";
 export type {
   ClassifiedReport,
+  ClassifiedReportModerationStatus,
   CreateReportInput,
   ReportReason,
 } from "@/core/classifieds/services/ClassifiedReportService";

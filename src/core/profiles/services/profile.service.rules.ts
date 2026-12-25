@@ -76,6 +76,7 @@ export function mapBusinessRecords(
     city: business.profiles?.city || "",
     verified: business.is_verified || business.verified || false,
     slug: business.slug || "",
+    status: business.status ?? null,
     geographic_path: business.geographic_path || null,
     is_premium: business.is_premium || false,
     aberto: business.aberto ?? true,

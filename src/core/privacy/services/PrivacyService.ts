@@ -1,12 +1,13 @@
 /**
  * Privacy service SSOT for privacy and LGPD operations.
  *
- * Centralizes DPO requests and user data export flows.
+ * Centralizes DPO requests. User data export has a single executor in
+ * PrivacySettingsService (session-bound, deduplicated, ack-validated);
+ * do not add a second export path here.
  * Sensitive operations run through Edge Functions/RPC brokers; browser code
  * never writes privacy ledgers directly.
  */
 
-import { assertPrivacyDataExportEnabled } from "@/core/privacy/config/privacyRollout";
 import {
   resolveSupabaseFunctionErrorMessage,
   supabase,
@@ -35,30 +36,8 @@ export interface CreateDPORequestParams {
   turnstileToken: string | null;
 }
 
-export interface ExportDataResponse {
-  /** JSON blob with all personal data for the authenticated user. */
-  data: Record<string, unknown>;
-  sizeBytes: number;
-  tablesExported: number;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function exportSectionCount(payload: Record<string, unknown>): number {
-  const metadata = payload.export_metadata;
-  if (isRecord(metadata) && Array.isArray(metadata.sections)) {
-    return metadata.sections.filter((section) => typeof section === "string").length;
-  }
-
-  const sections = payload.data;
-  return isRecord(sections) ? Object.keys(sections).length : 0;
-}
-
-function exportSizeBytes(payload: Record<string, unknown>): number {
-  const serialized = JSON.stringify(payload, null, 2);
-  return new TextEncoder().encode(serialized).length;
 }
 
 export class PrivacyService {
@@ -104,29 +83,4 @@ export class PrivacyService {
       requestType: params.requestType,
     });
   }
-
-  /** Exports all personal data for the authenticated user. */
-  static async exportUserData(): Promise<ExportDataResponse> {
-    assertPrivacyDataExportEnabled();
-    const { data, error } = await supabase.functions.invoke("user-export-data");
-
-    if (error) {
-      const message =
-        (await resolveSupabaseFunctionErrorMessage(error)) ??
-        "Failed to export user data";
-      logger.error("[PrivacyService] Error exporting user data", { message });
-      throw new Error(message);
-    }
-
-    if (!isRecord(data) || !isRecord(data.export_metadata) || !isRecord(data.data)) {
-      throw new Error("Invalid user export response");
-    }
-
-    return {
-      data,
-      sizeBytes: exportSizeBytes(data),
-      tablesExported: exportSectionCount(data),
-    };
-  }
-
 }

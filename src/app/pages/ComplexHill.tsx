@@ -13,11 +13,11 @@ import { Link } from "react-router-dom";
 import { HouseRoof } from "@/core/community-feed/components/HouseRoof";
 import { houseHeight } from "@/core/community-feed/components/houseHeight";
 import { AREA_SUBJECT, areaPath, type AreaSlug } from "./nordeste/areas";
-import { upcomingAgenda } from "./nordeste/agendaData";
 import {
   SERVICE_PLACES_COUNT,
   VERIFIED_BUSINESSES_COUNT,
 } from "./nordeste/directoryUtils";
+import { useAgendaEvents } from "./nordeste/useAgendaEvents";
 import { TOTAL_COMPLEXO } from "./nordeste/populationData";
 import { BUSINESSES, PLACES } from "./nordeste/territoryContent";
 
@@ -35,8 +35,7 @@ const FOOD_COUNT = BUSINESSES.filter((b) => b.group === "comer").length;
 const OPPORTUNITY_COUNT = PLACES.filter((p) => p.opportunity).length;
 const PEOPLE = `${Math.round(TOTAL_COMPLEXO / 1000)} mil`;
 
-function houses(): House[] {
-  const events = upcomingAgenda().length;
+function houses(events: number): House[] {
   return [
     {
       area: "comercio",
@@ -86,11 +85,13 @@ function houses(): House[] {
 
 /** O morro do início: cada área do Complexo é uma casa, com a cor dela e o número real. */
 export function ComplexHill() {
+  // Carregando ou com erro, a casa da agenda mostra só o nome.
+  const { data: agenda } = useAgendaEvents();
   return (
     <nav className="nh-hill community-hill" aria-labelledby="nh-hill-title">
       <h2 id="nh-hill-title">O que tem no Complexo</h2>
       <ul className="community-hill__street">
-        {houses().map(({ area, label, icon: Icon, count, spoken }, index) => (
+        {houses(agenda?.length ?? 0).map(({ area, label, icon: Icon, count, spoken }, index) => (
           <li key={area}>
             <Link
               to={areaPath(area)}

@@ -43,22 +43,22 @@ export function AdminNotificationsStatsGrid({
     <AdminStatsGrid>
       <AdminStatsCard
         title="Total de notificacoes"
-        value={statsError ? "--" : stats?.total || 0}
+        value={statsError || !stats ? "--" : stats.total}
         subtitle={
           statsError
             ? "Falha ao carregar estatisticas"
-            : `${stats?.last24h || 0} criadas nas ultimas 24h`
+            : stats ? `${stats.last24h} criadas nas ultimas 24h` : "Sem medicao disponivel"
         }
         icon={Bell}
         loading={statsLoading}
       />
       <AdminStatsCard
         title="Backlog nao lido"
-        value={statsError ? "--" : stats?.unread || 0}
+        value={statsError || !stats ? "--" : stats.unread}
         subtitle={
           statsError
             ? "Falha ao carregar backlog"
-            : `${stats?.urgentPriority || 0} urgentes e ${stats?.highPriority || 0} altas`
+            : stats ? `${stats.urgentPriority} urgentes e ${stats.highPriority} altas` : "Sem medicao disponivel"
         }
         icon={ShieldCheck}
         iconColor="text-orange-600"
@@ -66,11 +66,11 @@ export function AdminNotificationsStatsGrid({
       />
       <AdminStatsCard
         title="Usuarios impactados"
-        value={statsError ? "--" : stats?.uniqueUsers || 0}
+        value={statsError || !stats ? "--" : stats.uniqueUsers}
         subtitle={
           statsError
             ? "Falha ao carregar impacto"
-            : `${stats?.last7d || 0} registros nos ultimos 7 dias`
+            : stats ? `${stats.last7d} registros nos ultimos 7 dias` : "Sem medicao disponivel"
         }
         icon={UserRound}
         iconColor="text-sky-600"
@@ -78,14 +78,18 @@ export function AdminNotificationsStatsGrid({
       />
       <AdminStatsCard
         title="Settings configurados"
-        value={settingsError ? "--" : settingsStats?.totalUsersWithSettings || 0}
+        value={settingsError || !settingsStats ? "--" : settingsStats.totalUsersWithSettings}
         subtitle={
           settingsError
             ? "Falha ao carregar preferencias"
-            : `${formatPercent(
-                settingsStats?.pushEnabled || 0,
-                settingsStats?.totalUsersWithSettings || 0,
-              )} com push ativo`
+            : !settingsStats
+              ? "Sem medicao disponivel"
+              : settingsStats.totalUsersWithSettings > 0
+                ? `${formatPercent(
+                    settingsStats.pushEnabled,
+                    settingsStats.totalUsersWithSettings,
+                  )} com push ativo`
+                : "Nenhum usuario com settings"
         }
         icon={Settings2}
         iconColor="text-emerald-600"
@@ -93,11 +97,11 @@ export function AdminNotificationsStatsGrid({
       />
       <AdminStatsCard
         title="Push ativos"
-        value={channelError ? "--" : channelStats?.activePushSubscriptions || 0}
+        value={channelError || !channelStats ? "--" : channelStats.activePushSubscriptions}
         subtitle={
           channelError
             ? "Falha ao carregar canais push"
-            : `${channelStats?.inactivePushSubscriptions || 0} inativos`
+            : channelStats ? `${channelStats.inactivePushSubscriptions} inativos` : "Sem medicao disponivel"
         }
         icon={Bell}
         iconColor="text-indigo-600"
@@ -105,11 +109,11 @@ export function AdminNotificationsStatsGrid({
       />
       <AdminStatsCard
         title="E-mails com falha (24h)"
-        value={channelError ? "--" : channelStats?.emailFailed24h || 0}
+        value={channelError || !channelStats ? "--" : channelStats.emailFailed24h}
         subtitle={
           channelError
             ? "Falha ao carregar auditoria de e-mail"
-            : `${channelStats?.emailDelivered24h || 0} entregues em 24h`
+            : channelStats ? `${channelStats.emailDelivered24h} entregues em 24h` : "Sem medicao disponivel"
         }
         icon={Mail}
         iconColor="text-rose-600"

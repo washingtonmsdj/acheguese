@@ -16,7 +16,7 @@ describe("nearby MVP boundary", () => {
   );
   const surfaceAvailability = read("src/core/territorial/groupSurfaceAvailability.ts");
   const providerRegistry = read("src/core/nearby/providers/registry.ts");
-  const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
+  const platformRegistry = read("src/shared/config/platformCapabilityRegistry.ts");
   const hook = read("src/core/nearby/hooks/useNearbyBusinesses.ts");
   const map = read("src/core/nearby/components/NearbyMiniMap.tsx");
   const componentBarrel = read("src/core/nearby/components/index.ts");
@@ -27,17 +27,17 @@ describe("nearby MVP boundary", () => {
   it("uses location quality rather than fallback coordinates as personal proximity truth", () => {
     expect(page).toContain("useTerritorialContextOptional");
     expect(page).toContain("territoryLocation: routeFallbackLocation");
-    expect(page).toContain('type: "address"');
-    expect(page).toContain('type: "gps"');
+    expect(page).toContain('createNearbyReference("address"');
+    expect(page).toContain('createNearbyReference("gps"');
     expect(page).toContain("setSavedReference(reference)");
-    expect(page).toContain("const isGoodForProximity = Boolean(savedReference)");
+    expect(page).toContain("const isGoodForProximity = spatialCenter !== null");
     expect(page).toContain("const spatialLocationId = territorialContext");
     expect(page).toContain("center: spatialCenter");
     expect(page).toContain("locationIds: spatialLocationIds");
     expect(page).toContain(
       'enabled: providerIds.includes("business") && isGoodForProximity',
     );
-    expect(page).toContain("Informe um endereço ou ative o GPS para calcular distâncias reais.");
+    expect(page).toContain("Informe um endereço ou use sua localização atual.");
   });
 
   it("keeps Nearby horizontal and gates the current Business provider separately", () => {
@@ -73,7 +73,7 @@ describe("nearby MVP boundary", () => {
     expect(territorialLayout).toContain("useGroupSurfaceAvailability");
     expect(surfaceAvailabilityHook).toContain('queryKey: ["group-availability"');
     expect(surfaceAvailability).toContain(
-      "new Set(results.flatMap((result) => result.active_member_ids))",
+      "matching.flatMap((result) =>",
     );
     expect(hook).not.toContain('entityType: "event"');
     expect(hook).not.toContain('entityType: "alert"');
@@ -95,11 +95,11 @@ describe("nearby MVP boundary", () => {
   });
 
   it("never presents personal distance from a territorial-only center", () => {
-    expect(page).toContain("const isGoodForProximity = Boolean(savedReference)");
-    expect(page).toContain(
-      "precise ? formatNearbyDistance(business.distanceMeters) : formatNearbyTerritoryDistance(business.distanceMeters)",
-    );
-    expect(page).toContain("precise={isGoodForProximity}");
+    expect(page).toContain("const isGoodForProximity = spatialCenter !== null");
+    // Card só renderiza com referência do usuário: distância precisa,
+    // nunca distância territorial disfarçada de pessoal.
+    expect(page).toContain("formatNearbyDistance(business.distanceMeters)");
+    expect(page).not.toContain("formatNearbyTerritoryDistance(business.distanceMeters)");
     expect(nearbyConfig).toContain("showProximity && Number.isFinite(meters) && meters > 0");
     expect(map).toContain("enabled: showProximity");
     expect(map).toContain("autoAdd: showProximity");

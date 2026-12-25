@@ -44,16 +44,6 @@ describe('Integração - Módulo de Mobilidade', () => {
       expect(module.RideHistoryUnified).toBeDefined();
     });
 
-    it('deve ter CreateReportModal exportado', async () => {
-      const module = await import('@/modules/mobility/components/CreateReportModal');
-      expect(module.CreateReportModal).toBeDefined();
-    });
-
-    it('deve ter useRideReports exportado', async () => {
-      const module = await import('@/modules/mobility/hooks/useRideReports');
-      expect(module.useRideReports).toBeDefined();
-    });
-
     it('deve ter MOBILITY_QUERY_KEYS exportado', async () => {
       const module = await import('@/core/mobility/constants');
       expect(module.MOBILITY_QUERY_KEYS).toBeDefined();
@@ -150,18 +140,6 @@ describe('Integração - Módulo de Mobilidade', () => {
       expect(module.useMobilidade).toBeDefined();
     });
 
-    it('deve ter useRideReports exportado', async () => {
-      const module = await import('@/modules/mobility/hooks/useRideReports');
-      expect(module.useRideReports).toBeDefined();
-    });
-  });
-
-  describe('Páginas', () => {
-    it('deve ter PassageiroPage definida', async () => {
-      const module = await import('@/modules/mobility/pages/PassageiroPage');
-      expect(module.default).toBeDefined();
-    });
-
     it('deve ter HistoricoPage definida', async () => {
       const module = await import('@/modules/mobility/pages/HistoricoPage');
       expect(module.default).toBeDefined();
@@ -235,14 +213,14 @@ describe('Validação de Arquitetura', () => {
     it('deve ter camadas bem definidas', () => {
       const layers = {
         services: ['MotoboyAuthorizationService', 'RideReportsService', 'RideOperationalService'],
-        hooks: ['useDelivery', 'useMobilidade', 'useRideReports'],
-        components: ['RequestMotoboyButton', 'RideHistoryUnified', 'CreateReportModal'],
+        hooks: ['useDelivery', 'useMobilidade'],
+        components: ['RequestMotoboyButton', 'RideHistoryUnified'],
         pages: ['PassageiroPage', 'HistoricoPage', 'MotoboyPage', 'TrackRidePage'],
       };
 
       expect(layers.services).toHaveLength(3);
-      expect(layers.hooks).toHaveLength(3);
-      expect(layers.components).toHaveLength(3);
+      expect(layers.hooks).toHaveLength(2);
+      expect(layers.components).toHaveLength(2);
       expect(layers.pages).toHaveLength(4);
     });
   });

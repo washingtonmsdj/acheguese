@@ -14,7 +14,7 @@ import { NeighborhoodManager } from '../components/delivery/NeighborhoodManager'
 import { DeliverySummaryWidget } from '../components/delivery/DeliverySummaryWidget';
 import { Button } from '@/shared/components/ui/button';
 import { ConfirmActionDialog } from '@/shared/components/ConfirmActionDialog';
-import { MapPin, Plus } from 'lucide-react';
+import { AlertCircle, MapPin, Plus } from 'lucide-react';
 import type { DeliveryArea } from '@/core/business/services/GastronomyDeliveryAreaService';
 
 export default function DeliveryAreaPage() {
@@ -22,6 +22,8 @@ export default function DeliveryAreaPage() {
   const {
     areas,
     isLoading,
+    isError,
+    refetch,
     createAreaAsync,
     updateAreaAsync,
     deleteAreaAsync,
@@ -94,7 +96,7 @@ export default function DeliveryAreaPage() {
       <div className="container max-w-4xl py-8">
         <DeliveryAreaForm
           area={editingArea}
-          onSave={handleSaveArea}
+          onSave={(data) => void handleSaveArea(data)}
           onCancel={() => {
             setIsCreatingNew(false);
             setEditingArea(null);
@@ -131,6 +133,23 @@ export default function DeliveryAreaPage() {
       {isLoading ? (
         <div className="text-center py-12">
           <p className="text-muted-foreground">Carregando áreas...</p>
+        </div>
+      ) : isError ? (
+        <div
+          className="text-center py-12 border-2 border-dashed rounded-lg"
+          role="alert"
+        >
+          <AlertCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+          <h3 className="text-lg font-semibold mb-2">
+            Não foi possível carregar as áreas de entrega
+          </h3>
+          <p className="text-muted-foreground mb-4">
+            Isso não significa que não existam áreas configuradas. Evite
+            criar uma área duplicada antes de tentar novamente.
+          </p>
+          <Button variant="outline" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
         </div>
       ) : areas && areas.length > 0 ? (
         <div className="space-y-4">

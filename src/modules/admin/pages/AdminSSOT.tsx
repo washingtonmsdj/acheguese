@@ -169,7 +169,8 @@ const ESLINT_PLUGINS = [
 ];
 
 export default function AdminSSOT() {
-  const { data: monitoringData } = useSSOTMonitoring();
+  const { data: monitoringData, error: monitoringError } =
+    useSSOTMonitoring();
   const [activeTab, setActiveTab] = useState<
     "overview" | "constants" | "enforcement"
   >("overview");
@@ -186,14 +187,24 @@ export default function AdminSSOT() {
             Monitoramento da arquitetura Single Source of Truth
           </p>
         </div>
-        <Badge
-          variant={
-            monitoringData.complianceRate >= 95 ? "default" : "destructive"
-          }
-          className="text-sm px-3 py-1"
-        >
-          {monitoringData.complianceRate}% Compliance
-        </Badge>
+        {monitoringError ? (
+          <Badge variant="destructive" className="text-sm px-3 py-1">
+            Compliance: erro na verificação
+          </Badge>
+        ) : monitoringData.complianceRate === null ? (
+          <Badge variant="outline" className="text-sm px-3 py-1">
+            Compliance não medido
+          </Badge>
+        ) : (
+          <Badge
+            variant={
+              monitoringData.complianceRate >= 95 ? "default" : "destructive"
+            }
+            className="text-sm px-3 py-1"
+          >
+            {monitoringData.complianceRate}% Compliance
+          </Badge>
+        )}
       </div>
 
       {/* Tabs */}

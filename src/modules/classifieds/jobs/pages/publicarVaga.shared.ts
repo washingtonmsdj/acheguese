@@ -125,10 +125,12 @@ export function resolveSalaryMode(
   }
 
   if (minValueInCents && maxValueInCents) {
+    // Onda 293B: sem troca silenciosa — minimo > maximo e erro de
+    // validacao (publicarVaga.validation), nunca faixa invertida gravada.
     return {
       mode: "range",
-      min: Math.min(minValueInCents, maxValueInCents),
-      max: Math.max(minValueInCents, maxValueInCents),
+      min: minValueInCents,
+      max: maxValueInCents,
     };
   }
 

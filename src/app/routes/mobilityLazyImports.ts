@@ -23,43 +23,31 @@ export const TrackRidePage = lazy(
   () => import("@/modules/mobility/pages/TrackRidePage"),
 );
 
-export const DriverGuard = lazy(
-  () => import("@/modules/central/guards/DriverGuard"),
+// Lado de quem trabalha. As telas operacionais têm um dono só, em
+// core/mobility: aqui só se declara o carregador.
+const driverSurface = () => import("@/core/mobility/components/driver");
+
+export const DriverServiceGuard = lazy(
+  () => import("@/modules/mobility/components/driver/DriverServiceGuard"),
 );
-export const CentralMotoristaPage = lazy(
-  () => import("@/modules/central/pages/CentralMotoristaPage"),
+export const PainelCondutorPage = lazy(
+  () => import("@/modules/mobility/pages/PainelCondutorPage"),
 );
 export const CadastroCondutorPage = lazy(
   () => import("@/modules/mobility/pages/CadastroCondutorPage"),
 );
-export const CentralMotoristaDisponibilidadePage = lazy(
-  () =>
-    import("@/modules/central/pages/motorista/CentralMotoristaDisponibilidadePage"),
+export const DriverAvailability = lazy(() =>
+  driverSurface().then((m) => ({ default: m.DriverAvailabilityLayout })),
 );
-export const CentralMotoristaCorridasPage = lazy(
-  () => import("@/modules/central/pages/motorista/CentralMotoristaCorridasPage"),
+export const DriverRides = lazy(() =>
+  driverSurface().then((m) => ({ default: m.DriverRidesLayout })),
 );
-export const CentralMotoristaGanhosPage = lazy(
-  () => import("@/modules/central/pages/motorista/CentralMotoristaGanhosPage"),
+export const DriverDeliveries = lazy(() =>
+  driverSurface().then((m) => ({ default: m.DriverDeliveriesLayout })),
 );
-export const CentralMotoristaConfiguracoesPage = lazy(
-  () =>
-    import("@/modules/central/pages/motorista/CentralMotoristaConfiguracoesPage"),
+export const DriverEarnings = lazy(() =>
+  driverSurface().then((m) => ({ default: m.DriverEarningsLayout })),
 );
-export const CentralMotoboyPage = lazy(
-  () => import("@/modules/central/pages/CentralMotoboyPage"),
-);
-export const CentralMotoboyDisponibilidadePage = lazy(
-  () =>
-    import("@/modules/central/pages/motoboy/CentralMotoboyDisponibilidadePage"),
-);
-export const CentralMotoboyEntregasPage = lazy(
-  () => import("@/modules/central/pages/motoboy/CentralMotoboyEntregasPage"),
-);
-export const CentralMotoboyGanhosPage = lazy(
-  () => import("@/modules/central/pages/motoboy/CentralMotoboyGanhosPage"),
-);
-export const CentralMotoboyConfiguracoesPage = lazy(
-  () =>
-    import("@/modules/central/pages/motoboy/CentralMotoboyConfiguracoesPage"),
+export const DriverSettings = lazy(() =>
+  driverSurface().then((m) => ({ default: m.DriverSettingsLayout })),
 );

@@ -21,6 +21,9 @@ interface Props {
   onCloseEditor: () => void;
   onGoToLogin: () => void;
   showCurrentLocationAction?: boolean;
+  isSavedAddressError?: boolean;
+  isSavedAddressLoading?: boolean;
+  onRetrySavedAddress?: () => void;
 }
 
 export function GastronomyDeliveryDestinationPanel({
@@ -42,6 +45,9 @@ export function GastronomyDeliveryDestinationPanel({
   onCloseEditor,
   onGoToLogin,
   showCurrentLocationAction = true,
+  isSavedAddressError = false,
+  isSavedAddressLoading = false,
+  onRetrySavedAddress,
 }: Props) {
   const isBusy = isResolvingAddress || isLocatingUser;
   const hasAddressQuery = addressQuery.trim().length > 0;
@@ -215,6 +221,33 @@ export function GastronomyDeliveryDestinationPanel({
             Entrar ou cadastrar
           </Button>
         </div>
+      )}
+
+      {isAuthenticated && isSavedAddressError && !hasSavedAddressOption && (
+        <div
+          className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3"
+          role="alert"
+        >
+          <p className="text-xs font-medium text-destructive">
+            Não foi possível verificar seu endereço salvo.
+          </p>
+          {onRetrySavedAddress && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 min-h-[44px] rounded-full px-4 text-xs"
+              onClick={onRetrySavedAddress}
+            >
+              Tentar novamente
+            </Button>
+          )}
+        </div>
+      )}
+
+      {isAuthenticated && isSavedAddressLoading && !hasSavedAddressOption && (
+        <p className="mt-2 text-[11px] text-muted-foreground" aria-live="polite">
+          Carregando seu endereço salvo…
+        </p>
       )}
 
       {savedAddressLabel && hasSavedAddressOption && (

@@ -3,6 +3,12 @@ import type { GastronomyBusiness } from "../types/gastronomy";
 import type { DeliveryDestination } from "../utils/deliveryDestination";
 import { money } from "../utils/currency";
 import { MAX_CASH_CHANGE_CENTS } from "../constants/ui-limits";
+import {
+  getOpeningStatusDetail,
+  type BusinessOpenState,
+} from "@/core/business/utils/openingHoursHelpers";
+
+export type { BusinessOpenState };
 
 export type GastronomyFulfillmentMode = "delivery" | "takeout" | "dine_in";
 export type DeliveryFulfillmentMode =
@@ -90,6 +96,62 @@ export function normalizeFulfillmentMode(
     return requestedMode;
   }
   return resolveDefaultFulfillmentMode(business);
+}
+
+/**
+ * Juiz fail-closed do submit (onda 287A). `normalizeFulfillmentMode` e
+ * so exibicao/selecao na UI: no fechamento do pedido, trocar em silencio
+ * o modo que o cliente escolheu (ex.: loja desligou a entrega com o
+ * checkout aberto e o pedido vira retirada, sem endereco e sem aviso)
+ * e sucesso falso — e ainda derrota a guarda do
+ * GastronomyOrderOriginAdapter, que so rejeita modo desabilitado se ele
+ * chegar ate la. Sem nenhum modo habilitado, nenhum modo e inventado
+ * (o default "dine_in" de exibicao nao vira pedido). Sem modo pedido,
+ * vale o primeiro habilitado, como antes.
+ */
+export function assertCheckoutFulfillmentMode(
+  business: GastronomyBusiness,
+  requestedMode?: GastronomyFulfillmentMode | null,
+): GastronomyFulfillmentMode {
+  const enabledModes = getEnabledFulfillmentModes(business);
+  if (enabledModes.length === 0) {
+    throw new Error(
+      "Este estabelecimento não está aceitando pedidos no momento. Tente novamente mais tarde.",
+    );
+  }
+  if (requestedMode && !enabledModes.includes(requestedMode)) {
+    throw new Error(
+      `Este estabelecimento não está aceitando pedidos para ${fulfillmentModeLabel(requestedMode).toLowerCase()} no momento. Escolha outra forma de recebimento para concluir.`,
+    );
+  }
+  return requestedMode ?? enabledModes[0];
+}
+
+/**
+ * Vinculo carrinho<->loja (onda 289A): o carrinho carrega o
+ * business_data_id da loja onde os itens/precos foram montados e o
+ * pedido nasce atribuido a `business`. Sem esta trava no servico SSOT,
+ * um carrinho residual de outra loja (store persistido, estado velho
+ * de navegacao) criava pedido na loja errada com itens e precos da
+ * outra — a UI mascara com carrinho vazio, mas a fronteira do servico
+ * nao conferia. Fail-closed: id ausente/branco de qualquer lado ou
+ * divergente rejeita, sem reatribuir o carrinho em silencio.
+ */
+export function assertCheckoutCartBelongsToBusiness(
+  cart: Cart,
+  business: GastronomyBusiness,
+): void {
+  const cartBusinessId =
+    typeof cart.business_id === "string" ? cart.business_id.trim() : "";
+  const businessId =
+    typeof business.business_data_id === "string"
+      ? business.business_data_id.trim()
+      : "";
+  if (!cartBusinessId || !businessId || cartBusinessId !== businessId) {
+    throw new Error(
+      "Este carrinho pertence a outro estabelecimento. Monte o pedido novamente nesta loja.",
+    );
+  }
 }
 
 export function requiresDeliveryDestination(
@@ -202,18 +264,23 @@ export function resolveAcceptedPaymentMethods(
   const metadata = profileMetadata(business);
   const methods = metadata.accepted_payment_methods;
 
-  if (!Array.isArray(methods)) {
+  // Ausente = loja ainda nao configurou: trio padrao historico do setup.
+  // Presente (vazio, nao-array ou so metodos fora da allowlist) = config
+  // explicita/corrompida: fail-closed, nunca inventar forma aceita que a
+  // loja desmarcou ou nao suporta (ex.: so "credit_card" online).
+  if (methods === undefined) {
     return new Set(DEFAULT_PAYMENT_METHODS);
   }
+  if (!Array.isArray(methods)) {
+    return new Set();
+  }
 
-  const normalized = methods
-    .filter((value): value is string => typeof value === "string")
-    .map((value) => value.toLowerCase().trim())
-    .filter((value) => PAYMENT_METHOD_ALLOWLIST.has(value));
-
-  return normalized.length
-    ? new Set(normalized)
-    : new Set(DEFAULT_PAYMENT_METHODS);
+  return new Set(
+    methods
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.toLowerCase().trim())
+      .filter((value) => PAYMENT_METHOD_ALLOWLIST.has(value)),
+  );
 }
 
 export function canUseCardOnDelivery(params: {
@@ -421,7 +488,34 @@ export function buildCheckoutOrderNotes(params: {
   return notes || undefined;
 }
 
+export interface CheckoutOpeningGate {
+  state: BusinessOpenState;
+  /** Fechado conhecido nao vende; horario nao informado nao bloqueia. */
+  canOrder: boolean;
+  message: string | null;
+}
+
+/** Ponte Gestor->checkout: mesmo horario/status do card e do detalhe. */
+export function resolveCheckoutOpeningGate(
+  business: GastronomyBusiness,
+  now = new Date(),
+): CheckoutOpeningGate {
+  const detail = getOpeningStatusDetail(business.horario_funcionamento, now);
+  if (detail.state !== "closed") {
+    return { state: detail.state, canOrder: true, message: null };
+  }
+  return {
+    state: detail.state,
+    canOrder: false,
+    message:
+      detail.message === "Fechado"
+        ? "Loja fechada agora. Não é possível confirmar o pedido neste horário."
+        : `Loja fechada agora. ${detail.message}.`,
+  };
+}
+
 export function isCheckoutSubmitDisabled(params: {
+  openingState: BusinessOpenState;
   hasCart: boolean;
   minimumOrderReached: boolean;
   isSubmitting: boolean;
@@ -432,8 +526,11 @@ export function isCheckoutSubmitDisabled(params: {
   hasDeliveryDestination: boolean;
   structuredDeliveryReady: boolean;
   cashChangeValid?: boolean;
+  hasPaymentOption?: boolean;
 }): boolean {
   return (
+    params.openingState === "closed" ||
+    params.hasPaymentOption === false ||
     params.cashChangeValid === false ||
     !params.hasCart ||
     !params.minimumOrderReached ||

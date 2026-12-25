@@ -205,7 +205,25 @@ export function ClassifiedCommentsSection({
           <p className="text-sm text-muted-foreground">Carregando comentários...</p>
         )}
 
-        {!commentsQuery.isLoading && comments.length === 0 && (
+        {!commentsQuery.isLoading && commentsQuery.isError && (
+          <div role="alert" className="text-sm">
+            <p className="font-medium">Não foi possível carregar os comentários</p>
+            <p className="text-muted-foreground mb-2">
+              Algo falhou ao buscar as perguntas deste anúncio.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void commentsQuery.refetch()}
+              disabled={commentsQuery.isFetching}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        {!commentsQuery.isLoading && !commentsQuery.isError && comments.length === 0 && (
           <p className="text-sm text-muted-foreground">
             Ainda não há comentários. Seja o primeiro a perguntar.
           </p>

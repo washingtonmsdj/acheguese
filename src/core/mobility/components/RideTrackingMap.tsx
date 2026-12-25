@@ -17,7 +17,13 @@ import {
   useDriverLocation,
   type DriverLocationData,
 } from '@/core/mobility/hooks/useDriverLocation';
+import {
+  assessDriverLocationFreshness,
+  formatDriverLocationAge,
+  resolveDriverLocationStatusLabel,
+} from '@/core/mobility/hooks/driverLocationFreshness';
 import { createMobilityMapMarkerElement } from '@/core/mobility/utils/createMobilityMapMarkerElement';
+import { resolveRideEtaDisplay } from '@/core/mobility/hooks/rideEta';
 import { routingService } from '@/core/routing';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
@@ -41,11 +47,6 @@ interface RideTrackingMapProps {
   compactStatusLabel?: string;
   showSnapshotOverlay?: boolean;
 }
-
-type EtaSummary = {
-  eta_minutes?: number;
-  distance_km?: number;
-};
 
 export const RideTrackingMap = memo(function RideTrackingMap({
   driverProfileId,
@@ -73,7 +74,7 @@ export const RideTrackingMap = memo(function RideTrackingMap({
 
   const {
     location,
-    eta,
+    etaState,
     loading,
     error,
     hasLiveUpdate,
@@ -87,8 +88,25 @@ export const RideTrackingMap = memo(function RideTrackingMap({
   });
 
   const displayLocation = locationOverride ?? location;
+
+  // Idade anda sem evento novo (override/snapshot inclusos): reavalia o
+  // frescor periodicamente para "ao vivo" expirar na tela (onda288B).
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 5_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const displayFreshness = displayLocation
+    ? assessDriverLocationFreshness(displayLocation.timestamp, nowMs)
+    : { state: 'unknown' as const, ageMs: null };
+  // Override e snapshot nunca afirmam live; posição velha/idade
+  // desconhecida também não, mesmo com evidência realtime anterior.
   const displayHasLiveUpdate =
-    mode === 'live' && !locationOverride && hasLiveUpdate;
+    mode === 'live' &&
+    !locationOverride &&
+    hasLiveUpdate &&
+    displayFreshness.state === 'fresh';
 
   useEffect(() => {
     const map = mapRef.current;
@@ -373,7 +391,13 @@ export const RideTrackingMap = memo(function RideTrackingMap({
     }
 
     map.easeTo({ center: lngLat, duration: 500 });
-    if (destinationLat != null && destinationLon != null) {
+    // Snapshot/override não calculam ETA: ele não seria exibível como atual.
+    if (
+      mode === 'live' &&
+      !locationOverride &&
+      destinationLat != null &&
+      destinationLon != null
+    ) {
       void calculateETA(destinationLat, destinationLon);
     }
   }, [
@@ -381,7 +405,9 @@ export const RideTrackingMap = memo(function RideTrackingMap({
     destinationLat,
     destinationLon,
     displayLocation,
+    locationOverride,
     mapReady,
+    mode,
     originLat,
     originLon,
   ]);
@@ -463,20 +489,29 @@ export const RideTrackingMap = memo(function RideTrackingMap({
     );
   }
 
-  const etaBruto: EtaSummary | null =
-    typeof eta === 'object' && eta !== null ? (eta as EtaSummary) : null;
-  // ETA ausente/inválido não vira "0 min" inventado (onda17).
-  const etaValido = (v?: number) =>
-    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
-  const etaMinutos = etaValido(etaBruto?.eta_minutes);
-  const etaDistanciaKm = etaValido(etaBruto?.distance_km);
-  const etaObj = etaMinutos !== null ? etaBruto : null;
-  const liveStatusLabel =
-    mode === 'snapshot'
-      ? 'Atualização pausada'
-      : displayHasLiveUpdate
-        ? 'Atualização ao vivo recebida'
-        : 'Aguardando atualização ao vivo';
+  // ETA só é exibido como atual se for do destino exibido, estiver fresco
+  // e o rastreamento estiver ao vivo sobre a posição rastreada (snapshot e
+  // locationOverride não afirmam ETA atual). Erro/stale têm rótulo próprio.
+  const etaDisplay = resolveRideEtaDisplay(etaState, {
+    nowMs: Date.now(),
+    destinationLat,
+    destinationLon,
+    trackingLive: mode === 'live' && !locationOverride,
+  });
+  const etaObj = etaDisplay.kind === 'ready' ? etaDisplay.eta : null;
+  const etaMinutos = etaObj?.eta_minutes ?? null;
+  const etaDistanciaKm = etaObj?.distance_km ?? null;
+  const etaIndisponivelLabel =
+    etaDisplay.kind === 'error'
+      ? 'ETA indisponível'
+      : etaDisplay.kind === 'stale'
+        ? 'ETA desatualizado'
+        : null;
+  const liveStatusLabel = resolveDriverLocationStatusLabel({
+    freshness: displayFreshness,
+    hasLiveEvidence: displayHasLiveUpdate,
+    snapshot: mode === 'snapshot',
+  });
 
   return (
     <Card
@@ -512,14 +547,19 @@ export const RideTrackingMap = memo(function RideTrackingMap({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-foreground">
-                    {mode === 'snapshot'
-                      ? 'Última posição identificada'
-                      : 'Rastreamento em tempo real'}
+                    {displayHasLiveUpdate
+                      ? 'Rastreamento em tempo real'
+                      : 'Última posição do motorista'}
                   </h3>
                   <p className="text-xs text-muted-foreground">{liveStatusLabel}</p>
                 </div>
               </div>
 
+              {showETA && !etaObj && etaIndisponivelLabel ? (
+                <p className="shrink-0 text-xs font-medium text-muted-foreground">
+                  {etaIndisponivelLabel}
+                </p>
+              ) : null}
               {showETA && etaObj ? (
                 <div className="flex shrink-0 items-center gap-2">
                   <Clock
@@ -545,17 +585,21 @@ export const RideTrackingMap = memo(function RideTrackingMap({
         {compact ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3">
             <Badge className="border border-border bg-background/95 text-foreground shadow-sm">
-              {compactStatusLabel ??
-                (mode === 'snapshot'
-                  ? 'Última posição'
-                  : displayHasLiveUpdate
-                    ? 'Atualização ao vivo'
-                    : 'Aguardando atualização')}
+              {/* Rótulo do consumidor (metadado) não sobrescreve o veredito
+                  de frescor: posição velha/idade desconhecida é rotulada
+                  como tal, nunca como ao vivo por metadado. */}
+              {displayFreshness.state === 'fresh'
+                ? (compactStatusLabel ?? liveStatusLabel)
+                : liveStatusLabel}
             </Badge>
             {showETA && etaObj ? (
               <Badge className="border border-border bg-background/95 text-foreground shadow-sm">
                 <Clock className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
                 {etaMinutos} min
+              </Badge>
+            ) : showETA && etaIndisponivelLabel ? (
+              <Badge className="border border-border bg-background/95 text-foreground shadow-sm">
+                {etaIndisponivelLabel}
               </Badge>
             ) : null}
           </div>
@@ -585,7 +629,9 @@ export const RideTrackingMap = memo(function RideTrackingMap({
 
         {!compact ? (
           <div className="pointer-events-none absolute bottom-12 left-4 flex gap-2">
-            {displayLocation.speed != null && displayLocation.speed > 0 ? (
+            {displayFreshness.state === 'fresh' &&
+            displayLocation.speed != null &&
+            displayLocation.speed > 0 ? (
               <Badge
                 variant="outline"
                 className="border-border bg-background/90 text-foreground shadow-sm"
@@ -607,14 +653,12 @@ export const RideTrackingMap = memo(function RideTrackingMap({
 
         {!compact ? (
           <div className="flex items-center justify-between border-t border-border bg-muted/30 p-3 text-xs">
-            <span className="font-mono text-muted-foreground">
-              {mode === 'snapshot'
-                ? 'Última posição identificada'
-                : `${displayLocation.latitude.toFixed(6)}, ${displayLocation.longitude.toFixed(6)}`}
-            </span>
             <span className="text-muted-foreground">
-              {new Date(displayLocation.timestamp).toLocaleTimeString('pt-BR')}
+              {displayFreshness.state === 'unknown'
+                ? 'Posição sem idade conhecida'
+                : `Posição atualizada ${formatDriverLocationAge(displayFreshness.ageMs)}`}
             </span>
+            <span className="text-muted-foreground">{liveStatusLabel}</span>
           </div>
         ) : null}
       </CardContent>

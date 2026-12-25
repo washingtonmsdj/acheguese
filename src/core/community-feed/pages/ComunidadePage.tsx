@@ -209,6 +209,8 @@ export default function ComunidadePage({
     postId,
     postData,
     isLoadingPost,
+    isPostError,
+    refetchPost,
     modalState,
     immediateFilters,
     likePost,
@@ -220,6 +222,7 @@ export default function ComunidadePage({
     handleClosePostDetail,
     handleCommentClick,
     handleTagClick,
+    handleClearTagFilter,
     handleReportPost,
     handleSubmitPostReport,
     handleDeletePost,
@@ -471,6 +474,8 @@ export default function ComunidadePage({
       postId={postId}
       postData={postData}
       isLoadingPost={isLoadingPost}
+      isPostError={isPostError}
+      onRetryPost={() => void refetchPost?.()}
       profileId={profile?.id}
       onCloseModal={handleCloseModal}
       onClosePostDetail={handleClosePostDetail}
@@ -676,6 +681,8 @@ export default function ComunidadePage({
                     onHeaderFilterChange={handleFeedHeaderFilterChange}
                     initialSearchText={requestedSearch}
                     onSearchTextChange={handleFeedSearchChange}
+                    tagFilter={immediateFilters.tagFilter}
+                    onClearTagFilter={handleClearTagFilter}
                     canReact={communityAccess.can.react}
                     canComment={communityAccess.can.comment}
                     canSave={communityAccess.can.save}

@@ -4,7 +4,7 @@ import {
   asDeliveryOrderSourceMetadata,
   buildDeliveryPricingSnapshot,
   parseDeliveryPricingSnapshot,
-} from "./sourceMetadata";
+} from "@/core/mobility/delivery/order/sourceMetadata";
 
 describe("sourceMetadata SSOT", () => {
   it("builds normalized delivery pricing snapshot", () => {

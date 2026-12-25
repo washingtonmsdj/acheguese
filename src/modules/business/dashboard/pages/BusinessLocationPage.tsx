@@ -18,24 +18,35 @@ import {
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import "./BusinessLocationPage.css";
 import type { BusinessManagementIdentityData } from "../components/BusinessManagementIdentity";
+import { businessLocationInitialAddress } from "./businessLocationInitial";
 
 type Address = Parameters<typeof AddressEditor>[0]["address"];
 
 export default function BusinessLocationPage() {
   const { businessId, business, publicUrl } =
     useActiveBusinessDashboardContext();
-  const initial: Address = {
-    street: business.address?.street ?? "",
-    number: business.address?.number ?? "",
-    complement: business.address?.complement ?? "",
-    postal_code: business.address?.postal_code ?? business.business_zip ?? "",
-    city: business.business_city ?? "",
-    state: business.business_state ?? "",
-    latitude: business.address?.latitude ?? undefined,
-    longitude: business.address?.longitude ?? undefined,
-  };
-  const [draft, setDraft] = useState<Address | null>(null);
-  const edit = useBusinessEdit({ onSuccess: () => setDraft(null) });
+  const initial: Address = businessLocationInitialAddress(business);
+  // A Central renderiza o Outlet sem key: trocar de empresa mantém esta
+  // página montada. O rascunho é chaveado pela empresa dona — sem isso, o
+  // endereço editado da empresa anterior aparecia na tela da atual e salvar
+  // gravava o endereço de uma empresa na outra.
+  const [draftState, setDraftState] = useState<{
+    ownerBusinessId: string;
+    draft: Address;
+  } | null>(null);
+  const draft =
+    draftState?.ownerBusinessId === businessId ? draftState.draft : null;
+  const setDraft = (next: Address | null) =>
+    setDraftState(
+      next ? { ownerBusinessId: businessId, draft: next } : null,
+    );
+  const edit = useBusinessEdit({
+    // Só limpa o rascunho da empresa que o recibo confirma ter salvo.
+    onSuccess: (receipt) =>
+      setDraftState((current) =>
+        current?.ownerBusinessId === receipt.profile_id ? null : current,
+      ),
+  });
   const address = draft ?? initial;
   const changed = JSON.stringify(address) !== JSON.stringify(initial);
   return (

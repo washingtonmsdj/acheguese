@@ -5,6 +5,8 @@ import { AnswerCard, type Answer, type MentionedBusiness } from "./AnswerCard";
 
 interface AnswersListProps {
   answers: Answer[];
+  /** Há respostas além das exibidas: contagem vira "N+" com aviso. */
+  hasMore?: boolean;
   isAuthor: boolean;
   onToggleLike: (answerId: string) => void;
   onMarkBest: (answerId: string) => void;
@@ -15,6 +17,7 @@ interface AnswersListProps {
 
 export function AnswersList({
   answers,
+  hasMore = false,
   isAuthor,
   onToggleLike,
   onMarkBest,
@@ -36,8 +39,16 @@ export function AnswersList({
   return (
     <div className="px-4 py-3">
       <h3 className="text-sm font-bold mb-3">
-        {answers.length} {answers.length === 1 ? "Resposta" : "Respostas"}
+        {answers.length}
+        {hasMore ? "+" : ""}{" "}
+        {answers.length === 1 && !hasMore ? "Resposta" : "Respostas"}
       </h3>
+      {hasMore && (
+        <p className="text-xs text-muted-foreground mb-3">
+          Mostrando as {answers.length} primeiras respostas — há mais
+          respostas nesta pergunta.
+        </p>
+      )}
 
       <div className="space-y-3">
         {answers.map((answer, index) => (

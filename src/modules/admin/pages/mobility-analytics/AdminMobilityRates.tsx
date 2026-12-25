@@ -4,6 +4,10 @@ import { Card, CardContent } from "@/shared/components/ui/card";
 import { Progress } from "@/shared/components/ui/progress";
 import type { MobilidadeStats } from "./AdminMobilityAnalytics.types";
 
+// null = sem denominador: "N/A", nunca 0% inventado.
+const formatRate = (rate: number | null): string =>
+  rate === null ? "N/A" : `${rate}%`;
+
 export function AdminMobilityRates({ stats }: { stats: MobilidadeStats }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -14,9 +18,9 @@ export function AdminMobilityRates({ stats }: { stats: MobilidadeStats }) {
             <span className="text-sm font-medium">Taxa de Conclusão</span>
           </div>
           <p className="text-3xl font-bold text-emerald-600">
-            {stats.completionRate}%
+            {formatRate(stats.completionRate)}
           </p>
-          <Progress value={stats.completionRate} className="mt-2 h-2" />
+          <Progress value={stats.completionRate ?? 0} className="mt-2 h-2" />
           <p className="mt-1 text-xs text-muted-foreground">
             {stats.completedRides} de {stats.resolvedRides} corridas resolvidas
           </p>
@@ -30,9 +34,9 @@ export function AdminMobilityRates({ stats }: { stats: MobilidadeStats }) {
             <span className="text-sm font-medium">Taxa de Verificação</span>
           </div>
           <p className="text-3xl font-bold text-primary">
-            {stats.verificationRate}%
+            {formatRate(stats.verificationRate)}
           </p>
-          <Progress value={stats.verificationRate} className="mt-2 h-2" />
+          <Progress value={stats.verificationRate ?? 0} className="mt-2 h-2" />
           <p className="mt-1 text-xs text-muted-foreground">
             {stats.verifiedDrivers} de {stats.totalDrivers} motoristas
           </p>
@@ -46,9 +50,9 @@ export function AdminMobilityRates({ stats }: { stats: MobilidadeStats }) {
             <span className="text-sm font-medium">Taxa de Cancelamento</span>
           </div>
           <p className="text-3xl font-bold text-destructive">
-            {stats.cancellationRate}%
+            {formatRate(stats.cancellationRate)}
           </p>
-          <Progress value={stats.cancellationRate} className="mt-2 h-2" />
+          <Progress value={stats.cancellationRate ?? 0} className="mt-2 h-2" />
           <p className="mt-1 text-xs text-muted-foreground">
             {stats.cancelledRides} de {stats.resolvedRides} corridas resolvidas
           </p>

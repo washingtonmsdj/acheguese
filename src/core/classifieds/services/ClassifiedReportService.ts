@@ -157,6 +157,20 @@ function mapReport(row: ClassifiedReportRpcRow): ClassifiedReport {
   };
 }
 
+/**
+ * Onda 280: denuncia pendente duplicada bate no indice unico
+ * (classified_id, reporter_id) e volta 23505 cru do servidor.
+ * Nao e falha transitoria: ja existe denuncia em analise, e
+ * "tente mais tarde" seria beco sem saida.
+ */
+export function isClassifiedReportDuplicateError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "23505"
+  );
+}
+
 class ClassifiedReportServiceClass {
   async createReport(input: CreateReportInput): Promise<ClassifiedReport> {
     try {
@@ -232,23 +246,48 @@ class ClassifiedReportServiceClass {
     }
   }
 
-  async getPendingReportsCount(): Promise<number> {
-    try {
-      const { count, error } = await supabase
-        .from("classified_reports")
-        .select("id", { count: "exact", head: true })
-        .eq("status", REPORT_STATUS.PENDING);
+  /**
+   * Fila de denuncias de anuncios (onda 280). Ate aqui createReport
+   * gravava em classified_reports mas nenhuma tela lia a tabela:
+   * badge contava pendentes e o link caia na fila de comentarios
+   * (trust_events), entao a denuncia era beco sem saida. Leitura
+   * pela policy select_own_or_moderation; erro lanca, nao vira [].
+   */
+  private reportsTable() {
+    return supabase.from("classified_reports");
+  }
 
-      if (error) {
-        logger.error("Error counting pending reports:", error);
-        return 0;
-      }
+  async listReports(
+    status?: ClassifiedReport["status"],
+  ): Promise<ClassifiedReport[]> {
+    let query = this.reportsTable()
+      .select(
+        "id, classified_id, reporter_id, reason, description, status, created_at, updated_at, reviewed_by, reviewed_at, admin_notes",
+      )
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (status) query = query.eq("status", status);
 
-      return count ?? 0;
-    } catch (error) {
-      logger.error("Error in getPendingReportsCount:", error);
-      return 0;
+    const { data, error } = await query;
+    if (error) {
+      logger.error("Error listing classified reports:", error);
+      throw error;
     }
+    return ((data ?? []) as ClassifiedReportRpcRow[]).map(mapReport);
+  }
+
+  async getPendingReportsCount(): Promise<number> {
+    const { count, error } = await this.reportsTable()
+      .select("id", { count: "exact", head: true })
+      .eq("status", REPORT_STATUS.PENDING);
+
+    if (error) {
+      // Onda 280: erro nao e fila vazia — badge some fingindo zero.
+      logger.error("Error counting pending reports:", error);
+      throw error;
+    }
+
+    return count ?? 0;
   }
 }
 

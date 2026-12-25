@@ -105,10 +105,14 @@ export function AnswerCard({
               {answer.professional.service}
             </p>
           </div>
-          <div className="flex items-center gap-0.5 text-xs">
-            <Star className="h-3 w-3 text-warning fill-warning" />
-            {Number(answer.professional.rating).toFixed(1)}
-          </div>
+          {typeof answer.professional.rating === "number" &&
+          Number.isFinite(answer.professional.rating) &&
+          answer.professional.rating > 0 ? (
+            <div className="flex items-center gap-0.5 text-xs">
+              <Star className="h-3 w-3 text-warning fill-warning" />
+              {answer.professional.rating.toFixed(1)}
+            </div>
+          ) : null}
         </div>
       )}
 

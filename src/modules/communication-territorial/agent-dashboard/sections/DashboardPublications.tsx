@@ -1,7 +1,6 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
-import { Button } from "@/shared/components/ui/button";
+import { Card, CardContent } from "@/shared/components/ui/card";
 import { Badge } from "@/shared/components/ui/badge";
-import { FileText, Eye, MessageSquare, Share2, Edit, Trash2, MoreVertical } from "lucide-react";
+import { FileText } from "lucide-react";
 import type {
   DashboardChannelView,
   DashboardPublicationView,
@@ -14,130 +13,67 @@ interface DashboardPublicationsProps {
   territories: DashboardTerritoryView[];
 }
 
-export function DashboardPublications({ channel, publications, territories }: DashboardPublicationsProps) {
-  const publicationItems = publications as unknown as Array<Record<string, unknown>>;
+/**
+ * Lista somente leitura: nao ha editor/filtro/exclusao ligados no cliente,
+ * entao nenhum botao de acao e exibido. Metricas por publicacao
+ * (visualizacoes/comentarios/compartilhamentos) nao tem fonte e foram
+ * removidas em vez de mostrar zeros inventados.
+ */
+export function DashboardPublications({ publications }: DashboardPublicationsProps) {
   return (
     <div className="space-y-6">
-      
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-foreground">Publicações</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gerencie todas as publicações do canal
-          </p>
-        </div>
-        <Button className="w-full sm:w-auto">
-          <FileText className="h-4 w-4 mr-2" />
-          Nova Publicação
-        </Button>
+      <div>
+        <h2 className="text-2xl font-bold text-foreground">Publicações</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Publicações do canal (até 50 mais recentes). Criação e edição ainda não
+          estão disponíveis neste dashboard.
+        </p>
       </div>
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm">Todas</Button>
-            <Button variant="ghost" size="sm">Notícias</Button>
-            <Button variant="ghost" size="sm">Eventos</Button>
-            <Button variant="ghost" size="sm">Alertas</Button>
-            <Button variant="ghost" size="sm">Multimídia</Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Publications List */}
       <div className="space-y-4">
         {publications.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">
-              <FileText className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-              <h3 className="text-lg font-semibold text-foreground mb-2">Nenhuma publicação</h3>
-              <p className="text-sm text-muted-foreground mb-6">
-                Comece criando sua primeira publicação
+              <FileText className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50" />
+              <h3 className="mb-2 text-lg font-semibold text-foreground">Nenhuma publicação</h3>
+              <p className="text-sm text-muted-foreground">
+                Este canal ainda não tem publicações.
               </p>
-              <Button>
-                <FileText className="h-4 w-4 mr-2" />
-                Criar Publicação
-              </Button>
             </CardContent>
           </Card>
         ) : (
-          publicationItems.map((pub) => (
-            <Card key={String(pub.id)} className="hover:shadow-md transition-shadow">
+          publications.map((pub) => (
+            <Card key={pub.id} className="transition-shadow hover:shadow-md">
               <CardContent className="p-6">
-                <div className="flex flex-col sm:flex-row gap-4">
-                  
-                  {/* Thumbnail */}
-                  {typeof pub.media_url === "string" && pub.media_url.length > 0 && (
-                    <div className="w-full sm:w-32 h-32 rounded-lg bg-muted overflow-hidden flex-shrink-0">
-                      <img 
+                <div className="flex flex-col gap-4 sm:flex-row">
+                  {pub.media_url ? (
+                    <div className="h-32 w-full flex-shrink-0 overflow-hidden rounded-lg bg-muted sm:w-32">
+                      <img
                         src={pub.media_url}
-                        alt={typeof pub.title === "string" ? pub.title : "Publicacao"}
-                        className="w-full h-full object-cover"
+                        alt={pub.title || "Publicação"}
+                        className="h-full w-full object-cover"
                       />
                     </div>
-                  )}
+                  ) : null}
 
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-4 mb-2">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-semibold text-foreground mb-1 truncate">
-                          {typeof pub.title === "string" ? pub.title : "Sem titulo"}
-                        </h3>
-                        <p className="text-sm text-muted-foreground line-clamp-2">
-                          {typeof pub.content === "string" ? pub.content : ""}
-                        </p>
-                      </div>
-                      <Button variant="ghost" size="icon" className="flex-shrink-0">
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </div>
-
-                    {/* Meta */}
-                    <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mt-4">
-                      <div className="flex items-center gap-1">
-                        <Eye className="h-4 w-4" />
-                        <span>0 visualizações</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <MessageSquare className="h-4 w-4" />
-                        <span>0 comentários</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Share2 className="h-4 w-4" />
-                        <span>0 compartilhamentos</span>
-                      </div>
-                      <Badge variant="secondary" className="ml-auto">
-                        {typeof pub.created_at === "string" ? new Date(pub.created_at).toLocaleDateString("pt-BR") : "N/A"}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="mb-1 truncate text-lg font-semibold text-foreground">
+                      {pub.title || "Sem título"}
+                    </h3>
+                    <p className="line-clamp-2 text-sm text-muted-foreground">{pub.content ?? ""}</p>
+                    <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                      <Badge variant="secondary">
+                        {new Date(pub.created_at).toLocaleDateString("pt-BR")}
                       </Badge>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" className="w-full sm:w-auto">
-                        <Edit className="h-3 w-3 mr-1" />
-                        Editar
-                      </Button>
-                      <Button variant="outline" size="sm" className="w-full sm:w-auto">
-                        <Eye className="h-3 w-3 mr-1" />
-                        Visualizar
-                      </Button>
-                      <Button variant="ghost" size="sm" className="w-full text-destructive hover:text-destructive sm:ml-auto sm:w-auto">
-                        <Trash2 className="h-3 w-3 mr-1" />
-                        Excluir
-                      </Button>
+                      {pub.status ? <Badge variant="outline">{pub.status}</Badge> : null}
                     </div>
                   </div>
-
                 </div>
               </CardContent>
             </Card>
           ))
         )}
       </div>
-
     </div>
   );
 }

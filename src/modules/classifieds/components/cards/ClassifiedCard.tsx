@@ -15,6 +15,10 @@ import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
+import {
+  classifiedConditionLabel,
+  normalizeClassifiedCondition,
+} from "@/core/classifieds/constants/conditions";
 import { getRelativeTime } from "../../utils";
 import { STATUS_CONFIG } from "../../sections/types";
 import type { Classificado } from "../../sections/types";
@@ -44,6 +48,8 @@ export const ClassifiedCard = React.forwardRef<HTMLDivElement, ClassifiedCardPro
     const status = getRecordValue(STATUS_CONFIG, ad.status) ?? STATUS_CONFIG.active;
     const firstImage = ad.fotos?.at(0) || "/placeholder.svg";
     const timeAgo = getRelativeTime(ad.created_at);
+    const conditionId = normalizeClassifiedCondition(ad.condition);
+    const conditionLabel = classifiedConditionLabel(ad.condition);
 
     return (
       <motion.div
@@ -82,22 +88,18 @@ export const ClassifiedCard = React.forwardRef<HTMLDivElement, ClassifiedCardPro
             >
               {status.label}
             </div>
-            {ad.condition && (
+            {conditionLabel && (
               <div
                 className={cn(
                   "px-2 py-0.5 rounded-full text-[10px] font-semibold backdrop-blur-sm",
-                  ad.condition === "novo"
+                  conditionId === "novo"
                     ? "bg-success/90 text-white"
-                    : ad.condition === "seminovo"
+                    : conditionId === "seminovo"
                     ? "bg-primary/90 text-primary-foreground"
                     : "bg-muted/90 text-muted-foreground"
                 )}
               >
-                {ad.condition === "novo"
-                  ? "Novo"
-                  : ad.condition === "seminovo"
-                  ? "Seminovo"
-                  : "Usado"}
+                {conditionLabel}
               </div>
             )}
           </div>
@@ -182,22 +184,18 @@ export const ClassifiedCard = React.forwardRef<HTMLDivElement, ClassifiedCardPro
 
           {/* Service modes / Features */}
           <div className="flex items-center gap-1.5 flex-wrap mt-auto">
-            {ad.condition && (
+            {conditionLabel && (
               <span
                 className={cn(
                   "text-[10px] font-semibold px-1.5 py-0.5 rounded-full",
-                  ad.condition === "novo"
+                  conditionId === "novo"
                     ? "bg-success/10 text-success"
-                    : ad.condition === "seminovo"
+                    : conditionId === "seminovo"
                     ? "bg-primary/10 text-primary"
                     : "bg-muted text-muted-foreground"
                 )}
               >
-                {ad.condition === "novo"
-                  ? "Novo"
-                  : ad.condition === "seminovo"
-                  ? "Seminovo"
-                  : "Usado"}
+                {conditionLabel}
               </span>
             )}
             {adCompat.aceita_troca && (

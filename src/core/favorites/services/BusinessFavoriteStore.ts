@@ -1,7 +1,11 @@
 import { getBusinessFavoritesCountByDataId } from '@/core/business/services/businessIdentity.read';
 import { supabase, type Database } from '@/integrations/supabase';
+import { chunkIds } from '@/shared/utils/exhaustiveRead';
 import { logger } from '@/shared/utils/logger';
 import { isValidUUID } from '@/shared/utils/validation';
+
+/** Teto de candidatos por chamada do RPC `get_current_user_business_favorite_ids`. */
+const FAVORITE_IDS_RPC_BATCH_SIZE = 100;
 
 export type BusinessFavoriteRecord =
   Database['public']['Tables']['user_favorite_businesses']['Row'];
@@ -33,23 +37,40 @@ export class BusinessFavoriteStore {
   ): Promise<string[]> {
     const candidates = [...new Set(businessDataIds.filter(isValidUUID))].sort();
     if (candidates.length === 0) return [];
-    if (candidates.length > 100) {
-      throw new Error('A consulta aceita no maximo 100 empresas');
+
+    // O RPC aceita no maximo 100 candidatos por chamada: loteia aqui, na
+    // fonte, para nenhum chamador precisar cortar a lista (corte = favorito
+    // alem do teto some da tela). Erro ou `data: null` em qualquer lote
+    // rejeita a leitura inteira — parcial/null nao e "nenhum favorito".
+    const favoritedIds: string[] = [];
+    for (const batch of chunkIds(candidates, FAVORITE_IDS_RPC_BATCH_SIZE)) {
+      const { data, error } = await supabase.rpc(
+        'get_current_user_business_favorite_ids',
+        { p_business_ids: batch },
+      );
+
+      if (error) {
+        logger.error('[BusinessFavoriteStore] Failed to read favorite IDs', error, {
+          candidateCount: candidates.length,
+          batchSize: batch.length,
+        });
+        throw error;
+      }
+      if (!data) {
+        const failure = new Error(
+          'Leitura de favoritos retornou null sem erro',
+        );
+        logger.error('[BusinessFavoriteStore] Failed to read favorite IDs', failure, {
+          candidateCount: candidates.length,
+          batchSize: batch.length,
+        });
+        throw failure;
+      }
+
+      favoritedIds.push(...data);
     }
 
-    const { data, error } = await supabase.rpc(
-      'get_current_user_business_favorite_ids',
-      { p_business_ids: candidates },
-    );
-
-    if (error) {
-      logger.error('[BusinessFavoriteStore] Failed to read favorite IDs', error, {
-        candidateCount: candidates.length,
-      });
-      throw error;
-    }
-
-    return data ?? [];
+    return favoritedIds;
   }
 
   static async list(

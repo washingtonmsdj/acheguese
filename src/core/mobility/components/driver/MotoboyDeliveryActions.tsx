@@ -5,7 +5,7 @@
  * componente apenas coleta prova, PIN e motivo de falha e aciona os commands.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Hash,
@@ -108,8 +108,16 @@ export function MotoboyDeliveryActions({
   const [failReasonCode, setFailReasonCode] = useState("");
   const [failReasonNotes, setFailReasonNotes] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  // Sequência do refresh de verificação: resposta fora de ordem (refresh do
+  // mount chegando depois do refresh ao abrir o diálogo) não pode
+  // sobrescrever o estado mais recente nem liberar a entrega sem PIN.
+  const verificationSeqRef = useRef(0);
+  // Trava síncrona de ação única: `isLoading` só desabilita no render
+  // seguinte; cliques/Enter repetidos não duplicam transição nem tentativa.
+  const actionInFlightRef = useRef(false);
 
   const refreshVerificationState = useCallback(async () => {
+    const seq = ++verificationSeqRef.current;
     if (
       ride.ride_mode !== "motoboy" ||
       ride.status !== RIDE_STATUS.IN_DELIVERY
@@ -124,6 +132,8 @@ export function MotoboyDeliveryActions({
       await OperationalVerificationService.getVerificationStatusSummaryResult(
         ride.id,
       );
+
+    if (seq !== verificationSeqRef.current) return;
 
     if (!result.success) {
       setVerificationState({
@@ -158,7 +168,12 @@ export function MotoboyDeliveryActions({
     void refreshVerificationState();
   }, [refreshVerificationState]);
 
+  // Sem identidade provada da entrega e do motoboy (callers passam
+  // `currentDriverId || ""` enquanto o perfil carrega), nada de PII do
+  // destinatário nem de comando com id vazio: fail-closed.
   if (
+    !ride.id?.trim() ||
+    !driverProfileId?.trim() ||
     ride.ride_mode !== "motoboy" ||
     !DELIVERY_PII_VISIBLE_STATUSES.has(ride.status)
   ) {
@@ -193,10 +208,13 @@ export function MotoboyDeliveryActions({
   };
 
   const runAction = async (action: () => Promise<void>) => {
+    if (actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setIsLoading(true);
     try {
       await action();
     } finally {
+      actionInFlightRef.current = false;
       setIsLoading(false);
     }
   };
@@ -209,8 +227,9 @@ export function MotoboyDeliveryActions({
       !OperationalVerificationService.isValidPINFormat(deliveryPin));
 
   const handleConfirmDelivery = async () => {
-    if (verificationBlocksConfirmation) return;
+    if (verificationBlocksConfirmation || actionInFlightRef.current) return;
 
+    actionInFlightRef.current = true;
     setIsLoading(true);
     try {
       const proof: DeliveryProof = {
@@ -233,6 +252,7 @@ export function MotoboyDeliveryActions({
       setProofDialogOpen(false);
       resetProofForm();
     } finally {
+      actionInFlightRef.current = false;
       setIsLoading(false);
     }
   };

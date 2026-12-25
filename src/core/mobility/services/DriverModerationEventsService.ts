@@ -1,6 +1,4 @@
-import { getErrorDetails } from "@/shared/utils/friendlyError";
 import { supabase } from "@/integrations/supabase";
-import { logger } from "@/shared/utils/logger";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import type { Json } from "@/shared/types/mobility.generated";
 import {
@@ -12,8 +10,6 @@ import {
 } from "@/core/mobility/services/driverModerationEvent";
 
 export type { DriverModerationAction, DriverModerationEvent };
-
-const MISSING_TABLE_ERROR_CODES = new Set(["42P01", "PGRST116", "PGRST205"]);
 
 const MODERATION_EVENTS_PAGE_SIZE = 1000;
 
@@ -35,16 +31,17 @@ export interface CreateDriverModerationEventInput {
   metadata?: Record<string, unknown>;
 }
 
-function isMissingTableError(error: unknown): boolean {
-  if (!error || typeof error !== "object") {
-    return false;
+// Id em branco nao e "sem historico" nem decisao sem motorista:
+// rejeita antes de consultar/gravar (onda 295A). Id valido e
+// normalizado (trim) para a consulta/RPC e para a barreira.
+function requireDriverProfileId(driverProfileId: string): string {
+  const normalized = driverProfileId.trim();
+  if (!normalized) {
+    throw new Error(
+      "DriverModerationEventsService: driverProfileId obrigatorio",
+    );
   }
-
-  const { code, message, details } = getErrorDetails(error);
-  if (code && MISSING_TABLE_ERROR_CODES.has(code)) return true;
-
-  const haystack = `${message} ${details}`.toLowerCase();
-  return haystack.includes("does not exist") || haystack.includes("relation");
+  return normalized;
 }
 
 async function hydrateAdminNames(
@@ -58,24 +55,23 @@ async function hydrateAdminNames(
     ),
   );
 
-  if (adminProfileIds.length === 0) {
-    return events.map((event) => ({ ...event, admin_name: "Admin" }));
-  }
+  // Sem admin identificado nao ha nome a afirmar: admin_name fica
+  // ausente (desconhecido), nunca um rotulo inventado.
+  if (adminProfileIds.length === 0) return events;
 
-  let adminMap = new Map<string, string>();
-  try {
-    adminMap = resolveModerationAdminNames(
-      await profileService.getProfilesByIds(adminProfileIds),
-      adminProfileIds,
-    );
-  } catch (error) {
-    logger.warn("DriverModerationEventsService.hydrateAdminNames", error);
-    return events.map((event) => ({ ...event, admin_name: "Admin" }));
-  }
+  // Erro de leitura propaga (getProfilesByIds ja lanca): afirmar
+  // "Admin" esconderia a falha e atribuiria a decisao a um autor
+  // generico que nao foi comprovado.
+  const adminMap = resolveModerationAdminNames(
+    await profileService.getProfilesByIds(adminProfileIds),
+    adminProfileIds,
+  );
 
   return events.map((event) => ({
     ...event,
-    admin_name: (event.admin_profile_id && adminMap.get(event.admin_profile_id)) || "Admin",
+    admin_name: event.admin_profile_id
+      ? adminMap.get(event.admin_profile_id)
+      : undefined,
   }));
 }
 
@@ -98,12 +94,17 @@ function moderationErrorMessage(error: RpcError): string {
 
 export class DriverModerationEventsService {
   static async createEvent(input: CreateDriverModerationEventInput): Promise<void> {
+    const driverProfileId = requireDriverProfileId(input.driverProfileId);
+    // Motivo normalizado; em branco vira null para a RPC decidir
+    // (driver_moderation_reason_required), nao um motivo vazio gravado.
+    const trimmedReason = input.reason?.trim();
+    const reason = trimmedReason ? trimmedReason : null;
     const { error } = await driverModerationRpc.rpc(
       "append_driver_moderation_event",
       {
-        p_driver_profile_id: input.driverProfileId,
+        p_driver_profile_id: driverProfileId,
         p_action: input.action,
-        p_reason: input.reason ?? null,
+        p_reason: reason,
         p_metadata: (input.metadata ?? {}) as Json,
       },
     );
@@ -135,6 +136,11 @@ export class DriverModerationEventsService {
         .range(from, from + MODERATION_EVENTS_PAGE_SIZE - 1);
 
       if (error) throw error;
+      if (!data) {
+        throw new Error(
+          "DriverModerationEventsService.listLatestDecisionsByDriverProfiles: payload nulo sem erro",
+        );
+      }
 
       // Barreira onda45: so decisao provada (approved/rejected) do
       // motorista pedido nasce — acao vazada/suja nao vira "rejected"
@@ -157,26 +163,43 @@ export class DriverModerationEventsService {
   }
 
   static async listByDriverProfile(driverProfileId: string): Promise<DriverModerationEvent[]> {
-    const { data, error } = await supabase
-      .from("driver_moderation_events")
-      .select("id, driver_profile_id, admin_profile_id, action, reason, metadata, created_at")
-      .eq("driver_profile_id", driverProfileId)
-      .order("created_at", { ascending: false });
+    const normalizedDriverProfileId = requireDriverProfileId(driverProfileId);
+    // Pagina ate esgotar (mesmo contrato de
+    // listLatestDecisionsByDriverProfiles): consulta unica e
+    // cortada pelo PostgREST em 1000 linhas e o historico de
+    // suspensao perderia eventos em silencio. Erro em qualquer
+    // pagina lanca — lista vazia afirmaria "sem historico" sem
+    // comprovacao (inclusive tabela ausente: sem legado, falha
+    // de schema e erro, nao vazio). Payload null sem erro idem.
+    const events: DriverModerationEvent[] = [];
+    for (let from = 0; ; from += MODERATION_EVENTS_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("driver_moderation_events")
+        .select("id, driver_profile_id, admin_profile_id, action, reason, metadata, created_at")
+        .eq("driver_profile_id", normalizedDriverProfileId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, from + MODERATION_EVENTS_PAGE_SIZE - 1);
 
-    if (error) {
-      if (isMissingTableError(error)) {
-        return [];
+      if (error) throw error;
+      if (!data) {
+        throw new Error(
+          "DriverModerationEventsService.listByDriverProfile: payload nulo sem erro",
+        );
       }
 
-      logger.warn("DriverModerationEventsService.listByDriverProfile", error);
-      return [];
+      // Mesma barreira onda45 da listagem de decisoes: so evento
+      // provado do motorista pedido entra, sem cast integral da
+      // pagina crua. A paginacao mede a pagina crua, nao a filtrada,
+      // senao linha descartada encerraria a busca antes do historico
+      // antigo.
+      const rawPage = data ?? [];
+      events.push(
+        ...resolveDriverModerationEvents(rawPage, [normalizedDriverProfileId]),
+      );
+      if (rawPage.length < MODERATION_EVENTS_PAGE_SIZE) break;
     }
 
-    return hydrateAdminNames(resolveDriverModerationEvents(data, [driverProfileId]));
+    return hydrateAdminNames(events);
   }
 }
-
-
-
-
-

@@ -19,6 +19,7 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Switch } from '@/shared/components/ui/switch';
 import type { TerritoryTreeNodeProps } from '../../sections/types';
 import { TerritorialGroupNode } from './TerritorialGroupNode';
+import { matchesNearbySearch } from '@/core/nearby/utils/nearbySearch';
 
 export function TerritoryTreeNode({
   node,
@@ -68,16 +69,14 @@ export function TerritoryTreeNode({
   
   // Check if node or children match search
   const matchesSearch = searchQuery
-    ? node.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      node.slug.toLowerCase().includes(searchQuery.toLowerCase())
+    ? matchesNearbySearch(`${node.name} ${node.slug}`, searchQuery)
     : true;
 
   const childrenMatchSearch = searchQuery
     ? node.children?.some(c =>
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.slug.toLowerCase().includes(searchQuery.toLowerCase())
+        matchesNearbySearch(`${c.name} ${c.slug}`, searchQuery)
       ) || nodeGroups.some(g =>
-        g.name.toLowerCase().includes(searchQuery.toLowerCase())
+        matchesNearbySearch(g.name, searchQuery)
       )
     : false;
 

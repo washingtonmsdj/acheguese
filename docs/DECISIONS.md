@@ -14,7 +14,7 @@
 
 ## D-003 — Produto territory-first e modular
 
-**Decisão:** o Achegue-se é **territory-first**. Território é contexto raiz. O lifecycle separa **domínios de produto** de **capabilities horizontais**. No MVP vigente, **Business/Empresas** é o domínio ativo; **Mapa, Perto de mim, Busca e Mensagens (provider Business)** são capabilities horizontais ativas, junto da infraestrutura de identidade/território necessária. Community e demais domínios permanecem `paused`. **Referências:** `03-architecture/PRODUCT_MODULE_LIFECYCLE.md`, `05-ux/HOME-SPEC.md`.
+**Decisão:** o Achegue-se é **territory-first**. Território é contexto raiz. O lifecycle separa **domínios de produto** de **capabilities horizontais**. No MVP vigente, **Business/Empresas, Gastronomia, Serviços e Eventos** são os domínios ativos (decisão do dono de 2026-12-13); **Mapa, Perto de mim, Busca e Mensagens (provider Business)** são capabilities horizontais ativas, junto da infraestrutura de identidade/território necessária. Community e demais domínios permanecem `paused`. **Referências:** `03-architecture/PRODUCT_MODULE_LIFECYCLE.md`, `05-ux/HOME-SPEC.md`.
 
 ## D-004 — Nomenclatura canônica de telas
 
@@ -70,7 +70,7 @@
 
 ## D-017 — Sitemap oficial é derivado do lifecycle do produto
 
-**Decisão:** `tools/release/generate-sitemap.ts` produz e o pipeline de release valida `public/sitemap.xml`. Rotas de módulos só entram quando a superfície correspondente está ativa no lifecycle; no MVP atual, o sitemap publica as superfícies indexáveis de **Empresas + Mapa + Perto de mim**. **Busca permanece ativa**, mas páginas de resultado/consulta continuam fora do sitemap por política de indexação. Community, Serviços, Classificados, Eventos e outras superfícies pausadas não são anunciadas. A Edge Function `sitemap` é somente um endpoint público de compatibilidade para o sitemap canônico e não mantém inventário de domínio próprio.
+**Decisão:** `tools/release/generate-sitemap.ts` produz e o pipeline de release valida `public/sitemap.xml`. Rotas de módulos só entram quando a superfície correspondente está ativa no lifecycle; no MVP atual, o sitemap publica as superfícies indexáveis de **Comércio, Gastronomia, Serviços, Agenda/Eventos, Empresas territoriais e Perto de mim** (conferir `public/sitemap.xml`). **Busca permanece ativa**, mas páginas de resultado/consulta continuam fora do sitemap por política de indexação. Community, Classificados e outras superfícies pausadas não são anunciadas. A Edge Function `sitemap` é somente um endpoint público de compatibilidade para o sitemap canônico e não mantém inventário de domínio próprio.
 
 ## D-018 — Voz de estados vazios / loading
 
@@ -86,7 +86,7 @@
 
 ## D-021 — Lifecycle público do MVP é independente da visão pós-MVP
 
-**Decisão:** o conjunto ativo é derivado de três autoridades executáveis: `productModuleRegistry.ts` para domínios, `platformCapabilityRegistry.ts` para capabilities horizontais e `lifecycleRegistry.ts` para resolver dependências cruzadas. No MVP, **Business** é o domínio ativo; **Map, Nearby, Search e Messaging** são capabilities ativas. `nearby` depende de Map + Location + Business; Messaging registra somente o provider Business. Community, Serviços, Classificados, Eventos, Vagas e demais domínios permanecem `paused` e fail-closed. Cobertura técnica, código preservado ou dados existentes não autorizam exposição pública. **Referências:** `03-architecture/PRODUCT_MODULE_LIFECYCLE.md`, `FEATURE-MAP.md`, `SCREEN-MAP.md`.
+**Decisão:** o conjunto ativo é derivado de três autoridades executáveis: `productModuleRegistry.ts` para domínios, `platformCapabilityRegistry.ts` para capabilities horizontais e `lifecycleRegistry.ts` para resolver dependências cruzadas. No MVP, **Business, Gastronomia, Serviços e Eventos** são os domínios ativos; **Map, Nearby, Search e Messaging** são capabilities ativas. `nearby` depende estruturalmente de Map + Location e tem Business como provider; Messaging registra somente o provider Business. Community, Classificados, Vagas e demais domínios permanecem `paused` e fail-closed. Cobertura técnica, código preservado ou dados existentes não autorizam exposição pública. **Referências:** `03-architecture/PRODUCT_MODULE_LIFECYCLE.md`, `FEATURE-MAP.md`, `SCREEN-MAP.md`.
 
 ## D-022 — Community permanece fail-closed até reativação formal
 
@@ -102,11 +102,11 @@
 
 ## D-025 — O shell público monta somente superfícies ativas
 
-**Decisão:** `AppLayoutRoutes.tsx` e `AppLayoutRouteRegistry.tsx` não mantêm rotas de módulos `paused` nem renderizam `LaunchPausedPage` para URLs públicas desses módulos. O shell importa apenas `activeLazyImports.ts`, contendo Business, capabilities horizontais ativas e infraestrutura necessária. Implementações pós-MVP permanecem versionadas nos seus bounded contexts/arquivos preservados, mas fora do grafo ativo. URL sem owner ativo cai no `NotFound` canônico; padrões territoriais genéricos também compõem esse NotFound quando a resolução territorial falha, sem blacklist de módulos. A reativação exige mudança formal de lifecycle + certificação + conexão explícita ao boundary ativo. **Referências:** issue #325, `SCREEN-MAP.md`, `src/app/routes/README.md`, `tests/architecture/app-layout-active-route-boundary.test.ts`.
+**Decisão:** `AppLayoutRoutes.tsx` e `AppLayoutRouteRegistry.tsx` não mantêm rotas de módulos `paused` nem renderizam `LaunchPausedPage` para URLs públicas desses módulos. O shell importa apenas `activeLazyImports.ts`, contendo os domínios ativos (Business, Gastronomia, Serviços, Eventos), capabilities horizontais ativas e infraestrutura necessária. Implementações pós-MVP permanecem versionadas nos seus bounded contexts/arquivos preservados, mas fora do grafo ativo. URL sem owner ativo cai no `NotFound` canônico; padrões territoriais genéricos também compõem esse NotFound quando a resolução territorial falha, sem blacklist de módulos. A reativação exige mudança formal de lifecycle + certificação + conexão explícita ao boundary ativo. **Referências:** issue #325, `SCREEN-MAP.md`, `src/app/routes/README.md`, `tests/architecture/app-layout-active-route-boundary.test.ts`.
 
 ## D-026 — A Central privada monta somente superfícies ativas
 
-**Decisão:** a árvore `/central/*` segue o mesmo contrato fail-closed do shell público. `CentralRoutes.tsx` importa somente `activeCentralLazyImports.ts` e monta, no MVP, infraestrutura da Central + gestão canônica de Business/Empresas. Eventos, Comunicação, Gastronomia, Educação, Serviços/Profissional, Mobilidade, Billing, Cupons, Analytics e demais módulos `paused` permanecem versionados fora do grafo ativo; não recebem `Route`, `LaunchPausedPage`, placeholder ou CTA privado. URL sem owner ativo cai no `NotFound` canônico. O dashboard Business ativo também não consulta Billing/Gastronomia apenas para decidir esconder UI. Reativação futura exige mudança formal de lifecycle, certificação e conexão explícita ao boundary ativo. **Referências:** issue #328, `SCREEN-MAP.md`, `src/app/routes/activeCentralLazyImports.ts`, `tests/architecture/central-active-route-boundary.test.ts`.
+**Decisão:** a árvore `/central/*` segue o mesmo contrato fail-closed do shell público. `CentralRoutes.tsx` importa somente `activeCentralLazyImports.ts` e monta, no MVP, infraestrutura da Central + gestão canônica de Business/Empresas. Gastronomia, Serviços e Eventos são ativos no shell público, mas não têm superfície na Central; Comunicação, Educação, Mobilidade, Billing, Cupons, Analytics e demais módulos `paused` permanecem versionados fora do grafo ativo; não recebem `Route`, `LaunchPausedPage`, placeholder ou CTA privado. URL sem owner ativo cai no `NotFound` canônico. O dashboard Business ativo também não consulta Billing apenas para decidir esconder UI. Reativação futura exige mudança formal de lifecycle, certificação e conexão explícita ao boundary ativo. **Referências:** issue #328, `SCREEN-MAP.md`, `src/app/routes/activeCentralLazyImports.ts`, `tests/architecture/central-active-route-boundary.test.ts`.
 
 ## D-027 — Preservação pós-MVP não usa barrels mortos
 

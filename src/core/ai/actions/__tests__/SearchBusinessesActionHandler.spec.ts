@@ -1,18 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchBusinessesActionHandler } from '../SearchBusinessesActionHandler';
 import type { AIActionContext, AIIntent } from '../../domain/types';
-import { BusinessService } from '@/core/business';
-import type { Business } from '@/core/business';
+import { BusinessService } from '@/core/business/services/BusinessService';
+import type { Business } from '@/core/business/types/Business';
 import { spatialSearchService } from '@/core/geospatial';
 import type { SpatialSearchResult } from '@/core/geospatial';
 
-vi.mock('@/core/business', () => ({
+vi.mock('@/core/business/services/BusinessService', () => ({
   BusinessService: {
     getBusinessesList: vi.fn(),
     getBusinessesByIds: vi.fn(),
   },
+}));
+
+vi.mock('@/core/business/services/BusinessUrlService', () => ({
   BusinessUrlService: {
     getCanonicalUrl: vi.fn((ctx) => `/ba/salvador/pituba/empresas/${ctx.slug}`),
+  },
+}));
+
+vi.mock('@/core/business/BusinessHoursService', () => ({
+  BusinessHoursService: {
+    listTemporarilyClosedBusinessIds: vi.fn(),
   },
 }));
 
@@ -95,7 +104,7 @@ describe('SearchBusinessesActionHandler', () => {
       businesses: [buildBusiness()],
     });
 
-    const results = await handler.execute(mockIntent, mockContext);
+    const { items: results } = await handler.execute(mockIntent, mockContext);
 
     expect(results).toHaveLength(1);
     expect(results[0].title).toBe('Pizzaria Central');
@@ -119,14 +128,14 @@ describe('SearchBusinessesActionHandler', () => {
       buildBusiness(),
     ]);
 
-    const results = await handler.execute(mockIntent, mockContext);
+    const { items: results } = await handler.execute(mockIntent, mockContext);
 
     expect(spatialSearchService.searchHybrid).toHaveBeenCalledWith({
       center: mockContext.coordinates,
       radiusKm: 8,
       entityType: 'business',
       locationIds: [mockContext.locationId],
-      limit: 30,
+      limit: 200,
     });
     expect(results).toHaveLength(1);
     expect(results[0].distanceMeters).toBe(500);
@@ -137,7 +146,7 @@ describe('SearchBusinessesActionHandler', () => {
       businesses: [buildBusiness({ name: 'Restaurante Gourmet', slug: 'restaurante-gourmet', rating: 4.8 })],
     });
 
-    const results = await handler.execute(mockIntent, mockContext);
+    const { items: results } = await handler.execute(mockIntent, mockContext);
 
     expect(results[0].url).toBe('/ba/salvador/pituba/empresas/restaurante-gourmet');
   });
@@ -155,7 +164,7 @@ describe('SearchBusinessesActionHandler', () => {
       ],
     });
 
-    const results = await handler.execute(mockIntent, mockContext);
+    const { items: results } = await handler.execute(mockIntent, mockContext);
 
     expect(results[0].url).toBe('/ba/salvador/pituba/empresas/empresa-premium');
   });
@@ -171,7 +180,7 @@ describe('SearchBusinessesActionHandler', () => {
       businesses: [buildBusiness()],
     });
 
-    const results = await handler.execute(mockIntent, mockContext);
+    const { items: results } = await handler.execute(mockIntent, mockContext);
 
     expect(results).toHaveLength(1);
     expect(BusinessService.getBusinessesList).toHaveBeenCalled();

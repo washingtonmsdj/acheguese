@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isValidCoordinates } from '@/shared/validation';
 import { userLocationResolver } from '../services/UserLocationResolver';
 import type { Location } from '../types';
 import type { ResolvedEntityLocation } from '../types/entityLocation';
@@ -62,50 +63,90 @@ export function useResolvedUserLocation(
   const [status, setStatus] = useState<LocationResolutionStatus>('idle');
   const [isLoading, setIsLoading] = useState(false);
   const resolvedOnce = useRef(false);
+  const requestSeq = useRef(0);
+
+  // Território que a posição aplicada representa; a troca dele (e só ela)
+  // re-sincroniza uma posição territorial/fallback já resolvida.
+  const territoryKey = territoryLocation !== undefined
+    ? `explicit:${territoryLocation?.id ?? 'null'}`
+    : `store:${activeTerritory?.location.id ?? 'null'}`;
+  const territoryKeyRef = useRef(territoryKey);
+  territoryKeyRef.current = territoryKey;
+  const appliedTerritoryKey = useRef<string | null>(null);
+
+  // SSOT status<-fonte: todo caminho (resolve, catch, troca de território)
+  // deriva o status do resultado real, nunca presume fallback/território.
+  const applyResult = useCallback((result: ResolvedEntityLocation, key: string) => {
+    appliedTerritoryKey.current = key;
+    const hasCoords = result.latitude != null || result.longitude != null;
+    if (hasCoords && !isValidCoordinates(result.latitude, result.longitude)) {
+      setLocation(null);
+      setStatus('error');
+      return;
+    }
+    setLocation(result);
+    if (result.source === 'gps') {
+      setStatus('gps');
+    } else if (result.source === 'territory_center' && result.locationId) {
+      setStatus('territory');
+    } else {
+      // Inclui ip_geolocation: sem GPS preciso, mas a mensagem diz a fonte.
+      setStatus('fallback');
+    }
+  }, []);
 
   const resolve = useCallback(async () => {
+    const seq = ++requestSeq.current;
+    const key = territoryKeyRef.current;
     setIsLoading(true);
     setStatus('resolving');
 
     try {
       const result = await userLocationResolver.resolve({ tryGps, territoryLocation });
-      setLocation(result);
-
-      if (result.source === 'gps') {
-        setStatus('gps');
-      } else if (result.source === 'territory_center' && result.locationId) {
-        setStatus('territory');
-      } else {
-        setStatus('fallback');
-      }
+      if (seq !== requestSeq.current) return; // resolução mais nova já venceu
+      applyResult(result, key);
     } catch {
-      const fallback = userLocationResolver.resolveFromTerritory(territoryLocation);
-      setLocation(fallback);
-      setStatus('fallback');
+      if (seq !== requestSeq.current) return;
+      try {
+        applyResult(userLocationResolver.resolveFromTerritory(territoryLocation), key);
+      } catch {
+        appliedTerritoryKey.current = key;
+        setLocation(null);
+        setStatus('error');
+      }
     } finally {
-      setIsLoading(false);
+      if (seq === requestSeq.current) setIsLoading(false);
     }
-  }, [territoryLocation, tryGps]);
+  }, [applyResult, territoryLocation, tryGps]);
 
   useEffect(() => {
-    if (autoResolve && !resolvedOnce.current) {
+    if (!autoResolve) {
+      resolvedOnce.current = false; // reativar resolve de novo, sem posição velha
+      return;
+    }
+    if (!resolvedOnce.current) {
       resolvedOnce.current = true;
       resolve();
     }
   }, [autoResolve, resolve]);
 
   useEffect(() => {
-    if (status === 'territory' || status === 'fallback') {
-      const fallback = userLocationResolver.resolveFromTerritory(territoryLocation);
-      setLocation(fallback);
+    if (status !== 'territory' && status !== 'fallback') return;
+    if (appliedTerritoryKey.current === territoryKey) return;
+    try {
+      applyResult(userLocationResolver.resolveFromTerritory(territoryLocation), territoryKey);
+    } catch {
+      appliedTerritoryKey.current = territoryKey;
+      setLocation(null);
+      setStatus('error');
     }
-  }, [activeTerritory, status, territoryLocation]);
+  }, [activeTerritory, applyResult, status, territoryKey, territoryLocation]);
 
   const isGps = location?.source === 'gps';
   const isGoodForProximity = location ? userLocationResolver.isGoodForProximity(location) : false;
 
-  const coords = location?.latitude != null && location?.longitude != null
-    ? { latitude: location.latitude, longitude: location.longitude }
+  const coords = location && isValidCoordinates(location.latitude, location.longitude)
+    ? { latitude: location.latitude, longitude: location.longitude as number }
     : null;
 
   const sourceMessage = (() => {
@@ -115,7 +156,11 @@ export function useResolvedUserLocation(
       case 'territory':
         return `Mostrando resultados ${location?.locationName ? `em ${location.locationName}` : 'do território selecionado'}`;
       case 'fallback':
-        return 'Mostrando resultados da região padrão';
+        return location?.source === 'ip_geolocation'
+          ? 'Usando localização aproximada por IP'
+          : 'Mostrando resultados da região padrão';
+      case 'error':
+        return 'Não foi possível obter sua localização';
       case 'resolving':
         return 'Obtendo localização...';
       default:

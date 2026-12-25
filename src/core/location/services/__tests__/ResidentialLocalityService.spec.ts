@@ -71,7 +71,7 @@ describe("ResidentialLocalityService projeção/paginação (Mapa B onda 14)", (
     ]);
   });
 
-  it("erro de leitura lança (não mascara como vazio); tabela ausente na 1ª página retorna []", async () => {
+  it("erro de leitura lança (não mascara como vazio); tabela ausente também é erro (onda 328B)", async () => {
     pages.push({ data: null, error: { code: "57014", message: "timeout" } });
     await expect(
       new ResidentialLocalityService().listActiveByCity("salvador"),
@@ -80,6 +80,6 @@ describe("ResidentialLocalityService projeção/paginação (Mapa B onda 14)", (
     pages.push({ data: null, error: { code: "PGRST205", message: "missing" } });
     await expect(
       new ResidentialLocalityService().listActiveByCity("salvador"),
-    ).resolves.toEqual([]);
+    ).rejects.toThrow("Failed to load residential localities: missing");
   });
 });

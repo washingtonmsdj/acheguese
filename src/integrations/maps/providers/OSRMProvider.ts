@@ -29,6 +29,19 @@ import type {
   TransportProfile,
 } from '@/core/routing/types';
 import type { Coordinates } from '@/core/maps/types';
+import { isValidCoordinates } from '@/shared/validation/validators/common.validators';
+
+// Coordenada provada: WGS84 finito (SSOT shared) e nunca o sentinela
+// 0,0. Runtime de integrations não importa de core (camada reversa).
+function isProvenCoordinates(coords: Partial<Coordinates>): coords is Coordinates {
+  return (
+    isValidCoordinates(coords.latitude, coords.longitude) &&
+    !(
+      Math.abs(coords.latitude as number) < 0.000001 &&
+      Math.abs(coords.longitude as number) < 0.000001
+    )
+  );
+}
 
 // ============================================
 // CONFIGURAÇÃO
@@ -112,6 +125,53 @@ const PROFILE_MAP: Record<TransportProfile, string> = {
 };
 
 // ============================================
+// VALIDAÇÃO FAIL-CLOSED (fronteira do provider)
+// Resposta malformada do servidor de rotas é erro, nunca rota/ETA/matriz
+// inventada: medida NaN/negativa/string, geometria fora do WGS84, rota
+// vazia ou matriz sem distâncias não viram sucesso.
+// ============================================
+
+const invalida = (campo: string): Error =>
+  new Error(`Resposta OSRM inválida: ${campo}`);
+
+const medida = (valor: unknown, campo: string): number => {
+  if (typeof valor !== 'number' || !Number.isFinite(valor) || valor < 0) {
+    throw invalida(campo);
+  }
+  return Math.round(valor);
+};
+
+const geometria = (bruto: unknown, campo: string): Coordinates[] => {
+  const coords = (bruto as { coordinates?: unknown } | null)?.coordinates;
+  if (!Array.isArray(coords) || coords.length === 0) throw invalida(campo);
+  return coords.map((par) => {
+    if (!Array.isArray(par) || par.length !== 2) throw invalida(campo);
+    const [longitude, latitude] = par as unknown[];
+    const ponto = { latitude, longitude } as Coordinates;
+    if (!isProvenCoordinates(ponto)) throw invalida(campo);
+    return ponto;
+  });
+};
+
+const rotasDaResposta = (data: OSRMRouteResponse): OSRMRouteData[] => {
+  if (!data || typeof data !== 'object' || data.code !== 'Ok') {
+    throw new Error(
+      `OSRM error: ${data?.code ?? 'sem código'} - ${data?.message || 'Unknown error'}`,
+    );
+  }
+  if (!Array.isArray(data.routes) || data.routes.length === 0) {
+    throw invalida('routes');
+  }
+  return data.routes;
+};
+
+const perfilOsrm = (profile: TransportProfile): string => {
+  const perfil = PROFILE_MAP[profile];
+  if (!perfil) throw new Error(`Perfil de transporte inválido: ${String(profile)}`);
+  return perfil;
+};
+
+// ============================================
 // OSRM PROVIDER
 // ============================================
 
@@ -129,7 +189,7 @@ export class OSRMProvider implements RoutingProvider {
     const startTime = Date.now();
 
     try {
-      const profile = PROFILE_MAP[request.options.profile];
+      const profile = perfilOsrm(request.options?.profile);
       const coordinates = this.buildCoordinatesString([
         request.origin,
         ...(request.waypoints || []),
@@ -149,12 +209,8 @@ export class OSRMProvider implements RoutingProvider {
 
       const data = await this.fetchJson<OSRMRouteResponse>(url);
 
-      if (data.code !== 'Ok') {
-        throw new Error(`OSRM error: ${data.code} - ${data.message || 'Unknown error'}`);
-      }
-
       // Converter resposta OSRM para formato interno
-      const routes = data.routes.map((osrmRoute, index) =>
+      const routes = rotasDaResposta(data).map((osrmRoute, index) =>
         this.convertOSRMRoute(osrmRoute, index, request)
       );
 
@@ -182,7 +238,7 @@ export class OSRMProvider implements RoutingProvider {
    */
   async calculateETA(request: ETARequest): Promise<ETAResponse> {
     try {
-      const profile = PROFILE_MAP[request.profile];
+      const profile = perfilOsrm(request.profile);
       const coordinates = this.buildCoordinatesString([
         request.origin,
         request.destination,
@@ -199,15 +255,11 @@ export class OSRMProvider implements RoutingProvider {
 
       const data = await this.fetchJson<OSRMRouteResponse>(url);
 
-      if (data.code !== 'Ok') {
-        throw new Error(`OSRM error: ${data.code}`);
-      }
-
-      const route = data.routes[0];
+      const route = rotasDaResposta(data)[0];
 
       return {
-        distanceMeters: Math.round(route.distance),
-        durationSeconds: Math.round(route.duration),
+        distanceMeters: medida(route.distance, 'route.distance'),
+        durationSeconds: medida(route.duration, 'route.duration'),
         // OSRM não fornece duração com tráfego nativamente
         durationInTrafficSeconds: undefined,
       };
@@ -224,7 +276,7 @@ export class OSRMProvider implements RoutingProvider {
     request: DistanceMatrixRequest
   ): Promise<DistanceMatrixResponse> {
     try {
-      const profile = PROFILE_MAP[request.profile];
+      const profile = perfilOsrm(request.profile);
       
       // OSRM Table API
       const sources = request.origins.map((_, i) => i).join(';');
@@ -238,25 +290,46 @@ export class OSRMProvider implements RoutingProvider {
       const params = new URLSearchParams({
         sources,
         destinations,
+        // Sem annotations o Table só devolve durations e a distância
+        // virava 0 m com status 'ok' (sucesso falso).
+        annotations: 'distance,duration',
       });
 
       const url = `${this.config.baseUrl}/table/v1/${profile}/${coordinates}?${params}`;
 
       const data = await this.fetchJson<OSRMTableResponse>(url);
 
-      if (data.code !== 'Ok') {
-        throw new Error(`OSRM error: ${data.code}`);
+      if (!data || typeof data !== 'object' || data.code !== 'Ok') {
+        throw new Error(`OSRM error: ${data?.code ?? 'sem código'}`);
       }
 
-      // Converter matriz OSRM para formato interno
+      // Dimensões têm que casar com origens × destinos pedidos e as
+      // distâncias pedidas têm que vir: matriz parcial/0 m não é sucesso.
+      const linhas = request.origins.length;
+      const colunas = request.destinations.length;
+      const gradeValida = (grade: unknown): grade is Array<Array<number | null>> =>
+        Array.isArray(grade) &&
+        grade.length === linhas &&
+        grade.every((row) => Array.isArray(row) && row.length === colunas);
+      if (!gradeValida(data.durations) || !gradeValida(data.distances)) {
+        throw invalida('durations/distances');
+      }
+      const distances = data.distances;
+
       const matrix = data.durations.map((row, i) =>
-        row.map((duration, j) => {
-          const status: DistanceMatrixElement["status"] = duration === null ? 'not_found' : 'ok';
+        row.map((duration, j): DistanceMatrixElement => {
+          const distance = distances[i][j];
+          if (duration === null && distance === null) {
+            return { distanceMeters: 0, durationSeconds: 0, status: 'not_found' };
+          }
+          if (duration === null || distance === null) {
+            throw invalida(`matrix[${i}][${j}]`);
+          }
           return {
-          distanceMeters: Math.round(data.distances?.at(i)?.at(j) ?? 0),
-          durationSeconds: Math.round(duration ?? 0),
-          status,
-        };
+            distanceMeters: medida(distance, `matrix[${i}][${j}].distance`),
+            durationSeconds: medida(duration, `matrix[${i}][${j}].duration`),
+            status: 'ok',
+          };
         })
       );
 
@@ -300,13 +373,21 @@ export class OSRMProvider implements RoutingProvider {
     index: number,
     request: RouteRequest
   ): Route {
-    // Extrair geometria
-    const geometry: Coordinates[] = osrmRoute.geometry.coordinates.map(
-      ([lng, lat]: [number, number]) => ({
-        latitude: lat,
-        longitude: lng,
-      })
-    );
+    if (!osrmRoute || typeof osrmRoute !== 'object') throw invalida('route');
+    const distanceMeters = medida(osrmRoute.distance, 'route.distance');
+    const durationSeconds = medida(osrmRoute.duration, 'route.duration');
+    for (const campo of ['confidence', 'weight'] as const) {
+      const valor = osrmRoute[campo];
+      if (valor != null && (typeof valor !== 'number' || !Number.isFinite(valor))) {
+        throw invalida(`route.${campo}`);
+      }
+    }
+    if (!Array.isArray(osrmRoute.legs) || osrmRoute.legs.length === 0) {
+      throw invalida('route.legs');
+    }
+
+    // Extrair geometria (só pontos WGS84 comprovados)
+    const geometry = geometria(osrmRoute.geometry, 'route.geometry');
 
     // Converter legs
     const legs: RouteLeg[] = osrmRoute.legs.map((osrmLeg, legIndex) => {
@@ -314,27 +395,37 @@ export class OSRMProvider implements RoutingProvider {
       let coordIndex = 0;
 
       // Extrair coordenadas da leg
+      if (!osrmLeg || typeof osrmLeg !== 'object' || !Array.isArray(osrmLeg.steps)) {
+        throw invalida('leg.steps');
+      }
       osrmLeg.steps.forEach((step) => {
-        const stepCoords = geometry.slice(coordIndex, coordIndex + step.geometry.coordinates.length);
+        const total = geometria(step?.geometry, 'step.geometry').length;
+        const stepCoords = geometry.slice(coordIndex, coordIndex + total);
         legCoords.push(...stepCoords);
-        coordIndex += step.geometry.coordinates.length - 1;
+        coordIndex += total - 1;
       });
 
       // Converter steps
-      const steps: RouteStep[] = osrmLeg.steps.map((osrmStep) => ({
-        distanceMeters: Math.round(osrmStep.distance),
-        durationSeconds: Math.round(osrmStep.duration),
-        instruction: osrmStep.name || 'Continue',
-        maneuver: osrmStep.maneuver?.type,
-        coordinates: osrmStep.geometry.coordinates.map(([lng, lat]: [number, number]) => ({
-          latitude: lat,
-          longitude: lng,
-        })),
-      }));
+      const steps: RouteStep[] = osrmLeg.steps.map((osrmStep) => {
+        if (osrmStep.name != null && typeof osrmStep.name !== 'string') {
+          throw invalida('step.name');
+        }
+        const maneuver = osrmStep.maneuver?.type;
+        if (maneuver != null && typeof maneuver !== 'string') {
+          throw invalida('step.maneuver.type');
+        }
+        return {
+          distanceMeters: medida(osrmStep.distance, 'step.distance'),
+          durationSeconds: medida(osrmStep.duration, 'step.duration'),
+          instruction: osrmStep.name || 'Continue',
+          maneuver: maneuver ?? undefined,
+          coordinates: geometria(osrmStep.geometry, 'step.geometry'),
+        };
+      });
 
       return {
-        distanceMeters: Math.round(osrmLeg.distance),
-        durationSeconds: Math.round(osrmLeg.duration),
+        distanceMeters: medida(osrmLeg.distance, 'leg.distance'),
+        durationSeconds: medida(osrmLeg.duration, 'leg.duration'),
         coordinates: legCoords,
         steps,
         origin:
@@ -360,16 +451,16 @@ export class OSRMProvider implements RoutingProvider {
 
     return {
       id: `osrm-route-${index}-${Date.now()}`,
-      distanceMeters: Math.round(osrmRoute.distance),
-      durationSeconds: Math.round(osrmRoute.duration),
+      distanceMeters,
+      durationSeconds,
       geometry,
       legs,
       bounds,
-      summary: `${(osrmRoute.distance / 1000).toFixed(1)} km via ${legs[0].steps?.[0]?.instruction || 'rota'}`,
+      summary: `${(distanceMeters / 1000).toFixed(1)} km via ${legs[0].steps?.[0]?.instruction || 'rota'}`,
       metadata: {
         provider: 'osrm',
-        confidence: osrmRoute.confidence,
-        weight: osrmRoute.weight,
+        confidence: osrmRoute.confidence ?? undefined,
+        weight: osrmRoute.weight ?? undefined,
       },
     };
   }
@@ -379,7 +470,17 @@ export class OSRMProvider implements RoutingProvider {
    * Formato: "lng1,lat1;lng2,lat2;..."
    */
   private buildCoordinatesString(coords: Coordinates[]): string {
-    return coords.map((c) => `${c.longitude},${c.latitude}`).join(';');
+    if (!Array.isArray(coords) || coords.length === 0) {
+      throw new Error('Coordenadas inválidas');
+    }
+    return coords
+      .map((c) => {
+        if (!c || !isProvenCoordinates(c)) {
+          throw new Error('Coordenadas inválidas');
+        }
+        return `${c.longitude},${c.latitude}`;
+      })
+      .join(';');
   }
 
   /**

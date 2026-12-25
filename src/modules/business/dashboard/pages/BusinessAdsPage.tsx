@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, Megaphone, ShieldCheck } from "lucide-react";
@@ -18,12 +18,26 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import {
   AdCampaignRequestService,
   type AdCampaignTerritoryType,
-  type BusinessAdCampaignSummary,
 } from "@/core/business/promotions/services/AdCampaignRequestService";
 import type { AdPlacementKey } from "@/core/business/promotions";
+import { DELIVERABLE_AD_PLACEMENT_KEYS } from "@/core/business/promotions/config/adPlacements";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
+import { formatBrl } from "@/shared/utils/currency";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { parseBrlInput } from "@/shared/utils/currency";
+import {
+  formatCampaignDate,
+  todayInputValue,
+  validateAdWindow,
+} from "./businessAdsForm";
+import {
+  CAMPAIGN_PLACEMENT_OPTIONS,
+  getCampaignBillingLabel,
+  getCampaignPlacementLabel,
+  getCampaignReviewLabel,
+  getCampaignStatusLabel,
+} from "../presentation/campaignPresentation";
 
 interface AdsFormState {
   title: string;
@@ -37,38 +51,24 @@ interface AdsFormState {
   budgetTotal: string;
 }
 
-const REVIEW_LABELS: Record<BusinessAdCampaignSummary["review_status"], string> = {
-  draft: "Rascunho",
-  pending: "Em revisao",
-  approved: "Aprovado",
-  rejected: "Rejeitado",
-  archived: "Arquivado",
-};
 
-const BILLING_LABELS: Record<BusinessAdCampaignSummary["billing_status"], string> = {
-  unpaid: "Aguardando pagamento",
-  authorized: "Autorizado",
-  paid: "Pago",
-  refunded: "Reembolsado",
-  failed: "Falhou",
-};
-
-const PLACEMENT_LABELS: Record<AdPlacementKey, string> = {
-  sidebar_widget: "Anuncios locais da Home",
-  feed_sponsored: "Feed patrocinado",
-  banner_top: "Banner superior",
-  banner_bottom: "Banner inferior",
-};
-
-function todayInputValue(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function inferTerritoryType(geographicPath: string | null | undefined): AdCampaignTerritoryType {
-  const parts = geographicPath?.split("/").filter(Boolean) ?? [];
-  if (parts.length >= 5) return "neighborhood";
-  if (parts.length >= 4) return "district";
-  return "city";
+/**
+ * Tipo do território vem de locations.type (SSOT), nunca do
+ * geographic_path: bairro e district ocupam o mesmo 4º segmento
+ * (/br/:uf/:cidade/:bairro), então inferir do path rotulava todo
+ * bairro como district — e path curto/malformado virava "city"
+ * inventado, com target que a entrega nunca casa. Tipo fora do
+ * contrato de campanha (state/country/desconhecido) é null:
+ * bloqueia a solicitação em vez de inventar escopo.
+ */
+function resolveTerritoryType(
+  locationType: string | null | undefined,
+): AdCampaignTerritoryType | null {
+  return locationType === "city" ||
+    locationType === "district" ||
+    locationType === "neighborhood"
+    ? locationType
+    : null;
 }
 
 function trimForInput(value: string | null | undefined, maxLength: number): string {
@@ -99,33 +99,38 @@ function buildInitialForm(
   };
 }
 
-function formatDate(value: string | null): string {
-  if (!value) return "Sem data final";
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(value));
-}
-
-function parseBudget(value: string): number | null {
-  const normalized = value.trim().replace(",", ".");
-  if (!normalized) return null;
-  const parsed = Number(normalized);
-  if (!Number.isFinite(parsed)) {
-    throw new Error("Orcamento invalido.");
+/**
+ * Orçamento opcional no formato PT-BR do SSOT de moeda
+ * ("1.234,56"). Texto preenchido que não parseia, ou negativo,
+ * é erro do formulário — nunca vira null silencioso (campanha
+ * sem orçamento que o gestor achou ter definido) nem chega ao RPC.
+ */
+function parseBudget(value: string): { budget: number | null; error: string | null } {
+  if (!value.trim()) return { budget: null, error: null };
+  const parsed = parseBrlInput(value);
+  if (parsed === null || parsed < 0) {
+    return {
+      budget: null,
+      error: "Informe um orçamento válido, como 250,00 ou 1.234,56.",
+    };
   }
-  return parsed;
+  return { budget: parsed, error: null };
 }
 
 export default function BusinessAdsPage() {
+  // O Outlet da Central não remonta ao trocar de empresa na mesma rota:
+  // o estado local é amarrado à empresa dona dentro do conteúdo
+  // (formState.ownerBusinessId + snapshot da mutação), sem remontar —
+  // remontar perderia a edição da empresa atual quando a solicitação
+  // da anterior resolvesse.
+  return <BusinessAdsPageContent />;
+}
+
+function BusinessAdsPageContent() {
   const { businessId, business, publicUrl } = useBusinessDashboardContext();
   const queryClient = useQueryClient();
   const ownerBusinessId = business.business_data_id ?? business.id;
-  const territoryType = useMemo(
-    () => inferTerritoryType(business.geographic_path),
-    [business.geographic_path],
-  );
+  const territoryType = resolveTerritoryType(business.location?.type);
   const initialForm = useMemo(
     () =>
       buildInitialForm(
@@ -136,8 +141,21 @@ export default function BusinessAdsPage() {
       ),
     [business.name, business.description, publicUrl, business.banner_url, business.logo_url],
   );
-  const [form, setForm] = useState<AdsFormState>(initialForm);
-  const canRequestCampaign = Boolean(business.location_id);
+  // A shell renderiza o Outlet sem key: trocar de empresa mantém esta página
+  // montada. O formulário é chaveado pela empresa dona — sem isso, título,
+  // descrição, CTA e imagem da empresa anterior eram enviados como campanha
+  // da empresa atual.
+  const [formState, setFormState] = useState<{
+    ownerBusinessId: string;
+    form: AdsFormState;
+  }>(() => ({ ownerBusinessId, form: initialForm }));
+  const form = formState.ownerBusinessId === ownerBusinessId ? formState.form : initialForm;
+  // Dono atual p/ callbacks assíncronos: o onSuccess da mutação pode
+  // fechar sobre o dono do submit (A) já com a tela na empresa B.
+  const ownerBusinessIdRef = useRef(ownerBusinessId);
+  ownerBusinessIdRef.current = ownerBusinessId;
+  const setForm = (next: AdsFormState) => setFormState({ ownerBusinessId, form: next });
+  const canRequestCampaign = Boolean(business.location_id && territoryType);
 
   const campaignsQuery = useQuery({
     queryKey: ["business-ad-campaigns", ownerBusinessId],
@@ -145,32 +163,21 @@ export default function BusinessAdsPage() {
     enabled: Boolean(ownerBusinessId),
   });
 
+  // A solicitação é um snapshot da empresa dona no submit (variables): a
+  // shell mantém a página montada ao trocar de empresa, e a resposta pode
+  // chegar já no contexto de outra empresa. Sem o snapshot, o sucesso da
+  // empresa A resetava o formulário editado da B e invalidava a lista da
+  // B — a lista da A seguia velha e a edição da B sumia sem aviso.
   const requestMutation = useMutation({
-    mutationFn: () =>
-      AdCampaignRequestService.requestBusinessCampaign({
-        ownerBusinessId,
-        advertiserName: business.name,
-        advertiserContact: business.email ?? business.whatsapp ?? business.phone ?? null,
-        title: form.title,
-        description: form.description,
-        imageUrl: form.imageUrl || null,
-        ctaLabel: form.ctaLabel || null,
-        ctaUrl: form.ctaUrl || null,
-        placementKey: form.placementKey,
-        startsAt: form.startsAt,
-        endsAt: form.endsAt || null,
-        budgetTotal: parseBudget(form.budgetTotal),
-        territoryRefId: business.location_id ?? "",
-        territoryType,
-        targets: business.location_id
-          ? [{ locationId: business.location_id, targetScope: territoryType }]
-          : [],
-      }),
-    onSuccess: async () => {
+    mutationFn: (input: Parameters<typeof AdCampaignRequestService.requestBusinessCampaign>[0]) =>
+      AdCampaignRequestService.requestBusinessCampaign(input),
+    onSuccess: async (_campaignId, input) => {
       toast.success("Anuncio enviado para revisao.");
-      setForm(initialForm);
+      if (input.ownerBusinessId === ownerBusinessIdRef.current) {
+        setForm(initialForm);
+      }
       await queryClient.invalidateQueries({
-        queryKey: ["business-ad-campaigns", ownerBusinessId],
+        queryKey: ["business-ad-campaigns", input.ownerBusinessId],
       });
     },
     onError: (error) => {
@@ -179,16 +186,50 @@ export default function BusinessAdsPage() {
   });
 
   function updateForm<K extends keyof AdsFormState>(key: K, value: AdsFormState[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm({ ...form, [key]: value });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canRequestCampaign) {
-      toast.error("Defina o territorio principal da empresa antes de anunciar.");
+      toast.error(
+        business.location_id
+          ? "O territorio principal da empresa nao e um territorio de anuncio valido. Corrija o territorio antes de anunciar."
+          : "Defina o territorio principal da empresa antes de anunciar.",
+      );
       return;
     }
-    requestMutation.mutate();
+    if (requestMutation.isPending) return;
+    const windowError = validateAdWindow(form.startsAt, form.endsAt);
+    if (windowError) {
+      toast.error(windowError);
+      return;
+    }
+    const { budget: budgetTotal, error: budgetError } = parseBudget(form.budgetTotal);
+    if (budgetError) {
+      toast.error(budgetError);
+      return;
+    }
+    requestMutation.mutate({
+      ownerBusinessId,
+      advertiserName: business.name,
+      advertiserContact: business.email ?? business.whatsapp ?? business.phone ?? null,
+      title: form.title,
+      description: form.description,
+      imageUrl: form.imageUrl || null,
+      ctaLabel: form.ctaLabel || null,
+      ctaUrl: form.ctaUrl || null,
+      placementKey: form.placementKey,
+      startsAt: form.startsAt,
+      endsAt: form.endsAt || null,
+      budgetTotal,
+      territoryRefId: business.location_id ?? "",
+      territoryType: territoryType as NonNullable<typeof territoryType>,
+      targets:
+        business.location_id && territoryType
+          ? [{ locationId: business.location_id, targetScope: territoryType }]
+          : [],
+    });
   }
 
   return (
@@ -223,7 +264,11 @@ export default function BusinessAdsPage() {
       {!canRequestCampaign && (
         <Card className="border-warning/40">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-            <span>Esta empresa precisa de um territorio principal para solicitar anuncio.</span>
+            <span>
+              {business.location_id
+                ? "O territorio principal da empresa nao e um territorio de anuncio valido (cidade, distrito ou bairro). Corrija o territorio para solicitar anuncio."
+                : "Esta empresa precisa de um territorio principal para solicitar anuncio."}
+            </span>
             <Link to={businessManagementRoutes.edit(businessId)}>
               <Button variant="outline" size="sm">
                 Editar dados
@@ -275,7 +320,9 @@ export default function BusinessAdsPage() {
                   updateForm("placementKey", event.target.value as AdPlacementKey)
                 }
               >
-                {Object.entries(PLACEMENT_LABELS).map(([value, label]) => (
+                {CAMPAIGN_PLACEMENT_OPTIONS.filter(([value]) =>
+                  (DELIVERABLE_AD_PLACEMENT_KEYS as readonly string[]).includes(value),
+                ).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -349,7 +396,7 @@ export default function BusinessAdsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Revisao</CardTitle>
-              <CardDescription>{PLACEMENT_LABELS[form.placementKey]}</CardDescription>
+              <CardDescription>{getCampaignPlacementLabel(form.placementKey)}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="rounded-md border p-3">
@@ -391,16 +438,26 @@ export default function BusinessAdsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {campaignsQuery.isLoading && (
-            <p className="text-sm text-muted-foreground">Carregando campanhas...</p>
+            <p role="status" className="text-sm text-muted-foreground">Carregando campanhas...</p>
           )}
-          {campaignsQuery.error && (
-            <p className="text-sm text-destructive">
-              {getFriendlyErrorMessage(campaignsQuery.error, "Não foi possível carregar campanhas.")}
-            </p>
-          )}
-          {!campaignsQuery.isLoading && !campaignsQuery.data?.length && (
+          {campaignsQuery.error ? (
+            <div role="alert" className="space-y-2">
+              <p className="text-sm text-destructive">
+                {getFriendlyErrorMessage(campaignsQuery.error, "Não foi possível carregar campanhas.")}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={campaignsQuery.isFetching}
+                onClick={() => void campaignsQuery.refetch()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          ) : !campaignsQuery.isLoading && !campaignsQuery.data?.length ? (
             <p className="text-sm text-muted-foreground">Nenhuma campanha solicitada.</p>
-          )}
+          ) : null}
           {campaignsQuery.data?.map((campaign) => (
             <div
               key={campaign.id}
@@ -410,13 +467,35 @@ export default function BusinessAdsPage() {
                 <p className="font-medium">{campaign.title}</p>
                 <p className="text-sm text-muted-foreground">{campaign.description}</p>
                 <p className="text-xs text-muted-foreground">
-                  {PLACEMENT_LABELS[campaign.placement_key]} - inicio{" "}
-                  {formatDate(campaign.starts_at)}
+                  {getCampaignPlacementLabel(campaign.placement_key)} - inicio{" "}
+                  {formatCampaignDate(campaign.starts_at, {
+                    invalid: "Data não informada",
+                  })}{" "}
+                  - fim{" "}
+                  {formatCampaignDate(campaign.ends_at, {
+                    missing: "Sem data final",
+                  })}{" "}
+                  -{" "}
+                  {typeof campaign.budget_total === "number" &&
+                  Number.isFinite(campaign.budget_total) &&
+                  campaign.budget_total >= 0
+                    ? `Orcamento planejado: ${formatBrl(campaign.budget_total)}`
+                    : "Sem orcamento planejado informado"}
                 </p>
+                {campaign.review_status === "rejected" && (
+                  <p className="text-xs text-destructive">
+                    {campaign.rejection_reason?.trim()
+                      ? `Motivo da rejeição: ${campaign.rejection_reason.trim()}`
+                      : "Motivo da rejeição não informado pela revisão."}
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Badge variant="outline">{REVIEW_LABELS[campaign.review_status]}</Badge>
-                <Badge variant="secondary">{BILLING_LABELS[campaign.billing_status]}</Badge>
+                <Badge variant={campaign.status === "active" ? "default" : "outline"}>
+                  {getCampaignStatusLabel(campaign.status)}
+                </Badge>
+                <Badge variant="outline">{getCampaignReviewLabel(campaign.review_status)}</Badge>
+                <Badge variant="secondary">{getCampaignBillingLabel(campaign.billing_status)}</Badge>
               </div>
             </div>
           ))}

@@ -1,6 +1,7 @@
 import "@/core/community-feed/styles/communityIdentity.css";
+import { NoticePage } from "@/shared/components/states/NoticePage";
 import { getGroupSubject } from "@/shared/constants/groupTaxonomy";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/core/auth/hooks/useAuth";
@@ -33,6 +34,10 @@ import { GrupoDetailChat } from "./GrupoDetailChat";
 import { GrupoDetailInfoPanel } from "./GrupoDetailInfoPanel";
 import { GrupoDetailMembersPanel } from "./GrupoDetailMembersPanel";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { shareGroupLink } from "./groupShareLink";
+import { resolveGroupJoinAction } from "@/shared/utils/groupJoinPolicy";
+import { resolveGroupMembersTotal } from "./GrupoDetailShared";
+import { resolveGroupMemberVisibility } from "@/shared/utils/groupMemberVisibility";
 
 export default function GrupoDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -45,14 +50,41 @@ export default function GrupoDetailPage() {
     resolved: territorialContext.resolved,
     activeMemberIds: territorialContext.activeMemberIds,
   });
-  const { group, members, isMember, userRole, loading, refetch } =
-    useGroupDetail(id);
+  const {
+    group,
+    members,
+    hasMoreMembers,
+    loadingMoreMembers,
+    loadMoreMembers,
+    isMember,
+    userRole,
+    loading,
+    error,
+    isStale,
+    refetch,
+  } = useGroupDetail(id);
+  // Total é o contador do grupo (página carregada tem teto de 50 e é só
+  // piso) — cabeçalho e aba não afirmam o tamanho da página como total.
+  const totalMembersCount = resolveGroupMembersTotal(
+    group?.members_count,
+    members.length,
+  );
   const joinGroupMutation = useJoinGroup();
   const leaveGroupMutation = useLeaveGroup();
   const updateRoleMutation = useUpdateGroupMemberRole();
   const [activeTab, setActiveTab] = useState<"chat" | "membros" | "info">(
     "chat",
   );
+  // Entrar/sair single-flight por grupo+perfil: duplo clique não dispara
+  // segunda mutação concorrente; trocar de grupo/perfil não fica travado
+  // pela ação em voo do contexto anterior.
+  const membershipInFlightRef = useRef<Set<string>>(new Set());
+  const [membershipPendingKeys, setMembershipPendingKeys] = useState<string[]>(
+    [],
+  );
+  const membershipKey = `${id ?? ""}:${activeProfile?.id ?? user?.id ?? ""}`;
+  const membershipPending = membershipPendingKeys.includes(membershipKey);
+  const joinAction = resolveGroupJoinAction(group?.join_policy);
   const canModerate =
     communityAccess.can.moderate &&
     ["admin", "moderator"].includes(userRole || "");
@@ -63,6 +95,10 @@ export default function GrupoDetailPage() {
       (group?.posting_policy === "moderators" &&
         ["admin", "moderator"].includes(userRole || "")) ||
       (group?.posting_policy === "admins" && userRole === "admin"));
+  const memberVisibility = resolveGroupMemberVisibility(
+    group?.member_visibility,
+    isMember,
+  );
   const capabilities = {
     text: true,
     images:
@@ -76,22 +112,34 @@ export default function GrupoDetailPage() {
     share_link: group?.capabilities?.share_link !== false,
   };
 
-  const handleCopyShareLink = async () => {
+  const handleCopyShareLink = () => {
     const shareUrl = `${window.location.origin}${appUrls.community.groupDetail(id || "")}`;
-    try {
-      if (navigator.share && capabilities.share_link) {
-        await navigator.share({
-          title: `Grupo ${group?.name || "Comunidade"}`,
-          text: "Participe deste grupo na comunidade",
-          url: shareUrl,
-        });
-        return;
-      }
+    void shareGroupLink({
+      shareUrl,
+      groupName: group?.name,
+      canShareLink: capabilities.share_link,
+    });
+  };
 
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success("Link do grupo copiado");
-    } catch {
-      toast.error("Não foi possível compartilhar o link do grupo");
+  const runMembershipAction = async (
+    action: () => Promise<unknown>,
+    successMessage: string,
+    errorFallback: string,
+  ) => {
+    if (!id || membershipInFlightRef.current.has(membershipKey)) return;
+    membershipInFlightRef.current.add(membershipKey);
+    setMembershipPendingKeys((keys) => [...keys, membershipKey]);
+    try {
+      await action();
+      toast.success(successMessage);
+      refetch();
+    } catch (err: unknown) {
+      toast.error(getFriendlyErrorMessage(err, errorFallback));
+    } finally {
+      membershipInFlightRef.current.delete(membershipKey);
+      setMembershipPendingKeys((keys) =>
+        keys.filter((key) => key !== membershipKey),
+      );
     }
   };
 
@@ -105,30 +153,23 @@ export default function GrupoDetailPage() {
       toast.error("Faça login primeiro");
       return;
     }
-    try {
-      await joinGroupMutation.mutateAsync(id!);
-      toast.success("Você entrou no grupo!");
-      refetch();
-    } catch (err: unknown) {
-      toast.error(
-        getFriendlyErrorMessage(
-          err,
-          "Erro ao entrar no grupo. Tente novamente.",
-        ),
-      );
+    if (!joinAction.canJoinDirectly) {
+      toast.info(joinAction.blockedMessage);
+      return;
     }
+    await runMembershipAction(
+      () => joinGroupMutation.mutateAsync(id!),
+      "Você entrou no grupo!",
+      "Erro ao entrar no grupo. Tente novamente.",
+    );
   };
 
   const handleLeave = async () => {
-    try {
-      await leaveGroupMutation.mutateAsync(id!);
-      toast.success("Você saiu do grupo");
-      refetch();
-    } catch (err: unknown) {
-      toast.error(
-        getFriendlyErrorMessage(err, "Erro ao sair do grupo. Tente novamente."),
-      );
-    }
+    await runMembershipAction(
+      () => leaveGroupMutation.mutateAsync(id!),
+      "Você saiu do grupo",
+      "Erro ao sair do grupo. Tente novamente.",
+    );
   };
 
   const handleRoleChange = async (
@@ -141,16 +182,21 @@ export default function GrupoDetailPage() {
       return;
     }
 
-    await updateRoleMutation.mutateAsync({
-      groupId: id,
-      memberProfileId,
-      role,
-    });
+    try {
+      await updateRoleMutation.mutateAsync({ groupId: id, memberProfileId, role });
+    } catch (err: unknown) {
+      // Onda 290B: sem sucesso falso — falha vira toast de erro, sem
+      // "Função atualizada" e sem refetch que mascararia o estado.
+      toast.error(getFriendlyErrorMessage(err, "Erro ao alterar função. Tente novamente."));
+      return;
+    }
     toast.success("Função atualizada");
     refetch();
   };
 
-  if (communityAccess.isLoading || loading) {
+  // Refetch com grupo já na tela não desmonta a página (chat incluso):
+  // spinner só sem grupo; com grupo, falha vira banner stale abaixo.
+  if ((communityAccess.isLoading || loading) && !group) {
     return (
       <div className="community-scope flex min-h-screen items-center justify-center bg-background text-territory-ink">
         <Loader2
@@ -173,21 +219,22 @@ export default function GrupoDetailPage() {
     );
   }
 
+  // Falha de leitura não afirma que o grupo não existe.
   if (!group) {
-    return (
-      <div className="community-scope flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center text-territory-ink">
-        <Users className="h-16 w-16 text-territory-muted" aria-hidden="true" />
-        <h2 className="text-lg font-semibold text-territory-ink">
-          Grupo não encontrado
-        </h2>
-        <Button
-          onClick={() => navigate(appUrls.community.groups)} // SSOT
-          variant="outline"
-          className="border-territory-brand/35 text-territory-brand hover:bg-territory-raised"
-        >
-          Ver todos os grupos
-        </Button>
-      </div>
+    return error ? (
+      <NoticePage
+        alert
+        title="Não foi possível carregar o grupo"
+        primary={{ label: "Tentar novamente", onClick: () => void refetch() }}
+        secondary={{ label: "Ver todos os grupos", to: appUrls.community.groups }}
+      >
+        {getFriendlyErrorMessage(error, "Verifique sua conexão e tente novamente.")}
+      </NoticePage>
+    ) : (
+      <NoticePage
+        title="Grupo não encontrado"
+        primary={{ label: "Ver todos os grupos", to: appUrls.community.groups }}
+      />
     );
   }
 
@@ -220,11 +267,13 @@ export default function GrupoDetailPage() {
                   />
                 )}
               </div>
-              <p className="text-sm leading-5 text-territory-muted">
-                {members.length === 1
-                  ? "1 pessoa"
-                  : `${members.length} pessoas`}
-              </p>
+              {memberVisibility.canViewCount ? (
+                <p className="text-sm leading-5 text-territory-muted">
+                  {totalMembersCount === 1
+                    ? "1 pessoa"
+                    : `${totalMembersCount} pessoas`}
+                </p>
+              ) : null}
             </div>
 
             {isMember ? (
@@ -232,15 +281,27 @@ export default function GrupoDetailPage() {
                 size="sm"
                 variant="ghost"
                 onClick={handleLeave}
+                disabled={membershipPending}
+                aria-busy={membershipPending}
+                title={joinAction.blockedMessage ?? undefined}
                 className="h-11 rounded-full px-3 text-[0.9375rem] text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 <UserMinus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{" "}
                 Sair
               </Button>
+            ) : !joinAction.canJoinDirectly ? (
+              <span
+                className="max-w-32 text-right text-sm leading-5 text-territory-muted-strong"
+                title={joinAction.blockedMessage ?? undefined}
+              >
+                {joinAction.buttonLabel}
+              </span>
             ) : (
               <Button
                 size="sm"
                 onClick={handleJoin}
+                disabled={membershipPending}
+                aria-busy={membershipPending}
                 className="h-11 gap-1.5 rounded-full px-4 text-[0.9375rem] font-medium"
               >
                 <UserPlus className="h-3.5 w-3.5" aria-hidden="true" /> Entrar
@@ -290,6 +351,15 @@ export default function GrupoDetailPage() {
         </div>
       </div>
 
+      {isStale && error && (
+        <div role="alert" className="flex items-center justify-between gap-2 border-b border-territory-border bg-territory-raised px-4 py-2 text-sm text-territory-ink">
+          <span>Não deu para atualizar. O que aparece pode estar desatualizado.</span>
+          <Button size="sm" variant="outline" onClick={() => refetch()} className="shrink-0 border-territory-brand/35 text-territory-brand hover:bg-territory-canvas">
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
       <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden">
         {activeTab === "chat" && (
           <div className="min-h-0 flex-1">
@@ -306,16 +376,22 @@ export default function GrupoDetailPage() {
         {activeTab === "membros" && (
           <GrupoDetailMembersPanel
             members={members}
+            totalMembersCount={totalMembersCount}
             canManageRoles={canModerate}
+            canViewMembers={memberVisibility.canViewList}
             currentProfileId={activeProfile?.id}
             onRoleChange={handleRoleChange}
+            hasMoreMembers={hasMoreMembers}
+            loadingMoreMembers={loadingMoreMembers}
+            onLoadMoreMembers={() => void loadMoreMembers()}
           />
         )}
         {activeTab === "info" && (
           <GrupoDetailInfoPanel
             groupId={id}
+            viewerProfileId={activeProfile?.id}
             group={group}
-            membersCount={members.length}
+            membersCount={totalMembersCount}
             canModerate={canModerate}
             onCopyShareLink={handleCopyShareLink}
           />

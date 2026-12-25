@@ -1,4 +1,4 @@
-import { APP_MODULE_SLUGS } from "@/shared/config/moduleSlugs";
+import { AGENDA_PUBLIC_PATH, APP_MODULE_SLUGS } from "@/shared/config/moduleSlugs";
 import { buildModuleTerritoryUrl } from "@/core/routing/utils/territoryUrls";
 import {
   resolveLaunchTerritoryEnvironment,
@@ -57,10 +57,8 @@ export const LAUNCH_URLS = {
     APP_MODULE_SLUGS.education,
     LAUNCH_COMMUNITY_TERRITORY_PATH,
   ),
-  events: buildModuleTerritoryUrl(
-    APP_MODULE_SLUGS.events,
-    LAUNCH_COMMUNITY_TERRITORY_PATH,
-  ),
+  // Agenda do portal: nao existe rota territorial /eventos montada.
+  events: AGENDA_PUBLIC_PATH,
   jobs: buildModuleTerritoryUrl(
     APP_MODULE_SLUGS.jobs,
     LAUNCH_COMMUNITY_TERRITORY_PATH,

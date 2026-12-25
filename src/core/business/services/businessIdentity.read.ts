@@ -41,20 +41,27 @@ export async function resolveBusinessProfileIdsFromDataIds(
   );
   if (validIds.length === 0) return [];
 
-  const { data: businesses, error } = await supabase
-    .from("business_data")
-    .select("id, profile_id")
-    .in("id", validIds);
+  // Teto por consulta `.in()` (onda 286): lotes sequenciais de ate 100;
+  // erro em qualquer lote propaga, nunca projecao parcial. Ordem e
+  // duplicatas da entrada sao contrato (onda 18) e sao preservadas.
+  const profileIdByBusinessDataId = new Map<string, string>();
+  for (let start = 0; start < validIds.length; start += 100) {
+    const chunk = validIds.slice(start, start + 100);
+    const { data: businesses, error } = await supabase
+      .from("business_data")
+      .select("id, profile_id")
+      .in("id", chunk);
 
-  if (error) throw error;
+    if (error) throw error;
 
-  const profileIdByBusinessDataId = new Map(
-    (businesses ?? [])
-      .filter((row) => isValidUUID(row.id) && isValidUUID(row.profile_id))
-      .map((row) => [row.id, row.profile_id]),
-  );
+    for (const row of businesses ?? []) {
+      if (isValidUUID(row.id) && isValidUUID(row.profile_id)) {
+        profileIdByBusinessDataId.set(row.id, row.profile_id);
+      }
+    }
+  }
 
-  // Ordem (e duplicatas) da entrada preservadas; ausente/invalido sai.
+  // Ordem e duplicatas da entrada preservadas; ausente/invalido sai.
   return validIds
     .map((businessDataId) => profileIdByBusinessDataId.get(businessDataId))
     .filter((profileId): profileId is string => Boolean(profileId));

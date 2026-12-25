@@ -75,11 +75,10 @@ describe("analytics consent boundary", () => {
     expect(hook).toContain("subscribeToLocalConsent");
   });
 
-  it("uses the same analytics owner on public and routed overlays", () => {
-    const publicOverlays = read("src/app/components/PublicRootOverlays.tsx");
+  it("uses the analytics owner on routed overlays", () => {
     const globalOverlays = read("src/app/components/GlobalOverlays.tsx");
 
-    for (const source of [publicOverlays, globalOverlays]) {
+    for (const source of [globalOverlays]) {
       expect(source).toContain("ConsentAwareVercelAnalytics");
       expect(source).not.toContain("@vercel/analytics/react");
       expect(source).not.toContain("shouldLoadVercelAnalytics");

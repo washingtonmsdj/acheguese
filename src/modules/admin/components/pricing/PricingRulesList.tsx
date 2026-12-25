@@ -15,6 +15,8 @@ import { getFriendlyErrorMessage, getErrorDetails } from "@/shared/utils/friendl
 interface PricingRulesListProps {
   rules: PricingRule[];
   loading: boolean;
+  // Erro da leitura (usePricingRules): erro nunca vira "nenhuma regra".
+  error?: string | null;
   onRefetch: () => void;
 }
 
@@ -27,6 +29,7 @@ function commercialStatusLabel(rule: PricingRule): string {
 export function PricingRulesList({
   rules,
   loading,
+  error = null,
   onRefetch,
 }: PricingRulesListProps) {
   const { activeProfile, user } = useSessionContext();
@@ -82,6 +85,22 @@ export function PricingRulesList({
     );
   }
 
+  if (error && rules.length === 0) {
+    return (
+      <div className="text-center py-12 border rounded-lg bg-card space-y-3" role="alert">
+        <p className="text-destructive font-medium">
+          Não foi possível carregar as regras de precificação.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {error} — isso não significa que não existam regras cadastradas.
+        </p>
+        <Button variant="outline" size="sm" onClick={onRefetch}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
   if (rules.length === 0) {
     return (
       <div className="text-center py-12 border rounded-lg bg-card">
@@ -98,6 +117,19 @@ export function PricingRulesList({
 
   return (
     <>
+      {error && (
+        <div className="border border-destructive/50 rounded-lg bg-card p-4 mb-4 space-y-2" role="alert">
+          <p className="text-sm text-destructive font-medium">
+            A atualização das regras falhou: {error}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            A lista abaixo pode estar desatualizada.
+          </p>
+          <Button variant="outline" size="sm" onClick={onRefetch}>
+            Tentar novamente
+          </Button>
+        </div>
+      )}
       <div className="space-y-4">
         {Object.entries(rulesByMode).map(([mode, modeRules]) => (
           <div key={mode} className="border rounded-lg bg-card">

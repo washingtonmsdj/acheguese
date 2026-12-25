@@ -6,9 +6,9 @@
  * Estes componentes são agnósticos de domínio e podem ser usados em qualquer módulo.
  */
 
-// Re-export UI components. chart/calendar/carousel ficam fora do
-// barrel: reexportar aqui puxaria recharts/react-day-picker/
-// embla-carousel-react para o grafo de qualquer consumidor do
+// Re-export UI components. chart/calendar ficam fora do
+// barrel: reexportar aqui puxaria recharts/react-day-picker
+// para o grafo de qualquer consumidor do
 // barrel. Import direto: "@/shared/components/ui/chart" etc.
 // Guard: tests/architecture/mvp-barrel-lazy-boundary.test.ts.
 export * from "./accordion";

@@ -8,7 +8,13 @@ import {
   SECURITY_HEADERS,
   TURNSTILE_CLIENT_CONFIG,
 } from "../../src/shared/config/security.config";
-import { parseCsp, validateTurnstileCspContract } from "./csp-contract";
+import {
+  parseCsp,
+  validateCspHeaderScope,
+  validateProductionCspHardening,
+  validateTurnstileCspContract,
+  type CspHeaderEntry,
+} from "./csp-contract";
 
 const root = process.cwd();
 const indexPath = resolve(root, "index.html");
@@ -87,8 +93,10 @@ function localScriptPath(src: string): string | undefined {
 
 const html = readFileSync(indexPath, "utf8");
 const vercelConfig = JSON.parse(readFileSync(vercelPath, "utf8")) as {
-  headers?: Array<{ headers?: Array<{ key?: string; value?: string }> }>;
+  headers?: CspHeaderEntry[];
 };
+
+errors.push(...validateCspHeaderScope(vercelConfig.headers ?? []));
 
 const cspHeaders = (vercelConfig.headers ?? [])
   .flatMap((entry) => entry.headers ?? [])
@@ -124,17 +132,16 @@ errors.push(
   }),
 );
 
+errors.push(...validateProductionCspHardening(deployedCsp));
+
 const directives = parseCsp(deployedCsp);
+// Elementos <script> sao governados por script-src-elem quando presente;
+// hashes/autorizacao precisam olhar a diretiva efetiva, nao so script-src.
 const scriptSources =
-  directives.get("script-src") ?? directives.get("default-src") ?? [];
-
-if (scriptSources.includes("'unsafe-inline'")) {
-  errors.push("script-src de produção não pode conter 'unsafe-inline'");
-}
-
-if (scriptSources.includes("'unsafe-eval'")) {
-  errors.push("script-src de produção não pode conter 'unsafe-eval'");
-}
+  directives.get("script-src-elem") ??
+  directives.get("script-src") ??
+  directives.get("default-src") ??
+  [];
 
 const scriptTags = parseScriptTags(html);
 const inlineScripts = scriptTags.filter(

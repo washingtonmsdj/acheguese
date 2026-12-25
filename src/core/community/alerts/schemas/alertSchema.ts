@@ -14,9 +14,18 @@ import {
   type AlertStartedApprox,
 } from "../domain/types";
 
+function normalizeForBlockedTermCheck(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 function containsBlockedTerm(text: string): boolean {
-  const lower = text.toLowerCase();
-  return ALERT_BLOCKED_TERMS_FRONTEND.some((term) => lower.includes(term.toLowerCase()));
+  const normalized = normalizeForBlockedTermCheck(text);
+  return ALERT_BLOCKED_TERMS_FRONTEND.some((term) =>
+    normalized.includes(normalizeForBlockedTermCheck(term)),
+  );
 }
 
 export const createAlertSchema = z
@@ -27,14 +36,9 @@ export const createAlertSchema = z
 
     location_id: uuidSchema("Localização inválida."),
 
-    location_reference: z
-      .string()
-      .max(120, "Referência muito longa.")
-      .optional()
-      .refine((val) => !val || !containsBlockedTerm(val), "A referência contém conteúdo não permitido."),
-
     description: z
       .string()
+      .trim()
       .min(
         ALERT_RULES.DESCRIPTION_MIN_LENGTH,
         `Descrição deve ter pelo menos ${ALERT_RULES.DESCRIPTION_MIN_LENGTH} caracteres.`
@@ -81,6 +85,7 @@ export type CreateAlertFormData = z.infer<typeof createAlertSchema>;
 export const updateAlertSchema = z.object({
   description: z
     .string()
+    .trim()
     .min(ALERT_RULES.DESCRIPTION_MIN_LENGTH)
     .max(ALERT_RULES.DESCRIPTION_MAX_LENGTH)
     .refine((val) => !containsBlockedTerm(val), "Conteúdo não permitido.")

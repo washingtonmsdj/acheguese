@@ -10,6 +10,7 @@ import { cn } from "@/shared/utils/cn";
 import { classifiedPriceLabel } from "@/core/classifieds/services/classifieds.filters";
 import { SafeImage } from "@/shared/components/security/SafeImage";
 import type { VendedorWithAds } from "@/modules/classifieds/hooks/useVendedores";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
 
 interface VendedorCardProps {
   vendedor: VendedorWithAds;
@@ -35,9 +36,9 @@ export const VendedorCard = memo(function VendedorCard({
       <div className="flex items-start gap-3">
         {/* Avatar */}
         <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-lg font-bold text-primary shrink-0 overflow-hidden">
-          {vendedor.avatar_url ? (
+          {resolveAvatarSource(vendedor.avatar_url) ? (
             <SafeImage
-              src={vendedor.avatar_url}
+              src={resolveAvatarSource(vendedor.avatar_url) ?? ""}
               alt={vendedor.name}
               className="w-full h-full object-cover"
             />

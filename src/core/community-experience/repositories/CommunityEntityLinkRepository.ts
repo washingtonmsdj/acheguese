@@ -48,7 +48,11 @@ export class CommunityEntityLinkRepository {
       .eq("link_type", "member_submitted")
       .maybeSingle();
 
-    if (error || !data) return null;
+    // Erro != ausente (onda 290B): null aqui afirmava "vinculo nao
+    // existe" em falha real de leitura, e o caminho do duplicado
+    // devolvia esse null como se o pedido tivesse sido recusado.
+    if (error) throw error;
+    if (!data) return null;
     return data as CommunityEntityLinkRecord;
   }
 
@@ -75,8 +79,11 @@ export class CommunityEntityLinkRepository {
     query = query.limit(boundedLimit);
 
     const { data, error } = await query;
-    if (error || !data) return [];
-    return data as CommunityEntityLinkRecord[];
+    // Erro != vazio (onda 287B): falha nao vira "sem vinculos", que o
+    // overview traduzia em fallback territorial silencioso. Quem pode
+    // degradar (busca) ja captura explicitamente.
+    if (error) throw error;
+    return (data ?? []) as CommunityEntityLinkRecord[];
   }
 
   static async listActiveByEntity(
@@ -93,13 +100,18 @@ export class CommunityEntityLinkRepository {
       .order("created_at", { ascending: false })
       .limit(100);
 
-    if (error || !data) return [];
-    return data as CommunityEntityLinkRecord[];
+    // Erro != vazio (onda 287B): falha nao vira "sem vinculos", que o
+    // overview traduzia em fallback territorial silencioso. Quem pode
+    // degradar (busca) ja captura explicitamente.
+    if (error) throw error;
+    return (data ?? []) as CommunityEntityLinkRecord[];
   }
 
+  // Nunca resolve null: ou devolve o registro (criado ou o duplicado
+  // ja existente) ou rejeita. O null de recusa vive so no service.
   static async requestCommunityLink(
     input: CommunityEntityLinkRequestInput,
-  ): Promise<CommunityEntityLinkRecord | null> {
+  ): Promise<CommunityEntityLinkRecord> {
     const payload = {
       community_id: input.communityId,
       entity_type: input.entityType,
@@ -119,13 +131,30 @@ export class CommunityEntityLinkRepository {
 
     if (error) {
       if (isDuplicateCommunityEntityLinkError(error)) {
-        return this.findExistingLink(input.communityId, input.entityType, input.entityId);
+        const existing = await this.findExistingLink(
+          input.communityId,
+          input.entityType,
+          input.entityId,
+        );
+        if (!existing) {
+          // Duplicado sem linha legivel e inconsistencia, nao recusa:
+          // null aqui era indistinguivel de inelegivel.
+          throw new Error(
+            "Vinculo duplicado sem registro existente legivel.",
+          );
+        }
+        return existing;
       }
 
-      return null;
+      // Erro != inelegivel (onda 290B): null e a postura legitima de
+      // recusa do CommunityEntityLinkService (dado sujo/inelegivel);
+      // falha do insert precisa rejeitar para quem chama distinguir.
+      throw error;
     }
 
-    if (!data) return null;
+    if (!data) {
+      throw new Error("Insert do vinculo sem registro devolvido.");
+    }
     return data as CommunityEntityLinkRecord;
   }
 }

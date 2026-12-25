@@ -10,6 +10,9 @@ import {
   getGroupSubject,
 } from "@/shared/constants/groupTaxonomy";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
+import { resolveAvatarSource } from "@/shared/media/avatarSource";
+import { resolveGroupJoinAction } from "@/shared/utils/groupJoinPolicy";
+import { resolveGroupMemberVisibility } from "@/shared/utils/groupMemberVisibility";
 
 interface Group {
   id: string;
@@ -34,6 +37,8 @@ interface GrupoCardProps {
   index?: number;
   onClick: () => void;
   onJoin?: (e: React.MouseEvent, groupId: string) => void;
+  /** Entrada deste grupo em voo (single-flight do dono da lista). */
+  joinPending?: boolean;
   className?: string;
 }
 
@@ -74,7 +79,7 @@ function isPopularGroup(membersCount: number): boolean {
 
 export const GrupoCard = memo(
   forwardRef<HTMLDivElement, GrupoCardProps>(function GrupoCard(
-    { group, variant = "list", index = 0, onClick, onJoin, className },
+    { group, variant = "list", index = 0, onClick, onJoin, joinPending = false, className },
     ref,
   ) {
     const categoryInfo = useMemo(
@@ -86,17 +91,19 @@ export const GrupoCard = memo(
       [group.created_at],
     );
     const membersCount = sanitizePostCount(group.members_count);
-    const isPopular = useMemo(
-      () => isPopularGroup(membersCount),
-      [membersCount],
-    );
+    const isPopularRaw = useMemo(() => isPopularGroup(membersCount), [membersCount]);
 
     const isPrivate =
       group.is_private ||
       (group as { visibility?: string }).visibility === "private";
     const isMember = group.is_member;
-    const joinLabel =
-      group.join_policy === "approval" ? "Pedir entrada" : "Entrar";
+    const joinAction = resolveGroupJoinAction(group.join_policy);
+    const joinLabel = joinPending ? "Entrando…" : "Entrar";
+    const { canViewCount } = resolveGroupMemberVisibility(
+      group.member_visibility,
+      isMember,
+    );
+    const isPopular = canViewCount && isPopularRaw;
 
     const handleClick = useCallback(() => {
       onClick();
@@ -106,9 +113,10 @@ export const GrupoCard = memo(
       (e: React.MouseEvent) => {
         e.stopPropagation();
         e.preventDefault();
+        if (joinPending) return;
         onJoin?.(e, group.id);
       },
-      [onJoin, group.id],
+      [onJoin, group.id, joinPending],
     );
 
     if (variant === "compact") {
@@ -131,9 +139,9 @@ export const GrupoCard = memo(
           aria-label={`Grupo: ${group.name}`}
         >
           <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-primary/10 to-purple-500/10 p-4">
-            {group.avatar_url ? (
+            {resolveAvatarSource(group.avatar_url) ? (
               <img
-                src={group.avatar_url}
+                src={resolveAvatarSource(group.avatar_url) ?? undefined}
                 alt={group.name}
                 className="h-full w-full rounded-xl object-cover"
                 loading="lazy"
@@ -154,10 +162,12 @@ export const GrupoCard = memo(
             <h3 className="line-clamp-2 text-sm font-bold leading-tight text-foreground transition-colors group-hover:text-primary">
               {group.name}
             </h3>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Users className="h-3 w-3" />
-              {membersCount} membros
-            </div>
+            {canViewCount ? (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Users className="h-3 w-3" />
+                {membersCount} membros
+              </div>
+            ) : null}
           </div>
         </motion.article>
       );
@@ -166,7 +176,14 @@ export const GrupoCard = memo(
     if (variant === "row") {
       const details = [
         categoryInfo.label,
-        membersCount === 1 ? "1 membro" : `${membersCount} membros`,
+        canViewCount
+          ? membersCount === 1
+            ? "1 membro"
+            : `${membersCount} membros`
+          : null,
+        !isMember && onJoin && !joinAction.canJoinDirectly
+          ? joinAction.buttonLabel.toLowerCase()
+          : null,
         group.posting_policy === "admins" ? "só admins publicam" : null,
         isNew ? "novo" : null,
       ].filter(Boolean);
@@ -182,9 +199,9 @@ export const GrupoCard = memo(
           aria-label={`Grupo: ${group.name}`}
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary text-sm font-medium text-primary-foreground">
-            {group.avatar_url ? (
+            {resolveAvatarSource(group.avatar_url) ? (
               <img
-                src={group.avatar_url}
+                src={resolveAvatarSource(group.avatar_url) ?? undefined}
                 alt=""
                 className="h-full w-full object-cover"
                 loading="lazy"
@@ -224,10 +241,12 @@ export const GrupoCard = memo(
               </p>
             ) : null}
           </div>
-          {!isMember && onJoin ? (
+          {!isMember && onJoin && joinAction.canJoinDirectly ? (
             <Button
               variant="outline"
               onClick={handleJoinClick}
+              disabled={joinPending}
+              aria-busy={joinPending || undefined}
               aria-label={`${joinLabel} no grupo ${group.name}`}
               className="relative h-11 shrink-0 rounded-full border-transparent bg-accent px-4 text-[0.9375rem] font-medium text-primary hover:border-primary/40 hover:bg-accent hover:text-primary"
             >
@@ -262,9 +281,9 @@ export const GrupoCard = memo(
         aria-label={`Grupo: ${group.name}`}
       >
         <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/10 to-purple-500/10">
-          {group.avatar_url ? (
+          {resolveAvatarSource(group.avatar_url) ? (
             <img
-              src={group.avatar_url}
+              src={resolveAvatarSource(group.avatar_url) ?? undefined}
               alt={group.name}
               className="h-full w-full object-cover"
               loading="lazy"
@@ -313,12 +332,16 @@ export const GrupoCard = memo(
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1">
-                <Users className="h-3 w-3" />
-                {membersCount}
-              </span>
-            </div>
+            {canViewCount ? (
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <Users className="h-3 w-3" />
+                  {membersCount}
+                </span>
+              </div>
+            ) : (
+              <span />
+            )}
 
             {isMember ? (
               <Badge
@@ -331,10 +354,13 @@ export const GrupoCard = memo(
               <Button
                 size="sm"
                 onClick={handleJoinClick}
+                disabled={joinPending || !joinAction.canJoinDirectly}
+                aria-busy={joinPending || undefined}
+                title={joinAction.blockedMessage ?? undefined}
                 variant="outline"
                 className="h-7 px-3 text-xs font-semibold"
               >
-                Entrar
+                {joinPending ? "Entrando…" : joinAction.canJoinDirectly ? "Entrar" : joinAction.buttonLabel}
               </Button>
             ) : (
               <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />

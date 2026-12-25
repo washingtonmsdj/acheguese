@@ -6,6 +6,7 @@ import { useMessageModal } from "@/core/community-feed/hooks/useMessageModal";
 import type { UnifiedPost } from "@/shared/types/posts";
 import type { TerritorialFeedChannel } from "@/core/community-feed/hooks/territorialFeedEngine";
 import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
+import { getPublicPostPreview } from "@/core/posts/utils/publicPostContent";
 
 interface UnifiedFeedWithMessagesProps {
   posts?: UnifiedPost[];
@@ -116,10 +117,12 @@ const UnifiedFeedWithMessages = React.forwardRef<
       isOpen,
       selectedPost,
       recipientProfile,
+      conversationId,
       handleOpen,
       handleClose,
       handleSend,
       handleReport,
+      openError,
       messages,
       loadOlderMessages,
       hasOlderMessages,
@@ -146,6 +149,14 @@ const UnifiedFeedWithMessages = React.forwardRef<
 
     return (
       <>
+        {openError ? (
+          <p
+            role="alert"
+            className="mb-4 rounded-2xl bg-destructive/10 px-4 py-3 font-medium text-destructive"
+          >
+            {openError}
+          </p>
+        ) : null}
         <div>
           {sortedPosts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border/60 bg-card px-4 py-10 text-center">
@@ -186,15 +197,14 @@ const UnifiedFeedWithMessages = React.forwardRef<
           )}
         </div>
 
-        {selectedPost && recipientProfile && (
+        {selectedPost && recipientProfile && conversationId && (
           <DirectMessageModal
             isOpen={isOpen}
             onClose={handleClose}
+            conversationId={conversationId}
             postContext={{
               id: selectedPost.id,
-              title:
-                selectedPost.content.substring(0, 50) +
-                (selectedPost.content.length > 50 ? "..." : ""),
+              title: getPublicPostPreview(selectedPost.content, 53),
               imageUrl: selectedPost.images?.[0] || selectedPost.image_url,
               type: toDirectMessagePostType(selectedPost.type),
             }}

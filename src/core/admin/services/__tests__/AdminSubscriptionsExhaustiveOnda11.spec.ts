@@ -22,9 +22,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // O contrato novo: as quatro leituras paginam com `.range()`
 // (ordem estavel com desempate por id) ate esgotar o conjunto
 // filtrado, pelo mesmo desenho das ondas 9/10b. Erro em
-// qualquer pagina preserva a postura de erro de cada metodo
-// (getStats lanca; churn/receita devolvem zeros; expirando
-// devolve []) — nada de numero parcial disfarcado de total.
+// qualquer pagina rejeita nos quatro metodos (onda 287A:
+// churn/receita/expirando nao devolvem mais zeros/[] em erro)
+// — nada de numero parcial disfarcado de total, erro != vazio.
 //
 // O fake emula a semantica do PostgREST sobre um dataset em
 // memoria — inclusive o teto padrao de 1000 linhas de uma
@@ -315,6 +315,22 @@ describe("AdminSubscriptionsService — esgotamento (onda 11)", () => {
     const expiring = await adminSubscriptionsService.getExpiringSubscriptions(7);
 
     expect(expiring).toHaveLength(1100);
+  });
+
+  it("erro rejeita em churn/receita/expirando: erro nao vira zero nem vazio", async () => {
+    dataset.rows = [subscription(1)];
+    dataset.failAfterQueries = 0;
+
+    await expect(adminSubscriptionsService.getChurnRate(3)).rejects.toThrow();
+    await expect(
+      adminSubscriptionsService.getRevenueByPeriod(
+        "2026-01-01T00:00:00.000Z",
+        "2026-12-31T23:59:59.999Z",
+      ),
+    ).rejects.toThrow();
+    await expect(
+      adminSubscriptionsService.getExpiringSubscriptions(7),
+    ).rejects.toThrow();
   });
 
   it("conjunto vazio continua honesto: zeros, sem numero inventado", async () => {

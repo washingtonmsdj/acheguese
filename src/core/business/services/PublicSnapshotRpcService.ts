@@ -141,6 +141,13 @@ function parseOpeningHours(value: unknown): BusinessHours | undefined {
 
 const VALID_SERVICE_MODES = new Set(SERVICE_MODES.map((mode) => mode.id));
 
+/**
+ * Modos provados, nunca inventados: lista valida da empresa (ou do
+ * metadata legado) atravessa filtrada; sem lista provada, so o
+ * tem_delivery afirmativo prova o modo "delivery". Ausencia/corrupcao
+ * vira lista vazia declarada — a pagina publica nao afirma atendimento
+ * presencial (nem qualquer modo) sem prova.
+ */
 function resolveServiceModes(business: Record<string, unknown>): string[] {
   const metadata = isRecord(business.metadata) ? business.metadata : null;
   const fromBusiness = toStringArray(business.modos_atendimento)
@@ -154,10 +161,9 @@ function resolveServiceModes(business: Record<string, unknown>): string[] {
 
   const temDelivery =
     toBoolean(business.tem_delivery) ??
-    (metadata ? toBoolean(metadata.tem_delivery) : undefined) ??
-    false;
+    (metadata ? toBoolean(metadata.tem_delivery) : undefined);
 
-  return temDelivery ? ["presencial", "delivery"] : ["presencial"];
+  return temDelivery === true ? ["delivery"] : [];
 }
 
 function parseAddress(value: unknown): Business["address"] {
@@ -213,19 +219,19 @@ function parseBusiness(
   const profileId = toNonEmptyString(value.profile_id);
   if (!id || !profileId) return null;
 
-  const metadata = isRecord(value.metadata) ? value.metadata : null;
   const modes = resolveServiceModes(value);
   const category = BUSINESS_CATEGORIES.includes(
     value.category as (typeof BUSINESS_CATEGORIES)[number],
   )
     ? (value.category as Business["category"])
     : "outros";
-  const status =
+  // Fail-closed: so status conhecido da RPC passa. Ausente ou desconhecido
+  // vira "unknown" declarado — nunca "active" inventado, que afirmaria
+  // empresa ativa (e liberaria gates de status === "active") sem prova.
+  const status: Business["status"] =
     typeof value.status === "string" && BUSINESS_STATUSES.has(value.status)
       ? (value.status as Business["status"])
-      : value.status === undefined
-        ? "active"
-        : "inactive";
+      : "unknown";
 
   return {
     id,
@@ -247,10 +253,9 @@ function parseBusiness(
     location: parseLocation(value.location),
     geographic_path: toNonEmptyString(value.geographic_path) ?? null,
     horario_funcionamento: parseOpeningHours(value.horario_funcionamento),
-    tem_delivery:
-      toBoolean(value.tem_delivery) ??
-      (metadata ? toBoolean(metadata.tem_delivery) : undefined) ??
-      modes.includes("delivery"),
+    // SSOT: tem_delivery deriva dos modos provados, nunca o contrario
+    // solto — flag legado conflitante nao promete delivery sem modo.
+    tem_delivery: modes.includes("delivery"),
     aceita_cartao: toBoolean(value.aceita_cartao) ?? false,
     aceita_pix: toBoolean(value.aceita_pix) ?? false,
     logo_url: toNonEmptyString(value.logo_url),
@@ -631,19 +636,42 @@ function parseMenu(value: unknown): MenuWithCategories | null {
       const categoryId = toNonEmptyString(entry.id);
       const categoryName = toNonEmptyString(entry.name);
       if (!categoryId || !categoryName) continue;
-      const category: MenuCategory & { items: MenuItemWithRelations[] } = {
+      // Contrato ambiguo (is_available no read-model, is_active no
+      // admin): categoria so e pedivel com flag boolean provada e sem
+      // flag contraria. Inativa ou desconhecida nao aparece no
+      // cardapio publico nem vende (fail-closed, sem decidir o
+      // contrato do servidor).
+      const categoryFlags = [entry.is_available, entry.is_active].filter(
+        (flag) => flag !== undefined,
+      );
+      if (
+        categoryFlags.length === 0 ||
+        !categoryFlags.every((flag) => flag === true)
+      ) {
+        continue;
+      }
+      const categoryBase: MenuCategory = {
         id: categoryId,
         menu_id: toNonEmptyString(entry.menu_id) ?? id,
         name: categoryName,
         description: toNonEmptyString(entry.description),
         display_order: toCount(entry.display_order),
-        is_available: toStrictBoolean(entry.is_available),
+        is_available: true,
         created_at: toStringOrEmpty(entry.created_at),
         updated_at: toStringOrEmpty(entry.updated_at),
+      };
+      const category: MenuCategory & { items: MenuItemWithRelations[] } = {
+        ...categoryBase,
         items: Array.isArray(entry.items)
           ? entry.items
               .map((item) => parseMenuItem(item, categoryId))
-              .filter((item): item is MenuItemWithRelations => item !== null)
+              .filter(
+                (item): item is MenuItemWithRelations =>
+                  // Item declarado em outra categoria e desconhecido
+                  // nesta: nao vende pela categoria errada.
+                  item !== null && item.category_id === categoryId,
+              )
+              .map((item) => ({ ...item, category: categoryBase }))
           : [],
       };
       categories.push(category);
@@ -681,6 +709,10 @@ const DISCOUNT_TYPES: readonly DiscountType[] = [
 
 function parsePromotions(value: unknown): MenuPromotion[] {
   if (!Array.isArray(value)) return [];
+  // Mesma janela do leitor SSOT (getActiveMenuPromotions): ativa e
+  // is_active + valid_from <= agora <= valid_until. Sem a janela, promo
+  // expirada/futura do payload virava "Promoções ativas" na vitrine.
+  const now = Date.now();
   const promotions: MenuPromotion[] = [];
   for (const entry of value) {
     if (!isRecord(entry)) continue;
@@ -690,6 +722,8 @@ function parsePromotions(value: unknown): MenuPromotion[] {
     const discountValue = toFiniteNumber(entry.discount_value);
     const validFrom = toNonEmptyString(entry.valid_from);
     const validUntil = toNonEmptyString(entry.valid_until);
+    const validFromMs = validFrom ? Date.parse(validFrom) : Number.NaN;
+    const validUntilMs = validUntil ? Date.parse(validUntil) : Number.NaN;
     if (
       !id ||
       !businessId ||
@@ -700,6 +734,10 @@ function parsePromotions(value: unknown): MenuPromotion[] {
       (entry.discount_type === "percentage" && discountValue > 100) ||
       !validFrom ||
       !validUntil ||
+      !Number.isFinite(validFromMs) ||
+      !Number.isFinite(validUntilMs) ||
+      validFromMs > now ||
+      validUntilMs < now ||
       entry.is_active !== true
     ) {
       continue;

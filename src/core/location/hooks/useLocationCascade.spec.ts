@@ -198,3 +198,93 @@ describe("useLocationCascade - normalizacao de encoding", () => {
     expect(options[0].name === normalizePersistedTextEncoding(persistedFromDb)).toBe(true);
   });
 });
+
+describe("useLocationCascade - erro nao vira vazio (onda 283B)", () => {
+  it("falha ao carregar estados expoe statesError e retry recarrega", async () => {
+    findActiveByTypesMock.mockRejectedValueOnce(new Error("network"));
+    const { result } = renderHook(() => useLocationCascade(null, null));
+
+    await waitFor(() => expect(result.current.loadingStates).toBe(false));
+    expect(result.current.states).toEqual([]);
+    expect(result.current.statesError).toMatch(/Não foi possível carregar os estados/);
+
+    findActiveByTypesMock.mockResolvedValueOnce([
+      makeLocation({ type: LocationType.STATE, name: "Bahia", slug: "ba" }),
+    ]);
+    const { act } = await import("@testing-library/react");
+    act(() => result.current.retryStates());
+
+    await waitFor(() => expect(result.current.states).toHaveLength(1));
+    expect(result.current.statesError).toBeNull();
+  });
+
+  it("falha em cidades/bairros expoe erro por nivel, distinto de lista vazia real", async () => {
+    findActiveByTypesMock.mockResolvedValue([]);
+    findChildrenMock.mockRejectedValue(new Error("network"));
+
+    const { result, rerender } = renderHook(
+      ({ stateId, cityId }: { stateId: string | null; cityId: string | null }) =>
+        useLocationCascade(stateId, cityId),
+      { initialProps: { stateId: "ba", cityId: null } },
+    );
+
+    await waitFor(() => expect(result.current.loadingCities).toBe(false));
+    expect(result.current.cities).toEqual([]);
+    expect(result.current.citiesError).toMatch(/cidades deste estado/);
+
+    rerender({ stateId: "ba", cityId: "salvador" });
+    await waitFor(() => expect(result.current.loadingNeighborhoods).toBe(false));
+    expect(result.current.neighborhoods).toEqual([]);
+    expect(result.current.neighborhoodsError).toMatch(/bairros desta cidade/);
+  });
+
+  it("resposta antiga de cidades nao sobrescreve o estado recem-selecionado", async () => {
+    findActiveByTypesMock.mockResolvedValue([]);
+    let resolveOld: (value: unknown) => void = () => undefined;
+    findChildrenMock
+      .mockImplementationOnce(
+        () => new Promise((resolve) => { resolveOld = resolve; }),
+      )
+      .mockResolvedValueOnce({
+        locations: [makeLocation({ type: LocationType.CITY, name: "Cidade Nova", slug: "nova" })],
+      });
+
+    const { result, rerender } = renderHook(
+      ({ stateId }: { stateId: string }) => useLocationCascade(stateId, null),
+      { initialProps: { stateId: "estado-antigo" } },
+    );
+    rerender({ stateId: "estado-novo" });
+
+    await waitFor(() =>
+      expect(result.current.cities.map((c) => c.name)).toEqual(["Cidade Nova"]),
+    );
+
+    const { act } = await import("@testing-library/react");
+    await act(async () => {
+      resolveOld({
+        locations: [makeLocation({ type: LocationType.CITY, name: "Cidade Velha", slug: "velha" })],
+      });
+    });
+
+    expect(result.current.cities.map((c) => c.name)).toEqual(["Cidade Nova"]);
+    expect(result.current.citiesError).toBeNull();
+  });
+
+  it("useCityLocalities expoe erro e retry em vez de vazio silencioso", async () => {
+    findChildrenMock.mockRejectedValueOnce(new Error("network"));
+    const { result } = renderHook(() => useCityLocalities("city-1"));
+
+    await waitFor(() => expect(result.current.loadingLocalities).toBe(false));
+    expect(result.current.localities).toEqual([]);
+    expect(result.current.localitiesError).toMatch(/bairros desta cidade/);
+
+    findChildrenMock.mockResolvedValueOnce({
+      locations: [makeLocation({ type: LocationType.NEIGHBORHOOD, name: "Pituba", slug: "pituba" })],
+    });
+    const { act } = await import("@testing-library/react");
+    act(() => result.current.retryLocalities());
+
+    await waitFor(() => expect(result.current.localities).toHaveLength(1));
+    expect(result.current.localitiesError).toBeNull();
+  });
+});

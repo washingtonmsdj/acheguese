@@ -31,6 +31,10 @@ import {
   CLASSIFIED_STATUS,
   type ClassifiedStatusValue,
 } from "@/core/classifieds/constants/statuses";
+import {
+  classifiedConditionLabel,
+  normalizeClassifiedCondition,
+} from "@/core/classifieds/constants/conditions";
 import { ClassifiedCommentsSection } from "@/modules/classifieds/components/detail/ClassifiedCommentsSection";
 import {
   ClassifiedStatusOwnerPanel,
@@ -44,6 +48,7 @@ import { getClassifiedStatusLabel } from "./ClassificadoDetailStatus";
 import {
   CLASSIFIED_REPORT_REASON_OPTIONS,
   classifiedReportService,
+  isClassifiedReportDuplicateError,
   classifiedUrlService,
   markAsSold,
   reactivateClassified,
@@ -92,11 +97,16 @@ export default function ClassificadoDetailPage({
     id!,
   );
 
-  const { classificados: relacionados } = useClassificados({
+  const {
+    classificados: relacionados,
+    error: relacionadosError,
+    refetch: refetchRelacionados,
+  } = useClassificados({
     filters: { category: classificado?.categoria, sortBy: "recente" },
   });
 
-  const { sellerAds } = useSellerAds(classificado?.vendedor?.id, id);
+  const { sellerAds, error: sellerAdsError, refetch: refetchSellerAds } =
+    useSellerAds(classificado?.vendedor?.id, id);
   const { contact: sellerContact } = useVisibleProfileContact(
     classificado?.vendedor?.id,
   );
@@ -105,6 +115,8 @@ export default function ClassificadoDetailPage({
   const {
     canFavorite,
     isFavorite,
+    isError: isFavoriteError,
+    refetchFavorite,
     isPending: isFavoritePending,
     toggleFavorite,
   } = useClassifiedFavorite(id);
@@ -267,6 +279,20 @@ export default function ClassificadoDetailPage({
       return;
     }
 
+    // Estado desconhecido por erro de leitura: o clique tenta confirmar
+    // de novo, nunca salva/remove às cegas.
+    if (isFavoriteError) {
+      const retry = await refetchFavorite();
+      if (retry.isError) {
+        toast({
+          title: "Não foi possível confirmar o favorito",
+          description: "Verifique sua conexão e tente novamente.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
     try {
       const nextIsFavorite = await toggleFavorite();
       toast({
@@ -285,16 +311,35 @@ export default function ClassificadoDetailPage({
         variant: "destructive",
       });
     }
-  }, [appUrls.auth.login, canFavorite, id, navigate, toast, toggleFavorite]);
+  }, [
+    appUrls.auth.login,
+    canFavorite,
+    id,
+    isFavoriteError,
+    navigate,
+    refetchFavorite,
+    toast,
+    toggleFavorite,
+  ]);
 
   const handleOpenReport = useCallback(() => {
     if (!activeProfile?.id) {
       navigate(appUrls.auth.login);
       return;
     }
+    // Onda 280: dono nao denuncia o proprio anuncio (a RPC nao
+    // barra no servidor; sem isto a denuncia entrava na fila).
+    if (isOwner) {
+      toast({
+        title: "Ação inválida",
+        description: "Você não pode denunciar o próprio anúncio.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     setReportOpen(true);
-  }, [activeProfile?.id, appUrls.auth.login, navigate]);
+  }, [activeProfile?.id, appUrls.auth.login, isOwner, navigate, toast]);
 
   const handleReport = useCallback(
     async (reason: ReportReason, details?: string) => {
@@ -313,6 +358,15 @@ export default function ClassificadoDetailPage({
           description: "Nossa equipe recebeu a denúncia para análise.",
         });
       } catch (error) {
+        // Onda 280: duplicada pendente nao e erro transitorio nem
+        // novo envio — ja esta na fila de moderacao.
+        if (isClassifiedReportDuplicateError(error)) {
+          toast({
+            title: "Denúncia já registrada",
+            description: "Sua denúncia deste anúncio já está em análise.",
+          });
+          return;
+        }
         toast({
           title: "Erro ao enviar denúncia",
           description: "Tente novamente mais tarde.",
@@ -355,7 +409,40 @@ export default function ClassificadoDetailPage({
     );
   }
 
-  if (error || !classificado) {
+  // Onda 285B: erro de leitura nao e anuncio inexistente.
+  // getClassifiedById reserva null para PGRST116 (nao-encontrado) e
+  // lanca o resto; fundir os dois afirmava "nao existe ou foi
+  // removido" numa falha de rede/backend, sem retry.
+  if (error && !classificado) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <SEO title="Erro ao carregar anúncio" noIndex />
+        <div className="text-center max-w-md px-4" role="alert">
+          <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+          <h2 className="text-2xl font-bold text-foreground mb-2">
+            Não foi possível carregar o anúncio
+          </h2>
+          <p className="text-muted-foreground mb-6">
+            Algo falhou ao buscar este anúncio. Ele pode continuar
+            existindo — tente novamente em instantes.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => void refetch()}>
+              Tentar novamente
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => navigate(appUrls.classifieds.list)}
+            >
+              Voltar para Classificados
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!classificado) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <SEO title="Anúncio não encontrado" noIndex />
@@ -379,6 +466,8 @@ export default function ClassificadoDetailPage({
   const hasMultiplePhotos = photos.length > 1;
   const currentPhotoUrl = photos.at(imgIdx) ?? null;
   const categoryLabel = getCategoryLabel(classificado.categoria);
+  const conditionId = normalizeClassifiedCondition(classificado.condition);
+  const conditionLabel = classifiedConditionLabel(classificado.condition);
   const timeAgo = formatDistanceToNow(new Date(classificado.created_at), {
     addSuffix: true,
     locale: ptBR,
@@ -415,9 +504,9 @@ export default function ClassificadoDetailPage({
                     classificado.status === CLASSIFIED_STATUS.ACTIVE
                       ? "https://schema.org/InStock"
                       : "https://schema.org/OutOfStock",
-                  ...(classificado.condition === "novo"
+                  ...(conditionId === "novo"
                     ? { itemCondition: "https://schema.org/NewCondition" }
-                    : classificado.condition
+                    : conditionId
                       ? { itemCondition: "https://schema.org/UsedCondition" }
                       : {}),
                 },
@@ -466,13 +555,29 @@ export default function ClassificadoDetailPage({
               variant="ghost"
               size="icon"
               onClick={handleToggleFavorite}
-              disabled={isFavoritePending}
+              disabled={
+                isFavoritePending ||
+                (canFavorite && isFavorite === null && !isFavoriteError)
+              }
+              aria-label={
+                isFavoriteError
+                  ? "Não foi possível confirmar o favorito. Tentar novamente"
+                  : isFavorite
+                    ? "Remover dos favoritos"
+                    : "Adicionar aos favoritos"
+              }
+              title={
+                isFavoriteError
+                  ? "Não foi possível confirmar o favorito. Tentar novamente"
+                  : undefined
+              }
               className="rounded-full h-9 w-9"
             >
               <Heart
                 className={cn(
                   "h-4 w-4",
                   isFavorite && "fill-red-500 text-red-500",
+                  canFavorite && isFavorite === null && "opacity-50",
                 )}
               />
             </Button>
@@ -545,23 +650,19 @@ export default function ClassificadoDetailPage({
               <div className="flex items-end justify-between gap-4">
                 <div>
                   {/* Condition badge */}
-                  {classificado.condition && (
+                  {conditionLabel && (
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border mb-2",
-                        classificado.condition === "novo"
+                        conditionId === "novo"
                           ? "bg-success/20 text-success border-success/30"
-                          : classificado.condition === "seminovo"
+                          : conditionId === "seminovo"
                             ? "bg-primary/20 text-primary border-primary/30"
                             : "bg-white/20 text-white border-white/30",
                       )}
                     >
                       <Package className="h-2.5 w-2.5" />
-                      {classificado.condition === "novo"
-                        ? "Novo"
-                        : classificado.condition === "seminovo"
-                          ? "Seminovo"
-                          : "Usado"}
+                      {conditionLabel}
                     </span>
                   )}
                   <h1 className="text-lg sm:text-2xl md:text-3xl font-bold text-white drop-shadow-lg leading-tight">
@@ -669,13 +770,7 @@ export default function ClassificadoDetailPage({
               <DetailBox label="Categoria" value={categoryLabel} />
               <DetailBox
                 label="Condição"
-                value={
-                  classificado.condition === "novo"
-                    ? "Novo"
-                    : classificado.condition === "seminovo"
-                      ? "Seminovo"
-                      : "Usado"
-                }
+                value={conditionLabel ?? "-"}
               />
               <DetailBox
                 label="Localização"
@@ -725,6 +820,22 @@ export default function ClassificadoDetailPage({
         />
 
         {/* -- Seller's other ads ------------------------ */}
+        {sellerAdsError && sellerAds.length === 0 ? (
+          <div className="mt-10 text-center" role="alert">
+            <p className="font-semibold">
+              Não foi possível carregar os outros anúncios do vendedor
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => void refetchSellerAds()}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        ) : null}
         {sellerAds.length > 0 && (
           <motion.section
             initial={{ opacity: 0, y: 16 }}
@@ -753,7 +864,32 @@ export default function ClassificadoDetailPage({
         )}
 
         {/* -- Related ads ------------------------------- */}
-        {anunciosRelacionados.length > 0 && (
+        {relacionadosError ? (
+          <motion.section
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="mt-10"
+            role="alert"
+          >
+            <h2 className="text-base sm:text-lg font-bold text-foreground mb-3">
+              Anúncios Relacionados
+            </h2>
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 flex items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                Não foi possível carregar os anúncios relacionados.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refetchRelacionados()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          </motion.section>
+        ) : (
+          anunciosRelacionados.length > 0 && (
           <motion.section
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -787,6 +923,7 @@ export default function ClassificadoDetailPage({
               ))}
             </div>
           </motion.section>
+          )
         )}
 
         {/* -- Report link (mobile) ---------------------- */}

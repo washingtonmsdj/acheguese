@@ -235,7 +235,7 @@ export interface VagasPaginatedResult {
   page: number;
 }
 
-/** Candidatura (para uso futuro) */
+/** Candidatura interna persistida (vaga_applications) */
 export interface Candidatura {
   id: string;
   vagaId: string;
@@ -283,6 +283,20 @@ export const VAGA_STATUS_LABELS: Record<VagaStatus, string> = {
   expired: 'Expirada',
   rejected: 'Rejeitada',
   removed: 'Removida',
+};
+
+/**
+ * Rotulos do status da candidatura interna (onda 284B): SSOT de
+ * exibicao dos 5 status do CHECK de vaga_applications — a pagina da
+ * vaga le a propria candidatura e mostra este rotulo, sem mapa local
+ * divergente. Status desconhecido nao chega aqui: o mapper lanca.
+ */
+export const CANDIDATURA_STATUS_LABELS: Record<Candidatura['status'], string> = {
+  pending: 'Aguardando análise',
+  viewed: 'Visualizada pela empresa',
+  shortlisted: 'Pré-selecionada',
+  rejected: 'Não selecionada',
+  hired: 'Contratada',
 };
 
 export const CONTRATO_LABELS: Record<string, string> = {

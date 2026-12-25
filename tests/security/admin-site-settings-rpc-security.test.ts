@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,6 @@ function readProjectFile(path: string): string {
 
 describe("admin site settings RPC security", () => {
   it("routes privileged site settings RPCs through an admin-only Edge Function", () => {
-    const service = readProjectFile("src/core/admin/services/SiteSettingsService.ts");
     const edgeFunction = readProjectFile("supabase/functions/admin-site-settings-rpc/index.ts");
     const config = readProjectFile("supabase/config.toml");
     const migration = readProjectFile(
@@ -25,10 +24,17 @@ describe("admin site settings RPC security", () => {
       "supabase/migrations/20260918122241_retire_public_get_site_setting_rpc.sql",
     );
 
-    expect(service).toContain('"admin-site-settings-rpc"');
-    expect(service).toContain("invokeAdminSiteSettingsRpc");
-    expect(service).not.toContain("siteSettingsRpc");
-    expect(service).not.toContain('"get_site_setting"');
+    // Onda 281: branding write-only removido do client (sem consumidor
+    // publico possivel: leitura publica aposentada, broker admin-only).
+    // Identidade publica vem de config estatica (PLATFORM_BRAND/logo fixa).
+    for (const dead of [
+      "src/core/admin/services/SiteSettingsService.ts",
+      "src/core/admin/hooks/useSiteSettings.ts",
+      "src/core/admin/config/siteSettings.config.ts",
+      "src/modules/admin/pages/AdminBranding.tsx",
+    ]) {
+      expect(existsSync(resolve(repoRoot, dead))).toBe(false);
+    }
 
     expect(edgeFunction).toContain("requireAdmin(req)");
     expect(edgeFunction).toContain("ACTIONS");

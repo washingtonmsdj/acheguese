@@ -6,7 +6,7 @@ const PAGE_SIZE = 1000;
 
 interface RideLifecycleRow {
   id: string;
-  driver_profile_id: string | null;
+  driver_profile_id: string;
   status: string;
 }
 
@@ -40,8 +40,48 @@ export interface AdminDriverLifecycleMetrics {
   suspensionCount: number;
 }
 
+const RIDE_ERROR = "Não foi possível carregar as métricas do motorista. Tente novamente.";
+const SUSPENSION_ERROR = "Não foi possível carregar o histórico de suspensão. Tente novamente.";
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+// Payload nulo sem erro, linha fora do contrato, motorista fora do
+// conjunto pedido ou id repetido entre páginas NÃO são "zero
+// corridas / zero suspensões": são leitura não comprovada. Lançar
+// (erro ≠ vazio) em vez de afirmar métrica inventada no admin.
+function assertPage<T extends { id: string; driver_profile_id: string }>(
+  data: T[] | null,
+  profileIds: ReadonlySet<string>,
+  seenIds: Set<string>,
+  errorMessage: string,
+  isValidRow: (row: T) => boolean,
+): T[] {
+  if (!Array.isArray(data)) {
+    throw new Error(errorMessage);
+  }
+  for (const row of data) {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      !isNonEmptyString(row.id) ||
+      !isNonEmptyString(row.driver_profile_id) ||
+      !profileIds.has(row.driver_profile_id) ||
+      seenIds.has(row.id) ||
+      !isValidRow(row)
+    ) {
+      throw new Error(errorMessage);
+    }
+    seenIds.add(row.id);
+  }
+  return data;
+}
+
 async function readRideRows(profileIds: readonly string[]): Promise<RideLifecycleRow[]> {
   const rows: RideLifecycleRow[] = [];
+  const requested = new Set(profileIds);
+  const seenIds = new Set<string>();
 
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await db
@@ -52,10 +92,12 @@ async function readRideRows(profileIds: readonly string[]): Promise<RideLifecycl
       .range(from, from + PAGE_SIZE - 1);
 
     if (error) {
-      throw new Error(getFriendlyErrorMessage(error, "Não foi possível carregar as métricas do motorista. Tente novamente."));
+      throw new Error(getFriendlyErrorMessage(error, RIDE_ERROR));
     }
 
-    const page = data ?? [];
+    const page = assertPage(data, requested, seenIds, RIDE_ERROR, (row) =>
+      isNonEmptyString(row.status),
+    );
     rows.push(...page);
     if (page.length < PAGE_SIZE) break;
   }
@@ -67,6 +109,8 @@ async function readSuspensionRows(
   profileIds: readonly string[],
 ): Promise<DriverModerationSuspensionRow[]> {
   const rows: DriverModerationSuspensionRow[] = [];
+  const requested = new Set(profileIds);
+  const seenIds = new Set<string>();
 
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await db
@@ -78,10 +122,12 @@ async function readSuspensionRows(
       .range(from, from + PAGE_SIZE - 1);
 
     if (error) {
-      throw new Error(getFriendlyErrorMessage(error, "Não foi possível carregar o histórico de suspensão. Tente novamente."));
+      throw new Error(getFriendlyErrorMessage(error, SUSPENSION_ERROR));
     }
 
-    const page = data ?? [];
+    const page = assertPage(data, requested, seenIds, SUSPENSION_ERROR, (row) =>
+      row.action === "suspended",
+    );
     rows.push(...page);
     if (page.length < PAGE_SIZE) break;
   }
@@ -93,7 +139,10 @@ export class AdminDriverLifecycleMetricsService {
   static async load(
     profileIds: readonly string[],
   ): Promise<Map<string, AdminDriverLifecycleMetrics>> {
-    const uniqueProfileIds = [...new Set(profileIds.filter(Boolean))];
+    if (!Array.isArray(profileIds) || profileIds.some((id) => !isNonEmptyString(id))) {
+      throw new Error(RIDE_ERROR);
+    }
+    const uniqueProfileIds = [...new Set(profileIds)];
     const metrics = new Map<string, AdminDriverLifecycleMetrics>();
 
     for (const profileId of uniqueProfileIds) {
@@ -113,9 +162,8 @@ export class AdminDriverLifecycleMetricsService {
     ]);
 
     for (const ride of rideRows) {
-      if (!ride.driver_profile_id) continue;
       const current = metrics.get(ride.driver_profile_id);
-      if (!current) continue;
+      if (!current) throw new Error(RIDE_ERROR);
 
       current.assignedRideCount += 1;
       if (ride.status === RIDE_STATUS.CANCELLED_BY_DRIVER) {
@@ -125,7 +173,7 @@ export class AdminDriverLifecycleMetricsService {
 
     for (const suspension of suspensionRows) {
       const current = metrics.get(suspension.driver_profile_id);
-      if (!current) continue;
+      if (!current) throw new Error(SUSPENSION_ERROR);
       current.suspensionCount += 1;
     }
 

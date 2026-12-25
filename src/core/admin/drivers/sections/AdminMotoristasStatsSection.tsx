@@ -44,7 +44,7 @@ export function AdminMotoristasStatsSection({
     },
     {
       label: "Corridas",
-      value: stats.totalRides,
+      value: stats.totalRides ?? "—",
       icon: TrendingUp,
       color: "text-blue-500",
     },

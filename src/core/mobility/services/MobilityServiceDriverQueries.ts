@@ -144,7 +144,11 @@ export async function getDriverOfferCapabilities(
     ...query.data,
     license_currently_valid:
       resolveDriverLicenseExpiryState(query.data.license_expiry) === "valid",
-    is_suspended: isProfileSuspended(profile as Record<string, unknown> | null),
+    // Perfil nao lido (erro/ausente) e suspensao DESCONHECIDA (null),
+    // nunca "nao suspenso": os portoes fail-closed bloqueiam (onda 284B).
+    is_suspended: profile
+      ? isProfileSuspended(profile as Record<string, unknown>)
+      : null,
   };
 }
 
@@ -241,6 +245,22 @@ export async function getTopDrivers(
   }
 }
 
+function provenRecordCount(
+  result: QueryPayload<{ id: string }>,
+  label: string,
+): number {
+  if (result.error) {
+    throw new Error(
+      `getMobilityStats: ${label} count failed: ${result.error.message ?? result.error.code ?? "unknown error"}`,
+    );
+  }
+  // count ausente/fora do contrato não é zero: é leitura não provada.
+  if (!Number.isSafeInteger(result.count) || (result.count as number) < 0) {
+    throw new Error(`getMobilityStats: ${label} count not proven`);
+  }
+  return result.count as number;
+}
+
 export async function getMobilityStats(): Promise<{ total_drivers: number; total_rides: number }> {
   try {
     const [driversResult, ridesResult] = await Promise.all([
@@ -249,12 +269,12 @@ export async function getMobilityStats(): Promise<{ total_drivers: number; total
     ]);
 
     return {
-      total_drivers: driversResult.count ?? 0,
-      total_rides: ridesResult.count ?? 0,
+      total_drivers: provenRecordCount(driversResult, "drivers"),
+      total_rides: provenRecordCount(ridesResult, "rides"),
     };
   } catch (error) {
     logger.error("MobilityQueries.getMobilityStats", error as Error);
-    return { total_drivers: 0, total_rides: 0 };
+    throw error;
   }
 }
 
@@ -263,11 +283,17 @@ export async function getMobilityStats(): Promise<{ total_drivers: number; total
  * No terminal ride metadata is fetched by the browser.
  */
 export async function getDriverEarnings(driverProfileId: string): Promise<unknown[]> {
+  // Erro de leitura não é "sem ganhos": propaga para quem chama mostrar
+  // erro/retry. Vazio provado continua []. Identidade em branco recusa
+  // antes do broker (ganhos amarrados ao dono, nunca sob id não provado).
+  if (typeof driverProfileId !== "string" || driverProfileId.trim().length === 0) {
+    throw new Error("getDriverEarnings requires a proven driver profile id");
+  }
   try {
     return await DriverEarningsReadService.list(driverProfileId);
   } catch (error) {
     logger.error("MobilityQueries.getDriverEarnings", error as Error);
-    return [];
+    throw error;
   }
 }
 
@@ -316,15 +342,19 @@ export async function getDriverCompleteProfile(profileId: string): Promise<{
 }
 
 async function resolvePassengerRatingProfileId(userOrProfileId: string): Promise<string | null> {
-  const directProfile = await profileService.getProfileById(userOrProfileId).catch(() => null);
+  // Erro de leitura propaga (onda 294B): as queries de perfil ja lancam
+  // em erro e devolvem null so em ausencia comprovada. Engolir o erro
+  // aqui afirmava "perfil nao encontrado" e rating 0 numa falha.
+  const directProfile = await profileService.getProfileById(userOrProfileId);
   if (directProfile?.id) return directProfile.id;
 
-  const personalProfile = await profileService
-    .getProfileByType(userOrProfileId, "personal")
-    .catch(() => null);
+  const personalProfile = await profileService.getProfileByType(
+    userOrProfileId,
+    "personal",
+  );
   if (personalProfile?.id) return personalProfile.id;
 
-  const activeProfile = await profileService.getActiveProfile(userOrProfileId).catch(() => null);
+  const activeProfile = await profileService.getActiveProfile(userOrProfileId);
   return activeProfile?.id ?? null;
 }
 
@@ -334,7 +364,8 @@ async function resolvePassengerRatingProfileId(userOrProfileId: string): Promise
  * The UI historically passed an auth user id while the rating RPC expects a
  * profile id. Resolve either form here so callers cannot silently query the
  * wrong identity. A profile with no ratings is represented as 0, never as a
- * fabricated perfect 5.0 score.
+ * fabricated perfect 5.0 score. Erro de leitura PROPAGA (onda 294B):
+ * 0 so significa ausencia comprovada de avaliacoes, nunca falha.
  */
 export async function getPassengerRating(userOrProfileId: string): Promise<number> {
   try {
@@ -354,6 +385,6 @@ export async function getPassengerRating(userOrProfileId: string): Promise<numbe
     logger.error("MobilityQueries.getPassengerRating", error as Error, {
       userOrProfileId,
     });
-    return 0;
+    throw error;
   }
 }

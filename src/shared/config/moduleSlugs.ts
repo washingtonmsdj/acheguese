@@ -22,6 +22,17 @@ export const APP_MODULE_SLUGS = {
 
 export type AppModuleSlug = typeof APP_MODULE_SLUGS[keyof typeof APP_MODULE_SLUGS];
 
+/**
+ * Destino publico vivo de eventos: a agenda do portal (/agenda, area
+ * estatica de nordesteRoutes). O slug `eventos` e apenas a identidade do
+ * modulo community-events -- nenhuma rota /eventos (standalone ou
+ * territorial) esta montada na arvore ativa, entao superficies vivas nao
+ * podem derivar link dele (cairia em NotFound). Quem linka eventos usa
+ * esta constante; as rotas internas do modulo ficam em eventPublicRoutes
+ * para quando a trilha do modulo for decidida.
+ */
+export const AGENDA_PUBLIC_PATH = "/agenda";
+
 export function buildAppModulePath(slug: AppModuleSlug, suffix = ""): string {
   const normalizedSuffix = suffix ? `/${suffix.replace(/^\/+/, "")}` : "";
   return `/${slug}${normalizedSuffix}`;

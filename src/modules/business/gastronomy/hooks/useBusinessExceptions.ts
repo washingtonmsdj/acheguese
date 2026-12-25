@@ -13,7 +13,7 @@ export function useBusinessExceptions(businessId: string) {
   const queryClient = useQueryClient();
 
   // Query: Listar exceções
-  const { data: exceptions, isLoading, error } = useQuery({
+  const { data: exceptions, isLoading, error, refetch } = useQuery({
     queryKey: ['business-exceptions', businessId],
     queryFn: async () => {
       const result = await BusinessHoursService.listExceptions(businessId);
@@ -68,6 +68,7 @@ export function useBusinessExceptions(businessId: string) {
     exceptions,
     isLoading,
     error,
+    refetch,
     // Awaitable de proposito: quem chama so limpa/fecha apos o sucesso
     // (fire-and-forget perdia o formulario em caso de falha — I-E5).
     setException: setExceptionMutation.mutateAsync,

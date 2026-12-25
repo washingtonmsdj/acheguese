@@ -7,6 +7,7 @@
  */
 import { logger } from '@/shared/utils/logger';
 import { isValidUUID } from '@/shared/utils/validation';
+import { sanitizeForILike } from '@/shared/utils/sqlSanitization';
 import { supabase } from '@/integrations/supabase';
 import { LocationErrorCode } from '../types/index';
 import { LocationError } from '../errors/LocationError';
@@ -39,6 +40,32 @@ function rowToLocation(row: Record<string, unknown>): Location {
   };
 }
 
+/**
+ * Payload de lista sem `error` mas também sem array é resposta inválida,
+ * não "território vazio": converter para [] apresentava falha/truncamento
+ * como resultado real (onda 297B).
+ */
+function requireRows(data: unknown, context: string): Record<string, unknown>[] {
+  if (!Array.isArray(data)) {
+    throw new LocationError(
+      LocationErrorCode.DATABASE_ERROR,
+      `Resposta invalida ao ler locations (${context}): payload nao e lista.`,
+    );
+  }
+  return data as Record<string, unknown>[];
+}
+
+/** `count: exact` ausente/incoerente não vira total_count 0 falso. */
+function requireCount(count: number | null, rowCount: number, context: string): number {
+  if (typeof count !== 'number' || !Number.isFinite(count) || count < rowCount) {
+    throw new LocationError(
+      LocationErrorCode.DATABASE_ERROR,
+      `Resposta invalida ao ler locations (${context}): total ausente ou incoerente.`,
+    );
+  }
+  return count;
+}
+
 export class LocationRepositorySupabase implements ILocationRepository {
   async findById(id: string): Promise<Location | null> {
     const { data, error } = await supabase
@@ -65,12 +92,17 @@ export class LocationRepositorySupabase implements ILocationRepository {
   }
 
   async findActiveStateByName(name: string): Promise<Location | null> {
+    // Nome exato case-insensitive via SSOT: "%"/"*" crus casavam
+    // qualquer estado (onda 280).
+    const sanitizedName = sanitizeForILike(name);
+    if (!sanitizedName) return null;
+
     const { data, error } = await supabase
       .from(TABLE)
       .select(LOCATION_COLUMNS)
       .eq('type', 'state')
       .eq('status', 'active')
-      .ilike('name', name.trim())
+      .ilike('name', sanitizedName)
       .maybeSingle();
 
     if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
@@ -92,22 +124,39 @@ export class LocationRepositorySupabase implements ILocationRepository {
   }
 
   async findAncestors(location_id: string, include_self = false): Promise<Location[]> {
-    // Resolve a cadeia de ancestrais iterativamente.
-    // Alternativa futura: RPC com recursive CTE para performance.
-    const ancestors: Location[] = [];
-    let currentId: string | null = location_id;
-
-    if (include_self) {
-      const self = await this.findById(location_id);
-      if (self) ancestors.push(self);
-      currentId = self?.parent_id ?? null;
+    // Resolve a cadeia de ancestrais iterativamente, fail-closed (297B):
+    // sem include_self o próprio nó NÃO é ancestral; location inexistente,
+    // pai pendurado e ciclo lançam em vez de devolver cadeia vazia/
+    // truncada ou girar para sempre.
+    const self = await this.findById(location_id);
+    if (!self) {
+      throw new LocationError(
+        LocationErrorCode.LOCATION_NOT_FOUND,
+        `Location ${location_id} not found`,
+      );
     }
 
-    while (currentId) {
-      const parent = await this.findById(currentId);
-      if (!parent) break;
+    const ancestors: Location[] = include_self ? [self] : [];
+    const visited = new Set<string>([self.id]);
+    let current: Location = self;
+
+    while (current.parent_id) {
+      if (visited.has(current.parent_id)) {
+        throw new LocationError(
+          LocationErrorCode.CIRCULAR_REFERENCE,
+          `Circular hierarchy detected at location ${current.parent_id}`,
+        );
+      }
+      const parent = await this.findById(current.parent_id);
+      if (!parent) {
+        throw new LocationError(
+          LocationErrorCode.PARENT_NOT_FOUND,
+          `Parent ${current.parent_id} of location ${current.id} not found`,
+        );
+      }
+      visited.add(parent.id);
       ancestors.push(parent);
-      currentId = parent.parent_id;
+      current = parent;
     }
 
     return ancestors;
@@ -130,7 +179,10 @@ export class LocationRepositorySupabase implements ILocationRepository {
     const self = await this.findById(location_id);
     if (!self) return { locations: [], total_count: 0 };
 
-    const pathPrefix = self.geographic_path + '/';
+    // Path do banco também passa pelo SSOT antes de virar padrão
+    // like/.or(): wildcard ou separador gravado não alarga a árvore.
+    const safePath = sanitizeForILike(self.geographic_path);
+    const pathPrefix = safePath + '/';
 
     let query = supabase
       .from(TABLE)
@@ -144,7 +196,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
       query = supabase
         .from(TABLE)
         .select(LOCATION_COLUMNS, { count: 'exact' })
-        .or(`geographic_path.eq.${self.geographic_path},geographic_path.like.${pathPrefix}%`)
+        .or(`geographic_path.eq.${safePath},geographic_path.like.${pathPrefix}%`)
         .order('geographic_path', { ascending: true })
         .range(offset, offset + page_size - 1);
     }
@@ -152,9 +204,10 @@ export class LocationRepositorySupabase implements ILocationRepository {
     const { data, error, count } = await query;
     if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
 
+    const rows = requireRows(data, 'findDescendants');
     return {
-      locations: (data ?? []).map(rowToLocation),
-      total_count: count ?? 0,
+      locations: rows.map(rowToLocation),
+      total_count: requireCount(count, rows.length, 'findDescendants'),
     };
   }
 
@@ -170,7 +223,10 @@ export class LocationRepositorySupabase implements ILocationRepository {
     // SSOT - Validação: location_id deve ser UUID canônico (nil/max fora)
     if (!isValidUUID(location_id)) {
       logger.warn(` LocationRepository.findChildren: Invalid UUID format for location_id: ${location_id}`);
-      return { locations: [], total_count: 0 };
+      throw new LocationError(
+        LocationErrorCode.INVALID_LOCATION_ID,
+        `Invalid location_id for findChildren: ${location_id}`,
+      );
     }
 
     const page = options.page ?? LOCATION_PAGINATION.DEFAULT_PAGE;
@@ -195,9 +251,10 @@ export class LocationRepositorySupabase implements ILocationRepository {
     const { data, error, count } = await query;
     if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
 
+    const rows = requireRows(data, 'findChildren');
     return {
-      locations: (data ?? []).map(rowToLocation),
-      total_count: count ?? 0,
+      locations: rows.map(rowToLocation),
+      total_count: requireCount(count, rows.length, 'findChildren'),
     };
   }
 
@@ -215,7 +272,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
 
       if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
 
-      const page = (data ?? []) as Record<string, unknown>[];
+      const page = requireRows(data, 'findAll');
       rows.push(...page);
       if (page.length < pageSize) break;
       from += pageSize;
@@ -246,7 +303,7 @@ export class LocationRepositorySupabase implements ILocationRepository {
 
       if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
 
-      const page = (data ?? []) as Record<string, unknown>[];
+      const page = requireRows(data, 'findActiveByTypes');
       rows.push(...page);
       if (page.length < pageSize) break;
       from += pageSize;
@@ -256,7 +313,10 @@ export class LocationRepositorySupabase implements ILocationRepository {
   }
 
   /** Ativas dos tipos sob prefixo de path, servidor + projeção enxuta (#305). */
-  async findActiveByTypesAndPathPrefix(types: LocationType[], pathPrefix: string): Promise<Location[]> {
+  async findActiveByTypesAndPathPrefix(types: LocationType[], rawPathPrefix: string): Promise<Location[]> {
+    // Prefixo montado com código do usuário (ex.: UF) passa pelo
+    // SSOT: "%" cru listava a árvore inteira (onda 280).
+    const pathPrefix = sanitizeForILike(rawPathPrefix);
     if (types.length === 0 || !pathPrefix) return [];
     const pageSize = 1000;
     let from = 0;
@@ -267,11 +327,11 @@ export class LocationRepositorySupabase implements ILocationRepository {
         .select(LOCATION_COLUMNS)
         .eq('status', 'active')
         .in('type', types)
-        .like('geographic_path', `${pathPrefix}%`)
+        .like('geographic_path', `${pathPrefix.replace(/\/+$/, '')}/%`)
         .order('geographic_path', { ascending: true })
         .range(from, from + pageSize - 1);
       if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message);
-      const page = (data ?? []) as Record<string, unknown>[];
+      const page = requireRows(data, 'findActiveByTypesAndPathPrefix');
       rows.push(...page);
       if (page.length < pageSize) break;
       from += pageSize;
@@ -292,7 +352,8 @@ export class LocationRepositorySupabase implements ILocationRepository {
         .in('id', unique.slice(from, from + 500));
 
       if (error) throw new LocationError(LocationErrorCode.DATABASE_ERROR, error.message, { dbCode: error.code });
-      rows.push(...((data ?? []) as Record<string, unknown>[]));
+      if (!data) throw new LocationError(LocationErrorCode.DATABASE_ERROR, 'findByIds: resposta vazia do banco');
+      rows.push(...(data as Record<string, unknown>[]));
     }
     return rows.map(rowToLocation);
   }

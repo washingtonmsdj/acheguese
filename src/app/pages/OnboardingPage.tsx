@@ -3,15 +3,10 @@ import { Helmet } from "react-helmet-async";
 import { ArrowLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useOnboarding } from "@/app/features/onboarding/hooks/useOnboarding";
+import { normalizeNearbySearchText } from "@/core/nearby/utils/nearbySearch";
+import { filterNeighborhoodsBySearch } from "./OnboardingPage.search";
 
 const INITIAL_VISIBLE = 5;
-
-function normalize(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
 
 function titleCase(value: string): string {
   return value
@@ -36,11 +31,10 @@ export default function OnboardingPage() {
   const [showAll, setShowAll] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
 
-  const filtered = useMemo(() => {
-    const q = normalize(query.trim());
-    if (!q) return neighborhoods;
-    return neighborhoods.filter((n) => normalize(n).includes(q));
-  }, [neighborhoods, query]);
+  const filtered = useMemo(
+    () => filterNeighborhoodsBySearch(neighborhoods, query),
+    [neighborhoods, query],
+  );
 
   const hasQuery = query.trim().length > 0;
   const visible = showAll || hasQuery ? filtered : filtered.slice(0, INITIAL_VISIBLE);
@@ -134,7 +128,7 @@ export default function OnboardingPage() {
               {visible.map((neighborhood) => (
                 <li key={neighborhood} className="border-b border-territory-border/70 last:border-b-0">
                   <button
-                    data-testid={`neighborhood-option-${normalize(neighborhood).replace(/\s+/g, "-")}`}
+                    data-testid={`neighborhood-option-${normalizeNearbySearchText(neighborhood).replace(/\s+/g, "-")}`}
                     onClick={() => handleSelect(neighborhood)}
                     className="group flex min-h-[68px] w-full items-center justify-between gap-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/30"
                   >

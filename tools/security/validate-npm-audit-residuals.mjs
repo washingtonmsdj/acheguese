@@ -1,3 +1,13 @@
+// Gate fail-closed dos residuais governados do `npm audit` (arvore cheia).
+//
+// O workflow captura o audit com `set +e` e exit 0 sempre: se o npm falha
+// (sem lockfile, registry fora, JSON de erro), o arquivo capturado NAO e um
+// relatorio de audit. Erro nao e vazio: documento sem auditReportVersion 2,
+// com campo `error`, sem mapa `vulnerabilities` ou com metadata divergente
+// do mapa reprova — nunca vira "clean". Residual governado exige advisory
+// GHSA exato (substring nao casa qualquer URL) e validUntil data real
+// YYYY-MM-DD (comparacao de string com "9999-99-99" nunca expirava).
+
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -13,17 +23,71 @@ const residualDoc = JSON.parse(readFileSync(residualPath, "utf8"));
 const lock = JSON.parse(readFileSync(lockPath, "utf8"));
 const audit = JSON.parse(readFileSync(resolve(root, auditPath), "utf8"));
 
-if (residualDoc.schemaVersion !== "dependency-audit-residuals/v2") {
+const isPlainObject = (value) =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const SEVERITIES = ["info", "low", "moderate", "high", "critical"];
+
+if (!isPlainObject(residualDoc) || residualDoc.schemaVersion !== "dependency-audit-residuals/v2") {
   throw new Error("Unsupported dependency audit residual schema");
 }
-
-const residuals = Array.isArray(residualDoc.residuals) ? residualDoc.residuals : [];
+if (!Array.isArray(residualDoc.residuals)) {
+  throw new Error("Dependency audit residuals must be an array; a malformed residuals field is not an empty residual set");
+}
+const residuals = residualDoc.residuals;
 const expectedSeverities = residualDoc.expectedVulnerabilitySeverities;
-if (!expectedSeverities || typeof expectedSeverities !== "object" || Array.isArray(expectedSeverities)) {
+if (!isPlainObject(expectedSeverities)) {
   throw new Error("Dependency audit residuals must declare exact expected vulnerability severities");
 }
+for (const [name, severity] of Object.entries(expectedSeverities)) {
+  if (!SEVERITIES.includes(severity)) {
+    throw new Error(`Dependency audit expected severity for ${name} is not a known severity: ${severity}`);
+  }
+}
+if (!isPlainObject(lock) || !isPlainObject(lock.packages)) {
+  throw new Error("package-lock.json has no packages map; refusing to validate residuals against a malformed lockfile");
+}
 
-const vulnerabilities = audit.vulnerabilities ?? {};
+// O relatorio precisa provar que o audit rodou: versao, mapa de achados e
+// metadata coerente com o mapa. Qualquer desvio e erro, nao "clean".
+if (
+  !isPlainObject(audit) ||
+  audit.error !== undefined ||
+  audit.auditReportVersion !== 2 ||
+  !isPlainObject(audit.vulnerabilities) ||
+  !isPlainObject(audit.metadata) ||
+  !isPlainObject(audit.metadata.vulnerabilities)
+) {
+  throw new Error(
+    "npm audit report is not a successful auditReportVersion 2 document (missing/invalid vulnerabilities or metadata, or an npm error document); refusing to treat it as clean",
+  );
+}
+const vulnerabilities = audit.vulnerabilities;
+const metadataCounts = audit.metadata.vulnerabilities;
+const findingCounts = Object.fromEntries(SEVERITIES.map((severity) => [severity, 0]));
+for (const [name, finding] of Object.entries(vulnerabilities)) {
+  if (!isPlainObject(finding) || !SEVERITIES.includes(finding.severity)) {
+    throw new Error(`npm audit finding ${name} has no known severity in the report metadata contract`);
+  }
+  findingCounts[finding.severity] += 1;
+}
+let metadataTotal = 0;
+for (const severity of SEVERITIES) {
+  const count = metadataCounts[severity];
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`npm audit metadata count for ${severity} is not a non-negative integer`);
+  }
+  if (count !== findingCounts[severity]) {
+    throw new Error(
+      `npm audit metadata drifted from the findings map for ${severity}: metadata=${count}, findings=${findingCounts[severity]}`,
+    );
+  }
+  metadataTotal += count;
+}
+if (metadataCounts.total !== metadataTotal) {
+  throw new Error(
+    `npm audit metadata total drifted: total=${metadataCounts.total}, sum of severities=${metadataTotal}`,
+  );
+}
 const vulnerabilityNames = Object.keys(vulnerabilities).sort();
 const expectedNames = Object.keys(expectedSeverities).sort();
 
@@ -34,7 +98,7 @@ const sameStringSet = (left, right) => {
 
 const packageLockNodes = (packageName) => {
   const suffix = `node_modules/${packageName}`;
-  return Object.entries(lock.packages ?? {}).filter(
+  return Object.entries(lock.packages).filter(
     ([key]) => key === suffix || key.endsWith(`/${suffix}`),
   );
 };
@@ -105,8 +169,22 @@ for (const residual of residuals) {
   }
   seenIds.add(residual.id);
 
-  if (typeof residual.validUntil !== "string" || today > residual.validUntil) {
-    throw new Error(`Dependency audit residual expired on ${residual.validUntil ?? "unknown"}`);
+  const validUntil = residual.validUntil;
+  const parsedValidUntil =
+    typeof validUntil === "string" && /^\d{4}-\d{2}-\d{2}$/.test(validUntil)
+      ? new Date(`${validUntil}T00:00:00.000Z`)
+      : null;
+  if (
+    !parsedValidUntil ||
+    Number.isNaN(parsedValidUntil.getTime()) ||
+    parsedValidUntil.toISOString().slice(0, 10) !== validUntil
+  ) {
+    throw new Error(
+      `Dependency audit residual ${residual.id} validUntil is not a real YYYY-MM-DD date: ${validUntil ?? "unknown"}`,
+    );
+  }
+  if (today > validUntil) {
+    throw new Error(`Dependency audit residual expired on ${validUntil}`);
   }
   if (residual.scope !== "development-only" || residual.productionAuditMustPass !== true) {
     throw new Error(
@@ -124,10 +202,15 @@ for (const residual of residuals) {
   }
 
   const advisory = String(residual.advisory ?? "");
-  if (!advisory || seenAdvisories.has(advisory)) {
-    throw new Error(`Dependency audit advisory is missing or duplicated: ${advisory || "unknown"}`);
+  if (!/^GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}$/i.test(advisory)) {
+    throw new Error(
+      `Dependency audit advisory must be an exact GHSA id, not a substring: ${advisory || "unknown"}`,
+    );
   }
-  seenAdvisories.add(advisory);
+  if (seenAdvisories.has(advisory.toLowerCase())) {
+    throw new Error(`Dependency audit advisory is missing or duplicated: ${advisory}`);
+  }
+  seenAdvisories.add(advisory.toLowerCase());
 
   if (String(rootFinding.severity ?? "") !== String(residual.severity ?? "")) {
     throw new Error(
@@ -138,7 +221,16 @@ for (const residual of residuals) {
   const rootVia = Array.isArray(rootFinding.via) ? rootFinding.via : [];
   const advisoryMatched = rootVia.some((entry) => {
     if (!entry || typeof entry !== "object") return false;
-    return String(entry.url ?? "").includes(advisory);
+    try {
+      const segments = new URL(String(entry.url ?? "")).pathname.split("/").filter(Boolean);
+      return (
+        segments.length >= 2 &&
+        segments[segments.length - 2] === "advisories" &&
+        segments[segments.length - 1].toLowerCase() === advisory.toLowerCase()
+      );
+    } catch {
+      return false;
+    }
   });
   if (!advisoryMatched) {
     throw new Error(`Expected advisory ${advisory} is not present on residual root ${packageName}`);

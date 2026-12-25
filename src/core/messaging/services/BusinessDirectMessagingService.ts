@@ -4,6 +4,7 @@ import { uuidSchema as canonicalUuidSchema } from "@/shared/validation/uuidSchem
 import { supabase } from "@/integrations/supabase";
 import { realtimeService, type RealtimeSubscription } from "@/core/realtime";
 import { trackError } from "@/shared/utils/errorTracking";
+import { normalizeMessagingPageLimit } from "../pageLimit";
 import type {
   ConversationInboxPort,
   ConversationInboxQuery,
@@ -65,6 +66,23 @@ function requireTimestamp(value: string, label: string): void {
   if (Number.isNaN(new Date(value).getTime())) {
     throw new Error(`Invalid Business Direct Messaging ${label}`);
   }
+}
+
+function sameUuid(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+// Formato valido nao basta: a linha precisa pertencer ao dono/conversa
+// pedidos, senao preview/mensagem alheios entram no estado da conta ativa.
+function previewBelongsToProfile(
+  row: z.infer<typeof threadPreviewSchema>,
+  profileId: string,
+): boolean {
+  return row.participant_role === "customer"
+    ? sameUuid(row.customer_profile_id!, profileId) &&
+        sameUuid(row.counterparty_profile_id!, row.business_profile_id!)
+    : sameUuid(row.business_profile_id!, profileId) &&
+        sameUuid(row.counterparty_profile_id!, row.customer_profile_id!);
 }
 
 function toPreview(
@@ -146,7 +164,7 @@ export class BusinessDirectMessagingService
   ): Promise<CursorPage<BusinessDirectThreadPreview, BusinessDirectThreadCursor>> {
     requireUuid(query.profileId, "Profile ID");
 
-    const limit = Math.min(Math.max(query.limit ?? 30, 1), 50);
+    const limit = normalizeMessagingPageLimit(query.limit, 30);
     const search = query.search?.trim() || null;
     if (search && search.length > 100) {
       throw new Error("Business Direct Messaging search exceeds 100 characters");
@@ -175,12 +193,19 @@ export class BusinessDirectMessagingService
       throw error;
     }
 
-    const parsed = z.array(threadPreviewSchema).safeParse(data ?? []);
-    if (!parsed.success) {
-      trackError(parsed.error, {
-        component: "BusinessDirectMessagingService",
-        action: "validateConversationPreviews",
-      });
+    // Payload nulo nao e caixa vazia: RPC setof legitimo devolve [];
+    // null e resposta invalida e sobe como erro (onda 291B).
+    const parsed = z.array(threadPreviewSchema).safeParse(data);
+    if (
+      !parsed.success ||
+      parsed.data.some((row) => !previewBelongsToProfile(row, query.profileId))
+    ) {
+      if (!parsed.success) {
+        trackError(parsed.error, {
+          component: "BusinessDirectMessagingService",
+          action: "validateConversationPreviews",
+        });
+      }
       throw new Error("Invalid Business Direct Messaging inbox response");
     }
 
@@ -204,7 +229,7 @@ export class BusinessDirectMessagingService
     requireUuid(query.profileId, "Profile ID");
     requireUuid(query.threadId, "thread ID");
 
-    const limit = Math.min(Math.max(query.limit ?? 50, 1), 50);
+    const limit = normalizeMessagingPageLimit(query.limit, 50);
     if (query.cursor) {
       requireUuid(query.cursor.id, "message cursor ID");
       requireTimestamp(query.cursor.createdAt, "message cursor timestamp");
@@ -229,12 +254,17 @@ export class BusinessDirectMessagingService
       throw error;
     }
 
-    const parsed = z.array(messageSchema).safeParse(data ?? []);
-    if (!parsed.success) {
-      trackError(parsed.error, {
-        component: "BusinessDirectMessagingService",
-        action: "validateMessagePage",
-      });
+    const parsed = z.array(messageSchema).safeParse(data);
+    if (
+      !parsed.success ||
+      parsed.data.some((row) => !sameUuid(row.thread_id!, query.threadId))
+    ) {
+      if (!parsed.success) {
+        trackError(parsed.error, {
+          component: "BusinessDirectMessagingService",
+          action: "validateMessagePage",
+        });
+      }
       throw new Error("Invalid Business Direct Messaging message response");
     }
 
@@ -282,9 +312,15 @@ export class BusinessDirectMessagingService
       throw error;
     }
 
-    const parsed = z.array(messageSchema).safeParse(data ?? []);
+    const parsed = z.array(messageSchema).safeParse(data);
+    const sentRow =
+      parsed.success && parsed.data.length === 1 ? parsed.data[0] : undefined;
     const message =
-      parsed.success && parsed.data[0] ? toMessage(parsed.data[0]) : null;
+      sentRow &&
+      sameUuid(sentRow.thread_id!, input.threadId) &&
+      sameUuid(sentRow.sender_profile_id!, input.profileId)
+        ? toMessage(sentRow)
+        : null;
     if (!message) {
       if (!parsed.success) {
         trackError(parsed.error, {
@@ -372,7 +408,9 @@ export class BusinessDirectMessagingService
       threadId,
       (row) => {
         const parsed = messageSchema.safeParse(row);
-        if (parsed.success) callback(toMessage(parsed.data));
+        if (parsed.success && sameUuid(parsed.data.thread_id!, threadId)) {
+          callback(toMessage(parsed.data));
+        }
       },
     );
   }

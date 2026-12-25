@@ -14,6 +14,7 @@ import { logger } from '@/shared/utils/logger';
 import React, { useState, useEffect, useCallback } from 'react';
 import { locationGeocodingService } from '@/core/location/services/LocationGeocodingService';
 import { locationAdminService } from '@/modules/admin/services';
+import { parseCenterCoordinatePair } from '@/core/location/services/locationCenterCoordinates';
 import { LocationType } from '@/core/location/types';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -25,6 +26,13 @@ import { MapPin, Plus, Edit, RefreshCw, Map as MapIcon, ChevronRight, ChevronDow
 import { buildGoogleMapsSearchUrl } from '@/shared/utils/contactLinks';
 import { openSafeExternalUrl } from '@/shared/utils/safeRedirect';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  computeLocationStats,
+  filterLocationHierarchy,
+  hasCenterCoordinates,
+  resolveLocationsListState,
+  type AdminLocationNode,
+} from './locationsAdminListState';
 interface Location {
   id: string;
   parent_id: string | null;
@@ -42,12 +50,13 @@ interface Location {
     coordinates_updated_at?: string;
     [key: string]: unknown;
   };
-  children?: Location[];
 }
 
 export default function LocationsAdminPage() {
-  const [locations, setLocations] = useState<Location[]>([]);
+  const [flatLocations, setFlatLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
@@ -68,11 +77,12 @@ export default function LocationsAdminPage() {
     try {
       setLoading(true);
       const data = await locationAdminService.listLocations();
-
-      // Organizar em hierarquia
-      const hierarchy = buildHierarchy(data || []);
-      setLocations(hierarchy);
+      setFlatLocations(data || []);
+      setLoadError(false);
     } catch (error) {
+      // Erro não é lista vazia: marca o estado para a tela distinguir
+      // falha de carga de "nenhum location cadastrado".
+      setLoadError(true);
       logger.error('Error loading locations:', error);
       toast({
         title: 'Erro ao carregar locations',
@@ -88,31 +98,16 @@ export default function LocationsAdminPage() {
     void loadLocations();
   }, [loadLocations]);
 
-  function buildHierarchy(flatList: Location[]): Location[] {
-    const map = new Map<string, Location>();
-    const roots: Location[] = [];
-
-    // Criar mapa
-    flatList.forEach((loc) => {
-      map.set(loc.id, { ...loc, children: [] });
-    });
-
-    // Construir hierarquia
-    flatList.forEach((loc) => {
-      const node = map.get(loc.id)!;
-      if (loc.parent_id) {
-        const parent = map.get(loc.parent_id);
-        if (parent) {
-          parent.children = parent.children || [];
-          parent.children.push(node);
-        }
-      } else {
-        roots.push(node);
-      }
-    });
-
-    return roots;
-  }
+  const stats = React.useMemo(() => computeLocationStats(flatLocations), [flatLocations]);
+  const filtered = React.useMemo(
+    () => filterLocationHierarchy(flatLocations, searchQuery),
+    [flatLocations, searchQuery],
+  );
+  const listState = resolveLocationsListState({
+    loading,
+    hasLoadError: loadError,
+    totalLoaded: stats.total,
+  });
 
   async function handleAddLocation() {
     try {
@@ -126,6 +121,16 @@ export default function LocationsAdminPage() {
         return;
       }
 
+      const coordinates = parseCenterCoordinatePair(formData.latitude, formData.longitude);
+      if (coordinates.kind === 'invalid') {
+        toast({
+          title: 'Coordenadas inválidas',
+          description: coordinates.message,
+          variant: 'destructive',
+        });
+        return;
+      }
+
       // Buscar parent para construir full_name
       let fullName = formData.name;
       let parentPath = '';
@@ -133,19 +138,26 @@ export default function LocationsAdminPage() {
       if (formData.parentId) {
         const parent = await locationAdminService.getParentSummary(formData.parentId);
 
-        if (parent) {
-          fullName = `${formData.name}, ${parent.full_name}`;
-          parentPath = parent.geographic_path;
+        if (!parent) {
+          // Pai informado mas inexistente não pode virar raiz em silêncio.
+          toast({
+            title: 'Location pai não encontrado',
+            description: 'Recarregue a lista e selecione o pai novamente.',
+            variant: 'destructive',
+          });
+          return;
         }
+        fullName = `${formData.name}, ${parent.full_name}`;
+        parentPath = parent.geographic_path;
       }
 
       const geographicPath = parentPath ? `${parentPath}/${formData.slug}` : `/${formData.slug}`;
 
       // Preparar metadata
       const metadata: Location['metadata'] = {};
-      if (formData.latitude && formData.longitude) {
-        metadata.center_latitude = parseFloat(formData.latitude);
-        metadata.center_longitude = parseFloat(formData.longitude);
+      if (coordinates.kind === 'valid') {
+        metadata.center_latitude = coordinates.latitude;
+        metadata.center_longitude = coordinates.longitude;
         metadata.coordinates_source = 'manual';
         metadata.coordinates_confidence = 'high';
         metadata.coordinates_needs_refinement = false;
@@ -191,14 +203,36 @@ export default function LocationsAdminPage() {
     if (!editingLocation) return;
 
     try {
+      const coordinates = parseCenterCoordinatePair(formData.latitude, formData.longitude);
+      if (coordinates.kind === 'invalid') {
+        toast({
+          title: 'Coordenadas inválidas',
+          description: coordinates.message,
+          variant: 'destructive',
+        });
+        return;
+      }
+
       // Preparar metadata
       const metadata: Location['metadata'] = { ...editingLocation.metadata };
-      if (formData.latitude && formData.longitude) {
-        metadata.center_latitude = parseFloat(formData.latitude);
-        metadata.center_longitude = parseFloat(formData.longitude);
+      if (coordinates.kind === 'valid') {
+        metadata.center_latitude = coordinates.latitude;
+        metadata.center_longitude = coordinates.longitude;
         metadata.coordinates_source = 'manual';
         metadata.coordinates_confidence = 'high';
         metadata.coordinates_needs_refinement = false;
+        metadata.coordinates_updated_at = new Date().toISOString();
+      } else if (
+        metadata.center_latitude !== undefined ||
+        metadata.center_longitude !== undefined
+      ) {
+        // Campos limpos = remover as coordenadas, não manter as antigas
+        // atrás de toast de sucesso.
+        delete metadata.center_latitude;
+        delete metadata.center_longitude;
+        delete metadata.coordinates_source;
+        delete metadata.coordinates_confidence;
+        delete metadata.coordinates_needs_refinement;
         metadata.coordinates_updated_at = new Date().toISOString();
       }
 
@@ -314,10 +348,11 @@ export default function LocationsAdminPage() {
     setExpandedIds(newExpanded);
   }
 
-  function renderLocation(location: Location, level: number = 0) {
-    const hasChildren = location.children && location.children.length > 0;
-    const isExpanded = expandedIds.has(location.id);
-    const hasCoords = location.metadata?.center_latitude && location.metadata?.center_longitude;
+  function renderLocation(node: AdminLocationNode<Location>, level: number = 0) {
+    const location = node.item;
+    const hasChildren = node.children.length > 0;
+    const isExpanded = filtered.isFiltering || expandedIds.has(location.id);
+    const hasCoords = hasCenterCoordinates(location);
     const needsRefinement = location.metadata?.coordinates_needs_refinement;
 
     return (
@@ -347,6 +382,16 @@ export default function LocationsAdminPage() {
               {needsRefinement && (
                 <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded">
                   Precisa refinamento
+                </span>
+              )}
+              {node.orphanParentId && (
+                <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded">
+                  Órfão — pai não encontrado na lista
+                </span>
+              )}
+              {node.inCycle && (
+                <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded">
+                  Ciclo de parent_id
                 </span>
               )}
             </div>
@@ -399,17 +444,34 @@ export default function LocationsAdminPage() {
 
         {isExpanded && hasChildren && (
           <div>
-            {location.children!.map((child) => renderLocation(child, level + 1))}
+            {node.children.map((child) => renderLocation(child, level + 1))}
           </div>
         )}
       </div>
     );
   }
 
-  if (loading) {
+  if (listState.kind === 'loading') {
     return (
       <div className="container mx-auto p-6">
         <div className="text-center">Carregando locations...</div>
+      </div>
+    );
+  }
+
+  if (listState.kind === 'error') {
+    return (
+      <div className="container mx-auto p-6 max-w-6xl">
+        <Card>
+          <CardContent className="pt-6 space-y-4">
+            <p className="font-medium">Erro ao carregar locations</p>
+            <p className="text-sm text-gray-600">
+              A lista não pôde ser carregada — isto não significa que não
+              existam locations cadastrados.
+            </p>
+            <Button onClick={() => void loadLocations()}>Tentar novamente</Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -438,10 +500,7 @@ export default function LocationsAdminPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="text-2xl font-bold">
-              {locations.reduce((acc, loc) => {
-                const count = (loc.children?.length || 0) + 1;
-                return acc + count + (loc.children?.reduce((a, c) => a + (c.children?.length || 0), 0) || 0);
-              }, 0)}
+              {stats.total}
             </div>
             <div className="text-sm text-gray-600">Total de Locations</div>
           </CardContent>
@@ -450,12 +509,7 @@ export default function LocationsAdminPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="text-2xl font-bold text-green-600">
-              {locations.reduce((acc, loc) => {
-                const hasCoords = loc.metadata?.center_latitude ? 1 : 0;
-                const childrenCoords = loc.children?.reduce((a, c) => a + (c.metadata?.center_latitude ? 1 : 0), 0) || 0;
-                const grandchildrenCoords = loc.children?.reduce((a, c) => a + (c.children?.reduce((x, y) => x + (y.metadata?.center_latitude ? 1 : 0), 0) || 0), 0) || 0;
-                return acc + hasCoords + childrenCoords + grandchildrenCoords;
-              }, 0)}
+              {stats.withCoordinates}
             </div>
             <div className="text-sm text-gray-600">Com Coordenadas</div>
           </CardContent>
@@ -464,12 +518,7 @@ export default function LocationsAdminPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="text-2xl font-bold text-yellow-600">
-              {locations.reduce((acc, loc) => {
-                const needs = loc.metadata?.coordinates_needs_refinement ? 1 : 0;
-                const childrenNeeds = loc.children?.reduce((a, c) => a + (c.metadata?.coordinates_needs_refinement ? 1 : 0), 0) || 0;
-                const grandchildrenNeeds = loc.children?.reduce((a, c) => a + (c.children?.reduce((x, y) => x + (y.metadata?.coordinates_needs_refinement ? 1 : 0), 0) || 0), 0) || 0;
-                return acc + needs + childrenNeeds + grandchildrenNeeds;
-              }, 0)}
+              {stats.needsRefinement}
             </div>
             <div className="text-sm text-gray-600">Precisam Refinamento</div>
           </CardContent>
@@ -478,17 +527,7 @@ export default function LocationsAdminPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="text-2xl font-bold text-blue-600">
-              {locations.reduce((acc, loc) => {
-                const districts = loc.children?.reduce(
-                  (a, c) =>
-                    a +
-                    (c.children?.filter(
-                      (x) => x.type === 'neighborhood' || x.type === 'district',
-                    ).length || 0),
-                  0,
-                ) || 0;
-                return acc + districts;
-              }, 0)}
+              {stats.neighborhoods}
             </div>
             <div className="text-sm text-gray-600">Bairros Cadastrados</div>
           </CardContent>
@@ -676,15 +715,66 @@ export default function LocationsAdminPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Locations Cadastrados ({locations.length})</CardTitle>
+          <CardTitle>Locations Cadastrados ({stats.total})</CardTitle>
           <CardDescription>
             Hierarquia de países, estados, cidades e bairros
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-1">
-            {locations.map((location) => renderLocation(location))}
+        <CardContent className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Input
+              placeholder="Filtrar por nome, slug, tipo ou caminho…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Filtrar locations"
+            />
+            {filtered.isFiltering && (
+              <Button variant="outline" onClick={() => setSearchQuery('')}>
+                Limpar filtro
+              </Button>
+            )}
           </div>
+          {filtered.isFiltering && (
+            <p className="text-sm text-gray-600">
+              Filtro ativo: mostrando {filtered.matchCount} de{' '}
+              {filtered.totalCount} locations carregados (ancestrais aparecem
+              como contexto).
+            </p>
+          )}
+          {listState.kind === 'ready' && listState.stale && (
+            <p className="text-sm text-red-700">
+              Falha ao atualizar a lista — exibindo a última carga, que pode
+              estar desatualizada.
+            </p>
+          )}
+          {(filtered.hierarchy.orphanCount > 0 ||
+            filtered.hierarchy.cycleCount > 0 ||
+            filtered.hierarchy.duplicateCount > 0) && (
+            <p className="text-sm text-red-700">
+              Anomalias na hierarquia exibida:
+              {filtered.hierarchy.orphanCount > 0 &&
+                ` ${filtered.hierarchy.orphanCount} órfão(s) sem pai na lista;`}
+              {filtered.hierarchy.cycleCount > 0 &&
+                ` ${filtered.hierarchy.cycleCount} em ciclo de parent_id;`}
+              {filtered.hierarchy.duplicateCount > 0 &&
+                ` ${filtered.hierarchy.duplicateCount} duplicado(s) por id;`}
+              {' '}todos sinalizados na lista, nenhum ocultado.
+            </p>
+          )}
+          {listState.kind === 'empty' ? (
+            <p className="text-sm text-gray-600">
+              Nenhum location cadastrado ainda.
+            </p>
+          ) : filtered.isFiltering && filtered.matchCount === 0 ? (
+            <p className="text-sm text-gray-600">
+              Nenhum location casa com o filtro (0 de {filtered.totalCount}{' '}
+              carregados).
+            </p>
+          ) : (
+            <div className="space-y-1">
+              {filtered.hierarchy.roots.map((node) => renderLocation(node))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

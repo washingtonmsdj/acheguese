@@ -27,8 +27,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // desempate) ate esgotar o conjunto filtrado, pelo desenho das
 // ondas 9/10b/11/18. Erro em qualquer pagina preserva a postura
 // de cada metodo (stats e participantes lancam; listas de
-// papeis devolvem []; loadRideReports trata a consulta com
-// erro como vazia, como ja fazia) — nada de numero/lista
+// papeis devolvem []; loadRideReports tratava a consulta com
+// erro como vazia — corrigido na onda 289A, que lanca) — nada
+// de numero/lista
 // parcial disfarcado de completo.
 //
 // O fake emula a semantica do PostgREST sobre datasets em
@@ -440,14 +441,38 @@ describe("AdminRolesService — esgotamento (onda 19)", () => {
     expect(roles).toHaveLength(1500);
   });
 
-  it("getRolesList: erro na segunda pagina devolve [] — nada parcial", async () => {
+  it("getRolesList: erro na segunda pagina lanca — erro != vazio, nada parcial", async () => {
     store.tables.user_roles = Array.from({ length: 1500 }, (_, i) =>
       roleRow(i),
     );
     store.failAfterByTable.user_roles = 1;
 
-    const roles = await adminRolesService.getRolesList();
-    expect(roles).toEqual([]);
+    await expect(adminRolesService.getRolesList()).rejects.toBeTruthy();
+  });
+
+  it("getExpiringRoles/getUsersByRole/getUserRoleHistory: erro lanca — erro != vazio", async () => {
+    store.tables.user_roles = Array.from({ length: 1500 }, (_, i) =>
+      roleRow(i, { is_active: true, expires_at: new Date(Date.now() + 86400000).toISOString() }),
+    );
+    store.failAfterByTable.user_roles = 1;
+    await expect(adminRolesService.getExpiringRoles(7)).rejects.toBeTruthy();
+
+    store.failAfterByTable.user_roles = 1;
+    await expect(adminRolesService.getUsersByRole("admin")).rejects.toBeTruthy();
+
+    store.tables.role_history = Array.from({ length: 1500 }, (_, i) => ({
+      id: id(i),
+      user_id: "user-1",
+      role: "admin",
+      action: "granted",
+      performed_by: null,
+      performed_at: "2026-01-01T00:00:00.000Z",
+      reason: null,
+    }));
+    store.failAfterByTable.role_history = 1;
+    await expect(
+      adminRolesService.getUserRoleHistory("user-1"),
+    ).rejects.toBeTruthy();
   });
 
   it("getExpiringRoles lista todos os que vencem na janela, alem de 1000", async () => {
@@ -543,14 +568,14 @@ describe("AdminUserDetailService.loadRideReports — esgotamento (onda 19)", () 
     expect(reportsMade[0].reporter_name).toBe("Nome user-1");
   });
 
-  it("erro na segunda pagina de uma consulta devolve lista vazia — nada parcial", async () => {
+  it("erro na segunda pagina de uma consulta lanca — nada parcial nem vazio (289A)", async () => {
     store.tables.ride_reports = Array.from({ length: 1500 }, (_, i) =>
       reportRow(i, { reporter_profile_id: "user-1" }),
     );
     store.failAfterByTable.ride_reports = 1;
 
-    const { reportsMade } =
-      await AdminUserDetailService.loadRideReports("user-1");
-    expect(reportsMade).toEqual([]);
+    await expect(
+      AdminUserDetailService.loadRideReports("user-1"),
+    ).rejects.toThrow();
   });
 });

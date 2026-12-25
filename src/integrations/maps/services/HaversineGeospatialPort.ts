@@ -2,11 +2,18 @@
  * HaversineGeospatialPort - cálculo geoespacial baseado em locations.
  *
  * Implementação real de IGeospatialPort para distância territorial simples,
- * usando coordenadas canônicas do SSOT de locations.
+ * usando o centro territorial SSOT de locations
+ * (metadata.center_latitude/center_longitude, mesma fonte do
+ * UserLocationResolver e do BoundaryService).
+ *
+ * Fail-closed: coordenada ausente, não-numérica ou fora do WGS84 é
+ * COORDINATES_NOT_FOUND — nunca distância inventada via Number(...) cru.
  */
 
 import type { IGeospatialPort, GeospatialError, GeospatialErrorCode } from '@/core/coverage/index';
 import type { ILocationRepository } from '@/core/location/repositories/ILocationRepository';
+type Location = NonNullable<Awaited<ReturnType<ILocationRepository['findById']>>>;
+import { isValidCoordinates } from '@/shared/validation/validators/common.validators';
 
 export class HaversineGeospatialPort implements IGeospatialPort {
   constructor(private locationRepository: ILocationRepository) {}
@@ -16,7 +23,7 @@ export class HaversineGeospatialPort implements IGeospatialPort {
     target_location_id: string,
     radius_km: number
   ): Promise<boolean> {
-    if (radius_km < 1 || radius_km > 100) {
+    if (!Number.isFinite(radius_km) || radius_km < 1 || radius_km > 100) {
       throw this.createError('INVALID_RADIUS' as GeospatialErrorCode, `Radius must be between 1 and 100 km`);
     }
 
@@ -36,22 +43,35 @@ export class HaversineGeospatialPort implements IGeospatialPort {
       throw this.createError('LOCATION_NOT_FOUND' as GeospatialErrorCode, `Location ${location_id_b} not found`);
     }
 
-    // Verificar se coordenadas existem
-    if (!locationA.metadata?.canonical_lat || !locationA.metadata?.canonical_lng) {
+    const centerA = this.territoryCenter(locationA);
+    if (!centerA) {
       throw this.createError('COORDINATES_NOT_FOUND' as GeospatialErrorCode, `Coordinates not found for location ${location_id_a}`);
     }
 
-    if (!locationB.metadata?.canonical_lat || !locationB.metadata?.canonical_lng) {
+    const centerB = this.territoryCenter(locationB);
+    if (!centerB) {
       throw this.createError('COORDINATES_NOT_FOUND' as GeospatialErrorCode, `Coordinates not found for location ${location_id_b}`);
     }
 
-    // Calcular distância usando fórmula de Haversine
     return this.haversineDistance(
-      Number(locationA.metadata.canonical_lat),
-      Number(locationA.metadata.canonical_lng),
-      Number(locationB.metadata.canonical_lat),
-      Number(locationB.metadata.canonical_lng)
+      centerA.latitude,
+      centerA.longitude,
+      centerB.latitude,
+      centerB.longitude
     );
+  }
+
+  /**
+   * Centro territorial SSOT. Só número finito dentro do WGS84 conta;
+   * string/booleano/NaN/fora do intervalo é ausência, não coordenada.
+   */
+  private territoryCenter(location: Location): { latitude: number; longitude: number } | null {
+    const latitude = location.metadata?.center_latitude;
+    const longitude = location.metadata?.center_longitude;
+    if (!isValidCoordinates(latitude, longitude) || typeof longitude !== 'number') {
+      return null;
+    }
+    return { latitude, longitude };
   }
 
   /**

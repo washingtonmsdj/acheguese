@@ -7,6 +7,8 @@
  * - Boundaries territoriais saem do SSOT `locations` e, quando habilitado, da tabela `location_boundaries`.
  * - Nominatim não é usado para polígonos, bounds ou definição territorial.
  * - Quando não existir polígono cadastrado, o serviço retorna somente o centro canônico do território.
+ * - Erro de leitura propaga (nunca vira `rings: []` + centro fallback):
+ *   quem chama distingue falha de território sem contorno e pode retry.
  */
 import { logger } from "@/shared/utils/logger";
 import { MAP_DEFAULT_COORDINATES } from "@/shared/config/mapDefaults";
@@ -190,7 +192,7 @@ class BoundaryServiceClass {
       return this.resolveBoundsForLocation(city);
     } catch (error) {
       logger.error("[BoundaryService] Error getting city bounds", error);
-      return { rings: [], center: this.FALLBACK_CENTER };
+      throw error;
     }
   }
 
@@ -217,7 +219,7 @@ class BoundaryServiceClass {
         "[BoundaryService] Error getting neighborhood bounds",
         error,
       );
-      return { rings: [], center: this.FALLBACK_CENTER };
+      throw error;
     }
   }
 
@@ -226,7 +228,7 @@ class BoundaryServiceClass {
       return this.resolveBoundsForLocation(location);
     } catch (error) {
       logger.error("[BoundaryService] Error getting location bounds", error);
-      return { rings: [], center: this.FALLBACK_CENTER };
+      throw error;
     }
   }
 

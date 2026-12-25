@@ -16,9 +16,10 @@ import { DashboardTeam } from "../agent-dashboard/sections/DashboardTeam";
 import { DashboardSidebarStats } from "../agent-dashboard/sidebar/DashboardSidebarStats";
 import { DashboardSidebarActivity } from "../agent-dashboard/sidebar/DashboardSidebarActivity";
 import { DashboardSidebarQuickLinks } from "../agent-dashboard/sidebar/DashboardSidebarQuickLinks";
-import { DashboardSidebarHelp } from "../agent-dashboard/sidebar/DashboardSidebarHelp";
 import type { DashboardChannelView, DashboardView } from "../types/agentDashboardViewModels";
 import { communicationRoutes } from "@/modules/communication-territorial/routes/communicationRoutes";
+import { getCommunicationErrorMessage } from "@/core/communication-territorial";
+import { Button } from "@/shared/components/ui/button";
 
 const DASHBOARD_VIEWS: DashboardView[] = [
   "overview",
@@ -54,14 +55,18 @@ export default function CommunicationAgentDashboard() {
   const {
     channels,
     channelsLoading,
+    channelsError,
     territories,
     publications,
     drafts,
+    dataError,
+    refetchAll,
     selectedChannel,
     selectedChannelId,
     setSelectedChannelId,
     isLoading,
   } = useCommunicationAgentDashboardData(channelSlug);
+  const loadError = channelsError ?? dataError;
   const selectedChannelView = selectedChannel as DashboardChannelView | null;
 
   return (
@@ -84,7 +89,21 @@ export default function CommunicationAgentDashboard() {
           isLoading={channelsLoading}
         />
 
-        {!channelsLoading && (!channels || channels.length === 0) ? (
+        {!isLoading && loadError ? (
+          <div className="container mx-auto px-4 py-20">
+            <div className="mx-auto max-w-2xl rounded-xl border border-destructive/30 bg-card p-6 text-center" role="alert">
+              <h1 className="text-2xl font-bold text-foreground">Erro ao carregar o dashboard</h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {getCommunicationErrorMessage(loadError, "Nao foi possivel carregar os dados do canal.")}
+              </p>
+              <Button className="mt-6" onClick={refetchAll}>
+                Tentar novamente
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {!channelsLoading && !loadError && (!channels || channels.length === 0) ? (
           <div className="container mx-auto px-4 py-20">
             <div className="max-w-2xl mx-auto text-center space-y-6">
               <div className="space-y-3">
@@ -125,7 +144,7 @@ export default function CommunicationAgentDashboard() {
           </div>
         ) : null}
 
-        {!isLoading && selectedChannelView ? (
+        {!isLoading && !loadError && selectedChannelView ? (
           <div className="container mx-auto px-3 sm:px-4 lg:px-6 py-6 sm:py-8">
             <DashboardQuickActions
               channel={selectedChannelView}
@@ -190,14 +209,13 @@ export default function CommunicationAgentDashboard() {
                     publications={[...(publications ?? []), ...(drafts ?? [])]}
                   />
                   <DashboardSidebarQuickLinks channel={selectedChannel as never} />
-                  <DashboardSidebarHelp />
                 </div>
               </aside>
             </div>
           </div>
         ) : null}
 
-        {!isLoading && channels && channels.length > 0 && !selectedChannel ? (
+        {!isLoading && !loadError && channels && channels.length > 0 && !selectedChannel ? (
           <div className="container mx-auto px-4 py-16">
             <div className="mx-auto max-w-2xl rounded-xl border border-border bg-card p-6 text-center">
               <h2 className="text-xl font-semibold text-foreground">Canal indisponivel</h2>

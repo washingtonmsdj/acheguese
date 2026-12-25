@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { SEO } from "@/shared/components/seo/SEO";
+import { Link, useParams } from "react-router-dom";
 import { KindIcon, Line, OpenBadge } from "./NordesteFoodUi";
+import { SEO } from "@/shared/components/seo/SEO";
+import { buildPublicAbsoluteUrl } from "@/shared/config/publicAppOrigin";
+import NotFound from "./NotFound";
 import { SaveButton } from "./NordesteGastronomia";
 import { NordesteShell } from "./NordesteShell";
 import { areaPath, NORDESTE_HOME } from "./nordeste/areas";
@@ -24,7 +26,8 @@ import { foodCover } from "./nordeste/foodCovers";
 import { loadEngineMenu } from "./nordeste/engineMenu";
 import { FOOD_ICONS as I } from "./nordeste/foodIcons";
 import { formatBrlFromCents } from "@/shared/utils/currency";
-import { type MenuItem, type MenuOptionGroup, type PlaceMenu } from "./nordeste/foodMenus";
+import { placeAttributeLabels, type MenuItem, type MenuOptionGroup, type PlaceMenu } from "./nordeste/foodMenus";
+import { getCuisineLabel } from "@/core/verticals/gastronomy/types";
 import { COMMUNITY_SHORT } from "./nordeste/territoryMeta";
 import {
   MAX_QTY,
@@ -499,7 +502,8 @@ function MenuView({ menu, cart, onPick, query, setQuery }: { menu: PlaceMenu; ca
       </form>
       <div className="nh-rs-menubar">
         <nav className="nh-rs-chips" aria-label="Seções do cardápio">
-          {menu.sections.map((s) => (
+          {/* chips da mesma lista renderizada: busca que esvazia a seção remove o chip */}
+          {sections.map((s) => (
             <button key={s.id} type="button" className={active === s.id ? "is-active" : undefined} aria-current={active === s.id ? "true" : undefined} onClick={() => go(s.id)}>
               {s.title}
             </button>
@@ -577,6 +581,8 @@ function NoMenu({ place }: { place: FoodPlace }) {
 /* ───────────── informações ───────────── */
 function InfoView({ place, menu }: { place: FoodPlace; menu: PlaceMenu | null }) {
   const status = openStatus(place.hours);
+  const attributes = menu?.attributes;
+  const attributeLabels = attributes ? placeAttributeLabels(attributes) : [];
   const feeCents = safeFeeCents(menu?.delivery?.feeCents);
   const minOrderCents = safeMinOrderCents(menu?.delivery?.minOrderCents);
   return (
@@ -591,6 +597,13 @@ function InfoView({ place, menu }: { place: FoodPlace; menu: PlaceMenu | null })
             <div><dt><Line d={I.moto} size={16} /> Entrega</dt><dd>{menu.delivery ? `${feeCents === null ? "Taxa a combinar" : feeCents === 0 ? "Sem taxa" : `Taxa de ${formatBrlFromCents(feeCents)}`}${menu.delivery.estimate ? ` · ${menu.delivery.estimate}` : ""}${minOrderCents !== null ? ` · pedido mínimo ${formatBrlFromCents(minOrderCents)}` : ""}` : "Não faz entrega"}</dd></div>
             <div><dt><Line d={I.store} size={16} /> Retirada</dt><dd>{menu.pickup ? "Retirada no local" : "Sem retirada"}</dd></div>
             {menu.payments.length ? <div><dt><Line d={I.card} size={16} /> Pagamento</dt><dd>{menu.payments.join(", ")}</dd></div> : null}
+            {attributes ? (
+              <>
+                <div><dt><Line d={I.store} size={16} /> Culinária</dt><dd>{[getCuisineLabel(attributes.cuisine_type), ...attributes.cuisine_subtypes].join(" · ")}</dd></div>
+                <div><dt><Line d={I.card} size={16} /> Faixa de preço</dt><dd>{attributes.price_range}</dd></div>
+                {attributeLabels.length ? <div><dt><Line d={I.check} size={16} /> No local</dt><dd>{attributeLabels.join(", ")}</dd></div> : null}
+              </>
+            ) : null}
           </>
         ) : null}
       </dl>
@@ -652,8 +665,10 @@ function ToastRegion({ toast, hide, setPaused }: ReturnType<typeof useToast>) {
 }
 
 /** Dados estruturados (schema.org) para buscadores entenderem a página do lugar. */
-function PlaceJsonLd({ place, hasMenuOnline }: { place: FoodPlace; hasMenuOnline: boolean }) {
-  const url = typeof window !== "undefined" ? window.location.origin + window.location.pathname : undefined;
+function PlaceJsonLd({ place, menu, hasMenuOnline }: { place: FoodPlace; menu: PlaceMenu | null; hasMenuOnline: boolean }) {
+  // Mesma URL canônica do <SEO>: placePath + origem pública (SSOT), sem
+  // query/hash da visita nem origin divergente do canonical.
+  const url = buildPublicAbsoluteUrl(placePath(place));
   // Categoria canônica, não a string crua da base: variante de acento/caixa
   // rebaixava padaria/bar para "Restaurant" genérico no dado estruturado.
   const category = canonicalFoodCategory(place.category);
@@ -662,7 +677,9 @@ function PlaceJsonLd({ place, hasMenuOnline }: { place: FoodPlace; hasMenuOnline
     "@type": category === "Café e padaria" ? "Bakery" : category === "Bar e petiscos" ? "BarOrPub" : "Restaurant",
     name: place.name,
     url,
-    servesCuisine: category,
+    // Culinária declarada no motor vence a inferida da categoria do portal.
+    servesCuisine: menu?.attributes ? getCuisineLabel(menu.attributes.cuisine_type) : category,
+    priceRange: menu?.attributes?.price_range,
     address: {
       "@type": "PostalAddress",
       streetAddress: place.address || undefined,
@@ -814,6 +831,12 @@ function RestaurantView({ place }: { place: FoodPlace }) {
 
   return (
     <>
+      {/* Canonical = placePath (SSOT do slug), sem query/hash da visita. */}
+      <SEO
+        title={`${place.name} · Gastronomia · ${COMMUNITY_SHORT}`}
+        description={`${place.category} em ${place.hoodLabel}, no ${COMMUNITY_SHORT}.${place.address ? ` ${place.address}.` : ""} Veja cardápio, horários e contato.`}
+        url={placePath(place)}
+      />
       <section className="nh-rs-hero" aria-labelledby="nh-rs-title">
         <div className="nh-rs-hero-bg" aria-hidden="true">
           <img src={foodCover(place.category)} alt="" width="640" height="480" decoding="async" />
@@ -833,7 +856,7 @@ function RestaurantView({ place }: { place: FoodPlace }) {
           <div className="nh-rs-head">
             <span className="nh-rs-logo" aria-hidden="true"><KindIcon category={place.category} size={40} /></span>
             <div className="nh-rs-head-text">
-              <p className="nh-rs-kicker">{foodKind(place.category).short} · {place.hoodLabel}</p>
+              <p className="nh-rs-kicker">{menu?.attributes ? getCuisineLabel(menu.attributes.cuisine_type) : foodKind(place.category).short} · {place.hoodLabel}</p>
               <h1 id="nh-rs-title">{place.name}</h1>
               <div className="nh-rs-badges">
                 <OpenBadge place={place} />
@@ -922,7 +945,7 @@ function RestaurantView({ place }: { place: FoodPlace }) {
 
       {menu ? <ItemSheet item={sheetItem} onClose={() => setSheetItem(null)} onAdd={addToCart} /> : null}
       <ToastRegion {...toaster} />
-      {menu?.demo ? null : <PlaceJsonLd place={place} hasMenuOnline={Boolean(menu)} />}
+      {menu?.demo ? null : <PlaceJsonLd place={place} menu={menu} hasMenuOnline={Boolean(menu)} />}
     </>
   );
 }
@@ -930,7 +953,9 @@ function RestaurantView({ place }: { place: FoodPlace }) {
 export default function NordesteRestaurantPage() {
   const { slug } = useParams();
   const place = slug ? findPlaceBySlug(slug) : null;
-  if (!place) return <Navigate to={areaPath("gastronomia")} replace />;
+  // Slug inexistente (incl. reservados favoritos/pedidos, sem tela) é 404
+  // honesto noindex, nunca redirect silencioso p/ /gastronomia (soft-404).
+  if (!place) return <NotFound />;
   return (
     <NordesteShell current="gastronomia" crumb={place.name}>
       <SEO

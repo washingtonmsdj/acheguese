@@ -128,7 +128,9 @@ export async function getUserBusinessesByProfilesQuery(
       rating,
       is_premium,
       is_verified,
+      status,
       slug,
+      status,
       description,
       created_at,
       location:locations!location_id(geographic_path)
@@ -156,6 +158,7 @@ export async function getUserBusinessesQuery(profileId: string): Promise<Busines
       category,
       metadata,
       slug,
+      status,
       is_verified,
       is_premium,
       description,

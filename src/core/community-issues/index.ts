@@ -5,6 +5,7 @@ export { CreateIssueModal } from "./components/CreateIssueModal";
 export { useIssues } from "./hooks/useIssues";
 export { useCreateIssue } from "./hooks/useCreateIssue";
 export { useIssueSupport } from "./hooks/useIssueSupport";
+export { useIssueReport } from "./hooks/useIssueReport";
 export { communityIssueService } from "./services/CommunityIssueService";
 
 export {

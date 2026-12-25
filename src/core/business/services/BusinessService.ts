@@ -17,6 +17,7 @@ export {
 export {
   getBusinessesList,
   BusinessNotFoundError,
+  BusinessInvalidIdError,
   getBusinessById,
   getBusinessDataIdByProfileId,
   isBusinessCommunityLinkEligibleByDataId,
@@ -89,7 +90,6 @@ export {
   isValidPageParam,
   isValidPageSize,
   isValidRating,
-  sanitizeSearchQuery,
 } from "./validators";
 
 // Re-exports de types

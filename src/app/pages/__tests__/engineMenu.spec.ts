@@ -35,19 +35,20 @@ const CATALOG: EngineCatalog = {
     gastronomy_profile: {
       id: "gastronomy-profile-1",
       business_id: "biz-1",
-      cuisine_type: "brasileira",
-      cuisine_subtypes: [],
+      cuisine_type: "baiana",
+      cuisine_subtypes: ["moqueca"],
       price_range: "$$",
       delivery_enabled: true,
       takeout_enabled: true,
-      dine_in_enabled: false,
+      dine_in_enabled: true,
       delivery_fee: 5,
       minimum_order: 20,
       delivery_time_min: 30,
       delivery_time_max: 45,
-      accepts_reservations: false,
+      accepts_reservations: true,
       has_parking: false,
-      has_wifi: false,
+      has_wifi: true,
+      seating_capacity: 40,
       has_accessibility: false,
       has_kids_area: false,
       has_live_music: false,
@@ -122,6 +123,20 @@ describe("loadEngineMenu", () => {
     expect(menu?.sections[0].items[0]).toMatchObject({ id: "item-1", name: "Prato do motor", priceCents: 2250 });
     expect(menu?.delivery).toEqual({ feeCents: 500, minOrderCents: 2000, estimate: "30–45 min" });
     expect(menu?.payments).toEqual(["Pix", "Dinheiro", "Cartão na entrega"]);
+    // Atributos coletados no Gestor chegam à vitrine pela mesma porta única.
+    expect(menu?.attributes).toEqual({
+      cuisine_type: "baiana",
+      cuisine_subtypes: ["moqueca"],
+      price_range: "$$",
+      dine_in_enabled: true,
+      accepts_reservations: true,
+      has_parking: false,
+      has_wifi: true,
+      has_accessibility: false,
+      has_kids_area: false,
+      has_live_music: false,
+      seating_capacity: 40,
+    });
   });
 
   it("catálogo sem itens publicados ou falha de leitura devolve null", async () => {

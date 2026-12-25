@@ -4,6 +4,10 @@ import { Flame, Leaf, MilkOff, WheatOff } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import type { MenuItemWithRelations } from "../types";
 import { formatBrl } from "../utils/currency";
+import {
+  isMenuItemSellable,
+  isMenuItemSoldOut,
+} from "@/core/business/services/menuItemAvailability";
 
 interface Props {
   item: MenuItemWithRelations;
@@ -13,8 +17,10 @@ interface Props {
 
 export function MenuItemCard({ item, onSelect, layout = "list" }: Props) {
   const isGrid = layout === "grid";
+  const isSoldOut = isMenuItemSoldOut(item);
+  const isSellable = isMenuItemSellable(item);
   const handleSelect = () => {
-    if (!item.is_available || !onSelect) return;
+    if (!isSellable || !onSelect) return;
     onSelect(item);
   };
 
@@ -23,14 +29,14 @@ export function MenuItemCard({ item, onSelect, layout = "list" }: Props) {
       className={cn(
         "rounded-xl border bg-card transition-all",
         isGrid ? "h-full p-3" : "p-4",
-        item.is_available
+        isSellable
           ? "cursor-pointer hover:border-primary/30 hover:shadow-sm"
           : "opacity-60",
       )}
       onClick={handleSelect}
       role={onSelect ? "button" : undefined}
       tabIndex={onSelect ? 0 : undefined}
-      aria-disabled={!item.is_available}
+      aria-disabled={!isSellable}
       onKeyDown={(event) => {
         if (!onSelect) return;
         if (event.key === "Enter" || event.key === " ") {
@@ -75,6 +81,11 @@ export function MenuItemCard({ item, onSelect, layout = "list" }: Props) {
                 >
                   {item.name}
                 </h4>
+                {isSoldOut && (
+                  <Badge variant="outline" className="shrink-0 border-red-200 bg-red-50 text-red-700">
+                    Esgotado
+                  </Badge>
+                )}
                 {item.is_featured && (
                   <Badge className="shrink-0 border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400">
                     Destaque
@@ -144,13 +155,13 @@ export function MenuItemCard({ item, onSelect, layout = "list" }: Props) {
               <Button
                 size="sm"
                 className="h-11"
-                disabled={!item.is_available}
+                disabled={!isSellable}
                 onClick={(event) => {
                   event.stopPropagation();
                   handleSelect();
                 }}
               >
-                {item.is_available ? "Adicionar" : "Indisponivel"}
+                {isSoldOut ? "Esgotado" : isSellable ? "Adicionar" : "Indisponivel"}
               </Button>
             </div>
           </div>

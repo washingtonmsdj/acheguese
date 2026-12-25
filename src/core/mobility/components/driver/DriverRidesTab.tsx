@@ -32,6 +32,9 @@ interface DriverRidesTabProps {
 }
 
 export function DriverRidesTab({
+  isDriverOnline,
+  gpsError,
+  currentDriverId,
   acceptedRides,
   availableRides,
   loading,
@@ -40,6 +43,7 @@ export function DriverRidesTab({
   canAcceptDeliveryOffers,
   offerModeFilter,
   onOfferModeFilterChange,
+  onToggleOnline,
   onAcceptRide,
   onStartPickupRoute,
   onConfirmBoarding,
@@ -50,6 +54,16 @@ export function DriverRidesTab({
   const acceptedPassengerRides = acceptedRides.filter(
     (ride) => !(ride.ride_mode === "motoboy" || ride.type === "entrega"),
   );
+  // Aceite de oferta nova exige presença online provada e perfil provado
+  // (mesma regra da MotoboyPage); corrida já aceita segue acionável offline.
+  const onlineProved = isDriverOnline === true;
+  const profileProved =
+    typeof currentDriverId === "string" && currentDriverId.trim().length > 0;
+  const canAccept = onlineProved && profileProved;
+  const gpsMessage =
+    typeof gpsError === "string" && gpsError.trim().length > 0
+      ? gpsError.trim()
+      : null;
 
   return (
     <div className="space-y-1.5">
@@ -77,6 +91,28 @@ export function DriverRidesTab({
           <MapPin className="h-3.5 w-3.5 text-primary" />
           Pedidos Disponiveis ({availableRides.length})
         </h3>
+        {gpsMessage && (
+          <p role="alert" className="mb-2 text-xs text-destructive">
+            {gpsMessage}
+          </p>
+        )}
+        {!canAccept && (
+          <div
+            role="alert"
+            className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+          >
+            <span>
+              {!profileProved
+                ? "Perfil de motorista não comprovado — aceite indisponível."
+                : "Você está offline — fique online para aceitar pedidos."}
+            </span>
+            {profileProved && (
+              <Button size="sm" variant="outline" onClick={onToggleOnline}>
+                Ficar online
+              </Button>
+            )}
+          </div>
+        )}
         {canAcceptRideOffers && canAcceptDeliveryOffers && (
           <div className="mb-2 flex flex-wrap gap-2">
             <Button
@@ -105,7 +141,7 @@ export function DriverRidesTab({
         <DriverRidesList
           rides={availableRides}
           type="available"
-          onAccept={onAcceptRide}
+          onAccept={canAccept ? onAcceptRide : undefined}
           loading={loading}
           isSuspended={isSuspended}
         />

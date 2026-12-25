@@ -22,9 +22,15 @@ import { trackError } from '@/shared/utils/errorTracking';
 import { logger } from '@/shared/utils/logger';
 import { SAFETY_EVIDENCE_UPLOAD_POLICY } from '../config/evidencePolicy';
 import { SAFETY_RIDE_SHARE_POLICY } from '../config/rideSharePolicy';
+import {
+  assessSosLocation,
+  buildSosLocationMetadata,
+} from '../config/sosPolicy';
 import type {
   EmergencyAlert,
   CreateEmergencyAlertInput,
+  CreateEmergencyAlertResult,
+  EmergencyContactDeliverySummary,
   EmergencyAlertStatus,
   EmergencyAlertType,
   RideShare,
@@ -137,8 +143,34 @@ export class SafetyService {
 
   async createEmergencyAlert(
     input: CreateEmergencyAlertInput
-  ): Promise<SafetyResult<EmergencyAlert>> {
+  ): Promise<CreateEmergencyAlertResult> {
     try {
+      // SSOT de honestidade (config/sosPolicy): só GPS fresco entra
+      // nas colunas de posição atual. Cache/IP/antiga/sem fonte vai
+      // rotulada em metadata.lastKnownLocation, nunca como atual —
+      // vale para qualquer chamador, não só o EmergencyButton.
+      const nowMs = Date.now();
+      const candidate = input.location
+        ? {
+            latitude: input.location.latitude,
+            longitude: input.location.longitude,
+            accuracy: input.location.accuracy,
+            source: input.location.source ?? ('unknown' as const),
+            capturedAtMs: input.location.capturedAt
+              ? Date.parse(input.location.capturedAt)
+              : input.location.ageMs != null
+                ? nowMs - input.location.ageMs
+                : undefined,
+          }
+        : null;
+      const assessment = assessSosLocation(candidate, nowMs);
+      const currentLocation =
+        assessment.kind === 'current' ? assessment.location : null;
+      const metadata = {
+        ...(input.metadata ?? {}),
+        ...buildSosLocationMetadata(assessment),
+      };
+
       const { data, error } = await safetyDb.rpc<EmergencyAlertRow>(
         'create_safety_emergency_alert',
         {
@@ -146,24 +178,31 @@ export class SafetyService {
           p_ride_id: input.rideId ?? null,
           p_alert_type: input.alertType,
           p_description: input.description ?? null,
-          p_latitude: input.location?.latitude ?? null,
-          p_longitude: input.location?.longitude ?? null,
-          p_accuracy: input.location?.accuracy ?? null,
-          p_metadata: input.metadata ?? {},
+          p_latitude: currentLocation?.latitude ?? null,
+          p_longitude: currentLocation?.longitude ?? null,
+          p_accuracy: currentLocation?.accuracy ?? null,
+          p_metadata: metadata,
         },
       );
 
       if (error) throw error;
+      if (!data) throw new Error('Alerta de emergência não foi registrado');
 
       const alert = this.mapToEmergencyAlert(data);
 
       // Contatos externos usam Edge Function autenticada; a notificacao in-app
-      // e a auditoria sao produzidas atomicamente pelo banco.
-      await this.notifyEmergencyContacts(input.profileId, alert);
+      // e a auditoria sao produzidas atomicamente pelo banco. O resumo
+      // volta para quem chamou: registrar ≠ notificar, e zero contatos/
+      // falha total/erro não podem virar o mesmo "sucesso".
+      const delivery = await this.notifyEmergencyContacts(
+        input.profileId,
+        alert,
+      );
 
       return {
         success: true,
         data: alert,
+        delivery,
       };
     } catch (error) {
       logger.error('[SafetyService] Error creating emergency alert:', error);
@@ -191,6 +230,7 @@ export class SafetyService {
 
       return this.mapToEmergencyAlert(data);
     } catch (error) {
+      // Erro ≠ não encontrado: null só quando a linha não existe.
       logger.error('[SafetyService] Error getting emergency alert:', error);
       throw error;
     }
@@ -221,6 +261,7 @@ export class SafetyService {
 
       return (data || []).map((item) => this.mapToEmergencyAlert(item));
     } catch (error) {
+      // Erro ≠ lista vazia: os hooks já exibem estado de erro.
       logger.error('[SafetyService] Error listing emergency alerts:', error);
       throw error;
     }
@@ -389,10 +430,22 @@ export class SafetyService {
   // ============================================
 
   private mapToEmergencyAlert(data: EmergencyAlertRow): EmergencyAlert {
+    const provenance = (data.metadata as {
+      locationProvenance?: {
+        source?: string;
+        capturedAt?: string;
+        ageMs?: number;
+      };
+    } | null)?.locationProvenance;
     const location = data.latitude != null && data.longitude != null ? {
       latitude: data.latitude,
       longitude: data.longitude,
-      accuracy: data.accuracy,
+      accuracy: data.accuracy ?? undefined,
+      // Colunas só recebem GPS fresco (createEmergencyAlert); a
+      // proveniência volta junto para ninguém exibir sem fonte/idade.
+      source: provenance?.source === 'gps' ? ('gps' as const) : undefined,
+      capturedAt: provenance?.capturedAt,
+      ageMs: provenance?.ageMs,
     } : undefined;
 
     return {
@@ -457,25 +510,29 @@ export class SafetyService {
     return SafetyEmergencyContactsService.deleteEmergencyContact(contactId);
   }
 
+  /**
+   * Devolve o resumo da entrega (antes era descartado e todo SOS
+   * parecia sucesso). Falha de notificação não desfaz o registro do
+   * alerta, mas volta classificada como unknown_error para a UI
+   * avisar em vez de comemorar.
+   */
   async notifyEmergencyContacts(
     profileId: string,
     alert: EmergencyAlert
-  ): Promise<void> {
-    try {
-      const summary = await SafetyEmergencyContactsService.notifyEmergencyContacts(
-        profileId,
-        alert
-      );
-      logger.info('[SafetyService] Emergency contact delivery completed', {
-        alertId: alert.id,
-        contactsNotified: summary.contactsNotified,
-        successful: summary.successful,
-        failed: summary.failed,
-      });
-    } catch (error) {
-      logger.error('[SafetyService] Error notifying emergency contacts:', error);
-      // Não falhar operação principal
-    }
+  ): Promise<EmergencyContactDeliverySummary> {
+    const summary = await SafetyEmergencyContactsService.notifyEmergencyContacts(
+      profileId,
+      alert
+    );
+    logger.info('[SafetyService] Emergency contact delivery completed', {
+      alertId: alert.id,
+      outcome: summary.outcome,
+      contactsAttempted: summary.contactsAttempted,
+      contactsNotified: summary.contactsNotified,
+      successful: summary.successful,
+      failed: summary.failed,
+    });
+    return summary;
   }
 
 }

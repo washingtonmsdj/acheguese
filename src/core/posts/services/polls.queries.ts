@@ -55,6 +55,15 @@ function parsePollOption(value: Json): PollOption {
   };
 }
 
+function nullableExpiresAt(
+  poll: Record<string, Json | undefined>,
+): string | null {
+  const value = poll.expires_at;
+  if (value === null) return null;
+  if (typeof value === "string") return value;
+  throw new PostError("Resposta de enquete invalida", "INVALID_POLL_RESPONSE");
+}
+
 export function parsePollDto(value: Json): Poll {
   const poll = jsonObject(value, "INVALID_POLL_RESPONSE");
   const optionsValue = poll.options;
@@ -62,7 +71,6 @@ export function parsePollDto(value: Json): Poll {
     throw new PostError("Resposta de enquete invalida", "INVALID_POLL_RESPONSE");
   }
 
-  const expiresAt = poll.expires_at;
   const userVoteOptionId = poll.user_vote_option_id;
 
   return {
@@ -71,8 +79,11 @@ export function parsePollDto(value: Json): Poll {
     question: requiredString(poll, "question"),
     options: optionsValue.map(parsePollOption),
     total_votes: sanitizeVoteCount(requiredNumber(poll, "total_votes")),
-    expires_at:
-      typeof expiresAt === "string" ? expiresAt : requiredString(poll, "created_at"),
+    // expires_at NULL no servidor = enquete sem prazo (o voto so e recusado
+    // quando ha prazo vencido). Inventar created_at aqui fazia a enquete
+    // nascer "encerrada" no cliente. Tipo fora de string|null (ou campo
+    // ausente) e contrato quebrado: lanca, nao mascara.
+    expires_at: nullableExpiresAt(poll),
     created_at: requiredString(poll, "created_at"),
     updated_at: requiredString(poll, "updated_at"),
     allow_multiple_choice: poll.allow_multiple_choice === true,

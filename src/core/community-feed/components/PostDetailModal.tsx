@@ -16,7 +16,7 @@ import {
   PostBadge,
   type PostType,
 } from "@/core/community-feed/components/PostBadge";
-import { PostContent } from "@/core/community-feed/components/PostContent";
+import { PostContent } from "@/core/community-feed/components/UnifiedPostCard/PostContent";
 import { PostActions } from "@/core/community-feed/components/UnifiedPostCard/PostActions";
 import {
   PostBadges,

@@ -24,6 +24,11 @@ interface ReviewCardProps {
   canEdit?: boolean;
   canReport?: boolean;
   userVote?: boolean | null;
+  /** Leitura do voto falhou: desconhecido != sem voto (302A). */
+  isVoteStateError?: boolean;
+  /** Leitura do voto em andamento: idem, nao votar as cegas. */
+  isVoteStateLoading?: boolean;
+  onRetryVoteState?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   onReport?: () => void;
@@ -35,6 +40,9 @@ export function ReviewCard({
   canEdit = false,
   canReport = true,
   userVote,
+  isVoteStateError = false,
+  isVoteStateLoading = false,
+  onRetryVoteState,
   onEdit,
   onDelete,
   onReport,
@@ -179,8 +187,22 @@ export function ReviewCard({
       {onVote && (
         <>
           <Separator className="my-3" />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">Esta avaliação foi útil?</span>
+            {isVoteStateError && (
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                Não foi possível verificar seu voto.
+                {onRetryVoteState && (
+                  <button
+                    type="button"
+                    className="min-h-[44px] font-medium text-primary hover:underline"
+                    onClick={onRetryVoteState}
+                  >
+                    Tentar novamente
+                  </button>
+                )}
+              </span>
+            )}
             <div className="flex items-center gap-1">
               <Button
                 variant={userVote === true ? 'default' : 'ghost'}
@@ -188,6 +210,7 @@ export function ReviewCard({
                 className="h-11 gap-1 px-2"
                 aria-label="Marcar avaliação como útil"
                 aria-pressed={userVote === true}
+                disabled={isVoteStateError || isVoteStateLoading}
                 onClick={() => onVote(true)}
               >
                 <ThumbsUp className="h-3.5 w-3.5" />
@@ -199,6 +222,7 @@ export function ReviewCard({
                 className="h-11 gap-1 px-2"
                 aria-label="Marcar avaliação como não útil"
                 aria-pressed={userVote === false}
+                disabled={isVoteStateError || isVoteStateLoading}
                 onClick={() => onVote(false)}
               >
                 <ThumbsDown className="h-3.5 w-3.5" />

@@ -32,6 +32,19 @@ const CHANNELS: ReadonlyArray<{
   },
 ];
 
+// Fail-closed (onda 316B): só booleanos estritos provam o estado de um
+// canal. Valor fora do tipo (ex.: "false" truthy) não vira switch ligado,
+// e recibo de escrita só prova sucesso se trouxer o valor pedido.
+function hasProvenChannels(
+  value: NotificationPreferences | null | undefined,
+): value is NotificationPreferences {
+  return (
+    value != null &&
+    typeof value.push_enabled === "boolean" &&
+    typeof value.inapp_enabled === "boolean"
+  );
+}
+
 export function DriverSettingsPanel() {
   const navigate = useNavigate();
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
@@ -43,7 +56,9 @@ export function DriverSettingsPanel() {
     setLoading(true);
     setLoadError(false);
     try {
-      setPreferences(await NotificationPreferencesService.get());
+      const next = await NotificationPreferencesService.get();
+      if (!hasProvenChannels(next)) throw new Error("preferências inválidas");
+      setPreferences(next);
     } catch {
       setLoadError(true);
       toast.error("Não foi possível carregar suas preferências de notificação.");
@@ -57,7 +72,9 @@ export function DriverSettingsPanel() {
 
     void NotificationPreferencesService.get()
       .then((next) => {
-        if (active) setPreferences(next);
+        if (!active) return;
+        if (hasProvenChannels(next)) setPreferences(next);
+        else setLoadError(true);
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -81,7 +98,17 @@ export function DriverSettingsPanel() {
           ? { push_enabled: checked }
           : { inapp_enabled: checked },
       );
+      if (!hasProvenChannels(next)) {
+        // Recibo malformado: mantém o último estado provado.
+        toast.error("Não foi possível salvar essa preferência.");
+        return;
+      }
+      // Mostra sempre o estado que o servidor provou, nunca o pedido.
       setPreferences(next);
+      if (next[field] !== checked) {
+        toast.error("Não foi possível salvar essa preferência.");
+        return;
+      }
       toast.success(checked ? "Preferência ativada." : "Preferência desativada.");
     } catch {
       toast.error("Não foi possível salvar essa preferência.");

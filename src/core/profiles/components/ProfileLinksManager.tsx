@@ -4,7 +4,7 @@
  * Fonte: ARQUITETURA_MULTI_PERFIL_DEFINITIVA.md v3.0
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMultiProfileContext } from '../contexts/multi-profile-runtime-context';
 import { useProfileLinks } from '../hooks/useProfileLinks';
 import type { LinkType } from '../services/multi-profile/types';
@@ -27,12 +27,30 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
   const { links, loading, error, createLink, updateLink, deleteLink, refetch } = useProfileLinks(profileId);
   const { allProfiles: profiles } = useMultiProfileContext();
   
-  const [showCreate, setShowCreate] = useState(false);
+  // O formulário de criação pertence ao perfil para o qual foi aberto.
+  // Trocar o perfil ativo com o formulário aberto não pode reaproveitar a
+  // seleção anterior: ela criaria vínculo a partir do perfil errado (ou
+  // auto-vínculo, se o destino selecionado virar o perfil exibido).
+  const [createForProfileId, setCreateForProfileId] = useState<string | null>(null);
+  const showCreate = createForProfileId === profileId;
+  const [creating, setCreating] = useState(false);
+  const createInFlight = useRef(false);
   const [newLink, setNewLink] = useState({
     to_profile_id: '',
     link_type: 'owns' as LinkType,
     is_public: true,
   });
+
+  const createForRef = useRef<string | null>(null);
+  const openCreate = () => {
+    setNewLink({ to_profile_id: '', link_type: 'owns', is_public: true });
+    createForRef.current = profileId;
+    setCreateForProfileId(profileId);
+  };
+  const closeCreate = () => {
+    createForRef.current = null;
+    setCreateForProfileId(null);
+  };
 
   // Filtrar perfis disponíveis (excluir o próprio perfil e perfis já vinculados)
   const linkedProfileIds = links.map(l => l.to_profile_id);
@@ -41,7 +59,11 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
   );
 
   const handleCreate = async () => {
-    if (!newLink.to_profile_id) {
+    if (createInFlight.current) return;
+    // Destino precisa ser um perfil ainda disponível para ESTE perfil:
+    // seleção velha (o próprio perfil, já vinculado ou de outro contexto)
+    // nunca vira vínculo.
+    if (!availableProfiles.some(p => p.id === newLink.to_profile_id)) {
       toast({
         title: 'Erro',
         description: 'Selecione um perfil para vincular',
@@ -50,26 +72,38 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
       return;
     }
 
-    const result = await createLink(
-      newLink.to_profile_id,
-      newLink.link_type,
-      newLink.is_public,
-      links.length
-    );
+    const ownerProfileId = profileId;
+    createInFlight.current = true;
+    setCreating(true);
+    try {
+      const result = await createLink(
+        newLink.to_profile_id,
+        newLink.link_type,
+        newLink.is_public,
+        links.length
+      );
 
-    if (result.success) {
-      toast({
-        title: 'Vínculo criado',
-        description: 'O vínculo foi criado com sucesso.',
-      });
-      setShowCreate(false);
-      setNewLink({ to_profile_id: '', link_type: 'owns', is_public: true });
-    } else {
-      toast({
-        title: 'Erro ao criar vínculo',
-        description: getFriendlyErrorMessage(result.error, 'Não foi possível criar o vínculo.'),
-        variant: 'destructive',
-      });
+      if (result.success) {
+        toast({
+          title: 'Vínculo criado',
+          description: 'O vínculo foi criado com sucesso.',
+        });
+        // Só fecha/limpa se o formulário aberto ainda é o deste perfil;
+        // um formulário aberto para outro perfil no meio do envio fica intacto.
+        if (createForRef.current === ownerProfileId) {
+          closeCreate();
+          setNewLink({ to_profile_id: '', link_type: 'owns', is_public: true });
+        }
+      } else {
+        toast({
+          title: 'Erro ao criar vínculo',
+          description: getFriendlyErrorMessage(result.error, 'Não foi possível criar o vínculo.'),
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      createInFlight.current = false;
+      setCreating(false);
     }
   };
 
@@ -169,7 +203,7 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
           </p>
         </div>
         {availableProfiles.length > 0 && (
-          <Button onClick={() => setShowCreate(!showCreate)} size="sm">
+          <Button onClick={() => (showCreate ? closeCreate() : openCreate())} size="sm">
             <Plus className="w-4 h-4 mr-2" />
             Adicionar Vínculo
           </Button>
@@ -226,8 +260,10 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
           </div>
 
           <div className="flex gap-2">
-            <Button onClick={handleCreate} size="sm">Criar Vínculo</Button>
-            <Button onClick={() => setShowCreate(false)} variant="outline" size="sm">Cancelar</Button>
+            <Button onClick={handleCreate} size="sm" disabled={creating}>
+              {creating ? 'Criando...' : 'Criar Vínculo'}
+            </Button>
+            <Button onClick={closeCreate} variant="outline" size="sm" disabled={creating}>Cancelar</Button>
           </div>
         </div>
       )}

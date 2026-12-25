@@ -86,6 +86,32 @@ export type EventsOrganizerValidationIssue = {
   message: string;
 };
 
+/**
+ * Estado de carga do formulario do organizador (SSOT erro != vazio).
+ * Editar sem o evento carregado NUNCA pode renderizar/salvar o formulario
+ * vazio por cima do evento real: erro de leitura, carregando e
+ * nao-encontrado sao estados distintos e bloqueiam a persistencia.
+ */
+export type EventsOrganizerLoadState = 'create' | 'loading' | 'error' | 'not-found' | 'ready';
+
+export function resolveEventsOrganizerLoadState(input: {
+  /** Rota de edicao (eventId na URL); evento recem-criado nao conta. */
+  isEditingRoute: boolean;
+  isPending: boolean;
+  isError: boolean;
+  hasEvent: boolean;
+}): EventsOrganizerLoadState {
+  if (!input.isEditingRoute) return 'create';
+  if (input.hasEvent) return 'ready';
+  if (input.isError) return 'error';
+  if (input.isPending) return 'loading';
+  return 'not-found';
+}
+
+export function canPersistEventsOrganizerForm(state: EventsOrganizerLoadState): boolean {
+  return state === 'create' || state === 'ready';
+}
+
 type OrganizerInputText = string | null | undefined;
 type OrganizerGalleryInput = Array<{
   id?: OrganizerInputText;
@@ -189,7 +215,9 @@ export function buildEventsOrganizerFormData(existingEvent?: ExistingEventLike |
     onlineUrl: existingEvent?.location?.online_url || '',
     onlinePlatform: existingEvent?.location?.online_platform || '',
     locationInstructions: existingEvent?.location?.instructions || '',
-    isFree: existingEvent?.is_free || true,
+    // Editar preserva o que está gravado: evento pago (is_free=false) não
+    // vira gratuito ao abrir o formulário. Só a criação nasce gratuita.
+    isFree: existingEvent ? existingEvent.is_free === true : true,
     ticketPrice:
       existingEvent?.price ??
       existingEvent?.tickets?.find((ticket) => typeof ticket.price === 'number')?.price ??

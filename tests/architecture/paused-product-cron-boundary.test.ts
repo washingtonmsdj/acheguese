@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { PRODUCT_MODULE_REGISTRY } from "@/app/config/productModuleRegistry";
+import { PRODUCT_MODULE_REGISTRY } from "@/shared/config/productModuleRegistry";
 
 const root = process.cwd();
 const migration = readFileSync(

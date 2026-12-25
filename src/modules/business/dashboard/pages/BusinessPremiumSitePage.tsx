@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link2, QrCode, Globe, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -13,8 +13,19 @@ import {
 } from "@/shared/utils/safeRedirect";
 
 export default function BusinessPremiumSitePage() {
-  const { business, premiumUrl, publicUrl, entitlements } = useBusinessDashboardContext();
-  const [isGeneratingQr, setIsGeneratingQr] = useState(false);
+  const { businessId, business, premiumUrl, publicUrl, entitlements } =
+    useBusinessDashboardContext();
+  // A shell troca de empresa sem remontar esta tela: cada pendente tem dono
+  // (objeto por chamada), senao o QR/copia da empresa A desabilita o botao
+  // da B, baixa/anuncia no contexto dela e o finally libera a acao da outra.
+  const [qrOwner, setQrOwner] = useState<{ businessId: string } | null>(null);
+  const [copyOwner, setCopyOwner] = useState<{ businessId: string } | null>(
+    null,
+  );
+  const isGeneratingQr = qrOwner?.businessId === businessId;
+  const isCopying = copyOwner?.businessId === businessId;
+  const currentBusinessIdRef = useRef(businessId);
+  currentBusinessIdRef.current = businessId;
 
   const isPremiumEnabled = Boolean(premiumUrl && entitlements.canUseShortPremiumLink);
   const showBilling = isLaunchSurfaceEnabled("billing");
@@ -45,36 +56,47 @@ export default function BusinessPremiumSitePage() {
 
   const handleGenerateQr = async () => {
     const url = getAbsolutePremiumUrl();
-    if (!url) return;
+    if (!url || isGeneratingQr) return;
 
-    setIsGeneratingQr(true);
+    const pending = { businessId };
+    const slug = business.slug;
+    setQrOwner(pending);
     try {
       const dataUrl = await QrImageGenerator.generatePNG(url, {
         size: 1000,
         margin: 4,
         errorCorrectionLevel: "H",
       });
-      QrImageGenerator.downloadImage(
-        dataUrl,
-        `qr-${business.slug || "empresa"}.png`,
-      );
+      // Trocou de empresa em voo: nao baixa o QR da A na tela da B.
+      if (currentBusinessIdRef.current !== pending.businessId) return;
+      QrImageGenerator.downloadImage(dataUrl, `qr-${slug || "empresa"}.png`);
       toast.success("QR Code gerado e baixado.");
     } catch {
-      toast.error("Não foi possível gerar o QR Code.");
+      if (currentBusinessIdRef.current === pending.businessId) {
+        toast.error("Não foi possível gerar o QR Code.");
+      }
     } finally {
-      setIsGeneratingQr(false);
+      setQrOwner((current) => (current === pending ? null : current));
     }
   };
 
   const handleCopy = async () => {
     const url = getAbsolutePremiumUrl();
-    if (!url) return;
+    if (!url || isCopying) return;
 
+    const pending = { businessId };
+    setCopyOwner(pending);
     try {
       await QrImageGenerator.copyToClipboard(url);
-      toast.success("Link curto copiado.");
+      if (currentBusinessIdRef.current === pending.businessId) {
+        toast.success("Link curto copiado.");
+      }
     } catch {
-      toast.error("Não foi possível copiar o link.");
+      if (currentBusinessIdRef.current === pending.businessId) {
+        toast.error("Não foi possível copiar o link.");
+      }
+    } finally {
+      setCopyOwner((current) => (current === pending ? null : current));
     }
   };
 
@@ -163,7 +185,7 @@ export default function BusinessPremiumSitePage() {
               variant="outline"
               size="sm"
               className="gap-2"
-              disabled={!isPremiumEnabled}
+              disabled={!isPremiumEnabled || isCopying}
               onClick={() => void handleCopy()}
             >
               <Link2 className="h-4 w-4" />

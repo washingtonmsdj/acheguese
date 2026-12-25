@@ -3,6 +3,7 @@ import { CatalogService } from '@/core/billing/services/CatalogService';
 import type { PlanEntitlements } from '@/core/billing/types';
 import { getBaselineEntitlements } from '@/core/billing/entitlementBaselines';
 import { PlanTier } from '@/core/billing/types';
+import { planTierFromPlanCode } from '@/core/billing/planTier';
 import { BillingEntitlementsRpcService } from '@/core/billing/services/BillingEntitlementsRpcService';
 import { logger } from '@/shared/utils/logger';
 
@@ -178,13 +179,6 @@ interface SubscriptionData {
   contract_snapshot: unknown;
 }
 
-function toPlanTier(value: string | null | undefined): PlanTier {
-  const normalized = value?.replace(/^base-/, '');
-  if (normalized === PlanTier.DELIVERY) return PlanTier.DELIVERY;
-  if (normalized === PlanTier.PRO) return PlanTier.PRO;
-  return PlanTier.FREE;
-}
-
 function withAliases(entitlements: PlanEntitlements): PlanEntitlements {
   return {
     ...entitlements,
@@ -287,7 +281,7 @@ export class EntitlementResolver {
         return this.resolveFree(false);
       }
 
-      const tier = toPlanTier(subscription.plan_code);
+      const tier = planTierFromPlanCode(subscription.plan_code);
       const contractSnapshot = parseContractSnapshot(
         subscription.contract_snapshot,
         tier,
