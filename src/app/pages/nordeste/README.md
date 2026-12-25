@@ -15,7 +15,7 @@ território" é sempre o Complexo.
 | `foodCatalog.ts` | Lugares de comer, categorias (com culinária do motor), slugs, filtros |
 | `territoryMeta.ts` | Nomes de exibição do território ativo (`COMMUNITY_NAME`, `CITY`…), derivados do registro |
 | `areas.ts` | Áreas do portal (`AREAS`), `areaPath()` e as URLs oficiais |
-| `../../routes/sections/nordesteRoutes.tsx` | Rotas do portal e redirect de `/home-nordeste/*` |
+| `../../routes/sections/nordesteRoutes.tsx` | Rotas do portal |
 
 ## URLs
 

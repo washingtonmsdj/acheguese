@@ -65,7 +65,6 @@ describe("Business Central navigation certification", () => {
 
   it("keeps all active Business management pages on the canonical title token", () => {
     const activePageFiles = [
-      "src/modules/business/dashboard/pages/BusinessOverviewPage.tsx",
       "src/modules/business/pages/EditarEmpresaPage.tsx",
       "src/modules/business/dashboard/pages/BusinessPhotosPage.tsx",
       "src/modules/business/dashboard/pages/BusinessOpeningHoursPage.tsx",

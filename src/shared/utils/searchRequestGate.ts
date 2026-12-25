@@ -2,7 +2,7 @@
  * Portão de requisição mais recente para buscas assíncronas com
  * debounce (geocoding do MapSearchControl, disponibilidade de
  * identificador, autocomplete de menções do Q&A, fetch de entidades
- * por viewport do mapa, busca inteligente da BuscarPage via
+ * por viewport do mapa, busca inteligente assistida via
  * `useAISearch`, e qualquer busca manual fora do React Query).
  *
  * Sem portão, a busca de um termo anterior — rede mais lenta — pode

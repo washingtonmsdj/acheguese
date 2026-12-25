@@ -1,7 +1,7 @@
 /**
  * Onda 14 — portão anti-obsoleto na busca inteligente (`useAISearch`).
  *
- * A `BuscarPage` dispara a busca por dois caminhos que concorrem:
+ * A busca assistida dispara a busca por dois caminhos que concorrem:
  * o submit manual e o efeito de busca automática, cuja chave muda
  * quando o território resolve/muda (rótulo + ids resolvidos). O hook
  * aplicava o resultado sem guarda nenhuma: a busca lenta — disparada

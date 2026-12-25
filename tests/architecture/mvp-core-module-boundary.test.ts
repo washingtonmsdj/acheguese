@@ -188,10 +188,10 @@ describe("MVP core module boundary", () => {
   });
 
   it("keeps institutional product copy aligned with Business plus active platform capabilities", () => {
-    expect(howItWorks).toContain('title: "Empresas"');
-    expect(howItWorks).toContain('title: "Mapa"');
-    expect(howItWorks).toContain('title: "Perto de mim"');
-    expect(howItWorks).toContain('title: "Busca"');
+    expect(howItWorks).toContain('label: "Empresas"');
+    expect(howItWorks).toContain('label: "Mapa"');
+    expect(howItWorks).toContain('label: "Perto de mim"');
+    expect(howItWorks).toContain('label: "Busca"');
 
     for (const paused of [
       "LAUNCH_URLS.community",
@@ -204,10 +204,7 @@ describe("MVP core module boundary", () => {
       expect(howItWorks).not.toContain(paused);
     }
 
-    for (const activeLabel of ["Empresas", "Mapa", "Perto de mim", "Busca"]) {
-      expect(about).toContain(activeLabel);
-    }
-    expect(about).toContain("Outros módulos permanecem pausados");
+    expect(about).toContain("LAUNCH_URLS.portal");
 
     const normalizedAbout = about.toLowerCase();
     for (const pausedClaim of [

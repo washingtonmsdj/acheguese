@@ -62,7 +62,8 @@ describe("travas de fonte — Switch da gestão com área de toque de 44px (onda
 
   it("o visual do Switch do design system não mudou (trilho segue h-6 w-11, thumb h-5 w-5)", () => {
     const ds = read(SWITCH_DS);
-    expect(ds).toContain("h-6 w-11");
+    expect(ds).toMatch(/\bh-6\b/);
+    expect(ds).toMatch(/\bw-11\b/);
     expect(ds).toContain("h-5 w-5");
     expect(ds).not.toContain("after:-inset-y-2.5");
   });

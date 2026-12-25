@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="/icon-192x192.png" />
     <link rel="manifest" href="/manifest.json" />
     <!-- Preload espelha srcSet/sizes do hero: o navegador escolhe o candidato por largura x DPR (celular 390@3x usa 1536w). Preload por media de largura baixava o 768w sem uso e nao preloadava o candidato real. -->
-    <link rel="preload" as="image" imagesrcset="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w" imagesizes="100vw" fetchpriority="high" />
+    <link rel="preload" as="image" imagesrcset="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w" imagesizes="(min-width: 961px) 40rem, 100vw" fetchpriority="high" />
 
     <!-- Fallback de marca p/ crawler sem JS. Sem canonical/og:url estáticos:
          index.html serve toda rota SPA e a identidade da raiz vazaria.

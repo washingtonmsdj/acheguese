@@ -29,9 +29,7 @@ src/app/routes/
 
 - `/` (portal do Complexo do Nordeste, via `RootRouteEntry`);
 - `/<área>` e `/gastronomia/:slug` do portal (`sections/nordesteRoutes.tsx`; slugs em `pages/nordeste/areas.ts`);
-- `/home-nordeste/*` apenas como redirect permanente da fase de teste para a URL oficial;
 - `/q/:token`;
-- `/status`;
 - Conta e acesso (`AUTH_PATHS`): Login, Cadastro, Confirmação, Primeiro acesso, Termos OAuth e Recuperação;
 - `/indicar-comunidade`, `/como-funciona`, `/sobre`, `/contato`, `/onboarding`;
 - `/empresas/:id/catalogo`;
@@ -44,7 +42,7 @@ Essas páginas usam `lazy()` diretamente em `AppRoutes`. **Não** devem voltar p
 
 ### Portal do Nordeste (`sections/nordesteRoutes.tsx`)
 
-Superfície pública própria, sem `AppLayoutSidebar`. As áreas são **rotas estáticas** geradas de `AREAS` (nunca um `/:area` livre, que capturaria `/ba`, `/brasil` etc.). Toda URL do portal nasce de `pages/nordeste/areas.ts` (`NORDESTE_HOME`, `areaPath`, `placePath`); não escreva caminhos literais em componentes. Ao criar uma área nova, adicione-a em `AREAS` e confira que o slug não colide com outro owner (o teste `nordesteRoutes.spec.ts` cobre a lista conhecida). O redirect `/home-nordeste/*` preserva query e hash.
+Superfície pública própria, sem `AppLayoutSidebar`. As áreas são **rotas estáticas** geradas de `AREAS` (nunca um `/:area` livre, que capturaria `/ba`, `/brasil` etc.). Toda URL do portal nasce de `pages/nordeste/areas.ts` (`NORDESTE_HOME`, `areaPath`, `placePath`); não escreva caminhos literais em componentes. Ao criar uma área nova, adicione-a em `AREAS` e confira que o slug não colide com outro owner (o teste `nordesteRoutes.spec.ts` cobre a lista conhecida).
 
 ### `AppLayoutRoutes.tsx`
 

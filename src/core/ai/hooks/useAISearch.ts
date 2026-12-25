@@ -25,7 +25,7 @@ export function useAISearch({ allowedIntentTypes }: UseAISearchOptions) {
     error: null,
   });
 
-  // Portão anti-obsoleto: a BuscarPage dispara buscas concorrentes
+  // Portão anti-obsoleto: a busca assistida dispara buscas concorrentes
   // (submit manual × busca automática quando o território resolve/muda).
   // Sem portão, a busca lenta — com o contexto do território anterior —
   // resolvia depois da atual e sobrescrevia o estado: a página exibia

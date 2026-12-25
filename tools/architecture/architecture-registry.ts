@@ -781,8 +781,8 @@ export const DOMAIN_REGISTRY: DomainRegistryEntry[] = [
 
 export const CRITICAL_SHARED_COMPONENTS = [
   "src/app/components/AppLayoutSidebar.tsx",
-  "src/app/components/AppTopbar.tsx",
-  "src/app/components/BottomNav.tsx",
+  "src/app/components/navigation/AppPageHeader.tsx",
+  "src/core/navigation/BottomNav.tsx",
   "src/shared/components/errors/ErrorBoundary.tsx",
   "src/shared/components/hero/CanonicalHero.tsx",
   "src/shared/components/loading/PageLoader.tsx",

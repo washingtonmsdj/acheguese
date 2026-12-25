@@ -51,9 +51,6 @@ describe("isPublicRuntimeRoute", () => {
     "/cultura",
     "/populacao",
     "/oportunidades",
-    "/home-nordeste",
-    "/home-nordeste/comercio",
-    "/home-nordeste/gastronomia/pizzaria-x",
     "//gastronomia/pizzaria-x",
   ])("publico sem runtime contextual %s", (pathname) => {
     expect(isPublicRuntimeRoute(pathname)).toBe(true);
@@ -64,8 +61,6 @@ describe("isPublicRuntimeRoute", () => {
     "/gastronomia/pedidos",
     "/gastronomia/pedidos/order-1",
     "/gastronomia/pizzaria-x/cardapio",
-    "/home-nordeste/gastronomia/favoritos",
-    "/home-nordeste/lixo/profundo",
     "/conta",
     "/central",
     "//central",
