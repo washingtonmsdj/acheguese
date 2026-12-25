@@ -4,7 +4,7 @@
  * Itens com data já passada saem da tela sozinhos.
  */
 import { CARNAVAL_NOTE, upcomingAgenda } from "./nordeste/agendaData";
-import { areaPath } from "./nordeste/areas";
+import { AREA_SUBJECT, areaPath } from "./nordeste/areas";
 import { SeeAll } from "./NordesteUi";
 function formatDate(iso: string): { day: string; month: string; weekday: string } {
   const [y, m, d] = iso.split("-").map(Number);
@@ -20,10 +20,9 @@ export function AgendaSection({ preview = false }: { preview?: boolean }) {
   const items = upcomingAgenda();
 
   return (
-    <section id="agenda" className="nh-section nh-agenda" aria-labelledby="nh-agenda-title">
+    <section id="agenda" className="nh-section nh-agenda community-subject" data-subject={AREA_SUBJECT.agenda} aria-labelledby="nh-agenda-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Agenda</p>
           <h2 id="nh-agenda-title">O que vem aí no bairro</h2>
           <p className="nh-section-lead">
             Datas confirmadas do território. Confira horário e local direto com a

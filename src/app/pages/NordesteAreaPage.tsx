@@ -13,7 +13,7 @@ import { GastronomyPage } from "./NordesteGastronomia";
 import { PopulationSection } from "./NordestePopulation";
 import { NordesteShell } from "./NordesteShell";
 import { ArrowIcon } from "./NordesteUi";
-import { AREAS, areaPath, getArea, isAreaSlug, NORDESTE_HOME, type AreaSlug } from "./nordeste/areas";
+import { AREA_SUBJECT, AREAS, areaPath, getArea, isAreaSlug, NORDESTE_HOME, type AreaSlug } from "./nordeste/areas";
 import { BUSINESS_GROUP_LABELS, HOOD_LABELS, type BusinessGroup, type HoodSlug } from "./nordeste/territoryContent";
 import { COMMUNITY_SHORT } from "./nordeste/territoryMeta";
 import { parseBusHood, parsePlaceType } from "./nordeste/directoryUtils";
@@ -101,7 +101,7 @@ export default function NordesteAreaPage({ area }: { area: string }) {
   return (
     <NordesteShell current={meta.slug} crumb={meta.label}>
       {meta.slug === "gastronomia" ? null : (
-      <section className={`nh-area-hero nh-area-hero--${meta.slug}`} aria-labelledby="nh-area-title">
+      <section className={`nh-area-hero nh-area-hero--${meta.slug} community-cover`} aria-labelledby="nh-area-title">
         <div className="nh-container">
           <nav className="nh-area-crumbs" aria-label="Caminho">
             <Link to={NORDESTE_HOME}>Início</Link>
@@ -121,13 +121,12 @@ export default function NordesteAreaPage({ area }: { area: string }) {
       <section className="nh-section nh-area-next" aria-labelledby="nh-area-next-title">
         <div className="nh-container">
           <div className="nh-section-head">
-            <p className="nh-eyebrow">Continue explorando</p>
             <h2 id="nh-area-next-title">Mais do Complexo</h2>
           </div>
           <ul className="nh-area-grid">
             {others.map((a) => (
               <li key={a.slug}>
-                <Link to={areaPath(a.slug)} className="nh-area-card">
+                <Link to={areaPath(a.slug)} className="nh-area-card community-subject" data-subject={AREA_SUBJECT[a.slug]}>
                   <span className="nh-area-card-label">{a.label}</span>
                   <span className="nh-area-card-lead">{a.lead}</span>
                   <span className="nh-area-card-go" aria-hidden="true"><ArrowIcon /></span>

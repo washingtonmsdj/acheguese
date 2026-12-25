@@ -1,0 +1,589 @@
+/*
+ * Identidade do portal do Complexo.
+ *
+ * As cores e a letra vêm de communityIdentity.css (.community-scope e
+ * [data-subject]): aqui só se diz onde elas entram. Fundo limpo, texto escuro,
+ * e cada área com a sua cor, a mesma da casa dela no morro do início.
+ */
+.nh-page,
+.nh-page .community-subject {
+  --territory-canvas: var(--background);
+  --territory-sun: var(--type-soft);
+  --territory-sun-ink: var(--type);
+  --territory-on-image: var(--type-on);
+}
+.accessibility-high-contrast .nh-page,
+.accessibility-high-contrast .nh-page .community-subject {
+  --territory-canvas: 0 0% 100%;
+  --territory-sun: 48 100% 50%;
+  --territory-sun-ink: 0 0% 0%;
+  --territory-on-image: 0 0% 100%;
+}
+.nh-page {
+  background: hsl(var(--territory-canvas));
+  color: hsl(var(--territory-ink));
+}
+.nh-page :focus-visible {
+  outline-color: hsl(var(--territory-focus));
+  box-shadow: none;
+}
+
+/* ── Topo, abas e rodapé: papel branco, sem faixa de cor ── */
+.nh-header,
+.nh-tabbar,
+.nh-footer {
+  --territory-on-image: var(--territory-ink);
+}
+.nh-page .nh-header,
+.nh-page .nh-topbar,
+.nh-page .nh-tabbar {
+  background: hsl(var(--territory-canvas) / 0.96);
+}
+.nh-page .nh-header {
+  border-bottom-color: hsl(var(--territory-border));
+}
+.nh-brand-mark path:nth-of-type(1),
+.nh-brand-mark path:nth-of-type(4) {
+  fill: hsl(var(--territory-brand));
+}
+.nh-brand-mark path:nth-of-type(2),
+.nh-brand-mark path:nth-of-type(3) {
+  fill: hsl(var(--territory-brand) / 0.35);
+}
+.nh-brand-mark circle {
+  fill: hsl(var(--territory-canvas));
+}
+.nh-page .nh-theme-toggle {
+  border-color: transparent;
+}
+.nh-page .nh-btn-primary {
+  background: hsl(var(--territory-brand));
+  color: hsl(var(--type-on, 0 0% 100%));
+}
+.nh-page .nh-header-nav {
+  border-top: 0;
+  margin-top: 0;
+  color: hsl(var(--territory-muted-strong));
+}
+.nh-page .nh-header-nav a.is-active,
+.nh-page .nh-crumbs li[aria-current="page"],
+.nh-page .nh-header--gastronomia .nh-header-nav a[aria-current="page"] {
+  color: hsl(var(--territory-brand));
+}
+.nh-page .nh-header-nav a::after,
+.nh-page .nh-progress {
+  background: hsl(var(--territory-brand));
+}
+.nh-page .nh-topbar {
+  border-bottom-color: hsl(var(--territory-border));
+}
+.nh-page .nh-tabbar {
+  border-top-color: hsl(var(--territory-border));
+}
+.nh-page .nh-tab {
+  color: hsl(var(--territory-muted-strong));
+  font-size: 0.75rem;
+}
+.nh-page .nh-tab.is-active {
+  color: hsl(var(--territory-brand));
+}
+.nh-page .nh-tab.is-active::before {
+  background: hsl(var(--territory-brand));
+}
+.nh-page .nh-backtop {
+  background: hsl(var(--territory-ink));
+  color: hsl(var(--territory-canvas));
+}
+.nh-page .nh-footer {
+  background: hsl(var(--territory-surface-raised));
+}
+.nh-page .nh-footer-grid {
+  border-top: 0;
+}
+.nh-page .nh-footer :is(.nh-footer-tagline, .nh-footer-heading, .nh-footer-links a, .nh-footer-place) {
+  color: hsl(var(--territory-muted-strong));
+}
+.nh-page .nh-footer :is(.nh-footer-heading, .nh-footer-place strong) {
+  color: hsl(var(--territory-ink));
+}
+@media (max-width: 680px) {
+  .nh-page .nh-footer-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+  }
+  .nh-page .nh-footer-links a {
+    min-height: 2.75rem;
+  }
+}
+@media (max-width: 760px) {
+  /* no início, o morro já é o menu */
+  .nh-page[data-page="inicio"] .nh-header-nav {
+    display: none;
+  }
+  .nh-page[data-page="inicio"] .nh-header-inner {
+    padding-block: 0.6rem;
+  }
+}
+
+/* ── Início ── */
+.nh-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.nh-hero-copy {
+  padding: 1.25rem 1rem 0;
+}
+.nh-page .nh-hero h1 {
+  font-size: clamp(1.875rem, 8.4vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.nh-page .nh-hero-lead {
+  margin-top: 0.625rem;
+  color: hsl(var(--territory-muted-strong));
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.nh-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 1.125rem;
+  border: 1px solid hsl(var(--territory-border));
+  border-radius: 1rem;
+  background: hsl(var(--territory-surface));
+  padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+  box-shadow: 0 0.5rem 1.5rem -0.75rem hsl(222 28% 12% / 0.18);
+}
+.nh-search:focus-within {
+  border-color: hsl(var(--territory-brand));
+  box-shadow: 0 0 0 3px hsl(var(--territory-brand) / 0.18);
+}
+.nh-search > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  color: hsl(var(--territory-muted-strong));
+}
+.nh-search-input {
+  min-width: 0;
+  min-height: 2.75rem;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: hsl(var(--territory-ink));
+  font: inherit;
+  font-size: 1rem; /* 16 px: o iPhone não dá zoom sozinho */
+  outline: none;
+}
+.nh-page .nh-search-input:focus-visible {
+  outline: none;
+}
+.nh-search-input::placeholder {
+  color: hsl(var(--territory-muted));
+  opacity: 1;
+}
+.nh-search-go {
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: hsl(var(--territory-brand));
+  padding: 0 1.125rem;
+  color: hsl(var(--territory-on-image));
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nh-quick-list {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem -1rem 0;
+  padding: 0 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nh-quick-list::-webkit-scrollbar {
+  display: none;
+}
+.nh-quick-chip {
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(var(--territory-surface-raised));
+  padding: 0 1rem;
+  color: hsl(var(--territory-ink));
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.nh-quick-chip:hover {
+  background: hsl(var(--territory-sun));
+  color: hsl(var(--territory-sun-ink));
+}
+.nh-page .nh-hill {
+  background: linear-gradient(
+    hsl(var(--territory-canvas)),
+    hsl(var(--territory-brand) / 0.07) 78%
+  );
+}
+.nh-hill {
+  margin-top: 1.25rem;
+  border-bottom: 1px solid hsl(var(--territory-border));
+}
+.nh-page .nh-hill h2 {
+  padding-inline: 1rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.nh-hill .community-hill__street {
+  margin: 0;
+  list-style: none;
+}
+.nh-hill li {
+  flex: 1 0 auto;
+}
+.nh-page .nh-hill .community-house {
+  min-width: 6.25rem;
+  color: hsl(var(--type-on));
+}
+/* "68 mil" precisa de mais largura que um número curto */
+.nh-page .nh-hill li:last-child .community-house {
+  min-width: 7.5rem;
+}
+.nh-hill .community-house:hover {
+  filter: brightness(1.08);
+}
+.nh-hill .community-house strong {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.nh-hill-label {
+  margin-top: auto;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.nh-hill .community-house__window svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.nh-page .nh-hill .community-house__roof {
+  fill: hsl(var(--type));
+  stroke: none;
+}
+.nh-hero-photo {
+  display: block;
+  width: calc(100% - 2rem);
+  height: auto;
+  margin: 1.5rem 1rem 0;
+  border-radius: 1.25rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: 60% 30%;
+}
+.nh-page .nh-hoods {
+  padding-top: 1.75rem;
+}
+.nh-hood-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nh-hood {
+  display: flex;
+  height: 100%;
+  min-height: 10.5rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-radius: 1rem;
+  padding: 0.875rem;
+}
+.nh-hood-title {
+  color: hsl(var(--territory-ink));
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.nh-hood-count {
+  color: hsl(var(--territory-sun-ink));
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.nh-hood-map {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: hsl(var(--territory-brand));
+  font-weight: 500;
+}
+.nh-hood-map svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.nh-join {
+  padding-block: 2.75rem 7rem;
+}
+.nh-page .nh-join h2 {
+  font-size: clamp(1.75rem, 7vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+.nh-page .nh-join p {
+  max-width: 36rem;
+  margin-top: 0.75rem;
+  color: hsl(var(--territory-muted-strong));
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.nh-join-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.nh-join-actions a {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0 1.5rem;
+  font-weight: 600;
+}
+.nh-join-main {
+  background: hsl(var(--territory-brand));
+}
+.nh-page .nh-join-main {
+  color: hsl(var(--territory-on-image));
+}
+.nh-join-more {
+  background: hsl(var(--territory-surface));
+}
+.nh-page .nh-join-more {
+  color: hsl(var(--territory-brand));
+}
+.nh-join-more svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* ── Seções: um papel só, a cor fica no que se toca ── */
+.nh-page .nh-section {
+  background: hsl(var(--territory-canvas));
+  padding-block: 2.25rem 0.5rem;
+}
+.nh-page .nh-section:last-of-type {
+  padding-bottom: 2.75rem;
+}
+.nh-page .nh-section-head h2 {
+  font-size: clamp(1.5rem, 6.2vw, 2.125rem);
+}
+.nh-page .nh-section-lead {
+  margin-top: 0.5rem;
+}
+.nh-page .nh-section .nh-card {
+  box-shadow: none;
+}
+.nh-page .nh-see-all {
+  border: 0;
+  background: hsl(var(--territory-sun));
+  color: hsl(var(--territory-sun-ink));
+}
+.nh-page .nh-see-all:hover {
+  background: hsl(var(--territory-brand));
+  color: hsl(var(--territory-on-image));
+}
+.nh-page .nh-card-kind::first-letter {
+  text-transform: uppercase;
+}
+.nh-page .nh-pop-hero {
+  background: hsl(var(--territory-sun));
+  color: hsl(var(--territory-ink));
+}
+.nh-page .nh-pop-total {
+  color: hsl(var(--territory-sun-ink));
+}
+.nh-page .nh-pop-total-label {
+  color: hsl(var(--territory-muted-strong));
+}
+.nh-page .nh-chips {
+  scroll-padding-inline: 1rem;
+}
+.nh-page .nh-fd-hero-lead {
+  font-size: 1rem;
+}
+.nh-page .nh-card--opp {
+  border-color: hsl(var(--territory-border));
+}
+/* emergência: número grande no tom da área, sem bloco pesado */
+.nh-page .nh-emergency-item {
+  background: hsl(var(--territory-sun));
+  color: hsl(var(--territory-ink));
+}
+.nh-page .nh-emergency-num {
+  color: hsl(var(--territory-sun-ink));
+}
+.nh-page .nh-emergency-item::after {
+  background: hsl(var(--territory-sun-ink));
+}
+.nh-page .nh-bus {
+  background: hsl(var(--territory-sun));
+  color: hsl(var(--territory-ink));
+}
+.nh-page .nh-bus :is(.nh-bus-note, .nh-bus-count, .nh-bus-empty) {
+  color: hsl(var(--territory-muted-strong));
+}
+.nh-page .nh-bus-code {
+  background: hsl(var(--territory-surface));
+}
+.nh-page .nh-bus-search input {
+  border-color: hsl(var(--territory-border));
+}
+.nh-page .nh-agenda-body .nh-opp-badge {
+  display: inline-block;
+  margin-bottom: 0.375rem;
+}
+.nh-page .nh-tl-tag {
+  background: hsl(var(--territory-sun));
+  color: hsl(var(--territory-sun-ink));
+}
+.nh-page .nh-tl::after {
+  background: hsl(var(--territory-brand));
+  box-shadow: none;
+}
+.nh-page .nh-circuit-art::before {
+  content: none;
+}
+.nh-page .nh-area-card-go {
+  color: hsl(var(--territory-sun-ink));
+}
+.nh-page .nh-area-card {
+  border-color: transparent;
+  background: hsl(var(--territory-sun));
+  box-shadow: none;
+}
+
+/* no escuro, um bloco inteiro na cor clara ofusca: fica o tom fundo dela */
+html:not(.light) .nh-page .nh-circuit {
+  --territory-on-image: var(--territory-ink);
+  --territory-brand: var(--type-soft);
+  --territory-sun: var(--type);
+  --territory-sun-ink: var(--type-on);
+}
+
+/* ── Páginas de área: a cor da casa toma a capa ── */
+.nh-page .nh-area-hero {
+  background: hsl(var(--territory-sun));
+  color: hsl(var(--territory-ink));
+  padding-bottom: 5.5rem;
+}
+.nh-page .nh-area-hero h1 {
+  font-weight: 600;
+}
+.nh-page .nh-area-hero p,
+.nh-page .nh-area-crumbs {
+  color: hsl(var(--territory-muted-strong));
+}
+.nh-page .nh-area-crumbs a:hover {
+  color: hsl(var(--territory-ink));
+}
+.nh-page .nh-area-crumbs [aria-current] {
+  color: hsl(var(--territory-brand));
+}
+
+@media (max-width: 359px) {
+  .nh-search-go {
+    padding-inline: 0.875rem;
+  }
+}
+@media (min-width: 681px) {
+  .nh-hero-copy {
+    padding: 2.5rem 1.25rem 0;
+  }
+  .nh-page .nh-hero h1 {
+    font-size: clamp(2.5rem, 4.6vw, 3.75rem);
+  }
+  .nh-page .nh-hero-lead {
+    font-size: 1.125rem;
+  }
+  .nh-search {
+    max-width: 34rem;
+  }
+  .nh-quick-list {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .nh-page .nh-hill h2 {
+    padding-inline: 1.25rem;
+    font-size: 1.25rem;
+  }
+  .nh-hill .community-hill__street {
+    padding-inline: 1.25rem;
+  }
+  .nh-hood-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nh-hood {
+    min-height: 11rem;
+    padding: 1.125rem;
+  }
+  .nh-page .nh-section {
+    padding-block: 3.5rem 1rem;
+  }
+}
+@media (min-width: 961px) {
+  .nh-hero {
+    --nh-edge: max(1.5rem, calc((100vw - 86rem) / 2));
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 3rem;
+  }
+  .nh-hero-copy {
+    align-self: center;
+    padding: 2.5rem 0 2rem var(--nh-edge);
+  }
+  .nh-hero-photo {
+    grid-area: 1 / 2;
+    width: calc(100% - var(--nh-edge));
+    height: calc(100% - 3rem);
+    max-height: 27rem;
+    margin: 2rem 0 1rem;
+    aspect-ratio: auto;
+  }
+  .nh-hill {
+    grid-column: 1 / -1;
+    margin-top: 1rem;
+  }
+  .nh-page .nh-hill h2,
+  .nh-hill .community-hill__street {
+    padding-inline: var(--nh-edge);
+  }
+}
+@media (forced-colors: active) {
+  .nh-hill .community-house,
+  .nh-hood,
+  .nh-quick-chip,
+  .nh-search-go {
+    border: 1px solid ButtonText;
+  }
+}
+.nh-page input::placeholder {
+  color: hsl(var(--territory-muted));
+  opacity: 1;
+}

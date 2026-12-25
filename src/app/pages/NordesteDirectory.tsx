@@ -16,7 +16,7 @@ import {
 } from "./nordeste/territoryContent";
 import { businessContactHrefs, countBusLinesByHood, filterBusinesses,
   filterBusLines, filterBusLinesByHood, groupBusLinesByHood, type BusHoodFilter } from "./nordeste/directoryUtils";
-import { areaPath } from "./nordeste/areas";
+import { AREA_SUBJECT, areaPath } from "./nordeste/areas";
 import { StoreCard } from "./NordesteGastronomia";
 import { KindIcon } from "./NordesteFoodUi";
 import { SeeAll } from "./NordesteUi";
@@ -189,10 +189,9 @@ export function ServicesSection({ preview = false, type: controlledType, onTypeC
   );
 
   return (
-    <section id="servicos" className="nh-section nh-services" aria-labelledby="nh-services-title">
+    <section id="servicos" className="nh-section nh-services community-subject" data-subject={AREA_SUBJECT.servicos} aria-labelledby="nh-services-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Utilidade pública</p>
           <h2 id="nh-services-title">Serviços do bairro</h2>
           <p className="nh-section-lead">
             Postos de saúde, segurança, escolas, assistência social e transporte
@@ -314,10 +313,9 @@ export function BusinessDirectory({ query, onQueryChange, hood, onHoodChange, gr
   const resetPaging = () => setLimit(PAGE_SIZE);
 
   return (
-    <section id="comercio" className="nh-section nh-directory" aria-labelledby="nh-directory-title">
+    <section id="comercio" className="nh-section nh-directory community-subject" data-subject={AREA_SUBJECT.comercio} aria-labelledby="nh-directory-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Comércio local</p>
           <h2 id="nh-directory-title">Compre de quem está perto</h2>
           <p className="nh-section-lead">
             {BUSINESSES.length} empresas do Complexo com dados verificados. Busque
@@ -418,10 +416,9 @@ export function BusinessPreview() {
     return c;
   }, []);
   return (
-    <section id="comercio" className="nh-section nh-directory" aria-labelledby="nh-directory-title">
+    <section id="comercio" className="nh-section nh-directory community-subject" data-subject={AREA_SUBJECT.comercio} aria-labelledby="nh-directory-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Comércio local</p>
           <h2 id="nh-directory-title">Compre de quem está perto</h2>
           <p className="nh-section-lead">
             {BUSINESSES.length} empresas do Complexo com dados verificados. Escolha uma
@@ -457,10 +454,9 @@ export function OpportunitiesSection({ preview = false }: { preview?: boolean })
   const items = preview ? all.slice(0, 3) : all;
   if (items.length === 0) return null;
   return (
-    <section id="oportunidades" className="nh-section nh-opps" aria-labelledby="nh-opps-title">
+    <section id="oportunidades" className="nh-section nh-opps community-subject" data-subject={AREA_SUBJECT.oportunidades} aria-labelledby="nh-opps-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Oportunidades</p>
           <h2 id="nh-opps-title">Cursos e programas gratuitos</h2>
           <p className="nh-section-lead">
             Iniciativas do território com inscrições ou atividades abertas. Confirme
@@ -494,10 +490,9 @@ export function GastronomySection({ preview = false }: { preview?: boolean }) {
   const places = preview ? FOOD_PLACES.slice(0, FOOD_PREVIEW) : FOOD_PLACES;
   if (FOOD_PLACES.length === 0) return null;
   return (
-    <section id="gastronomia" className="nh-section nh-food" aria-labelledby="nh-food-title">
+    <section id="gastronomia" className="nh-section nh-food community-subject" data-subject={AREA_SUBJECT.gastronomia} aria-labelledby="nh-food-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Gastronomia</p>
           <h2 id="nh-food-title">Peça do bairro, direto de quem faz</h2>
           <p className="nh-section-lead">
             {FOOD_PLACES.length} lugares do Complexo: pizza, acarajé, açaí, marmita e muito mais.

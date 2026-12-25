@@ -1,54 +1,10 @@
-import type { CSSProperties, ReactNode } from "react";
 import { MessageCircle } from "lucide-react";
 
+import { HouseRoof } from "@/core/community-feed/components/HouseRoof";
+import { houseHeight } from "@/core/community-feed/components/houseHeight";
 import { getPostTypeIcon } from "@/core/community-feed/components/postTypeIcon";
 import type { PostSubject } from "@/core/community-feed/utils/postPresentation";
 import "@/core/community-feed/styles/communityIdentity.css";
-
-/** Quatro coberturas que se repetem: laje com caixa d'água, meia-água, duas águas e laje com varal. */
-const ROOFS: readonly ReactNode[] = [
-  <>
-    <path d="M0 18V13h86v5z" />
-    <path d="M12 13V4.5q0-2 2-2h15q2 0 2 2V13z" fill="#4d8dff" />
-    <path
-      d="M10.5 2.5h22"
-      fill="none"
-      stroke="#2f6fe6"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    />
-  </>,
-  <>
-    <path d="M0 18v-4L86 3v15z" />
-    <path data-tile="" d="M-1 14.5 87 3" strokeWidth="5" />
-  </>,
-  <>
-    <path d="M2 18 43 3l41 15z" />
-    <path
-      data-tile=""
-      d="M0 18 43 3l43 15"
-      strokeWidth="5"
-      strokeLinejoin="round"
-    />
-  </>,
-  <>
-    <path d="M0 18V13h86v5z" />
-    <path
-      data-tile=""
-      d="M4 13V6M18 13V6M32 13V6M46 13V6M2 6h46"
-      strokeWidth="2"
-    />
-    <path
-      d="M66 13V1M60 4h12M62 1l8 6"
-      fill="none"
-      stroke="#8b97ad"
-      strokeWidth="1.5"
-    />
-  </>,
-];
-
-/** Alturas da ladeira, em rem: nenhuma casa fica do tamanho da vizinha. */
-const HEIGHTS = [6.5, 5.5, 7, 5.875, 7.375, 6.25, 7.125, 5.625, 6.75] as const;
 
 interface CommunityHillProps {
   subjects: ReadonlyArray<PostSubject>;
@@ -97,19 +53,10 @@ export function CommunityHill({
               className="community-house community-type"
               data-subject={id}
               style={
-                {
-                  height: `${HEIGHTS.at(index % HEIGHTS.length)}rem`,
-                } as CSSProperties
+                { height: houseHeight(index) }
               }
             >
-              <svg
-                className="community-house__roof"
-                viewBox="0 0 86 18"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                {ROOFS.at(index % ROOFS.length)}
-              </svg>
+              <HouseRoof index={index} />
               <span className="community-house__window" aria-hidden="true">
                 <Icon className="h-[1.125rem] w-[1.125rem]" />
               </span>

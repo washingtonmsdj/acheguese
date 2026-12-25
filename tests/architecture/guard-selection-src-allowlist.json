@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "src/app": 20,
+  "src/app": 21,
   "src/core": 267,
   "src/resto": 21,
   "src/modules/business": 84,
@@ -26,6 +26,10 @@
   },
   {
    "path": "src/app/pages/__tests__/BuscarPage.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/pages/__tests__/ComplexHill.spec.tsx",
    "reason": "diagnostics-only"
   },
   {

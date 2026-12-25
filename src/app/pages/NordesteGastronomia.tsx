@@ -195,15 +195,11 @@ export function GastronomyPage() {
     <>
       {/* ── topo ── */}
       <section className="nh-fd-hero" aria-labelledby="nh-fd-title">
-        <div className="nh-fd-hero-bg" aria-hidden="true">
-          <img src={foodCover("Pizzaria")} alt="" width="640" height="480" />
-        </div>
         <div className="nh-container nh-fd-hero-inner">
           <div className="nh-fd-hero-copy">
-            <p className="nh-fd-hero-kicker">Praça de alimentação<span className="nh-fd-kicker-place"> · {COMMUNITY_NAME}</span></p>
-            <h1 id="nh-fd-title">Sabores <span className="nh-fd-title-accent">daqui</span></h1>
+            <h1 id="nh-fd-title">O que você quer comer hoje?</h1>
             <p className="nh-fd-hero-lead">
-              A gastronomia do {COMMUNITY_NAME}: tradição, comida boa e gente da nossa comunidade. Escolha o lugar, monte o pedido e envie pelo WhatsApp.
+              Escolha um lugar do {COMMUNITY_NAME}, monte o pedido e envie pelo WhatsApp.
             </p>
 
             <form id="nh-fd-search" className="nh-fd-search" role="search" onSubmit={(e) => e.preventDefault()}>
@@ -214,7 +210,7 @@ export function GastronomyPage() {
                 type="search"
                 inputMode="search"
                 autoComplete="off"
-                placeholder="O que você quer comer hoje?"
+                placeholder="Pizza, açaí, nome do lugar…"
                 value={q}
                 onChange={(e) => set({ q: e.target.value || null })}
               />
@@ -422,7 +418,6 @@ export function GastronomyPage() {
 
             <aside className="nh-fd-owner" aria-label="Para estabelecimentos">
               <div>
-                <p className="nh-fd-owner-kicker">Para quem cozinha no bairro</p>
                 <h2>Seu lugar aqui, com cardápio e pedido pelo WhatsApp.</h2>
                 <p>Página própria, cardápio digital e pedidos organizados que chegam prontos na sua conversa.</p>
               </div>

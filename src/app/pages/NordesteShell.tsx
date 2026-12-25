@@ -5,14 +5,15 @@ import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { LAUNCH_CITY_PATH, LAUNCH_URLS } from "@/core/routing/config/territory";
 import { PRIVACY_POLICY_PATH } from "@/shared/constants/legal";
 import { useTheme } from "@/shared/hooks/useTheme";
-import { ArrowIcon, BrandMark, SmartLink } from "./NordesteUi";
-import { areaPath, NORDESTE_HOME, type AreaSlug } from "./nordeste/areas";
+import { BrandMark, SmartLink } from "./NordesteUi";
+import { AREA_SUBJECT, areaPath, NORDESTE_HOME, type AreaSlug } from "./nordeste/areas";
 import { CITY, COMMUNITY_NAME, STATE } from "./nordeste/territoryMeta";
 import { useIsAuthenticated } from "./nordeste/useIsAuthenticated";
 import { useFavorites } from "./nordeste/useFavorites";
-import { useReveal } from "./nordeste/useReveal";
 import { useSectionNav } from "./nordeste/useSectionNav";
+import "@/core/community-feed/styles/communityIdentity.css";
 import "./NordesteHomePage.css";
+import "./NordesteIdentity.css";
 
 export type ShellCurrent = AreaSlug | "inicio";
 
@@ -36,7 +37,6 @@ const TABBAR = [
 ] as const;
 
 const NO_SECTIONS: readonly string[] = [];
-const REVEAL = ".nh-section-head, .nh-bento-tile, .nh-community-copy, .nh-manifesto-inner, .nh-area-card";
 
 function scrollToTop() {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -47,13 +47,11 @@ function scrollToTop() {
 export function NordesteShell({ current, crumb, children }: { current: ShellCurrent; crumb?: string; children: ReactNode }) {
   const pageRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { pathname, hash } = useLocation();
   const { showTop, hideHeader } = useSectionNav(NO_SECTIONS, pageRef);
   /* foco de teclado dentro do cabeçalho o mantém visível */
   const [headerFocused, setHeaderFocused] = useState(false);
-  const headerHidden = hideHeader && !mobileNavOpen && !headerFocused;
-  useReveal(pageRef, REVEAL, pathname);
+  const headerHidden = hideHeader && !headerFocused;
   const isAuthenticated = useIsAuthenticated();
   const { theme, toggleTheme } = useTheme();
   const { saved } = useFavorites();
@@ -87,7 +85,13 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
   const accountLabel = isAuthenticated ? "Minha conta" : "Entrar";
 
   return (
-    <div className="nh-page" ref={pageRef} data-header={headerHidden ? "hidden" : undefined}>
+    <div
+      className="nh-page community-scope community-subject"
+      data-subject={current === "inicio" ? undefined : AREA_SUBJECT[current]}
+      data-page={current}
+      ref={pageRef}
+      data-header={headerHidden ? "hidden" : undefined}
+    >
       <a href="#conteudo" className="nh-skip">Pular para o conteúdo principal</a>
 
       <header
@@ -119,22 +123,21 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
         <div className="nh-container nh-header-inner">
           <Link to={NORDESTE_HOME} className="nh-brand" aria-label="Achegue-se — início do Complexo">
             <BrandMark />
-            <span>achegue-se<span className="nh-brand-dot">.</span></span>
+            <span>achegue-se</span>
           </Link>
 
-          <nav className={`nh-header-nav${mobileNavOpen ? " is-expanded" : ""}`} aria-label="Navegação principal" ref={navRef}>
+          <nav className="nh-header-nav" aria-label="Navegação principal" ref={navRef}>
             {NAV_AREAS.map((slug) => (
               <Link
                 key={slug}
                 to={areaPath(slug)}
                 className={current === slug ? "is-active" : undefined}
                 aria-current={current === slug ? "page" : undefined}
-                onClick={() => setMobileNavOpen(false)}
               >
                 {NAV_LABELS[slug]}
               </Link>
             ))}
-            <SmartLink href={LAUNCH_URLS.map} onClick={() => setMobileNavOpen(false)}>Mapa</SmartLink>
+            <SmartLink href={LAUNCH_URLS.map}>Mapa</SmartLink>
           </nav>
 
           <div className="nh-header-cta">
@@ -157,15 +160,6 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A2.5 2.5 0 0 1 8.5 2h7A2.5 2.5 0 0 1 18 4.5V21l-6-4-6 4z" /></svg>
                   {saved.length ? <span>{saved.length > 9 ? "9+" : saved.length}</span> : null}
                 </Link>
-                <button
-                  type="button"
-                  className="nh-header-tool nh-header-menu"
-                  aria-label={mobileNavOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
-                  aria-expanded={mobileNavOpen}
-                  onClick={() => setMobileNavOpen((open) => !open)}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mobileNavOpen ? "M6 6l12 12M18 6 6 18" : "M3 6h18M3 12h18M3 18h18"} /></svg>
-                </button>
               </div>
             ) : null}
             <button
@@ -189,7 +183,6 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
             </button>
             <SmartLink className="nh-btn-primary" href={accountHref}>
               {accountLabel}
-              <ArrowIcon />
             </SmartLink>
           </div>
         </div>
@@ -234,7 +227,7 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
           <div>
             <Link to={NORDESTE_HOME} className="nh-brand nh-footer-brand" aria-label="Achegue-se — início do Complexo">
               <BrandMark />
-              <span>achegue-se<span className="nh-brand-dot">.</span></span>
+              <span>achegue-se</span>
             </Link>
             <p className="nh-footer-tagline">A cidade acontece quando a gente se encontra.</p>
           </div>

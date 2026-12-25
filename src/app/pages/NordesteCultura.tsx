@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { areaPath } from "./nordeste/areas";
+import { AREA_SUBJECT, areaPath } from "./nordeste/areas";
 import { SeeAll } from "./NordesteUi";
 
 /**
@@ -224,10 +224,9 @@ export function CulturaSection({ preview = false }: { preview?: boolean }) {
   }, [preview]);
 
   return (
-    <section id="cultura" className="nh-section nh-cultura" aria-labelledby="nh-cultura-title">
+    <section id="cultura" className="nh-section nh-cultura community-subject" data-subject={AREA_SUBJECT.cultura} aria-labelledby="nh-cultura-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Cultura do território</p>
           <h2 id="nh-cultura-title">Carnaval e história</h2>
           <p className="nh-section-lead">
             O Complexo tem uma das festas de bairro mais fortes de Salvador e uma história

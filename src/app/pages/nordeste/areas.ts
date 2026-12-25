@@ -26,6 +26,20 @@ export const AREAS = [
 export type AreaSlug = (typeof AREAS)[number]["slug"];
 export type AreaMeta = (typeof AREAS)[number];
 
+/**
+ * Assunto da identidade que dá cor a cada área. As cores ficam num lugar só:
+ * `core/community-feed/styles/communityIdentity.css` ([data-subject]).
+ */
+export const AREA_SUBJECT: Record<AreaSlug, string> = {
+  comercio: "pergunta",
+  gastronomia: "alerta",
+  servicos: "recomendacao",
+  agenda: "evento",
+  cultura: "favor",
+  oportunidades: "desapego",
+  populacao: "achados",
+};
+
 export function isAreaSlug(value: string | undefined): value is AreaSlug {
   return AREAS.some((a) => a.slug === value);
 }

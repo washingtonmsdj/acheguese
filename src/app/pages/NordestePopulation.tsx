@@ -1,5 +1,5 @@
 import { BUSINESSES, HOOD_LABELS, PLACES, type HoodSlug } from "./nordeste/territoryContent";
-import { areaPath } from "./nordeste/areas";
+import { AREA_SUBJECT, areaPath } from "./nordeste/areas";
 import { SeeAll } from "./NordesteUi";
 import { POPULATION, SALVADOR_2022, SOURCE_LABEL, SOURCE_URL, TOTAL_COMPLEXO } from "./nordeste/populationData";
 
@@ -16,10 +16,9 @@ export function PopulationSection({ preview = false }: { preview?: boolean }) {
   const placesBy = (h: HoodSlug) => PLACES.filter((p) => p.hood === h).length;
 
   return (
-    <section id="populacao" className="nh-section nh-pop" aria-labelledby="nh-pop-title">
+    <section id="populacao" className="nh-section nh-pop community-subject" data-subject={AREA_SUBJECT.populacao} aria-labelledby="nh-pop-title">
       <div className="nh-container">
         <div className="nh-section-head">
-          <p className="nh-eyebrow">Quem vive aqui</p>
           <h2 id="nh-pop-title">O tamanho do Complexo</h2>
           <p className="nh-section-lead">
             Os números oficiais do Censo 2022 mostram a força do Complexo no mapa de Salvador.

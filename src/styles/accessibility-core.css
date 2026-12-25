@@ -24,6 +24,10 @@
   white-space: normal;
 }
 
+/* O primeiro seletor alcança quem redefine a paleta por dentro (identidade da
+ * comunidade e do portal): em alto contraste, a paleta acessível vence. */
+.accessibility-high-contrast
+  :is(.community-scope, .community-subject[class][class]),
 .accessibility-high-contrast {
   --background: 0 0% 0%;
   --foreground: 0 0% 100%;
