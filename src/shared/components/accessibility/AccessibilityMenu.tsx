@@ -90,7 +90,7 @@ export function AccessibilityMenu() {
   };
 
   return (
-    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] left-4 z-40 md:bottom-4">
+    <div data-accessibility-fab className="community-scope fixed bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] left-4 z-40 md:bottom-4">
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         <span key={announcement.count}>{announcement.message}</span>
       </div>
@@ -99,7 +99,7 @@ export function AccessibilityMenu() {
           <Button
             variant="outline"
             size="sm"
-            className="gap-2 bg-background/95 shadow-lg backdrop-blur"
+            className="h-11 w-11 gap-2 rounded-full border-border bg-background p-0 font-medium text-foreground shadow-md sm:w-auto sm:px-4"
             aria-label="Menu de acessibilidade"
             aria-expanded={isOpen}
             aria-haspopup="menu"
@@ -112,7 +112,7 @@ export function AccessibilityMenu() {
         <DropdownMenuContent
           align="start"
           side="top"
-          className="w-56"
+          className="community-scope w-64 rounded-2xl"
           role="menu"
           aria-label="Opções de acessibilidade"
         >

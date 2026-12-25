@@ -8,36 +8,6 @@ function readProjectFile(path: string): string {
   return readFileSync(resolve(repoRoot, path), "utf8");
 }
 
-function readWebpDimensions(path: string): { width: number; height: number } {
-  const filePath = resolve(repoRoot, path);
-  const data = readFileSync(filePath);
-
-  expect(data.subarray(0, 4).toString("ascii"), `${path} must start with RIFF`).toBe(
-    "RIFF",
-  );
-  expect(data.subarray(8, 12).toString("ascii"), `${path} must be WEBP`).toBe(
-    "WEBP",
-  );
-  expect(
-    data.readUInt32LE(4) + 8,
-    `${path} RIFF length must match the checked-in blob`,
-  ).toBe(data.length);
-
-  const chunk = data.subarray(12, 16).toString("ascii");
-  expect(chunk, `${path} must use a supported WebP frame`).toBe("VP8 ");
-
-  const payload = 20;
-  expect(
-    Array.from(data.subarray(payload + 3, payload + 6)),
-    `${path} must contain a valid VP8 keyframe`,
-  ).toEqual([0x9d, 0x01, 0x2a]);
-
-  return {
-    width: data.readUInt16LE(payload + 6) & 0x3fff,
-    height: data.readUInt16LE(payload + 8) & 0x3fff,
-  };
-}
-
 describe("account and access concept contract", () => {
   it("keeps the mobile viewport notch-safe without disabling zoom", () => {
     const html = readProjectFile("index.html");
@@ -299,67 +269,24 @@ describe("account and access concept contract", () => {
     expect(vagasPermission).not.toContain("AuthService");
   });
 
-  it("ships valid concept raster artwork with the approved crop dimensions", () => {
-    const expectedAssets = [
-      {
-        path: "public/auth/login-hero.webp",
-        width: 376,
-        height: 264,
-        minBytes: 9_000,
-      },
-      {
-        path: "public/auth/signup-hero.webp",
-        width: 340,
-        height: 186,
-        minBytes: 5_000,
-      },
-      {
-        path: "public/auth/confirm-hero.webp",
-        width: 355,
-        height: 188,
-        minBytes: 5_000,
-      },
-      {
-        path: "public/auth/recovery-hero.webp",
-        width: 368,
-        height: 149,
-        minBytes: 7_000,
-      },
-      {
-        path: "public/auth/confirm-envelope.webp",
-        width: 120,
-        height: 115,
-        minBytes: 1_000,
-      },
-    ] as const;
-
-    for (const asset of expectedAssets) {
-      const absolutePath = resolve(repoRoot, asset.path);
-      expect(existsSync(absolutePath), `${asset.path} must exist`).toBe(true);
-      const data = readFileSync(absolutePath);
-      expect(
-        data.length,
-        `${asset.path} must not be a truncated placeholder`,
-      ).toBeGreaterThanOrEqual(asset.minBytes);
-      expect(readWebpDimensions(asset.path), `${asset.path} crop dimensions`).toEqual({
-        width: asset.width,
-        height: asset.height,
-      });
+  it("draws the account screens with the shared hill instead of raster artwork", () => {
+    for (const path of [
+      "src/app/pages/LoginPage.tsx",
+      "src/app/pages/ResetPasswordPage.tsx",
+      "src/app/features/onboarding/pages/CadastroPage.tsx",
+      "src/app/features/onboarding/pages/CadastroConfirmacaoPage.tsx",
+    ]) {
+      const source = readProjectFile(path);
+      expect(source, path).toContain("<AuthHill");
+      expect(source, path).not.toMatch(/\/auth\/[\w-]+\.webp/);
     }
-
-    expect(readProjectFile("src/app/pages/LoginPage.tsx")).toContain(
-      '/auth/login-hero.webp',
-    );
-    expect(
-      readProjectFile("src/app/features/onboarding/pages/CadastroPage.tsx"),
-    ).toContain('/auth/signup-hero.webp');
-    expect(
-      readProjectFile(
-        "src/app/features/onboarding/pages/CadastroConfirmacaoPage.tsx",
-      ),
-    ).toContain('/auth/confirm-hero.webp');
-    expect(readProjectFile("src/app/pages/ResetPasswordPage.tsx")).toContain(
-      '/auth/recovery-hero.webp',
+    // As cores vêm da identidade (data-subject), nunca fixas no desenho.
+    const hill = readProjectFile("src/app/components/auth/AuthHill.tsx");
+    expect(hill).toContain("data-subject={subject}");
+    expect(hill).toContain('aria-hidden="true"');
+    expect(hill).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(readProjectFile("src/app/components/auth/AuthBrandHeader.tsx")).toContain(
+      "<AuthHill street",
     );
   });
 

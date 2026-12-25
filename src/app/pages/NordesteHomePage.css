@@ -103,11 +103,7 @@
   overflow: visible;
   stroke: none;
 }
-.nh-brand-mark path:nth-of-type(1) { fill: hsl(var(--territory-on-image)); }
-.nh-brand-mark path:nth-of-type(2) { fill: hsl(var(--territory-sun)); }
-.nh-brand-mark path:nth-of-type(3) { fill: hsl(var(--territory-on-image) / 0.55); }
-.nh-brand-mark path:nth-of-type(4) { fill: hsl(var(--territory-on-image) / 0.82); }
-.nh-brand-mark circle { fill: hsl(var(--territory-brand)); stroke: none; }
+.nh-page .nh-brand-mark { fill: hsl(var(--territory-brand)); }
 
 /* header nav */
 .nh-header-nav {

@@ -59,13 +59,13 @@ describe("public root static metadata identity", () => {
     expect(identity).toContain("178.636 55% 15.686%");
     expect(identity).toContain("75 33.333% 97.647%");
     expect(html).toContain(
-      'name="theme-color" media="(prefers-color-scheme: light)" content="#123E3D"',
+      'name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF"',
     );
     expect(html).toContain(
-      'name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1F1E"',
+      'name="theme-color" media="(prefers-color-scheme: dark)" content="#101319"',
     );
-    expect(manifest.theme_color).toBe("#123E3D");
-    expect(manifest.background_color).toBe("#FAFBF7");
+    expect(manifest.theme_color).toBe("#FFFFFF");
+    expect(manifest.background_color).toBe("#FFFFFF");
     expect(manifest.description).toBe(readRootDescription(html));
     expect(manifest.categories).toEqual(["business", "navigation"]);
 

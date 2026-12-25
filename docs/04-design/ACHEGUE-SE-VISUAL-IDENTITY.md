@@ -39,6 +39,12 @@ Mapas, gráficos e interfaces operacionais podem preservar cores necessárias à
 
 Clientes de e-mail não carregam a CSS da aplicação. Por isso `supabase/templates/confirmation.html` e o shell de `src/core/notifications/services/EmailService.ts` usam uma projeção literal e restrita dos mesmos HEX de marca, com Plus Jakarta Sans como primeira opção e fallbacks seguros. Essa projeção não autoriza criar uma segunda paleta. Mudanças de marca exigem atualizar a origem e sua projeção de e-mail no mesmo corte.
 
+## Identidade "o morro tem cor" (portal, comunidade e conta)
+
+O portal do Complexo, a comunidade e as telas de conta usam o escopo `.community-scope`, em `src/core/community-feed/styles/communityIdentity.css`: papel branco, letra Figtree servida pelo próprio site e uma cor por assunto (`[data-subject]`). Dentro desse escopo os tokens `--territory-*` são redefinidos, então o componente continua consumindo o mesmo token semântico. As telas fora do escopo seguem com os primitivos acima até serem migradas.
+
+A cor da barra do navegador acompanha o papel: `#FFFFFF` no claro e `#101319` no escuro.
+
 ## Validação automática
 
 `tools/architecture/validate-visual-ssot.ts` protege os primitivos canônicos, o ownership tipográfico, superfícies já migradas e a projeção dos e-mails. `npm run validate:visual:ssot` executa essa regra e `npm run validate:ssot` a inclui junto às demais validações de SSOT.

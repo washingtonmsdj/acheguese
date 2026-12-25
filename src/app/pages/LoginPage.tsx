@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 
 import { AuthBrandHeader } from "@/app/components/auth/AuthBrandHeader";
 import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
+import { AuthHill } from "@/app/components/auth/AuthHill";
 import { AuthFooter } from "@/app/components/auth/AuthFooter";
 import { AuthTurnstileGate } from "@/app/components/auth/AuthTurnstileGate";
 import { PasswordInput } from "@/app/components/auth/PasswordInput";
@@ -316,7 +317,7 @@ export default function LoginPage() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
-      <div className="auth-concept-canvas flex min-h-[100dvh] flex-col">
+      <div className="auth-concept-canvas community-scope community-subject flex min-h-[100dvh] flex-col">
         <AuthBrandHeader
           secondaryHref={buildSignupPath(redirectTo)}
           secondaryLabel="Criar conta"
@@ -329,32 +330,28 @@ export default function LoginPage() {
         >
           <section className="hidden lg:block" aria-label="Sobre sua conta">
             <div className="max-w-[430px]">
-              <h1 className="font-heading text-[46px] font-extrabold leading-[.94] tracking-[-0.05em] text-territory-brand">
+              <h1 className="font-heading text-[46px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
                 Seu lugar,<br />mais perto.
               </h1>
               <p className="mt-4 max-w-[340px] text-[17px] leading-6 text-territory-ink">
                 Uma conta para participar e gerenciar seus perfis.
               </p>
-              <img
-                src="/auth/login-hero.webp"
-                alt="Ilustração de um território conectado pela comunidade"
-                className="mt-5 w-full max-w-[390px] object-cover"
-              />
+              <AuthHill className="mt-8 w-full max-w-[460px]" />
             </div>
           </section>
 
-          <section className="w-full lg:rounded-xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-7 lg:shadow-md">
+          <section className="w-full lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-8">
             <div className="lg:hidden">
-              <h1 className="max-w-[245px] font-heading text-[31px] font-extrabold leading-[1.04] tracking-[-0.045em] text-territory-brand">
+              <h1 className="max-w-[245px] font-heading text-[31px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
                 Bom ter você por aqui.
               </h1>
               <p className="mt-1.5 text-[15px] leading-[21px] text-territory-ink">
-                Entre para continuar sua conversa.
+                Entre e continue de onde parou.
               </p>
             </div>
 
             <div className="hidden lg:block">
-              <h2 className="font-heading text-[24px] font-extrabold tracking-[-0.035em] text-territory-ink">
+              <h2 className="font-heading text-[24px] font-semibold tracking-[-0.02em] text-territory-ink">
                 Entre na sua conta
               </h2>
               <p className="mt-1 text-sm text-territory-muted">
@@ -368,8 +365,8 @@ export default function LoginPage() {
                   <AuthConceptIcon name={returnContextIcon} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] text-territory-muted">Você voltará para</p>
-                  <p className="text-[13px] font-bold leading-snug text-territory-ink">
+                  <p className="text-[13px] text-territory-muted">Você voltará para</p>
+                  <p className="text-[13px] font-semibold leading-snug text-territory-ink">
                     {returnContext.label}
                   </p>
                 </div>
@@ -383,7 +380,7 @@ export default function LoginPage() {
                 className="mt-4 flex items-start gap-3 rounded-xl bg-territory-raised px-3.5 py-3 text-territory-muted"
               >
                 <span className="mt-0.5 h-4 w-4 animate-spin rounded-full border-2 border-territory-border border-t-territory-brand" />
-                <p className="text-[12px] leading-4">
+                <p className="text-[13px] leading-[18px]">
                   <strong>Confirmando seu e-mail…</strong>{" "}
                   Aguarde enquanto validamos o link.
                 </p>
@@ -396,7 +393,7 @@ export default function LoginPage() {
                 className="mt-4 flex items-start gap-3 rounded-xl bg-success/10 px-3.5 py-3 text-success"
               >
                 <AuthConceptIcon name="check" />
-                <p className="text-[12px] leading-4">
+                <p className="text-[13px] leading-[18px]">
                   <strong>
                     {showEmailConfirmed ? "E-mail confirmado." : "Senha atualizada."}
                   </strong>{" "}
@@ -437,7 +434,7 @@ export default function LoginPage() {
                   spellCheck={false}
                   disabled={isBusy}
                   className={cn(
-                    "h-11 rounded-lg border-territory-border bg-territory-surface px-3 text-[16px] shadow-none",
+                    "h-12 rounded-xl border-territory-border bg-territory-surface px-3 text-[16px] shadow-none",
                     errors.identifier && "border-destructive",
                   )}
                   aria-describedby={
@@ -466,7 +463,7 @@ export default function LoginPage() {
                   aria-describedby={
                     errors.password ? "login-password-error" : undefined
                   }
-                  className="h-11 rounded-lg border-territory-border bg-territory-surface text-[16px] shadow-none"
+                  className="h-12 rounded-xl border-territory-border bg-territory-surface text-[16px] shadow-none"
                   {...register("password")}
                 />
                 <InlineFieldError
@@ -477,7 +474,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={handleForgotPassword}
                   disabled={isBusy}
-                  className="ml-auto block min-h-8 rounded px-1 text-[12px] font-medium text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="ml-auto block min-h-8 rounded px-1 text-[13px] font-medium text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   Esqueci minha senha
                 </button>
@@ -495,7 +492,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isBusy || !turnstile.isReady}
-                className="flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun px-4 text-[15px] font-extrabold text-territory-sun-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun px-4 text-[15px] font-semibold text-territory-sun-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {pendingAction === "login" ? "Entrando…" : "Entrar"}
               </button>
@@ -503,7 +500,7 @@ export default function LoginPage() {
 
             {googleAuthAvailable ? (
               <>
-                <div className="my-4 flex items-center gap-3 text-[12px] text-territory-muted">
+                <div className="my-4 flex items-center gap-3 text-[13px] text-territory-muted">
                   <span className="h-px flex-1 bg-territory-border" />
                   <span>ou</span>
                   <span className="h-px flex-1 bg-territory-border" />
@@ -512,7 +509,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={handleGoogleLogin}
                   disabled={isBusy}
-                  className="flex h-11 w-full items-center justify-center gap-3 rounded-lg border border-territory-border bg-territory-surface text-[14px] font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
+                  className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-territory-border bg-territory-surface text-[14px] font-semibold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
                 >
                   <AuthConceptIcon name="google" />
                   {pendingAction === "google"
@@ -522,7 +519,7 @@ export default function LoginPage() {
               </>
             ) : null}
 
-            <p className="mt-4 text-center text-[12px] text-territory-ink">
+            <p className="mt-4 text-center text-[13px] text-territory-ink">
               Ainda não tem conta?{" "}
               <Link
                 to={buildSignupPath(redirectTo)}
@@ -546,10 +543,10 @@ export default function LoginPage() {
                 <AuthConceptIcon name="shield-filled" />
               </span>
               <div>
-                <p className="text-[11px] font-semibold text-territory-ink lg:hidden">
+                <p className="text-[13px] font-semibold text-territory-ink lg:hidden">
                   Verificação de segurança
                 </p>
-                <p className="text-[10.5px] leading-4 text-territory-muted">
+                <p className="text-[13px] leading-[18px] text-territory-muted">
                   <span className="lg:hidden">
                     Seus dados são protegidos e criptografados.
                   </span>
@@ -562,7 +559,7 @@ export default function LoginPage() {
 
             <nav
               aria-label="Links legais"
-              className="mt-3 hidden items-center justify-center gap-2 text-[11px] text-territory-brand lg:flex"
+              className="mt-3 hidden items-center justify-center gap-2 text-[13px] text-territory-brand lg:flex"
             >
               <Link
                 to={TERMS_OF_SERVICE_PATH}

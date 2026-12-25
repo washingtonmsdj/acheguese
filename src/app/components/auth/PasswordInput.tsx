@@ -79,7 +79,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
             ref={ref}
             id={id}
             type={visible ? "text" : "password"}
-            className={cn("h-11 pr-12", invalid && "border-destructive", className)}
+            className={cn("h-12 pr-12", invalid && "border-destructive", className)}
             onKeyUp={(event) => {
               detectCapsLock(event);
               onKeyUp?.(event);
@@ -112,7 +112,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
         </div>
 
         {showCapsLockHint && focused && capsLock ? (
-          <p role="status" aria-live="polite" className="text-xs font-medium text-territory-warning">
+          <p role="status" aria-live="polite" className="text-[13px] font-medium text-territory-warning">
             Caps Lock ativado
           </p>
         ) : null}
@@ -132,7 +132,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
                 ))}
               </div>
               {strength.label ? (
-                <span className="text-[0.7rem] font-medium text-territory-muted">
+                <span className="text-[13px] font-medium text-territory-muted">
                   {strength.label}
                 </span>
               ) : null}
@@ -143,7 +143,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
                   <li
                     key={requirement.id}
                     className={cn(
-                      "text-xs",
+                      "text-[13px]",
                       requirement.satisfied ? "text-territory-success" : "text-territory-muted",
                     )}
                   >

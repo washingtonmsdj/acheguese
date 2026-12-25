@@ -40,50 +40,53 @@ export default function ConsentPreferencesDialog({
 }: ConsentPreferencesDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="community-scope max-w-lg font-sans">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5" />
             Preferências de privacidade
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-left">
             Personalize como seus dados são utilizados.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-6 py-4">
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
               <Label className="font-medium">Cookies necessários</Label>
             </div>
-            <Switch checked disabled />
+            <Switch checked disabled aria-label="Cookies necessários" />
           </div>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
               <Label className="font-medium">Analytics e métricas</Label>
             </div>
             <Switch
+              aria-label="Analytics e métricas"
               checked={preferences.analytics}
               onCheckedChange={(analytics) =>
                 onPreferencesChange({ ...preferences, analytics })
               }
             />
           </div>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
               <Label className="font-medium">Marketing</Label>
             </div>
             <Switch
+              aria-label="Marketing"
               checked={preferences.marketing}
               onCheckedChange={(marketing) =>
                 onPreferencesChange({ ...preferences, marketing })
               }
             />
           </div>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
               <Label className="font-medium">Geolocalização</Label>
             </div>
             <Switch
+              aria-label="Geolocalização"
               checked={preferences.geolocation}
               onCheckedChange={(geolocation) =>
                 onPreferencesChange({ ...preferences, geolocation })

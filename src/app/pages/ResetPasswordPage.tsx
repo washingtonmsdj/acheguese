@@ -11,6 +11,7 @@ import {
 
 import { AuthBrandHeader } from "@/app/components/auth/AuthBrandHeader";
 import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
+import { AuthHill } from "@/app/components/auth/AuthHill";
 import { AuthFooter } from "@/app/components/auth/AuthFooter";
 import { AuthTurnstileGate } from "@/app/components/auth/AuthTurnstileGate";
 import { PasswordInput } from "@/app/components/auth/PasswordInput";
@@ -277,7 +278,7 @@ export default function ResetPasswordPage() {
         />
       </Helmet>
 
-      <div className="auth-concept-canvas min-h-[100dvh]">
+      <div className="auth-concept-canvas community-scope community-subject min-h-[100dvh]">
         <AuthBrandHeader
           secondaryHref={AUTH_PATHS.login}
           secondaryLabel="Entrar"
@@ -288,23 +289,19 @@ export default function ResetPasswordPage() {
           className="mx-auto w-full max-w-[430px] px-6 pb-5 pt-3 focus:outline-none lg:grid lg:max-w-[1180px] lg:grid-cols-[minmax(0,1fr)_430px] lg:items-center lg:gap-16 lg:px-10 lg:pb-10 lg:pt-8"
         >
           <section className="hidden lg:block" aria-label="Recuperar acesso">
-            <h1 className="font-heading text-[46px] font-extrabold leading-[.94] tracking-[-0.05em] text-territory-brand">
+            <h1 className="font-heading text-[46px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
               Vamos ajudar<br />você a voltar.
             </h1>
             <p className="mt-4 max-w-[350px] text-[17px] leading-6 text-territory-ink">
               Use o e-mail cadastrado, mesmo que entre com @usuário.
             </p>
-            <img
-              src="/auth/recovery-hero.webp"
-              alt="Ilustração de um território e placas de orientação"
-              className="mt-5 w-full max-w-[390px] object-cover"
-            />
+            <AuthHill className="mt-8 w-full max-w-[460px]" />
           </section>
 
-          <section className="w-full lg:rounded-xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-7 lg:shadow-md">
+          <section className="w-full lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-8">
             {view === "request" ? (
               <div>
-                <h1 className="font-heading text-[31px] font-extrabold leading-[1.05] tracking-[-0.045em] text-territory-ink lg:text-[24px]">
+                <h1 className="font-heading text-[31px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink lg:text-[24px]">
                   <span className="lg:hidden">
                     Vamos recuperar<br />seu acesso.
                   </span>
@@ -335,9 +332,9 @@ export default function ResetPasswordPage() {
                         void sendRecovery();
                       }
                     }}
-                    className="h-11 rounded-lg border-territory-border bg-territory-surface px-3 text-[16px] shadow-none"
+                    className="h-12 rounded-xl border-territory-border bg-territory-surface px-3 text-[16px] shadow-none"
                   />
-                  <p className="text-[11px] leading-4 text-territory-muted lg:hidden">
+                  <p className="text-[13px] leading-[18px] text-territory-muted lg:hidden">
                     A recuperação é feita por e-mail, mesmo quando você entra com
                     @usuário.
                   </p>
@@ -349,10 +346,10 @@ export default function ResetPasswordPage() {
                   <div className="mt-4 flex items-start gap-3 rounded-xl bg-territory-raised px-4 py-3 lg:hidden">
                     <AuthConceptIcon name="shield" className="text-territory-brand" />
                     <div>
-                      <p className="text-[12px] font-semibold text-territory-ink">
+                      <p className="text-[13px] font-semibold text-territory-ink">
                         Verificação de segurança
                       </p>
-                      <p className="text-[11px] text-territory-muted">
+                      <p className="text-[13px] text-territory-muted">
                         Conclua quando solicitada.
                       </p>
                     </div>
@@ -367,7 +364,7 @@ export default function ResetPasswordPage() {
                     resendCooldown > 0 ||
                     !requestTurnstile.isReady
                   }
-                  className="mt-5 flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {sending
                     ? "Enviando…"
@@ -376,7 +373,7 @@ export default function ResetPasswordPage() {
                       : "Enviar link de recuperação"}
                 </button>
 
-                <p className="mt-4 hidden text-center text-[11px] leading-4 text-territory-muted lg:block">
+                <p className="mt-4 hidden text-center text-[13px] leading-[18px] text-territory-muted lg:block">
                   Se houver uma conta associada, enviaremos as instruções.
                 </p>
 
@@ -390,7 +387,7 @@ export default function ResetPasswordPage() {
 
                 <div className="mt-6 flex items-start gap-3 rounded-xl bg-territory-raised px-4 py-3 lg:hidden">
                   <AuthConceptIcon name="help" className="text-territory-brand" />
-                  <p className="text-[11px] leading-5 text-territory-muted">
+                  <p className="text-[13px] leading-5 text-territory-muted">
                     Não consegue acessar esse e-mail?<br />
                     <Link
                       to={SUPPORT_PATH}
@@ -402,7 +399,7 @@ export default function ResetPasswordPage() {
                 </div>
 
                 <div className="my-5 hidden h-px bg-territory-border lg:block" />
-                <div className="hidden space-y-2 text-center text-[12px] text-territory-brand lg:block">
+                <div className="hidden space-y-2 text-center text-[13px] text-territory-brand lg:block">
                   <button
                     type="button"
                     onClick={() => navigate(AUTH_PATHS.login)}
@@ -429,7 +426,7 @@ export default function ResetPasswordPage() {
                     <AuthConceptIcon name="mail" />
                   </span>
                 </div>
-                <h1 className="mt-4 font-heading text-[28px] font-extrabold leading-[1.05] tracking-[-0.04em] text-territory-ink">
+                <h1 className="mt-4 font-heading text-[28px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
                   Confira sua caixa<br />de entrada
                 </h1>
                 <p className="mx-auto mt-3 max-w-[310px] text-[13px] leading-5 text-territory-muted">
@@ -438,12 +435,12 @@ export default function ResetPasswordPage() {
                 </p>
 
                 <div className="mt-5 rounded-xl bg-territory-raised p-3 text-left">
-                  <p className="text-[11px] text-territory-muted">E-mail informado</p>
+                  <p className="text-[13px] text-territory-muted">E-mail informado</p>
                   <p className="mt-0.5 break-all text-[14px] font-medium text-territory-ink">
                     {email}
                   </p>
                 </div>
-                <div className="mt-3 flex items-center gap-3 rounded-xl bg-info/10 p-3 text-left text-[11px] text-territory-muted">
+                <div className="mt-3 flex items-center gap-3 rounded-xl bg-info/10 p-3 text-left text-[13px] text-territory-muted">
                   <AuthConceptIcon name="info" className="text-info" />
                   <span>Confira também o spam.</span>
                 </div>
@@ -460,7 +457,7 @@ export default function ResetPasswordPage() {
                     resendCooldown > 0 ||
                     !requestTurnstile.isReady
                   }
-                  className="mt-5 h-11 w-full rounded-lg border border-territory-border bg-territory-surface text-[14px] font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
+                  className="mt-5 h-12 w-full rounded-xl border border-territory-border bg-territory-surface text-[14px] font-semibold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
                 >
                   {sending
                     ? "Enviando…"
@@ -468,7 +465,7 @@ export default function ResetPasswordPage() {
                       ? `Reenviar em ${resendCooldown}s`
                       : "Reenviar link"}
                 </button>
-                <p className="mt-2 text-[10.5px] text-territory-muted">
+                <p className="mt-2 text-[13px] text-territory-muted">
                   O reenvio pode exigir uma breve espera.
                 </p>
 
@@ -497,7 +494,7 @@ export default function ResetPasswordPage() {
             {view === "checking" ? (
               <div role="status" className="py-16 text-center">
                 <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-2 border-territory-border border-t-territory-brand" />
-                <h1 className="font-heading text-xl font-bold text-territory-ink">
+                <h1 className="font-heading text-xl font-semibold text-territory-ink">
                   Validando seu link…
                 </h1>
                 <p className="mt-2 text-sm text-territory-muted">
@@ -508,7 +505,7 @@ export default function ResetPasswordPage() {
 
             {view === "reset" ? (
               <form onSubmit={saveNewPassword} noValidate>
-                <h1 className="font-heading text-[25px] font-extrabold leading-tight tracking-[-0.035em] text-territory-ink">
+                <h1 className="font-heading text-[25px] font-semibold leading-tight tracking-[-0.02em] text-territory-ink">
                   Escolha uma nova senha
                 </h1>
                 <div className="mt-3 space-y-1.5">
@@ -522,7 +519,7 @@ export default function ResetPasswordPage() {
                     id="new-password"
                     autoComplete="new-password"
                     invalid={Boolean(form.formState.errors.newPassword)}
-                    className="h-11 rounded-lg border-territory-border bg-territory-surface shadow-none"
+                    className="h-12 rounded-xl border-territory-border bg-territory-surface shadow-none"
                     aria-describedby={
                       form.formState.errors.newPassword
                         ? "new-password-error"
@@ -546,7 +543,7 @@ export default function ResetPasswordPage() {
                     id="confirm-new-password"
                     autoComplete="new-password"
                     invalid={Boolean(form.formState.errors.confirmNewPassword)}
-                    className="h-11 rounded-lg border-territory-border bg-territory-surface shadow-none"
+                    className="h-12 rounded-xl border-territory-border bg-territory-surface shadow-none"
                     aria-describedby={
                       form.formState.errors.confirmNewPassword
                         ? "confirm-password-error"
@@ -560,14 +557,14 @@ export default function ResetPasswordPage() {
                   />
                 </div>
 
-                <p className="mt-3 text-[12px] font-semibold text-territory-ink">
+                <p className="mt-3 text-[13px] font-semibold text-territory-ink">
                   Sua senha deve conter:
                 </p>
                 <ul className="mt-2 space-y-1">
                   {requirements.map((requirement) => (
                     <li
                       key={requirement.id}
-                      className={`flex items-center gap-2 text-[11px] ${
+                      className={`flex items-center gap-2 text-[13px] ${
                         requirement.satisfied
                           ? "text-success"
                           : "text-territory-muted"
@@ -583,7 +580,7 @@ export default function ResetPasswordPage() {
                   ))}
                 </ul>
 
-                <div className="mt-4 flex items-start gap-3 rounded-xl bg-territory-raised px-4 py-3 text-[11px] leading-4 text-territory-muted">
+                <div className="mt-4 flex items-start gap-3 rounded-xl bg-territory-raised px-4 py-3 text-[13px] leading-[18px] text-territory-muted">
                   <AuthConceptIcon name="lightbulb" className="text-territory-brand" />
                   <span>
                     Use uma senha que você não utiliza em outros serviços.
@@ -593,7 +590,7 @@ export default function ResetPasswordPage() {
                 <button
                   type="submit"
                   disabled={form.formState.isSubmitting}
-                  className="mt-4 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {form.formState.isSubmitting
                     ? "Salvando…"
@@ -602,7 +599,7 @@ export default function ResetPasswordPage() {
 
                 <nav
                   aria-label="Links legais"
-                  className="mt-4 text-center text-[10.5px] leading-4 text-territory-muted"
+                  className="mt-4 text-center text-[13px] leading-[18px] text-territory-muted"
                 >
                   <span
                     aria-hidden="true"
@@ -632,11 +629,11 @@ export default function ResetPasswordPage() {
                     <AuthConceptIcon name="warning" />
                   </span>
                   <div>
-                    <p className="text-[11px] text-territory-muted">Senha atualizada</p>
-                    <h1 className="mt-1 font-heading text-[18px] font-extrabold text-territory-ink">
+                    <p className="text-[13px] text-territory-muted">Senha atualizada</p>
+                    <h1 className="mt-1 font-heading text-[18px] font-semibold text-territory-ink">
                       Falta encerrar a sessão temporária.
                     </h1>
-                    <p className="mt-2 text-[12px] leading-5 text-territory-muted">
+                    <p className="mt-2 text-[13px] leading-5 text-territory-muted">
                       Sua nova senha já foi salva. Por segurança, não repita a troca de senha: tente apenas encerrar esta sessão de recuperação.
                     </p>
                   </div>
@@ -645,7 +642,7 @@ export default function ResetPasswordPage() {
                   type="button"
                   onClick={() => void retryRecoverySessionDisposal()}
                   disabled={disposingRecoverySession}
-                  className="mt-4 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {disposingRecoverySession
                     ? "Encerrando sessão…"
@@ -653,7 +650,7 @@ export default function ResetPasswordPage() {
                 </button>
                 <Link
                   to={SUPPORT_PATH}
-                  className="mx-auto mt-3 flex min-h-9 w-fit items-center gap-2 rounded px-2 text-[11px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                  className="mx-auto mt-3 flex min-h-9 w-fit items-center gap-2 rounded px-2 text-[13px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
                 >
                   <AuthConceptIcon name="help" />
                   Preciso de ajuda
@@ -668,11 +665,11 @@ export default function ResetPasswordPage() {
                     <AuthConceptIcon name="warning" />
                   </span>
                   <div>
-                    <p className="text-[11px] text-territory-muted">Senha atualizada</p>
-                    <h1 className="mt-1 font-heading text-[18px] font-extrabold text-territory-ink">
+                    <p className="text-[13px] text-territory-muted">Senha atualizada</p>
+                    <h1 className="mt-1 font-heading text-[18px] font-semibold text-territory-ink">
                       Outras sessões podem continuar abertas.
                     </h1>
-                    <p className="mt-2 text-[12px] leading-5 text-territory-muted">
+                    <p className="mt-2 text-[13px] leading-5 text-territory-muted">
                       Sua nova senha já foi salva, mas não conseguimos encerrar as sessões de outros dispositivos. Não repita a troca de senha: entre com a nova senha e use &apos;encerrar outras sessões&apos; em Conta &gt; Segurança.
                     </p>
                   </div>
@@ -684,13 +681,13 @@ export default function ResetPasswordPage() {
                       replace: true,
                     })
                   }
-                  className="mt-4 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Ir para entrar
                 </button>
                 <Link
                   to={SUPPORT_PATH}
-                  className="mx-auto mt-3 flex min-h-9 w-fit items-center gap-2 rounded px-2 text-[11px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                  className="mx-auto mt-3 flex min-h-9 w-fit items-center gap-2 rounded px-2 text-[13px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
                 >
                   <AuthConceptIcon name="help" />
                   Preciso de ajuda
@@ -705,11 +702,11 @@ export default function ResetPasswordPage() {
                     <AuthConceptIcon name="check" />
                   </span>
                   <div>
-                    <p className="text-[11px] text-territory-muted">Após salvar</p>
-                    <h1 className="mt-2 font-heading text-[18px] font-extrabold text-territory-ink">
+                    <p className="text-[13px] text-territory-muted">Após salvar</p>
+                    <h1 className="mt-2 font-heading text-[18px] font-semibold text-territory-ink">
                       Senha atualizada.
                     </h1>
-                    <p className="text-[12px] text-territory-muted">
+                    <p className="text-[13px] text-territory-muted">
                       Entre com a nova senha.
                     </p>
                   </div>
@@ -721,7 +718,7 @@ export default function ResetPasswordPage() {
                       replace: true,
                     })
                   }
-                  className="mt-4 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-bold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Ir para entrar
                 </button>
@@ -735,7 +732,7 @@ export default function ResetPasswordPage() {
                     <AuthConceptIcon name="warning" />
                   </span>
                 </div>
-                <h1 className="mt-5 font-heading text-[27px] font-extrabold leading-[1.06] tracking-[-0.04em] text-territory-ink">
+                <h1 className="mt-5 font-heading text-[27px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
                   Este link não está<br />mais disponível.
                 </h1>
                 <p className="mt-3 text-[13px] leading-5 text-territory-muted">
@@ -756,7 +753,7 @@ export default function ResetPasswordPage() {
                     autoComplete="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="h-11 rounded-lg border-territory-border bg-territory-surface shadow-none"
+                    className="h-12 rounded-xl border-territory-border bg-territory-surface shadow-none"
                   />
                 </div>
                 {requestTurnstile.enabled ? (
@@ -770,7 +767,7 @@ export default function ResetPasswordPage() {
                     resendCooldown > 0 ||
                     !requestTurnstile.isReady
                   }
-                  className="mt-4 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {sending
                     ? "Enviando…"
@@ -785,7 +782,7 @@ export default function ResetPasswordPage() {
                 >
                   Voltar para entrar
                 </button>
-                <div className="mt-6 flex items-start gap-3 rounded-xl bg-info/10 p-4 text-left text-[11px] leading-5 text-territory-muted">
+                <div className="mt-6 flex items-start gap-3 rounded-xl bg-info/10 p-4 text-left text-[13px] leading-5 text-territory-muted">
                   <AuthConceptIcon name="info" className="text-info" />
                   <p>
                     Sua senha não foi alterada por este link.

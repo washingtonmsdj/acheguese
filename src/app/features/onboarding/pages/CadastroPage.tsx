@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 
 import { AuthBrandHeader } from "@/app/components/auth/AuthBrandHeader";
 import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
+import { AuthHill } from "@/app/components/auth/AuthHill";
 import { AuthFooter } from "@/app/components/auth/AuthFooter";
 import { AuthTurnstileGate } from "@/app/components/auth/AuthTurnstileGate";
 import { PasswordInput } from "@/app/components/auth/PasswordInput";
@@ -170,7 +171,7 @@ export default function CadastroPage() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
-      <div className="auth-concept-canvas flex min-h-[100dvh] flex-col">
+      <div className="auth-concept-canvas community-scope community-subject flex min-h-[100dvh] flex-col">
         <AuthBrandHeader secondaryHref={buildLoginPath(redirectTo)} secondaryLabel="Entrar" />
 
         <main
@@ -180,29 +181,22 @@ export default function CadastroPage() {
         >
           <section className="hidden lg:block" aria-label="Sobre o cadastro">
             <div className="max-w-[430px]">
-              <h1 className="font-heading text-[46px] font-extrabold leading-[.94] tracking-[-0.05em] text-territory-brand">
+              <h1 className="font-heading text-[46px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
                 Comece<br />por você.
               </h1>
               <p className="mt-4 max-w-[360px] text-[17px] leading-6 text-territory-ink">
                 Seu perfil pessoal é o primeiro. Outros perfis podem ser criados depois.
               </p>
-              <img
-                src="/auth/signup-hero.webp"
-                alt="Ilustração de uma moradora usando o Achegue-se em seu território"
-                className="mt-5 w-full max-w-[390px] object-cover"
-              />
-              <div className="mt-3 max-w-[360px] -rotate-1">
-                <p className="font-heading text-base font-semibold italic text-territory-brand">
-                  Pode participar mesmo morando fora do Complexo.
-                </p>
-                <span aria-hidden="true" className="mt-1 block h-[3px] w-12 rotate-[-4deg] rounded-full bg-territory-sun" />
-              </div>
+              <AuthHill className="mt-8 w-full max-w-[460px]" />
+              <p className="mt-4 max-w-[360px] text-[15px] leading-6 text-territory-muted">
+                Pode participar mesmo morando fora do Complexo.
+              </p>
             </div>
           </section>
 
-          <section className="w-full lg:rounded-xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-7 lg:shadow-md">
+          <section className="w-full lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-8">
             <div className="lg:hidden">
-              <h1 className="max-w-[284px] font-heading text-[31px] font-extrabold leading-[1.04] tracking-[-0.045em] text-territory-brand">
+              <h1 className="max-w-[284px] font-heading text-[31px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
                 Comece pelo seu perfil pessoal.
               </h1>
               <p className="mt-1.5 max-w-[330px] text-[15px] leading-[21px] text-territory-ink">
@@ -210,7 +204,7 @@ export default function CadastroPage() {
               </p>
             </div>
 
-            <h2 className="hidden font-heading text-[24px] font-extrabold tracking-[-0.035em] text-territory-ink lg:block">
+            <h2 className="hidden font-heading text-[24px] font-semibold tracking-[-0.02em] text-territory-ink lg:block">
               Criar minha conta
             </h2>
 
@@ -220,8 +214,8 @@ export default function CadastroPage() {
                   <AuthConceptIcon name="store" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] text-territory-muted">Após concluir o acesso, você volta para</p>
-                  <p className="text-[13px] font-bold leading-snug text-territory-ink">{returnContext.label}</p>
+                  <p className="text-[13px] text-territory-muted">Após concluir o acesso, você volta para</p>
+                  <p className="text-[13px] font-semibold leading-snug text-territory-ink">{returnContext.label}</p>
                 </div>
               </div>
             ) : null}
@@ -232,12 +226,12 @@ export default function CadastroPage() {
                   type="button"
                   onClick={() => void handleGoogleSignup()}
                   disabled={authBusy}
-                  className="mt-4 flex h-11 w-full items-center justify-center gap-3 rounded-lg border border-territory-border bg-territory-surface text-[14px] font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
+                  className="mt-4 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-territory-border bg-territory-surface text-[14px] font-semibold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
                 >
                   <AuthConceptIcon name="google" />
                   {googleLoading ? "Abrindo Google…" : "Continuar com Google"}
                 </button>
-                <div className="my-4 flex items-center gap-3 text-[12px] text-territory-muted">
+                <div className="my-4 flex items-center gap-3 text-[13px] text-territory-muted">
                   <span className="h-px flex-1 bg-territory-border" />
                   <span>ou crie com e-mail</span>
                   <span className="h-px flex-1 bg-territory-border" />
@@ -274,12 +268,12 @@ export default function CadastroPage() {
                           autoComplete="name"
                           disabled={authBusy}
                           className={cn(
-                            "h-11 rounded-lg border-territory-border bg-territory-surface px-3 text-[16px] shadow-none",
+                            "h-12 rounded-xl border-territory-border bg-territory-surface px-3 text-[16px] shadow-none",
                             fieldState.error && "border-destructive",
                           )}
                         />
                       </FormControl>
-                      <FormMessage className="text-xs" />
+                      <FormMessage className="text-[13px]" />
                     </FormItem>
                   )}
                 />
@@ -313,7 +307,7 @@ export default function CadastroPage() {
                               }
                             }}
                             className={cn(
-                              "h-11 rounded-lg border-territory-border bg-territory-surface pl-8 pr-3 text-[16px] shadow-none",
+                              "h-12 rounded-xl border-territory-border bg-territory-surface pl-8 pr-3 text-[16px] shadow-none",
                               fieldState.error && "border-destructive",
                               usernameAvailability.result?.identifier === username &&
                                 usernameAvailability.result.status === "available" &&
@@ -322,7 +316,7 @@ export default function CadastroPage() {
                           />
                         </FormControl>
                       </div>
-                      <div id="cadastro-username-status" aria-live="polite" className="min-h-4 text-[11.5px] leading-4">
+                      <div id="cadastro-username-status" aria-live="polite" className="min-h-4 text-[13px] leading-[18px]">
                         {usernameAvailability.isChecking ? (
                           <span className="text-territory-muted">Verificando disponibilidade…</span>
                         ) : usernameAvailability.result?.identifier === username && usernameAvailability.result.status === "available" ? (
@@ -354,7 +348,7 @@ export default function CadastroPage() {
                           </span>
                         )}
                       </div>
-                      <FormMessage className="text-xs" />
+                      <FormMessage className="text-[13px]" />
                     </FormItem>
                   )}
                 />
@@ -374,12 +368,12 @@ export default function CadastroPage() {
                           spellCheck={false}
                           disabled={authBusy}
                           className={cn(
-                            "h-11 rounded-lg border-territory-border bg-territory-surface px-3 text-[16px] shadow-none",
+                            "h-12 rounded-xl border-territory-border bg-territory-surface px-3 text-[16px] shadow-none",
                             fieldState.error && "border-destructive",
                           )}
                         />
                       </FormControl>
-                      <FormMessage className="text-xs" />
+                      <FormMessage className="text-[13px]" />
                     </FormItem>
                   )}
                 />
@@ -398,14 +392,14 @@ export default function CadastroPage() {
                           invalid={Boolean(fieldState.error)}
                           strengthValue={password}
                           showStrength={false}
-                          className="h-11 rounded-lg border-territory-border bg-territory-surface text-[16px] shadow-none"
+                          className="h-12 rounded-xl border-territory-border bg-territory-surface text-[16px] shadow-none"
                         />
                       </FormControl>
-                      <p className="text-[11.5px] leading-4 text-territory-muted">
+                      <p className="text-[13px] leading-[18px] text-territory-muted">
                         <span className="lg:hidden">{MOBILE_PASSWORD_HINT}</span>
                         <span className="hidden lg:inline">{DESKTOP_PASSWORD_HINT}</span>
                       </p>
-                      <FormMessage className="text-xs" />
+                      <FormMessage className="text-[13px]" />
                     </FormItem>
                   )}
                 />
@@ -423,7 +417,7 @@ export default function CadastroPage() {
                             onCheckedChange={(checked) => field.onChange(checked === true)}
                             disabled={authBusy}
                             aria-invalid={Boolean(fieldState.error)}
-                            className="mt-0.5 h-5 w-5 rounded-[3px] border-territory-brand"
+                            className="mt-0.5 h-5 min-h-0 w-5 min-w-0 rounded-[5px] border-territory-brand"
                           />
                         </FormControl>
                         <Label
@@ -436,13 +430,13 @@ export default function CadastroPage() {
                           <Link className="text-territory-brand underline underline-offset-2" to={COMMUNITY_GUIDELINES_PATH} target="_blank" rel="noreferrer">Diretrizes da comunidade</Link>.
                         </Label>
                       </div>
-                      <FormMessage className="pl-8 text-xs" />
+                      <FormMessage className="pl-8 text-[13px]" />
                     </FormItem>
                   )}
                 />
 
                 <details className="group rounded-xl bg-territory-raised text-territory-ink lg:hidden">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-3 py-2 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-3 py-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
                     <AuthConceptIcon name="info" />
                     <span className="flex-1">Como usamos seus dados</span>
                     <AuthConceptIcon
@@ -450,7 +444,7 @@ export default function CadastroPage() {
                       className="h-4 w-4 transition-transform group-open:rotate-90"
                     />
                   </summary>
-                  <p className="px-3 pb-3 pl-11 text-[11px] leading-4 text-territory-muted">
+                  <p className="px-3 pb-3 pl-11 text-[13px] leading-[18px] text-territory-muted">
                     Usamos os dados necessários para criar sua identidade, proteger o acesso e operar sua conta. Cidade e bairro podem ser informados depois.
                   </p>
                 </details>
@@ -459,7 +453,7 @@ export default function CadastroPage() {
                   to={PRIVACY_POLICY_PATH}
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden min-h-8 items-center text-[12px] font-medium text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 lg:inline-flex"
+                  className="hidden min-h-8 items-center text-[13px] font-medium text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 lg:inline-flex"
                 >
                   Como usamos seus dados
                 </Link>
@@ -482,12 +476,12 @@ export default function CadastroPage() {
                 <button
                   type="submit"
                   disabled={!canSubmit}
-                  className="mt-1 flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun px-4 text-[15px] font-extrabold text-territory-sun-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="mt-1 flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun px-4 text-[15px] font-semibold text-territory-sun-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   {loading ? "Criando conta…" : "Criar minha conta"}
                 </button>
 
-                <p className="text-center text-[11.5px] text-territory-muted">
+                <p className="text-center text-[13px] text-territory-muted">
                   <span className="lg:hidden">Você pode se cadastrar de qualquer lugar.</span>
                   <span className="hidden lg:inline">
                     Já tem conta?{" "}

@@ -241,7 +241,7 @@ export default function AceiteTermosPage() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
-      <div className="auth-concept-canvas min-h-[100dvh]">
+      <div className="auth-concept-canvas community-scope community-subject min-h-[100dvh]">
         <AuthBrandHeader
           secondaryHref={AUTH_PATHS.login}
           secondaryLabel="Entrar"
@@ -254,10 +254,10 @@ export default function AceiteTermosPage() {
         >
           <section className="hidden lg:block" aria-label="Participação e confiança">
             <div className="max-w-[510px]">
-              <p className="text-[12px] font-bold uppercase tracking-[0.17em] text-territory-brand">
+              <p className="text-[13px] font-semibold text-territory-brand">
                 Conta e comunidade
               </p>
-              <h1 className="mt-3 max-w-[470px] font-heading text-[46px] font-extrabold leading-[.95] tracking-[-0.05em] text-territory-brand">
+              <h1 className="mt-3 max-w-[470px] font-heading text-[46px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
                 Entre sabendo<br />como cuidamos<br />desse espaço.
               </h1>
               <p className="mt-5 max-w-[430px] text-[17px] leading-6 text-territory-ink">
@@ -270,8 +270,8 @@ export default function AceiteTermosPage() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand">
                     <AuthConceptIcon name="shield" />
                   </span>
-                  <p className="mt-3 text-[13px] font-bold text-territory-ink">Regras transparentes</p>
-                  <p className="mt-1 text-[12px] leading-5 text-territory-muted">
+                  <p className="mt-3 text-[13px] font-semibold text-territory-ink">Regras transparentes</p>
+                  <p className="mt-1 text-[13px] leading-5 text-territory-muted">
                     Termos e diretrizes ficam disponíveis antes do aceite.
                   </p>
                 </div>
@@ -279,8 +279,8 @@ export default function AceiteTermosPage() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand">
                     <AuthConceptIcon name="users" />
                   </span>
-                  <p className="mt-3 text-[13px] font-bold text-territory-ink">Convivência responsável</p>
-                  <p className="mt-1 text-[12px] leading-5 text-territory-muted">
+                  <p className="mt-3 text-[13px] font-semibold text-territory-ink">Convivência responsável</p>
+                  <p className="mt-1 text-[13px] leading-5 text-territory-muted">
                     As Diretrizes da Comunidade fazem parte da experiência real
                     do produto.
                   </p>
@@ -289,16 +289,16 @@ export default function AceiteTermosPage() {
             </div>
           </section>
 
-          <section className="w-full lg:rounded-xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-7 lg:shadow-md">
+          <section className="w-full lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-8">
             <div className="flex items-start gap-3 lg:block">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand lg:hidden">
                 <AuthConceptIcon name="shield" />
               </span>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-territory-brand lg:hidden">
+                <p className="text-[13px] font-semibold text-territory-brand lg:hidden">
                   Conta e comunidade
                 </p>
-                <h1 className="mt-1 font-heading text-[27px] font-extrabold leading-tight tracking-[-0.04em] text-territory-ink lg:mt-0 lg:text-[24px]">
+                <h1 className="mt-1 font-heading text-[27px] font-semibold leading-tight tracking-[-0.02em] text-territory-ink lg:mt-0 lg:text-[24px]">
                   Antes de continuar
                 </h1>
                 <p className="mt-2 text-[13px] leading-5 text-territory-muted">
@@ -310,7 +310,7 @@ export default function AceiteTermosPage() {
 
             <div className="mt-5 flex items-start gap-3 rounded-xl bg-territory-raised px-4 py-3 text-territory-muted">
               <AuthConceptIcon name="info" className="mt-0.5 text-territory-brand" />
-              <p className="text-[11.5px] leading-5">
+              <p className="text-[13px] leading-5">
                 Entrar com Google não pula esta etapa. O aceite é registrado na
                 sua conta e pode ser consultado depois.
               </p>
@@ -322,10 +322,10 @@ export default function AceiteTermosPage() {
                   <AuthConceptIcon name={returnContextIcon} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10.5px] text-territory-muted">
+                  <p className="text-[13px] text-territory-muted">
                     Depois dos termos, você volta para
                   </p>
-                  <p className="truncate text-[12.5px] font-bold text-territory-ink">
+                  <p className="truncate text-[12.5px] font-semibold text-territory-ink">
                     {returnContext.label}
                   </p>
                 </div>
@@ -348,10 +348,10 @@ export default function AceiteTermosPage() {
                   role="alert"
                   className="rounded-xl border border-warning/30 bg-warning/10 p-4"
                 >
-                  <p className="text-[13px] font-bold text-territory-ink">
+                  <p className="text-[13px] font-semibold text-territory-ink">
                     Não foi possível concluir a entrada com Google
                   </p>
-                  <p className="mt-1 text-[12px] leading-5 text-territory-muted">
+                  <p className="mt-1 text-[13px] leading-5 text-territory-muted">
                     O acesso foi cancelado ou interrompido antes de criar uma
                     sessão. Seu destino foi preservado para você tentar novamente.
                   </p>
@@ -359,7 +359,7 @@ export default function AceiteTermosPage() {
                 <Link
                   to={oauthRetryPath}
                   onClick={clearFailedOAuthJourney}
-                  className="flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   {journeyIntent === AUTH_JOURNEY_INTENTS.signup
                     ? "Voltar para criar conta"
@@ -371,14 +371,14 @@ export default function AceiteTermosPage() {
             {state === "signed-out" ? (
               <div className="mt-6 space-y-4">
                 <div className="rounded-xl border border-territory-border bg-territory-raised p-4">
-                  <p className="text-[13px] font-bold text-territory-ink">Sua sessão não está disponível</p>
-                  <p className="mt-1 text-[12px] leading-5 text-territory-muted">
+                  <p className="text-[13px] font-semibold text-territory-ink">Sua sessão não está disponível</p>
+                  <p className="mt-1 text-[13px] leading-5 text-territory-muted">
                     Entre novamente para que o aceite seja associado à conta correta.
                   </p>
                 </div>
                 <Link
                   to={loginPath}
-                  className="flex h-11 w-full items-center justify-center rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Voltar para entrar
                 </Link>
@@ -391,10 +391,10 @@ export default function AceiteTermosPage() {
                   role="alert"
                   className="rounded-xl border border-warning/30 bg-warning/10 p-4"
                 >
-                  <p className="text-[13px] font-bold text-territory-ink">
+                  <p className="text-[13px] font-semibold text-territory-ink">
                     Não foi possível verificar seus termos
                   </p>
-                  <p className="mt-1 text-[12px] leading-5 text-territory-muted">
+                  <p className="mt-1 text-[13px] leading-5 text-territory-muted">
                     Não vamos assumir se esta conta já aceitou uma versão anterior. Tente carregar novamente antes de continuar.
                   </p>
                 </div>
@@ -404,7 +404,7 @@ export default function AceiteTermosPage() {
                     setState("checking");
                     setConsentCheckAttempt((attempt) => attempt + 1);
                   }}
-                  className="h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Tentar verificar novamente
                 </button>
@@ -430,7 +430,7 @@ export default function AceiteTermosPage() {
                       Comunidade.
                     </Label>
                   </div>
-                  <p className="mt-3 pl-8 text-[11px] leading-4 text-territory-muted">
+                  <p className="mt-3 pl-8 text-[13px] leading-[18px] text-territory-muted">
                     Abra os{" "}
                     <Link
                       to={TERMS_OF_SERVICE_PATH}
@@ -457,11 +457,11 @@ export default function AceiteTermosPage() {
                   type="button"
                   disabled={!accepted || submitting}
                   onClick={() => void handleAccept()}
-                  className="h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   {submitting ? "Registrando…" : "Aceitar e continuar"}
                 </button>
-                <p className="text-center text-[10.5px] leading-4 text-territory-muted">
+                <p className="text-center text-[13px] leading-[18px] text-territory-muted">
                   Versão dos termos: {TERMS_OF_SERVICE_VERSION}
                 </p>
               </div>

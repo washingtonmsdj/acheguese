@@ -71,7 +71,7 @@ function ConceptSelect({
 }: ConceptSelectProps) {
   return (
     <div>
-      <label className="mb-1 block text-[11px] font-semibold text-territory-ink" htmlFor={id}>
+      <label className="mb-1 block text-[13px] font-semibold text-territory-ink" htmlFor={id}>
         {label}
       </label>
       <div className="relative">
@@ -315,27 +315,27 @@ export default function CadastroPrimeiroAcessoPage() {
           <title>Preparar perfil | Achegue-se</title>
           <meta name="robots" content="noindex, nofollow" />
         </Helmet>
-        <div className="auth-concept-canvas min-h-[100dvh]">
+        <div className="auth-concept-canvas community-scope community-subject min-h-[100dvh]">
           <AuthBrandHeader showBack={false} />
           <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[430px] px-6 pb-8 pt-6 focus:outline-none">
             <section className="rounded-2xl border border-territory-border bg-territory-surface p-5 shadow-md">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-warning/10 text-warning">
                 <AuthConceptIcon name="info" />
               </span>
-              <h1 className="mt-4 font-heading text-[25px] font-extrabold tracking-[-0.035em] text-territory-ink">Seu acesso foi confirmado.</h1>
+              <h1 className="mt-4 font-heading text-[25px] font-semibold tracking-[-0.02em] text-territory-ink">Seu acesso foi confirmado.</h1>
               <p className="mt-2 text-[13px] leading-5 text-territory-muted">
                 Ainda não conseguimos carregar seu perfil pessoal. Isso pode acontecer por alguns segundos logo após a criação da conta.
               </p>
               <button
                 type="button"
                 onClick={() => void loadProfile()}
-                className="mt-5 h-11 w-full rounded-lg bg-territory-sun text-[14px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="mt-5 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 Tentar carregar novamente
               </button>
               <Link
                 to={SUPPORT_PATH}
-                className="mx-auto mt-3 flex min-h-10 w-fit items-center gap-2 rounded px-2 text-[12px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                className="mx-auto mt-3 flex min-h-10 w-fit items-center gap-2 rounded px-2 text-[13px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
               >
                 <AuthConceptIcon name="help" />
                 Preciso de ajuda
@@ -366,7 +366,7 @@ export default function CadastroPrimeiroAcessoPage() {
         />
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <div className="auth-concept-canvas min-h-[100dvh]">
+      <div className="auth-concept-canvas community-scope community-subject min-h-[100dvh]">
         <AuthBrandHeader showBack={false} />
         <main
           id="main-content"
@@ -377,7 +377,7 @@ export default function CadastroPrimeiroAcessoPage() {
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10 text-success">
               <span style={{ transform: "scale(1.35)" }}><AuthConceptIcon name="check" /></span>
             </span>
-            <h1 className="mt-3 font-heading text-[28px] font-extrabold leading-tight tracking-[-0.04em] text-territory-brand lg:text-[34px]">
+            <h1 className="mt-3 font-heading text-[28px] font-semibold leading-tight tracking-[-0.02em] text-territory-ink lg:text-[34px]">
               Tudo pronto, {displayName.split(" ")[0]}.
             </h1>
             <p className="mt-1 text-[13px] text-territory-muted">Sua conta foi criada com sucesso.</p>
@@ -391,21 +391,21 @@ export default function CadastroPrimeiroAcessoPage() {
                     <AuthConceptIcon name="person" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-bold text-territory-ink">{displayName}</p>
-                    {username ? <p className="truncate text-[11px] text-territory-muted">{username}</p> : null}
-                    <p className="text-[11px] text-territory-muted">Perfil pessoal</p>
+                    <p className="truncate text-[13px] font-semibold text-territory-ink">{displayName}</p>
+                    {username ? <p className="truncate text-[13px] text-territory-muted">{username}</p> : null}
+                    <p className="text-[13px] text-territory-muted">Perfil pessoal</p>
                   </div>
                 </div>
 
                 {shouldOfferUsernameChoice && !editingUsername ? (
                   <div className="mt-3 rounded-lg bg-territory-raised px-3 py-2.5">
-                    <p className="text-[10.5px] leading-4 text-territory-muted">
+                    <p className="text-[13px] leading-[18px] text-territory-muted">
                       O identificador atual foi criado automaticamente. Você pode escolher um @usuário mais fácil de lembrar agora.
                     </p>
                     <button
                       type="button"
                       onClick={beginUsernameEdit}
-                      className="mt-1 min-h-8 rounded px-1 text-[11.5px] font-bold text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                      className="mt-1 min-h-8 rounded px-1 text-[13px] font-semibold text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
                     >
                       Escolher meu @usuário
                     </button>
@@ -414,7 +414,7 @@ export default function CadastroPrimeiroAcessoPage() {
 
                 {editingUsername ? (
                   <div className="mt-3 rounded-lg border border-territory-border bg-territory-canvas p-3">
-                    <label htmlFor="first-access-username" className="text-[11px] font-bold text-territory-ink">
+                    <label htmlFor="first-access-username" className="text-[13px] font-semibold text-territory-ink">
                       Seu @usuário
                     </label>
                     <div className="relative mt-1">
@@ -442,7 +442,7 @@ export default function CadastroPrimeiroAcessoPage() {
                         className="h-10 w-full rounded-md border border-territory-border bg-territory-surface pl-8 pr-3 text-[14px] text-territory-ink outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:bg-territory-raised"
                       />
                     </div>
-                    <div id="first-access-username-status" aria-live="polite" className="mt-1 min-h-4 text-[10.5px] leading-4">
+                    <div id="first-access-username-status" aria-live="polite" className="mt-1 min-h-4 text-[13px] leading-[18px]">
                       {usernameAvailability.isChecking ? (
                         <span className="text-territory-muted">Verificando disponibilidade…</span>
                       ) : availabilityMatchesDraft && usernameAvailability.result?.status === "available" ? (
@@ -463,7 +463,7 @@ export default function CadastroPrimeiroAcessoPage() {
                         type="button"
                         onClick={() => void saveUsername()}
                         disabled={savingUsername || usernameAvailability.isChecking || usernameDraft.length < 3}
-                        className="h-9 flex-1 rounded-lg bg-territory-sun px-3 text-[11px] font-bold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
+                        className="min-h-11 flex-1 rounded-xl bg-territory-sun px-3 text-[13px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
                       >
                         {savingUsername ? "Salvando…" : "Salvar @usuário"}
                       </button>
@@ -471,7 +471,7 @@ export default function CadastroPrimeiroAcessoPage() {
                         type="button"
                         onClick={cancelUsernameEdit}
                         disabled={savingUsername}
-                        className="h-9 rounded-lg border border-territory-border bg-territory-surface px-3 text-[11px] font-bold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
+                        className="h-9 rounded-lg border border-territory-border bg-territory-surface px-3 text-[13px] font-semibold text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55"
                       >
                         Agora não
                       </button>
@@ -487,21 +487,21 @@ export default function CadastroPrimeiroAcessoPage() {
                       <AuthConceptIcon name={returnIcon} />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[12px] font-bold text-territory-ink">{returnCardTitle}</p>
-                      <p className="text-[11px] leading-4 text-territory-muted">{returnCardDescription}</p>
+                      <p className="text-[13px] font-semibold text-territory-ink">{returnCardTitle}</p>
+                      <p className="text-[13px] leading-[18px] text-territory-muted">{returnCardDescription}</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => leaveFirstAccess(redirectTo)}
-                    className="mt-3 h-10 w-full rounded-lg bg-territory-sun px-3 text-[13px] font-extrabold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    className="mt-3 min-h-11 w-full rounded-xl bg-territory-sun px-3 text-[13px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   >
                     {returnButtonLabel}
                   </button>
                   <button
                     type="button"
                     onClick={() => leaveFirstAccess(redirectTo)}
-                    className="mx-auto mt-1 block min-h-9 rounded px-2 text-[11px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                    className="mx-auto mt-1 block min-h-9 rounded px-2 text-[13px] text-territory-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
                   >
                     Completar meu perfil depois
                   </button>
@@ -510,13 +510,13 @@ export default function CadastroPrimeiroAcessoPage() {
                 <Link
                   to="/"
                   onClick={() => completeFirstAccessJourney()}
-                  className="mt-3 flex h-10 items-center justify-center rounded-lg bg-territory-sun text-[12px] font-bold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+                  className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-territory-sun text-[13px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
                 >
                   Explorar o Achegue-se
                 </Link>
               )}
 
-              <Link to="/conta" onClick={() => completeFirstAccessJourney()} className="mt-3 flex min-h-11 items-center gap-3 rounded-xl bg-territory-raised px-3 text-[11px] font-medium text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
+              <Link to="/conta" onClick={() => completeFirstAccessJourney()} className="mt-3 flex min-h-11 items-center gap-3 rounded-xl bg-territory-raised px-3 text-[13px] font-medium text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
                 <AuthConceptIcon name="users" className="text-territory-brand" />
                 Outros perfis ficam em Meus perfis.
               </Link>
@@ -528,15 +528,15 @@ export default function CadastroPrimeiroAcessoPage() {
                   <AuthConceptIcon name="pin" />
                 </span>
                 <div className="flex-1">
-                  <p className="text-[12px] font-bold text-territory-ink">Seu vínculo com o território</p>
-                  <p className="mt-0.5 text-[11px] leading-4 text-territory-muted">
+                  <p className="text-[13px] font-semibold text-territory-ink">Seu vínculo com o território</p>
+                  <p className="mt-0.5 text-[13px] leading-[18px] text-territory-muted">
                     Conte pra gente sua cidade e bairro para ver conteúdos mais relevantes.
                   </p>
                 </div>
               </div>
 
               {territorySaved ? (
-                <div role="status" className="mt-3 rounded-lg bg-success/10 px-3 py-2 text-[11px] font-medium text-success">
+                <div role="status" className="mt-3 rounded-lg bg-success/10 px-3 py-2 text-[13px] font-medium text-success">
                   Cidade e bairro salvos. A localização pública continua oculta por padrão.
                 </div>
               ) : null}
@@ -577,21 +577,21 @@ export default function CadastroPrimeiroAcessoPage() {
                     disabled={!cityId || loadingNeighborhoods || saving}
                     onChange={setNeighborhoodId}
                   />
-                  <button type="button" onClick={() => void saveTerritory()} disabled={saving || !neighborhoodId} className="h-10 w-full rounded-lg bg-territory-sun text-[12px] font-bold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55">
+                  <button type="button" onClick={() => void saveTerritory()} disabled={saving || !neighborhoodId} className="min-h-11 w-full rounded-xl bg-territory-sun text-[13px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-55">
                     {saving ? "Salvando…" : "Salvar cidade e bairro"}
                   </button>
                 </div>
               ) : (
                 <div className="mt-3 space-y-2">
-                  <button type="button" onClick={() => setShowTerritoryForm(true)} className="h-10 w-full rounded-lg border border-territory-border bg-territory-surface text-[12px] font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
+                  <button type="button" onClick={() => setShowTerritoryForm(true)} className="h-10 w-full rounded-lg border border-territory-border bg-territory-surface text-[13px] font-semibold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
                     Informar cidade e bairro
                   </button>
-                  <button type="button" onClick={() => leaveFirstAccess(redirectTo)} className="h-10 w-full rounded-lg border border-territory-border bg-territory-surface text-[12px] font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
+                  <button type="button" onClick={() => leaveFirstAccess(redirectTo)} className="h-10 w-full rounded-lg border border-territory-border bg-territory-surface text-[13px] font-semibold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
                     Agora não
                   </button>
                 </div>
               )}
-              <p className="mt-2 text-[10.5px] leading-4 text-territory-muted">Você pode explorar o Achegue-se mesmo morando em outro lugar.</p>
+              <p className="mt-2 text-[13px] leading-[18px] text-territory-muted">Você pode explorar o Achegue-se mesmo morando em outro lugar.</p>
             </section>
           </div>
         </main>

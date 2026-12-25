@@ -356,8 +356,8 @@ function main(): void {
       'class="light" data-theme-storage-key="acheguese-theme"',
       '<script src="/theme-init.js" data-theme-bootstrap></script>',
       'family=Plus+Jakarta+Sans:wght@400;500;600;700;800',
-      '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#123E3D"',
-      '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1F1E"',
+      '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF"',
+      '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101319"',
     ],
     violations,
   );

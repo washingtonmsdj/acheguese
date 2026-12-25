@@ -21,7 +21,7 @@ export function AuthFooter() {
     >
       <nav
         aria-label="Links legais"
-        className="mx-auto flex w-full max-w-[430px] items-center justify-center gap-3 px-6 text-[11px]"
+        className="mx-auto flex w-full max-w-[430px] items-center justify-center gap-3 px-6 text-[13px]"
       >
         <Link to={TERMS_OF_SERVICE_PATH} className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
           Termos
