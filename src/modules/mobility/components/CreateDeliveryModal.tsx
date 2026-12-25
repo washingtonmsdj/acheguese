@@ -8,6 +8,11 @@
  *   e emitida pelo servidor no submit.
  */
 
+import { mobilityScopeProps } from "@/modules/mobility/components/identity";
+import {
+  useQuoteConfirmation,
+  type ConfirmQuote,
+} from "@/modules/mobility/hooks/useQuoteConfirmation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Dialog,
@@ -58,7 +63,10 @@ interface PickupPoint {
 interface CreateDeliveryModalProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  onSubmit?: (data: CreateDeliveryData) => Promise<{ success: boolean; error?: string }>;
+  onSubmit?: (
+    data: CreateDeliveryData,
+    confirmQuote?: ConfirmQuote,
+  ) => Promise<{ success: boolean; error?: string }>;
   defaultPickup?: PickupPoint;
   isSubmitting?: boolean;
   businessName?: string;
@@ -126,6 +134,7 @@ export function CreateDeliveryModal({
     [onOpenChange],
   );
   const submitDelivery = onSubmit ?? fallbackCreateDelivery;
+  const { confirmQuote, quoteDialog } = useQuoteConfirmation("entrega");
 
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
@@ -456,7 +465,7 @@ export function CreateDeliveryModal({
         paymentMethod,
       };
 
-      const result = await submitDelivery(data);
+      const result = await submitDelivery(data, confirmQuote);
       if (result.success) {
         setModalOpen(false);
         resetForm();
@@ -477,15 +486,21 @@ export function CreateDeliveryModal({
     !!dropoffLocationId;
 
   return (
+    <>
     <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        {...mobilityScopeProps(
+          "entrega",
+          "bottom-0 top-auto max-h-[92dvh] max-w-lg translate-y-0 overflow-y-auto rounded-t-3xl bg-card sm:bottom-auto sm:top-[50%] sm:translate-y-[-50%] sm:rounded-3xl",
+        )}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-primary" />
-            Solicitar Motoboy
+            Pedir entrega
           </DialogTitle>
           <DialogDescription>
-            O motoboy mais proximo sera acionado automaticamente apos a cotacao oficial do servidor.
+            Você vê o valor antes de pedir. Depois, avisamos os entregadores por perto.
           </DialogDescription>
         </DialogHeader>
 
@@ -695,7 +710,8 @@ export function CreateDeliveryModal({
           </div>
 
           <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
-            O valor nao e definido neste formulario. A cotacao comercial oficial e calculada e validada pelo servidor no momento da solicitacao.
+            Não enviamos dinheiro, remédio controlado, arma, bebida para menor nem
+            botijão ou combustível.
           </div>
 
           <div className="flex gap-3 pt-1">
@@ -712,15 +728,17 @@ export function CreateDeliveryModal({
               {busy ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Solicitando...
+                  Calculando...
                 </>
               ) : (
-                "Solicitar Motoboy"
+                "Ver o valor"
               )}
             </Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
+    {quoteDialog}
+    </>
   );
 }

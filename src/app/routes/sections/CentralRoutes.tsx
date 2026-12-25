@@ -8,6 +8,7 @@ import { getActiveMessagingProviderIds } from "@/app/config/messagingProviderSco
 import { getActiveTerritoryNavigationModeIds } from "@/app/config/territoryNavigationScope";
 
 import * as P from "../activeCentralLazyImports";
+import { renderCentralMobilityRoutes } from "./mobilityRouteSections";
 
 /**
  * Active MVP Central route tree.
@@ -117,6 +118,8 @@ export function CentralRoutes() {
               </Route>
             </>
           ) : null}
+
+          {renderCentralMobilityRoutes()}
 
           <Route path="*" element={<P.NotFound />} />
         </Route>

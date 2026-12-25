@@ -7,7 +7,6 @@
 export const PASSENGER_PAGE_LABELS = {
   // Header
   HEADER_TITLE: "Viagens",
-  BUTTON_NEW: "Nova",
   BUTTON_BACK: "Voltar",
 
   // Tabs
@@ -15,18 +14,12 @@ export const PASSENGER_PAGE_LABELS = {
   TAB_HISTORY: "Histórico",
   TAB_SECURITY: "SOS",
 
-  // Quick Actions
-  ACTION_REQUEST_RIDE_TITLE: "Solicitar Viagem",
-  ACTION_REQUEST_RIDE_SUBTITLE: "Carona segura",
-  ACTION_REQUEST_RIDE_ARIA: "Solicitar viagem",
-  ACTION_SEND_DELIVERY_TITLE: "Enviar Entrega",
-  ACTION_SEND_DELIVERY_SUBTITLE: "Docs, comida, compras",
-  ACTION_SEND_DELIVERY_ARIA: "Enviar entrega",
-
-  // Stats
-  STAT_TRIPS_LABEL: "Viagens",
-  STAT_COMPLETED_LABEL: "Concluídas",
-  STAT_RATING_LABEL: "Avaliação",
+  // Pedido
+  ORDER_TITLE: "Do que você precisa?",
+  ORDER_RIDE: "Corrida",
+  ORDER_RIDE_HINT: "De carro, com motorista verificado",
+  ORDER_DELIVERY: "Entrega",
+  ORDER_DELIVERY_HINT: "Alguém busca e leva para você",
 
   // Rating Alert
   RATING_ALERT_TITLE: "Avalie sua viagem",
@@ -34,14 +27,14 @@ export const PASSENGER_PAGE_LABELS = {
   RATING_ALERT_BADGE: "+Pontos",
 
   // Active Rides - Empty State
-  ACTIVE_EMPTY_TITLE: "Sem viagens ativas",
-  ACTIVE_EMPTY_SUBTITLE: "Solicite uma viagem ou entrega para começar",
-  ACTIVE_EMPTY_BUTTON: "Solicitar Agora",
+  ACTIVE_EMPTY_TITLE: "Nada em andamento",
+  ACTIVE_EMPTY_SUBTITLE: "Quando você pedir, o andamento aparece aqui.",
 
   // Active Rides - Searching Driver
-  SEARCHING_TITLE: "Buscando motorista...",
-  SEARCHING_SUBTITLE: "Aguarde enquanto encontramos o motorista mais próximo",
-  SEARCHING_CANCEL_BUTTON: "Cancelar solicitação",
+  SEARCHING_TITLE: "Procurando motorista",
+  SEARCHING_SUBTITLE: "Avisamos você assim que alguém aceitar.",
+  SEARCHING_DELIVERY_TITLE: "Procurando entregador",
+  SEARCHING_CANCEL_BUTTON: "Cancelar pedido",
   SEARCHING_ROUTE_SEPARATOR: "para",
 
   // Error States

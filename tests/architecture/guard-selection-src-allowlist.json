@@ -1,10 +1,10 @@
 {
  "ceilings": {
   "src/app": 20,
-  "src/core": 260,
+  "src/core": 263,
   "src/resto": 21,
   "src/modules/business": 84,
-  "src/modules/mobility": 125,
+  "src/modules/mobility": 128,
   "src/shared": 40
  },
  "entries": [
@@ -741,6 +741,16 @@
    "theme": "notificacoes"
   },
   {
+   "path": "src/core/mobility/core/__tests__/RideRibbonPolicy.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/core/__tests__/VehicleServicePolicy.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
    "path": "src/core/mobility/delivery/order/OrderDraftService.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -897,6 +907,11 @@
   },
   {
    "path": "src/core/mobility/services/__tests__/rideTransitionGate.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/core/mobility/utils/__tests__/departureTime.spec.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },
@@ -1811,6 +1826,11 @@
    "theme": "mobilidade"
   },
   {
+   "path": "src/modules/mobility/__tests__/CadastroCondutorPage.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
    "path": "src/modules/mobility/__tests__/CanonicalRideReadProjectionG138.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -2116,6 +2136,11 @@
    "theme": "mobilidade"
   },
   {
+   "path": "src/modules/mobility/__tests__/MobilitySurfaceGate.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
    "path": "src/modules/mobility/__tests__/MotoboyRuntimePiiBoundaryG141.test.ts",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
@@ -2187,6 +2212,11 @@
   },
   {
    "path": "src/modules/mobility/__tests__/RideOperationalOrchestratorBoundaryG133.test.ts",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
+  },
+  {
+   "path": "src/modules/mobility/__tests__/RideRequestForm.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },

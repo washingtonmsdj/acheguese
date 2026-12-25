@@ -1,5 +1,9 @@
 import { PublicIdentityService } from "@/core/public-identity";
 import { BUSINESS_RULES } from "@/core/mobility/constants";
+import {
+  canVehicleCarryPassengers,
+  PASSENGER_VEHICLE_REQUIRED_MESSAGE,
+} from "@/core/mobility/core/VehicleServicePolicy";
 
 export const DRIVER_LICENSE_CATEGORIES = ["A", "B", "AB", "C", "D", "E"] as const;
 export const DRIVER_VEHICLE_TYPES = ["car", "motorcycle", "van", "truck"] as const;
@@ -209,6 +213,12 @@ export function validateDriverRegistrationInput(input: DriverRegistrationInput):
 
   if (!DRIVER_VEHICLE_TYPES.includes(input.vehicleType)) {
     throw new Error("Tipo de veículo inválido");
+  }
+
+  // Mesmo default do payload: sem modo explícito, o cadastro é de motorista.
+  const wantsPassengerRides = input.capabilities?.can_do_rides ?? true;
+  if (wantsPassengerRides && !canVehicleCarryPassengers(input.vehicleType)) {
+    throw new Error(PASSENGER_VEHICLE_REQUIRED_MESSAGE);
   }
 
   if (!isLicenseCategoryAllowedForVehicle(input.licenseCategory, input.vehicleType)) {

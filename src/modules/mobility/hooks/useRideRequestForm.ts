@@ -11,11 +11,13 @@
 import { useReducer, useMemo } from 'react';
 import type { RideType, PaymentMethod } from '@/core/mobility/types';
 import type { GeolocationCoordinates } from '@/modules/mobility/hooks/useGeolocation';
+import { getRideScheduleError } from '@/core/mobility/utils/departureTime';
 import { PAYMENT_METHOD } from '@/shared/types/constants';
 import type { BoardingPoint } from '@/modules/mobility/components/BoardingPointsPanel';
 
 export type PassengerRideType = Exclude<RideType, 'entrega'>;
-export type TrustPreference = 'qualquer' | 'verificado' | 'vizinho';
+/** Todo condutor é verificado; "vizinho" é um pedido a mais, sem garantia. */
+export type TrustPreference = 'verificado' | 'vizinho';
 
 export interface AddressData {
   text: string;
@@ -71,7 +73,7 @@ const initialState: RideRequestFormState = {
   departureTime: '',
   seats: 1,
   paymentMethod: PAYMENT_METHOD.PIX,
-  trustPreference: 'qualquer',
+  trustPreference: 'verificado',
   observation: '',
   showAdvancedOptions: false,
   showBoardingPoints: false,
@@ -194,9 +196,9 @@ export function useRideRequestForm(): UseRideRequestFormReturn {
       errors.push('Território do destino é obrigatório');
     }
 
-    if (state.type === 'agendada' && !state.departureTime) {
-      errors.push('Horário é obrigatório para corridas agendadas');
-    }
+    const scheduleError =
+      state.type === 'agendada' ? getRideScheduleError(state.departureTime) : null;
+    if (scheduleError) errors.push(scheduleError);
 
     if (state.type === 'carona_compartilhada' && (state.seats < 1 || state.seats > 4)) {
       errors.push('Número de vagas inválido (1-4)');

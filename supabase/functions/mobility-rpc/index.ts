@@ -387,6 +387,13 @@ function sanitizeDriverRegistrationExtension(value: unknown): Record<string, unk
       "Driver registration must select exactly one initial operational mode",
     );
   }
+  // Moto só faz entrega. O banco também barra (constraint
+  // driver_data_passenger_rides_car_only); aqui o erro volta explicado.
+  if (canDoRides && vehicleType !== "car") {
+    throw new RequestValidationError(
+      "Passenger rides require vehicle_type car",
+    );
+  }
 
   return {
     license_number: licenseNumber,

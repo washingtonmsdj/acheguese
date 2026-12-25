@@ -1,3 +1,4 @@
+import type { ConfirmQuote } from "@/modules/mobility/hooks/useQuoteConfirmation";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 /**
  * useDelivery - Hook oficial para solicitacao e acompanhamento de motoboy
@@ -166,7 +167,7 @@ export function useDelivery(
   );
 
   const createDelivery = useCallback(
-    async (data: CreateDeliveryData) => {
+    async (data: CreateDeliveryData, confirmQuote?: ConfirmQuote) => {
       if (!user) return { success: false, error: "Usuario nao autenticado." };
 
       // Portao de origem da criacao (onda entregas-7): a origem do
@@ -228,6 +229,11 @@ export function useDelivery(
             "A precificacao comercial da entrega ainda nao esta disponivel.";
           toast.error(pricingMessage);
           return { success: false, error: pricingMessage };
+        }
+
+        // O valor aparece antes do pedido existir. Desistir aqui nao e erro.
+        if (confirmQuote && !(await confirmQuote(quote))) {
+          return { success: false };
         }
 
         const result = await RideOperationalService.createDelivery({

@@ -59,15 +59,15 @@ export function PassengerSearchStatus({
       case 'searching':
         return <Loader2 className="h-8 w-8 animate-spin text-primary" />;
       case 'driver_found':
-        return <User className="h-8 w-8 text-blue-600" />;
+        return <User className="h-8 w-8 text-primary" />;
       case 'driver_accepted':
       case 'in_progress':
       case 'completed':
-        return <CheckCircle className="h-8 w-8 text-green-600" />;
+        return <CheckCircle className="h-8 w-8 text-success" />;
       case 'expired':
       case 'cancelled':
       case 'failed':
-        return <XCircle className="h-8 w-8 text-red-600" />;
+        return <XCircle className="h-8 w-8 text-destructive" />;
       default:
         return null;
     }
@@ -78,17 +78,17 @@ export function PassengerSearchStatus({
       case 'searching':
         return 'border-primary';
       case 'driver_found':
-        return 'border-blue-600';
+        return 'border-primary';
       case 'driver_accepted':
       case 'in_progress':
       case 'completed':
-        return 'border-green-600';
+        return 'border-success';
       case 'expired':
       case 'cancelled':
       case 'failed':
-        return 'border-red-600';
+        return 'border-destructive';
       default:
-        return 'border-gray-300';
+        return 'border-border';
     }
   };
 
@@ -108,7 +108,7 @@ export function PassengerSearchStatus({
           </div>
 
           {isSearching && (
-            <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+            <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
               <div className="bg-primary h-full animate-pulse" style={{ width: '60%' }} />
             </div>
           )}

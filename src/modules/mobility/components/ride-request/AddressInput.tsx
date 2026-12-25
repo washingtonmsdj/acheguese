@@ -29,6 +29,12 @@ export interface AddressInputProps {
   value?: string;
   /** Callback quando endereço é validado */
   onValidated?: (result: AddressInputResult) => void;
+  /**
+   * O texto mudou depois de validado (ou foi limpo). Quem guarda o endereço
+   * precisa descartar as coordenadas antigas, senão o pedido sai para o
+   * lugar errado.
+   */
+  onInvalidated?: () => void;
   /** Callback quando há erro */
   onError?: (error: string) => void;
   /** Mostrar botão GPS */
@@ -45,6 +51,8 @@ export interface AddressInputProps {
   disabled?: boolean;
   /** Obrigatório */
   required?: boolean;
+  /** Sem moldura própria: o campo mora dentro de outro cartão. */
+  plain?: boolean;
   /** ID para acessibilidade */
   id?: string;
 }
@@ -72,6 +80,7 @@ export const AddressInput = memo(
       placeholder = 'Digite o endereço',
       value: initialValue,
       onValidated,
+      onInvalidated,
       onError,
       showGPS = true,
       autoCaptureGPS = false,
@@ -80,6 +89,7 @@ export const AddressInput = memo(
       className,
       disabled = false,
       required = false,
+      plain = false,
       id,
     },
     ref
@@ -131,17 +141,22 @@ export const AddressInput = memo(
     const showErrorIcon = addressInput.text.trim() && !addressInput.isValid && !isLoading;
     
     return (
-      <div className={cn('space-y-1.5', className)}>
+      <div className={cn(plain ? 'space-y-0' : 'space-y-1.5', className)}>
         {/* Label */}
         <Label
           htmlFor={id}
-          className="text-xs text-muted-foreground flex items-center gap-1.5"
+          className={cn(
+            'flex items-center gap-1.5 text-muted-foreground',
+            plain ? 'text-sm font-normal' : 'text-xs',
+          )}
         >
-          <span className={cn('flex-shrink-0', iconColor)}>
-            {icon}
-          </span>
+          {plain ? null : (
+            <span className={cn('flex-shrink-0', iconColor)}>
+              {icon}
+            </span>
+          )}
           <span>{label}</span>
-          {required && <span className="text-destructive">*</span>}
+          {required && !plain && <span className="text-destructive">*</span>}
         </Label>
         
         {/* Input Container */}
@@ -150,7 +165,10 @@ export const AddressInput = memo(
             ref={ref}
             id={id}
             value={addressInput.text}
-            onChange={(e) => addressInput.setText(e.target.value)}
+            onChange={(e) => {
+              addressInput.setText(e.target.value);
+              onInvalidated?.();
+            }}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             placeholder={isLoading ? 'Carregando...' : placeholder}
@@ -158,6 +176,9 @@ export const AddressInput = memo(
               'bg-secondary/50 border-border text-foreground placeholder:text-muted-foreground pr-24 transition-all',
               addressInput.isValid && 'border-success/50 focus:border-success',
               showErrorIcon && 'border-destructive/50 focus:border-destructive',
+              plain && (addressInput.text ? 'pr-9' : 'pr-20'),
+              plain &&
+                'h-7 truncate rounded-none border-0 bg-transparent py-0 pl-0 text-base font-medium shadow-none placeholder:font-normal focus-visible:ring-0 focus-visible:ring-offset-0',
             )}
             disabled={disabled || isLoading}
             required={required}
@@ -167,7 +188,12 @@ export const AddressInput = memo(
           />
           
           {/* Right Icons */}
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div
+            className={cn(
+              'absolute top-1/2 flex -translate-y-1/2 items-center gap-1',
+              plain ? 'right-0' : 'right-2',
+            )}
+          >
             {/* Loading Spinner */}
             <AnimatePresence>
               {isLoading && (
@@ -184,7 +210,7 @@ export const AddressInput = memo(
             
             {/* Valid Icon */}
             <AnimatePresence>
-              {showValidIcon && (
+              {showValidIcon && !plain && (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -214,8 +240,14 @@ export const AddressInput = memo(
             {addressInput.text && !isLoading && (
               <motion.button
                 type="button"
-                onClick={addressInput.clear}
-                className="text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => {
+                  addressInput.clear();
+                  onInvalidated?.();
+                }}
+                className={cn(
+                  'text-muted-foreground hover:text-foreground transition-colors',
+                  plain && 'grid h-9 w-9 place-items-center -mr-2.5',
+                )}
                 aria-label="Limpar endereço"
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -228,13 +260,14 @@ export const AddressInput = memo(
             )}
             
             {/* GPS Button */}
-            {showGPS && (
+            {showGPS && !(plain && addressInput.text) && (
               <motion.button
                 type="button"
                 onClick={addressInput.captureGPS}
                 disabled={isLoading}
                 className={cn(
-                  'flex items-center gap-1 text-[0.65rem] font-medium px-2 py-1 rounded-lg transition-all',
+                  'flex items-center gap-1 font-medium px-2 py-1 rounded-lg transition-all',
+                  plain ? 'min-h-9 text-sm' : 'text-[0.65rem]',
                   addressInput.hasGPS
                     ? 'text-success bg-success/10'
                     : 'text-primary bg-primary/10 hover:bg-primary/20',
@@ -262,7 +295,7 @@ export const AddressInput = memo(
               className="text-xs text-destructive"
               role="alert"
             >
-              Endereço inválido ou fora do território atendido
+              Não achamos esse endereço na área atendida. Confira rua e bairro.
             </motion.p>
           )}
         </AnimatePresence>

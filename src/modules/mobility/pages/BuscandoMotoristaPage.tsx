@@ -28,6 +28,7 @@ import {
 } from "@/core/mobility/constants";
 import { BUSCANDO_MOTORISTA_PAGE_LABELS } from "@/core/mobility/constants/buscandoMotoristaPageLabels";
 import { createMobilityMapMarkerElement } from "@/core/mobility/utils/createMobilityMapMarkerElement";
+import { MobilityScope, RideRibbon } from "../components/identity";
 import { PassengerSearchStatus } from "../components/PassengerSearchStatus";
 import { routingService } from "@/core/routing/instance";
 import { CancelRideConfirmDialog } from "../components/CancelRideConfirmDialog";
@@ -254,7 +255,7 @@ function SearchPanel({
 
           <div className="flex-1 min-w-0 space-y-3">
             <div>
-              <p className="text-[0.6rem] text-muted-foreground uppercase tracking-wider mb-0.5">
+              <p className="text-sm text-muted-foreground mb-0.5">
                 {BUSCANDO_MOTORISTA_PAGE_LABELS.ROUTE_ORIGIN_LABEL}
               </p>
               <p className="text-sm font-medium text-foreground line-clamp-2">
@@ -262,7 +263,7 @@ function SearchPanel({
               </p>
             </div>
             <div>
-              <p className="text-[0.6rem] text-muted-foreground uppercase tracking-wider mb-0.5">
+              <p className="text-sm text-muted-foreground mb-0.5">
                 {BUSCANDO_MOTORISTA_PAGE_LABELS.ROUTE_DESTINATION_LABEL}
               </p>
               <p className="text-sm font-medium text-foreground line-clamp-2">
@@ -366,7 +367,10 @@ export default function BuscandoMotoristaPage() {
   const reduceMotion = useReducedMotion();
 
   return (
-    <div className="fixed inset-0 bg-background flex flex-col md:flex-row overflow-hidden">
+    <MobilityScope
+      service="carro"
+      className="fixed inset-0 bg-background flex flex-col md:flex-row overflow-hidden"
+    >
       <div className="absolute top-4 left-4 z-30 safe-top">
         <button
           onClick={() => navigate(mobilityRoutes.passageiro.home, { replace: true })}
@@ -463,6 +467,8 @@ export default function BuscandoMotoristaPage() {
           </div>
         </div>
 
+        <RideRibbon status={rideStatus} kind="corrida" className="mb-5" />
+
         {rideId && (
           <div className="mb-4">
             <PassengerSearchStatus
@@ -487,6 +493,6 @@ export default function BuscandoMotoristaPage() {
         rideStatus={rideStatus}
         isDriver={false}
       />
-    </div>
+    </MobilityScope>
   );
 }

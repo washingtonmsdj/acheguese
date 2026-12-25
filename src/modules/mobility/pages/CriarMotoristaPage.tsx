@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Car, Bike } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Badge } from "@/shared/components/ui/badge";
 import { ActiveProfileBadge } from "@/core/profiles/components/ActiveProfileBadge";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
-import { toast } from "sonner";
 import { useSessionContext } from "@/core/session";
+import type { DriverDocumentFiles } from "@/core/mobility/services/DriverDocumentService";
 import { useMobilityUrls } from "@/modules/mobility/hooks/useMobilityUrls";
 import { DriverRegistrationForm } from "@/modules/mobility/components/driver/DriverRegistrationForm";
 import { MobilityOperationalSeo } from "@/modules/mobility/components/MobilityOperationalSeo";
@@ -14,8 +15,16 @@ import { useDriverCreateMultiProfile } from "@/modules/mobility/hooks/useDriverC
 
 type DriverType = "motorista" | "motoboy";
 
-export default function CriarMotoristaPage() {
+interface CriarMotoristaPageProps {
+  /** Quando a rota já define o papel; sem isso, vale `?type=`. */
+  driverType?: DriverType;
+}
+
+export default function CriarMotoristaPage({
+  driverType: routeDriverType,
+}: CriarMotoristaPageProps = {}) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const mobilityUrls = useMobilityUrls();
   const { refetch, setModuleContext, effectiveProfile } = useMultiProfileContext();
@@ -25,9 +34,10 @@ export default function CriarMotoristaPage() {
 
   // Detecta o tipo operacional com base no parametro da URL.
   const driverType: DriverType = useMemo(() => {
+    if (routeDriverType) return routeDriverType;
     const typeParam = searchParams.get("type");
     return typeParam === "motoboy" ? "motoboy" : "motorista";
-  }, [searchParams]);
+  }, [routeDriverType, searchParams]);
 
   // ✅ Configuração baseada no tipo
   const config = useMemo(() => {
@@ -36,11 +46,12 @@ export default function CriarMotoristaPage() {
         title: "Cadastro de Motoboy",
         subtitle: "Cadastrando motoboy como",
         icon: Bike,
-        iconColor: "text-orange-500",
-        badgeText: "Modo Motoboy",
-        badgeColor: "bg-orange-500/15 text-orange-600 border-orange-200",
+        iconColor: "text-primary",
+        badgeText: "Entregas",
+        badgeColor: "bg-primary/15 text-primary border-primary/20",
         bio: (city?: string) => city ? `Motoboy em ${city}` : "Motoboy cadastrado",
         capabilities: { can_do_delivery: true, can_do_rides: false },
+        service: "entrega" as const,
         defaultVehicleType: "motorcycle" as const,
       };
     }
@@ -50,10 +61,11 @@ export default function CriarMotoristaPage() {
       subtitle: "Cadastrando motorista como",
       icon: Car,
       iconColor: "text-primary",
-      badgeText: "Modo Motorista",
+      badgeText: "Passageiros",
       badgeColor: "bg-primary/15 text-primary border-primary/20",
       bio: (city?: string) => city ? `Motorista em ${city}` : "Motorista cadastrado",
       capabilities: { can_do_delivery: false, can_do_rides: true },
+      service: "passageiro" as const,
       defaultVehicleType: "car" as const,
     };
   }, [driverType]);
@@ -64,23 +76,29 @@ export default function CriarMotoristaPage() {
   }, [setModuleContext]);
 
   const { createDriver, isLoading } = useDriverCreateMultiProfile({
-    onSuccess: async (result) => {
+    // O aviso de sucesso é do próprio hook: cadastro enviado, ainda em
+    // análise. O perfil só opera depois que os documentos são conferidos.
+    onSuccess: async () => {
       await refetch();
-      // ✅ Driver não tem página pública
-      // Redirecionar para dashboard de mobilidade
-      toast.success(`Cadastro realizado com sucesso! Seu perfil de ${driverType} está ativo.`);
-      navigate(mobilityUrls.home);
+      await queryClient.invalidateQueries({
+        queryKey: ["driver-profile-identity"],
+      });
+      navigate(mobilityUrls[driverType].home);
     },
   });
 
-  const handleSubmit = (input: Parameters<typeof createDriver>[0]) => {
+  const handleSubmit = (
+    input: Parameters<typeof createDriver>[0],
+    documents: DriverDocumentFiles,
+  ) => {
     // ✅ Adicionar capacidades baseadas no tipo
     const enhancedInput = {
       ...input,
       bio: config.bio(input.city),
       capabilities: config.capabilities,
     };
-    createDriver(enhancedInput);
+    // As fotos da CNH e do documento do veículo seguem com o cadastro.
+    createDriver(enhancedInput, documents);
   };
 
   return (
@@ -122,6 +140,7 @@ export default function CriarMotoristaPage() {
           </CardHeader>
           <CardContent>
             <DriverRegistrationForm
+              service={config.service}
               defaultValues={{
                 name: personalProfile?.displayName || personalProfile?.name,
                 city: personalProfile?.city,

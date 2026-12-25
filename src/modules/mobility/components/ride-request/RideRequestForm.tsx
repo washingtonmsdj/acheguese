@@ -1,33 +1,97 @@
 /**
- * RideRequestForm Component (AAA)
+ * Pedido de corrida: o trajeto em cima e os ajustes em linhas discretas.
  *
- * Formulário de corrida de passageiro. Entregas pertencem ao fluxo Motoboy e
- * preço comercial é emitido pelo backend após a criação dos endereços canônicos.
+ * Os ajustes já vêm preenchidos; quem está com pressa só informa o destino.
+ * Entregas pertencem ao fluxo Motoboy, e o preço é sempre emitido pelo
+ * servidor depois que os endereços existem.
  *
  * @module mobility/components/ride-request/RideRequestForm
  */
-import { logger } from '@/shared/utils/logger';
-import React, { memo, useCallback, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MOTION_DURATION_S } from '@/shared/constants/motion';
-import { Calendar, Car, Loader2, MapPin, Users } from 'lucide-react';
-import { Button } from '@/shared/components/ui/button';
-import { cn } from '@/shared/utils/cn';
+import React, { memo, useCallback, useId, useMemo, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AddressInput } from './AddressInput';
-import { RideTypeSelector } from './RideTypeSelector';
-import { TrustPreferenceChips } from './TrustPreferenceChips';
-import { AdvancedOptions } from './AdvancedOptions';
-import { BoardingPointsPanel, type BoardingPoint } from '../BoardingPointsPanel';
-import { useRideRequestForm } from '@/modules/mobility/hooks/useRideRequestForm';
-import type { CreateRideRequestData } from '@/modules/mobility/hooks/useMobilidade';
 import { AddressService } from '@/core/address/services/AddressService';
+import { geocodingService } from '@/core/maps/services/MapGeocodingAdapter';
+import {
+  getRideScheduleWindow,
+  resolveDepartureTimeIso,
+  toLocalDateTimeInputValue,
+} from '@/core/mobility/utils/departureTime';
+import { TripOptionRow, TripPath } from '@/modules/mobility/components/identity';
 import type { GeolocationCoordinates } from '@/modules/mobility/hooks/useGeolocation';
-import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import type { CreateRideRequestData } from '@/modules/mobility/hooks/useMobilidade';
+import { useRideRequestForm } from '@/modules/mobility/hooks/useRideRequestForm';
+import { Button } from '@/shared/components/ui/button';
+import { Input } from '@/shared/components/ui/input';
+import { Label } from '@/shared/components/ui/label';
+import { Textarea } from '@/shared/components/ui/textarea';
+import { getPaymentMethodLabel, PAYMENT_METHOD } from '@/shared/types/constants';
+import { cn } from '@/shared/utils/cn';
+import { getFriendlyErrorMessage } from '@/shared/utils/friendlyError';
+import { logger } from '@/shared/utils/logger';
+import { BoardingPointsPanel, type BoardingPoint } from '../BoardingPointsPanel';
+import { AddressInput } from './AddressInput';
+
+type OptionKey = 'modo' | 'quando' | 'pagamento' | 'condutor' | 'recado';
 
 export interface RideRequestFormProps {
-  onSubmit: (data: CreateRideRequestData) => void | Promise<void>;
+  /** Devolver `false` mantém o pedido preenchido (a pessoa quis mudar algo). */
+  onSubmit: (data: CreateRideRequestData) => void | boolean | Promise<void | boolean>;
   className?: string;
+}
+
+const EMPTY_ADDRESS = {
+  text: '',
+  coords: null,
+  locationId: '',
+  isValid: false,
+  isLoading: false,
+} as const;
+
+const PAYMENT_OPTIONS = [
+  PAYMENT_METHOD.PIX,
+  PAYMENT_METHOD.DINHEIRO,
+  PAYMENT_METHOD.CARTAO,
+] as const;
+
+const OBSERVATION_MAX_LENGTH = 200;
+
+function formatScheduled(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Escolher';
+  const day = date.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `${day}, ${time}`;
+}
+
+function Choice({
+  selected,
+  onSelect,
+  title,
+  description,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        'min-h-12 w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors',
+        selected ? 'border-primary bg-accent' : 'border-border hover:bg-muted',
+      )}
+    >
+      <span className="block text-base font-medium text-foreground">{title}</span>
+      {description ? (
+        <span className="block text-sm text-muted-foreground">{description}</span>
+      ) : null}
+    </button>
+  );
 }
 
 export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestForm({
@@ -35,156 +99,169 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
   className,
 }) {
   const { state, actions, validation } = useRideRequestForm();
-  const addressService = React.useMemo(() => new AddressService(), []);
-  const [showBoardingPoints, setShowBoardingPoints] = React.useState(false);
+  const addressService = useMemo(() => new AddressService(), []);
+  const formId = useId();
+  const originId = `${formId}-origem`;
+  const destinationId = `${formId}-destino`;
+  const [openOption, setOpenOption] = useState<OptionKey | null>(null);
+  const [showBoardingPoints, setShowBoardingPoints] = useState(false);
+  const [resolvingPoint, setResolvingPoint] = useState(false);
+  const [originKey, setOriginKey] = useState(0);
 
-  useEffect(() => {
-    if (state.type !== 'agendada' && !state.departureTime) {
-      const now = new Date();
-      now.setMinutes(now.getMinutes() + 5);
-      actions.setDepartureTime(now.toISOString().slice(0, 16));
-    }
-  }, [state.type, state.departureTime, actions]);
+  const optionProps = (option: OptionKey) => ({
+    id: `${formId}-${option}`,
+    expanded: openOption === option,
+    onToggle: () =>
+      setOpenOption((current) => (current === option ? null : option)),
+  });
 
   const createAddress = useCallback(
     async (
       locationId: string,
       street: string,
-      coords: GeolocationCoordinates | null
+      coords: GeolocationCoordinates,
     ): Promise<string> => {
-      const hasCoords =
-        coords !== null &&
-        Number.isFinite(coords.latitude) &&
-        Number.isFinite(coords.longitude);
       const hasText = street.trim().length > 0;
-      const addressType: 'exact' | 'approximate' | 'gps_only' =
-        hasCoords && !hasText ? 'gps_only' : 'approximate';
-
-      const addr = await addressService.createAddress({
+      const address = await addressService.createAddress({
         location_id: locationId,
-        street: addressType !== 'gps_only' ? street : null,
-        address_type: addressType,
-        latitude: coords?.latitude ?? null,
-        longitude: coords?.longitude ?? null,
-        geocoding_source: hasCoords ? 'gps' : 'manual',
+        street: hasText ? street : null,
+        address_type: hasText ? 'approximate' : 'gps_only',
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        geocoding_source: 'gps',
       });
-      return addr.id;
+      return address.id;
     },
-    [addressService]
+    [addressService],
   );
 
-  const handleSubmit = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-
-      if (!validation.canSubmit) {
-        toast.error(validation.errors[0] || 'Preencha todos os campos obrigatórios');
+  /**
+   * O ponto de embarque tem endereço, não coordenada. Sem localizar o ponto, o
+   * pedido sairia com o nome dele e a posição do GPS da pessoa: o motorista
+   * iria para outro lugar.
+   */
+  const handleBoardingPoint = async (point: BoardingPoint) => {
+    setResolvingPoint(true);
+    try {
+      const results = await geocodingService.geocode(point.address);
+      const match = results.find((result) => result.locationId);
+      if (!match?.locationId) {
+        toast.error('Não achamos esse ponto no mapa. Escolha outro ou digite o endereço.');
         return;
       }
+      actions.setBoardingPoint(point);
+      actions.setOrigin({
+        text: `${point.name} - ${point.address}`,
+        coords: { latitude: match.latitude, longitude: match.longitude, accuracy: 0 },
+        locationId: match.locationId,
+        isValid: true,
+        isLoading: false,
+      });
+      setShowBoardingPoints(false);
+    } catch (error) {
+      logger.error('RideRequestForm.handleBoardingPoint', error as Error);
+      toast.error('Não deu para localizar o ponto agora. Tente de novo.');
+    } finally {
+      setResolvingPoint(false);
+    }
+  };
 
-      actions.setSubmitting(true);
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
 
-      try {
-        const finalOrigin = state.selectedBoardingPoint
-          ? `${state.selectedBoardingPoint.name} - ${state.selectedBoardingPoint.address}`
-          : state.origin.text;
+    if (!validation.canSubmit || !state.origin.coords || !state.destination.coords) {
+      if (!state.origin.isValid) document.getElementById(originId)?.focus();
+      else if (!state.destination.isValid) {
+        document.getElementById(destinationId)?.focus();
+      } else if (state.type === 'agendada') setOpenOption('quando');
+      toast.error(validation.errors[0] || 'Falta completar o pedido');
+      return;
+    }
 
-        const [pickupAddressId, dropoffAddressId] = await Promise.all([
-          createAddress(state.origin.locationId, finalOrigin, state.origin.coords),
-          createAddress(
-            state.destination.locationId,
-            state.destination.text,
-            state.destination.coords
-          ),
-        ]);
+    const { origin, destination } = state;
+    const originCoords = state.origin.coords;
+    const destinationCoords = state.destination.coords;
+    actions.setSubmitting(true);
 
-        const obs = [
-          state.observation || '',
-          state.trustPreference !== 'qualquer'
-            ? `[Preferência: ${
-                state.trustPreference === 'verificado'
-                  ? 'Motorista Verificado'
-                  : 'Vizinho do Bairro'
-              }]`
-            : '',
-        ]
-          .filter(Boolean)
-          .join(' ');
+    try {
+      const [pickupAddressId, dropoffAddressId] = await Promise.all([
+        createAddress(origin.locationId, origin.text, originCoords),
+        createAddress(destination.locationId, destination.text, destinationCoords),
+      ]);
 
-        await onSubmit({
-          origin: finalOrigin,
-          destination: state.destination.text,
-          departure_time: new Date(state.departureTime || Date.now()).toISOString(),
-          type: state.type,
-          payment_method: state.paymentMethod,
-          observation: obs || undefined,
-          available_seats:
-            state.type === 'carona_compartilhada' ? state.seats : undefined,
-          origin_lat: state.origin.coords!.latitude,
-          origin_lng: state.origin.coords!.longitude,
-          destination_lat: state.destination.coords!.latitude,
-          destination_lng: state.destination.coords!.longitude,
-          search_radius_km: 5,
-          pickup_address_id: pickupAddressId,
-          dropoff_address_id: dropoffAddressId,
-          pickup_location_id: state.origin.locationId,
-          dropoff_location_id: state.destination.locationId,
-        });
+      const observation = [
+        state.observation.trim(),
+        state.trustPreference === 'vizinho' ? '[Preferência: Vizinho do Bairro]' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
 
-        actions.reset();
-      } catch (err: unknown) {
-        logger.error('RideRequestForm.handleSubmit', err);
-        toast.error(
-          getFriendlyErrorMessage(err, 'Erro ao criar corrida. Tente novamente.'),
-        );
-      } finally {
-        actions.setSubmitting(false);
-      }
-    },
-    [validation, state, actions, onSubmit, createAddress]
-  );
+      const result = await onSubmit({
+        origin: origin.text,
+        destination: destination.text,
+        departure_time: resolveDepartureTimeIso(
+          state.type === 'agendada',
+          state.departureTime,
+        ),
+        type: state.type,
+        payment_method: state.paymentMethod,
+        observation: observation || undefined,
+        available_seats:
+          state.type === 'carona_compartilhada' ? state.seats : undefined,
+        origin_lat: originCoords.latitude,
+        origin_lng: originCoords.longitude,
+        destination_lat: destinationCoords.latitude,
+        destination_lng: destinationCoords.longitude,
+        search_radius_km: 5,
+        pickup_address_id: pickupAddressId,
+        dropoff_address_id: dropoffAddressId,
+        pickup_location_id: origin.locationId,
+        dropoff_location_id: destination.locationId,
+      });
 
-  const selectedRideType = state.type;
+      if (result !== false) actions.reset();
+    } catch (error: unknown) {
+      logger.error('RideRequestForm.handleSubmit', error);
+      toast.error(
+        getFriendlyErrorMessage(error, 'Não deu para pedir a corrida. Tente de novo.'),
+      );
+    } finally {
+      actions.setSubmitting(false);
+    }
+  };
+
+  const isShared = state.type === 'carona_compartilhada';
+  const isScheduled = state.type === 'agendada';
+  const scheduleWindow = getRideScheduleWindow();
 
   return (
-    <form onSubmit={handleSubmit} className={cn('space-y-4', className)}>
-      <AnimatePresence>
-        {showBoardingPoints && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: MOTION_DURATION_S.normal }}
-            className="overflow-hidden"
-          >
-            <BoardingPointsPanel
-              selectable
-              selectedId={state.selectedBoardingPoint?.id}
-              onSelect={(point: BoardingPoint) => {
-                actions.setBoardingPoint(point);
-                setShowBoardingPoints(false);
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setShowBoardingPoints(false)}
-              className="w-full mt-2 text-muted-foreground rounded-xl"
-            >
-              Voltar
-            </Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {!showBoardingPoints && (
-        <>
+    <form onSubmit={handleSubmit} className={cn('space-y-4', className)} noValidate>
+      <div>
+        <TripPath complete={state.origin.isValid && state.destination.isValid}>
+          {state.selectedBoardingPoint ? (
+            <div>
+              <p className="text-sm text-muted-foreground">Saindo de</p>
+              <button
+                type="button"
+                className="block w-full truncate text-left text-base font-medium text-foreground"
+                onClick={() => setShowBoardingPoints(true)}
+              >
+                {state.selectedBoardingPoint.name}
+              </button>
+            </div>
+          ) : null}
+          {/* Fica montado para não perder o texto nem refazer o GPS. */}
           <AddressInput
-            label="Origem"
-            placeholder="Digite o endereço de origem"
+            key={originKey}
+            id={originId}
+            className={state.selectedBoardingPoint ? 'hidden' : undefined}
+            plain
+            label="Saindo de"
+            placeholder="Rua, número e bairro"
             showGPS
-            autoCaptureGPS
+            autoCaptureGPS={originKey === 0}
             onValidated={(result) => {
+              actions.setBoardingPoint(null);
               actions.setOrigin({
                 text: result.text,
                 coords: result.coords,
@@ -193,105 +270,212 @@ export const RideRequestForm = memo<RideRequestFormProps>(function RideRequestFo
                 isLoading: false,
               });
             }}
-            icon={<div className="w-2 h-2 rounded-full bg-primary" />}
-            iconColor="text-primary"
-            required
+            onInvalidated={() => {
+              actions.setBoardingPoint(null);
+              actions.setOrigin(EMPTY_ADDRESS);
+            }}
           />
-
-          <motion.button
-            type="button"
-            onClick={() => setShowBoardingPoints(true)}
-            className={cn(
-              'w-full flex items-center gap-2 p-2.5 rounded-xl border transition-all text-left text-xs',
-              state.selectedBoardingPoint
-                ? 'border-warning/40 bg-warning/10 text-warning'
-                : 'border-dashed border-border text-muted-foreground hover:border-border/80'
-            )}
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-          >
-            <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-            {state.selectedBoardingPoint ? (
-              <span className="font-medium">
-                {state.selectedBoardingPoint.name} - {state.selectedBoardingPoint.address}
-              </span>
-            ) : (
-              <span>Ou escolher ponto de embarque do bairro</span>
-            )}
-          </motion.button>
-
           <AddressInput
-            label="Destino"
-            placeholder="Para onde você vai?"
-            onValidated={(result) => {
+            id={destinationId}
+            plain
+            label="Indo para"
+            placeholder="Rua, número e bairro"
+            showGPS={false}
+            onValidated={(result) =>
               actions.setDestination({
                 text: result.text,
                 coords: result.coords,
                 locationId: result.locationId,
                 isValid: true,
                 isLoading: false,
-              });
-            }}
-            icon={<div className="w-2 h-2 rounded-sm bg-warning" />}
-            iconColor="text-warning"
-            required
+              })
+            }
+            onInvalidated={() => actions.setDestination(EMPTY_ADDRESS)}
           />
+        </TripPath>
+        <button
+          type="button"
+          className="mt-1 min-h-11 text-[0.9375rem] font-medium text-primary"
+          aria-expanded={showBoardingPoints}
+          disabled={resolvingPoint}
+          onClick={() => setShowBoardingPoints((current) => !current)}
+        >
+          {resolvingPoint
+            ? 'Localizando o ponto...'
+            : showBoardingPoints
+              ? 'Fechar pontos de embarque'
+              : 'Sair de um ponto de embarque'}
+        </button>
+        {showBoardingPoints ? (
+          <div className="space-y-2">
+            {state.selectedBoardingPoint ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full rounded-xl"
+                onClick={() => {
+                  // O endereço digitado antes não volta sozinho: a posição
+                  // guardada é a do ponto, então a saída é informada de novo.
+                  actions.setBoardingPoint(null);
+                  actions.setOrigin(EMPTY_ADDRESS);
+                  setOriginKey((current) => current + 1);
+                  setShowBoardingPoints(false);
+                }}
+              >
+                Digitar um endereço
+              </Button>
+            ) : null}
+            <BoardingPointsPanel
+              selectable
+              selectedId={state.selectedBoardingPoint?.id}
+              onSelect={(point: BoardingPoint) => void handleBoardingPoint(point)}
+            />
+          </div>
+        ) : null}
+      </div>
 
-          <RideTypeSelector value={state.type} onChange={actions.setRideType} />
+      <div className="border-b border-border">
+        <TripOptionRow label="Quando" value={isScheduled ? formatScheduled(state.departureTime) : 'Agora'} {...optionProps('quando')}>
+          <div role="radiogroup" aria-label="Quando" className="space-y-2">
+            <Choice
+              title="Agora"
+              selected={!isScheduled}
+              onSelect={() => {
+                if (isScheduled) actions.setRideType('viagem');
+                setOpenOption(null);
+              }}
+            />
+            <Choice
+              title="Agendar"
+              description="De 2 horas até 7 dias à frente."
+              selected={isScheduled}
+              onSelect={() => actions.setRideType('agendada')}
+            />
+            {isScheduled ? (
+              <div className="space-y-1.5 pt-1">
+                <Label htmlFor={`${formId}-horario`}>Dia e hora</Label>
+                <Input
+                  id={`${formId}-horario`}
+                  type="datetime-local"
+                  min={toLocalDateTimeInputValue(scheduleWindow.min)}
+                  max={toLocalDateTimeInputValue(scheduleWindow.max)}
+                  value={state.departureTime}
+                  onChange={(event) => actions.setDepartureTime(event.target.value)}
+                  className="h-12 text-base"
+                />
+              </div>
+            ) : null}
+          </div>
+        </TripOptionRow>
+        <TripOptionRow label="Viagem" value={isShared ? 'Dividida' : 'Só minha'} {...optionProps('modo')}>
+          <div role="radiogroup" aria-label="Tipo de corrida" className="space-y-2">
+            <Choice
+              title="Ir de carro"
+              description="O carro só para você e quem estiver junto."
+              selected={!isShared}
+              onSelect={() => {
+                if (isShared) actions.setRideType('viagem');
+                setOpenOption(null);
+              }}
+            />
+            <Choice
+              title="Dividir a viagem"
+              description="Outras pessoas podem ir no mesmo carro."
+              selected={isShared}
+              onSelect={() => actions.setRideType('carona_compartilhada')}
+            />
+            {isShared ? (
+              <div className="space-y-1.5 pt-1">
+                <Label htmlFor={`${formId}-vagas`}>Lugares para dividir</Label>
+                <Input
+                  id={`${formId}-vagas`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={4}
+                  value={state.seats || ''}
+                  onChange={(event) => actions.setSeats(Number(event.target.value))}
+                  className="h-12 text-base"
+                />
+              </div>
+            ) : null}
+          </div>
+        </TripOptionRow>
+        <TripOptionRow label="Motorista" value={state.trustPreference === 'vizinho' ? 'De preferência, vizinho' : 'Verificado'} {...optionProps('condutor')}>
+          <div role="radiogroup" aria-label="Condutor" className="space-y-2">
+            <Choice
+              title="Condutor verificado"
+              description="Todos têm documento e carteira conferidos."
+              selected={state.trustPreference === 'verificado'}
+              onSelect={() => {
+                actions.setTrustPreference('verificado');
+                setOpenOption(null);
+              }}
+            />
+            <Choice
+              title="De preferência, um vizinho"
+              description="Seu pedido vai com esse aviso. Pode vir alguém de outro bairro."
+              selected={state.trustPreference === 'vizinho'}
+              onSelect={() => {
+                actions.setTrustPreference('vizinho');
+                setOpenOption(null);
+              }}
+            />
+          </div>
+        </TripOptionRow>
+        <TripOptionRow label="Pagamento" value={getPaymentMethodLabel(state.paymentMethod) ?? state.paymentMethod} {...optionProps('pagamento')}>
+          <div role="radiogroup" aria-label="Pagamento" className="space-y-2">
+            {PAYMENT_OPTIONS.map((method) => (
+              <Choice
+                key={method}
+                title={getPaymentMethodLabel(method) ?? method}
+                selected={state.paymentMethod === method}
+                onSelect={() => {
+                  actions.setPaymentMethod(method);
+                  setOpenOption(null);
+                }}
+              />
+            ))}
+          </div>
+        </TripOptionRow>
+        <TripOptionRow label="Recado" value={state.observation.trim() || 'Nenhum'} {...optionProps('recado')}>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${formId}-recado`}>Recado para quem vai dirigir</Label>
+            <Textarea
+              id={`${formId}-recado`}
+              rows={2}
+              maxLength={OBSERVATION_MAX_LENGTH}
+              placeholder="Ex.: estou com carrinho de bebê"
+              value={state.observation}
+              onChange={(event) => actions.setObservation(event.target.value)}
+              className="text-base"
+            />
+            <p className="text-sm text-muted-foreground">
+              Não escreva telefone nem documento aqui.
+            </p>
+          </div>
+        </TripOptionRow>
+      </div>
 
-          <TrustPreferenceChips
-            value={state.trustPreference}
-            onChange={actions.setTrustPreference}
-          />
-
-          <AdvancedOptions
-            rideType={state.type}
-            paymentMethod={state.paymentMethod}
-            onPaymentMethodChange={actions.setPaymentMethod}
-            observation={state.observation}
-            onObservationChange={actions.setObservation}
-            departureTime={state.departureTime}
-            onDepartureTimeChange={actions.setDepartureTime}
-            seats={state.seats}
-            onSeatsChange={actions.setSeats}
-          />
-
-          <Button
-            type="submit"
-            disabled={!validation.canSubmit}
-            className={cn(
-              'w-full text-primary-foreground font-semibold rounded-xl h-11 shadow-lg sticky bottom-4',
-              selectedRideType === 'viagem' &&
-                'bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-primary/20',
-              selectedRideType === 'agendada' &&
-                'bg-gradient-to-r from-accent to-accent/80 hover:from-accent/90 hover:to-accent/70 shadow-accent/20',
-              selectedRideType === 'carona_compartilhada' &&
-                'bg-gradient-to-r from-secondary to-secondary/80 hover:from-secondary/90 hover:to-secondary/70 shadow-secondary/20'
-            )}
-          >
-            {state.isSubmitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                {selectedRideType === 'viagem' && <Car className="h-4 w-4" aria-hidden="true" />}
-                {selectedRideType === 'agendada' && <Calendar className="h-4 w-4" aria-hidden="true" />}
-                {selectedRideType === 'carona_compartilhada' && <Users className="h-4 w-4" aria-hidden="true" />}
-              </>
-            )}
-            <span className="ml-2">
-              {state.isSubmitting
-                ? 'Solicitando...'
-                : `Solicitar ${
-                    selectedRideType === 'viagem'
-                      ? 'Viagem'
-                      : selectedRideType === 'agendada'
-                      ? 'Agendada'
-                      : 'Compartilhada'
-                  }`}
-            </span>
-          </Button>
-        </>
-      )}
+      <div className="sticky bottom-0 bg-card pb-1 pt-2">
+        <Button
+          type="submit"
+          disabled={state.isSubmitting}
+          className="h-12 w-full rounded-xl text-base font-semibold"
+        >
+          {state.isSubmitting ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              Calculando o valor...
+            </>
+          ) : (
+            'Ver o valor'
+          )}
+        </Button>
+        <p className="mt-2 text-center text-sm text-muted-foreground">
+          Você vê o preço antes de pedir.
+        </p>
+      </div>
     </form>
   );
 });

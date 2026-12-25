@@ -1,3 +1,4 @@
+import type { ConfirmQuote } from "@/modules/mobility/hooks/useQuoteConfirmation";
 import { useState, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/core/auth";
@@ -146,7 +147,10 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
     staleTime: TIMEOUTS.CACHE_STALE_TIME_VERY_LONG,
   });
 
-  const createRide = useCallback(async (rideData: CreateRideRequestData) => {
+  const createRide = useCallback(async (
+    rideData: CreateRideRequestData,
+    confirmQuote?: ConfirmQuote,
+  ) => {
     try {
       if (!user) {
         toast.error("Usuario nao autenticado");
@@ -181,6 +185,9 @@ export function useMobilidade(options: UseMobilidadeOptions = {}) {
         );
         throw new Error("Server-owned mobility pricing unavailable");
       }
+
+      // O valor aparece antes do pedido existir. Desistir aqui nao e erro.
+      if (confirmQuote && !(await confirmQuote(quote))) return null;
 
       const result = await RideOperationalService.createRide({
         priceQuoteId: quote.quote_id,

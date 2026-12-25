@@ -307,7 +307,10 @@ async function findEligibleDrivers(
   if (rideMode === 'motoboy') {
     query = query.eq('driver_data.can_do_delivery', true);
   } else {
-    query = query.eq('driver_data.can_do_rides', true);
+    // Passageiro só viaja de carro; moto fica para entrega.
+    query = query
+      .eq('driver_data.can_do_rides', true)
+      .eq('driver_data.vehicle_type', 'car');
   }
 
   const { data: drivers, error } = await query;

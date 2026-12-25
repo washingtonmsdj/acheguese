@@ -60,10 +60,11 @@ describe("browser geolocation SSOT boundary", () => {
   });
 
   it("keeps interactive ride and delivery GPS precise and without IP fallback", () => {
+    // O pedido de corrida captura o GPS pelo hook do campo de endereço.
     const ride = readFileSync(
-      resolve(repoRoot, "src/modules/mobility/components/CreateRideModal.tsx"),
+      resolve(repoRoot, "src/modules/mobility/hooks/useAddressInput.ts"),
       "utf8",
-    );
+    ).replaceAll("'", '"');
     const delivery = readFileSync(
       resolve(repoRoot, "src/modules/mobility/components/CreateDeliveryModal.tsx"),
       "utf8",
@@ -76,8 +77,8 @@ describe("browser geolocation SSOT boundary", () => {
       expect(source).not.toContain("navigator.geolocation");
     }
 
-    expect(ride).toContain("result.coords.latitude");
-    expect(ride).toContain("result.coords.longitude");
-    expect(ride).toContain("setOriginCoords(coords)");
+    expect(ride).toContain("location.coords.latitude");
+    expect(ride).toContain("location.coords.longitude");
+    expect(ride).toContain("setCoords(gpsCoords)");
   });
 });

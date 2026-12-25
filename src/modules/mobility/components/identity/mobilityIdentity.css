@@ -1,0 +1,38 @@
+/*
+ * Identidade da Mobilidade.
+ *
+ * Cada serviço tem uma cor. O escopo redefine --primary/--accent/--ring, então
+ * todo componente que já usa os tokens do site muda de cor sem ser reescrito.
+ * Texto claro sobre as cores passa de 4,5:1 (WCAG AA) nos dois temas.
+ */
+.mobility-scope{--mob-soft:222 100% 95%;--primary:224 100% 53%;--primary-foreground:0 0% 100%;--accent:222 100% 95%;--accent-foreground:224 90% 36%;--ring:224 100% 53%;--category-mobility:224 100% 53%;--category-mobility-text:224 90% 45%}
+.mobility-scope[data-mobility-service="entrega"]{--mob-soft:24 100% 95%;--primary:17 88% 40%;--accent:24 100% 95%;--accent-foreground:17 88% 32%;--ring:17 88% 40%;--category-mobility:17 88% 40%;--category-mobility-text:17 88% 36%}
+html:not(.light) .mobility-scope{--mob-soft:224 45% 20%;--primary:222 100% 72%;--primary-foreground:224 60% 10%;--accent:224 45% 20%;--accent-foreground:222 100% 86%;--ring:222 100% 72%;--category-mobility:222 100% 72%;--category-mobility-text:222 100% 78%}
+html:not(.light) .mobility-scope[data-mobility-service="entrega"]{--mob-soft:20 45% 18%;--primary:24 95% 66%;--primary-foreground:17 60% 9%;--accent:20 45% 18%;--accent-foreground:24 100% 84%;--ring:24 95% 66%;--category-mobility:24 95% 66%;--category-mobility-text:24 95% 72%}
+
+/* O trajeto: saída e destino ligados por uma ladeira. */
+.mobility-trip{display:grid;grid-template-columns:1.625rem minmax(0,1fr);column-gap:.75rem;align-items:center;padding:.375rem 1rem;border:1px solid hsl(var(--border));border-radius:1.25rem;background:hsl(var(--card))}
+.mobility-trip__stops>*{min-height:3.625rem;padding-block:.5625rem}
+.mobility-trip__stops>*+*{border-top:1px solid hsl(var(--border))}
+.mobility-slope{align-self:start;width:1.625rem;height:4.375rem;margin-top:1.4375rem;fill:none;stroke:hsl(var(--muted-foreground)/.45);stroke-width:2.2;stroke-linecap:round}
+.mobility-slope circle{fill:hsl(var(--card));stroke:hsl(var(--primary));stroke-width:2.6}
+.mobility-slope rect{fill:hsl(var(--muted-foreground)/.45);stroke:none}
+.mobility-trip[data-complete] .mobility-slope{stroke:hsl(var(--primary))}
+.mobility-trip[data-complete] .mobility-slope rect{fill:hsl(var(--primary))}
+
+.mobility-tabs{display:flex;gap:1.5rem;border-bottom:1px solid hsl(var(--border))}
+.mobility-tabs button{position:relative;display:flex;align-items:center;gap:.5rem;min-height:3rem;color:hsl(var(--muted-foreground));font-size:1rem;font-weight:500}
+.mobility-tabs button[aria-pressed="true"]{color:hsl(var(--primary));font-weight:600}
+.mobility-tabs button[aria-pressed="true"]::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;border-radius:2px;background:hsl(var(--primary))}
+.mobility-tabs button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px;border-radius:.5rem}
+
+/* A fita: três nós e o caminho entre eles. */
+.mobility-ribbon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
+.mobility-ribbon__knot{position:relative;display:flex;flex-direction:column;align-items:center;gap:.5rem;min-width:0;color:hsl(var(--muted-foreground));font-size:.875rem;line-height:1.25;text-align:center}
+.mobility-ribbon__knot[data-reached="true"]{color:hsl(var(--foreground));font-weight:600}
+.mobility-ribbon__knot+.mobility-ribbon__knot::before{content:"";position:absolute;top:.34375rem;right:calc(50% + .625rem);left:calc(-50% + .625rem);height:.15625rem;border-radius:1rem;background:hsl(var(--border))}
+.mobility-ribbon__knot[data-reached="true"]+.mobility-ribbon__knot[data-reached="true"]::before{background:hsl(var(--primary))}
+.mobility-ribbon__knot[data-moving="true"]::before{background:linear-gradient(90deg,hsl(var(--primary)) 50%,hsl(var(--border)) 50%)!important}
+.mobility-ribbon__dot{display:block;width:.8125rem;height:.8125rem;border:.15625rem solid hsl(var(--border));border-radius:50%;background:hsl(var(--card))}
+.mobility-ribbon__knot[data-reached="true"] .mobility-ribbon__dot{border-color:hsl(var(--primary));background:hsl(var(--primary))}
+.mobility-ribbon__knot[data-current="true"] .mobility-ribbon__dot{background:hsl(var(--card))}

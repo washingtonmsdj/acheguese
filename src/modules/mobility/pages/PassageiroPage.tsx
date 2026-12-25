@@ -3,7 +3,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   isOpenRideStatus,
   isPreAcceptRideStatus,
@@ -39,6 +39,11 @@ import { EmergencyButton } from "../components/EmergencyButton";
 import { ErrorBoundary } from "@/shared/components/errors/ErrorBoundary";
 import { MobilityOperationalSeo } from "../components/MobilityOperationalSeo";
 import { ErrorState } from "../components/ErrorState";
+import {
+  MobilityScope,
+  RideRibbon,
+} from "../components/identity";
+import { useQuoteConfirmation } from "../hooks/useQuoteConfirmation";
 import { RideHistoryUnified } from "../components/RideHistoryUnified";
 import { CancelRideDialog } from "../components/driver/CancelRideDialog";
 import { ActiveRideCard } from "../components/passenger/ActiveRideCard";
@@ -59,6 +64,17 @@ const stagger = {
   visible: { opacity: 1, transition: { staggerChildren: 0.06 } },
 };
 
+/** `/mobilidade/passageiro?pedido=ir|enviar` abre direto o pedido. */
+const PASSENGER_ORDER_PARAM = "pedido";
+
+function isDeliveryRide(ride: RideRequest): boolean {
+  return (
+    ride.ride_mode === "motoboy" ||
+    ride.type === "entrega" ||
+    ride.type === "delivery"
+  );
+}
+
 type ActiveTab = "ativas" | "historico" | "seguranca";
 
 export default function PassageiroPage() {
@@ -73,10 +89,14 @@ export default function PassageiroPage() {
     reportRideProblem,
     error,
     refetch,
-    passengerRating = 0,
   } = useMobilidade({ realtimeEnabled: true });
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isDeliveryCreateOpen, setIsDeliveryCreateOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+  const requestedOrder = searchParams.get(PASSENGER_ORDER_PARAM);
+  const [isCreateOpen, setIsCreateOpen] = useState(requestedOrder === "ir");
+  const [isDeliveryCreateOpen, setIsDeliveryCreateOpen] = useState(
+    requestedOrder === "enviar",
+  );
+  const { confirmQuote, quoteDialog } = useQuoteConfirmation("carro");
   const [ratingRide, setRatingRide] = useState<RideRequest | null>(null);
   const [confirmationRide, setConfirmationRide] = useState<RideRequest | null>(
     null,
@@ -120,12 +140,6 @@ export default function PassageiroPage() {
       setCancelDialogOpen(false);
       setRideToCancel(null);
     }
-  };
-
-  const stats = {
-    total: myRides.length,
-    completed: completedRides.length,
-    avgRating: passengerRating,
   };
 
   if (error) {
@@ -191,7 +205,7 @@ export default function PassageiroPage() {
   return (
     <ErrorBoundary onReset={() => window.location.reload()}>
       <MobilityOperationalSeo />
-      <div className="bg-background">
+      <MobilityScope service="carro" className="bg-background">
         <div className="sticky top-0 z-50 bg-card/80 backdrop-blur-2xl border-b border-border">
           <div className="max-w-lg mx-auto h-14 px-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -203,22 +217,11 @@ export default function PassageiroPage() {
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                  <Car className="h-4 w-4 text-primary" />
-                </div>
-                <h1 className="text-sm font-bold text-foreground tracking-tight">
+                <h1 className="text-base font-semibold text-foreground">
                   {PASSENGER_PAGE_LABELS.HEADER_TITLE}
                 </h1>
               </div>
             </div>
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              size="sm"
-              className="bg-gradient-to-r from-primary to-accent text-primary-foreground rounded-xl text-xs h-9 px-4 font-bold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
-            >
-              <Plus className="h-3.5 w-3.5 mr-1.5" />
-              {PASSENGER_PAGE_LABELS.BUTTON_NEW}
-            </Button>
           </div>
         </div>
 
@@ -228,100 +231,46 @@ export default function PassageiroPage() {
           initial="hidden"
           animate="visible"
         >
-          <motion.div
-            variants={fadeUp}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5"
-          >
-            <button
-              onClick={() => setIsCreateOpen(true)}
-              className="relative overflow-hidden rounded-2xl p-4 text-left bg-gradient-to-br from-primary/15 to-primary/5 border border-primary/20 hover:border-primary/40 transition-all group active:scale-[0.98]"
-              aria-label={PASSENGER_PAGE_LABELS.ACTION_REQUEST_RIDE_ARIA}
-            >
-              <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <Navigation className="h-5 w-5 text-primary" />
-              </div>
-              <p className="text-sm font-bold text-foreground">
-                {PASSENGER_PAGE_LABELS.ACTION_REQUEST_RIDE_TITLE}
-              </p>
-              <p className="text-[0.65rem] text-muted-foreground mt-0.5">
-                {PASSENGER_PAGE_LABELS.ACTION_REQUEST_RIDE_SUBTITLE}
-              </p>
-              <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-                <ChevronRight className="h-3.5 w-3.5 text-primary" />
-              </div>
-            </button>
-            <button
-              onClick={() => setIsDeliveryCreateOpen(true)}
-              className="relative overflow-hidden rounded-2xl p-4 text-left bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 hover:border-accent/40 transition-all group active:scale-[0.98]"
-              aria-label={PASSENGER_PAGE_LABELS.ACTION_SEND_DELIVERY_ARIA}
-            >
-              <div className="w-10 h-10 rounded-xl bg-accent/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <Package className="h-5 w-5 text-accent" />
-              </div>
-              <p className="text-sm font-bold text-foreground">
-                {PASSENGER_PAGE_LABELS.ACTION_SEND_DELIVERY_TITLE}
-              </p>
-              <p className="text-[0.65rem] text-muted-foreground mt-0.5">
-                {PASSENGER_PAGE_LABELS.ACTION_SEND_DELIVERY_SUBTITLE}
-              </p>
-              <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-accent/10 flex items-center justify-center">
-                <ChevronRight className="h-3.5 w-3.5 text-accent" />
-              </div>
-            </button>
-          </motion.div>
-
-          <motion.div
-            variants={fadeUp}
-            className="flex items-center gap-2 mb-5 overflow-x-auto pb-1"
-          >
-            {[
-              {
-                icon: Car,
-                value: stats.total,
-                label: PASSENGER_PAGE_LABELS.STAT_TRIPS_LABEL,
-                color: "text-primary",
-                bg: "bg-primary/10",
-              },
-              {
-                icon: CheckCircle2,
-                value: stats.completed,
-                label: PASSENGER_PAGE_LABELS.STAT_COMPLETED_LABEL,
-                color: "text-success",
-                bg: "bg-success/10",
-              },
-              {
-                icon: Star,
-                value:
-                  stats.avgRating > 0
-                    ? stats.avgRating.toFixed(1)
-                    : "Sem avaliações",
-                label: PASSENGER_PAGE_LABELS.STAT_RATING_LABEL,
-                color: "text-warning",
-                bg: "bg-warning/10",
-              },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-card border border-border min-w-0 flex-1"
+          <motion.div variants={fadeUp} className="mb-6">
+            <h2 className="text-lg font-semibold text-foreground">
+              {PASSENGER_PAGE_LABELS.ORDER_TITLE}
+            </h2>
+            <div className="mt-2 divide-y divide-border">
+              <button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="flex min-h-16 w-full items-center gap-4 text-left"
               >
-                <div
-                  className={cn(
-                    "w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0",
-                    stat.bg,
-                  )}
+                <Car className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-medium text-foreground">
+                    {PASSENGER_PAGE_LABELS.ORDER_RIDE}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    {PASSENGER_PAGE_LABELS.ORDER_RIDE_HINT}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+              <MobilityScope service="entrega">
+                <button
+                  type="button"
+                  onClick={() => setIsDeliveryCreateOpen(true)}
+                  className="flex min-h-16 w-full items-center gap-4 text-left"
                 >
-                  <stat.icon className={cn("h-4 w-4", stat.color)} />
-                </div>
-                <div className="min-w-0">
-                  <p className={cn("text-sm font-bold leading-none", stat.color)}>
-                    {stat.value}
-                  </p>
-                  <p className="text-[0.6rem] text-muted-foreground mt-0.5 truncate">
-                    {stat.label}
-                  </p>
-                </div>
-              </div>
-            ))}
+                  <Package className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-medium text-foreground">
+                      {PASSENGER_PAGE_LABELS.ORDER_DELIVERY}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {PASSENGER_PAGE_LABELS.ORDER_DELIVERY_HINT}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              </MobilityScope>
+            </div>
           </motion.div>
 
           {needsRating.length > 0 && (
@@ -395,23 +344,13 @@ export default function PassageiroPage() {
                 className="space-y-3"
               >
                 {activeRides.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-border p-10 text-center">
-                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center mx-auto mb-4">
-                      <Navigation className="h-8 w-8 text-primary/50" />
-                    </div>
-                    <h3 className="text-sm font-bold text-foreground mb-1.5">
+                  <div className="border-t border-border pt-5">
+                    <h3 className="text-base font-semibold text-foreground">
                       {PASSENGER_PAGE_LABELS.ACTIVE_EMPTY_TITLE}
                     </h3>
-                    <p className="text-xs text-muted-foreground max-w-[220px] mx-auto mb-5">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {PASSENGER_PAGE_LABELS.ACTIVE_EMPTY_SUBTITLE}
                     </p>
-                    <Button
-                      onClick={() => setIsCreateOpen(true)}
-                      className="bg-gradient-to-r from-primary to-accent text-primary-foreground rounded-xl font-bold shadow-lg shadow-primary/20"
-                    >
-                      <Zap className="h-4 w-4 mr-2" />
-                      {PASSENGER_PAGE_LABELS.ACTIVE_EMPTY_BUTTON}
-                    </Button>
                   </div>
                 ) : (
                   activeRides.map((ride) => {
@@ -425,35 +364,36 @@ export default function PassageiroPage() {
                         className="space-y-3"
                       >
                         {isPreAccept ? (
-                          <div className="rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 to-accent/10 p-5 text-center">
-                            <div className="flex items-center justify-center mb-3">
-                              <div className="relative">
-                                <div className="w-14 h-14 rounded-full bg-primary/20 flex items-center justify-center animate-pulse">
-                                  <Car className="h-7 w-7 text-primary" />
-                                </div>
-                                <div className="absolute inset-0 rounded-full border-2 border-primary/40 animate-ping" />
-                              </div>
-                            </div>
-                            <h3 className="text-sm font-bold text-foreground mb-1">
-                              {PASSENGER_PAGE_LABELS.SEARCHING_TITLE}
+                          <MobilityScope
+                            service={isDeliveryRide(ride) ? "entrega" : "carro"}
+                            className="rounded-2xl border border-border bg-card p-5"
+                          >
+                            <RideRibbon
+                              status={ride.status}
+                              kind={isDeliveryRide(ride) ? "entrega" : "corrida"}
+                              className="mb-5"
+                            />
+                            <h3 className="text-lg font-semibold text-foreground">
+                              {isDeliveryRide(ride)
+                                ? PASSENGER_PAGE_LABELS.SEARCHING_DELIVERY_TITLE
+                                : PASSENGER_PAGE_LABELS.SEARCHING_TITLE}
                             </h3>
-                            <p className="text-xs text-muted-foreground mb-1">
+                            <p className="mt-1 text-sm text-muted-foreground">
                               {ride.origin || "Origem"}{" "}
                               {PASSENGER_PAGE_LABELS.SEARCHING_ROUTE_SEPARATOR}{" "}
                               {ride.destination || "Destino"}
                             </p>
-                            <p className="text-[0.65rem] text-muted-foreground">
+                            <p className="mt-1 text-sm text-muted-foreground">
                               {PASSENGER_PAGE_LABELS.SEARCHING_SUBTITLE}
                             </p>
                             <Button
                               variant="outline"
-                              size="sm"
                               onClick={() => handleOpenCancelDialog(ride)}
-                              className="mt-4 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 rounded-xl"
+                              className="mt-4 h-11 w-full rounded-xl"
                             >
                               {PASSENGER_PAGE_LABELS.SEARCHING_CANCEL_BUTTON}
                             </Button>
-                          </div>
+                          </MobilityScope>
                         ) : (
                           <ActiveRideCard
                             ride={ride}
@@ -502,32 +442,19 @@ export default function PassageiroPage() {
           </AnimatePresence>
         </motion.div>
 
-        {activeTab !== "ativas" && (
-          <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="fixed bottom-20 right-4 z-40"
-          >
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-2xl shadow-primary/30 hover:shadow-primary/50 transition-all"
-              size="icon"
-            >
-              <Plus className="h-6 w-6" />
-            </Button>
-          </motion.div>
-        )}
-
         <CreateRideModal
           open={isCreateOpen}
           onOpenChange={setIsCreateOpen}
           onSubmit={async (data) => {
-            const ride = (await createRide(data)) as { id?: string } | null;
-            if (ride?.id) {
-              navigate(mobilityUrls.passageiro.buscando(ride.id));
-            }
+            const ride = (await createRide(data, confirmQuote)) as {
+              id?: string;
+            } | null;
+            if (!ride?.id) return false;
+            navigate(mobilityUrls.passageiro.buscando(ride.id));
+            return true;
           }}
         />
+        {quoteDialog}
         <CreateDeliveryModal
           open={isDeliveryCreateOpen}
           onOpenChange={setIsDeliveryCreateOpen}
@@ -554,7 +481,7 @@ export default function PassageiroPage() {
           onConfirm={handleCancelRide}
           isDriver={false}
         />
-      </div>
+      </MobilityScope>
     </ErrorBoundary>
   );
 }

@@ -7,7 +7,7 @@ import { getPassengerRideViewAvailability } from "@/core/mobility/core/Passenger
 import type { RideRequest } from "@/core/mobility/types";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
 import { Button } from "@/shared/components/ui/button";
-import { cn } from "@/shared/utils/cn";
+import { MobilityScope, RideRibbon } from "../identity";
 import { RideTrackingMap } from "../RideTrackingMap";
 import { StatusTimeline } from "../StatusTimeline";
 import { OperationalPinCard } from "./OperationalPinCard";
@@ -31,7 +31,10 @@ export function ActiveRideCard({
   const appUrls = useAppUrls();
   const [showTimeline, setShowTimeline] = useState(false);
   const [showMap, setShowMap] = useState(false);
-  const isEntrega = ride.type === "entrega" || ride.type === "delivery";
+  const isEntrega =
+    ride.ride_mode === "motoboy" ||
+    ride.type === "entrega" ||
+    ride.type === "delivery";
   const viewPolicy = getPassengerRideViewAvailability(ride.status);
   const driverProfileId = ride.driver?.id || ride.driver_profile_id || null;
 
@@ -48,8 +51,17 @@ export function ActiveRideCard({
   };
 
   return (
-    <div className={cn("rounded-2xl border border-border bg-card p-5")}>
+    <MobilityScope
+      service={isEntrega ? "entrega" : "carro"}
+      className="rounded-2xl border border-border bg-card p-5"
+    >
       <RideCardHeader status={ride.status} isEntrega={isEntrega} />
+
+      <RideRibbon
+        status={ride.status}
+        kind={isEntrega ? "entrega" : "corrida"}
+        className="mb-5"
+      />
 
       <Button
         type="button"
@@ -59,7 +71,7 @@ export function ActiveRideCard({
         onClick={() => setShowTimeline((current) => !current)}
         className="mb-4 h-auto w-full justify-between rounded-xl bg-muted/40 px-3 py-2 text-xs text-muted-foreground hover:bg-muted/70 hover:text-foreground"
       >
-        <span>Ver progresso da viagem</span>
+        <span>Ver cada passo com horário</span>
         {showTimeline ? (
           <ChevronUp className="h-4 w-4" aria-hidden="true" />
         ) : (
@@ -130,6 +142,6 @@ export function ActiveRideCard({
           {isEntrega ? "Cancelar entrega" : "Cancelar corrida"}
         </Button>
       ) : null}
-    </div>
+    </MobilityScope>
   );
 }

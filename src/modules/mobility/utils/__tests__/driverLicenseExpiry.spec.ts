@@ -57,6 +57,7 @@ describe("validateDriverRegistrationInput usa a mesma regra (SSOT)", () => {
     licenseCategory: "A" as const,
     licenseState: "BA",
     vehicleType: "motorcycle" as const,
+    capabilities: { can_do_rides: false, can_do_delivery: true },
     vehiclePlate: "ABC1D23",
     vehicleModel: "CG 160",
     vehicleYear: 2024,

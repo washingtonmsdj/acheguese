@@ -118,10 +118,10 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
             <div
               className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm ${
                 step.completed
-                  ? "border-green-500 bg-green-50"
+                  ? "border-primary bg-accent text-primary"
                   : step.current
-                    ? "border-blue-500 bg-blue-50 animate-pulse"
-                    : "border-gray-300 bg-gray-50"
+                    ? "border-primary bg-card text-primary"
+                    : "border-border bg-card text-muted-foreground"
               }`}
             >
               <step.icon className="h-4 w-4" aria-hidden="true" />
@@ -129,7 +129,7 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
             {index < relevantSteps.length - 1 && (
               <div
                 className={`h-full w-0.5 flex-1 ${
-                  step.completed ? "bg-green-500" : "bg-gray-300"
+                  step.completed ? "bg-primary" : "bg-border"
                 }`}
                 style={{ minHeight: "20px" }}
               />
@@ -141,16 +141,16 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
               <p
                 className={`font-medium ${
                   step.completed
-                    ? "text-gray-900"
+                    ? "text-foreground"
                     : step.current
-                      ? "text-blue-600"
-                      : "text-gray-400"
+                      ? "text-primary"
+                      : "text-muted-foreground"
                 }`}
               >
                 {step.label}
               </p>
               {step.timestamp && (
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   {formatDistanceToNow(new Date(step.timestamp), {
                     addSuffix: true,
                     locale: ptBR,
@@ -159,7 +159,7 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
               )}
             </div>
             {step.current && (
-              <p className="mt-1 text-xs text-gray-500">Estado atual</p>
+              <p className="mt-1 text-xs text-muted-foreground">Estado atual</p>
             )}
           </div>
         </div>
@@ -167,13 +167,13 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
 
       {cancelled && (
         <div className="flex gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-red-500 bg-red-50 text-sm">
-            <XCircle className="h-4 w-4 text-red-600" aria-hidden="true" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-destructive bg-destructive/10 text-sm">
+            <XCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
           </div>
           <div className="flex-1">
-            <p className="font-medium text-red-600">Cancelada</p>
+            <p className="font-medium text-destructive">Cancelada</p>
             {ride.cancelled_at && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 {formatDistanceToNow(new Date(ride.cancelled_at), {
                   addSuffix: true,
                   locale: ptBR,
@@ -181,7 +181,7 @@ export function StatusTimeline({ ride }: StatusTimelineProps) {
               </p>
             )}
             {ride.cancellation_reason && (
-              <p className="mt-1 text-xs text-gray-600">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Motivo: {ride.cancellation_reason}
               </p>
             )}

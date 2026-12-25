@@ -4,6 +4,10 @@
  * SSOT para configurações de dispatch
  * Centraliza todas as regras de negócio e configurações
  */
+import {
+  RIDE_SCHEDULE_MAX_DAYS,
+  RIDE_SCHEDULE_MIN_HOURS,
+} from "@/core/mobility/utils/departureTime";
 import { logger } from '@/shared/utils/logger';
 import type {
   DispatchStrategy,
@@ -73,8 +77,8 @@ const DISPATCH_GLOBAL_CONFIG: DispatchGlobalConfig = {
   // Reservation Board (Corridas agendadas)
   reservationBoard: {
     enabled: true,
-    minAdvanceHours: 2,              // Mínimo 2h de antecedência
-    maxAdvanceDays: 7,               // Máximo 7 dias de antecedência
+    minAdvanceHours: RIDE_SCHEDULE_MIN_HOURS,              // Mínimo 2h de antecedência
+    maxAdvanceDays: RIDE_SCHEDULE_MAX_DAYS,               // Máximo 7 dias de antecedência
     requiresVerification: true,      // Motorista verificado obrigatório
     requiresSubscription: true,      // Autoridade operacional exige assinatura ativa
   },

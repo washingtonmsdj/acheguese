@@ -12,6 +12,7 @@
  *   driver       -> license, vehicle
  */
 
+import { canVehicleCarryPassengers } from "@/core/mobility/core/VehicleServicePolicy";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { useProfileEditor } from "@/core/profiles";
@@ -478,6 +479,11 @@ function DriverSection({
               <SelectItem value="truck">Caminhão</SelectItem>
             </SelectContent>
           </Select>
+          {data.vehicle_type && !canVehicleCarryPassengers(data.vehicle_type) ? (
+            <p className="text-xs text-muted-foreground">
+              Com este veículo você faz só entregas. Passageiro viaja de carro.
+            </p>
+          ) : null}
         </Field>
         <Field id="vehicle_plate" label="Placa">
           <Input

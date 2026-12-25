@@ -13,6 +13,10 @@ import {
   type DriverRegistrationInput,
   type DriverRegistrationFormValues,
 } from "@/core/mobility/utils/driverRegistration";
+import {
+  getVehicleTypesForService,
+  type MobilityService,
+} from "@/core/mobility/core/VehicleServicePolicy";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import {
   DRIVER_DOCUMENT_LABELS,
@@ -25,6 +29,8 @@ import type { DriverDocumentFiles } from "@/core/mobility/services/DriverDocumen
 
 interface DriverRegistrationFormProps {
   defaultValues?: DriverRegistrationDefaults;
+  /** Define quais veículos o cadastro aceita. Padrão: levar passageiro. */
+  service?: MobilityService;
   loading?: boolean;
   submitLabel?: string;
   onSubmit: (
@@ -42,6 +48,7 @@ const VEHICLE_TYPE_LABELS: Record<(typeof DRIVER_VEHICLE_TYPES)[number], string>
 
 export function DriverRegistrationForm({
   defaultValues,
+  service = "passageiro",
   loading = false,
   submitLabel = "Enviar Cadastro",
   onSubmit,
@@ -51,6 +58,10 @@ export function DriverRegistrationForm({
   const defaultAvatarUrl = defaultValues?.avatarUrl ?? null;
   const defaultState = defaultValues?.state ?? null;
   const defaultVehicleType = defaultValues?.vehicleType;
+  const serviceVehicleTypes = getVehicleTypesForService(service);
+  const allowedVehicleTypes = DRIVER_VEHICLE_TYPES.filter((vehicleType) =>
+    serviceVehicleTypes.includes(vehicleType),
+  );
 
   const [form, setForm] = useState<DriverRegistrationFormValues>(() =>
     createDriverRegistrationFormValues(defaultValues),
@@ -219,12 +230,17 @@ export function DriverRegistrationForm({
             required
             disabled={loading}
           >
-            {DRIVER_VEHICLE_TYPES.map((vehicleType) => (
+            {allowedVehicleTypes.map((vehicleType) => (
               <option key={vehicleType} value={vehicleType}>
                 {getRecordValue(VEHICLE_TYPE_LABELS, vehicleType) ?? vehicleType}
               </option>
             ))}
           </select>
+          {service === "passageiro" ? (
+            <p className="text-xs text-muted-foreground">
+              Passageiro só viaja de carro. Tem moto? Cadastre-se para entregas.
+            </p>
+          ) : null}
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs">Placa do veículo</Label>

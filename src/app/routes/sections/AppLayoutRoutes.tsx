@@ -32,6 +32,7 @@ import {
   APP_LAYOUT_TERRITORIAL_DOMAIN_ROUTES,
   renderAppLayoutRouteDescriptors,
 } from "./AppLayoutRouteRegistry";
+import { renderPublicMobilityRoutes } from "./mobilityRouteSections";
 
 const TERRITORIAL_PARAMS = TERRITORIAL_ROUTE_PARAMS;
 const TERRITORIAL_STATIC = TERRITORIAL_ROUTE_STATIC_SEGMENTS;
@@ -186,6 +187,8 @@ export function AppLayoutRoutes() {
             />
           </>
         ) : null}
+
+        {renderPublicMobilityRoutes()}
 
         <Route path={OFFLINE_SETTINGS_PATH} element={<P.OfflineSettingsPage />} />
 
