@@ -72,7 +72,8 @@ describe("motion SSOT", () => {
     // mais consumidores mortos (63 -> 52 medidos no CI).
     // -5: ride-request/* deletado nas ondas 303-349 (componentes mortos,
     // sem consumidor; 52 -> 47 medidos).
-    expect(consumers).toBeGreaterThanOrEqual(47);
+    // -2: telas refeitas na identidade nova trocaram framer por CSS (45).
+    expect(consumers).toBeGreaterThanOrEqual(45);
   });
 
   it("keeps the expressive scale at the exact migrated values", () => {

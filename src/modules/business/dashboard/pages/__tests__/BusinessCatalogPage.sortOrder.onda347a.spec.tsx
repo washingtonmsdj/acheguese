@@ -31,7 +31,7 @@ function renderCatalog(items: BusinessCatalogItem[]) {
   );
   const names = () =>
     Array.from(
-      view.container.querySelectorAll(".business-catalog__list h2"),
+      view.container.querySelectorAll(".business-catalog__item strong"),
     ).map((heading) => heading.textContent);
   return { ...view, names };
 }
@@ -82,17 +82,17 @@ describe("catálogo do gestor — ordenação total e cronológica (onda347a)", 
     const first = renderCatalog(items);
     expect(first.names()).toEqual(expected);
     const firstKinds = Array.from(
-      first.container.querySelectorAll(".business-catalog__copy > span"),
-    ).map((span) => span.textContent);
+      first.container.querySelectorAll(".business-catalog__item[data-kind]"),
+    ).map((node) => node.getAttribute("data-kind"));
     first.unmount();
 
     const second = renderCatalog([...items].reverse());
     expect(second.names()).toEqual(expected);
     const secondKinds = Array.from(
-      second.container.querySelectorAll(".business-catalog__copy > span"),
-    ).map((span) => span.textContent);
+      second.container.querySelectorAll(".business-catalog__item[data-kind]"),
+    ).map((node) => node.getAttribute("data-kind"));
     // Produto antes de serviço no empate de nome, nas duas entradas.
-    expect(firstKinds).toEqual(["Produto", "Produto", "Serviço"]);
+    expect(firstKinds).toEqual(["product", "product", "service"]);
     expect(secondKinds).toEqual(firstKinds);
   });
 
@@ -111,8 +111,8 @@ describe("catálogo do gestor — ordenação total e cronológica (onda347a)", 
     expect(names()).toEqual(["Água", "Corte", "Corte"]);
     expect(
       Array.from(
-        container.querySelectorAll(".business-catalog__copy > span"),
-      ).map((span) => span.textContent),
-    ).toEqual(["Produto", "Produto", "Serviço"]);
+        container.querySelectorAll(".business-catalog__item[data-kind]"),
+      ).map((node) => node.getAttribute("data-kind")),
+    ).toEqual(["product", "product", "service"]);
   });
 });

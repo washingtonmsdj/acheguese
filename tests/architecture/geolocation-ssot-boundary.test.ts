@@ -72,8 +72,8 @@ describe("browser geolocation SSOT boundary", () => {
       expect(source).not.toContain("navigator.geolocation");
     }
 
-    expect(ride).toContain("location.coords.latitude");
-    expect(ride).toContain("location.coords.longitude");
+    // Só entra coordenada conferida, nunca o objeto cru do navegador.
+    expect(ride).toContain("isValidCoords(raw.latitude, raw.longitude)");
     expect(ride).toContain("setCoords(gpsCoords)");
   });
 });

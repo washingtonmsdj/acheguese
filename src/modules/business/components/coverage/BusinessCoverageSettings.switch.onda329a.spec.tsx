@@ -83,7 +83,7 @@ describe("BusinessCoverageSettings troca de empresa (onda329a)", () => {
       });
     const { switchTo } = renderSettings("a");
 
-    fireEvent.click(screen.getByRole("button", { name: /Remover cobertura de Area a/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Remover área de Area a/ }));
     switchTo("b");
     await act(async () => resolveConfirm(true));
 
@@ -101,14 +101,14 @@ describe("BusinessCoverageSettings troca de empresa (onda329a)", () => {
     );
     const { switchTo } = renderSettings("a");
 
-    fireEvent.click(screen.getByRole("button", { name: /Salvar raio/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Salvar distância/ }));
     await waitFor(() => expect(setBusinessCoverage).toHaveBeenCalledTimes(1));
     expect(setBusinessCoverage).toHaveBeenCalledWith("a", expect.any(Array));
 
     switchTo("b");
-    expect(screen.getByRole("button", { name: /Salvar raio/ })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /Salvar distância/ })).not.toBeDisabled();
     expect(
-      screen.getByRole("button", { name: /Remover cobertura de Area b/ }),
+      screen.getByRole("button", { name: /Remover área de Area b/ }),
     ).not.toBeDisabled();
 
     await act(async () => resolveSave());
@@ -119,7 +119,7 @@ describe("BusinessCoverageSettings troca de empresa (onda329a)", () => {
   it("sem troca, remover confirma na empresa dona e anuncia", async () => {
     renderSettings("a");
 
-    fireEvent.click(screen.getByRole("button", { name: /Remover cobertura de Area a/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Remover área de Area a/ }));
 
     await waitFor(() =>
       expect(removeBusinessCoverage).toHaveBeenCalledWith("a", "cov-a"),

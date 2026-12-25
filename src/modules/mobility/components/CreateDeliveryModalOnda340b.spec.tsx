@@ -76,15 +76,15 @@ async function fillValidForm() {
   fireEvent.change(screen.getByPlaceholderText("Nome de quem vai receber"), {
     target: { value: "Maria" },
   });
-  fireEvent.change(screen.getByPlaceholderText("Rua, numero, bairro"), {
+  fireEvent.change(screen.getByPlaceholderText("Rua, número e bairro"), {
     target: { value: "Rua Destino, 2" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Buscar endereco" }));
+  fireEvent.click(screen.getByRole("button", { name: "Buscar endereço" }));
   await screen.findByText("GPS ok");
 }
 
 function submitButton() {
-  return screen.getByRole("button", { name: /Solicitar Motoboy/ });
+  return screen.getByRole("button", { name: /Ver o valor/ });
 }
 
 describe("CreateDeliveryModal onda340b (entrega sem sucesso falso, dado velho ou invalido)", () => {
@@ -113,7 +113,7 @@ describe("CreateDeliveryModal onda340b (entrega sem sucesso falso, dado velho ou
     const onOpenChange = vi.fn();
     const onSubmit = vi.fn(async () => ({
       success: false,
-      error: "Sem motoboy disponivel agora.",
+      error: "Sem motoboy disponível agora.",
     }));
     render(
       <CreateDeliveryModal
@@ -128,7 +128,7 @@ describe("CreateDeliveryModal onda340b (entrega sem sucesso falso, dado velho ou
     fireEvent.click(submitButton());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Sem motoboy disponivel agora.",
+      "Sem motoboy disponível agora.",
     );
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(screen.getByPlaceholderText("Nome de quem vai receber")).toHaveValue(
@@ -152,7 +152,7 @@ describe("CreateDeliveryModal onda340b (entrega sem sucesso falso, dado velho ou
     fireEvent.click(submitButton());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Nao foi possivel solicitar a entrega",
+      "Não foi possível pedir a entrega",
     );
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(screen.getByPlaceholderText("Nome de quem vai receber")).toHaveValue(
@@ -198,7 +198,7 @@ describe("CreateDeliveryModal onda340b (entrega sem sucesso falso, dado velho ou
         sourceType="passenger"
       />,
     );
-    expect(await screen.findByText("Coleta nao configurada.")).toBeInTheDocument();
+    expect(await screen.findByText("Coleta não configurada.")).toBeInTheDocument();
     expect(submitButton()).toBeDisabled();
   });
 
@@ -223,14 +223,14 @@ describe("CreateDeliveryModal onda340b (entrega sem sucesso falso, dado velho ou
     fireEvent.change(screen.getByPlaceholderText("Nome de quem vai receber"), {
       target: { value: "Maria" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Rua, numero, bairro"), {
+    fireEvent.change(screen.getByPlaceholderText("Rua, número e bairro"), {
       target: { value: "Rua Destino, 2" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Buscar endereco" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar endereço" }));
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        expect.stringContaining("sem localizacao valida"),
+        expect.stringContaining("sem localização válida"),
       ),
     );
     expect(screen.queryByText("GPS ok")).not.toBeInTheDocument();
@@ -254,11 +254,11 @@ describe("CreateDeliveryModal onda340b (entrega sem sucesso falso, dado velho ou
         sourceType="passenger"
       />,
     );
-    const dropoff = screen.getByPlaceholderText("Rua, numero, bairro");
+    const dropoff = screen.getByPlaceholderText("Rua, número e bairro");
     fireEvent.change(dropoff, { target: { value: "Rua Destino, 2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Buscar endereco" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar endereço" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Limpar endereco de entrega" }),
+      screen.getByRole("button", { name: "Limpar endereço de entrega" }),
     );
     await act(async () =>
       releaseGeocode([

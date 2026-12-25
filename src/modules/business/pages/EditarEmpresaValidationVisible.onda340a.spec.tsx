@@ -58,7 +58,14 @@ vi.mock("react-router-dom", async (importOriginal) => {
   return { ...original, useNavigate: () => vi.fn() };
 });
 
+import { MemoryRouter } from "react-router-dom";
 import EditarEmpresaPage from "./EditarEmpresaPage";
+
+const page = () => (
+  <MemoryRouter>
+    <EditarEmpresaPage />
+  </MemoryRouter>
+);
 
 function setContext() {
   mocks.context = {
@@ -91,9 +98,9 @@ function setContext() {
 }
 
 async function goToStep3() {
-  render(<EditarEmpresaPage />);
+  render(page());
   fireEvent.click(screen.getByRole("button", { name: /Próximo/ }));
-  await screen.findByLabelText(/Latitude/);
+  await screen.findByLabelText(/WhatsApp/);
   fireEvent.click(screen.getByRole("button", { name: /Próximo/ }));
   return screen.findByRole("button", { name: /Salvar alterações/ });
 }
@@ -111,21 +118,19 @@ describe("EditarEmpresaPage — erro de validação nunca é silencioso (onda 34
     });
     fireEvent.click(save);
 
-    expect(await screen.findByText(/URL invalida/)).toBeTruthy();
+    expect(await screen.findByRole("alert")).toBeTruthy();
     expect(mocks.updateBusiness).not.toHaveBeenCalled();
   });
 
-  it("latitude fora da faixa volta ao passo 2 com o erro visível e não salva", async () => {
-    render(<EditarEmpresaPage />);
+  it("e-mail inválido não deixa avançar e aparece no próprio passo", async () => {
+    render(page());
     fireEvent.click(screen.getByRole("button", { name: /Próximo/ }));
-    const latitude = await screen.findByLabelText(/Latitude/);
-    fireEvent.change(latitude, { target: { value: "999" } });
+    const email = await screen.findByLabelText(/E-mail/);
+    fireEvent.change(email, { target: { value: "sem-arroba" } });
     fireEvent.click(screen.getByRole("button", { name: /Próximo/ }));
 
-    // Não avança com coordenada inválida: o erro aparece no próprio passo.
-    expect(
-      await screen.findByText(/less than or equal to 90|menor ou igual/i),
-    ).toBeTruthy();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(email).toHaveAttribute("aria-invalid", "true");
     expect(
       screen.queryByRole("button", { name: /Salvar alterações/ }),
     ).toBeNull();

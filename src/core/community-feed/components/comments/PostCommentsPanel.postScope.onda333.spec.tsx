@@ -75,15 +75,15 @@ describe("PostCommentsPanel — estado do composer é do post", () => {
 
     // Primeiro "Responder" é a ação do comentário; o segundo envia o composer.
     fireEvent.click(screen.getAllByRole("button", { name: /^responder$/i })[0]);
-    const composer = screen.getByPlaceholderText(/responder pra maria/i);
+    const composer = screen.getByPlaceholderText(/responder a maria/i);
     fireEvent.change(composer, { target: { value: "resposta pro post A" } });
     expect(composer).toHaveValue("resposta pro post A");
 
     rerender(<PostCommentsPanel postId="post-b" currentUserId="profile-1" />);
 
-    const nextComposer = screen.getByPlaceholderText(/escreva pro seu bairro/i);
+    const nextComposer = screen.getByPlaceholderText("Comentar");
     expect(nextComposer).toHaveValue("");
-    expect(screen.queryByPlaceholderText(/responder pra maria/i)).toBeNull();
+    expect(screen.queryByPlaceholderText(/responder a maria/i)).toBeNull();
   });
 
   it("mesmo post preserva o texto digitado", () => {
@@ -91,12 +91,12 @@ describe("PostCommentsPanel — estado do composer é do post", () => {
       <PostCommentsPanel postId="post-a" currentUserId="profile-1" />,
     );
 
-    const composer = screen.getByPlaceholderText(/escreva pro seu bairro/i);
+    const composer = screen.getByPlaceholderText("Comentar");
     fireEvent.change(composer, { target: { value: "rascunho" } });
 
     rerender(<PostCommentsPanel postId="post-a" currentUserId="profile-1" />);
 
-    expect(screen.getByPlaceholderText(/escreva pro seu bairro/i)).toHaveValue(
+    expect(screen.getByPlaceholderText("Comentar")).toHaveValue(
       "rascunho",
     );
   });

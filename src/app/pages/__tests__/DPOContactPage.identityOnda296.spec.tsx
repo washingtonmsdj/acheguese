@@ -45,6 +45,8 @@ vi.mock("@/core/privacy", () => ({
 vi.mock("@/shared/components/seo/SEO", () => ({ SEO: () => null }));
 vi.mock("@/app/components/public/PublicInfoPageShell", () => ({
   PublicInfoPageShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  InfoLinks: () => null,
+  InfoSection: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
 }));
 vi.mock("@/shared/components/security/TurnstileWidget", () => ({
   TurnstileWidget: () => null,

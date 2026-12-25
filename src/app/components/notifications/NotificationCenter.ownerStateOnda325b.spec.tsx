@@ -60,14 +60,14 @@ describe("NotificationCenter — estado de mutação amarrado ao dono (onda 325B
     state.markAllAsRead.mockReturnValue(pending.promise);
 
     const { rerender } = render(<NotificationCenter />);
-    fireEvent.click(screen.getByRole("button", { name: /Marcar todas como lidas/ }));
+    fireEvent.click(screen.getByRole("button", { name: 'Ler todas' }));
     expect(screen.getByRole("button", { name: /Marcando/ })).toBeDisabled();
 
     state.userId = "u2";
     rerender(<NotificationCenter />);
     // A conta nova não herda o "Marcando..." da anterior.
     expect(
-      screen.getByRole("button", { name: /Marcar todas como lidas/ }),
+      screen.getByRole("button", { name: 'Ler todas' }),
     ).not.toBeDisabled();
 
     await act(async () => {

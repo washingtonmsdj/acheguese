@@ -16,7 +16,6 @@ import {
 
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
-import { getBusinessStatusPresentation } from "../presentation/businessStatusPresentation";
 import { useBusinessGallery } from "@/modules/business/dashboard/hooks/useBusinessGallery";
 import { BusinessPhotoMutationStatus } from "@/modules/business/dashboard/components/BusinessPhotoMutationStatus";
 import type { BusinessGalleryPhoto } from "@/core/business/services/BusinessGalleryService";

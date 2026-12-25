@@ -4,7 +4,6 @@ import {
   NavLink,
   Outlet,
   useLocation,
-  useNavigate,
   useParams,
 } from "react-router-dom";
 import { ArrowLeft, CircleAlert } from "lucide-react";

@@ -53,7 +53,7 @@ describe("Category Business visual SSOT", () => {
     const source = read("src/core/business/pages/CategoryBusinessPage.tsx");
     const filters = read("src/core/business/config/categoryFilters.ts");
 
-    expect(source).toContain("business.total_reviews > 0 ?");
+    expect(source).toContain('rating.kind === "rated" ?');
     expect(source).toContain("text-territory-success");
     expect(filters).not.toMatch(/melhores|recomendad/i);
   });

@@ -42,7 +42,7 @@ describe("BusinessCatalogView — galeria carregando (onda 307A)", () => {
       await screen.findByText(/Carregando fotos da galeria/i),
     ).toBeTruthy();
     expect(
-      screen.queryByText(/Adicione fotos na seção Fotos da empresa/i),
+      screen.queryByText(/As fotos vêm da sua galeria/i),
     ).toBeNull();
     // Seletor travado durante a leitura: a foto atual é mantida, não
     // vira "Sem foto" por uma lista ainda não carregada.
@@ -60,7 +60,7 @@ describe("BusinessCatalogView — galeria carregando (onda 307A)", () => {
       await screen.findByText(/Carregando fotos da galeria/i),
     ).toBeTruthy();
     expect(
-      screen.queryByText(/Adicione fotos na seção Fotos da empresa/i),
+      screen.queryByText(/As fotos vêm da sua galeria/i),
     ).toBeNull();
     const select = screen.getByLabelText(/Foto da galeria/i) as HTMLSelectElement;
     expect(select.disabled).toBe(true);
@@ -72,7 +72,7 @@ describe("BusinessCatalogView — galeria carregando (onda 307A)", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Editar item: Bolo de cenoura" })[0]);
 
     expect(
-      await screen.findByText(/Adicione fotos na seção Fotos da empresa/i),
+      await screen.findByText(/As fotos vêm da sua galeria/i),
     ).toBeTruthy();
     expect(screen.queryByText(/Carregando fotos da galeria/i)).toBeNull();
     const select = screen.getByLabelText(/Foto da galeria/i) as HTMLSelectElement;

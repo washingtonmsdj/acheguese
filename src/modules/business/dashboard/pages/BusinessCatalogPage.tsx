@@ -47,7 +47,6 @@ import {
   parseCatalogPriceInput,
 } from "@/core/business/utils/catalogPrice";
 import {
-  catalogActiveLabel,
   catalogKindLabel,
   matchesBusinessCatalogSearch,
 } from "./BusinessCatalogPage.search";
@@ -448,6 +447,7 @@ export function BusinessCatalogView({
                   <button
                     type="button"
                     className="business-catalog__item"
+                    data-kind={item.kind}
                     aria-label={`Editar item: ${item.name}`}
                     disabled={pending}
                     onClick={() => startEditing(item)}
@@ -464,6 +464,10 @@ export function BusinessCatalogView({
                           <b className="business-catalog__badge">Destaque</b>
                         ) : null}
                       </span>
+                      {/* A busca olha a descrição: sem ela, o item aparece sem o termo. */}
+                      {search.trim() && item.description ? (
+                        <small className="line-clamp-2">{item.description}</small>
+                      ) : null}
                       <small>
                         {item.active
                           ? [catalogKindLabel(item.kind), item.category].filter(Boolean).join(", ")

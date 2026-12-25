@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV_SECTIONS } from "@/app/components/navigation/navigation.config";
 import { isLaunchSurfaceEnabled } from "../launchScope";
 import { ACTIVE_MODULES } from "../modules";
 import { PRODUCT_MODULE_REGISTRY } from "@/shared/config/productModuleRegistry";
@@ -27,13 +26,6 @@ describe("community pre-flip SSOT (onda282)", () => {
     expect(isLaunchSurfaceEnabled("community")).toBe(false);
   });
 
-  it("nav viva nao expoe destino de comunidade", () => {
-    const items = NAV_SECTIONS.flatMap((section) => section.items);
-    expect(items.some((item) => item.id === "neighborhood")).toBe(false);
-    expect(
-      items.some((item) => item.href.includes("/comunidade")),
-    ).toBe(false);
-  });
 
   it("busca viva nao consulta providers de comunidade/posts", () => {
     const buckets = getActiveSearchProviderBuckets();

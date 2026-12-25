@@ -76,7 +76,7 @@ describe("BusinessCoverageSettings — rótulo da área só afirma o provado (on
     coverageState.areas = [area("1", "state", null, "Bahia")];
     renderSettings();
 
-    expect(screen.getByText("Tipo de cobertura não reconhecido")).toBeInTheDocument();
+    expect(screen.getByText("Tipo de área não reconhecido")).toBeInTheDocument();
     expect(screen.queryByText("Bairro")).not.toBeInTheDocument();
   });
 
@@ -88,8 +88,8 @@ describe("BusinessCoverageSettings — rótulo da área só afirma o provado (on
     ];
     renderSettings();
 
-    expect(screen.getAllByText("Raio de cobertura inválido")).toHaveLength(3);
-    expect(screen.queryByText(/Raio de (150|null|-5) km/)).not.toBeInTheDocument();
+    expect(screen.getAllByText("Distância inválida")).toHaveLength(3);
+    expect(screen.queryByText(/(150|null|-5) km/)).not.toBeInTheDocument();
   });
 
   it("território sem nome não vira linha em branco nem aria-label vazio", () => {
@@ -100,7 +100,7 @@ describe("BusinessCoverageSettings — rótulo da área só afirma o provado (on
     expect(screen.getByText("Bairro")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: "Remover cobertura de Território não informado",
+        name: "Remover área de Território não informado",
       }),
     ).toBeInTheDocument();
   });
@@ -113,7 +113,7 @@ describe("BusinessCoverageSettings — rótulo da área só afirma o provado (on
     ];
     renderSettings();
 
-    expect(screen.getByText("Raio de 12 km")).toBeInTheDocument();
+    expect(screen.getByText("Até 12 km")).toBeInTheDocument();
     expect(screen.getByText("Cidade inteira")).toBeInTheDocument();
     expect(screen.getByText("Bairro")).toBeInTheDocument();
   });

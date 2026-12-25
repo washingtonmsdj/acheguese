@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ context: null as unknown }));
+const mocks = vi.hoisted(() => ({ context: null as unknown, updateBusiness: vi.fn() }));
 
 vi.mock("@/modules/business/dashboard/businessDashboardContext", () => ({
   useActiveBusinessDashboardContext: () => mocks.context,
@@ -23,7 +23,7 @@ vi.mock("@/core/public-identity/hooks/useIdentitySaveLogger", () => ({
   }),
 }));
 vi.mock("@/modules/business/hooks/useBusinessEdit", () => ({
-  useBusinessEdit: () => ({ updateBusiness: vi.fn(), isLoading: false }),
+  useBusinessEdit: () => ({ updateBusiness: mocks.updateBusiness, isLoading: false }),
   useBusinessEditImageUpload: () => ({
     mutateAsync: vi.fn(),
     isPending: false,
@@ -83,12 +83,16 @@ vi.mock("@/modules/business/components/edit/ExtrasStep", () => ({
   ExtrasStep: (props: {
     website: string;
     onWebsiteChange: (value: string) => void;
+    onSave: () => void;
   }) => (
-    <input
-      aria-label="Site"
-      value={props.website}
-      onChange={(event) => props.onWebsiteChange(event.target.value)}
-    />
+    <div>
+      <input
+        aria-label="Site"
+        value={props.website}
+        onChange={(event) => props.onWebsiteChange(event.target.value)}
+      />
+      <button type="button" onClick={props.onSave}>salvar</button>
+    </div>
   ),
 }));
 vi.mock("react-router-dom", async (importOriginal) => {
@@ -96,7 +100,14 @@ vi.mock("react-router-dom", async (importOriginal) => {
   return { ...original, useNavigate: () => vi.fn() };
 });
 
+import { MemoryRouter } from "react-router-dom";
 import EditarEmpresaPage from "./EditarEmpresaPage";
+
+const page = () => (
+  <MemoryRouter>
+    <EditarEmpresaPage />
+  </MemoryRouter>
+);
 
 function business(overrides: Record<string, unknown> = {}) {
   return {
@@ -132,11 +143,13 @@ function setContext(biz: ReturnType<typeof business>) {
 
 describe("EditarEmpresaPage — edição em andamento sobrevive a refetch (onda 339A)", () => {
   beforeEach(() => {
+    mocks.updateBusiness.mockReset();
+    mocks.updateBusiness.mockResolvedValue({});
     setContext(business());
   });
 
   it("editar nome/telefone/site marca dirty e o refetch da mesma empresa não apaga", async () => {
-    const { rerender } = render(<EditarEmpresaPage />);
+    const { rerender } = render(page());
     fireEvent.change(screen.getByLabelText("Nome"), {
       target: { value: "Padaria Nova" },
     });
@@ -151,20 +164,25 @@ describe("EditarEmpresaPage — edição em andamento sobrevive a refetch (onda 
 
     // Refetch da MESMA empresa (objeto novo, valores antigos do servidor).
     setContext(business());
-    rerender(<EditarEmpresaPage />);
+    rerender(page());
 
     expect(screen.getByLabelText("Site")).toHaveValue(
       "https://padaria.example",
     );
-    expect(screen.getByRole("heading", { name: "Padaria Nova" })).toBeTruthy();
+    fireEvent.click(screen.getByText("salvar"));
+    await vi.waitFor(() => expect(mocks.updateBusiness).toHaveBeenCalled());
+    expect(mocks.updateBusiness.mock.calls[0][0].data).toMatchObject({
+      name: "Padaria Nova",
+      phone: "71888888888",
+    });
   });
 
   it("sem edição, o refetch da mesma empresa atualiza o formulário", () => {
-    const { rerender } = render(<EditarEmpresaPage />);
+    const { rerender } = render(page());
     expect(screen.getByLabelText("Nome")).toHaveValue("Padaria Central");
 
     setContext(business({ name: "Padaria Renomeada" }));
-    rerender(<EditarEmpresaPage />);
+    rerender(page());
 
     expect(screen.getByLabelText("Nome")).toHaveValue("Padaria Renomeada");
   });

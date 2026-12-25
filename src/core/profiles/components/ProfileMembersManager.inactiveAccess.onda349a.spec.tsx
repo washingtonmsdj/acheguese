@@ -51,7 +51,7 @@ describe("ProfileMembersManager — acesso inativo (onda349a)", () => {
     ];
     render(<ProfileMembersManager profileId="empresa-a" profileType="business" />);
 
-    expect(screen.getByText(/Acesso inativo/)).toBeVisible();
+    expect(screen.getByText(/acesso inativo/i)).toBeVisible();
     // Só a gestora ativa pode receber transferência/select de role.
     expect(
       screen.getAllByRole("button", { name: /transferir propriedade/i }),
@@ -67,7 +67,7 @@ describe("ProfileMembersManager — acesso inativo (onda349a)", () => {
     ];
     render(<ProfileMembersManager profileId="empresa-a" profileType="business" />);
 
-    expect(screen.getByText(/Acesso inativo/)).toBeVisible();
+    expect(screen.getByText(/acesso inativo/i)).toBeVisible();
     expect(
       screen.queryByRole("button", { name: /adicionar pessoa/i }),
     ).not.toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("ProfileMembersManager — acesso inativo (onda349a)", () => {
     ];
     render(<ProfileMembersManager profileId="empresa-a" profileType="business" />);
 
-    expect(screen.queryByText(/Acesso inativo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/acesso inativo/i)).not.toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: /transferir propriedade/i }),
     ).toHaveLength(1);

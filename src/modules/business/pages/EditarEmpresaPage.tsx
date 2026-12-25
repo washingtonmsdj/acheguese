@@ -285,7 +285,11 @@ export default function EditarEmpresaPage() {
     };
     const firstField = Object.keys(errors)[0];
     setCurrentStep(stepByField[firstField] ?? 3);
-    toast.error("Revise os campos destacados antes de salvar.");
+    toast.error(
+      firstField === "latitude" || firstField === "longitude"
+        ? "O ponto da empresa no mapa está errado. Ajuste em Localização e salve de novo."
+        : "Revise os campos destacados antes de salvar.",
+    );
   };
 
   const doSave = form.handleSubmit(async (data) => {

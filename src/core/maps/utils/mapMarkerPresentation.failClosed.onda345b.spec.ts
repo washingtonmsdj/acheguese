@@ -23,7 +23,7 @@ describe("mapMarkerPresentation fail-closed (onda 345B)", () => {
       "Ponto Turístico",
     );
     expect(getMapMarkerCategoryLabel(marker({ type: "user_location" }))).toBe(
-      "Você",
+      "Lugar marcado",
     );
     expect(getMapMarkerCategoryLabel(marker({ type: "service" }))).toBe(
       "Serviço",

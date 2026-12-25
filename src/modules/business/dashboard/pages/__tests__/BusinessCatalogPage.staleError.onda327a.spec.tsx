@@ -36,8 +36,8 @@ describe("BusinessCatalogView — erro de atualização com itens provados (onda
 
     // Item provado continua visível (lista + prévia), nunca some atrás do erro.
     expect(screen.getAllByText("Livro usado").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Não foi possível atualizar o catálogo/)).toBeTruthy();
-    expect(screen.queryByText("Não foi possível carregar o catálogo.")).toBeNull();
+    expect(screen.getByText(/Não deu para atualizar/)).toBeTruthy();
+    expect(screen.queryByText(/Não foi possível carregar o catálogo/)).toBeNull();
 
     const add = screen.getByRole("button", { name: /Adicionar item/ });
     expect((add as HTMLButtonElement).disabled).toBe(false);
@@ -49,8 +49,8 @@ describe("BusinessCatalogView — erro de atualização com itens provados (onda
   it("erro sem nenhum item provado continua bloqueante", () => {
     renderView({ items: [], error: "Falha de rede", onRetry: vi.fn() });
 
-    expect(screen.getByText("Não foi possível carregar o catálogo.")).toBeTruthy();
-    expect(screen.queryByText(/Não foi possível atualizar o catálogo/)).toBeNull();
+    expect(screen.getByText(/Não foi possível carregar o catálogo/)).toBeTruthy();
+    expect(screen.queryByText(/Não deu para atualizar/)).toBeNull();
     const add = screen.getByRole("button", { name: /Adicionar item/ });
     expect((add as HTMLButtonElement).disabled).toBe(true);
   });

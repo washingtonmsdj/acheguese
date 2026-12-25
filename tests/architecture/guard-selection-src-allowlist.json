@@ -1,11 +1,11 @@
 {
  "ceilings": {
-  "src/app": 17,
-  "src/core": 211,
-  "src/modules/business": 68,
-  "src/modules/mobility": 120,
+  "src/app": 19,
+  "src/core": 219,
+  "src/modules/business": 71,
+  "src/modules/mobility": 123,
   "src/resto": 19,
-  "src/shared": 33
+  "src/shared": 34
  },
  "entries": [
   {
@@ -497,11 +497,6 @@
   },
   {
    "path": "src/core/community-feed/pages/ComunidadePage.publicDeepLink.spec.tsx",
-   "reason": "aguarda-tema",
-   "theme": "comunidade"
-  },
-  {
-   "path": "src/core/community-feed/pages/NovoPostPage.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },

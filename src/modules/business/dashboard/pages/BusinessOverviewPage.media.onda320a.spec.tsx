@@ -64,32 +64,38 @@ function renderOverview(overrides: Record<string, unknown>) {
 }
 
 describe("BusinessOverviewPage capa/logo (onda 320A)", () => {
-  it("resolve referências storage:// canônicas em vez de usá-las cruas no img", () => {
-    renderOverview({ banner_url: BANNER_REF, logo_url: LOGO_REF });
+  const complete = {
+    phone: "71999999999",
+    horario_funcionamento: { segunda: { open: "08:00", close: "18:00", closed: false } },
+  };
 
-    const cover = screen.getByAltText("Capa de Padaria Central");
-    const logo = screen.getByAltText("Logo de Padaria Central");
-    expect(cover.getAttribute("src")).toContain(
-      `/storage/v1/object/public/media-assets/${OWNER}/business_banner/v1/${ASSET}.jpg`,
-    );
-    expect(logo.getAttribute("src")).toContain(
-      `/storage/v1/object/public/media-assets/${OWNER}/business_logo/v1/${ASSET}.jpg`,
-    );
-    expect(cover.getAttribute("src")).not.toMatch(/^storage:\/\//);
-    expect(screen.getByText("2 imagens")).toBeInTheDocument();
-    expect(screen.queryByText("Adicione uma capa")).not.toBeInTheDocument();
-    expect(screen.queryByText("Adicione um logo")).not.toBeInTheDocument();
+  it("capa e logo que abrem contam como prontas", () => {
+    renderOverview({ ...complete, banner_url: BANNER_REF, logo_url: LOGO_REF });
+
+    expect(screen.getByText("Sua página está completa")).toBeInTheDocument();
   });
 
-  it("referência inválida não conta como capa presente nem renderiza img quebrado", () => {
+  it("referência inválida não conta como capa pronta", () => {
     renderOverview({
+      ...complete,
       banner_url: "storage://media-assets/lixo",
       logo_url: LOGO_REF,
     });
 
-    expect(screen.queryByAltText("Capa de Padaria Central")).not.toBeInTheDocument();
-    expect(screen.getByText("Sem capa")).toBeInTheDocument();
-    expect(screen.getByText("Adicione uma capa")).toBeInTheDocument();
-    expect(screen.getByText("1 imagem")).toBeInTheDocument();
+    expect(screen.getByText("Falta 1 coisa na sua página")).toBeInTheDocument();
+    expect(screen.getByText(/capa/i)).toBeInTheDocument();
+  });
+
+  it("endereço vindo só do cadastro estruturado não é cobrado de novo", () => {
+    renderOverview({
+      ...complete,
+      business_address: null,
+      address: { street: "Rua A", number: "10" },
+      banner_url: BANNER_REF,
+      logo_url: LOGO_REF,
+    });
+
+    expect(screen.getByText("Sua página está completa")).toBeInTheDocument();
+    expect(screen.getByText(/Rua A/)).toBeInTheDocument();
   });
 });

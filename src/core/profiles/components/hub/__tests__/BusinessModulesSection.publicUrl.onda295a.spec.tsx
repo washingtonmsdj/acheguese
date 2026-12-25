@@ -69,16 +69,8 @@ describe("BusinessModulesSection public URL honesty (onda295a)", () => {
     expect(screen.getByRole("button", { name: "Copiar link" })).toBeVisible();
   });
 
-  it("mostra mini-site apenas com entitlement e shareUrl premium", () => {
-    const base = snapshot({ shareUrl: "/p/cafe-central" });
-    renderSection({
-      ...base,
-      subscription: { ...base.subscription, canUseShortPremiumLink: true },
-    });
-    expect(screen.getByRole("button", { name: "Ver mini-site" })).toBeVisible();
-  });
 
-  it("sem URL publica provada nao oferece pagina publica, mini-site nem copiar link", () => {
+  it("sem URL publica provada nao oferece pagina publica nem copiar link", () => {
     renderSection(snapshot({ publicUrl: undefined, shareUrl: undefined }));
     expect(screen.queryByRole("button", { name: "Ver página pública" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ver mini-site" })).not.toBeInTheDocument();

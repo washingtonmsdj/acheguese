@@ -39,7 +39,7 @@ describe("BusinessCatalogView — diálogo sobre snapshot velho (onda 345A)", ()
     const updated = { ...item, name: "Bolo de cenoura com chocolate", price: 15 };
     rerender(view([updated], onSave));
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/alterado fora desta tela/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/mudou em outra tela/i);
     const save = screen.getByRole("button", { name: "Salvar item" });
     expect(save).toBeDisabled();
     fireEvent.click(save);
@@ -68,7 +68,7 @@ describe("BusinessCatalogView — diálogo sobre snapshot velho (onda 345A)", ()
     const { rerender } = render(view([item], vi.fn(async () => {}), onRemove));
 
     fireEvent.click(screen.getAllByRole("button", { name: "Remover item: Bolo de cenoura" })[0]);
-    expect(screen.getByText(/será removido do catálogo/i)).toBeInTheDocument();
+    expect(screen.getByText(/sai do catálogo de vez/i)).toBeInTheDocument();
 
     rerender(view([], vi.fn(async () => {}), onRemove));
 

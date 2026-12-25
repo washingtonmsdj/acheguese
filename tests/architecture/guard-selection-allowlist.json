@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "tests/architecture": 203,
+  "tests/architecture": 200,
   "tests/security": 258
  },
  "entries": [

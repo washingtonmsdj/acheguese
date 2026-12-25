@@ -60,8 +60,8 @@ describe("Central hub read truthfulness", () => {
     render(<CentralHubPage businessEnabled />);
 
     expect(
-      screen.getByRole("status", { name: "Carregando suas empresas" }),
-    ).toBeVisible();
+      screen.getByRole("status"),
+    ).toHaveTextContent("Carregando suas empresas");
     expect(screen.queryByText("Cadastre sua empresa")).not.toBeInTheDocument();
   });
 
@@ -72,12 +72,12 @@ describe("Central hub read truthfulness", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("labels the business count as linked, not unverified active", () => {
+  it("counts the businesses without claiming they are active", () => {
     mocks.hub.businessModules = [{ businessId: "b1" }, { businessId: "b2" }];
     render(<CentralHubPage businessEnabled />);
 
-    expect(screen.getByText("2 vinculada(s)")).toBeVisible();
-    expect(screen.queryByText(/ativa\(s\)/)).not.toBeInTheDocument();
+    expect(screen.getByText("2 empresas")).toBeVisible();
+    expect(screen.queryByText(/ativa/)).not.toBeInTheDocument();
     expect(screen.queryByText("Cadastre sua empresa")).not.toBeInTheDocument();
   });
 });

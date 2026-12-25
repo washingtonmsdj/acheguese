@@ -64,14 +64,8 @@ describe("BusinessDetailsPage (onda 311A)", () => {
   );
 
   it("campo só com espaços é 'Não informado', não campo em branco", () => {
-    renderPage({ phone: "   ", email: "  ", business_city: "\t" });
+    renderPage({ phone: "   ", email: "  ", website: "\t" });
     expect(screen.getAllByText("Não informado")).toHaveLength(3);
-  });
-
-  it("slug só com espaços não vira '@   '", () => {
-    renderPage({ slug: "   " });
-    expect(screen.getByText("Ainda não configurado")).toBeInTheDocument();
-    expect(screen.queryByText(/@\s+$/)).not.toBeInTheDocument();
   });
 
   it("valores com espaços nas bordas são exibidos aparados", () => {

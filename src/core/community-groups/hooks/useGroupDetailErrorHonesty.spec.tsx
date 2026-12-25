@@ -165,7 +165,7 @@ describe("serviços/página — contrato de relançamento (onda 290B)", () => {
 
   it("página: alerta+retry no erro, banner stale, role sem sucesso falso", () => {
     expect(page).toContain("Não foi possível carregar o grupo");
-    expect(page).toContain("podem estar desatualizados");
+    expect(page).toContain("pode estar desatualizado");
     expect(page).toContain('role="alert"');
     const roleChange = page.slice(page.indexOf("handleRoleChange"));
     expect(roleChange.slice(0, 900)).toContain("catch (err: unknown)");

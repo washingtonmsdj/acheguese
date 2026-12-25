@@ -50,7 +50,7 @@ describe("BusinessSettingsPage equipe sem perfil (onda 326A)", () => {
       screen.getByRole("region", { name: "Equipe e acessos" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/gestão de equipe ainda não está disponível/i),
+      screen.getByText(/não tem um perfil vinculado/i),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("members-manager")).not.toBeInTheDocument();
   });
@@ -63,14 +63,14 @@ describe("BusinessSettingsPage equipe sem perfil (onda 326A)", () => {
       "profile-a",
     );
     expect(
-      screen.queryByText(/gestão de equipe ainda não está disponível/i),
+      screen.queryByText(/não tem um perfil vinculado/i),
     ).not.toBeInTheDocument();
   });
 
   it("trocar de empresa sem perfil para empresa com perfil troca aviso pelo gestor dela", () => {
     const { rerenderAs } = renderSettings();
     expect(
-      screen.getByText(/gestão de equipe ainda não está disponível/i),
+      screen.getByText(/não tem um perfil vinculado/i),
     ).toBeInTheDocument();
 
     state.businessId = "biz-b";
@@ -81,7 +81,7 @@ describe("BusinessSettingsPage equipe sem perfil (onda 326A)", () => {
       "profile-b",
     );
     expect(
-      screen.queryByText(/gestão de equipe ainda não está disponível/i),
+      screen.queryByText(/não tem um perfil vinculado/i),
     ).not.toBeInTheDocument();
   });
 });

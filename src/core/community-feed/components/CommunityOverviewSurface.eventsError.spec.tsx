@@ -109,27 +109,17 @@ describe("CommunityOverviewSurface eventos — erro != vazio", () => {
     };
   });
 
-  it("falha mostra alerta + retry, nao 'nenhum evento'", () => {
+  it("falha mostra alerta + retry, nao some em silencio", () => {
     eventsQuery.current.isError = true;
-    const { container } = renderSurface();
+    renderSurface();
 
-    const panel = container.querySelector("#eventos") as HTMLElement;
-    expect(panel).not.toBeNull();
-    const alert = within(panel).getByRole("alert");
-    expect(alert).toHaveTextContent(
-      "Não foi possível carregar os eventos. Isso não significa que a lista esteja vazia.",
-    );
-    expect(
-      within(panel).queryByText("Nenhum evento público nesta comunidade"),
-    ).toBeNull();
-
-    fireEvent.click(
-      within(alert).getByRole("button", { name: "Tentar novamente" }),
-    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Não foi possível carregar os eventos.");
+    fireEvent.click(within(alert).getByRole("button", { name: "Tentar novamente" }));
     expect(eventsQuery.current.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("vazio legitimo mantem o estado vazio, sem alerta", () => {
+  it("vazio legitimo nao abre caixa vazia nem alerta", () => {
     eventsQuery.current.data = {
       items: [],
       totalCount: 0,
@@ -138,11 +128,8 @@ describe("CommunityOverviewSurface eventos — erro != vazio", () => {
     };
     const { container } = renderSurface();
 
-    const panel = container.querySelector("#eventos") as HTMLElement;
-    expect(
-      within(panel).getByText("Nenhum evento público nesta comunidade"),
-    ).toBeVisible();
-    expect(within(panel).queryByRole("alert")).toBeNull();
+    expect(container.querySelector("#eventos")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("falha com lista carregada mantem a lista e avisa", () => {

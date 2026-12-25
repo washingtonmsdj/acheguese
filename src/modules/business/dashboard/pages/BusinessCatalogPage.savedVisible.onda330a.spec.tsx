@@ -57,7 +57,7 @@ describe("BusinessCatalogView — item salvo fica visível (onda330a)", () => {
     // Pai recarrega a lista já com o item gravado.
     rerender(view([service, product], onSave));
     expect(
-      await screen.findByRole("heading", { name: "Bolo de cenoura" }),
+      await screen.findByRole("button", { name: "Editar item: Bolo de cenoura" }),
     ).toBeTruthy();
     expect(
       (screen.getByLabelText("Filtrar por tipo") as HTMLSelectElement).value,
@@ -80,7 +80,7 @@ describe("BusinessCatalogView — item salvo fica visível (onda330a)", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     rerender(view([{ ...product, name: "Torta de limão" }], onSave));
     expect(
-      await screen.findByRole("heading", { name: "Torta de limão" }),
+      await screen.findByRole("button", { name: "Editar item: Torta de limão" }),
     ).toBeTruthy();
     expect(
       (screen.getByLabelText("Buscar produtos e serviços") as HTMLInputElement)
@@ -110,7 +110,7 @@ describe("BusinessCatalogView — item salvo fica visível (onda330a)", () => {
       ),
     );
     expect(
-      await screen.findByRole("heading", { name: "Aula de piano" }),
+      await screen.findByRole("button", { name: "Editar item: Aula de piano" }),
     ).toBeTruthy();
     expect(
       (screen.getByLabelText("Filtrar por tipo") as HTMLSelectElement).value,

@@ -10,9 +10,7 @@ import { resolveVerifiedSeal } from "@/core/business/dataProvenance";
 import { isFacilitySelected } from "@/core/business/constants/facilities";
 import { isPaymentMethodSelected } from "@/core/business/constants/paymentMethods";
 import { isServiceModeSelected } from "@/core/business/constants/serviceModes";
-import { PUBLIC_BUSINESS_STATUS } from "@/core/business/constants/businessVisibility";
 import { buildWhatsAppUrl } from "@/shared/utils/contactLinks";
-import { normalizeBusinessCategoryId } from "@/shared/taxonomy/businessCategories";
 import type { Business as CoreBusiness } from "@/core/business/types/Business";
 import type {
   Business,

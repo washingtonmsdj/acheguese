@@ -445,12 +445,12 @@ describe("BuscaPage", () => {
     expect(screen.queryByRole("button", { name: /Lista/i })).not.toBeInTheDocument();
   });
 
-  it("Limpar appears only with an active filter and resets it", () => {
+  it("Todos desfaz o filtro ativo", () => {
     mockResults({ businesses: [business("b1", "Alfa")], total: 1 });
     renderPage("/ba/salvador/pituba/busca?q=loja");
     fireEvent.click(screen.getByRole("button", { name: "Negócios" }));
-    fireEvent.click(screen.getByRole("button", { name: "Limpar" }));
-    expect(screen.queryByRole("button", { name: "Limpar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Todos" }));
     expect(screen.getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -582,7 +582,7 @@ describe("BuscaPage", () => {
     expect(screen.getByRole("note")).toHaveTextContent(
       "há mais resultados além dos primeiros 20 em Negócios",
     );
-    expect(screen.getByText(/Mostrando\s+20 resultados/)).toBeInTheDocument();
+    expect(screen.getByText(/Mostrando\s+20\s+resultados/)).toBeInTheDocument();
   });
 
   it("truncated with zero visible items is partial, never 'nenhum resultado' (onda285b)", () => {

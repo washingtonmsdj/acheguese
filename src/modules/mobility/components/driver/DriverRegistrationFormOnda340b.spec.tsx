@@ -62,6 +62,7 @@ describe("DriverRegistrationForm (onda 340B mobilidade2)", () => {
           state: "BA",
           vehicleType: "motorcycle",
         }}
+        service="entrega"
         onSubmit={vi.fn()}
       />,
     );

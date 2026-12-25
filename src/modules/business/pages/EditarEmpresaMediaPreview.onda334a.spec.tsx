@@ -109,7 +109,14 @@ vi.mock("react-router-dom", async (importOriginal) => {
   return { ...original, useNavigate: () => vi.fn() };
 });
 
+import { MemoryRouter } from "react-router-dom";
 import EditarEmpresaPage from "./EditarEmpresaPage";
+
+const page = () => (
+  <MemoryRouter>
+    <EditarEmpresaPage />
+  </MemoryRouter>
+);
 
 function business(logoUrl: string, bannerUrl: string) {
   return {
@@ -138,14 +145,6 @@ function business(logoUrl: string, bannerUrl: string) {
   };
 }
 
-function asideImages(container: HTMLElement) {
-  return Array.from(
-    container.querySelectorAll<HTMLImageElement>(
-      ".business-edit-preview img",
-    ),
-  ).map((img) => img.getAttribute("src"));
-}
-
 describe("EditarEmpresaPage — prévia de capa/logo (onda 334A)", () => {
   beforeEach(() => {
     mocks.updateBusiness.mockReset();
@@ -159,7 +158,7 @@ describe("EditarEmpresaPage — prévia de capa/logo (onda 334A)", () => {
       business: business(LOGO_REF, BANNER_REF),
       publicUrl: null,
     };
-    const { container } = render(<EditarEmpresaPage />);
+    render(page());
 
     const logoPreview = await screen.findByTestId("logo-preview");
     await vi.waitFor(() =>
@@ -168,12 +167,13 @@ describe("EditarEmpresaPage — prévia de capa/logo (onda 334A)", () => {
       ),
     );
     expect(logoPreview.textContent).not.toContain("storage://");
-    const srcs = asideImages(container);
-    expect(srcs).toHaveLength(2);
-    expect(srcs.join(" ")).toContain(
+    fireEvent.click(screen.getByText("avançar-1"));
+    fireEvent.click(await screen.findByText("avançar-2"));
+    const cover = await screen.findByTestId("capa-preview");
+    expect(cover.textContent).toContain(
       `/storage/v1/object/public/media-assets/${OWNER}/business_banner/v1/${ASSET}.jpg`,
     );
-    expect(srcs.join(" ")).not.toContain("storage://");
+    expect(cover.textContent).not.toContain("storage://");
   });
 
   it("referência inválida é ausência declarada, não img quebrado nem presença", async () => {
@@ -182,11 +182,10 @@ describe("EditarEmpresaPage — prévia de capa/logo (onda 334A)", () => {
       business: business("storage://media-assets/lixo", "nao-e-url"),
       publicUrl: null,
     };
-    const { container } = render(<EditarEmpresaPage />);
+    render(page());
 
     const logoPreview = await screen.findByTestId("logo-preview");
     await vi.waitFor(() => expect(logoPreview.textContent).toBe(""));
-    expect(asideImages(container)).toHaveLength(0);
 
     fireEvent.click(screen.getByText("avançar-1"));
     fireEvent.click(await screen.findByText("avançar-2"));
@@ -200,7 +199,7 @@ describe("EditarEmpresaPage — prévia de capa/logo (onda 334A)", () => {
       publicUrl: null,
     };
     mocks.uploadImage.mockResolvedValue(LOGO_REF);
-    render(<EditarEmpresaPage />);
+    render(page());
 
     fireEvent.click(await screen.findByText("enviar-logo"));
     const logoPreview = await screen.findByTestId("logo-preview");

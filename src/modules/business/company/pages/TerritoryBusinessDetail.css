@@ -447,6 +447,7 @@ html:not(.light) .bd-page {
   font-size: 1rem;
   font-weight: 500;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .bd-products p {
   color: hsl(var(--territory-muted));

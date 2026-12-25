@@ -271,7 +271,7 @@ export function CreateDeliveryModal({
         applyPickup(passengerPickup);
         if (!passengerPickup && isCurrent()) {
           toast.error(
-            "Nao foi possivel reconciliar sua localizacao atual com um territorio atendido.",
+            "Ainda não atendemos o lugar onde você está.",
           );
         }
         return;
@@ -423,7 +423,7 @@ export function CreateDeliveryModal({
       const results = await geocodingService.geocode(text);
       if (!isCurrent()) return;
       if (!results || results.length === 0) {
-        toast.error("Endereco nao encontrado. Tente ser mais especifico.");
+        toast.error("Endereço não encontrado. Escreva com rua, número e bairro.");
         return;
       }
 
@@ -431,7 +431,7 @@ export function CreateDeliveryModal({
       if (!isValidCoords(bestMatch.latitude, bestMatch.longitude)) {
         setDropoffCoords(null);
         setDropoffLocationId("");
-        toast.error("Endereco sem localizacao valida. Tente ser mais especifico.");
+        toast.error("Endereço sem localização válida. Escreva com rua, número e bairro.");
         return;
       }
       setDropoffText(bestMatch.displayName);
@@ -442,12 +442,12 @@ export function CreateDeliveryModal({
       setDropoffLocationId(locationId);
 
       if (!locationId) {
-        toast.error("Endereco fora da cobertura territorial atendida.");
+        toast.error("Ainda não atendemos esse endereço.");
       }
     } catch (error) {
       if (!isCurrent()) return;
       logger.warn("CreateDeliveryModal.resolveDropoffByText", error);
-      toast.error("Falha ao validar endereco de entrega.");
+      toast.error("Não deu para conferir o endereço de entrega.");
     } finally {
       if (isCurrent()) setGeocodingDropoff(false);
     }
@@ -473,7 +473,7 @@ export function CreateDeliveryModal({
       if (!isValidCoords(latitude, longitude)) {
         setDropoffCoords(null);
         setDropoffLocationId("");
-        toast.error("Nao foi possivel obter uma localizacao valida.");
+        toast.error("Não deu para pegar sua localização.");
         return;
       }
       setDropoffCoords({ latitude, longitude });
@@ -481,7 +481,7 @@ export function CreateDeliveryModal({
       const result = await geocodingService.reverseGeocode(latitude, longitude);
       if (!isCurrent()) return;
       if (!result) {
-        toast.error("Nao foi possivel resolver endereco para a localizacao atual.");
+        toast.error("Não deu para descobrir o endereço de onde você está.");
         setDropoffCoords(null);
         setDropoffLocationId("");
         return;
@@ -493,12 +493,12 @@ export function CreateDeliveryModal({
       setDropoffLocationId(locationId);
       if (!locationId) {
         setDropoffCoords(null);
-        toast.error("Localizacao fora da cobertura territorial atendida.");
+        toast.error("Ainda não atendemos o lugar onde você está.");
       }
     } catch (error) {
       if (!isCurrent()) return;
       logger.debug("CreateDeliveryModal.captureDropoffGps", error);
-      toast.error("Nao foi possivel obter sua localizacao.");
+      toast.error("Não deu para pegar sua localização.");
       setDropoffCoords(null);
       setDropoffLocationId("");
     } finally {
@@ -526,7 +526,7 @@ export function CreateDeliveryModal({
 
     if (!effectivePickup) {
       toast.error(
-        "Nao foi possivel resolver o endereco de coleta. Verifique o perfil e o territorio ativo.",
+        "Não deu para confirmar o endereço de coleta. Confira o endereço do perfil.",
       );
       return;
     }
@@ -535,11 +535,11 @@ export function CreateDeliveryModal({
       return;
     }
     if (!dropoffCoords) {
-      toast.error("Geocodifique o endereco de entrega antes de continuar.");
+      toast.error("Busque o endereço de entrega antes de continuar.");
       return;
     }
     if (!dropoffLocationId) {
-      toast.error("Esse endereco ainda nao foi reconciliado com o territorio atendido.");
+      toast.error("Ainda não atendemos esse endereço.");
       return;
     }
 
@@ -561,7 +561,7 @@ export function CreateDeliveryModal({
         pickupAddressId = pickupAddr.id;
       }
       if (!pickupAddressId?.trim()) {
-        throw new Error("Endereco de coleta nao foi registrado.");
+        throw new Error("O endereço de coleta não foi salvo.");
       }
 
       const dropoffAddr = await addressService.createAddress({
@@ -595,7 +595,7 @@ export function CreateDeliveryModal({
       };
 
       if (!dropoffAddr.id?.trim()) {
-        throw new Error("Endereco de entrega nao foi registrado.");
+        throw new Error("O endereço de entrega não foi salvo.");
       }
 
       const result = await submitDelivery(data, confirmQuote);
@@ -609,7 +609,7 @@ export function CreateDeliveryModal({
         setSubmitError(
           typeof result?.error === "string" && result.error.trim()
             ? result.error.trim()
-            : "Nao foi possivel solicitar a entrega. Tente novamente.",
+            : "Não foi possível pedir a entrega. Tente novamente.",
         );
       }
     } catch (error) {
@@ -666,7 +666,7 @@ export function CreateDeliveryModal({
             </div>
           ) : (
             <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive space-y-2">
-              <div className="text-xs font-medium">Coleta nao configurada.</div>
+              <div className="text-xs font-medium">Coleta não configurada.</div>
               <div className="text-xs">
                 Nao foi possivel resolver automaticamente o ponto de coleta para esse perfil.
               </div>
@@ -739,7 +739,7 @@ export function CreateDeliveryModal({
                     void resolveDropoffByText(dropoffText);
                   }
                 }}
-                placeholder="Rua, numero, bairro"
+                placeholder="Rua, número e bairro"
                 className="pr-24"
                 required
                 disabled={geocodingDropoff}
@@ -765,7 +765,7 @@ export function CreateDeliveryModal({
                       setDropoffLocationId("");
                     }}
                     className="text-muted-foreground hover:text-foreground"
-                    aria-label="Limpar endereco de entrega"
+                    aria-label="Limpar endereço de entrega"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -775,7 +775,7 @@ export function CreateDeliveryModal({
                   onClick={captureDropoffGps}
                   disabled={loadingDropoffGps}
                   className="text-[0.6rem] font-medium text-primary bg-primary/10 hover:bg-primary/20 px-1.5 py-0.5 rounded flex items-center gap-0.5"
-                  title="Usar minha localizacao atual como destino"
+                  title="Usar onde estou como destino"
                 >
                   <Navigation className="h-3 w-3" />
                   GPS
@@ -788,7 +788,7 @@ export function CreateDeliveryModal({
                 onClick={() => void resolveDropoffByText(dropoffText)}
                 className="text-xs text-primary underline"
               >
-                Buscar endereco
+                Buscar endereço
               </button>
             )}
           </div>
@@ -818,7 +818,7 @@ export function CreateDeliveryModal({
             <Input
               value={packageDescription}
               onChange={(event) => setPackageDescription(event.target.value)}
-              placeholder="Descricao: pizza, remedio, documento..."
+              placeholder="Pizza, remédio, documento…"
             />
           </div>
 
@@ -830,7 +830,7 @@ export function CreateDeliveryModal({
               id="deliveryNotes"
               value={deliveryNotes}
               onChange={(event) => setDeliveryNotes(event.target.value)}
-              placeholder="Portao azul, deixar com porteiro, ligar antes..."
+              placeholder="Portão azul, deixar com o porteiro, ligar antes…"
               rows={2}
             />
           </div>

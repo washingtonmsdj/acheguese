@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -73,7 +74,11 @@ describe("CriarMotoristaPage documentos (onda 333B)", () => {
 
   it("motoboy: repassa CNH/CRLV junto das capacidades", () => {
     search = "type=motoboy";
-    render(<CriarMotoristaPage />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CriarMotoristaPage />
+      </QueryClientProvider>,
+    );
     fireEvent.click(screen.getByRole("button", { name: "enviar" }));
     expect(createDriver).toHaveBeenCalledTimes(1);
     expect(createDriver).toHaveBeenCalledWith(
@@ -85,7 +90,11 @@ describe("CriarMotoristaPage documentos (onda 333B)", () => {
   });
 
   it("motorista: repassa CNH/CRLV junto das capacidades", () => {
-    render(<CriarMotoristaPage />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CriarMotoristaPage />
+      </QueryClientProvider>,
+    );
     fireEvent.click(screen.getByRole("button", { name: "enviar" }));
     expect(createDriver).toHaveBeenCalledWith(
       expect.objectContaining({

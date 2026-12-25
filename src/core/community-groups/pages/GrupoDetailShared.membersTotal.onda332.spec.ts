@@ -24,14 +24,12 @@ describe("resolveGroupMembersTotal — total nunca é o tamanho da página", () 
     expect(resolveGroupMembersTotal(12.9, 1)).toBe(12);
   });
 
-  it("cabeçalho e aba do detalhe exibem o total resolvido, não members.length", () => {
+  it("cabeçalho do detalhe exibe o total resolvido, não members.length", () => {
     const page = readFileSync(
       "src/core/community-groups/pages/GrupoDetailPage.tsx",
       "utf8",
     );
-    expect(page).toContain("{totalMembersCount} membros");
-    expect(page).toContain("`Membros (${totalMembersCount})`");
-    expect(page).not.toContain("{members.length} membros");
-    expect(page).not.toContain("label: `Membros (${members.length})`");
+    expect(page).toContain("`${totalMembersCount} pessoas`");
+    expect(page).not.toContain("${members.length}");
   });
 });

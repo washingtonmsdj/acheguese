@@ -187,8 +187,8 @@ describe("CommunityOverviewSurface previas — erro != vazio", () => {
     renderSurface("discussions");
 
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Não foi possível carregar as discussões.");
-    expect(screen.queryByText("Nenhuma discussão publicada")).toBeNull();
+    expect(alert).toHaveTextContent("Não foi possível carregar as conversas.");
+    expect(screen.queryByText("Nenhuma conversa publicada")).toBeNull();
 
     fireEvent.click(
       within(alert).getByRole("button", { name: "Tentar novamente" }),
@@ -198,15 +198,10 @@ describe("CommunityOverviewSurface previas — erro != vazio", () => {
 
   it("eventos: falha da previa nao vira 'nenhum evento publico'", () => {
     queryState("events-preview").isError = true;
-    const { container } = renderSurface();
+    renderSurface();
 
-    const panel = container.querySelector("#eventos") as HTMLElement;
-    expect(panel).not.toBeNull();
-    const alert = within(panel).getByRole("alert");
+    const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Não foi possível carregar os eventos.");
-    expect(
-      within(panel).queryByText("Nenhum evento público nesta comunidade"),
-    ).toBeNull();
 
     fireEvent.click(
       within(alert).getByRole("button", { name: "Tentar novamente" }),

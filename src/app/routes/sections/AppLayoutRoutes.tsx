@@ -16,11 +16,9 @@ import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import {
   TERRITORIAL_ROUTE_PARAMS,
   TERRITORIAL_ROUTE_STATIC_SEGMENTS,
-  buildScopedTerritorialRoutePath,
   buildTerritorialBareRoutePath,
   buildTerritorialModuleRoutePath,
-  buildTerritorialRoutePath,
-} from "@/core/routing/config/territorialRoutePatterns";
+  } from "@/core/routing/config/territorialRoutePatterns";
 import {
   APP_MODULE_SLUGS,
   buildAppModulePath,

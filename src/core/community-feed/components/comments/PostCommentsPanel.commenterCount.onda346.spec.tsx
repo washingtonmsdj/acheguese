@@ -91,8 +91,8 @@ describe("PostCommentsPanel — contagem de vizinhos (onda 346B)", () => {
 
     render(<PostCommentsPanel postId="post-1" />);
 
-    expect(screen.getByText("2 vizinhos comentaram")).toBeVisible();
-    expect(screen.queryByText("3 vizinhos comentaram")).toBeNull();
+    expect(screen.getByText("de 2 vizinhos")).toBeVisible();
+    expect(screen.queryByText("de 3 vizinhos")).toBeNull();
   });
 
   it("um vizinho com vários comentários continua sendo um", () => {
@@ -103,7 +103,8 @@ describe("PostCommentsPanel — contagem de vizinhos (onda 346B)", () => {
 
     render(<PostCommentsPanel postId="post-1" />);
 
-    expect(screen.getByText("1 vizinho comentou")).toBeVisible();
+    expect(screen.getByText("3 comentários")).toBeVisible();
+    expect(screen.queryByText(/^de \d+ vizinho/)).toBeNull();
   });
 
   it("autor sem id não vira vizinho inventado", () => {
@@ -112,7 +113,7 @@ describe("PostCommentsPanel — contagem de vizinhos (onda 346B)", () => {
     render(<PostCommentsPanel postId="post-1" />);
 
     expect(screen.getByText("2 comentários")).toBeVisible();
-    expect(screen.queryByText(/vizinhos comentaram/)).toBeNull();
+    expect(screen.queryByText(/^de \d+ vizinho/)).toBeNull();
   });
 
   it("sem comentários, o vazio legítimo continua vazio", () => {
@@ -121,7 +122,7 @@ describe("PostCommentsPanel — contagem de vizinhos (onda 346B)", () => {
     render(<PostCommentsPanel postId="post-1" />);
 
     expect(
-      screen.getByText("Ainda ninguém comentou · seja o primeiro"),
+      screen.getByText("0 comentários"),
     ).toBeVisible();
   });
 });

@@ -137,8 +137,6 @@ describe("EditarEmpresaPage dirty wiring", () => {
       "whatsapp",
       "email",
       "address",
-      "latitude",
-      "longitude",
       "modos_atendimento",
       "website",
       "instagram",

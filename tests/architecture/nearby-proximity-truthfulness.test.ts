@@ -37,7 +37,7 @@ describe("nearby MVP boundary", () => {
     expect(page).toContain(
       'enabled: providerIds.includes("business") && isGoodForProximity',
     );
-    expect(page).toContain("Informe um endereço ou use sua localização atual.");
+    expect(page).toContain("Informe um endereço ou ative o GPS");
   });
 
   it("keeps Nearby horizontal and gates the current Business provider separately", () => {

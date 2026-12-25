@@ -58,27 +58,32 @@ function search(term: string) {
 describe("busca do catálogo do gestor (onda 321A)", () => {
   it("acha item sem acento na busca: 'acai' encontra 'Açaí'", () => {
     search("acai");
-    expect(screen.getByRole("heading", { name: "Açaí 500ml" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Pão de queijo" })).toBeNull();
-    expect(screen.queryByText("Nenhum item encontrado")).toBeNull();
+    expect(screen.getByRole("button", { name: "Editar item: Açaí 500ml" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar item: Pão de queijo" })).toBeNull();
+    expect(screen.queryByText("Nada com esse nome ou tipo.")).toBeNull();
   });
 
   it("acha item com acento na busca e sem acento no cadastro", () => {
     search("máquina corte");
     expect(
-      screen.getByRole("heading", { name: "Corte de cabelo" }),
+      screen.getByRole("button", { name: "Editar item: Corte de cabelo" }),
     ).toBeTruthy();
   });
 
   it("termos em qualquer ordem e entre campos (categoria + nome)", () => {
     search("sobremesas acai");
-    expect(screen.getByRole("heading", { name: "Açaí 500ml" })).toBeTruthy();
-    expect(screen.queryByText("Nenhum item encontrado")).toBeNull();
+    expect(screen.getByRole("button", { name: "Editar item: Açaí 500ml" })).toBeTruthy();
+    expect(screen.queryByText("Nada com esse nome ou tipo.")).toBeNull();
+  });
+
+  it("mostra a descrição durante a busca, porque ela também é procurada", () => {
+    search("granola");
+    expect(screen.getByText("Com granola e banana")).toBeTruthy();
   });
 
   it("termo inexistente segue vazio honesto", () => {
     search("xyz-inexistente");
-    expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Açaí 500ml" })).toBeNull();
+    expect(screen.getByText("Nada com esse nome ou tipo.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar item: Açaí 500ml" })).toBeNull();
   });
 });

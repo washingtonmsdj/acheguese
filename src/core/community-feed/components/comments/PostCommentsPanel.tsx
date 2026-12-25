@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { useCommentActions } from "@/core/community-feed/hooks/comments/useCommentActions";

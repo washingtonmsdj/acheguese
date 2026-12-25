@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -34,11 +34,11 @@ function coverageAreaLabel(coverage: {
       radiusKm >= COVERAGE_VALIDATION.MIN_RADIUS_KM &&
       radiusKm <= COVERAGE_VALIDATION.MAX_RADIUS_KM
       ? `Até ${String(radiusKm).replace('.', ',')} km`
-      : 'Raio de cobertura inválido';
+      : 'Distância inválida';
   }
   if (coverage.coverage_type === CoverageType.CITY) return 'Cidade inteira';
   if (coverage.coverage_type === CoverageType.DISTRICT) return 'Bairro';
-  return 'Tipo de cobertura não reconhecido';
+  return 'Tipo de área não reconhecido';
 }
 
 function coverageLocationLabel(locationName: string): string {

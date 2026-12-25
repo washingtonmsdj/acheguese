@@ -23,15 +23,15 @@ describe("MapLocationControl fail-closed (onda 320B)", () => {
       <MapLocationControl onRequestLocation={vi.fn()} hasLocation isHighAccuracy accuracy={12.2} />,
     );
     expect(screen.getByText("±13m")).toBeTruthy();
-    expect(container.querySelector(".bg-green-500")).toBeTruthy();
+    expect(container.querySelector(".bg-territory-success")).toBeTruthy();
 
     // Flag contradizendo a precisão (5 km = fallback IP) não vira sinal verde.
     rerender(
       <MapLocationControl onRequestLocation={vi.fn()} hasLocation isHighAccuracy accuracy={5000} />,
     );
     expect(screen.getByText("±5,0 km")).toBeTruthy();
-    expect(container.querySelector(".bg-green-500")).toBeNull();
-    expect(container.querySelector(".bg-yellow-500")).toBeTruthy();
+    expect(container.querySelector(".bg-territory-success")).toBeNull();
+    expect(container.querySelector(".bg-territory-warning")).toBeTruthy();
   });
 
   it("erro vence localização anterior: sem badge de precisão nem afirmação de encontrada", () => {

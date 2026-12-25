@@ -76,15 +76,9 @@ describe("TerritoryBusinessDetail — favorito/recomendação tri-estado (onda 3
     const favorite = screen.getByRole("button", { name: /favorito/i });
     const recommendation = screen.getByRole("button", { name: /recomendação/i });
 
-    expect(favorite.textContent).toContain("Favorito");
-    expect(favorite.textContent).not.toContain("Salvar");
-    expect(favorite.textContent).not.toContain("Salvo");
     expect(favorite.getAttribute("aria-pressed")).toBeNull();
     expect(favorite.getAttribute("aria-label")).toMatch(/indisponível/i);
 
-    expect(recommendation.textContent).toContain("Recomendação");
-    expect(recommendation.textContent).not.toContain("Recomendar");
-    expect(recommendation.textContent).not.toContain("Recomendado");
     expect(recommendation.getAttribute("aria-pressed")).toBeNull();
     expect(recommendation.getAttribute("aria-label")).toMatch(/indisponível/i);
 
@@ -96,11 +90,11 @@ describe("TerritoryBusinessDetail — favorito/recomendação tri-estado (onda 3
     expect(onToggleRecommendation).toHaveBeenCalledTimes(1);
   });
 
-  it("estado provado true exibe Salvo/Recomendado com aria-pressed=true", () => {
+  it("estado provado true fica marcado com aria-pressed=true", () => {
     renderDetail({ isFavorite: true, isRecommended: true });
 
-    const favorite = screen.getByRole("button", { name: /salvo/i });
-    const recommendation = screen.getByRole("button", { name: /recomendado/i });
+    const favorite = screen.getByRole("button", { name: "Salvar empresa" });
+    const recommendation = screen.getByRole("button", { name: "Você recomenda" });
     expect(favorite.getAttribute("aria-pressed")).toBe("true");
     expect(recommendation.getAttribute("aria-pressed")).toBe("true");
   });

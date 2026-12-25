@@ -63,7 +63,7 @@ function houses(events: number): House[] {
       label: "Agenda",
       icon: CalendarDays,
       count: events > 0 ? String(events) : undefined,
-      spoken: events > 0 ? `Agenda: ${events} eventos` : "Agenda",
+      spoken: events > 0 ? `Agenda: ${events} ${events === 1 ? "evento" : "eventos"}` : "Agenda",
     },
     {
       area: "oportunidades",

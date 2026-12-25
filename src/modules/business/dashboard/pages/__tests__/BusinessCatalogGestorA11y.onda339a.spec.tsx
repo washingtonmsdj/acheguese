@@ -99,45 +99,19 @@ describe("BusinessCatalogView — controles do gestor (onda 339A)", () => {
     );
   });
 
-  it("controles duplicados da lista (rápido, desktop e menu) nomeiam a mesma ação e o item", async () => {
+  it("cada controle da lista diz a ação e o item", () => {
     renderView();
 
-    // Editar existe no atalho (mobile) e no botão desktop: mesmo nome.
     expect(
-      screen.getAllByRole("button", { name: "Editar item: Açaí 500ml" }),
-    ).toHaveLength(2);
-    const remove = screen.getByRole("button", {
-      name: "Remover item: Açaí 500ml",
-    });
-    // Ícones decorativos fora da árvore acessível, como nos demais botões.
-    for (const button of [
-      ...screen.getAllByRole("button", { name: "Editar item: Açaí 500ml" }),
-      remove,
-    ]) {
-      expect(button.querySelector("svg")).toHaveAttribute(
-        "aria-hidden",
-        "true",
-      );
-    }
+      screen.getByRole("button", { name: "Editar item: Açaí 500ml" }),
+    ).toBeInTheDocument();
     expect(
-      screen.getByRole("switch", { name: "Disponibilidade de Açaí 500ml" }),
+      screen
+        .getByRole("button", { name: "Remover item: Açaí 500ml" })
+        .querySelector("svg"),
+    ).toHaveAttribute("aria-hidden", "true");
+    expect(
+      screen.getByRole("switch", { name: "Mostrar Açaí 500ml na página" }),
     ).toHaveAttribute("aria-checked", "true");
-
-    const menuTrigger = screen.getByRole("button", {
-      name: "Opções de Açaí 500ml",
-    });
-    menuTrigger.focus();
-    fireEvent.keyDown(menuTrigger, { key: "ArrowDown" });
-    expect(
-      await screen.findByRole("menuitem", {
-        name: "Editar item: Açaí 500ml",
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("menuitem", { name: "Desativar item: Açaí 500ml" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("menuitem", { name: "Remover item: Açaí 500ml" }),
-    ).toBeTruthy();
   });
 });

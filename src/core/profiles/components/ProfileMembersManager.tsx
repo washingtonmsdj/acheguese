@@ -232,13 +232,13 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
 
       if (result.success) {
         toast({
-          title: 'Role atualizada',
-          description: 'A role do membro foi atualizada.',
+          title: 'Acesso atualizado',
+          description: 'O novo acesso já está valendo.',
         });
       } else {
         toast({
           title: 'Erro ao atualizar',
-          description: getFriendlyErrorMessage(result.error, 'Não foi possível atualizar a role.'),
+          description: getFriendlyErrorMessage(result.error, 'Não foi possível mudar o acesso.'),
           variant: 'destructive',
         });
       }
@@ -246,7 +246,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
       if (currentProfileRef.current === ownerProfileId) {
         toast({
           title: 'Erro ao atualizar',
-          description: getFriendlyErrorMessage(error, 'Não foi possível atualizar a role.'),
+          description: getFriendlyErrorMessage(error, 'Não foi possível mudar o acesso.'),
           variant: 'destructive',
         });
       }

@@ -216,7 +216,7 @@ export function AccountSettingsShell({
             aria-label={`Abrir Meus perfis${activeProfile ? ` — perfil ativo ${activeProfileName}` : ""}`}
           >
             <Avatar className="h-8 w-8">
-              <AvatarImage src={activeProfile?.avatar_url || undefined} alt="" />
+              <AvatarImage src={resolveSafeProfileAvatarUrl(activeProfile?.avatar_url)} alt="" />
               <AvatarFallback className="bg-accent text-[0.8125rem] font-semibold text-accent-foreground">
                 {profilesLoading ? "…" : getInitials(activeProfileName)}
               </AvatarFallback>

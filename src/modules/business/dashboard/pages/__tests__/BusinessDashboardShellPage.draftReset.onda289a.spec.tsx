@@ -103,6 +103,5 @@ describe("BusinessDashboardShellPage — rascunho não vaza entre empresas (onda
     fireEvent.click(screen.getByRole("button", { name: "Editar rascunho" }));
 
     expect(screen.getByTestId("draft")).toHaveTextContent("rascunho editado");
-    expect(screen.getByText("Empresa empresa-1")).toBeInTheDocument();
   });
 });

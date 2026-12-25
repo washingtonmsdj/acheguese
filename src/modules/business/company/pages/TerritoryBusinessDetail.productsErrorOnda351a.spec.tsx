@@ -43,14 +43,13 @@ function renderDetail(extra: Record<string, unknown> = {}) {
 }
 
 describe("TerritoryBusinessDetail — catálogo: erro ≠ vazio (onda 351A)", () => {
-  it("erro sem produtos mostra banner com retry, nunca 'Catálogo em atualização'", () => {
+  it("erro sem produtos mostra banner com retry, nunca some em silêncio", () => {
     const onRetryProducts = vi.fn();
     renderDetail({ productsError: true, onRetryProducts });
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Não foi possível carregar o catálogo",
     );
-    expect(screen.queryByText("Catálogo em atualização")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
     expect(onRetryProducts).toHaveBeenCalledTimes(1);
@@ -75,13 +74,12 @@ describe("TerritoryBusinessDetail — catálogo: erro ≠ vazio (onda 351A)", ()
     renderDetail({ productsLoading: true });
 
     expect(screen.getByText("Carregando catálogo…")).toBeInTheDocument();
-    expect(screen.queryByText("Catálogo em atualização")).not.toBeInTheDocument();
   });
 
-  it("vazio provado (sem erro, sem loading) mantém o estado vazio honesto", () => {
+  it("vazio provado (sem erro, sem loading) não abre seção vazia", () => {
     renderDetail();
 
-    expect(screen.getByText("Catálogo em atualização")).toBeInTheDocument();
+    expect(document.getElementById("produtos")).toBeNull();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

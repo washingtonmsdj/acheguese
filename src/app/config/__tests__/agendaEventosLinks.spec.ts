@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV_SECTIONS } from "@/app/components/navigation/navigation.config";
 import { getActiveSearchProviderBuckets } from "../searchProviderScope";
 import { PRODUCT_MODULE_REGISTRY } from "@/shared/config/productModuleRegistry";
 import { LAUNCH_URLS } from "@/core/routing/config/territory";
@@ -16,11 +15,6 @@ describe("links de eventos apontam para a rota real /agenda", () => {
     expect(PRODUCT_MODULE_REGISTRY.events.status).toBe("active");
   });
 
-  it("nav principal: Eventos -> /agenda, nenhum item -> /eventos", () => {
-    const items = NAV_SECTIONS.flatMap((section) => section.items);
-    expect(items.find((item) => item.id === "events")?.href).toBe("/agenda");
-    expect(items.some((item) => item.href.includes("/eventos"))).toBe(false);
-  });
 
   it("LAUNCH_URLS.events -> /agenda", () => {
     expect(LAUNCH_URLS.events).toBe("/agenda");

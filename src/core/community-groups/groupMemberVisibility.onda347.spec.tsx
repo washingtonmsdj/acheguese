@@ -27,7 +27,7 @@ describe("member_visibility do grupo (onda 347B)", () => {
     render(
       <GrupoCard
         group={{ ...baseGroup, member_visibility: "hidden" }}
-        variant="grid"
+        variant="row"
         onClick={vi.fn()}
       />,
     );
@@ -38,7 +38,7 @@ describe("member_visibility do grupo (onda 347B)", () => {
     render(
       <GrupoCard
         group={{ ...baseGroup, member_visibility: "members" }}
-        variant="grid"
+        variant="row"
         onClick={vi.fn()}
       />,
     );
@@ -49,7 +49,7 @@ describe("member_visibility do grupo (onda 347B)", () => {
     render(
       <GrupoCard
         group={{ ...baseGroup, member_visibility: "members_count_public" }}
-        variant="grid"
+        variant="row"
         onClick={vi.fn()}
       />,
     );
@@ -60,7 +60,7 @@ describe("member_visibility do grupo (onda 347B)", () => {
     render(
       <GrupoCard
         group={{ ...baseGroup, is_member: true, member_visibility: "hidden" }}
-        variant="grid"
+        variant="row"
         onClick={vi.fn()}
       />,
     );

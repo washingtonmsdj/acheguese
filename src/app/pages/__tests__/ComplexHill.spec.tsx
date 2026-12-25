@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComplexHill } from "../ComplexHill";
 import { AREA_SUBJECT, AREAS, areaPath } from "../nordeste/areas";
@@ -9,13 +9,23 @@ import {
   VERIFIED_BUSINESSES_COUNT,
 } from "../nordeste/directoryUtils";
 
+const agenda = vi.hoisted(() => ({ data: undefined as unknown[] | undefined }));
+vi.mock("../nordeste/useAgendaEvents", () => ({ useAgendaEvents: () => agenda }));
+
+const renderHill = () =>
+  render(
+    <MemoryRouter>
+      <ComplexHill />
+    </MemoryRouter>,
+  );
+
 describe("ComplexHill", () => {
+  beforeEach(() => {
+    agenda.data = undefined;
+  });
+
   it("tem uma casa por área, com cor própria e o link da área", () => {
-    render(
-      <MemoryRouter>
-        <ComplexHill />
-      </MemoryRouter>,
-    );
+    renderHill();
     const hill = screen.getByRole("navigation", {
       name: "O que tem no Complexo",
     });
@@ -29,12 +39,18 @@ describe("ComplexHill", () => {
     expect(new Set(Object.values(AREA_SUBJECT)).size).toBe(AREAS.length);
   });
 
+  it("a casa da agenda conta os eventos reais; sem leitura, mostra só o nome", () => {
+    const { unmount } = renderHill();
+    expect(screen.getByRole("link", { name: "Agenda" })).toBeTruthy();
+    unmount();
+
+    agenda.data = [{ id: "1" }];
+    renderHill();
+    expect(screen.getByRole("link", { name: "Agenda: 1 evento" })).toBeTruthy();
+  });
+
   it("mostra os números do diretório, sem número inventado", () => {
-    render(
-      <MemoryRouter>
-        <ComplexHill />
-      </MemoryRouter>,
-    );
+    renderHill();
     expect(
       screen.getByRole("link", {
         name: `Comércio: ${VERIFIED_BUSINESSES_COUNT} empresas`,

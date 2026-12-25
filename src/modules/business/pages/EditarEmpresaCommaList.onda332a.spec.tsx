@@ -93,7 +93,14 @@ vi.mock("react-router-dom", async (importOriginal) => {
   return { ...original, useNavigate: () => vi.fn() };
 });
 
+import { MemoryRouter } from "react-router-dom";
 import EditarEmpresaPage from "./EditarEmpresaPage";
+
+const page = () => (
+  <MemoryRouter>
+    <EditarEmpresaPage />
+  </MemoryRouter>
+);
 
 function business(id: string, especialidades: string[], facilidades: string[]) {
   return {
@@ -140,7 +147,7 @@ describe("EditarEmpresaPage — listas separadas por vírgula (onda 332A)", () =
   });
 
   it("digitar a vírgula não a apaga: dá para acrescentar o segundo item", async () => {
-    render(<EditarEmpresaPage />);
+    render(page());
     const input = (await openExtras()) as HTMLInputElement;
     expect(input.value).toBe("Pizza");
 
@@ -162,7 +169,7 @@ describe("EditarEmpresaPage — listas separadas por vírgula (onda 332A)", () =
   });
 
   it("rascunho de vírgula da empresa A não aparece na empresa B", async () => {
-    const { rerender } = render(<EditarEmpresaPage />);
+    const { rerender } = render(page());
     const input = (await openExtras()) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Pizza, " } });
     expect(input.value).toBe("Pizza, ");
@@ -172,7 +179,7 @@ describe("EditarEmpresaPage — listas separadas por vírgula (onda 332A)", () =
       business: business("b", ["Sushi"], ["Estacionamento"]),
       publicUrl: null,
     };
-    rerender(<EditarEmpresaPage />);
+    rerender(page());
 
     const inputB = (await screen.findByLabelText(
       "Especialidades",

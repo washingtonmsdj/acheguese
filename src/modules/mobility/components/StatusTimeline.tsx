@@ -11,7 +11,6 @@ import {
   Car,
   CheckCircle2,
   FileText,
-  MapPin,
   Search,
   User,
   XCircle,

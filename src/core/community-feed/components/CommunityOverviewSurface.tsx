@@ -94,7 +94,6 @@ import { Button } from "@/shared/components/ui/button";
 import { SafeImage } from "@/shared/components/security/SafeImage";
 import { cn } from "@/shared/utils/cn";
 import { formatBrlNoCents } from "@/shared/utils/currency";
-import { getRecordValue } from "@/shared/utils/recordLookup";
 
 type CommunityOverviewMode = "public" | "member";
 
@@ -299,7 +298,7 @@ function PublicPostArticle({
   onShare: (postId: string) => void;
 }) {
   const author = getPublicPostAuthor(post);
-  const avatarUrl = getPublicPostAvatar(post);
+  const avatarUrl = resolveAvatarSource(getPublicPostAvatar(post));
   const summary = getPublicPostSummary(post);
   const postImages = getPublicPostImages(post);
   const commentsCount = sanitizePostCount(post.comments_count);
@@ -2114,6 +2113,14 @@ export function CommunityOverviewSurface({
                   actionHref={fullEventsEnabled ? moduleUrls.events : undefined}
                   actionLabel={fullEventsEnabled ? "Ver todos" : undefined}
                 />
+                {eventsError ? (
+                  <CommunityOverviewErrorState
+                    subject="os eventos"
+                    hasItems
+                    isRetrying={refetchingEvents}
+                    onRetry={() => void refetchEvents()}
+                  />
+                ) : null}
                 <div className="divide-y divide-territory-border">
                   {displayEvents.map((event) => (
                     <EventPreviewItem key={event.id} event={event} />

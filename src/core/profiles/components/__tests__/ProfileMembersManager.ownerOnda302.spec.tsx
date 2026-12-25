@@ -62,7 +62,7 @@ describe("ProfileMembersManager — convite pertence ao perfil (onda 302A)", () 
 
     await user.click(screen.getByRole("button", { name: /Adicionar pessoa/ }));
     await user.type(
-      screen.getByLabelText(/Email do Usuário/),
+      screen.getByLabelText(/E-mail da pessoa/),
       "convidada@exemplo.com",
     );
 
@@ -72,18 +72,18 @@ describe("ProfileMembersManager — convite pertence ao perfil (onda 302A)", () 
     rerender(
       <ProfileMembersManager profileId="perfil-b" profileType="business" />,
     );
-    expect(screen.queryByLabelText(/Email do Usuário/)).toBeNull();
+    expect(screen.queryByLabelText(/E-mail da pessoa/)).toBeNull();
     expect(invite).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /Adicionar pessoa/ }));
     expect(
-      (screen.getByLabelText(/Email do Usuário/) as HTMLInputElement).value,
+      (screen.getByLabelText(/E-mail da pessoa/) as HTMLInputElement).value,
     ).toBe("");
     // Papel padrão de empresa é Gestor (admin), não o Membro herdado do
     // profissional: o convite reaberto envia admin para perfil-b.
     invite.mockResolvedValue({ success: true, data: { message: "ok" } });
     await user.type(
-      screen.getByLabelText(/Email do Usuário/),
+      screen.getByLabelText(/E-mail da pessoa/),
       "nova@exemplo.com",
     );
     await user.click(screen.getByRole("button", { name: "Adicionar" }));
@@ -105,7 +105,7 @@ describe("ProfileMembersManager — convite pertence ao perfil (onda 302A)", () 
 
     await user.click(screen.getByRole("button", { name: /Adicionar pessoa/ }));
     await user.type(
-      screen.getByLabelText(/Email do Usuário/),
+      screen.getByLabelText(/E-mail da pessoa/),
       "primeira@exemplo.com",
     );
     await user.click(screen.getByRole("button", { name: "Adicionar" }));
@@ -120,7 +120,7 @@ describe("ProfileMembersManager — convite pertence ao perfil (onda 302A)", () 
     );
     await user.click(screen.getByRole("button", { name: /Adicionar pessoa/ }));
     await user.type(
-      screen.getByLabelText(/Email do Usuário/),
+      screen.getByLabelText(/E-mail da pessoa/),
       "segunda@exemplo.com",
     );
 
@@ -129,7 +129,7 @@ describe("ProfileMembersManager — convite pertence ao perfil (onda 302A)", () 
     });
 
     expect(
-      (screen.getByLabelText(/Email do Usuário/) as HTMLInputElement).value,
+      (screen.getByLabelText(/E-mail da pessoa/) as HTMLInputElement).value,
     ).toBe("segunda@exemplo.com");
   });
 });

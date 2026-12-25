@@ -31,11 +31,11 @@ function view(items: BusinessCatalogItem[]) {
 }
 
 describe("BusinessCatalogView — foto quebrada (onda306a)", () => {
-  it("erro de carregamento troca a foto quebrada pelo ícone na lista e na prévia", () => {
+  it("erro de carregamento troca a foto quebrada pelo ícone na lista", () => {
     const { container } = render(view([item]));
 
     const imgs = container.querySelectorAll("img");
-    expect(imgs.length).toBe(2);
+    expect(imgs.length).toBe(1);
     imgs.forEach((img) => fireEvent.error(img));
 
     expect(container.querySelectorAll("img")).toHaveLength(0);
@@ -52,7 +52,7 @@ describe("BusinessCatalogView — foto quebrada (onda306a)", () => {
     rerender(view([{ ...item, image: "/images/nova.jpg" }]));
 
     const imgs = container.querySelectorAll("img");
-    expect(imgs.length).toBe(2);
+    expect(imgs.length).toBe(1);
     imgs.forEach((img) =>
       expect(img.getAttribute("src")).toBe("/images/nova.jpg"),
     );

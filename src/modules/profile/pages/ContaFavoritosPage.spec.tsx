@@ -86,7 +86,7 @@ describe("ContaFavoritosPage", () => {
     setFavorite.mockResolvedValue(false);
     renderPage();
 
-    const link = await screen.findByRole("link", { name: "Padaria Sol" });
+    const link = await screen.findByRole("link", { name: /Padaria Sol/ });
     expect(link.getAttribute("href")).toContain("padaria-sol");
     expect(screen.getByText("1 empresa salva")).toBeInTheDocument();
 

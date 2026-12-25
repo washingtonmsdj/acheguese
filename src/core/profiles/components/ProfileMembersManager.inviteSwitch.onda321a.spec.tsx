@@ -51,10 +51,10 @@ vi.mock("@/shared/hooks/useConfirmActionDialog", () => ({
 import { ProfileMembersManager } from "./ProfileMembersManager";
 
 function openInviteForm() {
-  if (!screen.queryByLabelText(/email do usuário/i)) {
+  if (!screen.queryByLabelText(/e-mail da pessoa/i)) {
     fireEvent.click(screen.getByRole("button", { name: /adicionar pessoa/i }));
   }
-  return screen.getByLabelText(/email do usuário/i) as HTMLInputElement;
+  return screen.getByLabelText(/e-mail da pessoa/i) as HTMLInputElement;
 }
 
 describe("ProfileMembersManager — convite não vaza entre empresas (onda321a)", () => {
@@ -77,7 +77,7 @@ describe("ProfileMembersManager — convite não vaza entre empresas (onda321a)"
     );
 
     // Formulário da A não segue aberto na B...
-    expect(screen.queryByLabelText(/email do usuário/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/e-mail da pessoa/i)).not.toBeInTheDocument();
     // ...e ao abrir na B nasce vazio: ninguém é convidado para a empresa errada.
     expect(openInviteForm().value).toBe("");
     expect(mocks.inviteCalls).toEqual([]);
@@ -113,7 +113,7 @@ describe("ProfileMembersManager — convite não vaza entre empresas (onda321a)"
     });
 
     expect(
-      (screen.getByLabelText(/email do usuário/i) as HTMLInputElement).value,
+      (screen.getByLabelText(/e-mail da pessoa/i) as HTMLInputElement).value,
     ).toBe("gerente-b@exemplo.com");
     expect(mocks.toast).not.toHaveBeenCalledWith(
       expect.objectContaining({ title: "Acesso concedido" }),
@@ -135,7 +135,7 @@ describe("ProfileMembersManager — convite não vaza entre empresas (onda321a)"
     expect(mocks.inviteCalls).toEqual([
       { profileId: "empresa-a", email: "gerente-a@exemplo.com", role: "admin" },
     ]);
-    expect(screen.queryByLabelText(/email do usuário/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/e-mail da pessoa/i)).not.toBeInTheDocument();
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Acesso concedido" }),
     );

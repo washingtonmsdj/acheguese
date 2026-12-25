@@ -66,15 +66,12 @@ function renderDetail(imageUrl: string | null) {
 }
 
 describe("detalhe público — foto de produto morta (onda341a)", () => {
-  it("foto que falha vira placeholder sem sumir o item", () => {
+  it("foto que falha sai da linha sem sumir o item", () => {
     const { container } = renderDetail("https://cdn.exemplo/foto-removida.jpg");
-    const img = container.querySelector(".bd-product-image img");
+    const img = container.querySelector(".bd-products img");
     expect(img).toBeTruthy();
     fireEvent.error(img!);
-    expect(container.querySelector(".bd-product-image img")).toBeNull();
-    expect(
-      container.querySelector(".bd-product-image svg"),
-    ).toBeTruthy();
+    expect(container.querySelector(".bd-products img")).toBeNull();
     expect(screen.getByText("Item com foto")).toBeTruthy();
   });
 
@@ -82,8 +79,8 @@ describe("detalhe público — foto de produto morta (onda341a)", () => {
     const { container, rerender } = renderDetail(
       "https://cdn.exemplo/foto-removida.jpg",
     );
-    fireEvent.error(container.querySelector(".bd-product-image img")!);
-    expect(container.querySelector(".bd-product-image img")).toBeNull();
+    fireEvent.error(container.querySelector(".bd-products img")!);
+    expect(container.querySelector(".bd-products img")).toBeNull();
     rerender(
       <MemoryRouter>
         <TerritoryBusinessDetail
@@ -92,15 +89,15 @@ describe("detalhe público — foto de produto morta (onda341a)", () => {
         />
       </MemoryRouter>,
     );
-    const img = container.querySelector(".bd-product-image img");
+    const img = container.querySelector(".bd-products img");
     expect(img?.getAttribute("src")).toBe(
       "https://cdn.exemplo/foto-nova.jpg",
     );
   });
 
-  it("sem foto mantém placeholder e foto válida mantém imagem", () => {
+  it("sem foto, o item continua na lista", () => {
     const { container } = renderDetail(null);
-    expect(container.querySelector(".bd-product-image img")).toBeNull();
-    expect(container.querySelector(".bd-product-image svg")).toBeTruthy();
+    expect(container.querySelector(".bd-products img")).toBeNull();
+    expect(screen.getByText("Item com foto")).toBeTruthy();
   });
 });

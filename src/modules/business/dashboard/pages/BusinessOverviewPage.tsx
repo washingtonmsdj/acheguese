@@ -26,8 +26,6 @@ import { getBusinessStatusPresentation } from "@/modules/business/dashboard/pres
 import "./BusinessOverviewPage.css";
 import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import {
-  formatOverviewDaySchedule,
-  formatOverviewRating,
   resolveOverviewAddress,
 } from "@/modules/business/dashboard/presentation/businessOverviewPresentation";
 

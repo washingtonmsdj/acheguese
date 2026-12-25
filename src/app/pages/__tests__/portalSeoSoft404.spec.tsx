@@ -11,7 +11,7 @@ import { APP_MODULE_SLUGS } from "@/shared/config/moduleSlugs";
 
 import NordesteAreaPage from "../NordesteAreaPage";
 import NordesteRestaurantPage from "../NordesteRestaurant";
-import { AREAS, LEGACY_NORDESTE_BASE } from "../nordeste/areas";
+import { AREAS } from "../nordeste/areas";
 
 // Shell e seções são pesados e irrelevantes p/ o contrato de head/404.
 vi.mock("../NordesteShell", () => ({
@@ -114,7 +114,7 @@ describe("meta/canonical do portal (SSOT)", () => {
 });
 
 describe("config estática (vercel.json) sem Edge", () => {
-  it("legado e segmentos pessoais reservados levam X-Robots-Tag noindex", () => {
+  it("segmentos pessoais reservados levam X-Robots-Tag noindex", () => {
     const config = JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8")) as {
       headers: Array<{
         source: string;
@@ -131,7 +131,6 @@ describe("config estática (vercel.json) sem Edge", () => {
 
     expect(noindexSources).toEqual(
       expect.arrayContaining([
-        `${LEGACY_NORDESTE_BASE}/:path*`,
         `/${APP_MODULE_SLUGS.gastronomy}/${GASTRONOMY_PUBLIC_ROUTE_SEGMENTS.favorites}`,
         `/${APP_MODULE_SLUGS.gastronomy}/${GASTRONOMY_PUBLIC_ROUTE_SEGMENTS.orders}/:path*`,
       ]),

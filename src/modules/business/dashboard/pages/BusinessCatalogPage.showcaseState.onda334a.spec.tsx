@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { BusinessCatalogItem } from "@/core/business/services/businessCatalogService";
@@ -31,30 +31,36 @@ function renderView(items: BusinessCatalogItem[]) {
 }
 
 describe("BusinessCatalogView — estado de vitrine visível ao gestor (onda334a)", () => {
-  it("destaque + promoção válida aparecem na lista e a prévia mostra o preço promocional", () => {
+  it("destaque e desconto aparecem na lista com o preço que o visitante vê", () => {
     renderView([
       { ...base, featured: true, promotion: true, promotionalPrice: 19.9 },
     ]);
 
     expect(screen.getByText("Destaque")).toBeTruthy();
-    expect(screen.getByText("Promoção")).toBeTruthy();
-    // Lista: promocional em vigor + regular riscado.
-    const regular = screen.getByText(/25,00/);
-    expect(regular.className).toContain("line-through");
-    // Lista e prévia concordam no preço que o visitante vê.
-    expect(screen.getAllByText(/19,90/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/25,00/).tagName).toBe("S");
+    expect(screen.getByText(/19,90/)).toBeTruthy();
   });
 
-  it("promocional >= regular não anuncia promoção nem eleva o preço da prévia", () => {
+  it("promocional maior que o regular não vira desconto", () => {
     const { container } = renderView([
       { ...base, promotion: true, promotionalPrice: 30 },
     ]);
 
-    expect(screen.queryByText("Promoção")).toBeNull();
+    expect(container.querySelector("s")).toBeNull();
     expect(screen.queryByText(/30,00/)).toBeNull();
-    const preview = container.querySelector(".business-catalog__preview");
-    expect(preview).toBeTruthy();
-    expect(within(preview as HTMLElement).getByText(/25,00/)).toBeTruthy();
+    expect(screen.getByText(/25,00/)).toBeTruthy();
+  });
+
+  it("serviço ativo avisa que ainda não aparece na página pública", () => {
+    renderView([{ ...base, kind: "service", category: "" }]);
+
+    expect(screen.getByText(/ainda não aparecem na sua página/)).toBeTruthy();
+  });
+
+  it("só produto não mostra o aviso de serviço", () => {
+    renderView([base]);
+
+    expect(screen.queryByText(/ainda não aparecem na sua página/)).toBeNull();
   });
 
   it("item sem estado de vitrine não ganha selo inventado", () => {

@@ -56,7 +56,7 @@ describe("StatusTimeline honestidade (onda 332B mobilidade1)", () => {
     expect(screen.getByText("Estado atual")).toBeTruthy();
     // Etapa concluída futura não ganha o verde de concluída via timestamp.
     const completedLabel = screen.getByText("Concluída");
-    expect(completedLabel.className).toContain("text-gray-400");
+    expect(completedLabel.className).toContain("text-muted-foreground");
   });
 
   it("cancelada com cancelled_at inválido não quebra e mantém o fato", () => {

@@ -41,7 +41,7 @@ describe("ActiveRideCard tipo da solicitacao fail-closed (onda338b)", () => {
 
   it("ride_mode motoboy (SSOT) vence type divergente", () => {
     renderRide("motoboy", "ride");
-    expect(screen.getByText("Entrega")).toBeTruthy();
+    expect(screen.getAllByText("Entrega").length).toBeGreaterThan(0);
     expect(screen.getByText("Cancelar entrega")).toBeTruthy();
   });
 
@@ -53,7 +53,7 @@ describe("ActiveRideCard tipo da solicitacao fail-closed (onda338b)", () => {
 
   it("alias type so classifica sem ride_mode; ride_mode fora do contrato e neutro", () => {
     const first = renderRide(null, "entrega");
-    expect(screen.getByText("Entrega")).toBeTruthy();
+    expect(screen.getAllByText("Entrega").length).toBeGreaterThan(0);
     first.unmount();
 
     const second = renderRide("desconhecido", "delivery");

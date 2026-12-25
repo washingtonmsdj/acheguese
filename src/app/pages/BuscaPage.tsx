@@ -67,7 +67,6 @@ import type {
 } from "@/core/search";
 import { useGlobalSearch } from "@/core/search/hooks/useGlobalSearch";
 import { useBusinessNavigation } from "@/core/business/hooks/useBusinessNavigation";
-import { BusinessLogo } from "@/shared/components/ui/business-logo";
 import { SEO } from "@/shared/components/seo/SEO";
 import {
   AGENDA_PUBLIC_PATH,
@@ -1054,6 +1053,7 @@ function ResultsView({
           {resultHeading}
         </h2>
         <p className="mt-1 text-territory-muted">
+          {results.truncatedBuckets.length > 0 ? "Mostrando " : ""}
           {results.total} {results.total === 1 ? "resultado" : "resultados"} em {territoryName}
         </p>
         {truncationNotice(results.truncatedBuckets) ? (

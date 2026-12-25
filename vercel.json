@@ -55,15 +55,6 @@
       ]
     },
     {
-      "source": "/home-nordeste/:path*",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        }
-      ]
-    },
-    {
       "source": "/gastronomia/favoritos",
       "headers": [
         {

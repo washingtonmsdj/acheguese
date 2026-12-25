@@ -21,17 +21,14 @@ import { MOTION_DURATION_S, MOTION_EXPRESSIVE_DURATION_S } from '@/shared/consta
 import {
   ArrowLeft,
   Car,
-  CheckCircle2,
   ChevronRight,
   History,
   Navigation,
   Package,
-  Plus,
   Shield,
   Sparkles,
   Star,
-  Zap,
-} from "lucide-react";
+  } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { CreateDeliveryModal } from "../components/CreateDeliveryModal";
 import { CreateRideModal } from "../components/CreateRideModal";

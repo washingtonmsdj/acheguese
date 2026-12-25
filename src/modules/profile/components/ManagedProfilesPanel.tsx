@@ -32,8 +32,6 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/shared/components/ui/avatar";
-import { Button } from "@/shared/components/ui/button";
-import { cn } from "@/shared/utils/cn";
 import { matchesManagedProfileSearch } from "./ManagedProfilesPanel.search";
 
 type ProfileFilter =

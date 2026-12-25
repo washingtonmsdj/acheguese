@@ -344,7 +344,8 @@
     "20261212687000",
     "20261212692000",
     "20261212682000",
-    "20261212683000"
+    "20261212683000",
+    "20261222100000"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -792,6 +793,11 @@
       "version": "20261212683000",
       "file": "20261212683000_menu_promotion_applicable_items_join.sql",
       "reason": "Gastronomia applicable-items fase 1 (14/12/2026): juncao menu_promotion_items. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos 82000."
+    },
+    {
+      "version": "20261222100000",
+      "file": "20261222100000_motorcycle_delivery_only_invariant.sql",
+      "reason": "Moto so faz entrega (22/12/2026): fecha no banco o que a tela ja cumpre. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 depois da revisao do dono."
     }
   ]
 }

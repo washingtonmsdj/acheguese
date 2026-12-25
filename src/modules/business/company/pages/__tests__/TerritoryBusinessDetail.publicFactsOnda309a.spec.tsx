@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
@@ -66,19 +66,16 @@ describe("TerritoryBusinessDetail — fatos públicos provados (onda 309A)", () 
       facilidades: ["acessibilidade", "Acessibilidade"],
     });
     expect(container.textContent).not.toContain("Entrada acessível");
-    expect(container.textContent).toContain(
-      "Acessível para pessoas com deficiência",
-    );
-    // Tag uma vez (id+rótulo deduplicados) + título do fato.
-    expect(container.textContent?.match(/Acessibilidade/g)).toHaveLength(2);
+    // id e rótulo são a mesma facilidade: aparece uma vez.
+    expect(container.textContent?.match(/Acessibilidade/g)).toHaveLength(1);
   });
 
-  it("sem modos de atendimento não inventa 'Presencial'; lista vazia não fica em branco", () => {
+  it("sem modos de atendimento não inventa 'Presencial'; lista vazia não abre seção em branco", () => {
     const absent = renderDetail({ modos_atendimento: undefined });
     expect(absent.container.textContent).not.toContain("Presencial");
     absent.unmount();
     const empty = renderDetail({ modos_atendimento: ["", "  "] });
-    expect(empty.container.textContent).toContain("Atendimento");
+    expect(empty.container.textContent).not.toContain("Como atende");
     expect(empty.container.textContent).not.toContain("Presencial");
   });
 
@@ -97,7 +94,12 @@ describe("TerritoryBusinessDetail — fatos públicos provados (onda 309A)", () 
       aceita_cartao: true,
       formas_pagamento: ["pix", "PIX", "credito", "Cartão de Crédito", ""],
     });
-    expect(container.textContent).toContain("PIX, Cartão, Cartão de Crédito");
+    const payments = screen.getByRole("heading", { name: "Pagamento" });
+    expect(
+      Array.from(payments.parentElement!.querySelectorAll("li")).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(["PIX", "Cartão", "Cartão de Crédito"]);
     expect(container.textContent?.match(/Cartão de Crédito/g)).toHaveLength(1);
   });
 

@@ -111,7 +111,7 @@ export const PostHeader = memo(function PostHeader({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Mais opções do post"
+              aria-label="Opções do post"
               className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted"
             >
               <MoreVertical

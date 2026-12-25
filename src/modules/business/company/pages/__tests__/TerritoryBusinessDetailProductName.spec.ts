@@ -15,7 +15,7 @@ function productNameDeclarations(css: string): string[] {
   const blocks: string[] = [];
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selectors = match[1].split(',').map((selector) => selector.trim());
-    if (selectors.includes('.bd-product-grid article>strong')) {
+    if (selectors.some((selector) => selector.startsWith('.bd-products') && selector.endsWith('strong'))) {
       blocks.push(match[2].replace(/\s+/g, ''));
     }
   }

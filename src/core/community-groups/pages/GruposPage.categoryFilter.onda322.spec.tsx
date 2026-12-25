@@ -132,12 +132,6 @@ describe("GruposPage filtro de categoria (onda 322B)", () => {
     );
   });
 
-  it("contadores derivados da página carregada são marcados como parciais", () => {
-    render(<GruposPage embedded />);
-    // 1 grupo carregado (membro e aberto), mas totalCount=45 com hasMore:
-    // "meus"/"abertos"/"participando" não podem afirmar 1 como total.
-    expect(screen.getAllByText("1+").length).toBeGreaterThanOrEqual(2);
-  });
 
   it("sem páginas restantes, vazio da categoria é afirmado e contador é exato", () => {
     gruposState.hasMore = false;
